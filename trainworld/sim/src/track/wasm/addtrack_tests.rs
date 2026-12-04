@@ -592,3 +592,29 @@ fn t5240_add_track_beside_station_clears_platform_without_shifting() {
     assert_eq!(d.add_track(&[ed], 1), 0, "outside of right turn must not refuse Tight: {}", d.issue_kinds());
     assert_eq!(offs_cm(&d, ed), vec![1200, 200, -200]);
 }
+
+/// T-5429: a node station (track ends at it) whose platforms take slots once a way has more tracks exposes the piece
+/// its slots count on and every slot it has a platform on, an added track's too, built or not, so its box covers them.
+#[test]
+fn t5429_node_station_slots_cover_added_tracks() {
+    for built in [false, true] {
+        let Scene { mut a, nodes, xm, my } = scene(true);
+        let [w, _, m, _, _] = nodes;
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        assert!(a.station_slot_place(w).is_empty() && a.station_slots(w).is_empty(), "a station by the node's axis names no tracks");
+        assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+        assert!(a.w.net.node_ports[m as usize].n > 0 && a.w.net.by_track(m));
+        let place = a.station_slot_place(m);
+        let e = place[0] as u32;
+        assert!(e == xm || e == my, "{place:?}");
+        let new_key = new_keys(&a, e, &[0, 1])[0].0;
+        assert!(!a.station_slots(m).contains(&a.w.net.edge_recs[e as usize].slot_of(new_key).unwrap()), "no platform on the new track yet");
+        assert_eq!(a.add_station_platform(m, new_key, 1.0, 1, 1), 0, "{}", a.issues());
+        assert_eq!(a.station_slots(m), vec![0, 1, 2], "built {built}");
+        let slot = a.w.net.edge_recs[e as usize].slot_of(new_key).unwrap() as f64;
+        assert!(a.station_slot_place(m)[2..].chunks(2).any(|c| c == [new_key as f64, slot]), "the new platform's key maps to its slot");
+        assert!(a.station_planned_slots(m).is_empty());
+    }
+}

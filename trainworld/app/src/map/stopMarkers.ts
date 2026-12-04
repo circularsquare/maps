@@ -633,14 +633,15 @@ export class StopMarkers {
     }
   }
 
-  /** T-5189: total track count on the piece station `id` sits on (anchor piece, or widest incident piece). */
+  /** T-5189: total track count on the piece station `id` sits on (its slots' piece, or widest incident piece). */
   private stationTracks(id: string): number | undefined {
     const w = world.peek();
     if (!w) return undefined;
     const num = Number(id);
     const node = w.nodes.get(num);
-    if (node?.anchor !== undefined) {
-      const e = this.edgesOf?.by.get(node.anchor);
+    const piece = node?.anchor ?? node?.slotsOn;
+    if (piece !== undefined) {
+      const e = this.edgesOf?.by.get(piece);
       if (e) return e.tracks;
     }
     let max = 0;
@@ -650,26 +651,34 @@ export class StopMarkers {
     return max > 0 ? max : undefined;
   }
 
-  /** T-5190: screen coordinates on each platform's drawn track line (`slotLines` with spread), for anchored stations. */
+  /** T-5190, T-5429: screen coordinates on each platform's drawn track line (`slotLines` with spread) beside the box's
+   * middle, for stations whose platforms name their tracks: each key's slot on the piece the station's slots count on
+   * (`anchor` / `slotsOn`, `placeSlots`), as its box is spanned (`stationSpans`). */
   private platAnchors(
     n: NonNullable<Overlay["renderer"]["net"]>,
     id: string,
     i: number,
     plats: readonly Plat[],
   ): Map<Plat, [number, number]> | undefined {
-    const w = world.peek();
-    const node = w?.nodes.get(Number(id));
-    if (node?.anchor === undefined) return undefined;
-    const e = this.edgesOf?.by.get(node.anchor);
-    const pts = n.edgePts.get(node.anchor);
+    const node = world.peek()?.nodes.get(Number(id));
+    const piece = node?.anchor ?? node?.slotsOn, ps = node?.placeSlots;
+    if (piece === undefined || !ps) return undefined;
+    const e = this.edgesOf?.by.get(piece);
+    const pts = n.edgePts.get(piece);
     if (!e || !pts || pts.length < 6) return undefined;
     const lines = slotLines(pts, e);
     const at = fractionAlong(pts, n.stations[i * 3], n.stations[i * 3 + 1]);
+    // (a node station's box runs from its track end along a way: the buttons sit along its axis at its middle)
+    const mx = n.stationShape?.[i * 4] ?? 0, my = n.stationShape?.[i * 4 + 1] ?? 0;
+    const ax = n.stationAxis?.[i * 2] ?? 0, ay = n.stationAxis?.[i * 2 + 1] ?? 0, a2 = ax * ax + ay * ay;
+    const k = a2 > 0 ? (mx * ax + my * ay) / a2 : 0;
     const out = new Map<Plat, [number, number]>();
     for (const p of plats) {
-      if (p.place === 255 || !Number.isInteger(p.across) || p.across < 0 || p.across >= lines.length) continue;
-      const [lx, ly] = pointAlong(lines[p.across], at);
-      out.set(p, this.overlay.toScreen(lx, ly));
+      let slot = -1;
+      for (let j = 0; j + 1 < ps.length; j += 2) if (ps[j] === p.place) slot = ps[j + 1];
+      if (p.place === 255 || slot < 0 || slot >= lines.length) continue;
+      const [lx, ly] = pointAlong(lines[slot], at);
+      out.set(p, this.overlay.toScreen(lx + ax * k, ly + ay * k));
     }
     return out.size ? out : undefined;
   }

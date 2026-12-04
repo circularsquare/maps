@@ -7,7 +7,7 @@ import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
-import { anchorAt, anchorSpans, slotLines, strokesFromRows } from "./trackStrokes";
+import { slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
 import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
@@ -301,15 +301,17 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const [lx, ly] = toLocal(lng, lat);
     const perM = 1 / Math.cos((lat * Math.PI) / 180);
     const laidNode = w.nodes.get(id);
-    const laidEdge = piece !== undefined ? edgeById.get(piece) : undefined;
-    const edgePts = piece !== undefined ? (localEdgePts.get(piece) ?? net?.edgePts.get(piece)) : undefined;
+    // (T-5429: a node station's slots count on `slotsOn`, as the map spans its box)
+    const slotPiece = piece ?? laidNode?.slotsOn;
+    const laidEdge = slotPiece !== undefined ? edgeById.get(slotPiece) : undefined;
+    const edgePts = slotPiece !== undefined ? (localEdgePts.get(slotPiece) ?? net?.edgePts.get(slotPiece)) : undefined;
 
     let sh0: PlatformShape;
+    const ways: number[][] = [];
     if (piece !== undefined && edgePts && edgePts.length >= 6) {
       sh0 = platformShape(waysThrough(edgePts, lx, ly), 0, (platformLen / 2) * perM);
     } else {
       // Legacy port-node station: gather incident planned/laid edges
-      const ways: number[][] = [];
       for (const e of w.edges) {
         if (e.a !== id && e.b !== id) continue;
         const ep = localEdgePts.get(e.id) ?? net?.edgePts.get(e.id);
@@ -324,9 +326,9 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
     const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
-    const plannedSpread = piece !== undefined ? (plan.spreads.get(piece) ?? laidEdge?.spread) : undefined;
+    const plannedSpread = slotPiece !== undefined ? (plan.spreads.get(slotPiece) ?? laidEdge?.spread) : undefined;
     const spans = laidEdge
-      ? anchorSpans({ offsets: laidEdge.offsets, tracks: laidEdge.tracks, spread: plannedSpread, lengthM: laidEdge.lengthM }, laidNode?.slots, anchorAt({ spread: plannedSpread }, edgePts, lx, ly), (oldFlag & ST_SPAN) !== 0)
+      ? stationSpans({ a: laidEdge.a, offsets: laidEdge.offsets, tracks: laidEdge.tracks, spread: plannedSpread, lengthM: laidEdge.lengthM }, edgePts, laidNode?.slots, lx, ly, (oldFlag & ST_SPAN) !== 0, piece === undefined && ways.length ? { node: id, first: ways[0] } : undefined)
       : [];
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);

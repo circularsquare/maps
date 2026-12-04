@@ -51,10 +51,10 @@ import type { singleSplitEnds } from "./terminalBays";
 import {
   StrokeBuilder,
   anchorAt,
-  anchorSpans,
   drawnEach,
   oneSideAlong,
   slotOffsets,
+  stationSpans,
 } from "./trackStrokes";
 
 export type NodeRow = ClockState["nodes"][number];
@@ -415,8 +415,11 @@ export function buildStations(
       for (const n of kept0.splits.stations) if (!splits.stations.has(n)) d.add(n);
     }
     const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
-    // (a station inside a piece is drawn along it)
-    for (const n of st) if (n.anchor !== undefined && (fresh.has(n.anchor) || rowMoved(n.anchor))) d.add(n.id);
+    // (a station inside a piece is drawn along it; T-5429: any station's box spans the piece its slots count on)
+    for (const n of st) {
+      const e = n.anchor ?? n.slotsOn;
+      if (e !== undefined && (fresh.has(e) || rowMoved(e))) d.add(n.id);
+    }
     const atMoved = (n: number) => waysNew!.has(n) || (side !== prevSide && side.touched!.has(n));
     for (const [id, k] of cache.outside) if (!d.has(id) && (k.edges.some(rowMoved) || k.nodes.some(atMoved))) d.add(id);
   }
@@ -432,9 +435,12 @@ export function buildStations(
     const first = 0;
     const prevC = cache.stations.get(n.id);
     let c = prevC;
-    // T-4857, T-5063: one box per contiguous run of slots on 3+-track / spread / wide / planned anchors
-    const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
-    const spans = piece !== undefined ? anchorSpans(pe0, n.slots, anchorAt(pe0, edgePts.get(piece), p[0], p[1]), !!n.plannedSlots?.length) : [];
+    // T-4857, T-5063, T-5429: one box per contiguous run of slots on 3+-track / spread / wide / planned pieces, for any
+    // station whose platforms name their tracks (an anchor, or a node station by slot along `slotsOn`)
+    const slotPiece = piece ?? n.slotsOn;
+    const spans = slotPiece !== undefined && (piece !== undefined || ids.length)
+      ? stationSpans(edgeEnds.get(slotPiece), edgePts.get(slotPiece), n.slots, p[0], p[1], !!n.plannedSlots?.length, piece === undefined ? { node: n.id, first: way(n.id, ids[first]) } : undefined)
+      : [];
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
@@ -686,15 +692,14 @@ export function buildStations(
   // T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), one box per contiguous run of slots
   const planBoxes: { lx: number; ly: number; flag: number; sh: PlatformShape; half: number }[] = [];
   for (const n of st) {
-    if (!n.plannedSlots?.length || n.anchor === undefined) continue;
-    const pe0 = edgeEnds.get(n.anchor);
-    if (!pe0) continue;
+    const e = n.anchor ?? n.slotsOn, pe0 = e !== undefined ? edgeEnds.get(e) : undefined;
+    const ids = n.anchor === undefined ? waysAt.get(n.id) ?? [] : [];
+    if (!n.plannedSlots?.length || !pe0 || (n.anchor === undefined && !ids.length)) continue;
     const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
-    const pts = edgePts.get(n.anchor) ?? [];
-    const at = anchorAt(pe0, pts, p[0], p[1]);
+    const pts = edgePts.get(e!) ?? [];
     const perM = 1 / Math.cos(n.lat * Math.PI / 180);
-    const sh0 = platformShape(waysThrough(pts, p[0], p[1]), 0, n.platform / 2 * perM);
-    for (const span of anchorSpans(pe0, n.plannedSlots, at, true)) {
+    const sh0 = platformShape(n.anchor !== undefined ? waysThrough(pts, p[0], p[1]) : ids.map((id) => way(n.id, id)), 0, n.platform / 2 * perM);
+    for (const span of stationSpans(pe0, pts, n.plannedSlots, p[0], p[1], true, n.anchor === undefined ? { node: n.id, first: way(n.id, ids[0]) } : undefined)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | ST_SPAN | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
     }

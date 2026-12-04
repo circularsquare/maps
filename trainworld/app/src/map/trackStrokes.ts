@@ -25,7 +25,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
-import { platformSpans, type PlatformSpan } from "./stationGeometry";
+import { platformSpans, runsAgainst, type PlatformSpan } from "./stationGeometry";
 import { fractionAlong } from "./stationSnap";
 import { F_MEMBER } from "./strokeSlots";
 
@@ -836,6 +836,22 @@ export function anchorSpans(
     if (!spread && !isWideNarrowEdge(e)) return [];
   }
   return platformSpans(curOffs, slots);
+}
+
+/** T-5429: `anchorSpans` of a station's `slots` across piece `e` (drawn along `pts`, a to b), the piece they count on
+ * (`ClockNode.anchor`, else `slotsOn`), the station at local (x, y). `end`, for a station at a track end `node` of `e`:
+ * the way its box is laid out along from there (`platformShape`'s first); where that runs against `e` its spans mirror. */
+export function stationSpans(
+  e: Pick<ClockEdge, "a" | "offsets" | "tracks" | "spread" | "lengthM"> | undefined,
+  pts: ArrayLike<number> | undefined,
+  slots: readonly number[] | undefined,
+  x: number,
+  y: number,
+  force: boolean,
+  end?: { node: number; first: ArrayLike<number> },
+): PlatformSpan[] {
+  const spans = anchorSpans(e, slots, anchorAt(e, pts, x, y), force);
+  return end && e && pts && spans.length && runsAgainst(end.first, pts, e.a === end.node) ? spans.map((s) => ({ off: -s.off, half: s.half })) : spans;
 }
 
 /** T-4828: an anchor at local point (x, y)'s share of the way along its piece `e` from a (`anchorSpan`), where the piece

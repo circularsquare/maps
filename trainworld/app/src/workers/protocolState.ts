@@ -257,6 +257,11 @@ export interface ClockNode {
   onePlatform?: true;
   /** T-4037: a station inside a piece of track (no track end at it): the piece, which its platform is drawn along */
   anchor?: number;
+  /** T-5429: a station at a track end whose platforms name their tracks: the piece its `slots` count on (`TrackApi.station_slot_place`) */
+  slotsOn?: number;
+  /** T-5429: where its platforms name their tracks, each platform's key (a line button's `place`) and its slot on
+   * `anchor` / `slotsOn` from the left looking a to b, in pairs (`TrackApi.station_slot_place`) */
+  placeSlots?: number[];
   /** T-4857, T-5063: an anchor's non-blueprint platform slots, from the left looking a to b (`TrackApi.station_slots`),
    * drawn as one box per contiguous run (`anchorSpans` / `platformSpans`) */
   slots?: number[];

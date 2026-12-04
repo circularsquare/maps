@@ -113,38 +113,35 @@ impl TrackApi {
         }
     }
 
-    /// T-4857, T-5063: the slots (from the left looking a to b, `station_pick`'s order) of the tracks an anchor's
-    /// non-blueprint platforms are on, ascending; empty for non-anchors. The map draws one box per contiguous run of
-    /// slots (`anchorSpans` / `platformSpans`).
-    pub fn station_slots(&self, node: u32) -> Vec<u8> {
+    /// T-5429: the piece station `node`'s slots (`station_slots`) count on and where along it the station stands, m
+    /// (`Network::slot_place`: an anchor's own piece, a by-track node station's), then each platform's key (the line
+    /// buttons' `place`) and its slot on that piece, in pairs; empty for any other node.
+    pub fn station_slot_place(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
-        let Some((e, _)) = net.anchor_of(node) else { return vec![] };
-        let recs = &net.edge_recs[e as usize];
-        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at() {
-            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && !crate::track::net::face_blueprint(face) => recs.slot_of(key),
-            _ => None,
-        }).collect();
-        out.sort_unstable();
-        out.dedup();
+        let Some((e, s)) = net.slot_place(node) else { return vec![] };
+        let mut out = vec![e as f64, s];
+        for (_, p) in net.node_platforms(node) {
+            if let Some((a, slot)) = p.at().and_then(|a| Some((a, net.slot_on(node, e, a)?))) {
+                out.extend([a.place() as f64, slot as f64]);
+            }
+        }
         out
     }
 
-    /// T-5066: the slots (from the left looking a to b, `station_slots`'s order) of a constructed anchor's platforms
-    /// still in the blueprint (`face_blueprint`), ascending; empty for any other node. The map draws a blueprint box over them.
+    /// T-4857, T-5063, T-5429: the slots (from the left looking a to b along `station_slot_place`'s piece,
+    /// `station_pick`'s order) of the tracks a station's non-blueprint platforms are on, ascending; empty where its
+    /// platforms name no tracks. The map draws one box per contiguous run of slots (`anchorSpans` / `platformSpans`).
+    pub fn station_slots(&self, node: u32) -> Vec<u8> {
+        self.slots_held(node, false)
+    }
+
+    /// T-5066: the slots (`station_slots`'s order) of a constructed station's platforms still in the blueprint
+    /// (`face_blueprint`), ascending; empty for any other node. The map draws a blueprint box over them.
     pub fn station_planned_slots(&self, node: u32) -> Vec<u8> {
-        let net = &self.w.net;
-        if !net.station_built(node) {
+        if !self.w.net.station_built(node) {
             return vec![];
         }
-        let Some((e, _)) = net.anchor_of(node) else { return vec![] };
-        let recs = &net.edge_recs[e as usize];
-        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at() {
-            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && crate::track::net::face_blueprint(face) => recs.slot_of(key),
-            _ => None,
-        }).collect();
-        out.sort_unstable();
-        out.dedup();
-        out
+        self.slots_held(node, true)
     }
 
     /// T-5092, T-4998: each track of anchor `node`'s piece that has a platform of `node`, as `(slot, faces)` pairs
@@ -1700,6 +1697,25 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchNode { node });
         }
         self.delete_pieces(&[], &[node])
+    }
+}
+
+impl TrackApi {
+    /// `station_slots` (`blueprint` false) or `station_planned_slots` (true) before the built check.
+    fn slots_held(&self, node: u32, blueprint: bool) -> Vec<u8> {
+        let net = &self.w.net;
+        let Some((e, _)) = net.slot_place(node) else { return vec![] };
+        let mut out: Vec<u8> = net
+            .node_platforms(node)
+            .filter_map(|(_, p)| {
+                let a = p.at()?;
+                let held = matches!(a, PlatformAt::On { face, .. } if crate::track::net::face_blueprint(face));
+                (held == blueprint).then(|| net.slot_on(node, e, a)).flatten()
+            })
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }
 

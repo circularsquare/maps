@@ -21,7 +21,7 @@ import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } f
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { anchorAt, anchorSpans, isWideNarrowEdge, oneSideAlong, slotOffsets } from "./trackStrokes";
+import { anchorAt, isWideNarrowEdge, oneSideAlong, slotOffsets, stationSpans } from "./trackStrokes";
 import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
@@ -732,9 +732,10 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const at=b.ways[0], x=at.length>=2?at[0]:lx, y=at.length>=2?at[1]:ly;
   const sh=platformShape(b.ways,0,node.platform/2*b.perM);
   const st=w.save.stations.find((s)=>s.num===node!.id);
-  // (T-4857, T-5063: one box per contiguous run of tracks on pieces of 3 or more / spread / wide)
-  const ae=node.anchor!==undefined?w.edges.find((e)=>e.id===node!.anchor):undefined;
-  const spans=anchorSpans(ae,node.slots,anchorAt(ae,node.anchor!==undefined?tk.pickNet?.edgePts.get(node.anchor):undefined,lx,ly));
+  // (T-4857, T-5063, T-5429: one box per contiguous run of tracks on pieces of 3 or more / spread / wide, as the map spans it)
+  const slotPiece=node.anchor??node.slotsOn;
+  const ae=slotPiece!==undefined?w.edges.find((e)=>e.id===slotPiece):undefined;
+  const spans=stationSpans(ae,slotPiece!==undefined?tk.pickNet?.edgePts.get(slotPiece):undefined,node.slots,lx,ly,false,node.anchor===undefined?{node:node.id,first:b.ways[0]}:undefined);
   const one=!spans.length && st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
   const side=one||b.outside?.(sh)||0;
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0,...(spans.length?{spans}:{})};

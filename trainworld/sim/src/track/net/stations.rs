@@ -525,11 +525,48 @@ impl Network {
         if self.anchor_of(n).is_some_and(|a| a.0 == e) {
             return Some(slot);
         }
-        let p = &self.node_ports[n as usize];
+        self.axis_swap(n, e, slot)
+    }
+    /// Slot `s` on piece `e` as node `n`'s axis slot, or axis slot `s` as one on `e` (the map is its own inverse); None
+    /// where `e` has no end at `n` or `s` is off it.
+    fn axis_swap(&self, n: u32, e: u32, s: u8) -> Option<u8> {
+        let p = self.node_ports.get(n as usize)?;
         let k = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e)?;
+        let count = self.edge_recs.get(e as usize)?.n();
         // a piece leaving along the axis from its end a, or arriving along it at its end b, has its slots as they are
         let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
-        Some(if as_is { slot } else { recs.recs().len() as u8 - 1 - slot })
+        (s < count).then(|| if as_is { s } else { count - 1 - s })
+    }
+    /// T-5429: the piece station `n`'s platform slots count on and where along it the station stands, m: an anchor's
+    /// own (`anchor_of`); a by-track node station's piece a platform names, else its first track end's. Every station
+    /// whose platforms name their tracks has one, so the map's box and picking cover every track they are on.
+    pub fn slot_place(&self, n: u32) -> Option<(u32, f64)> {
+        if let Some(a) = self.anchor_of(n) {
+            return Some(a);
+        }
+        if !self.by_track(n) {
+            return None;
+        }
+        let ends = self.node_ports.get(n as usize)?.ends();
+        let named = self.node_platforms(n).find_map(|x| match x.1.at() {
+            Some(PlatformAt::On { piece, .. }) => ends.iter().copied().find(|&c| c >> 1 == piece),
+            _ => None,
+        });
+        let c = named.or_else(|| ends.first().copied())?;
+        let e = c >> 1;
+        Some((e, if c & 1 == 0 { 0.0 } else { self.edge_len[e as usize] }))
+    }
+    /// T-5429: the slot on piece `e` (from the left looking a to b) of station `n`'s platform at `a`, one named on another
+    /// piece ending at `n` through the node's axis slots (validate.rs: the pieces at a by-track node have as many
+    /// tracks); None where it has none on `e`.
+    pub fn slot_on(&self, n: u32, e: u32, a: PlatformAt) -> Option<u8> {
+        match a {
+            PlatformAt::On { piece, key, .. } => {
+                let s = self.edge_recs.get(piece as usize)?.slot_of(key)?;
+                if piece == e { Some(s) } else { self.axis_swap(n, e, self.axis_swap(n, piece, s)?) }
+            }
+            PlatformAt::Slot(s) => self.axis_swap(n, e, s),
+        }
     }
     /// The platform of station `n` (its id) whose track is `t`, where its platforms name their tracks.
     pub(crate) fn platform_on(&self, n: u32, t: TrackId) -> Option<PlatformId> {

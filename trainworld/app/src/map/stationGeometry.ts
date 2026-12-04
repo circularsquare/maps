@@ -88,6 +88,13 @@ function heading(p: ArrayLike<number>): [number, number] | null {
   return null;
 }
 
+/** T-5429: whether a box laid out from a node along way `first` (`platformShape`'s, starting at the node) runs against
+ * piece `pts` (a to b) ending there (`atA`: at its a end): b to a, so the box's left is the piece's right. */
+export function runsAgainst(first: ArrayLike<number>, pts: ArrayLike<number>, atA: boolean): boolean {
+  const f = heading(first), e = heading(atA ? pts : reversed(pts));
+  return !!f && !!e && (f[0] * e[0] + f[1] * e[1] > 0) !== atA;
+}
+
 /** A polyline of x, y, z triples turned round. */
 export function reversed(p: ArrayLike<number>): Float32Array {
   const n = p.length / 3, out = new Float32Array(n * 3);
