@@ -2191,7 +2191,7 @@
   "settingsTab.cores": "Settings, Performance, and the start menu's settings: short label of a slider for how many of the processor's cores (CPU cores) the game calculates trips on, 1 to 5. Narrow.",
   "settingsTab.coresTip": "Hover on the Cores label in Settings and the start menu's settings: explains that the slider picks how many CPU cores are used to calculate trips.",
   "settingsTab.tileCache": "Settings, Performance: short label of a slider for how many map tiles (square pieces of the basemap and terrain) the browser keeps for each map layer after they leave the screen, 8 to 60. Narrow.",
-  "settingsTab.tileCacheTip": "Hover on the Map tile cache label in Settings: more tiles make panning back faster but use more memory; Auto picks a smaller count on phones.",
+  "settingsTab.tileCacheTip": "Hover on the Map tile cache label in Settings: how many map tiles to cache in memory.",
   "settingsTab.tileCacheAuto": "Small button at the end of the Map tile cache slider's row, lit while the game picks the count itself; a click switches between that and the player's own pick. Short, narrow.",
   "settingsTab.coresAuto":"Small button at the end of the Cores slider's row, lit while the game picks the number of cores itself; a click switches between that and the player's own pick. Short, narrow.",
   "settingsTab.coresMemory": "Line under the Cores slider in a game: the memory the game uses with the current number of cores. {gb}: a number of gigabytes, e.g. \"2.4\".",
