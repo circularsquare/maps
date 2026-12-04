@@ -512,12 +512,20 @@ export async function levelPicked(level: Level) {
   const row = heightRunLength();
   const a = await edit({ op: "edgesLevel", ...partsOp(p.edges, p.parts), level }, true);
   pickAfterCut(p, a.picked);
-  const n = p.edges.length, skipped = a.skipped ?? 0, to = t("blueprintPick.levelTo", { level: levelLabel(level) });
-  if (a.ok && skipped < n) noteHeight(row, n);
+  const n = p.edges.length;
+  if (a.ok && (a.skipped ?? 0) < n) noteHeight(row, n);
   // T-2474: the track tool lays new track the way the player just set this
   if (a.ok) buildLevel.value = level;
-  if (!a.ok) say(t("blueprintPick.cannotGo", { n, to }), true);
-  else if (skipped) say(t("blueprintPick.setSome", { done: n - skipped, n, to, skipped }));
+  sayPicked(a, n, t("blueprintPick.levelTo", { level: levelLabel(level) }));
+}
+
+/** T-5439: the notice after the picked `n` pieces were asked to go `to`. It counts what the pick is now: a piece that
+ * was that already counts as set, and only the pieces the track model refused (`skipped`) as not, with why where it
+ * says. So asking again never says none of them can when most already have. */
+function sayPicked(a: { ok: boolean; skipped?: number; issues: string[] }, n: number, to: string) {
+  const skipped = Math.min(a.skipped ?? 0, n), why = describeIssues(a.issues);
+  if (skipped === n || (!a.ok && !skipped && a.issues.length)) say(why || t("blueprintPick.cannotGo", { n, to }), true);
+  else if (skipped) say([t("blueprintPick.setSome", { done: n - skipped, n, to, skipped }), why].filter(Boolean).join(" "));
   else say(t("blueprintPick.setAll", { n, to }));
 }
 
@@ -530,15 +538,8 @@ export async function kindPicked(kind: "regular" | "hsr" | "tram") {
   if (p.built || !p.edges.length) return;
   const a = await edit({ op: "edgesKind", ...partsOp(p.edges, p.parts), kind: kind === "regular" ? 1 : kind === "hsr" ? 2 : 3 }, true);
   pickAfterCut(p, a.picked);
-  const n = p.edges.length, skipped = a.skipped ?? 0;
-  if (!a.ok) {
-    say(t("blueprintPick.cannotGo", { n, to: t(TO[kind]) }), true);
-    return;
-  }
-  setTrackType(kind === "regular" ? 2 : kind); // T-2474, as for the level
-  const to = t(TO[kind]);
-  if (skipped) say(t("blueprintPick.setSome", { done: n - skipped, n, to, skipped }));
-  else say(t("blueprintPick.setAll", { n, to }));
+  if (a.ok) setTrackType(kind === "regular" ? 2 : kind); // T-2474, as for the level
+  sayPicked(a, p.edges.length, t(TO[kind]));
 }
 
 const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tram: "blueprintPick.toTram" } as const;
@@ -554,17 +555,9 @@ export async function tracksPicked(tracks: number) {
   if (p.built || !p.edges.length) return;
   const a = await edit({ op: "edgesTracks", ...partsOp(p.edges, p.parts), tracks }, true);
   pickAfterCut(p, a.picked);
-  const n = p.edges.length, skipped = a.skipped ?? 0, to = tracksToLabel(tracks);
-  const why = describeIssues(a.issues);
-  if (!a.ok) {
-    say(why || t("blueprintPick.cannotGo", { n, to }), true);
-    return;
-  }
-  if (skipped) say([t("blueprintPick.setSome", { done: n - skipped, n, to, skipped }), why].filter(Boolean).join(" "));
-  else say(t("blueprintPick.setAll", { n, to }));
+  sayPicked(a, p.edges.length, tracksToLabel(tracks));
 }
 
-/** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
 /** T-829: remove every picked piece in one edit: blueprint at once (one undo), constructed or
  * changing a line after a yes, as for one piece (game/remove.ts); `now` (Shift+click) skips the yes (T-4068). */
 export async function removePicked(now = false) {

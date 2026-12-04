@@ -61,6 +61,13 @@ export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: numb
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
 
+/** T-3321, T-5439: a picked blueprint change (level, type, track count) and why the pieces it left out stayed, for
+ * the notice (`sayPicked` in game/blueprintPick.ts). */
+function pickChanged(a: TrackApi, r: number, parts: number[] | undefined): Applied {
+  const skipped = a.last_skipped();
+  return { r, skipped, why: r === 0 && skipped ? issues() : undefined, picked: cutPick(a, r, parts) };
+}
+
 /** T-1899: a new line's stop edit (`edit`), its trains then high-speed when more than half its
  * route's km is high-speed track and ordinary otherwise. The type is set before the stops in the undo
  * history (an undo takes the stop back first), and nothing the first try bought is kept. T-4272: what answered edits
@@ -207,20 +214,12 @@ function applyInner(op: EditOp): Applied {
       return { r: a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy) };
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };
-    case "edgesLevel": {
-      const r = a.set_parts_level(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.level);
-      return { r, skipped: a.last_skipped(), picked: cutPick(a, r, op.parts) };
-    }
-    case "edgesKind": {
-      const r = a.set_parts_kind(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.kind);
-      return { r, skipped: a.last_skipped(), picked: cutPick(a, r, op.parts) };
-    }
-    case "edgesTracks": {
-      const r = a.set_parts_tracks(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.tracks);
-      const skipped = a.last_skipped();
-      // T-3321: why some stayed, for the notice
-      return { r, skipped, why: r === 0 && skipped ? issues() : undefined, picked: cutPick(a, r, op.parts) };
-    }
+    case "edgesLevel":
+      return pickChanged(a, a.set_parts_level(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.level), op.parts);
+    case "edgesKind":
+      return pickChanged(a, a.set_parts_kind(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.kind), op.parts);
+    case "edgesTracks":
+      return pickChanged(a, a.set_parts_tracks(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), op.tracks), op.parts);
     case "rebuild": {
       const r = a.rebuild_parts(new Uint32Array(op.edges), new Uint32Array(op.parts ?? []), new Uint32Array(op.stations), op.level ?? 99, op.kind, op.tracks);
       return { r, skipped: a.last_skipped(), picked: cutPick(a, r, op.parts) };

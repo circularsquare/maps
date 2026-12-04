@@ -29,6 +29,7 @@ const TEXT: Record<string, () => string> = {
   WaterTooLong: () => t("issues.waterTooLong", { distance: roughDistance(30000) }),
   Crossing: () => t("issues.crossing", { ramp: length(onTram() ? 100 : 160) }), // T-3027: the floor, as RampTooShort
   CrossingOverlap: () => t("issues.crossingOverlap"),
+  FlatCrossing: () => t("issues.flatCrossing"), // T-5439: `plan_edges` in sim/src/track/wasm/rebuild.rs
   BesideNoRoom: () => t("issues.besideNoRoom"), // T-1916
   NodeHeading: () => t("issues.nodeHeading"),
   NodeOneSided: () => t("issues.nodeOneSided"),
@@ -76,9 +77,13 @@ const TEXT: Record<string, () => string> = {
   // T-4024: what keeps a segment from taking another track (`Issue::AddTrack`)
   "AddTrack:Tight": () => t("issues.addTrackTight"),
   "AddTrack:NoFit": () => t("blueprintPick.addNone"),
+  // T-5439: what keeps a piece from a new track count (`unfit` in sim/src/track/wasm/rebuild.rs)
+  "AddTrack:OneWay": () => t("issues.addTrackOneWay"),
+  "AddTrack:Planned": () => t("issues.addTrackPlanned"),
   // T-3321: what keeps double track from being rebuilt as single (`single_refusal` in sim/src/track/wasm/rebuild.rs)
   "NoSingle:OneWay": () => t("issues.singleOneWay"),
   "NoSingle:Flyover": () => t("issues.singleFlyover"),
+  "NoSingle:Passing": () => t("issues.singlePassing"), // T-5439: `passing_cuts`' pieces that stay double
   // T-3332: one-track stations
   NoWayBack: () => t("issues.noWayBack"),
   OneWayReach: () => t("issues.oneWayReach"),

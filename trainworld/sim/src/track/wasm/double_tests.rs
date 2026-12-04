@@ -109,11 +109,11 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 }
 
 /// Where doubled track meets single, the single end stays as it was (a plain double-to-single joint), and
-/// a one-way single piece stays single and is refused. T-4518: the part from the west end to S0 made double takes
-/// S0 with it, as a split station where double met single was a double-track station, the double running on
-/// `PASSING_RUN_OUT` past its platform.
+/// T-5439: a plain one-way single piece goes double, its way dropped. T-4518: the part from the west end to S0 made
+/// double takes S0 with it, as a split station where double met single was a double-track station, the double
+/// running on `PASSING_RUN_OUT` past its platform.
 #[test]
-fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
+fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     let (mut a, st, _) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let edges = live(&a);
@@ -126,7 +126,8 @@ fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
     assert!((a.w.net.edge_len[west as usize] - 1120.0).abs() < 2.5, "{}", a.w.net.edge_len[west as usize]);
     assert_eq!((a.w.net.node_tracks(st[0]), a.w.net.node_tracks(st[1])), (2, 1));
     assert!(a.w.svc.lines.iter().any(|l| l.running));
-    // pinned one way: refused, and counted (a piece no line runs on; set by force, as the switch spreads, T-3957)
+    // pinned one way (a piece no line runs on; set by force, as the switch spreads, T-3957), joined to single track
+    // only: no leg, so it goes double, both ways
     let n = node_near(&a, 8000.0, 0.0);
     assert_eq!(a.add_route(&ends([1.0, n as f64, 0.0, 0.0, 0.0], free(9000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -135,9 +136,123 @@ fn the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay() {
     d.tracks.set_way(1);
     a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
     let q = a.rebuild_quote(&[stub], &[], 99.0, 0, 2);
-    assert_eq!((q[0], q[1], q[3]), (0.0, 0.0, 1.0), "{q:?}");
-    assert_eq!(a.rebuild_pieces(&[stub], &[], 99.0, 0, 2), 1);
-    assert_eq!(a.w.net.edge_tracks[stub as usize], 1);
+    assert!(q[0] > 0.0 && (q[1], q[3]) == (1.0, 0.0), "{q:?} {}", a.issue_kinds());
+    assert_eq!(a.rebuild_pieces(&[stub], &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 2);
+    assert!(a.w.net.edge_recs[stub as usize].recs().iter().all(|r| r.way == 0), "the one-way setting is dropped");
+}
+
+/// T-5439: a blueprint run of single pieces ending in a loose end goes double whole, the loose end too, and so does
+/// one with the loose end set one way (as one track of a double left after its other is removed).
+#[test]
+fn a_loose_end_goes_double_one_way_or_not() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let n = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends([1.0, n as f64, 0.0, 0.0, 0.0], free(4500.0, 600.0)), &[], 1, false), 0, "{}", a.issues());
+    let edges = live(&a);
+    assert_eq!(edges.len(), 2);
+    assert_eq!(a.set_edges_tracks(&edges, 2), 0, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), tracks_of(&a, &edges)), (0, vec![2, 2]));
+    assert_eq!(a.undo(), 0);
+    let stub = edge_at(&a, 4500.0, 600.0);
+    let mut d = a.w.net.edge_data(stub).unwrap();
+    d.tracks.set_way(1);
+    a.w.apply(Op::Edge { id: stub, data: Some(d) }).unwrap();
+    assert_eq!(a.set_edges_tracks(&edges, 2), 0, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), tracks_of(&a, &edges)), (0, vec![2, 2]));
+    assert_eq!(a.set_edges_tracks(&edges, 2), 1, "nothing left to change");
+    assert_eq!(a.last_skipped(), 0, "pieces already double are not counted");
+}
+
+/// T-5439: a one-way single leg joined to one track of double track (a lane beside it) stays single and says why,
+/// once for any number of such legs, beside the pieces that change.
+#[test]
+fn a_one_way_leg_stays_single_and_says_why() {
+    let mut a = api();
+    main_and_branch(&mut a);
+    assert_eq!(a.add_route(&ends(on_edge(&a, 4500.0, 0.0), free(5500.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
+    let legs: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 1).collect();
+    assert_eq!(legs.len(), 2);
+    assert_eq!(a.set_edges_oneway(&legs, &[1, 1]), 0, "{}", a.issue_kinds());
+    assert!(legs.iter().all(|&e| matches!(a.w.net.oneway_of(e), 1 | 2)));
+    assert_eq!(a.set_edges_tracks(&legs, 2), 1, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (2, "AddTrack:OneWay".to_string()));
+    assert_eq!(tracks_of(&a, &legs), vec![1, 1]);
+    // with a two-way single piece in the pick, that one changes and the legs' reason still comes back
+    assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(2000.0, 3000.0)), &[], 1, false), 0, "{}", a.issues());
+    let other = edge_at(&a, 1000.0, 3000.0);
+    assert_eq!(a.set_edges_tracks(&[legs[0], legs[1], other], 2), 0, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (2, "AddTrack:OneWay".to_string()));
+    assert_eq!(a.w.net.edge_tracks[other as usize], 2);
+}
+
+/// T-5439: a level change that would make a new flat crossing refuses that piece with `FlatCrossing` (not the ramp
+/// clearance text of `Crossing`), and when the rest of the pick changes the reason still comes back.
+#[test]
+fn a_new_flat_crossing_says_so_beside_the_pieces_that_change() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let lv = |x: f64, y: f64| [0.0, 0.0, x, y, 1.0];
+    assert_eq!(a.add_route(&ends(lv(1500.0, -1500.0), lv(1500.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(lv(6000.0, -1500.0), lv(6000.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+    let (over, apart) = (edge_at(&a, 1500.0, 1000.0), edge_at(&a, 6000.0, 1000.0));
+    assert_eq!(a.set_edges_level(&[over], 0.0), 1);
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "FlatCrossing".to_string()));
+    assert_eq!(a.set_edges_level(&[over, apart], 0.0), 0, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "FlatCrossing".to_string()));
+}
+
+/// T-5439: a type change leaving a busway out says why while the rest changes (`set_edges_kind`).
+#[test]
+fn a_type_change_says_why_a_busway_stays() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_kind(4);
+    assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(3000.0, 3000.0)), &[], 2, false), 0, "{}", a.issues());
+    let (rail, bus) = (edge_at(&a, 1500.0, 0.0), edge_at(&a, 1500.0, 3000.0));
+    assert!(a.w.net.edge_kind[bus as usize].is_busway());
+    assert_eq!(a.set_edges_kind(&[rail, bus], 2), 0, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "BuswayTrack".to_string()));
+    assert_eq!(a.w.net.edge_kind[rail as usize], TrackKind::HighSpeed);
+}
+
+/// T-5439: double track at a station with passing tracks too short to go single past it stays double whole, and is
+/// refused with that reason, so the notice never says it went single.
+#[test]
+fn a_piece_a_passing_station_keeps_double_is_refused_with_why() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(250.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 125.0, 0.0);
+    assert_eq!(a.add_station(3, e, 125.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
+    let edges = live(&a);
+    assert_eq!(a.set_edges_tracks(&edges, 1), 1, "{}", a.issue_kinds());
+    assert_eq!((a.last_skipped() as usize, a.issue_kinds()), (edges.len(), "NoSingle:Passing".to_string()));
+    assert!(tracks_of(&a, &edges).iter().all(|&t| t == 2));
+}
+
+/// T-5439: built track with a track added by Add a track, still in the blueprint, keeps its count and says why.
+#[test]
+fn a_piece_with_a_planned_track_keeps_its_count_and_says_why() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e = edge_at(&a, 1500.0, 0.0);
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let mut recs = d.tracks.recs().to_vec();
+    recs[1].planned = true;
+    d.tracks = crate::track::net::Tracks::from_recs(recs);
+    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    assert_eq!(a.rebuild_pieces(&[e], &[], 99.0, 0, 1), 1);
+    assert_eq!((a.last_skipped(), a.issue_kinds()), (1, "AddTrack:Planned".to_string()));
+    let q = a.rebuild_quote(&[e], &[], 99.0, 0, 3);
+    assert_eq!(q[3], 1.0, "{q:?}");
+    assert!(a.issue_kinds().contains("AddTrack:Planned"), "{}", a.issue_kinds());
 }
 
 // ---- T-3321: double track rebuilt as single

@@ -2379,10 +2379,13 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   settings, with nothing back for the old (`TrackWorld::apply_priced` sets the charge), plus the trains the lines
   then need. The Select tool's bar does it ([ui-building.md](ui-building.md) "The Select tool").
   **Single track as double** (T-3296, Anita 2026-11-12; `Want.tracks`, `single_ok` in `rebuild.rs`, `rebuild_pieces`'s
-  `tracks` 2): the same pick makes every single-track piece of regular rail that runs both ways double in place (same
-  centre line, ids, stations and lines; its stored way and joins are cleared). A piece set to run one way, high-speed
-  track (single only as a flyover's leg), a crossover and a piece the track model refuses (a crossing the second lane
-  would make, a curve too tight) stay single and are refused as in any rebuild. Stations on the doubled track become
+  `tracks` 2): the same pick makes every single-track piece of regular rail double in place (same centre line, ids,
+  stations and lines; its stored way and joins are cleared). T-5439 (Anita 2026-12-04): a piece set to run one way
+  goes plain double too, its way dropped, unless it is a one-way leg (`one_way_leg`: joined at an end to one track of
+  wider track, a flyover's leg or a lane beside double track; `Issue::AddTrack` "OneWay"). That leg, high-speed track
+  (single only as a flyover's leg), a crossover, a built piece with a track still in the blueprint (Add a track,
+  "Planned") and a piece the track model refuses (a new flat crossing, `Issue::FlatCrossing`; a curve too tight) stay
+  single and are refused as in any rebuild, each with its reason. Stations on the doubled track become
   double-track stations (platforms both sides, priced as such, `node_tracks`), and the quote charges every built station
   at an end of a doubled piece. The price is the full price of the double track and those stations, nothing back for
   the single, as for a level. The ends need nothing of their own: a doubled stretch meets the single track beside it
@@ -2406,7 +2409,8 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   passing tracks (T-3339) or a platform each way (T-3971) stays a double-track passing place: each picked piece at it keeps double track along the
   platform's reach and `PASSING_RUN_OUT` (20 m) past it (a station on a piece, T-4518: along its platform and 20 m
   either side), split there in the same edit (`passing_cuts`, `Op::Split`, free), and goes single beyond; a piece too short to split that way (under 10 m of single left), one that will not
-  split there (a ramp), or one whose level or type changes in the same rebuild stays double whole, not refused.
+  split there (a ramp), or one whose level or type changes in the same rebuild stays double whole; one left with
+  nothing else to change is refused with its reason (T-5439, `Issue::NoSingle` "Passing").
   Blueprint double track made single (`set_edges_tracks` 1) is free and one undoable edit; built is final.
   **Picking between stations** (T-4518, Anita 2026-11-27: a click still picks between two stations; `windows` in
   `rebuild.rs`, the `*_parts` exports): a station off the track (an anchor) leaves its piece whole, so a pick may name

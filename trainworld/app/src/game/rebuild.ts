@@ -70,6 +70,9 @@ export interface RebuildChoice { level: Level | null; kind: RebuildKind | null; 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
   ({ ...partsOp(p.edges, p.parts), stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 });
 
+/** T-5439: the quote's issues that say why a picked piece keeps what it has (`plan_edges` in sim/src/track/wasm/rebuild.rs) */
+const REFUSALS = ["NoSingle:", "OneWayNoWay:", "AddTrack:", "BuswayTrack", "FlatCrossing"]; // i18n-ignore
+
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Promise<RebuildQuote | null> {
   const v = world.peek()?.version ?? -1, op = opOf(p, c);
@@ -78,7 +81,7 @@ export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Pro
   // the quote, the cuts' stretches, why pieces are refused, then how the changed edges would look (clockEdits.ts `rebuildQuoteAnswer`)
   const d = answer.subarray(1, 1 + answer[0]), nc = answer[1 + answer[0]], rows = answer.subarray(2 + answer[0], 2 + answer[0] + nc);
   const nLooks = answer[answer.length - 1], looksAt = answer.length - 1 - nLooks;
-  const kinds = String.fromCharCode(...answer.subarray(2 + answer[0] + nc, looksAt)).split("\n").filter((k) => k.startsWith("NoSingle:") || k.startsWith("OneWayNoWay:"));
+  const kinds = String.fromCharCode(...answer.subarray(2 + answer[0] + nc, looksAt)).split("\n").filter((k) => REFUSALS.some((r) => k.startsWith(r)));
   const looks = looksOf(answer.subarray(looksAt, looksAt + nLooks));
   const cuts = new Map<number, Stretch>(), len = new Map<number, number>();
   for (let k = 0; k + 5 < rows.length; k += 6) len.set(rows[k + 1], Math.max(len.get(rows[k + 1]) ?? 0, rows[k + 3]));

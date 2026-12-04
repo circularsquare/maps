@@ -1008,6 +1008,9 @@ pub enum Issue {
     /// A viaduct or cut and cover tunnel over more than `WATER_SPAN_MAX` of unbroken water (T-1930).
     WaterTooLong { edge: u32 },
     Crossing { e1: u32, e2: u32, x: f64, y: f64, overlap: bool },
+    /// T-5439: a rebuild of track (level, type or track count) that would make a flat crossing of `e1` and `e2` not
+    /// there now (`plan_edges`); unlike `Crossing`, both tracks are level where they cross.
+    FlatCrossing { e1: u32, e2: u32 },
     NoSuchNode { node: u32 },
     NoSuchEdge { edge: u32 },
     /// T-4080: no such kept bus stop, or one placed outside the world.
@@ -1117,10 +1120,11 @@ pub enum Issue {
     Alongside { edge: u32 },
     /// T-4024: Add a track refused on piece `edge`'s segment: `why`
     /// "Tight" (a curve too tight for the new outer track), "NoFit" (anything else, the most tracks a piece holds
-    /// among them, T-4085).
+    /// among them, T-4085). T-5439: also a track count change refused (`rebuild.rs` `unfit`): "OneWay" (a one-way
+    /// flyover leg or lane beside double track), "Planned" (a track still in the blueprint).
     AddTrack { edge: u32, why: &'static str },
     /// T-3321: double track that cannot be rebuilt as single, and the thing that needs it double
-    /// (`rebuild.rs` `single_refusal`).
+    /// (`rebuild.rs` `single_refusal`; T-5439: "Passing", a station with passing tracks, `passing_cuts`).
     NoSingle { edge: u32, why: &'static str },
     /// Construct with nothing left to construct (T-849).
     NothingToConstruct,

@@ -463,12 +463,13 @@ impl TrackApi {
             }
         };
         let plan = self.plan_pick(ids, parts, None, Some(kind), None, false, &[]);
-        self.run_plan(plan, false)
+        self.run_plan(plan)
     }
 
     /// Make blueprint track `tracks` 2 (single made double, T-3296; or 3+ tracks reduced to 2, T-5009) or 1 (2+
     /// tracks made single, T-3321, T-5009), shape and level unchanged, by the rules of rebuilding built track
-    /// (`rebuild_pieces`). Pieces that cannot (single track that runs one way; track `single_refusal` keeps wider;
+    /// (`rebuild_pieces`). Pieces that cannot (a one-way flyover leg or lane beside double track, T-5439: other one-way
+    /// single track goes plain double; track `single_refusal` or a station's passing tracks keep wider;
     /// a reduction that would leave a line with no way), constructed track and pieces the track model refuses stay
     /// and are counted in `last_skipped`; pieces that have the count already are not. One undoable edit, free.
     /// Returns 1 when nothing changed. Either way the issues say why pieces stayed, if any did.
@@ -483,7 +484,7 @@ impl TrackApi {
             return 1;
         }
         let plan = self.plan_pick(ids, parts, None, None, Some(tracks), false, &[]);
-        self.run_plan(plan, true)
+        self.run_plan(plan)
     }
 
     /// Put several blueprint edges on one level (T-815), one undoable edit. Each piece's corners go
@@ -505,13 +506,13 @@ impl TrackApi {
     /// end of a part goes to the level with it and ramps beyond.
     pub fn set_parts_level(&mut self, ids: &[u32], parts: &[u32], level: f64) -> u32 {
         let plan = self.plan_pick(ids, parts, Some(Lv::of_levels(level)), None, None, false, &[]);
-        self.run_plan(plan, false)
+        self.run_plan(plan)
     }
 
     /// A blueprint plan applied as one undoable edit, free; the pieces it left out counted in `last_skipped`, and the
-    /// ids it did not take given back (`release` skips live ones). 1 when nothing changed, with the plan's problems;
-    /// `say`: with them after a change too.
-    fn run_plan(&mut self, plan: super::rebuild::Plan, say: bool) -> u32 {
+    /// ids it did not take given back (`release` skips live ones). 1 when nothing changed; either way with the plan's
+    /// problems (T-5439: why pieces stayed, for the notice).
+    fn run_plan(&mut self, plan: super::rebuild::Plan) -> u32 {
         self.skipped = plan.refused.len() as u32;
         if plan.take.is_empty() {
             self.release(&plan.fresh.0, &plan.fresh.1);
@@ -522,7 +523,7 @@ impl TrackApi {
         let r = self.run(Op::Batch(plan.take));
         self.release(&plan.fresh.0, &plan.fresh.1);
         self.skipped = plan.refused.len() as u32;
-        if r == 0 && say {
+        if r == 0 {
             self.issues = plan.issues;
         }
         r

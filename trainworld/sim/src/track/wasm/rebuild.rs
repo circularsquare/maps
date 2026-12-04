@@ -411,10 +411,21 @@ fn kind_ok(d: &EdgeData, w: Want) -> bool {
     !(w.kind.is_some() && d.kind.is_busway())
 }
 
-/// T-3296, T-5220: widening a piece to `w.tracks`: single track that runs both ways, or any wider bundle. A
-/// one-way single track (a flyover's leg, a lane beside double track) stays single.
-fn wider_ok(d: &EdgeData, w: Want) -> bool {
-    w.tracks.is_some_and(|t| t > d.tracks.n() && (d.tracks.n() >= 2 || !matches!(d.tracks.single_way(), 1 | 2)))
+/// T-3296, T-5220, T-5439: widening piece `e` (`d`) to `w.tracks`, but for a one-way leg (`one_way_leg`).
+fn wider_ok(net: &Network, d: &EdgeData, w: Want, e: u32) -> bool {
+    w.tracks.is_some_and(|t| t > d.tracks.n() && (d.tracks.n() >= 2 || !one_way_leg(net, e)))
+}
+
+/// T-5439: single piece `e` runs one way and is joined at an end to one track of wider track: a flyover's leg or a
+/// lane beside double track. Other one-way single track goes plain double, its way dropped (Anita 2026-12-04).
+fn one_way_leg(net: &Network, e: u32) -> bool {
+    matches!(net.oneway_of(e), 1 | 2) && (0..2).any(|w| joined_to(net, e << 1 | w, |o| net.edge_tracks[o as usize] >= 2))
+}
+
+/// T-3321, T-5439: single track end `c` joined to one track across its node: a side join that counts, or a link to a
+/// track of a piece `to` takes.
+fn joined_to(net: &Network, c: u32, to: impl Fn(u32) -> bool) -> bool {
+    net.side_join_applies(c) || net.end_join(c) == Join::Link && net.linked_ends(c, 0).iter().any(|&(o, _)| to(o >> 1))
 }
 
 /// T-3321, T-5009, T-5220: wider track reduced to fewer tracks (`n > t`). What keeps a piece from going single is
@@ -423,10 +434,16 @@ fn fewer_ok(d: &EdgeData, w: Want) -> bool {
     w.tracks.is_some_and(|t| d.tracks.n() > t)
 }
 
-/// Whether `d` is fit for the plan's track count: it has it already, or can change to it.
-fn tracks_ok(d: &EdgeData, w: Want) -> bool {
-    // T-4085: a piece with a track still in the blueprint keeps its count until Construct
-    w.tracks.map_or(true, |t| d.tracks.n() == t || !d.tracks.any_planned() && (wider_ok(d, w) || fewer_ok(d, w)))
+/// T-5439: why piece `e` (`d`) cannot take the plan's track count or type, None when it has them already or can
+/// change to them. Every piece the plan refuses says why, so a pick's notice never blames the pieces that changed.
+fn unfit(net: &Network, d: &EdgeData, w: Want, e: u32) -> Option<Issue> {
+    if w.level.is_none() && !kind_ok(d, w) {
+        return Some(Issue::BuswayTrack { edge: e });
+    }
+    // T-4085: a piece with a track still in the blueprint (Add a track) keeps its count until Construct
+    let planned = d.tracks.any_planned();
+    let fit = w.tracks.map_or(true, |t| t == d.tracks.n() || !planned && (wider_ok(net, d, w, e) || fewer_ok(d, w)));
+    (!fit).then(|| Issue::AddTrack { edge: e, why: if planned { "Planned" } else { "OneWay" } })
 }
 
 /// T-5009, T-5220: the slots removed when reducing piece `e` (of `n > target >= 2` tracks) to `target` tracks:
@@ -558,11 +575,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
             if f == e {
                 continue;
             }
-            if net.one_way_single(f)
-                && p.side[k] != p.side[me]
-                && (net.side_join_applies(c)
-                    || net.end_join(c) == Join::Link && net.linked_ends(c, 0).iter().any(|&(o, _)| o >> 1 == e))
-            {
+            if net.one_way_single(f) && p.side[k] != p.side[me] && joined_to(net, c, |o| o == e) {
                 return Some("OneWay");
             }
         }
@@ -837,7 +850,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
     let mut d = net.edge_data(e)?;
     let mut changed = false;
     // judged on the piece as it is: a type change and a track count change go together
-    let (wider, fewer) = (wider_ok(&d, w), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
+    let (wider, fewer) = (wider_ok(net, &d, w, e), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
     if let Some(level) = w.level {
         if !d.pis.iter().chain(d.thru.iter()).all(|p| p.level == level) {
@@ -902,7 +915,7 @@ fn prune(net: &Network, cand: &mut Vec<u32>, w: Want, refused: &mut Vec<u32>, ro
 /// the node named, or for a piece outside the pick, the picked pieces at its ends. Of two picked
 /// pieces that cross, the later one. A problem on track beyond the pick that a station's ramp takes is the
 /// picked piece's at that station (T-3241).
-fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)], bey: &Beyond) -> Vec<u32> {
+fn culprits(net: &Network, cand: &[u32], issues: &[Issue], bey: &Beyond) -> Vec<u32> {
     let picked = |e: u32| cand.binary_search(&e).is_ok();
     let mut out = vec![];
     let at_node = |n: u32, out: &mut Vec<u32>| {
@@ -931,7 +944,7 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
     };
     for i in issues {
         match *i {
-            Issue::Crossing { e1, e2, .. } => pair(e1, e2, &mut out),
+            Issue::Crossing { e1, e2, .. } | Issue::FlatCrossing { e1, e2 } => pair(e1, e2, &mut out),
             Issue::Geom { edge: e, .. }
             | Issue::GroundOverWater { edge: e, .. }
             | Issue::WaterTooLong { edge: e }
@@ -977,9 +990,6 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
             _ => {}
         }
     }
-    for &(e1, e2) in flats {
-        pair(e1, e2, &mut out);
-    }
     out.sort_unstable();
     out.dedup();
     out
@@ -1003,7 +1013,7 @@ fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
         }
     };
     for &e in cand {
-        let Some(d) = net.edge_data(e).filter(|d| d.tracks.n() == 1 && wider_ok(d, w)) else { continue };
+        let Some(d) = net.edge_data(e).filter(|d| d.tracks.n() == 1 && wider_ok(net, d, w, e)) else { continue };
         for n in [d.a, d.b].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
             if !net.one_track(n) {
                 continue;
@@ -1171,13 +1181,17 @@ impl TrackApi {
         let (cuts, stay, fresh) = self.passing_cuts(&doubles, level, kind);
         let w = Want { level, kind, tracks, stations: &stations, ext: &[], cuts: &cuts, stay: &stay };
         let net = &self.w.net;
+        keep.extend(stay.iter().filter(|&&e| edge_op(net, w, e).is_none()).map(|&e| (e, "Passing"))); // T-5439: else unchanged
+        keep.sort_unstable_by_key(|k| k.0);
         let mut cand = want.clone();
         // a piece that cannot take the track count asked for is refused whole, level and type included
+        let mut unfits: Vec<Issue> = vec![];
         cand.retain(|&e| {
-            (built_ok || !net.edge_built[e as usize])
-               
-                && keep.binary_search_by_key(&e, |k| k.0).is_err()
-                && net.edge_data(e).is_some_and(|d| tracks_ok(&d, w) && (level.is_some() || kind.is_none() || kind_ok(&d, w)))
+            let ok = (built_ok || !net.edge_built[e as usize]) && keep.binary_search_by_key(&e, |k| k.0).is_err();
+            let why = net.edge_data(e).filter(|_| ok).map(|d| unfit(net, &d, w, e));
+            let fit = matches!(why, Some(None));
+            unfits.extend(why.flatten());
+            fit
         });
         let mut refused: Vec<u32> = want.iter().copied().filter(|e| cand.binary_search(e).is_err()).collect();
         let mut root = refused.clone();
@@ -1188,15 +1202,11 @@ impl TrackApi {
             v
         };
         let before = flat(net);
-        // the track model accepts `ops` with no new flat crossing; else its problems and the new crossings
-        let try_ops = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), (Vec<Issue>, Vec<(u32, u32)>)> {
-            match tw.trial_light(Op::Batch(ops), |tw| flat(&tw.net)) {
-                Ok((_, after)) => {
-                    let new: Vec<(u32, u32)> = after.iter().filter(|k| before.binary_search(k).is_err()).map(|k| (k.0, k.1)).collect();
-                    if new.is_empty() { Ok(()) } else { Err((vec![], new)) }
-                }
-                Err(e) => Err((e, vec![])),
-            }
+        // the track model accepts `ops` with no new flat crossing; else its problems, a new flat crossing among them
+        let try_ops = |tw: &mut TrackWorld, ops: Vec<Op>| -> Result<(), Vec<Issue>> {
+            let (_, after) = tw.trial_light(Op::Batch(ops), |tw| flat(&tw.net))?;
+            let new: Vec<Issue> = after.iter().filter(|k| before.binary_search(k).is_err()).map(|k| Issue::FlatCrossing { e1: k.0, e2: k.1 }).collect();
+            if new.is_empty() { Ok(()) } else { Err(new) }
         };
         // T-3889: rail and tram may join, so a change of family no longer takes whole stretches; it
         // still goes in one trial with its stations and lines
@@ -1281,7 +1291,7 @@ impl TrackApi {
                 }
                 Ok(flat)
             })();
-            let (issues, flats) = match prep {
+            let issues = match prep {
                 Ok(ops) => match try_ops(&mut self.w, ops.clone()) {
                     Ok(()) => {
                         take = ops;
@@ -1289,14 +1299,14 @@ impl TrackApi {
                     }
                     Err(x) => x,
                 },
-                Err(i) => (vec![i], vec![]),
+                Err(i) => vec![i],
             };
             if !issues.is_empty() {
                 last_issues = issues.clone();
             }
-            let blamed = culprits(&self.w.net, &cand, &issues, &flats, &bey);
+            let blamed = culprits(&self.w.net, &cand, &issues, &bey);
             if !bey.runs.is_empty() && !issues.is_empty() {
-                let own = culprits(&self.w.net, &cand, &issues, &flats, &Beyond::default());
+                let own = culprits(&self.w.net, &cand, &issues, &Beyond::default());
                 for r in &bey.runs {
                     if blamed.binary_search(&r.anchor).is_ok() && own.binary_search(&r.anchor).is_err() {
                         why.push((r.station, issues.clone()));
@@ -1329,7 +1339,7 @@ impl TrackApi {
                 keep_rebuild_conns(&self.w.net, &mut more);
                 match try_ops(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
-                    Err((issues, _)) => {
+                    Err(issues) => {
                         if !issues.is_empty() {
                             last_issues = issues;
                         }
@@ -1364,7 +1374,7 @@ impl TrackApi {
                 keep_rebuild_conns(&self.w.net, &mut more);
                 match try_ops(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
-                    Err((issues, _)) => {
+                    Err(issues) => {
                         if !issues.is_empty() {
                             last_issues = issues;
                         }
@@ -1401,12 +1411,12 @@ impl TrackApi {
                 last_issues = vec![Issue::Geom { edge: e, issue: GeomIssue::RampTooShort(0) }];
             }
         }
-        // T-3321: what keeps double track double is named beside the track model's problems
-        let mut whys: Vec<&str> = vec![];
-        for &(edge, why) in &keep {
-            if !whys.contains(&why) {
-                whys.push(why);
-                last_issues.push(Issue::NoSingle { edge, why });
+        // T-3321, T-5439: what keeps a piece from its new count or type is named beside the track model's problems
+        let mut whys: Vec<String> = vec![];
+        for i in keep.iter().map(|&(edge, why)| Issue::NoSingle { edge, why }).chain(unfits) {
+            if !whys.contains(&super::issue_kind(&self.w.net, &i)) {
+                whys.push(super::issue_kind(&self.w.net, &i));
+                last_issues.push(i);
             }
         }
         let beyond: Vec<(u32, u32, f64)> = bey.runs.iter().filter(|r| moved_node(r.station)).flat_map(|r| r.edges.iter().copied()).collect();
@@ -1583,6 +1593,7 @@ impl TrackApi {
             if !plan.refused.contains(&e) {
                 plan.refused.push(e);
                 plan.root.push(e);
+                plan.issues.push(Issue::SplitPoint { edge: e }); // T-5439: under `MIN_WINDOW` between the stations
             }
         }
         plan.refused.sort_unstable();
@@ -1595,8 +1606,8 @@ impl TrackApi {
     /// T-3339: the double pieces of `doubles` (going single) that end at a station with passing tracks. The
     /// station keeps double track along its platform and `PASSING_RUN_OUT` past it on that piece, and the rest of
     /// the piece goes single: split there (`Cut`). A piece too short for that, one that will not split there (a
-    /// ramp), or one whose level or type changes in the same rebuild stays double whole (`stay`), not refused.
-    /// Returns the cuts, the pieces that stay (sorted), and the node and edge ids handed out.
+    /// ramp), or one whose level or type changes in the same rebuild stays double whole (`stay`; refused as `NoSingle`
+    /// "Passing" when nothing else changes). Returns the cuts, the pieces that stay (sorted), and the ids handed out.
     fn passing_cuts(&mut self, doubles: &[u32], level: Option<Lv>, kind: Option<TrackKind>) -> (Vec<Cut>, Vec<u32>, (Vec<u32>, Vec<u32>)) {
         let (mut cuts, mut stay, mut fresh) = (vec![], vec![], (vec![], vec![]));
         // every id is handed out before any trial: a trial's undo frees the ids it used, and a later hand-out
