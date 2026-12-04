@@ -5,8 +5,11 @@ maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2
 stdin; exit 2 with the reason on stderr refuses the call. `python tree_guard.py --test <path>` prints the verdict.
 """
 import json
+import os
 import re
 import sys
+import time
+from pathlib import Path
 
 DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md")
 TREE = re.compile(r"^(.*?)[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](trainworld[\\/](?:TASKS|DECISIONS|ARCHIVE|LINES)\.md)$", re.I)
@@ -35,6 +38,20 @@ def main():
     if msg:
         sys.stderr.write(msg + "\n")
         return 2
+    try:
+        dl = float(os.environ.get("TW_WORKER_DEADLINE") or 0)
+        flag = os.environ.get("TW_WORKER_WARNED") or ""
+        if dl and flag and time.time() >= dl - 600 and not Path(flag).exists():
+            Path(flag).write_text(f"{int(time.time())}\n", encoding="utf-8")
+            left_m = max(1, int(round((dl - time.time()) / 60)))
+            note = (
+                f"WRAP-UP WARNING: ~{left_m} min left before this worker's timeout. "
+                "Stop starting new work, leave the tree compiling cleanly, write your exact state "
+                "and remaining items to notes/T-xxxx.md, stop Vite/background commands, and write your final report now."
+            )
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note}}))
+    except Exception:
+        pass
     return 0
 
 

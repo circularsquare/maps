@@ -191,7 +191,7 @@ def worker_hooks():
                 ],
             },
             {
-                "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                "matcher": ".*",
                 "hooks": [
                     {
                         "type": "command",
@@ -427,12 +427,15 @@ def run(a):
         cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
         say("starting claude -p (model=%s, account=%d, timeout=%dm)" % (a.model, a.account, a.timeout))
 
+        run_env = claude_audit.clean_env(a.account)
+        run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
+        run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
         try:
             proc = subprocess.run(
                 cmd,
                 input=prompt,
                 cwd=str(tree),
-                env=claude_audit.clean_env(a.account),
+                env=run_env,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",

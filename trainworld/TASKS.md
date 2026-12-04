@@ -207,7 +207,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
 - T-5436 [P2] {L:checks} Add coalesced load-invariant check for workers and load changes
-  - Context: Anita 12-04: catch extra load solves (T-5433) and post-load MARKET_UNIT pack re-fetches (T-5434) early without running perf_bench on every landing.
+  - Context: Check script (checks/load-invariants.mjs), shared static-serve, and guarded snap8800.py hook landed on master (Sonnet review fixes verified). Remaining: run one live ode trainworld/checks/load-invariants.mjs run once 8800 rebuilds.
   - Goal: A lightweight converted nyc+tokyo check asserts solves==1, 0 aborted load solves, 0 duplicate pack fetches, and 0 404 packs, coalesced at most once per 4h when workers/load/demand changed.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
@@ -238,6 +238,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
+- T-5451 [P3] {L:small-fixes} Show all-cities country mode shares using stored bare walk/car splits
+  - Context: Anita 12-04: in the Cities panel with 'Show countries' enabled, country ridership shares currently only sum regions that are loaded (omitting unbuilt cities). Would rather show figures reflective of all cities in the country without loading unbuilt cities, by storing each city's fixed bare walk-vs-car trip split and adding it in.
+  - Goal: Country rows in the Cities panel reflect all cities in each country by combining loaded cities' live results with stored per-city bare walk/car baseline splits, without loading unbuilt cities.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -469,6 +472,10 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
+- T-5449 [P3] {L:passing-tracks} Show built passing tracks properly in Crowding Panel
+  - Context: Unification audit 12-04 (Group C, post-0.5): CrowdingUpgrades/upgradeCosts omits station_passing_state, so built passing tracks appear ineligible and on cells enter toRemove even though set_station_upgrade refuses removing passing tracks.
+  - Goal: Crowding Panel reads station_passing_state identically to StationUpgrades and never queues built passing tracks for removal.
+  - Other: notes/unification-audit-2026-12-04.md
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
   - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
@@ -544,9 +551,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
-- T-5382 [P2] {L:memory} {after:0.5 publish} Keep distant out-of-focus regions near constant memory
-  - Context: Anita (12-03): high post-0.5 priority because many players still cannot open big saves. Aggressively cut memory for areas distant from focus so memory barely scales with built network outside the current city; some loss of accuracy is fine.
-  - Goal: Design and build distant-region memory shedding so memory stays nearly flat as players build outside the active city.
+- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory (taking, 2026-12-04, agent t5382-memory-breakdown)
+  - Context: Anita (12-03 & 12-04): high priority because many players cannot open big saves. Unblocked starting alongside v0.5 track rework (12-04): start with Stage 0 measurement & permanent reference doc (docs/memory-breakdown.md), then audited Stages 1-2 quick wins (aux focus, MapLibre tile cache), then opt-in ghosting (Stages 3-5: frozen distant figures when enabled, previous-session figures on load except full refresh after game update, target ~1 GB above focused city alone).
+  - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
+  - Other: notes/T-5382-plan.md
 - T-3523 [P3] {L:open-source} Make the public repo the real one
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
@@ -609,7 +617,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
   - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5420 [P1] {L:track-rework} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2) (taking, 2026-12-04, agent crossovers-ladder-delete-s2a-fin2)
+- T-5420 [P1] {L:track-rework} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2) (taking, 2026-12-04, agent crossovers-ladder-delete-r1)
   - Context: Stage 2 of T-5415 after cycle-search-s1 lands. Deletes ~2k lines of legacy ladders in crossovers.rs and wires paths.rs/detour.rs to net/cycle.rs.
   - Goal: crossovers.rs shrinks by ~2k lines with all cycle/turnback routing served by net/cycle.rs.
   - Other: notes/T-5415.md
@@ -641,12 +649,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split from T-5420 after Neon audit (artifacts/trainworld/gemini/t5420-s2-audit.md) so Stage 2a lands green first without mixing hop-search shifts. Delete REVERSAL_SEARCH_S and relaxed search from paths.rs and params.rs, port route.rs drawn_crossover step 3 to Corridor::walk, and add the 9 Stage 2 tests.
   - Goal: paths.rs <= 1,560 lines without REVERSAL_SEARCH_S and all 9 Stage 2 tests pass.
   - Other: notes/T-5415.md
-- T-5430 [P1] {L:track-rework} Allow deleting individual tracks added to a station (taking, 2026-12-04, agent station-track-map-delete-resolve)
-  - Context: Anita 12-04: delete tracks on the map only (keep platforms view for platforms plus the + add-track exception). Hovering +-added tracks at a station currently selects the entire station even in one-track delete (toolDelete.ts stationAt/stationUnder).
-  - Goal: One-track delete on the map deletes an individual added track at a station without suggesting or deleting the whole station.
-- T-5437 [P1] {L:track-rework} Fix wobbly start point and spacing jump in snap-next-to-track (taking, 2026-12-04, agent snap-beside-track-wobble-fix)
-  - Context: Anita 12-04 playtest: snap next to track makes the initial clicked point wobble as the second point moves, oscillating between two spacings instead of staying fixed (and curving cleanly around stations).
-  - Goal: Snap-next-to-track keeps the clicked start point fixed at one consistent track spacing while curving smoothly around stations.
 - T-5439 [P1] {L:track-rework} Fix loose-end double-track upgrade and false none-of-N toast
   - Context: Anita 12-04 playtest: converting 13 single-track pieces to double track converted 12 of 13, refused only the last loose end despite clear space, and falsely toasted 'none of the 13 pieces can go to double track'.
   - Goal: All clear single-track pieces (including loose ends) convert cleanly to double track, and partial/refusal messages report accurate counts and reasons.
@@ -662,10 +664,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Fix landed on master (deleted bend() smoothstep warping; fresh local tangent-arc curves with settings-keyed cache, two-way flip, per-request localOff, and center-line leaveOf; 7128 unit tests pass). Repeat stays open until Anita confirms snaking is gone on 8800.
   - Goal: Track ghost draws clean local curves between sim previews for starts on existing track/stations and all modes without snaking; verified by Anita on 8800.
   - Other: notes/repeats.md; notes/T-5443.md
-- T-5444 [P1] {L:track-rework} Unify platform dragging across all normal station types (taking, 2026-12-04, agent unify-platform-drag)
-  - Context: Anita 12-04: after T-5431, 3 gaps remain in PlatformPicture.tsx and platpic.rs: 2-platform by-axis joint/legacy stations disable drag completely, Slot stations omit the middle island drop zone in DOM, and 1-track by-axis stations highlight targets set_station_way refuses.
-  - Goal: Every normal 2-track station (mid-piece or joint/by-axis) drags uniformly, Slot stations highlight and accept middle island drops, and 1-track drag targets match sim eligibility.
-  - Other: notes/T-5444.md
+- T-5445 [P1] {L:track-rework} Unify Slot node station actions with anchor stations
+  - Context: Unification audit 12-04 (Cluster 1): PlatformAt::Slot node stations disable click-to-remove platform (PlatformPicture/platpic.rs), lose track count/island in Copy layout (layout.rs), report cut instead of oneWay on one-way blocks (lines.rs), and skip track-purpose filtering (platforms.rs/platgoal.rs).
+  - Goal: Slot node stations support click-to-remove platform, accurate Copy layout, one-way reach reasons, and track-purpose filtering identically to On anchor stations.
+  - Other: notes/unification-audit-2026-12-04.md
+- T-5447 [P1] {L:track-rework} Unify 3+ track, tram, and one-way drawing rules (taking, 2026-12-04, agent unify-track-drawing)
+  - Context: Unification audit 12-04 (Cluster 3): trackSnap.ts blocks non-adjacent manual crossovers on 3+ bundles, Ctrl on 3+/4-track tram enables street snap and drops to 2 tracks, free tram stops ignore 3+ count, snapped tram/busway routes skip end-rail alignment, and stationSnap ignores oneWay across joints.
+  - Goal: Remove hardcoded 2-track and adjacent-slot limits so 3+/quad crossovers, 3+ trams, busway end alignment, and one-way station snaps match sim rules.
+  - Other: notes/unification-audit-2026-12-04.md
+- T-5448 [P2] {L:track-rework} {after:T-5416} Allow Line Inspector stop edits on partly-built lines
+  - Context: Unification audit 12-04 (Cluster 4): LineInspector and ExactStops disable remove/reorder/split/pick whenever planStops is set, even though passed-stop add, sorting, Exact toggle, and map/GroupInspector edits still work. Best done cleanly on top of T-5416 RunStop model.
+  - Goal: Line Inspector allows removing, reordering, splitting, and picking stops on partly-built lines consistently with map and GroupInspector edits.
+  - Other: notes/unification-audit-2026-12-04.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

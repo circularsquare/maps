@@ -1,0 +1,104 @@
+# T-5382 plan: keep distant regions near constant memory
+
+Read-only exploration; nothing was edited or run. I could not write the plan file because this session has no write tool, so the plan is this message.
+
+## Where memory is today
+
+Measured on her Asia save, 1 solving worker, 30 s after the final, 4,268 MB in all (`notes/T-3917.md:128-137`):
+
+| Bucket | MB | Grows with | Source |
+|---|---|---|---|
+| Solving worker WASM | 1,489 (1,232 in use) | zones reached, market packs open | cities about 572, market about 662 (`notes/T-3373-B-plan.md:221`) |
+| Aux worker WASM | 225 (385 on North America) | a commute copy of every open zone | `docs/demand-runtime.md:136`, `memoryCheck.ts:35-38` |
+| Clock worker | 581 (JS 124, buffers 168, WASM 289) | stations, track, trains | T-3917 |
+| Page JS + ArrayBuffers | 462, rising to 860-1,200 in play | results, bubble sums, drawn network | T-3917, `notes/T-3493.md` |
+| GPU process | 426, rising to 1,030 in 15 min | map tiles while flying between cities | T-3917 |
+| Other workers | 209-326 | not broken down | T-3917 |
+| Renderer in no heap | 780-1,170 | not broken down | T-3917 |
+
+Per-unit rates from the notes:
+- **A reached zone:** median 3.0 MB in a solving worker, Shanghai 30 (`notes/T-1169.md:80`). Coarse is only 0.7 of fine (`demandLod.ts:34`).
+- **A market pack:** 2.0 MB each, about 2.2 open per reached zone (`T-1169.md:82-84`).
+- **Whole tab:** about 0.8 GB per 1,000 stations (`notes/T-3757.md:42`).
+
+Three facts shape the design:
+
+1. **Big saves are one cluster.** Asia has 120 of 123 zones in one cluster, all-China 170 of 171 (`T-3373-B-plan.md:226`). "Park clusters no edit touches" (T-3071 option D) therefore frees almost nothing as it stands.
+2. **About half the growth is outside the demand workers and unexplained.** The 7,070-station player save takes 7.7 GB with only 2.36 GB of demand WASM (`T-3757.md:31`, `:102`). No note breaks down the other 5.3 GB; `liveMemory.ts:7-11` is a fit. This needs a live heap measurement before anything is sized.
+3. **WASM never shrinks.** 400-470 MB of Asia's solving worker sits empty once zones go coarse (`T-3917.md:141`), and a restart to return it costs a 4-5 minute whole re-solve, so it is put off (`demandClientMemory.ts:478-485`).
+
+The save itself is tiny and holds no demand data (`T-3071.md:9`), so shedding demand memory cannot corrupt a save.
+
+## The invariant, and the design that follows
+
+A line's figures are the sum of each population's contribution on its route nodes. That contribution is a few small arrays per period (`SnapPeriod`, `demandShown.ts:40-69`), and since T-3373 stage 2 the sums are exact in any order.
+
+So a distant zone can be held as a "ghost": its pack closed, its last solved contribution kept (tens of KB, estimated). Lines, stations, money and trains keep reading it. The pieces mostly exist:
+- frozen loads in the local solve (`demandWorkerTools.ts:423`)
+- the store of figures on screen (`ShownStore`, `demandShown.ts:247`)
+- carrying route nodes to a new network (`remapKept`)
+- per-zone measured memory in the save header (`demandCosts`, T-3373 stage 8)
+
+T-1206 stage 6 already names the idea: "coarse zones solved one at a time against the others' loads, keeping only their results (memory flat however many zones)" (`T-1206.md:251`).
+
+A ghost is refreshed when the network inside its reach changes past the existing tolerances. The refresh runs in a short-lived worker: open, solve against frozen loads, store, terminate. Memory then really returns.
+
+## Stages
+
+Hours are uncalibrated; I could not run `agent_tokens.py`. They are anchored on T-3373's stages, which took 1-2 h each.
+
+| # | Stage | Saves (est. unless marked) | Risk | Effort |
+|---|---|---|---|---|
+| 0 | Measure: heap by holder on Asia and the 7,070-station class; a "far build" harness | none | none | 2-3 h |
+| 1 | Aux worker holds only zones on or near screen | 200-350 MB on big saves (measured sizes) | low; a new city's bubbles wait a few seconds | 2-3 h |
+| 2 | Cap MapLibre's tile cache | up to 0.5 GB of play growth | low | 1 h plus a measure |
+| 3 | Ghost zones in the running game: a third level below coarse in `planFine` | most of the 570-730 MB of city parts | medium; figure staleness rules | 8-12 h, 4-5 stages |
+| 4 | Rolling load: a save opens a few zones at a time and ghosts the rest, so the load's peak is bounded | the load peak, which is what refuses saves | medium-high | 6-10 h |
+| 5 | The market for distant places: open market packs only near focus, far pairs frozen | part of 0.5-0.7 GB | high; needs Rust accounting first (T-2496 was never done) | design first |
+| 6 | Whatever stage 0 finds in the clock worker, page and drawn network | unknown | unknown | after stage 0 |
+
+- **Stage 2:** I found no cache setting in `app/src` by grep. Confirm at the map's constructor.
+- **Stage 4:** `memoryRefusal` (`memoryCheck.ts:85`) would then judge the focus set, not every zone.
+- **After stage 3:** a planned restart reopens only the focus zones, so the empty WASM can be returned cheaply.
+
+## What must not break
+
+- **Save and load:** the clock worker keeps the whole network and world. Nothing in it is evicted, only caches.
+- **Money and trains:** ghost loads keep feeding the boarding account, so distant lines keep earning.
+- **Stars:** only from fine finals, as today (`T-1206.md:178`). A ghost never awards one.
+- **Figures across pool sizes:** ghost plus live sums must stay the same at 1, 2 and 3 workers. The exact sums give this.
+- **Lines across focus and distance:** the market still solves on the whole cluster until stage 5.
+- **Line Inspector on a distant line:** instant, since all contributions are held.
+- **Station riders by origin, selections:** these need the population, so they wait for a refine, as coarse zones do today.
+- **Non-default settings:** intercity off, 1 worker, the phone's shared aux (`demandClient.ts:854`), "Calculate trips with less detail".
+
+## Relation to other tasks
+
+- **T-3373 B** is the base, not superseded: the holding plan, exact sums and saved costs are what ghosts stand on. Close it first.
+- **T-4220 drift:** `snapOn()` returns false under the split pool (`demandClientSolve.ts:401`), and the split is now on by default. The store of figures on screen may never fill on multi-worker pools. Read from code, not run; check it before stage 3 reuses the store.
+- **Folded in or closed:** T-3071 option D and T-1206 stage 6 are this task. T-4744's "third, much coarser level" is stage 3. T-1240 and T-361 lose most of their value.
+- **Open neighbours:** T-2136 and T-2496 feed stages 5 and 6.
+
+## Measuring success
+
+`perf_bench` already records `tabPeak`, `chromePeak`, `demandWasmSum`, `clockWasm` and `pageHeap` (`notes/T-4025.md:66-74`). Add one harness: the same focus city alone, then inside a big save (New York alone against North America day 491; Seoul against Asia). The number to judge is MB above the city-alone run, settled and at the load's peak.
+
+VERDICT: PASS (exploration complete, no diff reviewed; one drift to check, the `snapOn()` guard under the split pool)
+
+**For Anita**
+
+Questions
+- While you work in one city, may distant cities' riders and income stay frozen at their last calculated values until you visit, or until a line near them changes? I'd say yes, refreshed one city at a time in the background.
+- May a save open showing distant cities' figures from the last session, even after a game update, until each is recalculated? This is what lets huge saves open at all. I'd say yes.
+- What should the target be? I'd propose that a big save focused on one city settles within 1 GB of that city alone.
+- A station click in a distant city would wait a few seconds while it is worked out, as coarse cities do today. OK?
+
+
+## Anita's decisions (2026-12-04)
+- **Stage 0:** Yes — run the full memory breakdown measurement now and record it as a permanent general reference doc (`docs/memory-breakdown.md`).
+- **Stages 1 & 2:** Approved as long as audited to make sense.
+- **Stages 3–5 (Ghosting):** Must be an **opt-in player setting** (people should be able to enable it). When enabled, freezing distant cities at their last calculated riders/income is good.
+- **Save load & game updates:** Opening a huge save showing distant figures from the previous session is best; **after a game update, do a full refresh** (rather than keeping stale figures permanently; still bounded/rolling so memory stays safe).
+- **Target:** Working toward **within ~1 GB of the focused city alone** sounds reasonable (maybe ambitious — work toward it without blindly sacrificing other things).
+- **Distant station clicks:** Waiting a few seconds to load detail makes sense.
+- **Timing:** Approved starting Stage 0 now and working on later phases in parallel alongside v0.5 track rework rather than waiting until after 0.5 publish.
