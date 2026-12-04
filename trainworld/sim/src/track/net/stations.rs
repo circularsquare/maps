@@ -1116,6 +1116,22 @@ impl Network {
             return None;
         }
         let cur_recs = &self.edge_recs[cur_e as usize];
+        // T-5418: a platform runs on across an inline node (T-5410: split track is the same track) where the two pieces
+        // cannot be joined, as a crossover's leftover split. Placing a station joins every joint it can, so one left
+        // joinable under a platform was made there on purpose (`add_point`); built beside blueprint is two stages of
+        // work, and another kind or a track still in the blueprint another track.
+        if let Some((o, w)) = self.inline_other(cur_e, which as usize) {
+            let alike = self.edge_built[cur_e as usize] == self.edge_built[o as usize] && self.edge_kind[cur_e as usize] == self.edge_kind[o as usize];
+            if !alike || self.joint_joinable(cur_e, which as usize).is_some() {
+                return None;
+            }
+            let on = |&key: &u8| {
+                let slot = cur_recs.slot_of(key)? as usize;
+                let r = self.edge_recs[o as usize].recs().get(self.joint_slot(cur_e, which as usize, o, w, slot)?)?;
+                (r.planned == cur_recs.recs()[slot].planned).then_some(r.key)
+            };
+            return Some((o, w as u32, cur_keys.iter().map(on).collect::<Option<Vec<u8>>>()?));
+        }
         let mut target: Option<(u32, u32)> = None;
         let mut next_keys: Vec<u8> = Vec::with_capacity(cur_keys.len());
         for &key in cur_keys {

@@ -326,16 +326,9 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if !d.thru.is_empty() || !od.thru.is_empty() {
         return Err(Unmerged::Drawn);
     }
-    // `unjoin_near`'s rule, `gone` joined at `keep`'s end `end`
+    // `unjoin_near`'s rule (`alike_across`), `gone` joined at `keep`'s end `end`
     let flip = end == which;
-    let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
-    let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
-    let loose = d.tracks.apart_at(end as usize) || od.tracks.apart_at(which as usize);
     let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
-    let ways = |t: &Tracks| t.ways(net.right_hand);
-    // (T-4775: and the ways set by the player slot by slot)
-    let set = |t: &Tracks| t.recs().iter().map(|r| r.set).collect::<Vec<_>>();
-    let unlike = od.tracks.n() > 1 && (ways(&along) != ways(&d.tracks) || set(&along) != set(&d.tracks));
     let planned = |t: &Tracks| t.recs().iter().any(|r| r.planned);
     if od.bundle != d.bundle {
         return Err(Unmerged::Bundle);
@@ -346,7 +339,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if d.tracks.own_ways() || od.tracks.own_ways() {
         return Err(Unmerged::Ways);
     }
-    if od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike || od.sep != d.sep {
+    if !net.alike_across(&d, end as usize, &od, which as usize) || od.sep != d.sep {
         return Err(Unmerged::Unlike);
     }
     let oriented = |e: u32, rev: bool| {

@@ -654,7 +654,7 @@ impl TrackApi {
             // T-3412: within a split's reach of a bare end the platform runs back from it, so the joints
             // within the whole platform go first, as for a station placed on that end
             let reach = if self.bare_end_near(e, s) { st.platform as f64 + 2.0 } else { st.platform as f64 / 2.0 + 2.0 };
-            let (more, s) = self.unjoin_near(e, s, reach).unwrap_or((vec![], s));
+            let (more, s) = self.unjoin_near_after(e, s, reach, &ops).unwrap_or((vec![], s));
             // within a split's reach of a joint that stays (unlike pieces, T-1964), or of a bare end (T-3412), on it
             if let Some(n) = self.joint_at(e, &more, s) {
                 match anchor.then(|| self.anchor_clear_of(n, &st, pick)).flatten() {
@@ -702,7 +702,7 @@ impl TrackApi {
             }
             let want = (!plats.is_empty()).then_some(plats);
             may_loop |= self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2) && (plats.is_empty() || plats.len() >= 2);
-            match self.anchor_ops(e, s, &st, &more, &ops, pick, want) {
+            match self.anchor_ops(e, s, &st, &more, &[ops.as_slice(), more.as_slice()].concat(), pick, want) {
                 Ok((node, placed)) => {
                     placed_spans.push((e, s, st.platform as f64));
                     nodes.push(node);
@@ -1416,7 +1416,7 @@ impl TrackApi {
                 continue;
             }
             seen.push(e);
-            if let Some((more, _)) = self.unjoin_near(e, s, reach) {
+            if let Some((more, _)) = self.unjoin_near_after(e, s, reach, &ops) {
                 ops.extend(more);
             }
         }
@@ -1644,7 +1644,7 @@ impl TrackApi {
                 continue;
             }
             seen.push(e);
-            if let Some((more, _)) = self.unjoin_near(e, s, reach) {
+            if let Some((more, _)) = self.unjoin_near_after(e, s, reach, &joins) {
                 joins.extend(more);
             }
         }

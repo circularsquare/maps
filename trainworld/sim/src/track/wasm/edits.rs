@@ -680,8 +680,17 @@ impl TrackApi {
     /// (high speed or not, T-817) and speed limit (T-3405, so a limit is never lost or spread); a built piece's cost is derived from its shape, so the joined
     /// edge costs what the two did. A piece whose joining would move a ramp is left as it is (T-1917). None if no joint is that near.
     pub(super) fn unjoin_near(&self, e: u32, s: f64, reach: f64) -> Option<(Vec<Op>, f64)> {
+        self.unjoin_near_after(e, s, reach, &[])
+    }
+
+    /// T-5418: `unjoin_near` after `prior`, ops of the same edit not yet applied (the joins for the other pieces a
+    /// station stands on). The network does not hold what `prior` does yet, so a piece `prior` writes or deletes is
+    /// neither joined nor joined onto, and every line `prior` sets is rewritten from what `prior` leaves it: joins
+    /// computed one after another compose in one batch.
+    pub(super) fn unjoin_near_after(&self, e: u32, s: f64, reach: f64, prior: &[Op]) -> Option<(Vec<Op>, f64)> {
         let net = &self.w.net;
-        let d = net.edge_data(e)?;
+        let taken = |p: u32| crate::track::world::edge_set_in(prior, p);
+        let d = net.edge_data(e).filter(|_| !taken(e))?;
         if !d.thru.is_empty() {
             return None;
         }
@@ -692,41 +701,13 @@ impl TrackApi {
         let mut sides: [Vec<(u32, u32, EdgeData)>; 2] = [vec![], vec![]];
         let mut seen = vec![e];
         for (k, side) in sides.iter_mut().enumerate() {
-            let (mut node, mut gap) = if k == 0 { (d.a, s) } else { (d.b, len - s) };
-            // `cur`'s end at `node`
+            let mut gap = if k == 0 { s } else { len - s };
+            // (`cur`'s end `end` is the joint; each piece is compared with the one before it, which is alike to `e`)
             let (mut cur, mut end) = (e, k);
             while gap < reach {
-                let Some((o, which, od)) = self.plain_joint(node, cur) else { break };
-                // a one-way piece joins only one that runs the same way along the joined edge (T-3094)
-                let flip = if k == 0 { which == 0 } else { which == 1 };
-                let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
-                let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
-                // T-4031: a track that ends loose at the joint keeps its joint; T-4067: so does one linked there by hand
-                let loose = net.edge_recs[cur as usize].apart_at(end) || od.tracks.apart_at(which as usize);
-                // T-4826: and one whose tracks do not carry on slot to slot there, by the node's pairs (`flip` is against `e`,
-                // which says nothing of two pieces past the first joint)
-                let loose = loose || (0..net.edge_recs[cur as usize].recs().len()).any(|s| net.joint_slot(cur, end, o, which as usize, s).is_none());
-                // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
-                let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
-                let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
-                let unlike = od.tracks.n() > 1 && bundle_ways(&along) != bundle_ways(&d.tracks);
-                // T-4085: and with the same tracks still in the blueprint
-                let planned = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.planned).collect::<Vec<_>>();
-                let unlike = unlike || planned(&along) != planned(&d.tracks);
-                // T-3973: and with the same purpose slot by slot, so a join never widens a track a line is barred from
-                let only = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.only).collect::<Vec<_>>();
-                let unlike = unlike || only(&along) != only(&d.tracks);
-                // T-4775: and with the same ways set by the player slot by slot
-                let set = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.set).collect::<Vec<_>>();
-                let unlike = unlike || set(&along) != set(&d.tracks);
-                // T-4727: and with the same base offsets, so a single's track keeps its line
-                let offs = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.off).collect::<Vec<_>>();
-                let unlike = unlike || offs(&along) != offs(&d.tracks) || !d.tracks.eases().is_empty() || !od.tracks.eases().is_empty();
-                if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
-                    break;
-                }
+                let Some((o, which)) = net.joint_joinable(cur, end).filter(|j| !seen.contains(&j.0) && !taken(j.0)) else { break };
+                let Some(od) = net.edge_data(o) else { break };
                 seen.push(o);
-                node = net.end_node(o, 1 - which);
                 gap += net.edge_len[o as usize];
                 (cur, end) = (o, 1 - which as usize);
                 side.push((o, which, od));
@@ -815,12 +796,17 @@ impl TrackApi {
             ops.push(Op::Edge { id: o, data: None });
             ops.push(Op::Node { id: net.end_node(o, which), data: None });
         }
+        let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
+        let over = |path: &[PathEntry], vias: &[crate::track::vias::Via]| path.iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || vias.iter().any(|v| on_forward(v.piece));
         for l in 0..net.line_count() as u32 {
-            let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
-            if !net.line_ok(l) || net.is_share(l) || !(net.line_path(l).iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || net.line_vias(l).iter().any(|v| on_forward(v.piece))) {
+            if !net.line_ok(l) || net.is_share(l) {
                 continue;
             }
-            let mut ld = net.line_data(l)?;
+            let mut ld = match crate::track::world::last_line(prior, l) {
+                Some(Some(ld)) if over(&ld.path, &ld.vias) => ld.clone(),
+                None if over(net.line_path(l), net.line_vias(l)) => net.line_data(l)?,
+                _ => continue,
+            };
             // T-4929: its waypoints on those pieces go along with them, at the same place on their track
             for v in ld.vias.iter_mut() {
                 if let Some(&(_, flip, recs, off, _)) = order.iter().find(|x| x.0 == v.piece) {
@@ -851,11 +837,12 @@ impl TrackApi {
         }
         // T-4771: a line's platform pick at one of those anchors names its track as the platforms now do, its side along
         // the joined edge
-        crate::track::world::plats_renamed(net, &mut ops, |m, side, k| match renamed.iter().find(|x| x.0 == m) {
+        crate::track::world::plats_renamed_after(net, &mut ops, prior, |m, side, k| match renamed.iter().find(|x| x.0 == m) {
             Some(&(_, flip, recs)) => (side ^ flip as u8, joined_key(recs, k, flip)),
             None => (side, k),
         });
-        crate::track::world::ones_flipped(net, &mut ops, |m| renamed.iter().any(|x| x.0 == m && x.1));
+        crate::track::world::ones_flipped_after(net, &mut ops, prior, |m| renamed.iter().any(|x| x.0 == m && x.1));
+        debug_assert!(!ops.iter().any(|o| matches!(o, Op::Edge { id, .. } if taken(*id))), "a join writes or deletes a piece the batch already set");
         Some((ops, s))
     }
 

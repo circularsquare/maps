@@ -22,7 +22,7 @@ mod ops;
 mod reroute;
 mod settle;
 
-pub(crate) use ops::{last_line_mut, merge_dirty, ones_flipped, plats_renamed};
+pub(crate) use ops::{edge_set_in, last_line, last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 pub(crate) use reroute::ExactStopSnap;
 use reroute::{lines_using, merge_derived, same_issue};

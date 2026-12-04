@@ -7,24 +7,17 @@
 //! spreads, and splits and joins carry stored pushes along. The map draws them (T-4828); trains run the moved tracks at
 //! the piece's length, held to each S's speed (`Network::track_limits`).
 
+use super::corridor::{Through, LANE_GAP_M};
 use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// The most the headings of two pieces side by side may differ by (sin), as `shares::BESIDE_SIN`.
 const LANE_SIN: f64 = 0.1;
-/// How much wider than the tools lay them two neighbouring tracks may lie and still count as side by side, ground m.
-const LANE_SLACK_M: f64 = 0.5;
-/// The widest gap between neighbouring tracks that still counts as one station's tracks side by side, ground m: the
-/// 8 m `beside_spacing` keeps between the nearest tracks of two pieces drawn beside each other, and a little more;
-/// wider where either track's piece was laid at a wider spacing (T-5413, `TrackRecs::pitch_m`).
-const LANE_GAP_M: f64 = 8.0 + LANE_SLACK_M;
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
 /// and the pieces part company (a branch) under the platform.
 const LANE_PARALLEL_M: f64 = 1.0;
 /// Two tracks this near (ground m) are one lane.
 const LANE_SAME_M: f64 = 1.0;
-/// T-4940: the most pieces a moved track's way out from its platforms runs through (`Network::way_out`).
-const WAY_LEGS: usize = 16;
 /// T-4940: how often a piece beside is measured against the station's along an S, m.
 const BESIDE_STEP_M: f64 = 10.0;
 /// T-5088: how often a moved track is checked for clearance against neighbouring tracks along its spread, m.
@@ -202,15 +195,23 @@ impl Network {
         let n = self.edge_recs[e as usize].recs().len();
         let mut lanes: Vec<Lane> = self.edge_recs[e as usize].recs().iter().enumerate().map(|(i, r)| Lane { piece: e, chain: s, slot: i, key: r.key, off: place(r, i, n), turned: false }).collect();
         let reach = MAX_TRACKS as f64 * LANE_GAP_M * k;
+        // T-5418: split track is the same track, so spans and the parallel test run on across inline nodes; `e`'s own
+        // corridor is `e`, and of a piece beside split near the click only the half nearest it counts
+        let span_e = self.corridor_span(e, s, half + reach).0;
+        let mut spans: Vec<(u32, Vec<u32>)> = vec![(e, span_e.iter().map(|w| w.piece).collect())];
         let b = [x - reach, y - reach, x + reach, y + reach];
         let near = self.grid.in_box(b).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
         for f in near {
-            if f == e || !self.edge_ok(f) || allowed.is_some_and(|a| !a.contains(&f)) || self.edge_kind[f as usize].spec().family != self.edge_kind[e as usize].spec().family {
+            if spans[0].1.contains(&f) || !self.edge_ok(f) || allowed.is_some_and(|a| !a.contains(&f)) || self.edge_kind[f as usize].spec().family != self.edge_kind[e as usize].spec().family {
                 continue;
             }
             let (sf, dist) = self.project(f, x, y);
-            let lf = self.edge_len[f as usize];
-            if dist > reach || sf - half < 0.0 || sf + half > lf {
+            if dist > reach {
+                continue;
+            }
+            let (span_f, whole) = self.corridor_span(f, sf, half);
+            let nearer = |g: u32| g != f && (self.project(g, x, y).1, g) < (dist, f);
+            if !whole || span_f.iter().any(|w| nearer(w.piece)) {
                 continue;
             }
             let (px, py, thf) = geom::pos_at(self.edge_pieces(f), sf);
@@ -219,11 +220,14 @@ impl Network {
             }
             // parallel over the span: as far to the side of `e` at its ends as at the click, each read square to `e` where it
             // is nearest, so a piece beside a curve is beside it
-            let (qa, qb) = (geom::pos_at(self.edge_pieces(f), sf - half), geom::pos_at(self.edge_pieces(f), sf + half));
+            let end_at = |w: &super::Win, last: bool| geom::pos_at(self.edge_pieces(w.piece), w.at(last));
+            let (qa, qb) = (end_at(&span_f[0], false), end_at(&span_f[span_f.len() - 1], true));
             let lat = left(px, py, th);
             let aside = |qx: f64, qy: f64| {
-                let (ex, ey, eth) = geom::pos_at(self.edge_pieces(e), self.project(e, qx, qy).0);
-                super::frame::wrap_dx(qx - ex) * -eth.sin() + (qy - ey) * eth.cos()
+                let (w, sp, _) = self.project_span(&span_e, qx, qy);
+                let (ex, ey, eth) = geom::pos_at(self.edge_pieces(w.piece), sp);
+                let side = super::frame::wrap_dx(qx - ex) * -eth.sin() + (qy - ey) * eth.cos();
+                if w.rev { -side } else { side }
             };
             let mid_aside = aside(px, py);
             if [qa, qb].iter().any(|q| (aside(q.0, q.1) - mid_aside).abs() > LANE_PARALLEL_M * k) {
@@ -235,19 +239,13 @@ impl Network {
                 let own = place(r, i, nf);
                 lanes.push(Lane { piece: f, chain: sf, slot: i, key: r.key, off: lat + if turned { -own } else { own }, turned });
             }
+            spans.push((f, span_f.iter().map(|w| w.piece).collect()));
         }
         lanes.sort_by(|a, b| b.off.total_cmp(&a.off));
-        // the run of lanes with no gap over `gap_max` that holds the hovered piece's, a lane within `LANE_SAME_M` of its neighbour dropped
-        // a wider spacing only joins tracks laid together (one piece, or one bundle); clamped as the tools lay it, since
-        // deleting inner tracks leaves the outer ones far apart
-        let gap_max = |a: &Lane, b: &Lane| {
-            let (ba, bb) = (self.edge_bundle[a.piece as usize], self.edge_bundle[b.piece as usize]);
-            if a.piece != b.piece && !(ba.is_some() && ba.id == bb.id) {
-                return LANE_GAP_M * k;
-            }
-            let pitch = |l: &Lane| self.edge_recs[l.piece as usize].pitch_m().min(TRACK_PITCH_MAX_M);
-            LANE_GAP_M.max(pitch(a).max(pitch(b)) + LANE_SLACK_M) * k
-        };
+        // the run of lanes with no gap over `lane_gap_max` that holds the hovered piece's, a lane within `LANE_SAME_M` of
+        // its neighbour dropped
+        let joined = |a: &Lane, b: &Lane| spans.iter().any(|(p, ps)| *p == a.piece && ps.contains(&b.piece));
+        let gap_max = |a: &Lane, b: &Lane| self.lane_gap_max(a, b, joined(a, b), k);
         let mut run: Vec<Lane> = vec![];
         let mut out = [None; 2];
         for l in lanes {
@@ -1036,7 +1034,10 @@ impl Network {
                     }
                 }
             }
-            if !full.is_finite() || (!clamp_room && (span[0] < -1e-6 || span[1] > self.edge_len[p as usize] + 1e-6 || geom::on_ramp(self.edge_vert(p), span[0], span[1]))) {
+            // (T-5418: the span may run on across inline nodes, its S then starting on the piece it runs into)
+            let (wins, whole) = self.corridor_span(p, (span[0] + span[1]) / 2.0, (span[1] - span[0]) / 2.0);
+            let ramp = wins.iter().any(|w| geom::on_ramp(self.edge_vert(w.piece), w.from, w.to));
+            if !full.is_finite() || (!clamp_room && (!whole || ramp)) {
                 return Err(none);
             }
             let beside = if p == e {
@@ -1194,7 +1195,7 @@ impl Network {
             for (side, way) in m.ways.iter().enumerate() {
                 let end = m.span[side];
                 let reach = if m.open[side] { m.open_len[side] } else { ls[side] };
-                for g in way.iter().skip(1).filter(|g| g.at < reach) {
+                for g in self.pushed_legs(way, reach) {
                     let same = g.fwd == (side == 1);
                     let at = |x: f64| if same { g.chain(0.0) + (x - end) } else { g.chain(0.0) - (x - end) };
                     let (a, b) = (at(s0), at(s1));
@@ -1347,75 +1348,43 @@ impl Network {
         true
     }
 
-    /// T-5168 / T-5169 / T-5170: per-track continuation across turnouts and manual crossovers inside an S-curve (used
-    /// during legacy save load while `!spreads_known`, S-only refreshes along already-stored push pieces, and stored
-    /// subset pricing). Prefers `track_on_past_crossover`, then steps onto a unique same-width continuing piece across
-    /// the node when all extra non-crossover ports have fewer tracks.
-    fn spread_track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        if let Some(next) = self.track_on_past_crossover(e, end, slot) {
-            return Some(next);
-        }
-        let node = self.end_node(e, end as u32);
-        if !self.node_ok(node) || self.platform_len(node) > 0 {
-            return None;
-        }
-        let p = &self.node_ports[node as usize];
-        let mine = p.find(e, end as u32)?;
-        let my_side = p.side[mine];
-        let m = self.edge_recs[e as usize].n();
-        let mut other: Option<(u32, usize)> = None;
-        for j in 0..p.n as usize {
-            if j == mine {
-                continue;
-            }
-            let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
-            if !self.edge_ok(q) {
-                return None;
-            }
-            if self.is_crossover_single(q) || self.tail_merge_host_chain(q).is_some() {
-                continue;
-            }
-            let qn = self.edge_recs[q as usize].n();
-            if qn >= m {
-                if p.side[j] == my_side || qn != m || other.is_some() || self.end_node(q, 1 - qw as u32) == node {
-                    return None;
-                }
-                other = Some((q, qw));
-            }
-        }
-        let (o, which) = other?;
-        let s = self.joint_slot(e, end, o, which, slot)?;
-        let loose = |piece: u32, w: usize, sl: usize| {
-            self.edge_recs[piece as usize].recs()[sl].join[w] == crate::track::tracks::Join::Loose
-        };
-        (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))
+    /// The legs past the first of a way out that a push moving its track `reach` m beyond the platforms' end runs on
+    /// into: each whose piece the moved stretch enters, so one the platforms themselves run onto (entered before the
+    /// way starts, across an inline node) even with no S beyond (T-5418).
+    fn pushed_legs<'a>(&'a self, way: &'a [Leg], reach: f64) -> impl Iterator<Item = &'a Leg> {
+        way.iter().skip(1).filter(move |g| g.along(if g.fwd { 0.0 } else { self.edge_len[g.piece as usize] }) < reach)
+    }
+
+    /// The pieces `pushed_legs` gives on the way out from `s` along track `slot` of `e`, to test it.
+    #[cfg(test)]
+    pub(crate) fn pushed_pieces(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64) -> Vec<u32> {
+        let (way, _) = self.way_out(e, slot, s, fwd, reach + 100.0, None, false);
+        self.pushed_legs(&way, reach).map(|g| g.piece).collect()
     }
 
     /// T-4940 / T-5169: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its
-    /// a end, piece after piece through joints the track carries on through (`track_on`, or `spread_track_on` on legacy
-    /// load / stored-subset pricing / already-stored pieces), for `reach` m; and whether it stops sooner.
+    /// a end, piece after piece through the nodes the track carries on through (`track_step`: past crossovers; past
+    /// turnouts too on legacy load or where told to (T-5170), or onto a piece of `allowed`), for `reach` m; and whether
+    /// it stops sooner.
     fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64, allowed: Option<&[u32]>, allow_turnout: bool) -> (Vec<Leg>, bool) {
         let mut legs: Vec<Leg> = vec![];
         let (mut p, mut slot, mut from, mut fwd, mut at) = (e, slot, s, fwd, 0.0);
+        let through = if !self.spreads_known || allow_turnout { Through::PastTurnout } else { Through::PastCrossover };
         loop {
             let len = if fwd { self.edge_len[p as usize] - from } else { from }.max(0.0);
             legs.push(Leg { piece: p, slot, from, fwd, at, len });
             if at + len >= reach {
                 return (legs, false);
             }
-            let next = if !self.spreads_known || allow_turnout {
-                self.spread_track_on(p, fwd as usize, slot)
-            } else if let Some(allowed) = allowed {
-                self.track_on_past_crossover(p, fwd as usize, slot)
-                    .or_else(|| self.spread_track_on(p, fwd as usize, slot).filter(|&(o, _, _)| allowed.contains(&o)))
-            } else {
-                self.track_on_past_crossover(p, fwd as usize, slot)
-            }
-            .filter(|&(o, _, _)| legs.len() < WAY_LEGS && !legs.iter().any(|g| g.piece == o));
+            let past_turnout = || self.track_step(p, fwd as usize, slot, Through::PastTurnout).filter(|&(o, _, _)| allowed.is_some_and(|a| a.contains(&o)));
+            let next = self.track_step(p, fwd as usize, slot, through).or_else(past_turnout).filter(|&(o, _, _)| !legs.iter().any(|g| g.piece == o));
             let Some((o, which, s)) = next else { return (legs, true) };
+            // (a way starting past its piece's end, as from a platform running on across an inline node, starts that far
+            // into the next)
+            let over = if fwd { from - self.edge_len[p as usize] } else { -from }.max(0.0);
             at += len;
             (p, slot, fwd) = (o, s, which == 0);
-            from = if fwd { 0.0 } else { self.edge_len[o as usize] };
+            from = if fwd { over } else { self.edge_len[o as usize] - over };
         }
     }
 

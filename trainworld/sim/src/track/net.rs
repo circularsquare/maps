@@ -1753,6 +1753,8 @@ mod validate;
 mod costs;
 mod paths;
 pub mod conns;
+mod corridor;
+pub use corridor::{Run, Through, Win};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 

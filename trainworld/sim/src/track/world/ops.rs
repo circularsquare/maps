@@ -30,12 +30,36 @@ pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineDa
     None
 }
 
+/// T-5418: the data the last op in `ops` setting line `l` gives it, as `last_line_mut`, to read.
+pub(crate) fn last_line(ops: &[Op], l: u32) -> Option<&Option<LineData>> {
+    ops.iter().rev().find_map(|o| match o {
+        Op::Line { id, data } if *id == l => Some(data),
+        Op::Batch(v) => last_line(v, l),
+        _ => None,
+    })
+}
+
+/// T-5418: whether an op in `ops` (inside batches too) writes or removes piece `e`.
+pub(crate) fn edge_set_in(ops: &[Op], e: u32) -> bool {
+    ops.iter().any(|o| match o {
+        Op::Edge { id, .. } => *id == e,
+        Op::Batch(v) => edge_set_in(v, e),
+        _ => false,
+    })
+}
+
 /// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
 /// same map `to` (`LineData::plats_moved`, `lines_renamed`).
 pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
+    plats_renamed_after(net, ops, &[], to);
+}
+
+/// `plats_renamed` for `ops` applied after `prior` (`lines_renamed`).
+pub(crate) fn plats_renamed_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op], to: impl Fn(u32, u8, u8) -> (u8, u8)) {
     lines_renamed(
         net,
         ops,
+        prior,
         |l| !net.line_plats(l).is_empty() || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
         |d| d.plats_moved(&to),
     );
@@ -44,25 +68,36 @@ pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u
 /// T-4819: `ops`, an edit joining pieces, with every line's one-way stops at the anchors `flipped` names (on a piece
 /// that ran against the joined one) turned with their piece (`LineData::ones_flipped`), as `plats_renamed` does picks.
 pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u32) -> bool) {
+    ones_flipped_after(net, ops, &[], flipped);
+}
+
+/// `ones_flipped` for `ops` applied after `prior` (`lines_renamed`).
+pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op], flipped: impl Fn(u32) -> bool) {
     lines_renamed(
         net,
         ops,
+        prior,
         |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
         |d| d.ones_flipped(&flipped),
     );
 }
 
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
-/// other changes stay, else in an op of its own after the rest where `rename` changed it.
-fn lines_renamed(net: &Network, ops: &mut Vec<Op>, has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l) && has(l)) {
+/// other changes stay, else in an op of its own after the rest where `rename` changed it. `ops` apply after `prior` (ops
+/// of the same edit), so a line `prior` sets is renamed from what `prior` leaves it, never from the network as it was.
+fn lines_renamed(net: &Network, ops: &mut Vec<Op>, prior: &[Op], has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+        let earlier = last_line(prior, l);
+        if earlier.is_none() && !has(l) {
+            continue;
+        }
         match last_line_mut(ops, l) {
             Some(Some(d)) => {
                 rename(d);
             }
             Some(None) => {}
             None => {
-                let Some(mut d) = net.line_data(l) else { continue };
+                let Some(mut d) = earlier.map_or_else(|| net.line_data(l), Clone::clone) else { continue };
                 if rename(&mut d) {
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }

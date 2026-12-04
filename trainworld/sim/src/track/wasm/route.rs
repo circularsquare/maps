@@ -239,99 +239,6 @@ impl TrackApi {
         self.route_op_ramped(ends, pis, tracks)
     }
 
-    /// T-5121 Stage 3 / T-5260: step a full `n`-track bundle (`n >= 2`) from `(e, w)` across its endpoint node onto the
-    /// unique continuing `n`-track piece of the same family (through plain joints, existing crossover nodes, and branch
-    /// nodes where a single-track siding splits off, stopping at stations or multi-way junctions). Returns
-    /// `(next_e, next_w, slot_map)` where `slot_map[s]` is the slot on `next_e` that slot `s` of `e` continues onto.
-    fn bundle_step(net: &Network, e: u32, w: u32) -> Option<(u32, u32, Vec<usize>)> {
-        if !net.edge_ok(e) {
-            return None;
-        }
-        let n = net.edge_recs[e as usize].n() as usize;
-        if n < 2 {
-            return None;
-        }
-        let node = net.end_node(e, w);
-        if !net.node_ok(node) || net.platform_len(node) > 0 {
-            return None;
-        }
-        let fam = net.edge_kind[e as usize].spec().family;
-        let mut target: Option<(u32, u32)> = None;
-        let mut map = Vec::with_capacity(n);
-        let mut seen = vec![false; n];
-        let mut strict_ok = true;
-        for s in 0..n {
-            let Some((oe, ow, os)) = net.track_on_past_crossover(e, w as usize, s) else {
-                strict_ok = false;
-                break;
-            };
-            if oe == e || !net.edge_ok(oe) || net.edge_recs[oe as usize].n() as usize != n || net.edge_kind[oe as usize].spec().family != fam || os >= n || seen[os] {
-                strict_ok = false;
-                break;
-            }
-            match target {
-                None => target = Some((oe, ow as u32)),
-                Some((te, tw)) if te == oe && tw == ow as u32 => {}
-                _ => {
-                    strict_ok = false;
-                    break;
-                }
-            }
-            seen[os] = true;
-            map.push(os);
-        }
-        if strict_ok {
-            return target.map(|(oe, ow)| (oe, ow, map));
-        }
-        // Fallback when a 1-track branch shares a slot at `node`: accept the unique same-count, same-family piece on
-        // the opposite side if every slot of `(e, w)` maps cleanly to a distinct slot on it.
-        let p = &net.node_ports[node as usize];
-        let j = p.find(e, w)?;
-        let mut cand: Option<(u32, u32)> = None;
-        for q in 0..p.n as usize {
-            if p.side[q] == p.side[j] {
-                continue;
-            }
-            let (oe, ow) = (p.end[q] >> 1, p.end[q] & 1);
-            if oe == e || !net.edge_ok(oe) || net.edge_recs[oe as usize].n() as usize != n || net.edge_kind[oe as usize].spec().family != fam {
-                continue;
-            }
-            if cand.is_some() {
-                return None;
-            }
-            cand = Some((oe, ow));
-        }
-        let (oe, ow) = cand?;
-        let mut map = Vec::with_capacity(n);
-        let mut seen = vec![false; n];
-        let recs = net.edge_recs[e as usize].recs();
-        let target_end = oe << 1 | ow;
-        for s in 0..n {
-            let os = if recs[s].join[w as usize].is_link() {
-                let mut found = None;
-                for (o, slot) in net.linked_ends(e << 1 | w, s) {
-                    if o == target_end {
-                        if found.is_some() {
-                            return None;
-                        }
-                        found = Some(slot);
-                    }
-                }
-                found?
-            } else if w != ow {
-                s
-            } else {
-                n - 1 - s
-            };
-            if os >= n || seen[os] {
-                return None;
-            }
-            seen[os] = true;
-            map.push(os);
-        }
-        Some((oe, ow, map))
-    }
-
     /// T-5260: chainage `SPLIT_ROOM` inward from end `w` (0 = a, 1 = b) of piece `e`, nudged past any piece boundary
     /// that `split_plan` would snap back into the forbidden `SPLIT_ROOM` margin.
     fn inward_split_s(net: &Network, e: u32, w: u32) -> Option<f64> {
@@ -575,7 +482,7 @@ impl TrackApi {
                     if !net.edge_ok(e) || net.edge_recs[e as usize].n() < 2 {
                         continue;
                     }
-                    if let Some((outer_e, outer_w, host_to_outer)) = Self::bundle_step(net, e, w) {
+                    if let Some((outer_e, outer_w, host_to_outer)) = net.corridor_step(e, w) {
                         let outer_to_host = invert_map(&host_to_outer);
                         let sl0 = pick_on_node(0, e, outer_e, &outer_to_host);
                         starts.push((
@@ -674,7 +581,7 @@ impl TrackApi {
                             station_err.get_or_insert(start_e);
                             break;
                         }
-                        if let Some((outer1, outer1_w, host_to_outer1)) = Self::bundle_step(net, cur_e, cur_fwd as u32) {
+                        if let Some((outer1, outer1_w, host_to_outer1)) = net.corridor_step(cur_e, cur_fwd as u32) {
                             let outer1_to_host = invert_map(&host_to_outer1);
                             let sl1 = pick_on_node(1, cur_e, outer1, &outer1_to_host);
                             let end1 = sl1.map(|s1| super::crossovers::XoEnd::Node {
@@ -747,7 +654,7 @@ impl TrackApi {
                 // Step to next piece across `exit_w`.
                 let exit_w = cur_fwd as u32;
                 if !hit_station {
-                    if let Some((ne, nw, map)) = Self::bundle_step(net, cur_e, exit_w) {
+                    if let Some((ne, nw, map)) = net.corridor_step(cur_e, exit_w) {
                         if seen.contains(&ne) {
                             break;
                         }
@@ -779,7 +686,7 @@ impl TrackApi {
                     if station_hops >= 2 {
                         break;
                     }
-                    if let Some((ne, nw, _)) = Self::bundle_step(net, cur_e, exit_w) {
+                    if let Some((ne, nw, _)) = net.corridor_step(cur_e, exit_w) {
                         if seen.contains(&ne) {
                             break;
                         }

@@ -1008,3 +1008,252 @@ fn t3353_second_single_to_nearby_node_uses_half_leg_room() {
     let m = node_near(&a, 2930.0, 70.0);
     assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{}", a.issues());
 }
+
+/// T-5418: a station on built single track 100 m from where it meets built double track lays its passing loop up to
+/// the joint; the loop's double meets the double at an inline node that cannot be joined, and the platform runs on
+/// across it (on blueprint track, with no loop, the joint between single and double still refuses it).
+#[test]
+fn t5418_station_loop_meets_double() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let n = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (e1, e2) = (edge_at(&a, 500.0, 0.0), edge_at(&a, 1500.0, 0.0));
+    assert_ne!(a.preview_station(2, e1, 900.0, 0.0, 200), 0);
+    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let m = (0..net.node_count() as u32).find(|&m| net.node_ok(m) && net.platform_len(m) > 0).unwrap();
+    let (lp, _) = net.anchor_of(m).expect("an anchor");
+    assert_eq!(net.edge_recs[lp as usize].n(), 2, "on the loop's double");
+    let end = if net.end_node(lp, 1) == n { 1 } else { 0 };
+    assert!(net.inline_other(lp, end) == Some((e2, 0)) && net.joint_joinable(lp, end).is_none(), "an inline node that cannot be joined");
+}
+
+/// The live piece nearest (x, y) and its chainage there.
+fn nearest_piece(a: &TrackApi, x: f64, y: f64) -> (u32, f64) {
+    let net = &a.w.net;
+    let e = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).min_by(|&p, &q| net.project(p, x, y).1.total_cmp(&net.project(q, x, y).1)).unwrap();
+    (e, net.project(e, x, y).0)
+}
+
+/// The tracks side by side at (x, y) over `span` m (`lanes_around`), as their offsets, left to right.
+fn lane_offs(a: &TrackApi, x: f64, y: f64, span: f64) -> Vec<f64> {
+    let (e, s) = nearest_piece(a, x, y);
+    a.w.net.lanes_around(e, s, span).0.iter().map(|l| l.off).collect()
+}
+
+/// A point on `e` at chainage `s`.
+fn at_chain(a: &TrackApi, e: u32, s: f64) -> (f64, f64) {
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), s);
+    (x, y)
+}
+
+/// Two double pieces drawn side by side `gap` m apart (centre lines), straight or bent round one corner of radius
+/// `r` (0 straight). Returns the API and the south piece.
+fn two_doubles(gap: f64, r: f64) -> (TrackApi, u32) {
+    let mut a = api(true);
+    let (h, len): (f64, f64) = (if r > 0.0 { 300.0 } else { 0.0 }, 4000.0);
+    let pis = |d: f64| if r > 0.0 { vec![len / 2.0, h + d * (h.hypot(len / 2.0) / (len / 2.0)), r + d, 0.0] } else { vec![] };
+    // each leg's normal, so the north piece's ends lie square to the south one's
+    let n = (len / 2.0).hypot(h);
+    let (n1, n2) = ((-h / n, len / 2.0 / n), (h / n, len / 2.0 / n));
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(len, 0.0)), &pis(0.0), 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(gap * n1.0, gap * n1.1), free(len + gap * n2.0, gap * n2.1)), &pis(gap), 2, false), 0, "{}", a.issues());
+    let south = nearest_piece(&a, 1.0, 0.0).0;
+    (a, south)
+}
+
+/// T-5418 (T-5410: split track is the same track): the tracks side by side at a station read the same however the
+/// pieces beside are split, on straight and curved track: split points within 10 m of the click and anywhere under
+/// the platform, on either side of it, never drop a piece beside from the run or let the parallel test fail.
+#[test]
+fn t5418_lanes_split_invariant() {
+    for r in [0.0, 1200.0] {
+        for gap in [10.0, 12.0] {
+            for cuts in [vec![10.0], vec![-7.0], vec![-60.0, 45.0], vec![-90.0, -3.0, 8.0, 95.0]] {
+                let (mut a, south) = two_doubles(gap, r);
+                let s = a.w.net.edge_len[south as usize] / 2.0;
+                let (x, y) = at_chain(&a, south, s);
+                let want = lane_offs(&a, x, y, 200.0);
+                assert_eq!(want.len(), 4, "r {r} gap {gap}: both doubles side by side, {want:?}");
+                for &c in &cuts {
+                    // the north piece cut level with `s + c` on the south one
+                    let (cx, cy) = at_chain(&a, south, s + c);
+                    let (north, sn) = (0..a.w.net.edge_count() as u32)
+                        .filter(|&e| a.w.net.edge_ok(e) && e != south)
+                        .map(|e| (e, a.w.net.project(e, cx, cy)))
+                        .min_by(|p, q| p.1 .1.total_cmp(&q.1 .1))
+                        .map(|(e, (sn, _))| (e, sn))
+                        .unwrap();
+                    let (px, py) = at_chain(&a, north, sn);
+                    assert_eq!(a.add_point(north, px, py), 0, "r {r} gap {gap} cut {c}: {}", a.issues());
+                }
+                let got = lane_offs(&a, x, y, 200.0);
+                assert_eq!(got.len(), want.len(), "r {r} gap {gap} cuts {cuts:?}: {got:?} vs {want:?}");
+                for (g, w) in got.iter().zip(&want) {
+                    assert!((g - w).abs() < 0.01, "r {r} gap {gap} cuts {cuts:?}: {got:?} vs {want:?}");
+                }
+            }
+        }
+    }
+}
+
+/// T-5418 / T-5413: the gap rule is not widened by a split: unrelated doubles whose nearest tracks are 10 m apart
+/// (over `LANE_GAP_M`) stay two runs after either is split under the click.
+#[test]
+fn t5418_t5413_unrelated_stay_apart() {
+    for split_south in [true, false] {
+        let (mut a, south) = two_doubles(14.0, 0.0);
+        assert_eq!(lane_offs(&a, 2000.0, 0.0, 200.0).len(), 2, "unrelated doubles 10 m apart are two runs");
+        let (e, y) = if split_south { (south, 0.0) } else { (nearest_piece(&a, 2000.0, 14.0).0, 14.0) };
+        assert_eq!(a.add_point(e, 2005.0, y), 0, "{}", a.issues());
+        assert_eq!(lane_offs(&a, 2000.0, 0.0, 200.0).len(), 2, "split south {split_south}: still two runs");
+        assert_eq!(lane_offs(&a, 2000.0, 14.0, 200.0).len(), 2, "split south {split_south}: from the north too");
+    }
+}
+
+/// T-5418: a station placed across the joints a deleted crossover left on a double is placed, with no
+/// `PlatformJoint`, whether or not the leftover joints can be joined away.
+#[test]
+fn t5418_station_across_leftover_split() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 2.0, 0.0], [2.0, e as f64, 1700.0, -2.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    let single = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
+    assert_eq!(a.delete_edge(single), 0, "{}", a.issues());
+    let m = edge_at(&a, 1600.0, 0.0);
+    assert_eq!(lane_offs(&a, 1600.0, 0.0, 300.0).len(), 2);
+    assert_eq!(a.add_station(2, m, 1600.0, 0.0, 300, "S".into()), 0, "{}", a.issues());
+    assert!(!a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+}
+
+/// T-5418: an inline node whose halves cannot be joined (here they differ in speed limit) does not refuse a platform
+/// across it as `PlatformJoint`: the platform runs on across it. One left joinable under a platform still does
+/// (`add_point` there, T-5232's case (c)).
+#[test]
+fn t5418_unjoinable_inline_node() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1000.0, 0.0);
+    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+    let east = edge_at(&a, 3000.0, 0.0);
+    let mut d = a.w.net.edge_data(east).unwrap();
+    d.limit = 80;
+    assert_eq!(a.run(Op::Edge { id: east, data: Some(d) }), 0, "{}", a.issues());
+    let (west, _) = nearest_piece(&a, 1500.0, 0.0);
+    assert!(a.w.net.inline_other(west, 1).is_some() && a.w.net.joint_joinable(west, 1).is_none(), "an inline node that cannot be joined");
+    assert_eq!(a.add_station(2, west, 1960.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
+    assert!(a.w.net.anchor_of(n).is_some(), "an anchor whose platform spans the node");
+    assert_eq!(a.w.net.edge_data(east).unwrap().limit, 80, "the halves kept apart");
+    // a joinable joint made under the platform is still refused
+    assert_ne!(a.add_point(west, 1930.0, 0.0), 0);
+    assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+}
+
+/// T-5418: joins computed one after another for one edit compose: a piece an earlier join deleted is not joined
+/// again, and a line it rewrote is rewritten from that.
+#[test]
+fn t5418_lane_joins_compose() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1000.0, 0.0);
+    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_point(edge_at(&a, 3000.0, 0.0), 2600.0, 0.0), 0, "{}", a.issues());
+    let (w, mid) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 2300.0, 0.0));
+    let (first, _) = a.unjoin_near_after(w, 1990.0, 50.0, &[]).expect("the west joint joins");
+    assert!(first.iter().any(|o| matches!(o, Op::Edge { id, data: None } if *id == mid)));
+    assert!(a.unjoin_near_after(mid, 10.0, 50.0, &first).is_none(), "the middle piece is gone already");
+    // (the east piece's joint is to the middle piece in the world as it is, which the first join takes)
+    let (east, _) = nearest_piece(&a, 3000.0, 0.0);
+    assert!(a.unjoin_near(east, 10.0, 50.0).is_some(), "alone, the east joint joins");
+    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "after the first join, no piece is deleted twice");
+}
+
+/// T-5418: a piece an earlier join of the same edit wrote (the one it joined onto) is not read again as the network
+/// still holds it: a later join neither takes it nor starts from it, so the piece joined into it is not lost.
+#[test]
+fn t5418_lane_joins_leave_a_piece_the_batch_wrote() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1000.0, 0.0);
+    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_point(edge_at(&a, 3000.0, 0.0), 2600.0, 0.0), 0, "{}", a.issues());
+    let (w, mid, east) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 2300.0, 0.0), edge_at(&a, 3300.0, 0.0));
+    let sets = |ops: &[Op], p: u32, kept: bool| ops.iter().any(|o| matches!(o, Op::Edge { id, data } if *id == p && data.is_some() == kept));
+    let (first, _) = a.unjoin_near_after(mid, 10.0, 50.0, &[]).expect("the west piece joins onto the middle one");
+    assert!(sets(&first, mid, true) && sets(&first, w, false), "{first:?}");
+    let (alone, _) = a.unjoin_near(east, 10.0, 50.0).expect("alone, the east piece joins the middle one");
+    assert!(sets(&alone, mid, false), "and takes it: {alone:?}");
+    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "not onto the piece the first join wrote");
+    assert!(a.unjoin_near_after(mid, 590.0, 50.0, &first).is_none(), "nor from it");
+}
+
+/// T-5418: a line an earlier op of the same edit rewrote is renamed from that rewrite, never from the network as it
+/// was: here the earlier op leaves the line on none of the joined pieces, so the join changes only its picks at the
+/// anchor it moves, and keeps the rest of the rewrite.
+#[test]
+fn t5418_lane_joins_rename_picks_from_the_batch() {
+    let mut a = api(true);
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), at_node(&a, m)), &[], 2, false), 0, "{}", a.issues());
+    let (w, c) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    for (n, x) in [(w, 0.0), (c, 4000.0)] {
+        assert_eq!(a.add_station(1, n, x, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    }
+    let (wm, cm) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 3000.0, 0.0));
+    // an anchor on C - M, which runs against W - M
+    let (px, py, _) = geom::pos_at(a.w.net.edge_pieces(cm), 1000.0);
+    let s = a.w.net.alloc_node();
+    assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
+    let at = a.w.net.anchor_at(cm, 1000.0, 0);
+    let st = crate::track::net::StationData { platform: 200, name: "A".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, s, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let at = a.w.net.station_data(s).unwrap().at;
+    a.w.net.line_plats[l as usize] = vec![(s, 0, at[0].place()), (s, 1, at[1].place())];
+    let line_in = |ops: &mut Vec<Op>| crate::track::world::last_line_mut(ops, l).and_then(|d| d.clone()).expect("the edit sets the line");
+    let (mut alone, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    let want = line_in(&mut alone).plats;
+    let mut earlier = a.w.net.line_data(l).unwrap();
+    assert_ne!(want, earlier.plats, "the join renames the picks");
+    earlier.path.clear();
+    let (mut ops, _) = a.unjoin_near_after(wm, 1990.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
+    let got = line_in(&mut ops);
+    assert!(got.path.is_empty(), "the earlier rewrite kept: {:?}", got.path);
+    assert_eq!(got.plats, want, "the picks renamed with their anchor");
+}
+
+/// T-5418: platforms that run across an inline node that cannot be joined (unlike limits) push the piece past it even
+/// where no S or open stretch follows them (the S clamped to nothing, as in a mixed cluster's price): the tracks stay
+/// apart under the whole platform. Platforms ending at the node or short of it push nothing past it.
+#[test]
+fn t5418_platform_across_an_inline_node_pushes_the_piece_past_it() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_point(edge_at(&a, 1000.0, 0.0), 3000.0, 0.0), 0, "{}", a.issues());
+    let (west, east) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 3500.0, 0.0));
+    let mut d = a.w.net.edge_data(east).unwrap();
+    d.limit = 80;
+    assert_eq!(a.run(Op::Edge { id: east, data: Some(d) }), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert!(net.inline_other(west, 1).is_some() && net.joint_joinable(west, 1).is_none(), "an inline node that cannot be joined");
+    for slot in 0..2 {
+        // the platforms' end 40 m past the node, on the east piece
+        assert_eq!(net.pushed_pieces(west, slot, 3040.0, true, 0.0), vec![east], "slot {slot}: with no S");
+        assert_eq!(net.pushed_pieces(west, slot, 3040.0, true, 50.0), vec![east], "slot {slot}: with an S");
+        // and toward the west from the east piece's side
+        assert_eq!(net.pushed_pieces(east, slot, -40.0, false, 0.0), vec![west], "slot {slot}: the other way");
+        assert!(net.pushed_pieces(west, slot, 3000.0, true, 0.0).is_empty(), "slot {slot}: ending at the node");
+        assert!(net.pushed_pieces(west, slot, 2990.0, true, 5.0).is_empty(), "slot {slot}: an S short of the node");
+        assert_eq!(net.pushed_pieces(west, slot, 2990.0, true, 50.0), vec![east], "slot {slot}: an S past the node");
+    }
+}

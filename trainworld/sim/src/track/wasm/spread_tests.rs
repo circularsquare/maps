@@ -1155,11 +1155,12 @@ fn t5088_shortened_outer_s_pulls_inner_s_in_so_tracks_never_cross() {
     assert!(c.issues().contains("NoRoomToSpread"), "{}", c.issues());
 }
 
-/// T-5088: a spread cannot push a track into a neighbour excluded from `lanes_around` (a piece split by a joint inside
-/// the platform span, or another track family such as tram beside heavy rail), while a viaduct at another level clears.
+/// T-5088: a spread cannot push a track into a neighbour excluded from `lanes_around` (another track family such as
+/// tram beside heavy rail), while a viaduct at another level clears. T-5418: a neighbour split by a joint inside the
+/// platform span is the same track as one that is not (T-5410), so placing beside it goes as it does beside its twin.
 #[test]
 fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
-    // 1. Parallel heavy rail double with a plain joint at x = 2000 (not in lanes_around)
+    // 1. Parallel heavy rail double with a plain joint at x = 2000, and its unsplit twin
     let mut a = api();
     let k = a.w.net.k_at(0.0);
     let e = route(&mut a, 2);
@@ -1167,9 +1168,19 @@ fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 2000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
     let j = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0).unwrap();
     assert_eq!(a.add_route(&[1.0, j as f64, 2000.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
-    assert_ne!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0);
-    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
-    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let mut twin = api();
+    let te = route(&mut twin, 2);
+    assert_eq!(twin.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", twin.issues());
+    for template in [TEMPLATE_ISLAND, TEMPLATE_SIDE] {
+        let (got, want) = (place(&mut a, e, 2000.0, template, 2, 0.0), place(&mut twin, te, 2000.0, template, 2, 0.0));
+        assert_eq!((got == 0, a.issue_kinds()), (want == 0, twin.issue_kinds()), "template {template}");
+        if got == 0 {
+            assert_eq!(a.undo(), 0);
+        }
+        if want == 0 {
+            assert_eq!(twin.undo(), 0);
+        }
+    }
 
     // 2. Parallel tram double at y = -8 m (different track family)
     let mut b = api();
