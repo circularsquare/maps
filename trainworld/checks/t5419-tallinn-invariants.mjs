@@ -259,7 +259,7 @@ const PAGE = async ({ what, arg }) => {
   }
   if (what === 'node') { const n = w.nodes.get(arg); return n ? [n.lng, n.lat] : null; }
   if (what === 'pack') return arg.map(([lng, lat]) => tw.lngLatToPack(lng, lat));
-  if (what === 'newEdges') return w.edges.filter((e) => !arg?.includes(e.id)).map((e) => ({ id: e.id, a: e.a, b: e.b, tracks: e.tracks, join: e.join ?? 0, lengthM: Math.round(e.lengthM), oneWay: e.oneWay ?? 0, lines: e.lines ?? [] }));
+  if (what === 'newEdges') return w.edges.filter((e) => !arg?.includes(e.id)).map((e) => ({ id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, join: e.join ?? 0, lengthM: Math.round(e.lengthM), oneWay: e.oneWay ?? 0, lines: e.lines ?? [] }));
   throw new Error(`no page read ${what}`);
 };
 
@@ -452,7 +452,7 @@ async function turnaround(page, oneWay) {
   const put = await edit(page, { op: 'toggleStop', line: L, station: site.s2 });
   // with the stop refused there is nothing new to lay or build
   const fin = put.ok ? await edit(page, { op: 'finalizeLineCrossovers', line: L }) : { ok: true, issues: [] };
-  const built = put.ok ? await edit(page, { op: 'constructAll' }) : { ok: true, issues: [] };
+  const built = put.ok ? await constructLeft(page) : { ok: true, issues: [] };
   steps.push({ ...(await state('far stop put back, constructed')), taken: put.ok, laid: fin.ok, built: built.ok, issues: [...put.issues, ...fin.issues, ...built.issues] });
   const last = steps.at(-1);
   // two-way track may turn anywhere, so a refusal there is acceptable; on one-way track the hand-drawn crossover
@@ -490,9 +490,15 @@ async function layout(page, { oneWay, line }) {
     L = (await must('line', { op: 'addLine', stops: [s1.station], name: 'T-5419', colour: '#0a7d3b' })).line;
     await must('second stop', { op: 'toggleStop', line: L, station: s2.station });
     await must('line crossovers', { op: 'finalizeLineCrossovers', line: L });
-    await must('construction of the line', { op: 'constructAll' });
+    const r = await constructLeft(page);
+    if (!r.ok) throw new Error(`construction of the line refused: ${r.issues.join(', ')}`);
   }
-  const crossovers = (await ev(page, 'newEdges', ids0)).filter((e) => e.join).map((e) => e.id);
+  const joins = (await ev(page, 'newEdges', ids0)).filter((e) => e.join);
+  // the line must run over built track before its far stop is taken out, or (e)/(f) test a blueprint
+  if (joins.some((e) => !e.built)) throw new Error(`crossovers left in blueprint: ${joins.filter((e) => !e.built).map((e) => e.id).join(', ')}`);
+  // one-way tracks can only turn over crossovers, so none laid means the auto layer was not exercised
+  if (line && oneWay && !joins.length) throw new Error('the one-way line was laid with no auto crossovers');
+  const crossovers = joins.map((e) => e.id);
   return { piece: d.piece, end: d.made.find((e) => e.id === d.piece).b, mark, s1: s1.station, s2: s2.station, line: L, crossovers };
 }
 
@@ -506,6 +512,13 @@ async function crossover(page, at) {
   const r = await edit(page, { op: 'route', from: { kind: 'edge', edge: piece, x: p.x, y: p.y }, to: { kind: 'edge', edge: piece, x: q.x, y: q.y }, pis: [], tracks: 1,
     pick: [{ piece, slot: 1, s: p.s }, { piece, slot: 0, s: q.s }] });
   return { ...r, made: await ev(page, 'newEdges', ids0) };
+}
+
+/** Construct where a blueprint may or may not be left: on built host track `finalizeLineCrossovers` builds and pays for
+ * the line's crossovers itself, so `NothingToConstruct` alone is no refusal; any other issue still is */
+async function constructLeft(page) {
+  const r = await edit(page, { op: 'constructAll' });
+  return !r.ok && r.issues.length === 1 && r.issues[0] === 'NothingToConstruct' ? { ok: true, issues: [] } : r;
 }
 
 const edgeIds = async (page) => (await ev(page, 'newEdges', null)).map((e) => e.id);
