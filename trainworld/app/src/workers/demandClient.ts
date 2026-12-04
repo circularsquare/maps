@@ -1309,7 +1309,7 @@ class DemandClient {
     // T-2560: an edit after the cache's card went is an edit like any other
     this.cacheSolve = null;
     this.memCtrl.lastStir = performance.now();
-    if (!gameLoad) this.editAt = this.memCtrl.lastStir;
+    if (!gameLoad) { this.editAt = this.memCtrl.lastStir; this.cache.noteEdit(); }
     if (gameLoad) this.uncovered = [];
     else this.uncovered.push({ svc, minute: clock.minute.peek() });
     if (this.uncovered.length > 50) this.uncovered.splice(1, 1); // (the oldest's minute is what counts)

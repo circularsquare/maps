@@ -645,8 +645,6 @@ async function masksBeforeLoad(net: Uint8Array) {
   putFrame(shown);
   if (!missing.length && !streets.length) return;
   for (const id of missing) askedAtLoad.add(id);
-  // installed in the last game's network, they would rework its track and time its buses again
-  api!.load(emptyTrack!);
   const speeds = ensureStreets(streets);
   if (missing.length) await loadMasks(missing);
   if (streets.length) {
@@ -666,16 +664,16 @@ export async function masksForClip(net: Uint8Array) {
 /** Put a network (in the world frame) in the track model, with the masks of the zones it meets. `level`: the
  * save level a player's game was written at (T-3647, `TrackApi.set_load_level`), absent for this build's. */
 export async function openNetwork(net: Uint8Array, level?: number) {
-  loadStep("world water"); // i18n-ignore
-  await worldWaterIntoModel();
-  // T-3478: a stalled index holds the open no longer than its blocks may; the blocks follow when it lands
-  loadStep("terrain index"); // i18n-ignore
-  await Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]);
-  await masksBeforeLoad(net);
+  // installed in the last game's network, the world's water and the masks would rework its track and time its buses again
+  api!.load(emptyTrack!);
+  loadStep("world water, terrain index and water masks"); // i18n-ignore
+  // T-5453: none waits on another; T-3478: a stalled index holds the open no longer than its blocks may; the blocks
+  // follow when it lands
+  await Promise.all([worldWaterIntoModel(), Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]), masksBeforeLoad(net)]);
   loadStep("network into the track model"); // i18n-ignore
   if (level !== undefined) api!.set_load_level(level);
   if (!api!.load(net)) throw new Error(SAVE_DAMAGED);
-  await masksForLoaded(net, level);
+  await masksForLoaded();
   loadStep("terrain under the network"); // i18n-ignore
   await terrainForLoaded();
   // T-1929: the roads under the blueprint, so its quote has them before Construct waits for them
@@ -683,10 +681,11 @@ export async function openNetwork(net: Uint8Array, level?: number) {
   loadStep("network open"); // i18n-ignore
 }
 
-/** After a network is loaded: the masks of every zone its track meets, then the network opened again
- * over them if any was missing that the load had not asked for yet (T-4072: a mask asked before the load and still
- * on its way, or failed, is not waited for again: it is installed when it lands, or fetched again by `retryGround`). */
-async function masksForLoaded(net: Uint8Array, level?: number) {
+/** After a network is loaded: the masks of every zone its track meets that the load had not asked for yet, each
+ * reworking only the track in its box (`add_water`, T-1039: the same water and prices as opening it again over them).
+ * T-4072: a mask asked before the load and still on its way, or failed, is not waited for again: it is installed when
+ * it lands, or fetched again by `retryGround`. */
+async function masksForLoaded() {
   const a = api!;
   syncFrame();
   const xy: number[] = [];
@@ -713,11 +712,7 @@ async function masksForLoaded(net: Uint8Array, level?: number) {
   const zones = zonesOfPoints(xy);
   loadZones = new Set(zones);
   const missing = zones.filter((id) => !masksIn.has(id) && !askedAtLoad.has(id));
-  if (!missing.length) return;
-  a.load(emptyTrack!);
-  await loadMasks(missing);
-  if (level !== undefined) a.set_load_level(level);
-  if (!a.load(net)) throw new Error(SAVE_DAMAGED);
+  if (missing.length) await loadMasks(missing);
 }
 
 /** the zones whose masks the view fetches ahead (T-302) */

@@ -27,13 +27,17 @@ import {
   DEMAND_KEY,
   cacheAvailable,
   canonical,
+  coarseOf,
   fromStored,
+  keptModes,
   noStandIn,
-  sameKey,
   sha256,
+  standsIn,
+  standsInNeed,
   storedSize,
   toStored,
   type CacheKey,
+  type Ids,
   type StoredDemand,
 } from "./demandCache";
 import { CACHED_ROWS, keyOf, serviceFromSnapshot, type Near, type Service, type Solve } from "./demandClientCores";
@@ -48,8 +52,12 @@ export interface CacheLog {
   standIn?: string;
   shownAt?: number;
   skip?: string;
-  wrote?: { at: number; ms: number; bytes: number; ok: boolean; ahead?: boolean };
+  wrote?: { at: number; ms: number; bytes: number; ok: boolean; ahead?: boolean; standIn?: boolean };
 }
+
+/** T-5453: a provisional result is kept this long after the last edit's network, and at most this often */
+const STAND_IN_AFTER_MS = 20_000;
+const STAND_IN_GAP_MS = 60_000;
 
 export interface CacheHost {
   readonly poolN: number;
@@ -94,8 +102,15 @@ export class DemandClientCache {
   cachedModes: StoredDemand["modes"] | null = null;
   /** T-4202: it is another demand code's result standing in, so the fresh final is written over it */
   private cachedStandIn = false;
+  /** the zones it was solved coarse */
+  private cachedCoarse: CityId[] = [];
   cachedLocal = false;
   private cacheSeq = 0;
+  private finalsInFlight = 0;
+  /** T-5453: the provisional result's timer after an edit, the hash it was last written under and when */
+  private standInTimer = 0;
+  private standInHash: string | null = null;
+  private standInAt = -Infinity;
   /** what the last read and write did (window.twDemand.client.cacheLog with ?debug=1) */
   cacheLog: CacheLog | null = null;
   /** every read's `cacheLog`, oldest first */
@@ -115,6 +130,8 @@ export class DemandClientCache {
 
   constructor(private readonly h: CacheHost, test: boolean) {
     this.cacheOn = cacheAvailable() && !test && !mobileDevice() && !marketOff();
+    // T-5453: not at `pagehide`, which ends the tab before a write this size commits
+    if (this.cacheOn) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void this.writeStandIn(); });
   }
 
   /** The hash of a pack's bytes, waited for until it has downloaded. */
@@ -160,8 +177,8 @@ export class DemandClientCache {
     }
   }
 
-  /** A whole game's network arrived: show its cached final result if there is one for exactly this
-   * network, these packs and this build, and nothing of its solve is shown yet. */
+  /** A whole game's network arrived: show its cached result if there is one for exactly this network and nothing of
+   * its solve is shown yet; as a stand-in, solved again, unless it is the final of these packs and this build. */
   async tryCache(svc: Service, ahead?: StoredDemand) {
     const log: CacheLog = (this.cacheLog = { at: performance.now(), ...(ahead ? { ahead: true } : {}) });
     this.cacheLogs.push(log);
@@ -177,7 +194,7 @@ export class DemandClientCache {
         if (!ahead) void this.whyMissed(log, svc);
         return;
       }
-      // the zones it covered must be the ones this solve will cover
+      // the zones this solve will cover
       await loadFootprints(this.h.nearOf(svc).near);
       const need = this.h.solveNeed(svc);
       // T-2588: ahead of the network, a zone opened before the reach was known that this network neither
@@ -189,29 +206,31 @@ export class DemandClientCache {
           for (const id of this.h.oldGameZones(reached)) need.delete(id);
         }
       }
-      const cities = Object.keys(stored.packs ?? {}).filter((k) => !isMarket(k));
-      if (!need || need.size !== cities.length || cities.some((id) => !need.has(id))) return void (log.miss = "zones");
-      const markets = this.h.wantsMarket(svc);
-      // T-4202, T-4586: after an update or a country run, the kept result of this network stands in while this build solves it
+      const kept = Object.keys(stored.packs ?? {}).filter((k) => !isMarket(k));
+      // T-4202, T-4586, T-5453: after an update, a data run or other zones reached, the kept result of this network
+      // stands in while this build solves it, for the zones of it this solve covers
       const stand = !perfOff("standIn");
+      if (!need || (!stand && (need.size !== kept.length || kept.some((id) => !need.has(id))))) return void (log.miss = "zones");
+      const cities = kept.filter((id) => need.has(id));
+      const markets = this.h.wantsMarket(svc);
       // (T-2574: what can be checked before the packs are in)
       const had = Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone);
       if (!stand && (had.length !== markets.length || markets.some((id) => !had.includes(id)))) return void (log.miss = "markets");
       const base = { ...this.keyBase(), packs: stored.packs ?? {} };
-      const pre = stand ? noStandIn(stored, base) : sameKey(stored, base);
+      const pre = stand ? noStandIn(stored, base) : standsIn(stored, base);
       if (pre) return void (log.miss = pre);
       if (!late()) this.expectCache(log, true);
       // (T-1223: the levels the solve will have; before the fine set is made, the save's list's)
       const saved = !this.h.levels.lodZones && this.h.levels.lod === "auto" ? this.h.levels.savedFine : null;
       const coarse = cities.filter((id) => (saved ? !saved.includes(id) : this.h.levels.levelFor(id) === LOD_COARSE));
       const key = await this.keyFor(cities, markets, coarse);
-      const differs = sameKey(stored, key);
+      const differs = standsInNeed(stored, key, cities.length, need.size);
       const why = differs && (stand ? noStandIn(stored, key) : differs);
       if (why) return void (log.miss = why);
       if (differs) log.standIn = differs;
       // (T-1533: a rough solve's estimate gives way to it)
       if (late() || this.h.failed) return void (log.miss = "late");
-      this.applyCache(svc, canon, stored, hash, cities, !!differs);
+      this.applyCache(svc, stored.standIn ? { ...canon, lineStops: svc.lines.map((l) => l.stops.length) } : canon, { ...stored, modes: keptModes(stored, key) }, hash, cities, !!differs);
       if (ahead && this.early) this.early.shown = true;
       log.shownAt = performance.now();
     } catch (err) {
@@ -233,13 +252,18 @@ export class DemandClientCache {
 
   /** Show a cached result as a final one under CACHE_VERSION; the solve of the same network carries
    * on, its estimates are not shown, and its final round replaces it whole (T-4202: a stand-in's too). */
-  private applyCache(svc: Service, ids: ReturnType<typeof canonical>, stored: StoredDemand, hash: string, cities: CityId[], standIn = false) {
+  private applyCache(svc: Service, ids: Ids, stored: StoredDemand, hash: string, cities: CityId[], standIn = false) {
     const days = fromStored(stored, ids, INTERCITY_PLACES.length);
     if (days.length !== DEMAND_DAYS.length) throw new Error("days");
+    // T-5453: a stand-in's zones this solve no longer covers are not shown as solved
+    const own = new Set(cities);
+    for (const d of days) for (const id of d.cities.keys()) if (!own.has(id)) d.cities.delete(id);
     const now = performance.now();
+    // (a market this session never downloads has no pack hash to key a later write by)
+    const wanted = this.h.wantsMarket(svc);
     // a solve entry for it, so its layout and zones are known as a shown solve's are (T-324, T-325);
     // first in the log, so the newest solve stays last
-    this.h.log.unshift({ version: CACHE_VERSION, svc, layout: packService(svc).layout, results: [], byRound: [], published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone), showEstimates: false });
+    this.h.log.unshift({ version: CACHE_VERSION, svc, layout: packService(svc).layout, results: [], byRound: [], published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone).filter((id) => wanted.includes(id)), showEstimates: false });
     this.cachedCities = new Set(cities);
     this.cachedHash = hash;
     this.cachedModes = stored.modes ?? null;
@@ -259,7 +283,9 @@ export class DemandClientCache {
     }
     demandUpdating.value = true;
     this.h.days = days;
-    this.h.levels.lodShown(cities, cities.filter((id) => this.h.levels.levelFor(id) === LOD_COARSE));
+    // T-5453: the levels its figures were solved at, which a stand-in's may not be this solve's
+    this.cachedCoarse = coarseOf(stored.packs ?? {}).filter((id) => own.has(id));
+    this.h.levels.lodShown(cities, this.cachedCoarse);
     this.h.addBareViews();
     // T-2560: the card and the held clock go now, once the network is in (`cacheDone`)
     this.h.bars.progress();
@@ -272,6 +298,12 @@ export class DemandClientCache {
 
   /** A final result landed: keep it beside the save (not from a test page or a tab without the slot). */
   async writeCache(s: Solve) {
+    if (this.h.latest() === s.svc) clearTimeout(this.standInTimer);
+    this.finalsInFlight++;
+    try { await this.writeFinal(s); } finally { this.finalsInFlight--; }
+  }
+
+  private async writeFinal(s: Solve) {
     const slots = saveSlotsState.peek();
     const skip = (why: string) => void ((this.cacheLog ??= { at: performance.now() }).skip = why);
     if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active) return skip("off");
@@ -302,12 +334,60 @@ export class DemandClientCache {
     const bookKey = days[0].intercity?.corridors.book.key;
     const rows = bookKey ? heldRows(bookKey, cityById(activeCity.peek())?.place ?? -1, CACHED_ROWS) : [];
     const net = netDigest(s.svc); // (T-4585)
-    const ok = await this.writeStored(slots.active, hash, { ...key, at: Date.now(), round: s.published, days: stored, ...(modes ? { modes } : {}), ...(ahead ? { ahead } : {}), ...(rows.length ? { rows } : {}), ...(local ? { local: true as const } : {}), net } satisfies StoredDemand);
+    // (before the write's wait, so a provisional result asked meanwhile sees this network's final kept, T-5453)
     this.cachedHash = hash;
+    this.standInHash = null;
     this.cachedLocal = local;
     this.cachedAhead = ahead?.save ?? null;
     this.cachedStandIn = false;
+    const ok = await this.writeStored(slots.active, hash, { ...key, at: Date.now(), round: s.published, days: stored, ...(modes ? { modes } : {}), ...(ahead ? { ahead } : {}), ...(rows.length ? { rows } : {}), ...(local ? { local: true as const } : {}), net } satisfies StoredDemand);
     (this.cacheLog ??= { at: t0 }).wrote = { at: performance.now(), ms, bytes, ok, ...(ahead ? { ahead: true } : {}) };
+  }
+
+  /** T-5453: an edit's network came: the figures on screen are kept under it soon after, unless its final lands first. */
+  noteEdit() {
+    if (!this.cacheOn) return;
+    clearTimeout(this.standInTimer);
+    this.standInTimer = window.setTimeout(() => void this.writeStandIn(), STAND_IN_AFTER_MS);
+  }
+
+  /**
+   * T-5453: the figures on screen kept under the network now, marked provisional, when it is not the network of the
+   * final kept: a load after the player leaves before an edit's final lands shows them (as a stand-in, so it solves
+   * again) instead of the whole load. Asked after edits settle and when the tab is hidden; at most once a minute, one
+   * network once. Lines and stations the network no longer has, and lines whose stops changed in number, are left out.
+   */
+  async writeStandIn() {
+    const slots = saveSlotsState.peek(), days = this.h.days, svc = this.h.latest();
+    if (!this.cacheOn || !this.cacheWrites || !slots.writable || !slots.active || !svc || this.h.job || this.h.failed) return;
+    // (a final being kept is the newer, and what is shown is its network's already)
+    if (this.finalsInFlight) return;
+    // (only figures a final solve left: a cold load's estimates are not kept)
+    const v = days[0]?.view?.version;
+    if (v === undefined || !days.every((d) => d.view?.final)) return;
+    const s = this.h.log.find((x) => x.version === v);
+    if (!s || s.svc === svc) return;
+    const wait = this.standInAt + STAND_IN_GAP_MS - performance.now();
+    if (wait > 0) return void (clearTimeout(this.standInTimer), this.standInTimer = window.setTimeout(() => void this.writeStandIn(), wait));
+    // (not bumped: a final's write supersedes this one, never this one a final's)
+    const seq = this.cacheSeq;
+    const canon = canonical(svc);
+    const hash = await sha256(canon.text);
+    if (hash === this.cachedHash || hash === this.standInHash) return;
+    this.standInAt = performance.now();
+    const t0 = performance.now();
+    const sent = s.sent ?? s;
+    const stored = toStored(days, sent.cities, { ...canon, lineStops: svc.lines.map((l) => l.stops.length) });
+    const key = await this.keyFor(sent.cities, sent.markets, s.version === CACHE_VERSION ? this.cachedCoarse : s.coarse ?? []);
+    // (a final asked meanwhile is newer)
+    if (seq !== this.cacheSeq || this.finalsInFlight) return;
+    const bookKey = days[0].intercity?.corridors.book.key;
+    const rows = bookKey ? heldRows(bookKey, cityById(activeCity.peek())?.place ?? -1, CACHED_ROWS) : [];
+    // (it replaces the slot's final, so going back to that network keeps the figures again)
+    this.standInHash = hash;
+    this.cachedHash = null;
+    const ok = await this.writeStored(slots.active, hash, { ...key, at: Date.now(), round: s.published, days: stored, ...(rows.length ? { rows } : {}), net: netDigest(svc), standIn: true } satisfies StoredDemand);
+    (this.cacheLog ??= { at: t0 }).wrote = { at: performance.now(), ms: performance.now() - t0, bytes: storedSize(stored), ok, standIn: true };
   }
 
   /**
@@ -380,6 +460,7 @@ export class DemandClientCache {
     this.cachedHash = this.cachedAhead = null;
     this.cachedModes = null;
     this.cachedStandIn = false;
+    this.cachedCoarse = [];
     this.cachedLocal = false;
     this.h.days = DEMAND_DAYS.map(() => ({ view: null, cities: new Map(), intercity: null }));
   }
