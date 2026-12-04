@@ -126,6 +126,10 @@ the memory-infra table below shows `malloc` and the partitions moving most.
   `demand.shownBytes`).
 - **MapLibre's tile cache** is the default above; Stage 2 sets `maxTileCacheSize` (and if wanted
   `maxTileCacheZoomLevels`) in `createMap`'s options, both public 6.13 map options.
+  *Stage 2 done:* `map/tileCache.ts`; Settings' Map tile cache (8-60 tiles per source, Auto 12 on a
+  `smallDevice()`, else 28) sets `maxTileCacheSize` at creation and live on the map and each source's
+  `tileManagers` entry (private fields, as video.tsx's); video recording lifts it. `demFlat`'s terrain
+  PNG cache is 5 x that count (was 400).
 - **The aux worker's consumers** are the list above; none needs a zone off screen.
 
 ## Recommendations for T-5382

@@ -15,6 +15,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { StartLogo } from "./ui/StartLogo";
 import { clock } from "./game/clock";
 import { display } from "./game/ui";
+import { unboundTileCache } from "./map/tileCache";
 import { world } from "./game/world";
 
 type Cam = { lng: number; lat: number; zoom: number };
@@ -63,6 +64,7 @@ export function startVideo(map: MlMap) {
     // MapLibre resizes each cache from this on its next update
     const ms = (map as unknown as { style?: { tileManagers?: Record<string, { _maxTileCacheZoomLevels: number | null }> } }).style?.tileManagers ?? {};
     for (const m of Object.values(ms)) m._maxTileCacheZoomLevels = 40;
+    unboundTileCache(map); // T-5382: the Settings tile count would cap that
   };
   // the basemap's country and region lines
   const noBoundaries = () => {

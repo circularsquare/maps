@@ -15,6 +15,7 @@ import { effect } from "@preact/signals";
 import { mapBearing } from "./live";
 import { cappedPixelRatio } from "../workers/deviceMemory";
 import { touchInput } from "./touch";
+import { applyTileCache, tileCacheSize } from "./tileCache";
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -53,7 +54,10 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     localIdeographFontFamily: ideographFont(language.peek()),
     // T-2794: a DPR 3 phone holds nearly twice the canvas memory of DPR 2 in every context
     ...(cappedPixelRatio() !== null ? { pixelRatio: cappedPixelRatio()! } : {}),
+    maxTileCacheSize: tileCacheSize(),
   });
+  // T-5382: the Settings pick applies at once
+  effect(() => { void display.value.tileCache; applyTileCache(map); });
   // T-3998: compact mode opens the credits when the control is added; fold them before the first frame
   container.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
   // T-1907, T-2031: only a mouse drag turns the map (followRotation); fingers and keys neither turn

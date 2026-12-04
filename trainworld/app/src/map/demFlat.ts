@@ -6,6 +6,7 @@
 // block is loaded the tile is drawn as it comes.
 
 import type { DemFlatIn, DemFlatOut } from "../workers/demFlat.worker";
+import { tileCacheSize } from "./tileCache";
 import { terrainGrids, terrainVersion, classAt, shadeDownloads, blockListed, blocksTouching, BLOCK_CELLS, type ClassGrid } from "../game/terrain";
 
 /** below this tile zoom (pixels 150 m and more) a tower block is a pixel or two and the classes are not
@@ -16,7 +17,8 @@ export const FLAT_MIN_Z = 10;
 const GRID_WAIT_MS = 1500;
 /** a tile reads its blocks this far beyond its edge: the cells round a pixel at MASK_REACH */
 const BLOCK_MARGIN_M = 500;
-const TILE_CACHE = 400;
+/** terrain PNGs kept per tile the map keeps (Settings' Map tile cache; each is wanted by its 8 neighbours) */
+const BYTES_PER_TILE = 5;
 /** `?rawdem=1`: the tiles as they come, for comparing */
 const RAW = new URLSearchParams(location.search).has("rawdem");
 /** tiles drawn flattened, and as they came (by reason), for checks */
@@ -44,7 +46,8 @@ export function demBytes(url: (z: number, x: number, y: number) => string, z: nu
   shadeDownloads.value++; // T-2613: the status tag's "Downloading terrain…"
   p.catch(() => tileBytes.delete(key)).finally(() => shadeDownloads.value--);
   tileBytes.set(key, p);
-  if (tileBytes.size > TILE_CACHE) tileBytes.delete(tileBytes.keys().next().value!);
+  const cap = tileCacheSize() * BYTES_PER_TILE;
+  while (tileBytes.size > cap) tileBytes.delete(tileBytes.keys().next().value!);
   return p;
 }
 
@@ -197,6 +200,7 @@ export async function flattenDem(url: (z: number, x: number, y: number) => strin
   const lat = (s + nn) / 2;
   const pxM = 40075016.686 / n / 256 * Math.cos((lat * Math.PI) / 180);
   const r = await post({ id: nextId++, keys: tileKeys, bytes, mask, pxM });
+  if (signal.aborted) return r.bitmap?.close(), own; // nobody takes the bitmap of a cancelled tile
   if (r.bitmap) demFlatStats.flattened++;
   else demFlatStats.failed++, console.warn(`terrain tile ${z}/${x}/${y} not flattened: ${r.error}`);
   return r.bitmap ?? own;

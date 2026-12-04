@@ -106,6 +106,8 @@ export interface DisplaySettings {
   /** T-3932: the solving workers Settings' Cores slider picked (workers/demandClient.ts `coresPicked`), null for Auto
    * (the device's rule, fewer on a big game); read when the demand pool starts */
   cores: number | null;
+  /** T-5382: tiles each map source keeps off screen (map/tileCache.ts), null for Auto (fewer on a phone) */
+  tileCache: number | null;
   /** T-826: the clock keeps running while the page is hidden (game/clock.ts) */
   runInBackground: boolean;
   /** T-3427: edits made while the game is paused start a demand solve; off, one solve covers them once
@@ -202,6 +204,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   usUnits: false,
   currency: defaultCurrency(),
   cores: null,
+  tileCache: null,
   runInBackground: false,
   recalcWhilePaused: true,
   projection: "flat",

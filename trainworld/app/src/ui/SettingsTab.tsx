@@ -12,6 +12,7 @@ import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES,
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
+import { TILE_CACHE_MAX, TILE_CACHE_MIN, TILE_CACHE_STEP, tileCacheSize } from "../map/tileCache";
 import { canReloadIntoGame, clockRunning, makeSandbox, reloadIntoGame, saveGuide, saveSlotsState } from "../workers/clockClient";
 import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPicked, forgetPoolCap, forgetPoolCapAtLeave } from "../workers/demandClient";
 import { mobileDevice } from "../workers/deviceMemory";
@@ -241,6 +242,7 @@ export function SettingsTab() {
         <IntercityCheck />
         <CoarseDemandCheck />
       </div>
+      <TileCacheRow />
       <MemoryRow />
       <div class="h">{t("settingsTab.lineShapes")}</div>
       <div class="shape-grid">
@@ -264,6 +266,20 @@ export function SettingsTab() {
       </div>
       </div>
     </>
+  );
+}
+
+/** T-5382: tiles each map layer keeps once off screen (map/tileCache.ts), Auto (lit) for the device's own count. */
+function TileCacheRow() {
+  const picked = display.value.tileCache, auto = picked === null;
+  const n = tileCacheSize(picked);
+  return (
+    <div class="slider">
+      <span data-tip={t("settingsTab.tileCacheTip")}>{t("settingsTab.tileCache")}</span>
+      <input type="range" min={TILE_CACHE_MIN} max={TILE_CACHE_MAX} step={TILE_CACHE_STEP} value={n} aria-label={t("settingsTab.tileCache")} onInput={(e) => setDisplay("tileCache", Number((e.target as HTMLInputElement).value))} />
+      <span class="slider-pct">{tNumber(n)}</span>
+      <button class={"btn text mini" + (auto ? " on" : "")} aria-pressed={auto} onClick={() => setDisplay("tileCache", auto ? n : null)}>{t("settingsTab.tileCacheAuto")}</button>
+    </div>
   );
 }
 
