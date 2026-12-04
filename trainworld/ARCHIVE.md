@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5418 [P1] {L:track-rework} Windowed TrackEase split offsets and LTE2 save (Stage 2) (2026-12-03): Landed continuous corridors (aa3e53c46) and windowed TrackEase LTE2 (LEVEL 71) + TS parity (1,548 tests, Neon R2 saves+code PASS). notes/T-5418.md.
 - T-5415 [P1] {L:track-rework} Cycle search and Option B stub turns (Stage 1) (2026-12-03): Landed stubturn.rs, throat.rs, net/cycle.rs, and 23 new tests (1,562 passing, Neon R2 PASS, 0 lines in crossovers.rs); Stage 2 ladder deletion tracked in T-5420. notes/T-5415.md.
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5 (2026-12-03): Superseded umbrella: single-track rework landed and remaining v0.5 stages are tracked individually as T-5414..T-5422.
 - T-3444 [P2] {L:track-rework} Track, platform and station model rework (2026-12-03): Superseded umbrella: tw/track merged into master on 11-29 and remaining v0.5 track work lives in T-5414..T-5422.
