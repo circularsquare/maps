@@ -312,7 +312,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
   // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
   if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...tk.joinReq(at) };
-  return { from: tk.start!.end, to, pis: r.pis, tracks: singleTrack.peek() ? 1 : 2, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...tk.joinReq(at) };
+  return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...tk.joinReq(at) };
 }
 
 /** A real route's request (T-727d): from the start, or on open ground from the route's first

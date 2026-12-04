@@ -1299,12 +1299,9 @@ impl TrackApi {
         // T-4727, T-5091, T-5400: resolve exact per-end target rail offsets before laying the route. When only one end
         // is anchored or both ends share the same midpoint, shift the whole route onto that line; when anchored ends
         // disagree, keep the centreline between the nodes and pin per-end `TrackEase`s so both ends stay exact without
-        // moving any existing rail.
-        let (end_targets, mut shift) = if !quad && !self.beside_on && tram_leads.is_none() {
-            self.route_end_targets(&ra, &rb, &pis, lift, tracks)
-        } else {
-            ([None, None], 0.0)
-        };
+        // moving any existing rail. T-5447: tram/busway street leads would leave the street on a shift: eases alone.
+        let (end_targets, mut shift) = if !quad && !self.beside_on { self.route_end_targets(&ra, &rb, &pis, lift, tracks) } else { ([None, None], 0.0) };
+        shift = if tram_leads.is_some() { 0.0 } else { shift };
         self.route_shift = shift;
         let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
         let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
@@ -1390,7 +1387,7 @@ impl TrackApi {
                     }
                 }
                 laid = Some(std::mem::replace(&mut verts, moved));
-            } else if !lift[0] && !lift[1] && pis.is_empty() && tram_leads.is_none() {
+            } else if !lift[0] && !lift[1] && pis.is_empty() {
                 // Re-lay directly between the pinned end nodes so forcing moved[i] = r cannot kink a lead-in.
                 let pa = Resolved { dirs: sa.dirs.clone(), ..ra.clone() };
                 let pb = Resolved { dirs: sb.dirs.clone(), ..rb.clone() };

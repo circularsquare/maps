@@ -353,7 +353,7 @@ function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement
   const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
   if (!w || !e || !pts || pts.length < 6 || !at) return null;
   const one = trackUnder(edge, at);
-  const dir = one ? trackDir(e, one.slot) : e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null;
+  const dir = one || e.tracks === 1 ? trackDir(e, one?.slot ?? 0) : null;
   // the piece's line runs a to b, its tracks beside it: its heading on screen where it passes the pointer
   let k = nearestPoint(pts, at[0], at[1])[3];
   while (k + 5 < pts.length && pts[k] === pts[k + 3] && pts[k + 1] === pts[k + 4]) k += 3;

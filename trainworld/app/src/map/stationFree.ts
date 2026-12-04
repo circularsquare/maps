@@ -91,7 +91,8 @@ function piece(h: Free, phi: number) {
   const plat = platform();
   const [lng0, lat0] = toLngLat(h.lx, h.ly);
   const cos = Math.cos((lat0 * Math.PI) / 180), deg = 180 / Math.PI;
-  const level = buildLevel.peek(), more = tram() ? 2 : buildMode(true).count, tracks = more > 2 ? more : 2, z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : "regular";
+  // T-5447: a tram stop's piece takes the track bar's count as a station's does
+  const level = buildLevel.peek(), tracks = Math.max(2, buildMode(true).count), z = level * 8, tt = tram() ? "tram" : trackType.peek() === "hsr" ? "hsr" : "regular";
   // ground metres east and north of the first end to lng, lat
   const at = (e: number, n: number): [number, number] => [lng0 + (e / (EARTH_R * cos)) * deg, lat0 + (n / EARTH_R) * deg];
   const ce = Math.cos(phi), sn = Math.sin(phi);

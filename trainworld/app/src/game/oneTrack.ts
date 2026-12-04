@@ -21,11 +21,12 @@ export function compass(h: number): Bound {
  * runs on it (null: both ways), and where it lies across. */
 export interface PlaceTrack { edge: number; slot: number | null; dir: 0 | 1 | null; across: number }
 
-/** The way track `slot` of piece `e` (two or more tracks) runs: 0 a to b, 1 b to a, null both ways. Its own where the
- * piece runs ways of its own (T-4038, `TrackEdge.ways`); else by the running side (`defaultWay`). */
-export function trackDir(e: TrackEdge, slot: number): 0 | 1 | null {
-  const own = e.ways?.[slot];
-  const way = own || defaultWay(slot, e.tracks);
+/** The way track `slot` of piece `e` runs: 0 a to b, 1 b to a, null both ways. Single track by its `oneWay` (T-3094);
+ * more by its own ways where the piece runs ways of its own (T-4038, `TrackEdge.ways`), else by the running side
+ * (`defaultWay`). */
+export function trackDir(e: Partial<Pick<TrackEdge, "tracks" | "oneWay" | "ways">>, slot: number): 0 | 1 | null {
+  const n = e.tracks ?? 1;
+  const way = n === 1 ? e.oneWay ?? 3 : e.ways?.[slot] || defaultWay(slot, n);
   return way === 1 ? 0 : way === 2 ? 1 : null;
 }
 
@@ -64,7 +65,7 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     // its offset to the reference's left, metres (a degree of latitude is 111 km)
     const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
     const same = r.dx * m.dx + r.dy * m.dy >= 0;
-    if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null, across: lateral });
+    if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: trackDir(e, 0), across: lateral });
     // T-4024: any count
     else slotOffsets(e).forEach((off, s) => out.push({ edge: e.id, slot: s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * off }));
   }

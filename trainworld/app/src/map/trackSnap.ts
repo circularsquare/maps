@@ -121,7 +121,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     const multiNode = hit.kind === "node" && (wideByNode?.get(hit.node) ?? []).some((e) => e.tracks >= 2);
     const blocked =
       res.kind !== "free" && res.pick
-        ? notBesideStart(startSlots, res.pick)
+        ? onStartTrack(startSlots, res.pick)
         : multiNode && (startSlots !== null || (laneL?.t ?? 0) > 0);
     if (!blocked) return res;
   }
@@ -186,7 +186,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       const res = tk.withJoin(c.hit, fx, fy);
       if (e && e.tracks >= 2) {
         if (res.kind !== "free" && res.pick) {
-          if (notBesideStart(startSlots, res.pick)) continue;
+          if (onStartTrack(startSlots, res.pick)) continue;
           return res;
         }
         if (startSlots !== null || (laneL?.t ?? 0) > 0) continue;
@@ -404,10 +404,13 @@ function inTrackGap(qx: number, qy: number, bx: number, by: number, sx: number, 
   return false;
 }
 
-/** T-5201: on the bundle a single track is drawn from (`bundleStartSlots`), only the track beside the start's is a
- * join (a crossover); the start's own track and the ones past its neighbours are not */
-function notBesideStart(startSlots: Map<number, number> | null, pick: RouteTrackPick): boolean {
-  return !!startSlots?.has(pick.piece) && Math.abs(pick.slot - startSlots.get(pick.piece)!) !== 1;
+/** T-5201 / T-5447: on the bundle a single track is drawn from (`bundleStartSlots`), any other track is a join (a
+ * manual crossover, which `route.rs::drawn_crossover` lays between any two slots); the start's own track is not, and
+ * nothing is when the start has no track picked (NaN) */
+export function onStartTrack(startSlots: Map<number, number> | null, pick: RouteTrackPick): boolean {
+  if (!startSlots?.has(pick.piece)) return false;
+  const s = startSlots.get(pick.piece)!;
+  return Number.isNaN(s) || pick.slot === s;
 }
 
 /** T-5201: when drawing a single track from a 2+ track piece, map every piece on that continuous parallel bundle
@@ -741,7 +744,7 @@ export interface NodeSlotTargets {
 
 /** T-5185: per-slot screen-space snap targets at a multi-track end node (single multi-track piece ending at `node`,
  * or a multi-track piece with loose slots there). Null at single-track ends and mid-corridor equal-width joints.
- * T-5231: on the bundle the single track starts from, only the slots `notBesideStart` lets it join (null if none),
+ * T-5231: on the bundle the single track starts from, only the slots `onStartTrack` leaves it to join (null if none),
  * so the targets shown are the ones the pointer can pick and the node keeps its hover across all of them. */
 export function slotTargetsAt(
   tk: Tools,
@@ -804,7 +807,7 @@ export function slotTargetsAt(
       loose,
       match,
     };
-  }).filter((s) => !notBesideStart(startSlots, s.pick));
+  }).filter((s) => !onStartTrack(startSlots, s.pick));
   return slots.length ? { node, edge, nx, ny, slots } : null;
 }
 
@@ -850,7 +853,7 @@ function incomingSingleFlow(
   if (st.end.kind === "edge") {
     const pe = tk.edgeById(w).get(st.end.edge);
     if (!pe) return null;
-    const dir = pe.tracks === 1 ? (pe.oneWay ? (pe.oneWay === 1 ? 0 : 1) : null) : st.pick && st.pick.piece === pe.id ? trackDir(pe, st.pick.slot) : null;
+    const dir = pe.tracks === 1 ? trackDir(pe, 0) : st.pick && st.pick.piece === pe.id ? trackDir(pe, st.pick.slot) : null;
     if (dir === null) return null;
     const pts = n.edgePts.get(pe.id);
     if (!pts || pts.length < 6) return null;
@@ -880,7 +883,7 @@ function incomingSingleFlow(
   for (const e of w.edges) {
     if (e.tracks !== 1 || !e.oneWay || (e.a !== startNode && e.b !== startNode)) continue;
     const eFromA = e.a === startNode;
-    const eDir = e.oneWay === 1 ? 0 : 1;
+    const eDir = trackDir(e, 0);
     const f: "into" | "out" = (eDir === 0) !== eFromA ? "into" : "out";
     if (flow && flow !== f) return null;
     flow = f;

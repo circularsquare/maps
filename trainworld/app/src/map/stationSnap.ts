@@ -2,7 +2,7 @@
 // tracks, and the nearest spot with room when the platform would not fit the pointer's. Pure, so
 // checks/t671-station-snap-check.mjs runs it without a browser.
 
-interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; off?: boolean; tracks?: number; hsr?: boolean; limit?: number; ramp?: number; kind?: number }
+export interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; off?: boolean; tracks?: number; hsr?: boolean; limit?: number; ramp?: number; kind?: number; oneWay?: 1 | 2; ways?: number[] }
 interface SnapNode { platform: number; ports: number; bus?: true }
 /** a spot on a track: the edge, and how far along it from node `a` to node `b`, 0 to 1 */
 export interface Spot { edge: number; frac: number }
@@ -127,9 +127,11 @@ export interface Layout {
   /** T-5446: the stations inside the edge (anchors, no track end at them): [their middle, m from its node a, how far
    * their platform reaches either way] */
   anchorsOn?: (edge: number) => readonly (readonly [number, number])[];
+  /** T-5447: the way track `slot` of the edge runs (`trackDir`): 0 a to b, 1 b to a, null both ways */
+  dirOf?: (edge: SnapEdge, slot: number) => 0 | 1 | null;
 }
 
-export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn" | "rampsOn" | "anchorsOn"> = {}): Layout {
+export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn" | "rampsOn" | "anchorsOn" | "dirOf"> = {}): Layout {
   return { nodes, byNode: edgesByNode(edges), byId: new Map(edges.map((e) => [e.id, e])), ...more };
 }
 
@@ -280,26 +282,41 @@ function crossedVia(lay: Layout, via: readonly Walked[], start: number, reach: n
  * the way. */
 interface Ahead { node: number; gap: number; reach: number; issue: string; via: Walked[] }
 
+/** T-5447 (`alike_across` in sim/src/track/net/corridor.rs, as far as the page knows): whether pieces `e` and `o`, meeting
+ * at `node`, are one track a join keeps: alike in state, count, kind, limit and ramp, and each track running the same way
+ * through the joint (`dirOf`). */
+export function alikeAcross(e: SnapEdge, o: SnapEdge, node: number, dirOf?: Layout["dirOf"]): boolean {
+  const n = e.tracks ?? 1;
+  if (o.built !== e.built || !!o.off !== !!e.off || (o.tracks ?? 1) !== n || !!o.hsr !== !!e.hsr || (o.limit ?? 0) !== (e.limit ?? 0) || (o.ramp ?? 0) !== (e.ramp ?? 0) || (o.kind ?? 0) !== (e.kind ?? 0)) return false;
+  if (!dirOf) return true;
+  // where both a ends (or both b ends) meet, `o` runs the other way: its slots mirrored, its ways reversed
+  const flip = (e.a === node) === (o.a === node);
+  for (let s = 0; s < n; s++) {
+    const mine = dirOf(e, s), theirs = dirOf(o, flip ? n - 1 - s : s);
+    if (mine !== (flip && theirs !== null ? 1 - theirs : theirs)) return false;
+  }
+  return true;
+}
+
 /** From the spot `gap` metres from `node` along `e0`, towards `node` and on through plain joints while the gap is under
  * `reach`, as unjoin_near joins them, to the first station (inside a piece or at a node) or the node the walk ends at. */
 function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout, joint: (n: number) => boolean): Ahead {
-  const same = (o: SnapEdge) => o.built === e0.built && !!o.off === !!e0.off && (o.tracks ?? 1) === (e0.tracks ?? 1) && !!o.hsr === !!e0.hsr && (o.limit ?? 0) === (e0.limit ?? 0) && (o.ramp ?? 0) === (e0.ramp ?? 0) && (o.kind ?? 0) === (e0.kind ?? 0);
-  let from = e0.id;
-  const seen = new Set([from]), via: Walked[] = [];
+  let cur = e0;
+  const seen = new Set([cur.id]), via: Walked[] = [];
   const toB = node === e0.b;
   let hit = anchorAhead(lay, e0, toB ? e0.lengthM - gap : gap, toB);
   if (hit) return { node, gap: hit[0], reach: hit[1], issue: "PlatformStation", via };
   while (gap < reach && joint(node)) {
-    const next = (lay.byNode.get(node) ?? []).find((id) => id !== from);
+    const next = (lay.byNode.get(node) ?? []).find((id) => id !== cur.id);
     const o = next === undefined ? undefined : lay.byId.get(next);
-    if (!o || seen.has(o.id) || !same(o)) break;
+    if (!o || seen.has(o.id) || !alikeAcross(cur, o, node, lay.dirOf)) break;
     seen.add(o.id);
     via.push([o.id, node]);
     hit = anchorAhead(lay, o, o.a === node ? 0 : o.lengthM, o.a === node);
     if (hit) return { node, gap: gap + hit[0], reach: hit[1], issue: "PlatformStation", via };
     gap += o.lengthM;
     node = o.a === node ? o.b : o.a;
-    from = o.id;
+    cur = o;
   }
   const n = lay.nodes.get(node);
   return { node, gap, reach: n && n.platform > 0 ? reachOf(n) : 0, issue: roomIssue(n), via };

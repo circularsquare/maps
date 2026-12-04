@@ -2288,3 +2288,61 @@ fn t5418_stub_extend_shifts_and_extends_eases() {
         }
     }
 }
+
+/// T-5447: the class T-5400 pins for rail, over every kind and shape of end: `k` tracks drawn off any run of `k` tracks
+/// of a wider rail, tram or busway piece, straight on or through corners (a snapped or street route's `tram_ends`
+/// leads), each start on a rail of the piece they were drawn from, no existing rail moved.
+#[test]
+fn t5447_tracks_off_any_run_of_any_kind_start_on_their_rails() {
+    for kind in [0u8, TrackKind::Tram as u8, TrackKind::Busway as u8] {
+        for n in 2u8..=4 {
+            for k in 1..n {
+                for slot in 0..=(n - k) as usize {
+                    for corners in [false, true] {
+                        let tag = format!("kind {kind}, {k} off {n} tracks at slot {slot}, corners {corners}");
+                        let mut a = api();
+                        a.set_route_kind(kind);
+                        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], n, false), 0, "{tag}: {}", a.issues());
+                        let q = a.route_pieces[0];
+                        let len = a.w.net.edge_len[q as usize];
+                        let j = node_near(&a, 300.0, 0.0);
+                        let recs = a.w.net.edge_recs[q as usize].recs().to_vec();
+                        let want: Vec<(f64, f64)> = recs
+                            .iter()
+                            .map(|r| {
+                                let (x, y, _) = a.w.net.track_pos_at(q, r.key, len);
+                                (x, y)
+                            })
+                            .collect();
+                        let qy = want[slot..slot + k as usize].iter().map(|w| w.1).sum::<f64>() / k as f64;
+                        let snap = snapshot_rails(&a.w.net, 5.0);
+                        let pis: Vec<f64> = if corners { vec![600.0, qy, 0.0, 0.0, 800.0, qy + 200.0, 0.0, 0.0] } else { vec![] };
+                        let off_by = |a: &TrackApi, (x, y): (f64, f64)| want.iter().map(|w| (x - w.0).hypot(y - w.1)).fold(f64::INFINITY, f64::min) / a.w.net.k_at(qy) * 100.0;
+                        let route = ends(at_node(&a, j), free(900.0, qy + 400.0));
+                        let pick = [q as f64, recs[slot].key as f64, len, -1.0, -1.0, -1.0, f64::NAN, -1.0];
+                        // (a busway's preview is checked by its built lanes only: see notes/T-5447.md)
+                        if k == 1 && kind != TrackKind::Busway as u8 {
+                            a.set_route_pick(&pick);
+                            let pv = a.preview_route(&route, &pis, k, false);
+                            assert_eq!(pv[0], 1.0, "{tag}: preview refused: {}", a.issues());
+                            let p0 = preview_polylines(&pv, &a.preview_speeds)[0][0];
+                            let cm = off_by(&a, (p0[0], p0[1]));
+                            assert!(cm <= 1.5, "{tag}: the preview starts {cm:.2} cm off the rails it was drawn from");
+                        }
+                        a.set_route_pick(&pick);
+                        assert_eq!(a.add_route(&route, &pis, k, false), 0, "{tag}: {}", a.issues());
+                        assert_rails_unchanged(&tag, &a.w.net, &snap, 1.0);
+                        let e0 = a.route_pieces[0];
+                        assert!(kind == 0 || a.w.net.edge_kind[e0 as usize] as u8 == kind, "{tag}: drawn as {:?}", a.w.net.edge_kind[e0 as usize]);
+                        let s0 = if a.w.net.edge_a[e0 as usize] == j { 0.0 } else { a.w.net.edge_len[e0 as usize] };
+                        for r in a.w.net.edge_recs[e0 as usize].recs() {
+                            let (x, y, _) = a.w.net.track_pos_at(e0, r.key, s0);
+                            let cm = off_by(&a, (x, y));
+                            assert!(cm <= 1.5, "{tag}: a track starts {cm:.2} cm off the rails it was drawn from");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
