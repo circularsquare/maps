@@ -558,8 +558,11 @@ number) and shows n as its symbol.
   have, for the ghost), drawing one separate box per contiguous run of covered tracks so uncovered middle tracks stay
   bare (e.g. tracks 1-2 and 4-5 on a 5-track piece leave track 3 visible, keeping one station label, dot, and click
   target; T-5063): each box spans its run's track offsets plus 4 m past an outer side's track centre, or at most half
-  the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191),
-  with no minimum width and no tram share (`station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857, T-4874); on screen never narrower than the rim plus 1 px. Any other
+  the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191;
+  `station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857). Such a box is never narrower than the normal box
+  below, so side-by-side and pushed-apart stations keep the normal width (T-5438), except a box with a track of its piece
+  right beside it that has no platform there (`hemmed`, `ST_HEMMED`): that one keeps its true width, with no tram
+  share and on screen never narrower than the rim plus 1 px (T-4874; `boxHalfPx` and its shader twin). The normal
   box's width is fixed on the ground
   like its length from zoom 15 (`BOX_WIDTH_ZOOM`): 1.125 times a plain line and its rim
   there (11.25 px, about 24 m at New York's latitude; `BOX_NARROW`, T-652), so its shape never changes with zoom and it is

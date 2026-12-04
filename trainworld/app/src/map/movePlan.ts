@@ -8,7 +8,7 @@ import type { RawStations } from "./lineAhead";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { slotLines, stationSpans, strokesFromRows } from "./trackStrokes";
-import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { boxKind, insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, spanFlags, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
@@ -332,7 +332,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
       : [];
     for (const span of spans.length ? spans : [null]) {
       const { sh, half } = spanBox(sh0, perM, span);
-      const flag = 2 | 4 | (off ? ST_OFF : 0) | (span ? (carry & ST_TRAM) | ST_SPAN : carry);
+      const flag = 2 | 4 | (off ? ST_OFF : 0) | (span ? (carry & ST_TRAM) | spanFlags(span) : carry);
       stEntries.push({ id, lx, ly, flag, sh, half });
     }
   };
@@ -372,11 +372,7 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
   const flag = Math.round(raw.st[i * 3 + 2]);
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
   const buf = { stationShape: raw.shape, stationAxis: raw.axis, stationLine: raw.line };
-  return stationShape(raw.st[i * 3], raw.st[i * 3 + 1], platformShapeAt(buf, i), raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, {
-    tram: (flag & ST_TRAM) !== 0,
-    mid: (flag & ST_ONE_MID) !== 0,
-    span: (flag & ST_SPAN) !== 0,
-  });
+  return stationShape(raw.st[i * 3], raw.st[i * 3 + 1], platformShapeAt(buf, i), raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, boxKind(flag));
 }
 
 /** Hit-test planned station boxes in `raw`, returning the station node id or -1. */

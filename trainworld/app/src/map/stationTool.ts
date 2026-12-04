@@ -418,7 +418,7 @@ export function placePending(tk: Tools) {
 export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, mid = false, span: PlatformSpan | null = null) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
   const { sh, half } = spanBox(platformShape(ways, 0, plat / 2 * perM), perM, span);
-  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, mid, span: !!span });
+  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, side, { tram, mid, hemmed: !!span?.hemmed });
 }
 
 /** A ghost's outline, as wide as a built station's rim and inside the box's edge as that is (a stroke is

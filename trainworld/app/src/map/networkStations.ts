@@ -34,7 +34,7 @@ import {
   ST_PARK,
   ST_ROOM,
   ST_SINGLE,
-  ST_SPAN,
+  spanFlags,
   ST_TERMINAL,
   ST_TRAM,
   bridgeEnds,
@@ -444,7 +444,7 @@ export function buildStations(
     const sameSpans = (a: readonly PlatformSpan[] | undefined, b: readonly PlatformSpan[]) => {
       const na = a?.length ?? 0;
       if (na !== b.length) return false;
-      for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half) return false;
+      for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half || a![k].hemmed !== b[k].hemmed) return false;
       return true;
     };
     if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || !sameSpans(c.spans, spans)) {
@@ -509,7 +509,7 @@ export function buildStations(
     stationAxis[i * 2 + 1] = c.ay;
     stationShape.set(c.shape, i * 4);
     stationLine.set(c.line, i * 2 * PLATFORM_POINTS);
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (c.spans?.length ? ST_SPAN : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | spanFlags(c.spans?.[0]) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -558,8 +558,8 @@ export function buildStations(
     if (!c?.extra?.length) continue;
     extraStart.set(i, extraList.length);
     const lx = stations[i * 3], ly = stations[i * 3 + 1];
-    const flag = (Math.round(stations[i * 3 + 2]) & (1 | 2 | 4 | 8 | ST_TRAM)) | ST_SPAN;
-    for (const ex of c.extra) extraList.push({ owner: i, lx, ly, flag, ...ex });
+    const flag = Math.round(stations[i * 3 + 2]) & (1 | 2 | 4 | 8 | ST_TRAM);
+    c.extra.forEach((ex, k) => extraList.push({ owner: i, lx, ly, flag: flag | spanFlags(c.spans?.[k + 1]), ...ex }));
   }
   // T-5092: faint platform rectangles matching each station's actual side/island layout (4 floats per strip)
   const platOut: number[] = [], extraPlatOut: number[] = [];
@@ -701,7 +701,7 @@ export function buildStations(
     const sh0 = platformShape(n.anchor !== undefined ? waysThrough(pts, p[0], p[1]) : ids.map((id) => way(n.id, id)), 0, n.platform / 2 * perM);
     for (const span of stationSpans(pe0, pts, n.plannedSlots, p[0], p[1], true, n.anchor === undefined ? { node: n.id, first: way(n.id, ids[0]) } : undefined)) {
       const { sh, half } = spanBox(sh0, perM, span);
-      planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | ST_SPAN | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
+      planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
     }
   }
   const plannedStations = planBoxes.length ? (() => {

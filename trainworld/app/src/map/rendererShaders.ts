@@ -12,7 +12,7 @@ import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
-import { ONE_BULGE_K, ONE_BUMP, ONE_END, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SINGLE, ST_SPAN, ST_TERMINAL, ST_TRAM, SPAN_MIN_EXTRA_PX, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { BOX_HW_GLSL, ONE_BULGE_K, ONE_BUMP, ONE_END, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SINGLE, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -579,6 +579,7 @@ flat out float v_hot;
 // line v_size.x either side of the middle
 ${CENTRE_VARS("out")}
 ${CENTRE_GLSL}
+${BOX_HW_GLSL}
 // the point of the centre line t along it from its middle (stationGeometry.ts centreAt)
 vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
   float total = 0.0;
@@ -630,13 +631,8 @@ void main() {
   // quarter, whatever lines are drawn wider (T-239), so its length and width scale together and
   // it keeps one shape from there in; further out it keeps that width on screen (T-553)
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
-  // T-4874: a box over its own tracks (ST_SPAN) is the span's width, with no floor but its rim, and no tram share
-  bool spanBox = (flags & ${ST_SPAN}) != 0;
-  float hw = spanBox ? max(a_shape.w * perLoc, boxes ? u_ring + ${SPAN_MIN_EXTRA_PX.toFixed(1)} : 0.0)
-    : max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, boxes ? u_fixed.x : 0.0);
-  // T-3540: a tram stop's box narrower
+  float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, boxes);
   bool tramBox = (flags & ${ST_TRAM}) != 0;
-  if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
   // a dot covers a plain line through it as drawn now
   float cover = 0.3 * u_line + u_ring + u_pixel;
   float hl = max(len, hw);
@@ -920,6 +916,7 @@ flat out float v_alpha;
 flat out int v_mode;
 flat out ivec2 v_use;
 ${CENTRE_GLSL}
+${BOX_HW_GLSL}
 void main() {
   if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int flags = int(a_st.z + 0.5);
@@ -937,11 +934,8 @@ void main() {
   vec2 across = length(nrm) > 1e-6 ? normalize(nrm) : vec2(-along.y, along.x);
   float axisLoc = length(a_axis);
   float perLoc = axisLoc > 1e-9 ? len / axisLoc : 0.0;
-  bool spanBox = (flags & ${ST_SPAN}) != 0;
-  float hw = spanBox ? max(a_shape.w * perLoc, u_ring + ${SPAN_MIN_EXTRA_PX.toFixed(1)})
-    : max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, u_fixed.x);
+  float hw = boxHalfPx(a_shape.w * perLoc, perLoc, flags, true);
   bool tramBox = (flags & ${ST_TRAM}) != 0;
-  if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
   float gap = 0.75 * u_pixel;
   float rimGap = u_ring + 2.0 * u_pixel;
   float singleH = u_track_w.x, dblOut = u_track_w.y;

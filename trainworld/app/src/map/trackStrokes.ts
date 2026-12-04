@@ -851,7 +851,7 @@ export function stationSpans(
   end?: { node: number; first: ArrayLike<number> },
 ): PlatformSpan[] {
   const spans = anchorSpans(e, slots, anchorAt(e, pts, x, y), force);
-  return end && e && pts && spans.length && runsAgainst(end.first, pts, e.a === end.node) ? spans.map((s) => ({ off: -s.off, half: s.half })) : spans;
+  return end && e && pts && spans.length && runsAgainst(end.first, pts, e.a === end.node) ? spans.map((s) => ({ ...s, off: -s.off })) : spans;
 }
 
 /** T-4828: an anchor at local point (x, y)'s share of the way along its piece `e` from a (`anchorSpan`), where the piece

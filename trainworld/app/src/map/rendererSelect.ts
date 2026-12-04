@@ -1,6 +1,6 @@
 // Station selection, hit-testing, shapes, and reach (T-5108, moved out of renderer.ts).
 
-import { ANNEX_ROOM, PLATFORM_POINTS, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SPAN, ST_TERMINAL, ST_TRAM, TERMINAL_CAP, bridgeShape, connectorHalfPx, insideStation, platformPoints, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationReachPx, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, PLATFORM_POINTS, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, insideStation, platformPoints, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationReachPx, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { UPGRADE } from "../game/upgrades";
 import { timed } from "../game/stepTimes";
 import { checkPatches } from "../game/worldDiff";
@@ -47,7 +47,7 @@ export function stationShapeOf(rnd: NetworkRenderer, i: number, project: Project
   const n = rnd.net!;
   const flag = Math.round(n.stations[i * 3 + 2]);
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
-  return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, rnd.stationStyle, (flag & 1) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
+  return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, rnd.stationStyle, (flag & 1) !== 0, plain ? 0 : one, boxKind(flag));
 }
 
 /** T-5063: extra platform box `k` of `net.extraBoxes` on screen (`boxes` mode only). */
@@ -55,7 +55,7 @@ export function extraShapeOf(rnd: NetworkRenderer, k: number, project: Project):
   const eb = rnd.net!.extraBoxes!;
   const flag = Math.round(eb.st[k * 3 + 2]), P2 = 2 * PLATFORM_POINTS;
   const sh = { mx: eb.shape[k * 4], my: eb.shape[k * 4 + 1], ax: eb.axis[k * 2], ay: eb.axis[k * 2 + 1], phi: eb.shape[k * 4 + 2], pts: eb.line.subarray(k * P2, (k + 1) * P2) };
-  return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, rnd.stationStyle, (flag & 1) !== 0, 0, { tram: (flag & ST_TRAM) !== 0, span: (flag & ST_SPAN) !== 0 });
+  return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, rnd.stationStyle, (flag & 1) !== 0, 0, boxKind(flag));
 }
 
 /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two
