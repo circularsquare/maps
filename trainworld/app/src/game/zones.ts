@@ -95,7 +95,7 @@ export function placeAt(lon: number, lat: number): CityId | null {
   const failed = !!fs && ids.some((id) => footprintOf(id) === null);
   const near = fs && (() => { const z = nearestZone(fs, lon, lat); return z && z.d <= ZONE_REACH_M ? z.id : null; })();
   const id = !ids.length ? null : !fs || (failed && !near) ? cityWithin(lon, lat) : near;
-  if (placed.size >= 200_000) placed.clear();
+  if (placed.size >= 50_000) placed.clear();
   placed.set(key, { lon, lat, id, at: fs && !failed ? -1 : zonesLoaded.peek() });
   return id;
 }

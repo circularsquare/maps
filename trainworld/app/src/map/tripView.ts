@@ -265,8 +265,10 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     const t = t0 && !t0.railOffered && t0.lifted && !countsTrain(v?.mix ?? null) ? { ...t0, routes: [] } : t0;
     // T-866: between zones, the market's routes from the selection's point to the far end's
     const mt = v?.market?.periods[q] ?? null;
-    builtOn = overlay.renderer.net ?? null;
-    drawn = t && w ? build(t, marks?.from ?? t.from, marks?.to ?? t.to, builtOn) : mt && w && marks?.to ? build(mt, marks.from, marks.to, builtOn) : null;
+    const net = overlay.renderer.net ?? null;
+    drawn = t && w ? build(t, marks?.from ?? t.from, marks?.to ?? t.to, net) : mt && w && marks?.to ? build(mt, marks.from, marks.to, net) : null;
+    // nothing drawn keeps no network alive (T-5382)
+    builtOn = drawn ? net : null;
     // T-1252: answered with no train route in the period shown, a straight line joins the two ends
     const answered = !!v && (!!v.trip || !!v.market || !!v.failed);
     if (answered && marks?.to && !drawn?.parts.length) {

@@ -18,6 +18,8 @@ const BLUR_M = 400;
 
 const decoded = new Map<string, Float32Array>();
 const DECODED_MAX = 96;
+/** one canvas for every decode: a new one per tile left its native backing store to the garbage collector (T-5382) */
+let scratch: OffscreenCanvasRenderingContext2D | null = null;
 
 async function heights(key: string, bytes: ArrayBuffer): Promise<Float32Array> {
   const hit = decoded.get(key);
@@ -30,11 +32,14 @@ async function heights(key: string, bytes: ArrayBuffer): Promise<Float32Array> {
   if (!canvasReadsTrue()) px = (await decodePng(bytes)).rgba;
   else {
     const bmp = await createImageBitmap(new Blob([bytes]), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-    const cv = new OffscreenCanvas(N, N);
-    const cx = cv.getContext("2d", { willReadFrequently: true })!;
-    cx.drawImage(bmp, 0, 0);
-    bmp.close();
-    px = cx.getImageData(0, 0, N, N).data;
+    try {
+      scratch ??= new OffscreenCanvas(N, N).getContext("2d", { willReadFrequently: true })!;
+      scratch.clearRect(0, 0, N, N);
+      scratch.drawImage(bmp, 0, 0);
+    } finally {
+      bmp.close();
+    }
+    px = scratch.getImageData(0, 0, N, N).data;
   }
   const h = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) h[i] = px[4 * i] * 256 + px[4 * i + 1] + px[4 * i + 2] / 256 - 32768;

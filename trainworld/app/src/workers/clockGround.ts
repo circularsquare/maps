@@ -24,7 +24,11 @@ import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 /** the packs' folder (the init message's `pack` names one pack in it) */
 export let packBase = "";
 export interface WaterRaster { cell: number; x0: number; y0: number; w: number; h: number; rows: Uint32Array; runs: Uint16Array; lon: number; lat: number }
+/** Insertion order is recency. Settled rasters beyond WATER_KEPT are dropped (T-5382): `ensureMasks` copies their rows into
+ * the track model and a later asker just fetches again. In-flight ones are never dropped, so they still coalesce. */
 const waterFetches = new Map<string, Promise<WaterRaster | null>>();
+const waterSettled = new Set<string>();
+const WATER_KEPT = 16;
 /** zones whose masks are in the track model (a zone with no mask counts once its head said so) */
 export const masksIn = new Set<string>();
 /** a point of track this near a zone's box needs its mask: the sampled geometry's spacing to spare */
@@ -51,7 +55,10 @@ async function inWaterSlot<T>(run: () => Promise<T>): Promise<T> {
 
 export function fetchWater(id: string): Promise<WaterRaster | null> {
   let p = waterFetches.get(id);
-  if (!p) {
+  if (p) {
+    waterFetches.delete(id);
+    waterFetches.set(id, p);
+  } else {
     const url = new URL(id, packBase).href;
     const once = async (): Promise<WaterRaster | null> => {
       const res = await fetch(url + ".json", { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
@@ -72,10 +79,19 @@ export function fetchWater(id: string): Promise<WaterRaster | null> {
     // one more try a second later, in the same slot
     p = inWaterSlot(() => once().catch(() => new Promise<void>((r) => setTimeout(r, 1000)).then(once)));
     waterFetches.set(id, p);
+    const mine = p;
+    void p.then(() => {
+      if (waterFetches.get(id) !== mine) return;
+      waterSettled.add(id);
+      for (const k of waterFetches.keys()) {
+        if (waterFetches.size <= WATER_KEPT) break;
+        if (waterSettled.delete(k)) waterFetches.delete(k);
+      }
+    }, () => {});
     watchGround("w:" + id, p);
     // a failed fetch is tried again by the next edit or view that needs it, or by `retryGround`
     p.catch((err) => {
-      if (waterFetches.get(id) === p) waterFetches.delete(id);
+      if (waterFetches.get(id) === p) waterFetches.delete(id), waterSettled.delete(id);
       send({ kind: "error", message: `water mask for ${id} not loaded: ${err}` }); // i18n-ignore
     });
   }
