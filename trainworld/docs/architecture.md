@@ -542,6 +542,8 @@ Web first, so it can be shared as a link.
 
 ### Loading, panics and memory
 
+Where a big game's memory lives, by process, worker and holder, and how to measure it: [memory-breakdown.md](memory-breakdown.md).
+
 - **Loading and readiness** [T-149, T-172, T-180, T-243, T-347, T-351, T-2560]: input is never blocked. A
   loaded game holds only the clock until every needed city is open and the fresh solve's final
   round has landed (`HOLD_ROUND`, `holdDone`; Anita, T-347). A viewed zone open bare is final from

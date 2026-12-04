@@ -10,7 +10,7 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ARTIFACTS, GL, launchChrome, collectErrors, playwright } from './lib.mjs';
-import { chromeMemory, contexts, MB, mb, rawCdp } from './lib/memory.mjs';
+import { chromeMemory, contexts, graphics, MB, memoryDump, rawCdp } from './lib/memory.mjs';
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:6211/';
 const LABEL = process.env.LABEL ?? 'run', QS = process.env.QS ?? '', NOGC = !!process.env.NOGC;
@@ -18,39 +18,6 @@ const LABEL = process.env.LABEL ?? 'run', QS = process.env.QS ?? '', NOGC = !!pr
 const DESKTOP = !!process.env.DESKTOP, DW = process.env.DW ?? (DESKTOP ? '3' : '1');
 const OUT = join(ARTIFACTS, 't2802');
 const PORT = 9300 + Math.floor(Math.random() * 500);
-
-/** Chrome's own accounting (memory-infra) for the renderer: the biggest allocators by effective size, in MB */
-async function memoryDump(cdp, where) {
-  const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
-  await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['disabled-by-default-memory-infra'], memoryDumpConfig: { triggers: [] } } });
-  await new Promise((r) => setTimeout(r, 1000));
-  await cdp.send('Tracing.requestMemoryDump', { deterministic: true, levelOfDetail: 'detailed' });
-  await cdp.send('Tracing.end');
-  const { stream } = await done;
-  let text = '';
-  for (;;) { const c = await cdp.send('IO.read', { handle: stream, size: 1 << 22 }); text += c.base64Encoded ? Buffer.from(c.data, 'base64').toString() : c.data; if (c.eof) break; }
-  await cdp.send('IO.close', { handle: stream });
-  const events = JSON.parse(text).traceEvents ?? [];
-  const names = new Map(events.filter((e) => e.ph === 'M' && e.name === 'process_name').map((e) => [e.pid, e.args.name]));
-  const report = {};
-  for (const e of events) {
-    const a = e.ph === 'v' && e.args?.dumps?.allocators;
-    if (!a || !Object.keys(a).length || !/Renderer/i.test(names.get(e.pid) ?? '')) continue;
-    const keys = Object.keys(a), leaf = keys.filter((k) => !keys.some((o) => o.startsWith(k + '/')));
-    const by = {};
-    for (const k of leaf) {
-      const v = parseInt(a[k].attrs?.effective_size?.value ?? '0', 16);
-      if (!v) continue;
-      const p = k.split('/'), g = p[0] === 'v8' ? p.slice(0, p[1] === 'workers' ? 3 : 2).join('/') : p[0] === 'partition_alloc' ? p.slice(0, 3).join('/') : ['gpu', 'canvas', 'webgl', 'blink_gc', 'malloc'].includes(p[0]) ? p.slice(0, 2).join('/') : p[0];
-      by[g] = (by[g] ?? 0) + v;
-    }
-    const raw = (prefix) => keys.filter((k) => k.startsWith(prefix) && k.split('/').length === prefix.split('/').length + 1).map((k) => [k.slice(prefix.length), mb(parseInt(a[k].attrs?.size?.value ?? '0', 16))]).filter(([, v]) => v >= 2);
-    by.raw = { partitions: raw('partition_alloc/partitions/'), malloc: raw('malloc/'), v8: raw('v8/'), v8workers: raw('v8/workers/'), blink_gc: raw('blink_gc/') };
-    report[`${names.get(e.pid)} ${e.pid}`] = Object.entries(by).map(([k, v]) => [k, k === 'raw' ? v : mb(v)]).filter(([, v]) => typeof v === 'object' || v >= 2).sort((x, y) => (+y[1] || -1) - (+x[1] || -1));
-  }
-  console.log('   dump', where, JSON.stringify(report));
-  return report;
-}
 
 await mkdir(OUT, { recursive: true });
 const { devices } = await playwright();
@@ -87,13 +54,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
     // each demand worker's WASM memory and its allocator's live and peak bytes, MB
     const wasm = await page.evaluate(() => window.twDemand?.client?.mem?.map((m) => m && [m.wasm, ...(m.heap ?? [])].map((x) => Math.round(x / 1048576)).join('/'))).catch(() => null);
-    // T-3497: the page's canvases (class and backing size) and each MapLibre source's tiles in view and in its cache
-    const gfx = await page.evaluate(() => {
-      const canvases = [...document.querySelectorAll('canvas')].map((c) => `${c.className || '?'} ${c.width}x${c.height}`);
-      const ms = window.tw?.map?.style?.tileManagers ?? {};
-      const tiles = Object.entries(ms).map(([id, m]) => [id, m._inViewTiles?.getAllIds?.().length ?? -1, m._outOfViewCache?.order?.length ?? -1, m._outOfViewCache?.max ?? -1]).filter((t) => t[1] > 0 || t[2] > 0);
-      return { canvases, tiles };
-    }).catch(() => null);
+    const gfx = await graphics(page);
     const r = { where, ...(await chromeMemory(chrome.profile)), ctx: await contexts(raw, BASE, !NOGC), demandWasm: wasm, gfx };
     stages.push(r);
     console.log(where, `renderer ${r.renderer} gpu ${r.gpu} total ${r.total} demand wasm/live/peak ${wasm}`);
