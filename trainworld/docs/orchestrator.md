@@ -6,9 +6,10 @@ For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, wh
 ## Current settings (one place for knobs that flip; never copy into DECISIONS.md or handoff.md)
 
 - **Scope:** v0.5 feature freeze — **track rework and exact stops ONLY** (`T-5410` sequence `T-5413..T-5418`, holding non-crash/save-loss/money track patches and all post-0.5 work).
-- **Agent floor:** `1` during v0.5 freeze (`tasks.py`: `MIN_AGENTS = 1, MAX_AGENTS = 1, UPNEXT_MIN = 0`), Stop hook scoped to ready v0.5 work only (stay quiet when no non-colliding v0.5 task is ready).
+- **Agent floor:** `2` (`tasks.py`: `MIN_AGENTS = 2, MAX_AGENTS = 8, SPARE_CORES = 6, UPNEXT_MIN = 0`) — keeps friction against stalling below 2 without stuffing off-scope tasks into `Up next`, and don't just sit at 2: scale up whenever additional zero-conflict v0.5 work (designs, real-save checks, non-overlapping areas) exists (override only when genuinely sequential). Stay strictly inside `Scope` above.
 - **Model split:** Default to **Claude Opus** (`claude_agent.py` / `claude_audit.py`, `--account 2`) for implementation, analysis, and exploration; **Neon-audit (`gemini_audit.py`)** any Claude code work before landing, reserving Gemini Neon for reviews and selective high-leverage tasks. No Fable for agents unless Anita asks (successor's advisor is the one Fable use).
 - **Core cap:** Whatever `python cores.py list` says (changes only on Anita's explicit word).
+- **`8800` rebuilds:** Paused until ~23:00 local (`2026-12-04 04:00 UTC`, her 12-03 evening) so we stay focused on landing the `T-5410` redesign sequence first.
 
 ## Your own context
 

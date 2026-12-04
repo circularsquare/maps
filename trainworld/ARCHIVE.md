@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5419 [P1] {L:track-rework} Build real-save Tallinn track invariant check (2026-12-03): Added standing Tallinn track-invariants check in checks/t5419-tallinn-invariants.mjs (Neon R2 PASS). notes/T-5419.md.
 - T-5413 [P1] {L:station-placement} Tie station lane gap limit to track spacing setting (2026-12-03): Read stored piece/bundle spacing in lanes_around_in (clamped to TRACK_PITCH_MAX_M = 20 m, keeping 8.5 m across unrelated pieces), verified 1530/0 Rust tests, live NYC 10 m double, and Neon audit PASS. trainworld/notes/T-5413.md.
 - T-5407 [P1] {L:track-rework} Fix broken exact-stop removal, recovery, alert wording, and banner count (2026-12-03): Unified exact-stop recovery and brokenReason alert wording, synced banner/panel stop count, fixed Edit-stops Ctrl+Z, verified on Tallinn Line 4. trainworld/notes/T-5407.md.
 - T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (2026-12-03): closed without code: Superseded by T-5415 unified cycle route search with costed crossover edges.

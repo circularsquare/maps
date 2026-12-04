@@ -605,23 +605,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent auto-crossovers-test-default)
-  - Context: Step 1 + Item 8 from T-5410: check_line never checks that Run 0 connects back to Run 1, and unit tests default auto_crossovers off.
+- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent check-line-full-cycle-cont)
+  - Context: Stage 1 landed (auto_crossovers default on in unit tests, 1531/0 pass, notes/T-5414.md). Stage 2: enforce full Run 0 to turn to Run 1 to turn cycle in check_route_back (net/validate.rs) and verify daily exact tests with auto_crossovers on.
   - Goal: check_route_back enforces the full Run 0 -> turn -> Run 1 -> turn cycle and track unit tests enable auto_crossovers by default.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5415 [P1] {L:track-rework} {after:T-5414} Unify cycle route search with costed crossover edges
-  - Context: Step 2 + Items 1.7/2.a.2/2.e.3/3.9 from T-5410: manual crossovers on default double track auto-set the sensible reversing stretch two-way, split segments behave as continuous track, and fixed 600 s penalties are dropped.
-  - Goal: Single cycle route search weighs costed crossovers and reversals, handles split hosts continuously, and auto-enables two-way reversing stretches for manual crossovers.
+  - Context: Design reviewed (notes/T-5415.md, Neon PASS). Ready to implement as T-5415a and T-5415b once T-5414 lands.
+  - Goal: Single effective-seconds cycle route search with Option B stub reversals (no hidden two-way flips) and continuous split-track crossover hosting.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5416 [P1] {L:track-rework} {after:T-5415} Unify simple and exact lines on one per-run stop list
-  - Context: Step 3 / Item 3.4 from T-5410 (Anita 12-03): drop the separate internal simple-mode stop model; keep simple mode only as an auto-fill layer on top of per-run exact stop lists.
+  - Context: Design reviewed (notes/T-5416.md, Neon PASS). Ready to implement as T-5416a and T-5416b once T-5415 lands.
   - Goal: Every line stores one per-run exact stop list; map clicks in exact mode edit that list directly without overwriting both runs.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5417 [P1] {L:track-rework} {after:T-5416} Re-derive affected line cycles and report breaks per edit
-  - Context: Step 4 / Items 5+6 from T-5410 (d): new track skips re-routing stored lines and 10 turnback passes leave unrelated lines silently broken.
+  - Context: Design doc notes/T-5417.md Neon-approved and Anita approved Q6/Q7. Implement in stages T-5417a and T-5417b after T-5416.
   - Goal: Track edits re-derive affected line cycles in one pass and confirm or undo broken lines.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry
+- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry (taking, 2026-12-03, agent corridor-offset-design-r2)
   - Context: Items 3.3, 3.7, and 2.e.3 (Anita 12-03): Option B (reversing at terminus stops through adjacent crossovers without hidden two-way stretches) keeps a single track as the only unit; corridor rules avoid hardcoded distances and treat split segments as continuous track.
   - Goal: Unified continuous-track corridor rule across stations, crossovers, and routing with terminus-stop reversal through adjacent crossovers.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md

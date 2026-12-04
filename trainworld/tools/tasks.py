@@ -55,8 +55,8 @@ PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commi
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent floor (T-4667; her 11-28, the Stop hook and the board watch both read these): start one while fewer than
 # MIN_AGENTS run whatever the cores say (agents queue on core claims), or while fewer than MAX_AGENTS run and more than
-# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Current knobs live in docs/orchestrator.md "Current settings" (v0.5 freeze: floor 1, scoped to ready v0.5 work only).
-MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 1, 1, 6, 0
+# SPARE_CORES cores are free; Up next keeps UPNEXT_MIN startable tasks. Current knobs live in docs/orchestrator.md "Current settings" (floor 2, UPNEXT_MIN 0 during v0.5 freeze; scale above 2 whenever zero-conflict v0.5 work exists).
+MIN_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 2, 8, 6, 0
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
