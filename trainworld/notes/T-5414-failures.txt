@@ -1,0 +1,580 @@
+T-5414 Stage 3 step 0 (notes/T-5414-option-a.md §3): the full failure list with Stage 2's runs_join switched on.
+
+Patch (temporary, reverted after the run): in Network::check_route_back (sim/src/track/net/validate.rs), an open
+(LoopKind::None) two-run line's return run must join: steps_on(path.last, back.first) && steps_on(back.last, path.first),
+else Issue::NoWayBack. Run: venv/Scripts/python.exe trainworld/tools/agent_cargo.py test, 2026-12-03, base aa3e53c46.
+Result: 985 passed, 555 failed, 23 ignored.
+
+Counts: G1 252 | G2 258 | G3 5 | G4 14 | G5 26 (= 555). Format: panic site, test, first line of the panic message.
+Bucketed by panic site:
+- G1  raw TrackWorld fixtures: tests.rs line_data (:1380, 238), rate_line :67, loops :2398, bench::synth (tests.rs:970 and
+      slot_tests.rs:23, 9), capacity/tests.rs:993 (G1'), derived_tests.rs:232, save/tests.rs:695 (sample()).
+- G2  TrackApi tests whose line is built with auto-crossovers opted out (Stage 1 opt-outs), or whose assert follows from it.
+- G3  daily.rs exact tests (5; the 6th, exact_daily_weekend_cost_and_undo_delete, has no opt-out and passes).
+- G4  pins of lay_old_turnbacks / the t3975 offers / old saves and loops on load / a terminus pinned as having no turn.
+- G5  real divergences (diagnosis in notes/T-5414.md, "Stage 3 step 0").
+
+== G1 (252) ==
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_change_mid_peak_keeps_the_account_on_the_drawn_trains called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_holiday_hour_reads_the_sunday_account_on_its_line_only called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_line_with_room_carries_demands_load_and_leaves_no_one called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_london_line_runs_on_londons_hours called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_long_lines_opening_day_runs_as_full_as_the_next called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_queue_that_lasts_the_night_carries_round_the_day called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_weekend_hour_reads_the_weekend_account called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::a_new_lines_platforms_fill_from_when_its_trains_start called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::an_edits_steps_leave_new_riders_to_the_steps_after_them called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::an_hours_loads_wait_only_for_its_kind_of_day called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::an_away_day_reads_its_own_account_or_the_sundays called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::an_undone_edit_gets_its_account_back_at_once called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::an_overloaded_line_leaves_people_behind_and_the_queue_clears called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::line_periods_kept_equal_a_whole_read called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::kinds_of_day_running_the_same_trains_hold_them_once called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::past_day_kept_blocks_equal_a_fresh_read called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::past_day_moved_along_equals_a_whole_read called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::past_day_holds_a_whole_day_at_any_hour called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::period_totals_match_demand_with_the_busiest_hour_shapes called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::past_day_moved_along_through_local_midnight_and_an_opening called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::riders_changing_lines_arrive_with_their_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::riders_come_and_wait_only_for_a_train_with_room_soon called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::rush_days_read_their_own_account_or_a_weekdays_and_a_sundays called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::riders_left_behind_too_long_go_another_way called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::the_line_summary_names_the_full_trains_and_when called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::today_counts_up_to_the_days_riders called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::boarding::tests::the_hour_lines_up_with_the_drawn_trips called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_dead_end_and_a_through_station_turn_alike called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_line_alone_on_single_track_does_not_queue_against_itself called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\capacity\tests.rs:993 track::capacity::tests::a_flat_crossing_is_held_per_track_on_a_wide_piece called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_short_turn_at_a_through_station_shares_its_arrival_platform_and_crosses_nothing called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_terminal_at_a_through_station_doubles_its_turns called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_terminal_pair_at_a_two_minute_turnaround_turns_30_an_hour called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_tram_section_takes_about_40_trains_an_hour called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::blueprint_extension_does_not_change_dead_end_turnaround_capacity called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::a_reversal_limits_its_line_only_when_tighter_than_its_ends called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::express_on_the_locals_path_leaves_just_ahead_of_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::express_behind_local_takes_about_its_time called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::high_speed_behind_ordinary_trains called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::loops_join_sections_and_update_incrementally called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 1 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::opposite_short_turns_share_one_pool_at_a_station called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::reversing_partway_turns_like_a_line_end called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::seven_express_and_local_on_one_double_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::short_turn_counts_settle_against_shared_platform_and_crossover_delays called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::capacity::tests::pooled_turns_have_a_floor called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_chain_of_stations_with_flipped_pieces called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_load_merges_by_level called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_merge_keeps_rates_by_slot called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_own_ways_stay_a_node called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_ramped_and_flat_pieces_stay_apart called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::merge::t3961_split_station_merged_as_anchor called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::route::t4036_reads_of_a_line_ending_at_anchor_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::route::t4036_rerouted_to_anchor_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::route::t4036_stop_clicked_at_anchor_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::route::t4036_terminus_at_anchor_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::route::t4037_turn_at_middle_anchor_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4032_cut_ids_kept_by_edit_and_undo called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4032_cut_runs_as_split called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\derived_tests.rs:232 track::derived::tests::t4032_place_kept_when_single_is_doubled called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4035_anchor_edit_and_undo called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4035_anchor_placed_incrementally_as_reloaded called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4035_anchor_runs_as_split_station called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4035_anchor_saved_and_loaded called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::derived::tests::t4037_path_over_parts called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::a_step_under_ninety_seconds_from_a_train_that_cannot_move_aside_is_refused called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::an_edit_works_out_only_the_components_it_touches called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::a_line_sharing_two_stops_of_twenty_moves_little called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::auto_space_evens_out_lines_at_eleven_and_fourteen_minutes called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::autospace_noop_reason_reports_why_nothing_moved called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::lines_at_eleven_and_fourteen_minutes_keep_ninety_seconds called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::weekend_gaps_are_worked_out_against_the_weekends_trains called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::gap_pass_tests::trains_timed_together_keep_moving_together_under_the_gap called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::hours_tests::t3542_line_hours_own called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::hours_tests::t3542_morning_from_five called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::hours_tests::t3542_two_hour_rows called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::hours_tests::t4227_a_shared_period_runs_each_rows_weekend_trains called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\slot_tests.rs:23 track::hours_tests::t3542_hours_there_and_back 0 lines run
+panicked at src\track\tests.rs:1380 track::merc_tests::london_and_new_york_share_one_save_with_true_lengths_and_curves called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::merc_tests::a_conic_save_converts_to_mercator_with_lengths_moving_by_the_conic_scale called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::merc_tests::track_across_the_antimeridian_works_like_any_other called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::merc_tests::track_near_new_york_is_the_same_in_mercator_as_in_the_conic called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_move_leaves_an_era_at_the_edit called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_moved_train_holds_its_row called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_local_moves_the_express_timed_behind_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_train_keeps_clear_of_its_lines_neighbours called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_moved_train_stays_the_one_at_its_time_through_a_count_step_and_a_new_first_stop called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_turned_round_or_removed_line_takes_its_moves_along called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::a_train_on_a_count_line_moves_two_minutes_either_way called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::an_express_passing_two_locals_moves_only_with_the_one_moved called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::stored_seconds_run_clamped_and_a_move_with_no_train_waits called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::moves_tests::t4544_eras_keep_their_moves called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::move_train::tests::an_offset_step_keeps_the_moved_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::moves_tests::t4549_a_move_runs_on_its_kind_of_day_only called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::moves_tests::t4550_a_save_keeps_moved_trains_and_a_waiting_one called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::moves_tests::t4544_one_departure_moves_and_nothing_else called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_master_save_with_held_rows_opens_here called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_nudge_moves_a_timed_pair_together called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_nudge_stops_at_half_a_headway_and_zero_releases_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_weekday_pattern_line_has_its_own_weekend_phase_once_set called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_nudge_moves_its_row_alone_and_holds_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::held_rows_last_through_a_save_and_a_removal_undone called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::weekends_have_their_own_offsets called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::nudge::tests::a_weekend_row_shows_what_runs called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::construct_preserves_lone_stopping_line_and_existing_picks called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::a_rare_local_behind_a_frequent_express_settles called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_let_the_express_by called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_free_the_platform called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_on_headway_lines called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_not_reoffered_and_local_moves_to_outer called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_price called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_save_and_load called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::passing_tracks_where_express_never_catches_local_change_nothing called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4796_four_track_aabb_anchor_becomes_six_tracks called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::plan_best_averages_only_the_days_drift called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_reverse_drawn_express_uses_inner_through_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_passing_station_with_branch_at_joint_still_passes called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_rush_hour_overtakes_pass_at_tight_headways called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_hand_drawn_separate_siding_overtakes_as_drawn called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_shared_stop_at_passing_station_separates_local_to_outer called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::overtake::tests::t4858_track_purpose_respected_by_overtakes called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\save\tests.rs:695 track::save::tests::boarding_only_stops_round_trip_and_undo demand is told
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_five_and_back_as_never 0 lines run
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_five_slots_settle_as_three 0 lines run
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_slots_no_period_uses_stay_as_made 0 lines run
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_five_rows_round_trip 0 lines run
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_switch_up_copies_down_takes_most 0 lines run
+panicked at src\track\tests.rs:1380 track::spacing::tests::count_lines_at_a_merge_run_in_step called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::spacing::tests::lines_on_shared_track_leave_apart called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::spacing::tests::trains_take_even_turns_at_a_merge called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::spacing::tests::weekend_departures_are_placed_on_the_weekend_service called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t3542_three_rows_join_in_five 0 lines run
+panicked at src\track\tests.rs:1380 track::spacing::tests::weekend_lines_at_a_merge_are_paced_from_their_weekend_headways called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::span::gaps::tests::a_nudge_moves_the_wait_and_only_past_5_s_counts called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\slot_tests.rs:23 track::slot_tests::t4690_a_path_edit_keeps_rates_by_slot 0 lines run
+panicked at src\track\tests.rs:1380 track::span::gaps::tests::a_moved_train_changes_the_wait_by_its_gaps called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_count_edit_at_one_level_leaves_the_others_to_the_bit called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:67 track::tests::a_frequency_line_is_given_trains_on_load called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_fleet_beyond_capacity_waits_at_the_ends called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_gap_leaves_the_shorter_side_of_the_plan_planned called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_headway_line_runs_the_headway_set_and_waits_at_the_ends called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_reversing_at_a_bare_track_end_runs called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_reversing_at_a_mid_stop_runs called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_runs_a_built_middle_with_planned_ends called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_runs_with_times_and_fleet called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_line_speed_limit_caps_its_trains_and_saves called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_new_line_on_full_track_gets_its_share_at_the_edit called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_mixed_line_runs_each_stretch_at_its_own_limit called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_newer_network_format_is_refused_as_newer called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_new_pattern_never_sends_trains_out_in_pairs called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_partly_built_line_runs_as_a_line_planned_over_its_built_part called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_partly_built_one_way_stretch_never_returns_over_unbuilt_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_route_without_a_reversal_wins_when_similar called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_steady_fleet_is_handed_over_without_standing called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_weekend_count_leaves_its_neighbours_weekdays called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_station_stopped_at_twice_around_a_dead_end_reversal called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_wholly_planned_line_previews_its_plan_without_running called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::an_edit_off_the_history_stays_through_undo_and_redo called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::an_unbuilt_station_cuts_the_stretch called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::bad_edits_are_refused_and_change_nothing called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::blueprint_quote_accounts_for_partial_junctions_and_flyovers called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_weekend_count_takes_effect_where_the_weekdays_fill_the_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::changing_the_fleet_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::a_weekend_count_settles_as_a_weekday_one called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::delete_edge_breaks_or_reroutes_and_undo_restores called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::each_train_names_the_trip_it_takes_next called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::every_window_hands_trains_over_alike called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::curves_cap_high_speed_trains_below_the_track_cap called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::junction_delay_matches_the_spec_example called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::high_speed_trains_reach_320_only_on_high_speed_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::line_water_run_counts_unbroken_water_at_any_level called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::merge_waits_are_at_the_join called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::reversing_lines_save_round_trip called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:2398 track::tests::loops_save_round_trip_and_open_again called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::schedule_change_dirties_shared_lines_and_demand called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::shared_track_splits_its_capacity called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::save_round_trip_is_exact called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::split_keeps_geometry_and_times_and_undoes_exactly called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::stops_closer_than_their_platforms_keep_their_order called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::station_links_save_and_load called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::sparse_and_reversing_lines_lead_too called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:970 track::tests::synthetic_network_builds 0 lines running
+panicked at src\track\tests.rs:1380 track::tests::undo_and_redo_put_back_the_rates_each_edit_moved called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::unused_blueprint_extension_preserves_running_service_but_planned_lines_preview_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 1 }]
+panicked at src\track\tests.rs:1380 track::tests::the_middle_of_a_long_line_changes_period_on_time called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::undo_puts_back_an_edit_that_set_weekends_apart called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::weekends_and_holidays_run_their_own_trains called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::whole_line_counts_include_congestion_and_odd_fleets called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::weekends_run_the_weekday_timetable called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::tests::whole_line_counts_survive_route_changes_save_and_undo called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::a_line_timed_otherwise_is_noted_changed called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::a_local_moved_later_keeps_its_runs_other_timetables called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::an_express_with_nowhere_to_pass_follows_its_local called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::a_moved_morning_hour_is_timed_too called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::counted_expresses_never_run_through_locals called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::both_rush_stretches_are_timed_on_their_own called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::headway_lines_waits_at_the_real_phase called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::every_local_waits_for_its_express called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::headway_pairs_wait_both_ways_at_every_phase called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::headway_locals_make_their_next_departure called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::own_ends_rests_across_edits_and_small_headway_drift called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::nothing_to_time_leaves_no_variant called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::stretched_headway_at_passing_stations_stays_in_step called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::own_weekends_run_the_slot_timetable called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::t1965_track_express_never_through_its_local called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::t4858_different_destinations_two_locals_on_trunk_timed_cleanly called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::variants_come_back_after_a_load called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::variants_come_back_after_a_reload_in_place called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::timing::tests::t4858_single_passing_station_times_express_after_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_just_before_a_new_level_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_on_full_track_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_to_a_following_pair_on_full_track_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_to_a_slower_line_moves_no_train_behind_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_on_shared_track_moves_no_other_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_count_change_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_game_saved_while_trains_change_over_loads_the_same called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_change_with_a_train_dwelling_at_its_first_stop_loses_none called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_line_on_another_local_time_changes_smoothly called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_raised_count_keeps_every_train_running called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_headway_change_moves_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::edits_in_quick_succession_move_no_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::a_save_carries_its_settled_rates called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::transition_tests::loops_and_reversals_change_without_moving_a_train called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::crowding::tests::crowding_detail_two_way_reverses_run1_reports_left_behind_and_day_fallback called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::crowding::tests::follow_segments_maps_shinkansen_loss_to_shared_segments_and_weekend called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::limits_tests::a_limit_at_the_top_is_none_and_joins_unlimited_track called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::limits_tests::a_piece_limit_is_kept_within_its_kind called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::limits_tests::a_split_keeps_the_limit_on_both_halves_and_unlike_pieces_never_join called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::limits_tests::a_piece_limit_slows_trains_there_only_is_free_and_clears_exactly called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::limits_tests::piece_limits_save_and_load_and_a_network_without_them_saves_as_before called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::a_train_that_ran_moved_reads_the_move_it_ran called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::a_moved_train_reads_its_move_and_a_step_past_its_end_says_why called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::auto_space_is_a_flag_with_undo called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::gap_moved_trip_names_the_other_line_and_time called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::moved_trains_reset_in_one_edit_and_a_weekend_move_is_the_weekends_only called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::a_train_timed_with_a_moved_one_reads_as_moved_with_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::move_tests::close_refusal_names_partner_line_only_for_other_line called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::oneway_tests::deleting_termini_past_one_way_stations_keeps_capacity_whole called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::oneway_tests::t5356_relaxing_bundle_track_to_twoway_does_not_warn called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::purpose_tests::a_line_whose_return_is_closed_by_a_purpose_is_looked_at_again called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::route_tests::blueprint_past_a_headshunt_leaves_the_line_running called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::route_tests::built_past_a_headshunt_to_a_station_leaves_the_line_running called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::t5274_station_only_reaches_every_line_stopping_there called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::wasm::tests::t4116_tests::an_answered_removal_reads_its_lines_as_not_running_until_settled called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::a_kept_line_given_another_headway_runs_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::a_kept_weekend_line_given_another_headway_runs_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::a_saved_line_held_on_its_circle_loads_as_it_was called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::t4297_a_shared_slots_other_row_given_another_headway_drops_its_hold called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::a_local_circling_at_its_passing_waits_settles_where_its_fleet_falls_short called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::the_weekend_service_shares_the_weekdays_plans called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::circle_tests::the_weekend_service_takes_the_weekdays_rebuilt_lines called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\tests.rs:1380 track::world::tests::run_tests::a_run_owed_together_ends_as_one_edit_making_all_of_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+
+== G2 (258) ==
+panicked at src\track\derived_route_tests.rs:542 track::derived::tests::route::t3961_split_legs_as_anchors_as_split assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\derived_route_tests.rs:351 track::derived::tests::route::t4036_loop_tools_and_related_at_anchor_as_split assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\derived_route_tests.rs:446 track::derived::tests::route::t4036_picks_at_anchors_as_split assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\span\gaps\tests.rs:121 track::span::gaps::tests::dirty_demand_lines_take_a_nudged_shared_stretch assertion `left == right` failed
+panicked at src\track\span\gaps\tests.rs:121 track::span::gaps::tests::real_gaps_can_be_switched_off assertion `left == right` failed
+panicked at src\track\wasm\spread_tests.rs:188 track::wasm::across::spread_tests::t4940_a_line_on_the_pair_beside_is_timed_again assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\buildings.rs:206 track::wasm::buildings::tests::station_upgrades_passages_and_buildings_pay_upkeep_shared_by_the_lines_stopping_there assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\demand.rs:301 track::wasm::demand::tests::t3978_demand_islands_for_island_and_side assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\demand.rs:342 track::wasm::demand::tests::t5166_demand_islands_union_find assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\move_plan_tests.rs:28 track::wasm::move_plan_tests::t4864_add_point_on_built_track_unmoved_and_planned assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\move_plan_tests.rs:28 track::wasm::move_plan_tests::t4864_refuses_branching_and_placing_station_on_pending_move assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\move_plan_tests.rs:28 track::wasm::move_plan_tests::t4864_reshape_built_curve_overlay_undo_discard_and_construct assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\snapshot.rs:705 track::wasm::snapshot::drawn_tests::t5113_ts_wasm_stride_and_price_parity assertion `left == right` failed
+panicked at src\track\wasm\across_tests.rs:106 track::wasm::tests::across_tests::t4827_each_pairs_line_stops_at_its_own_anchor assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4024_double_to_four_tracks_in_two_adds assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4024_terminus_with_a_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4085_built_double_takes_a_blueprint_track assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4444_capacity_update_is_whole_on_four_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4635_deleting_a_planned_end_charges_no_upgrade assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\addtrack_tests.rs:65 track::wasm::tests::addtrack_tests::t4624_second_add_a_track_pays_on_construct assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4037_anchor_placed_stops_turns_and_undoes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4037_anchor_removed_and_piece_reshaped assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4037_removing_the_track_keeps_the_anchor_on_a_stub assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4037_split_and_join_beside_an_anchor assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4444_capacity_update_is_whole_at_an_anchor assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4037_anchor_slides_between_its_neighbours assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4520_a_platform_on_a_removed_piece_saves_by_its_node assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4627_delete_takes_only_the_part_picked assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4520_a_frame_conversion_keeps_an_anchor_in_place assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\anchor_tests.rs:68 track::wasm::tests::anchor_tests::t4870_removal_spans_are_what_goes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\blueprint_tests.rs:23 track::wasm::tests::blueprint_tests::blueprint_construct_run assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::a_copied_line_is_a_new_line called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::a_damaged_day_block_loses_only_the_days called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::a_redrawn_or_upgraded_edge_keeps_its_day called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::an_older_save_reads_as_built_before_recording called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::days_survive_a_round_trip called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::splitting_keeps_the_earlier_day_and_undo_and_redo_restore_it called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\built_day_tests.rs:44 track::wasm::tests::built_day_tests::the_day_block_is_read_only_after_every_known_block called `Result::unwrap()` on an `Err` value: [NoWayBack { line: 0 }]
+panicked at src\track\wasm\changed_tests.rs:45 track::wasm::tests::changed_tests::changes_are_listed_once_and_only_what_an_edit_touched assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\connect_tests.rs:129 track::wasm::tests::connect_tests::t4067_four_tracks_connected_by_singles assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\connect_tests.rs:129 track::wasm::tests::connect_tests::t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\conns_tests.rs:909 track::wasm::tests::conns_tests::t4860_x_junction_connects_fourth_leg_to_both_across assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\copy_tests.rs:24 track::wasm::tests::copy_tests::a_pick_pastes_into_another_game_as_blueprint assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::blueprint_double_track_becomes_single_and_undoes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::built_double_track_rebuilds_as_single_for_free assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::blueprint_single_track_becomes_double_and_undoes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::high_speed_and_tram_track_go_single_and_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::built_single_track_rebuilds_as_double_for_its_full_price assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:303 track::wasm::tests::double_tests::quad_track_goes_single_pair_by_pair assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:54 track::wasm::tests::double_tests::single_with_a_level_pays_the_single_price_at_the_level assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\double_tests.rs:122 track::wasm::tests::double_tests::the_stretch_ends_in_a_plain_join_and_one_way_pieces_stay assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\tests\drag_tests.rs:141 track::wasm::tests::drag_tests::drag_blueprint_nodes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\drag_tests.rs:87 track::wasm::tests::drag_tests::drag_several_blueprint_nodes assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:133 track::wasm::tests::exact_tests::an_exact_line_keeps_its_order assertion `left == right` failed: NoWayBack { line: 1 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::exact_tests::exact_entries_that_name_no_rail_line_are_unread assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::exact_tests::switching_to_exact_and_back_changes_nothing assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:644 track::wasm::tests::exact_tests::t4897_track_edits_refuse_to_move_exact_stored_stop_points assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:257 track::wasm::tests::exact_tests::t5122_exact_manual_rules_and_simple_termini assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:336 track::wasm::tests::exact_tests::t5140_flexible_2n_exact_buttons_and_occupied_hints assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1116 track::wasm::tests::exact_tests::t5202_exact_stop_check_scoped_to_affected_lines assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1425 track::wasm::tests::exact_tests::t5244_review_copy_paste_remaps_exact_stops assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1047 track::wasm::tests::exact_tests::t5197_split_and_anchor_preserve_line_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1487 track::wasm::tests::exact_tests::t5244_review_rename_preserves_stops_when_exact_stops_shorter assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1191 track::wasm::tests::exact_tests::t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1335 track::wasm::tests::exact_tests::t5244_stage2_no_duplicate_platform_funnel assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1269 track::wasm::tests::exact_tests::t5244_stage2_strict_exact_aim_and_undo assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:776 track::wasm::tests::exact_tests::t5249_remove_platform_with_stopping_lines assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1379 track::wasm::tests::exact_tests::t5244_stage2_platform_delete_drops_exact_stop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1605 track::wasm::tests::exact_tests::t5263_stage3_visits_platforms_remove_and_add_after assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1742 track::wasm::tests::exact_tests::t5342_reject_unroutable_exact_stop_adds assertion `left == right` failed: NoWayBack { line: 2 }
+panicked at src\track\wasm\exact_tests.rs:1776 track::wasm::tests::exact_tests::t5393_exact_end_side_invariant_both_ends_and_extend assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1906 track::wasm::tests::exact_tests::t5393_exact_remove_stop_never_refuses_when_turnbacks_blocked assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:1866 track::wasm::tests::exact_tests::t5393_not_running_exact_line_allows_edits assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\exact_tests.rs:2238 track::wasm::tests::exact_tests::t5409_exact_midline_track_delete_reports_oneway_not_platform assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::exact_tests::the_visits_list_the_stop_points_out_and_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\fleet_tests.rs:66 track::wasm::tests::fleet_tests::full_track_lists_the_edges_of_full_sections assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\flip_tests.rs:57 track::wasm::tests::flip_tests::t3297_flip_keeps_a_flyover_grade_separated assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\fleet_tests.rs:331 track::wasm::tests::fleet_tests::a_new_count_or_headway_on_full_track_takes_its_share a shorter headway runs more often: [0.0, 0.0, 0.0, 0.0, 0.0]
+panicked at src\track\wasm\tests\ground_tests.rs:271 track::wasm::tests::ground_tests::a_partly_built_line_pays_upkeep_on_the_part_it_runs assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\ground_tests.rs:223 track::wasm::tests::ground_tests::upkeep_of_a_ten_km_line_and_its_shares assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\lanes_tests.rs:576 track::wasm::tests::lanes_tests::t3137_a_way_change_reroutes_a_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\lanes_tests.rs:814 track::wasm::tests::lanes_tests::t3647_an_old_save_keeps_its_station_runs_both_ways assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\lanes_tests.rs:1220 track::wasm::tests::lanes_tests::t5418_lane_joins_rename_picks_from_the_batch assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\line_tests.rs:26 track::wasm::tests::line_tests::an_express_added_over_constructed_track_runs assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\line_tests.rs:201 track::wasm::tests::line_tests::crossing_and_junction_marks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:377 track::wasm::tests::oneleg_tests::t3565_click_order_never_matters assertion `left == right` failed: right hand true, one a leg (4 stops, exhaustive), order 0 [4, 8, 9, 7]: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3565_drop_and_end_beside_a_leg assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::a_one_way_pair_starts_no_queue_of_its_own assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3565_hand_order_kept assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3565_far_legs_each_served_one_way assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3565_leg_end_straightened assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:377 track::wasm::tests::oneleg_tests::t3565_three_and_one_three_and_none assertion `left == right` failed: right hand true, three and one, order 0 [4, 5, 6, 7, 8, 9, 10, 11]: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3565_way_off_and_on assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3605_side_by_side_stations_are_stops_of_their_own assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3651_side_platforms_beside_passing_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:377 track::wasm::tests::oneleg_tests::t3651_passing_tracks_click_order_never_matters assertion `left == right` failed: right hand true, 1 and 1 (4 stops, exhaustive), order 0 [4, 8, 9, 7]: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3672_side_platforms_with_a_bypass assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3711_one_way_stop_at_a_two_way_platform assertion `left == right` failed: NoWayBack { line: 1 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t3711_one_way_stop_on_double_track assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t4748_leg_end_served_once_by_the_arriving_run assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t4749_platform_buttons_turn_one_platform_each assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\oneleg_tests.rs:47 track::wasm::tests::oneleg_tests::t4772_way_change_lists_a_line_moved_to_another_platform assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::a_flip_keeps_the_platform_on_its_track assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:108 track::wasm::tests::onetrack_tests::a_line_ends_there_only_on_the_platforms_track NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::a_one_track_station_on_double_track_stops_one_way assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::on_single_track_it_is_a_stop_with_no_passing assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::one_track_stations_save_and_load assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::switching_between_one_track_and_both assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:42 track::wasm::tests::onetrack_tests::switching_to_one_track_keeps_the_way_its_lines_need assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\onetrack_tests.rs:352 track::wasm::tests::onetrack_tests::trams_pass_and_turn_at_a_stop_as_trains_do assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\passloop_tests.rs:364 track::wasm::tests::passloop_tests::a_platform_lengthened_past_its_loop_extends_the_loop assertion `left == right` failed: 220: NoWayBack
+panicked at src\track\wasm\perdir_tests.rs:218 track::wasm::tests::perdir_tests::t3348_one_track_pair_on_double_stops_both_ways assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\perdir_tests.rs:104 track::wasm::tests::perdir_tests::t3348_split_legs_stop_each_way_on_its_own_leg assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\perdir_tests.rs:179 track::wasm::tests::perdir_tests::t4678_shift_click_on_each_split_leg_is_a_one_way_stop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\perdir_tests.rs:300 track::wasm::tests::perdir_tests::t4715_staggered_tram_stops_y_branch_and_straight assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\platform_tests.rs:276 track::wasm::tests::platform_tests::a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\platpic_tests.rs:86 track::wasm::tests::platpic_tests::double_track_station assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\platpic_tests.rs:86 track::wasm::tests::platpic_tests::end_station_on_double_track assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\platpic_tests.rs:86 track::wasm::tests::platpic_tests::single_track_station assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4771_a_pick_on_no_track_or_platform_is_unread assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4771_add_a_track_shifts_picks_with_their_platforms assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4771_pieces_joined_rename_an_anchor_s_picks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4771_picks_save_by_slot_and_load_on_the_same_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4773_a_pick_the_line_s_other_stops_leave_no_way_to_takes_them_along assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t5195_platform_reach_matches_platform_stop_on_four_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t4773_a_click_on_another_platform_moves_the_line_s_end_to_it assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:433 track::wasm::tests::plats_tests::t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:39 track::wasm::tests::plats_tests::t5244_interior_return_side_ones_never_forces_outbound_run assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\plats_tests.rs:589 track::wasm::tests::plats_tests::t5244_build_pending_line_enforces_stops_at_side_on_two_track assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\quad_edit_tests.rs:285 track::wasm::tests::quad_edit_tests::drop_stop_end_line_and_stop_passed_keep_the_path assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\quad_piece_tests.rs:160 track::wasm::tests::quad_piece_tests::a_line_stops_both_ways_at_two_platforms_on_a_piece_of_4 assertion `left == right` failed: pointer true, 2 stops: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\quad_tests.rs:379 track::wasm::tests::quad_tests::blueprint_beside_shared_track_wakes_no_demand assertion `left == right` failed
+panicked at src\track\wasm\tests\quad_tests.rs:218 track::wasm::tests::quad_tests::reshaping_a_piece_moves_its_joints assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\ramp_speed_tests.rs:156 track::wasm::tests::ramp_speed_tests::ramp_ends_laid_by_bridges_and_crossings_hold_no_train assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::a_piece_between_two_stations_takes_them_and_ramps_beyond assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::a_rail_run_rebuilds_as_tram_and_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::a_cheaper_rebuild_still_pays_the_full_new_price assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:307 track::wasm::tests::rebuild_tests::a_short_piece_beyond_carries_the_ramp_on_through_a_joint assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:471 track::wasm::tests::rebuild_tests::a_run_at_ground_and_on_bridges_goes_down_whole assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:346 track::wasm::tests::rebuild_tests::a_ramp_beyond_finds_a_straight_and_keeps_the_shape assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:412 track::wasm::tests::rebuild_tests::a_terminus_moves_and_a_short_stub_beyond_moves_whole assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::a_short_purse_refuses_the_rebuild assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:471 track::wasm::tests::rebuild_tests::a_station_left_out_goes_down_with_its_track assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:732 track::wasm::tests::rebuild_tests::blueprint_switches_between_regular_high_speed_and_tram assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::level_and_type_change_together assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::no_room_beyond_a_station_before_a_junction assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::stations_on_the_picked_track_move_with_it_unpicked assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:650 track::wasm::tests::rebuild_tests::part_of_a_run_becomes_tram_track_joined_to_the_rail assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:471 track::wasm::tests::rebuild_tests::one_refused_piece_does_not_leave_the_rest_ramping_at_every_node assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\rebuild_tests.rs:790 track::wasm::tests::rebuild_tests::t4518_parts_between_stations_go_single_and_up_in_one_undo assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:859 track::wasm::tests::rebuild_tests::t5009_wider_track_to_double_and_single assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:965 track::wasm::tests::rebuild_tests::t5220_track_count_edits_beyond_two assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::the_whole_run_rebuilds_as_high_speed assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\rebuild_tests.rs:30 track::wasm::tests::rebuild_tests::the_whole_run_rebuilds_as_a_viaduct_for_its_full_price assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\related_tests.rs:18 track::wasm::tests::related_tests::a_copied_express_runs_beside_its_local assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\route_tests.rs:110 track::wasm::tests::route_tests::stop_tiers_follow_the_line_tool assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\runrows_tests.rs:75 track::wasm::tests::runrows_tests::t4811_a_double_line_is_a_mirror_with_a_row_per_stretch assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\runrows_tests.rs:116 track::wasm::tests::runrows_tests::t4811_a_loop_terminal_sends_run_1_round_the_loop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackdraw_tests.rs:63 track::wasm::tests::runrows_tests::t4814_by_track_return_sends_back_rows assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\scope_tests.rs:31 track::wasm::tests::scope_tests::a_station_on_track_no_line_runs_rebuilds_no_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\station_join_tests.rs:285 track::wasm::tests::station_join_tests::t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\station_join_tests.rs:401 track::wasm::tests::station_join_tests::t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\station_tests.rs:180 track::wasm::tests::station_tests::removing_a_station_joins_the_pieces_either_side assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_order_tests.rs:50 track::wasm::tests::stop_order_tests::a_hand_order_is_kept_until_sorted assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_order_tests.rs:118 track::wasm::tests::stop_order_tests::an_order_with_no_route_names_its_hop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_order_tests.rs:172 track::wasm::tests::stop_order_tests::passed_stations_and_stop_passed_allow_stopping_twice assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_click_never_turns_a_line_round_a_loop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_heading_points_the_way_the_trains_go assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:186 track::wasm::tests::stop_pass_tests::a_loop_whose_way_back_runs_past_its_stops_stops_there_too assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:257 track::wasm::tests::stop_pass_tests::a_circle_with_one_branch_run_both_ways_keeps_its_reversal_until_set_one_way assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:257 track::wasm::tests::stop_pass_tests::a_one_way_circle_with_one_branch_ends_at_the_branch assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_loop_with_no_stop_of_its_own_stops_at_its_station_once assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_save_whose_loop_passes_its_stops_loads_stopping_there assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::a_stem_and_one_loop_turned_is_a_one_way_balloon assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\stop_pass_tests.rs:52 track::wasm::tests::stop_pass_tests::t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tests\stroke_tests.rs:160 track::wasm::tests::stroke_tests::a_station_next_to_a_joint_joins_the_pieces assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::a_holiday_on_the_lines_calendar_runs_the_weekend_trains assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::a_percent_for_every_line_is_one_edit assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::a_count_change_with_a_lead_takes_effect_then_and_saves_with_its_eras assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:115 track::wasm::tests::t1071_tests::a_stop_added_at_an_end_moves_no_train assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::a_weekday_cut_below_the_weekend_keeps_the_fleet assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::a_removed_line_takes_its_weekend_counts assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::an_unrecorded_lowering_is_free_where_the_fleet_is_short assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::joined_edits_undo_and_redo_with_the_first assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::an_unrecorded_count_change_stays_off_the_undo_history assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::more_weekend_trains_are_bought assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_a_headway_weekend_on_the_weekday_count assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::line_weekends_are_each_lines_own_reads assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_a_headway_weekend_runs_its_headway assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_a_weekday_change_moves_a_weekend_at_its_percent assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_a_headway_weekend_rounds_down_to_a_minute assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_running_cost_per_kind_of_day assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3557_a_stepped_weekend_headway_is_run assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::t3521_accounts_run_their_kinds_trains assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::weekend_and_holiday_trips_load_from_a_save_as_they_ran assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::weekend_counts_equal_to_the_weekdays_settle_nothing_more assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::undo_and_redo_of_a_count_change_are_service_edits assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::weekend_only_and_weekday_only_lines_run_on_their_days assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t1071_tests.rs:18 track::wasm::tests::t1071_tests::weekend_counts_undo_and_redo_to_the_bit assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\t4116_tests.rs:65 track::wasm::tests::t4116_tests::a_previewed_add_track_leaves_the_runs_track_ids_alone [-1.0, 0.0, 1.0] NoWayBack { line: 0 }
+panicked at src\track\wasm\trackedit_tests.rs:56 track::wasm::tests::trackedit_tests::a_line_on_the_removed_track_is_rerouted assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackdraw_tests.rs:63 track::wasm::tests::trackdraw_tests::t4034_the_app_is_told_each_entrys_track assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackedit_tests.rs:56 track::wasm::tests::trackedit_tests::two_singles_merge_manually assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4038_no_other_way_is_refused_naming_the_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackedit_tests.rs:56 track::wasm::tests::trackedit_tests::one_track_of_a_double_removed assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4038_one_track_made_two_way_and_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4038_one_track_reversed_its_lines_moved_and_undone assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4038_own_ways_survive_a_save_and_load assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:941 track::wasm::tests::trackflip_tests::t4039_flip_double_checks_lines_on_joined_single legacy true rh true: line on S named as moved: [(0, 0.0)]
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4770_a_quad_switched_side_keeps_an_entry_on_its_pair assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4770_aa_through_an_anchor_with_a_two_way_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4772_lines_keep_their_platforms_at_an_aa_station assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackflip_tests.rs:80 track::wasm::tests::trackflip_tests::t4877_a_station_where_tracks_meet_moves_onto_the_double_for_two_tracks_one_way assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackpaths_tests.rs:67 track::wasm::tests::trackpaths_tests::t4033_a_line_on_slot_2_of_abba_out_and_its_partner_back assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackpaths_tests.rs:67 track::wasm::tests::trackpaths_tests::t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackpaths_tests.rs:67 track::wasm::tests::trackpaths_tests::t4033_one_track_of_a_double_flipped_carries_a_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackplat_tests.rs:127 track::wasm::tests::trackplat_tests::t4035_station_by_slot_on_three_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackplat_tests.rs:171 track::wasm::tests::trackplat_tests::t4035_anchor_on_three_tracks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tram_tests.rs:86 track::wasm::tests::tram_tests::a_tram_line_at_the_old_default_dwell_loads_at_the_new_one assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tram_tests.rs:248 track::wasm::tests::tram_tests::a_tram_line_has_its_own_fleet_and_defaults assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\tram_tests.rs:580 track::wasm::tests::tram_tests::a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\turn_tests.rs:202 track::wasm::tests::turn_tests::a_balloon_turns_at_its_first_stop_too assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:135 track::wasm::tests::turn_tests::a_long_loop_is_not_offered assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:110 track::wasm::tests::turn_tests::a_loop_past_the_end_stop_turns_at_the_end_stop assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:88 track::wasm::tests::turn_tests::a_new_stop_on_a_turned_stem_is_served_both_ways assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:52 track::wasm::tests::turn_tests::a_loop_at_the_end_turns_the_line_one_way_round_it assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:145 track::wasm::tests::turn_tests::both_ends_turn assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_a_flip_keeps_both_pairs assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\turn_tests.rs:191 track::wasm::tests::turn_tests::a_slower_end_loop_is_not_offered assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_built_line_waits_for_the_other_pair assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_headways_and_saves assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_a_line_runs_on_both_pairs_once_every_stop_has_a_twin assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_weekend_trains_take_even_turns assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3335_panel_exports_cover_all_shares assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3333_weekend_counts_split_with_the_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:406 track::wasm::tests::twin_tests::t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3973_a_twin_runs_on_track_kept_for_its_parent assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t3356_stations_beside_are_the_complex_on_the_other_pair assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t4048_an_undo_passes_a_removal_a_new_passage_undid assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t4048_separated_stations_stay_apart assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t4765_a_twin_serves_the_same_ways assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t4260_no_undo_is_offered_for_a_removal_a_new_passage_undid assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t5001_a_line_on_both_pairs_gives_its_whole_figures assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t5001_lines_info_stays_one_row_a_line assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t5002_share_exports_hide_twin_identity assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:39 track::wasm::tests::twin_tests::t5003_digests_match_with_shares_on_and_off assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:858 track::wasm::tests::twin_tests::t5003_six_track_line_runs_three_shares_third_headway_apart assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:858 track::wasm::tests::twin_tests::t5003_stop_platforms_and_track_purpose_cap_shares assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\twin_tests.rs:858 track::wasm::tests::twin_tests::t5004_six_track_three_shares_save_load_save_byte_identical assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:445 track::wasm::tests::vias_tests::lrw2_round_trips_return_via_beside_picked_station assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trackdraw_tests.rs:63 track::wasm::tests::vias_tests::on_a_pair_the_run_the_other_way_takes_the_waypoint_s_track assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trip_memo.rs:136 track::wasm::trip_memo::tests::kept_trips_are_the_whole_walks_through_edits assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\trip_memo.rs:136 track::wasm::trip_memo::tests::kept_boarding_hours_are_the_whole_walks_through_edits assertion `left == right` failed: NoWayBack { line: 0 }
+
+== G3 (5) ==
+panicked at src\track\daily.rs:441 track::daily::tests::exact_daily_ignores_gap_pass_and_clears_simple_moves assertion `left == right` failed
+panicked at src\track\daily.rs:362 track::daily::tests::exact_daily_count_places_and_nudges_freely assertion `left == right` failed
+panicked at src\track\daily.rs:563 track::daily::tests::exact_daily_ignores_timed_partner_and_stored_moves assertion `left == right` failed
+panicked at src\track\daily.rs:362 track::daily::tests::exact_daily_keeps_busy_line_above_288 assertion `left == right` failed
+panicked at src\track\daily.rs:362 track::daily::tests::exact_daily_save_roundtrip_and_fleet assertion `left == right` failed
+
+== G4 (14) ==
+panicked at src\track\save\tests.rs:1229 track::save::tests::t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread assertion `left == right` failed: NoWayBack
+panicked at src\track\wasm\crossover_tests.rs:26 track::wasm::tests::crossover_tests::old_crossover_keeps_its_figures [0.0, 0.0, 0.0, 0.0, 0.0]
+panicked at src\track\wasm\crossover_tests.rs:742 track::wasm::tests::crossover_tests::t3975_fifth_track_stop_plans_and_applies_in_one_undo assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:796 track::wasm::tests::crossover_tests::t3975_far_track_pick_platforms_offers_and_applies assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:851 track::wasm::tests::crossover_tests::t3975_return_run_needs_plans_crossover_for_return assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:960 track::wasm::tests::crossover_tests::t3975_via_on_unreachable_track_offers_and_applies_in_one_undo assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:1282 track::wasm::tests::crossover_tests::t5049_old_save_loads_with_free_built_turnbacks assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:1374 track::wasm::tests::crossover_tests::t5049_old_turnbacks_pinned_below_current_level assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:1349 track::wasm::tests::crossover_tests::t5049_unfixed_terminus_does_not_block_editing_other_end assertion `left == right` failed: NoWayBack { line: 0 }
+panicked at src\track\wasm\passloop_tests.rs:143 track::wasm::tests::passloop_tests::a_saved_drawn_loop_is_laid_on_load_with_its_figures laid
+panicked at src\track\wasm\passloop_tests.rs:196 track::wasm::tests::passloop_tests::a_terminal_on_a_loop_turns_on_both_tracks assertion `left == right` failed
+panicked at src\track\wasm\passloop_tests.rs:182 track::wasm::tests::passloop_tests::each_way_stops_at_its_own_platform assertion `left == right` failed: a platform track each way
+panicked at src\track\wasm\passloop_tests.rs:533 track::wasm::tests::passloop_tests::t4932_old_drawn_and_auto_loops_get_saved_links_on_load assertion `left == right` failed: loop piece 0 has 2 tracks
+panicked at src\track\wasm\stop_pass_tests.rs:415 track::wasm::tests::stop_pass_tests::t5200_mid_corridor_terminus_without_crossover_stops_both_ways one-track B should stay one-way: []
+
+== G5 (26) ==
+panicked at src\track\wasm\addtrack_tests.rs:261 track::wasm::tests::addtrack_tests::t4024_single_with_a_line_both_ways assertion `left == right` failed: OneWayNoWay:0
+panicked at src\track\wasm\addtrack_tests.rs:350 track::wasm::tests::addtrack_tests::t4520_built_single_keeps_running_until_construct assertion `left == right` failed: OneWayNoWay:0
+panicked at src\track\wasm\addtrack_tests.rs:425 track::wasm::tests::addtrack_tests::t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct assertion `left == right` failed: side 1: OneWayNoWay:0
+panicked at src\track\wasm\tests\answer_tests.rs:326 track::wasm::tests::answer_tests::a_station_making_a_twin_goes_the_whole_way the station's own edit made the share
+panicked at src\track\wasm\crossover_tests.rs:383 track::wasm::tests::crossover_tests::t4798_quad_terminus_crosses_tracks_and_keeps_bundle_ways bundle ways untouched: Some(Route)
+panicked at src\track\wasm\crossover_tests.rs:635 track::wasm::tests::crossover_tests::t4798_set_line_pairs_lays_and_cleans_twin_turnbacks assertion `left == right` failed: twin active
+panicked at src\track\wasm\crossover_tests.rs:1001 track::wasm::tests::crossover_tests::t4860_partway_switchback_gets_turnback_crossover assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:1728 track::wasm::tests::crossover_tests::t5049_cleanup_after_reload_quad_twin_crossover assertion `left == right` failed: twin pair turnbacks laid past parent pair
+panicked at src\track\wasm\crossover_tests.rs:1417 track::wasm::tests::crossover_tests::t5049_double_track_headshunt_reversal_auto_lays_crossover assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\crossover_tests.rs:2912 track::wasm::tests::crossover_tests::t5228_third_track_bay_turnback_at_through_station assertion `left == right` failed: move N to bay: LinePath { line: 1 } (LinePath)
+panicked at src\track\wasm\onetrack_tests.rs:272 track::wasm::tests::onetrack_tests::a_twin_serves_the_same_way assertion `left == right` failed: the same way now: [3.0, 0.0]
+panicked at src\track\wasm\tests\stroke_tests.rs:609 track::wasm::tests::stroke_tests::removing_a_stop_reroutes_or_breaks_the_line assertion failed: !a.w.net.line_broken[l as usize]
+panicked at src\track\wasm\twin_tests.rs:719 track::wasm::tests::twin_tests::t5001_an_old_save_loads_to_the_same_figures assertion `left == right` failed: beside: [3.0, 0.0]
+panicked at src\track\wasm\twin_tests.rs:1162 track::wasm::tests::twin_tests::t5003_multi_node_station_counts_all_stop_nodes SharePlan { routes: [], most: 2, why: Some(Route) }
+panicked at src\track\wasm\twin_tests.rs:1185 track::wasm::tests::twin_tests::t5004_old_ltw1_saves_load_as_shares_and_round_trip_to_ltw2 assertion `left == right` failed: beside: 2 shares
+panicked at src\track\wasm\twin_tests.rs:1077 track::wasm::tests::twin_tests::t5003_p_change_and_undo_redo_restore_share_rates assertion `left == right` failed
+panicked at src\track\wasm\vias_tests.rs:83 track::wasm::tests::vias_tests::a_stop_in_its_hop_keeps_the_waypoint assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:136 track::wasm::tests::vias_tests::a_waypoint_block_of_numbers_too_big_loads_without_it assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:166 track::wasm::tests::vias_tests::a_twin_holds_no_waypoints assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:48 track::wasm::tests::vias_tests::a_waypoint_moves_the_route_and_the_save_keeps_it assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:382 track::wasm::tests::vias_tests::exact_return_hop_via_on_two_way_detour_moves_only_return assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:674 track::wasm::tests::vias_tests::exact_stops_add_via_at_refinds_shifted_hop_or_refuses_stale assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:115 track::wasm::tests::vias_tests::joined_pieces_carry_their_waypoints assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:176 track::wasm::tests::vias_tests::moving_a_waypoint_is_one_edit_and_refusal_keeps_the_old assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:312 track::wasm::tests::vias_tests::one_way_bypass_routes_matching_direction_only_and_never_loops assertion `left == right` failed: LinePath { line: 0 }
+panicked at src\track\wasm\vias_tests.rs:740 track::wasm::tests::vias_tests::one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines assertion `left == right` failed: LinePath { line: 0 }
