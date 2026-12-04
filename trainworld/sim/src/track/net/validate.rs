@@ -298,7 +298,13 @@ impl Network {
         !b.path.is_empty()
             && b.stops.iter().all(|&s| self.node_ok(s) && self.platform_len(s) > 0)
             && b.path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some())
-            && b.path.windows(2).all(|w| self.path_nodes(w[0]).1 == self.path_nodes(w[1]).0 && (self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1])))
+            && b.path.windows(2).all(|w| self.steps_on(w[0], w[1]))
+    }
+
+    /// Whether a train runs from path entry `a` into `b` at the node between them: a move or turn move its table
+    /// holds (turns only at a station or a bare track end, T-797). Every step of a line's cycle is one.
+    pub fn steps_on(&self, a: PathEntry, b: PathEntry) -> bool {
+        self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b))
     }
 
     /// `check_line` for a rail line's stops and path not yet on a line (`once`: it runs its path once
@@ -347,21 +353,11 @@ impl Network {
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
         nodes.push(self.path_nodes(path[0]).0);
-        for k in 0..path.len() {
-            let (from, to) = self.path_nodes(path[k]);
-            if k > 0 {
-                let prev = path[k - 1];
-                if self.path_nodes(prev).1 != from {
-                    return Err(Issue::LinePath { line: l });
-                }
-                // Through a node: a move or turn move its table holds (turns only at a station or a
-                // bare track end, T-797; that a turn falls on a stop is checked below).
-                if self.arrive_side(prev).is_none() || !(self.turn_ok(prev, path[k]) || self.move_ok(prev, path[k])) {
-                    return Err(Issue::LinePath { line: l });
-                }
-            }
-            nodes.push(to);
+        // (that a turn falls on a stop is checked below)
+        if path.windows(2).any(|w| !self.steps_on(w[0], w[1])) {
+            return Err(Issue::LinePath { line: l });
         }
+        nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
