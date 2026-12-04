@@ -72,6 +72,8 @@ sys.path.insert(0, HERE)
 import keep_assets  # noqa: E402  T-2962: the previous build's hashed files stay beside the new ones
 sys.path.insert(0, os.path.join(HERE, "release"))
 import builds as builds_table  # noqa: E402  T-3770: build id -> release
+sys.path.insert(0, os.path.join(HERE, "ops"))
+import pack_integrity  # noqa: E402  T-5435: the zones against their packs, shared with snap8800.py and check_resources.py
 
 DIST = os.path.join(MAPS, ".tw-snap", "trainworld", "app", "dist")
 WEBSITE = os.path.join(os.path.dirname(MAPS), "website")
@@ -105,8 +107,8 @@ RCLONE = ["rclone", "--s3-no-check-bucket", "--checksum", "--transfers", "32", "
 GZ = ["--header-upload", "Content-Encoding: gzip", "--header-upload", "Content-Type: application/json"]
 GZ_EXT = (".json", ".geojson")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"
-DTYPE = {"u8": 1, "i8": 1, "u16": 2, "i16": 2, "u32": 4, "i32": 4, "f32": 4, "u64": 8, "i64": 8, "f64": 8}
-PACK_EXT = [".json", ".bin", ".boundary.geojson", ".places.json", ".market.json"]
+DTYPE = pack_integrity.DTYPE
+PACK_EXT = pack_integrity.ZONE_FILES
 MB = 1e6
 
 
@@ -199,25 +201,15 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     elif os.path.isfile(os.path.join(app, "unofficial-build.txt")):
         problems.append("the app has unofficial-build.txt (T-3707): every game it plays would be marked modded")
 
-    reg = json.load(open(os.path.join(frozen["freeze"], "game", "registry.json") if frozen else os.path.join(app, "src", "game", "registry.json"), encoding="utf-8"))
+    reg, rows = pack_integrity.load_game(game=os.path.join(frozen["freeze"], "game") if frozen else os.path.join(app, "src", "game"))
     ids = [c["id"] for c in reg["cities"]]
     missing = []
     live = r2_files(r2_version) if r2_version else None
     if r2_version and live is None:
         problems.append(f"could not list {REMOTE}/{r2_version}/ to check the registry against it")
-    for c in ([] if r2_version else ids):
-        for ext in PACK_EXT:
-            if not os.path.isfile(os.path.join(packs, c + ext)):
-                missing.append(c + ext)
-        # every array the header names lies inside the .bin (a pack rewritten mid-copy shows here)
-        try:
-            h = json.load(open(os.path.join(packs, c + ".json"), encoding="utf-8"))
-            size = os.path.getsize(os.path.join(packs, c + ".bin"))
-            end = max((a["offset"] + a["count"] * DTYPE.get(a["dtype"], 8) for a in h.get("arrays", [])), default=0)
-            if end > size:
-                problems.append(f"{c}.json reaches byte {end} of a {size}-byte {c}.bin")
-        except (OSError, ValueError, KeyError):
-            pass
+    if not r2_version:
+        # T-5435: the build's zones against the packs it ships (files, headers, market packs, rows, drives)
+        problems += pack_integrity.check(reg, rows, packs).lines()
     if live is not None:
         missing += [c + ext for c in ids for ext in PACK_EXT if c + ext not in live]
         missing += [] if "outlines.json" in live else ["outlines.json"]

@@ -8,7 +8,11 @@ point 5, T-4760); when it is older, nothing is built and the message says so: na
 
 A named freeze whose registry lacks a zone the commit ships (and its zone-successors.json does not name) is refused too.
 
-Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--log <file>]
+T-5435: the build bundles the commit's registry.json and market-rows.json over the packs it links (the live data/packs
+or the freeze's), so a build whose zones those packs do not fit (pack_integrity.py) is refused, naming the zones;
+--broken-packs builds anyway.
+
+Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--broken-packs] [--log <file>]
 """
 import datetime
 import json
@@ -21,6 +25,7 @@ MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import rebuildq  # noqa: E402  (also puts pipeline/ on the path)
 import freeze  # noqa: E402
+import pack_integrity  # noqa: E402
 import shared_lock  # noqa: E402
 import win_pin  # noqa: E402
 
@@ -114,7 +119,8 @@ def main(argv):
         log = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
     live = "--live" in argv
-    argv = [a for a in argv if a != "--live"]
+    broken_ok = "--broken-packs" in argv
+    argv = [a for a in argv if a not in ("--live", "--broken-packs")]
     if not argv or len(argv) > 2 or (live and len(argv) > 1):
         print(__doc__)
         return 2
@@ -140,6 +146,17 @@ def main(argv):
         if problem:
             print(f"8800 not rebuilt: {problem}; or name another freeze, or --live")
             return 1
+    packs = freeze.pick(MAPS / "trainworld", argv[1]) / "packs" if len(argv) == 2 else MAPS / "trainworld" / "data" / "packs"
+    reg, rows = pack_integrity.load_game(argv[0], repo=MAPS / "trainworld")
+    fit = pack_integrity.check(reg, rows, packs, MAPS / "trainworld" / "data" / "packs" / "market-drives.bin")
+    if not fit.ok():
+        print(f"{argv[0][:9]}'s registry.json and market-rows.json do not fit {packs}: {fit.short()}")
+        print("\n".join(fit.lines()))
+        if not broken_ok:
+            print("8800 not rebuilt: restore the packs, commit the game json that fits them, or name a freeze that fits; "
+                  "--broken-packs builds anyway")
+            return 1
+        print("--broken-packs: building anyway; the zones above will be broken in it")
     script = "snapbuild.cmd" if len(argv) == 1 else "snapbuild-frozen.cmd"
     cmd = ["cmd", "/c", str(Path("trainworld") / "checks" / script), *argv]
     lock = MAPS / "trainworld" / "data" / "work" / "snapbuild.lock"

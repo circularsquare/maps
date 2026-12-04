@@ -13,7 +13,8 @@ flagged line (docs/orchestrator.md, Tools). Measurements and how the figures wer
   **MISSING** something that should exist or be on is not (a backup timer, a certificate, Google sign-in, the
   service, refusals in the journal). **LOW** and **URGENT** are this PC's drive only: under 30 and 10 GB free.
   **STALE** is unowned `.tw-trees/` folders untouched over 24 h (excluding `_seed` and `handoff.md` `Trees kept`)
-  or prunable ghost git worktree entries.
+  or prunable ghost git worktree entries. **MISSING**/**MISMATCH** on the city packs line: a zone HEAD ships lacks
+  pack files, or its market pack, row or drives entry disagree.
 - **Growth** comes from the run history (`artifacts/trainworld/ops/history.jsonl`, the oldest run 1-7 days back);
   before there is any, from timestamps in the stores (account `created`, play days, share times, the games size
   the server logs at each start). A store growing in bursts gives a rough figure; read the trend over a few days.
@@ -29,6 +30,7 @@ flagged line (docs/orchestrator.md, Tools). Measurements and how the figures wer
 | box / games volume | Hetzner volume, 50 GB ext4 at `/mnt/HC_Volume_107598115`, bind-mounted over `/opt/shonei/trainworld/games` (T-4159); alert at `twGamesWarnAt` (32 GiB), cap `MaxTwGamesBytes` (40 GiB) | MISSING means games reached 32 GiB, or the volume or the bind mount is gone (shonei then does not start: it requires the mount). Reached 32 GiB: raise the volume in the Cloud Console (grow only, ext4 follows with `resize2fs /dev/sdb`), then raise the two constants in trainworld_games.go and deploy (her word). Mount gone: `findmnt /opt/shonei/trainworld/games`, then `systemctl start opt-shonei-trainworld-games.mount`. Notes/T-4159.md. |
 | home / drive C: | This PC's drive (C: hit 0 free on 2026-11-23) | Free space left, not %. `board/watch.py` prints the same "disk:" line during a session and chimes. What can go: notes/T-4088.md. |
 | home / worktrees | Local `.tw-trees/` folders untouched >24 h with no agent on `board-live.json` (skipping `_seed` and `notes/handoff.md` `Trees kept`), plus prunable ghost git worktree entries (`tools/ops/worktrees.py`, T-5283) | STALE: inspect uncommitted work and remove finished trees with `node trainworld/checks/agent-tree.mjs remove <name>`, or add a parked tree to `handoff.md` `Trees kept`; clear prunable ghosts with `git worktree prune`. `handoff.py status` flags the same set. |
+| home / city packs | HEAD's registry.json and market-rows.json against data/packs (`tools/ops/pack_integrity.py`, T-5435; snap8800.py and deploy.py's preflight refuse on the same check) | MISSING/MISMATCH names the zones: restore their packs (`tools/country/restore.py` from the run's backup) or commit the game json that fits data/packs. Barcelona and Madrid lost their market packs once and built with no intercity trips. |
 | box / memory | 2 GB, no swap | Grows with accounts and opted-in stats, not players. Over 70%: a resize to CPX21 (4 GB), a few minutes with a reboot, her call. |
 | box / load | 2 vCPU | Sustained over 1.5: look at the journal for a loop; then a resize. |
 | box / traffic out | 1 TB a month included outside the EU (Hetzner price list for US locations; EU is 20 TB). Incoming is free. | Over 50%: check the Cloud Console's traffic graph; overage is billed per TB. |

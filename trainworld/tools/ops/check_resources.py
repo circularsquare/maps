@@ -455,6 +455,28 @@ class StaleRow(Row):
         return "STALE" if self.stale else ""
 
 
+class PackRow(Row):
+    def __init__(self, *a, report=None, **k):
+        super().__init__(*a, **k)
+        self.packs_flag = "" if report.ok() else "MISSING" if report.missing else "MISMATCH"
+
+    def flag(self):
+        return self.packs_flag
+
+
+def packs_row(maps_root=MAPS):
+    """T-5435: HEAD's game json against data/packs, what the next 8800 build or publish would ship."""
+    ops_dir = os.path.dirname(os.path.abspath(__file__))
+    if ops_dir not in sys.path:
+        sys.path.insert(0, ops_dir)
+    import pack_integrity
+    tw = os.path.join(maps_root, "trainworld")
+    reg, rows = pack_integrity.load_game("HEAD", repo=tw)
+    r = pack_integrity.check(reg, rows, os.path.join(tw, "data", "packs"))
+    return PackRow("home", "city packs (HEAD vs data/packs)", None, None, "", None,
+                   "; ".join([r.short(), *r.lines()]), report=r)
+
+
 def worktrees_row(maps_root=MAPS, **scan_kwargs):
     ops_dir = os.path.dirname(os.path.abspath(__file__))
     if ops_dir not in sys.path:
@@ -736,6 +758,10 @@ def main():
         rows.append(worktrees_row(MAPS))
     except Exception as e:
         errors.append(f"local worktrees: {e}")
+    try:
+        rows.append(packs_row(MAPS))
+    except (Exception, SystemExit) as e:  # load_game's SystemExit: a check that cannot run is an error line, not the end
+        errors.append(f"city packs: {e}")
 
     # history-based growth for the rows that have none yet
     history = []
@@ -744,7 +770,7 @@ def main():
     except OSError:
         pass
     for r in rows:
-        if isinstance(r, StaleRow):
+        if isinstance(r, (StaleRow, PackRow)):
             continue
         g = growth_from_history(r.key, r.used, now, history)
         if g is not None:
@@ -752,7 +778,7 @@ def main():
 
     # print
     w = max(len(f"{r.group} / {r.name}") for r in rows) if rows else 30
-    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT drive, STALE worktrees)")
+    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT drive, STALE worktrees, MISSING/MISMATCH city packs)")
     for r in rows:
         p, d80 = r.pct(), r.days80()
         use = f"{fmt(r.used, r.unit)} / {fmt(r.limit, r.unit)}" if r.limit else (fmt(r.used, r.unit) if r.used is not None else "")
