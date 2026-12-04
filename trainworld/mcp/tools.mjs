@@ -3,6 +3,8 @@
 // TopBar clock controls, or screenshots. Internal `g.state`, raw page evaluation, sign-in,
 // server writes, and arbitrary filesystem reads are never exposed.
 
+import { SAFE_NAME_RE } from './guards.mjs';
+
 const LNG_LAT_SCHEMA = {
   type: 'array',
   items: { type: 'number' },
@@ -10,6 +12,8 @@ const LNG_LAT_SCHEMA = {
   maxItems: 2,
   description: '[longitude, latitude] coordinate pair in WGS84 degrees.',
 };
+
+const SAFE_NAME_SCHEMA = { type: 'string', pattern: SAFE_NAME_RE.source, minLength: 1, maxLength: 64 };
 
 export const TOOLS = [
   // ---- Game & session ----
@@ -626,10 +630,12 @@ export const TOOLS = [
   },
   {
     name: 'screenshot',
-    description: 'Capture a PNG screenshot of the full viewport, a lon/lat box [[west, south], [east, north]], or a UI region.',
+    description: 'Capture a PNG screenshot of the full viewport, a lon/lat box [[west, south], [east, north]], or a UI region. '
+      + 'It is also kept as artifacts/trainworld/claude-play/shots/<name>.png for review (auto-named when name is omitted).',
     inputSchema: {
       type: 'object',
       properties: {
+        name: { ...SAFE_NAME_SCHEMA, description: 'Optional file name for the kept PNG (no extension), e.g. "t5425-shot-03". Must be new.' },
         region: { type: 'string', enum: ['map', 'panel', 'dock', 'topbar', 'toolbar', 'blueprintBar'], description: 'Optional UI region to crop.' },
         box: {
           type: 'array',
@@ -644,6 +650,20 @@ export const TOOLS = [
     },
     isImage: true,
     run: (s, a) => s.screenshot(a),
+  },
+  {
+    name: 'export_save',
+    description: 'Export the open game as a .save file through the game\'s own Download, kept as '
+      + 'artifacts/trainworld/claude-play/saves/<name>.save. Returns { path, bytes }.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { ...SAFE_NAME_SCHEMA, description: 'File name for the .save (no extension), e.g. "t5425-final". Must be new.' },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    run: (s, a) => s.exportSave(a),
   },
 ];
 
@@ -674,7 +694,7 @@ export async function executeTool(session, name, args) {
       return {
         content: [
           { type: 'image', data: data.base64, mimeType: data.mimeType || 'image/png' },
-          { type: 'text', text: JSON.stringify({ ok: true, bytes: data.bytes, mimeType: data.mimeType || 'image/png' }) },
+          { type: 'text', text: JSON.stringify({ ok: true, bytes: data.bytes, mimeType: data.mimeType || 'image/png', path: data.path }) },
         ],
       };
     }

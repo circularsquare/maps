@@ -4,20 +4,27 @@
 // (never exposing g.state, g.page, or arbitrary page JS).
 
 import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { corePlan } from '../checks/cores.mjs';
 import { launchGames } from '../checks/lib/play.mjs';
 import {
   assertLngLat,
   assertSafeControl,
+  assertSafeName,
   assertSafeTab,
   installNetworkGuards,
   resolveAllowedSave,
   SCREENSHOT_REGIONS,
   SessionLimiter,
+  writeSafeOutput,
 } from './guards.mjs';
 
 const REGISTRY_PATH = fileURLToPath(new URL('../app/src/game/registry.json', import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+// The same folder tools/claude_play.py keeps its logs in, so Anita finds shots and saves beside the report.
+export const PLAY_OUTPUT_ROOT = fileURLToPath(new URL('../../artifacts/trainworld/claude-play/', import.meta.url));
+const repoPath = (abs) => relative(REPO_ROOT, abs).split('\\').join('/');
 const DEFAULT_URL = 'https://trainsworld.com/';
 
 /** Visible-only DOM read of the TopBar clock and speed buttons (no internal g.state). */
@@ -111,6 +118,8 @@ export class McpPlaySession {
     this.ticking = false;
     this.closing = false;
     this.netStats = { blocked: 0, lastBlocked: null };
+    this.outputRoot = opts.outputRoot ?? PLAY_OUTPUT_ROOT;
+    this.shotCount = 0;
     this._tickTimer = null;
     this._idleTimer = null;
   }
@@ -192,7 +201,7 @@ export class McpPlaySession {
     this.plan = corePlan({ lazy: true });
     this.lease = this.plan?.lease ?? null;
     if (this.lease) await this.lease.take();
-    this.games = await launchGames({ prefix: 'tw-mcp-', size, touch });
+    this.games = await launchGames({ prefix: 'tw-mcp-', size, touch, acceptDownloads: true });
     await installNetworkGuards(this.games.chrome.ctx, this.netStats);
     this._startTimers();
   }
@@ -387,8 +396,12 @@ export class McpPlaySession {
     };
   }
 
-  /** Capture an in-memory PNG screenshot of the viewport, a lon/lat box, or an allowlisted UI region. */
-  async screenshot({ box = null, region = null, pad = 20 } = {}) {
+  /**
+   * Capture a PNG of the viewport, a lon/lat box, or an allowlisted UI region, returned inline and also kept as
+   * shots/<name>.png under the claude-play folder (an auto name when `name` is omitted).
+   */
+  async screenshot({ box = null, region = null, pad = 20, name = null } = {}) {
+    if (name != null) assertSafeName(name);
     let buf;
     if (region) {
       const sel = SCREENSHOT_REGIONS[region];
@@ -408,11 +421,35 @@ export class McpPlaySession {
     } else {
       buf = await this.g.page.screenshot({ type: 'png' });
     }
+    this.shotCount++;
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
+    const file = writeSafeOutput(this.outputRoot, 'shots', name ?? `shot-${stamp}-${this.shotCount}`, buf);
     return {
       base64: buf.toString('base64'),
       mimeType: 'image/png',
       bytes: buf.length,
+      path: repoPath(file),
     };
+  }
+
+  /** Download the open game through the game's own save export and keep it as saves/<name>.save. */
+  async exportSave({ name } = {}) {
+    assertSafeName(name);
+    const page = this.g.page;
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 60_000 }).catch(() => {
+        throw new Error('the game made no .save download within 60 s (see read_status for its message)');
+      }),
+      // the message the Saves panel's Download button sends; the Saves tab itself stays blocked
+      page.evaluate(() => window.tw.client.post({ kind: 'export' })),
+    ]);
+    const failure = await download.failure();
+    if (failure) throw new Error(`the game's save download failed: ${failure}`);
+    if (!/\.save$/i.test(download.suggestedFilename())) throw new Error('the game did not download a .save file');
+    const bytes = readFileSync(await download.path());
+    await download.delete().catch(() => {});
+    const file = writeSafeOutput(this.outputRoot, 'saves', name, bytes);
+    return { ok: true, path: repoPath(file), bytes: bytes.length };
   }
 
   // ---- Safe player-action wrappers (sanitize outputs so no internal IDs / g.state leak) ----

@@ -3,8 +3,8 @@
 // no sign-in or account access, no server writes (saves, leaderboards, community, feedback, pings),
 // and no reading arbitrary files from disk.
 
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 
 /** Hosts that belong to shonei-server or third-party sign-in providers and are always blocked. */
 const BLOCKED_HOSTS = new Set([
@@ -126,6 +126,54 @@ export function resolveAllowedSave(requested, allowList) {
     throw new Error(`allowlisted save file does not exist: ${requested}`);
   }
   return abs;
+}
+
+/** Output file names outside agents may choose: one path segment, no dots, so no traversal or extension tricks. */
+export const SAFE_NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+// Windows opens these as devices whatever the extension, so "nul.png" would write nowhere (or somewhere odd).
+const WIN_DEVICE_RE = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i;
+
+/** Output sub-folders of the operator's claude-play folder, and the one extension each may hold. */
+export const OUTPUT_KINDS = { shots: '.png', saves: '.save' };
+
+/** Validate an outside agent's output file name (a bare single segment like "t5425-before"). */
+export function assertSafeName(name) {
+  if (typeof name !== 'string' || !SAFE_NAME_RE.test(name) || WIN_DEVICE_RE.test(name)) {
+    throw new Error(`name must match ${SAFE_NAME_RE.source} (letters, digits, "_" and "-" only; no paths or dots)`);
+  }
+  return name;
+}
+
+/** The absolute path `<root>/<kind>/<name><ext>`, checked to stay directly inside `<root>/<kind>`. */
+export function safeOutputPath(root, kind, name) {
+  if (!Object.hasOwn(OUTPUT_KINDS, kind)) throw new Error(`unknown output kind "${kind}"`);
+  assertSafeName(name);
+  const ext = OUTPUT_KINDS[kind];
+  const dir = resolve(root, kind);
+  const file = resolve(dir, name + ext);
+  const rel = relative(dir, file);
+  if (dirname(file) !== dir || rel !== name + ext) throw new Error('output path escapes its folder');
+  return { dir, file };
+}
+
+/**
+ * Write `bytes` to `<root>/<kind>/<name><ext>` without overwriting earlier evidence, refusing a folder that a link
+ * redirects outside `root`. Returns the absolute path written.
+ */
+export function writeSafeOutput(root, kind, name, bytes) {
+  const { dir, file } = safeOutputPath(root, kind, name);
+  mkdirSync(dir, { recursive: true });
+  const realDir = realpathSync(dir);
+  if (realDir !== join(realpathSync(root), kind)) {
+    throw new Error('output folder resolves outside the claude-play folder');
+  }
+  try {
+    writeFileSync(join(realDir, name + OUTPUT_KINDS[kind]), bytes, { flag: 'wx' });
+  } catch (e) {
+    if (e?.code === 'EEXIST') throw new Error(`${kind}/${name}${OUTPUT_KINDS[kind]} already exists; choose another name`);
+    throw e;
+  }
+  return file;
 }
 
 /**

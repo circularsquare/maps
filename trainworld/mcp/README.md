@@ -58,6 +58,7 @@ When running outside Anita's `maps` repo (no `cores.py` ledger), set `TW_NOPIN=1
 - **Browser-level network blocking**: `BrowserContext.route` aborts all non-`GET`/`HEAD` requests, all sign-in/account hosts (`market.anita.garden`, `accounts.google.com`, `127.0.0.1:8083`), and all server API paths (`/noritetsu/*`, `/trainworld/feedback`, `/trainworld/games`, `/trainworld/board`, `/trainworld/community`, `/trainworld/ping`, `/trainworld/crash`, etc.).
 - **Guarded UI controls**: `open_tab` blocks `saves`; `click`/`type_text` reject account, sign-in, cloud save, share, leaderboard, and feedback controls and restrict `within` to allowlisted UI containers.
 - **Save-file allowlist**: `new_game({ save })` refuses any file not explicitly allowlisted by the operator with `--allow-save`.
+- **Kept outputs only in one folder**: `screenshot` also keeps each PNG as `artifacts/trainworld/claude-play/shots/<name>.png`, and `export_save({ name })` keeps the game's own Download as `artifacts/trainworld/claude-play/saves/<name>.save`. `name` must match `^[a-zA-Z0-9_-]{1,64}$` (no paths, dots, or Windows device names), an existing file is never overwritten, and a folder linked elsewhere is refused.
 - **Resource caps**: Enforces per-minute rate limits, session lifetime and idle auto-close, single-flight tool execution, and lazy CPU core-ledger claims (dropped when idle, released on exit).
 
 ## Available Tools
@@ -69,3 +70,4 @@ When running outside Anita's `maps` repo (no `cores.py` ledger), set `TW_NOPIN=1
 - **Direct input (guarded)**: `select_at`, `hover`, `press`, `click`, `type_text`, `key`
 - **Clock & waiting**: `clock`, `wait_days`, `wait_demand`
 - **Player-visible reads & screenshots**: `read_panel`, `read_line`, `read_money`, `read_status`, `read_toolbar`, `read_selection_bar`, `read_station_details`, `read_exact_stops`, `screenshot`
+- **Kept files**: `export_save`
