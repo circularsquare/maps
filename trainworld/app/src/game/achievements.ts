@@ -60,8 +60,9 @@ export function tierText(id: TieredId, tier: number, a?: Achieved | Detail, toas
 
 /** The firsts in the panel's order. */
 export type CorridorId = "allJapan" | "orient" | "transcon" | "siberian" | "andean" | "cape" | "ghan" | "silk";
-export type NationCode = "JP" | "US" | "ES" | "GB" | "IT" | "DE" | "KR" | "TW" | "CN" | "ID" | "MX" | "BR" | "AU" | "TR";
-export type FirstId = "border" | "continents" | "sea" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | "city" | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
+export type NationCode = "JP" | "US" | "ES" | "GB" | "IT" | "DE" | "KR" | "TW" | "CN" | "ID" | "MX" | "BR" | "AU" | "TR"
+  | "SG" | "RU" | "IN" | "VN" | "PH" | "AR" | "MY";
+export type FirstId = "border" | "continents" | "sea" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | CityStepId | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
   | CorridorId | "europe" | `nation:${NationCode}` | `crossing:${CrossingId}`;
 export interface First { id: FirstId; name: string; rule?: () => string; text: (a: Achieved | Detail) => string;
   /** the figure now, for the hover of a step not yet earned; "" while unknown */
@@ -77,8 +78,13 @@ export const BULLET_KMH = 300;
 export const CIRCLE_STOPS = 10;
 export const CHANGES_PER_TRIP = 1;
 export const CHANGE_MIN_TRIPS = 100e3;
-/** % of a city's trips within it by train (the city's 20% goal), and of its trips to other places */
-export const CITY_SHARE = 20;
+/** % of a city's trips within it by transit for each city step (20 is the city's 20% goal); the best city earns each it reaches */
+type CityStepId = "city" | "city50";
+const CITY_STEPS: { id: CityStepId; share: number; name: () => string }[] = [
+  { id: "city", share: 20, name: () => t("achievements.nameCity") },
+  { id: "city50", share: 50, name: () => t("achievements.nameCity50") },
+];
+/** % of a city's trips to other places by train */
 export const INTERCITY_SHARE = 20;
 /** trips a day to and from other places a city needs before its share counts */
 export const INTERCITY_MIN_TRIPS = 100e3;
@@ -104,7 +110,9 @@ export const NATIONS: { cc: NationCode; share: number; people: number }[] = [
   { cc: "GB", share: 4, people: 66_408_930 }, { cc: "IT", share: 3, people: 59_366_251 }, { cc: "DE", share: 4, people: 83_346_335 },
   { cc: "KR", share: 10, people: 51_205_458 }, { cc: "TW", share: 10, people: 23_752_850 }, { cc: "CN", share: 2, people: 1_412_121_555 },
   { cc: "ID", share: 2, people: 267_744_927 }, { cc: "MX", share: 2, people: 126_014_694 }, { cc: "BR", share: 2, people: 201_987_873 },
-  { cc: "AU", share: 4, people: 24_664_377 }, { cc: "TR", share: 2, people: 87_720_246 },
+  { cc: "AU", share: 4, people: 24_664_377 }, { cc: "TR", share: 2, people: 87_720_246 }, { cc: "SG", share: 25, people: 5_896_085 },
+  { cc: "RU", share: 2, people: 145_126_919 }, { cc: "IN", share: 2, people: 1_397_393_815 }, { cc: "VN", share: 4, people: 96_080_799 },
+  { cc: "PH", share: 4, people: 111_462_984 }, { cc: "AR", share: 3, people: 44_672_917 }, { cc: "MY", share: 4, people: 31_702_053 },
 ];
 
 /** A built station of a running line, as a corridor's ends read it. */
@@ -151,7 +159,7 @@ export const FIRSTS: First[] = [
   { id: "circle", get name() { return t("achievements.nameCircle"); }, rule: () => t("achievements.ruleCircle", { n: CIRCLE_STOPS }), text: (a) => t("achievements.textCircle", { of: a.of, n: a.v ?? 0 }) },
   { id: "change", get name() { return t("achievements.nameChange"); }, rule: () => t("achievements.ruleChange", { trips: short(CHANGE_MIN_TRIPS) }), text: (a) => t("achievements.textChange", { n: decimals(a.v ?? 0, 2) }),
     now: () => { const v = demandFigures.value?.transfersPerTrip; return v === undefined ? "" : t("achievements.nowChange", { n: decimals(v, 2) }); } },
-  { id: "city", get name() { return t("achievements.nameCity"); }, rule: () => t("achievements.ruleCity", { share: CITY_SHARE }), text: (a) => t("achievements.textCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
+  ...CITY_STEPS.map((c): First => ({ id: c.id, get name() { return c.name(); }, rule: () => t("achievements.ruleCity", { share: c.share }), text: (a) => t("achievements.textCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) })),
   { id: "busCity", get name() { return t("achievements.nameBusCity"); }, rule: () => t("achievements.ruleBusCity", { share: BUS_SHARE }), text: (a) => t("achievements.textBusCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
   { id: "tramCity", get name() { return t("achievements.nameTramCity"); }, rule: () => t("achievements.ruleTramCity", { share: TRAM_SHARE }), text: (a) => t("achievements.textTramCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
   { id: "waterCity", get name() { return t("achievements.nameWaterCity"); }, rule: () => t("achievements.ruleWaterCity", { share: FERRY_SHARE }), text: (a) => t("achievements.textWaterCity", { share: pct(a.v ?? 0), of: cityShown(a.of) }) },
@@ -533,7 +541,7 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   sleeperParts.end();
   if (sleeper) firsts.set("sleeper", sleeper);
   if (v.railTripsPerDay >= CHANGE_MIN_TRIPS && transfers / v.railTripsPerDay >= CHANGES_PER_TRIP) firsts.set("change", { v: transfers / v.railTripsPerDay });
-  // a city's own trips (its 20% goal) and its trips to and from other places
+  // a city's own trips (the city steps) and its trips to and from other places
   let city: Detail | null = null, inter: Detail | null = null;
   const modes = boardingsByMode(w, v);
   const modeBest: Partial<Record<Mode, Detail>> = {};
@@ -543,7 +551,7 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
     if (!c) continue;
     places.set(c.place, id);
     const cv = zones.get(id);
-    if (cv?.final && cv.split.train >= CITY_SHARE && (!city || cv.split.train > city.v!)) city = { of: c.name, v: cv.split.train };
+    if (cv?.final && cv.split.train >= CITY_STEPS[0].share && (!city || cv.split.train > city.v!)) city = { of: c.name, v: cv.split.train };
     const b = modes.get(id);
     if (b && cv?.final && cv.tripsPerDay > 0) {
       for (const m of MODES) {
@@ -563,7 +571,7 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
       if (share >= INTERCITY_SHARE && (!inter || share > inter.v!)) inter = { of: cityById(places.get(p)!)?.name, v: share };
     }
   }
-  if (city) firsts.set("city", city);
+  for (const c of CITY_STEPS) if (city && city.v! >= c.share) firsts.set(c.id, city);
   if (inter) firsts.set("intercity", inter);
   // T-3037: the share of each region's rides that trains carry (built zones' final views)
   const railIn = new Map<string, number>();

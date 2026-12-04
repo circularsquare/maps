@@ -1,5 +1,5 @@
 // T-3037: the people behind the national and Europe rail-share achievements (app/src/game/achievements.ts
-// NATION_PEOPLE): each country's zone populations summed from market-rows.json, and Europe's by zone
+// NATIONS): each country's zone populations summed from market-rows.json, and Europe's by zone
 // (continentOf's rule). Prints the table to paste when the registry's zones change.
 //   node trainworld/checks/nation-people.mjs
 import fs from "fs";
@@ -17,5 +17,6 @@ for (const c of r.cities) {
   if (isEurope(c.country, c.center[0], c.center[1])) eu += row.pop;
 }
 const out = { EUROPE: Math.round(eu) };
-for (const k of ["JP", "US", "ES", "GB", "IT", "DE", "KR", "TW", "CN", "ID", "MX", "BR", "AU", "TR"]) out[k] = Math.round(by[k] ?? 0);
+const nations = /export const NATIONS[^\n]*\n([\s\S]*?)\n\];/.exec(fs.readFileSync(new URL("achievements.ts", dir), "utf8"))[1];
+for (const [, k] of nations.matchAll(/cc: "([A-Z]{2})"/g)) out[k] = Math.round(by[k] ?? 0);
 console.log(JSON.stringify(out));

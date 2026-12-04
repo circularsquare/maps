@@ -1060,7 +1060,8 @@ keeps what it had and earns no more.
   (a whole circle line of 10 stops: it closes on its first stop, turns back nowhere partway and stops
   at no station twice; a stem or a loop-back partway does not count), **Transfers world** (transfers per trip at least 1, over at least
   100k trips a day; its hover while unearned adds the figure now, "Now 0.56 transfers per trip"),
-  **Trains city** (a region whose trips within it are 20% by train: its 20% goal), then **Bus city**, **Tram city** and **Water city**
+  **Transit city** and **Transit paradise** [T-5450] (a region whose trips within it are 20% by transit, its 20% goal, and 50%;
+  `CITY_STEPS`), then **Bus city**, **Tram city** and **Water city**
   [T-4708] (a city where boardings a day at its stops on bus lines make 10% of its trips a day, on tram lines 10%, on ferry
   lines 2%: the demand figures hold no riders per kind of line, so a trip that changes lines counts at each boarding; a
   bus or ferry stop belongs to the zone it stands in; the best city's share is the figure),
@@ -1089,13 +1090,15 @@ keeps what it had and earns no more.
   `continentOf`: Russia west of 60E, Istanbul's zone counts), and one per country with the most play,
   each at its own share and named for its national rail agency [T-4709]: Japan Railways 10, Amtrak 2, Renfe 3, British Rail 4,
   Trenitalia 3, Deutsche Bahn 4, Korail 10, Taiwan Railways 10, China Railway 2, Kereta Api Indonesia 2, Ferrocarriles
-  Mexicanos 2, Rede Ferroviaria Federal 2, Australian National 4, Turkish State Railways 2 (how they were set: notes/T-3037.md).
-  **Named crossings** [T-2200] (`CROSSINGS` in `game/crossings.ts`): 26 straits and Alpine passes, each a gate
-  polyline along its water channel or crest; marked when a running rail line's path crosses it (Strait of Dover,
+  Mexicanos 2, Rede Ferroviaria Federal 2, Australian National 4, Turkish State Railways 2, and [T-5450] LTA (Singapore) 25,
+  Russian Railways 2, Indian Railways 2, Vietnam Railways 4, Philippine National Railways 4, Trenes Argentinos 3,
+  Keretapi Tanah Melayu 4 (how they were set: notes/T-3037.md).
+  **Named crossings** [T-2200] (`CROSSINGS` in `game/crossings.ts`): 25 straits and Alpine passes and the Darién
+  Gap [T-5450], each a gate polyline along its water channel, crest or border; marked when a running rail line's path crosses it (Strait of Dover,
   Fehmarn Belt, Øresund, Helsinki–Tallinn, Irish Sea, Gotthard Pass, Brenner Pass, Strait of Messina, Strait of
   Gibraltar, Bosporus, Strait of Hormuz, Bab el-Mandeb, Tsugaru Strait, Kanmon Strait, Seto Inland Sea, Korea
   Strait, Bohai Strait, Qiongzhou Strait, Taiwan Strait, Sunda Strait, Strait of Malacca, Palk Strait, Cook
-  Strait, Bass Strait, Straits of Florida, Bering Strait).
+  Strait, Bass Strait, Straits of Florida, Darién Gap). The Bering Strait waits until a line can cross 180° longitude.
 - **Medals** [T-2179]: a disc in the tier's metal on a ribbon in the achievement's colour. Tiers take
   bronze, silver, gold, platinum and emerald in order (four-tier ones stop at platinum); every first is
   gold. Colours (`achievements.css`, a light and a dark value each): Cities served blue, Trips per day

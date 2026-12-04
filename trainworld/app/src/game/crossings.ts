@@ -1,5 +1,5 @@
-// T-2200 (notes/T-2200.md; docs/ui-panels.md "Achievements"): named crossings — 26 real straits and
-// Alpine passes, hidden until a running rail line crosses one. Each crossing is a gate polyline in
+// T-2200 (notes/T-2200.md; docs/ui-panels.md "Achievements"): named crossings — real straits, Alpine
+// passes and the Darién Gap, hidden until a running rail line crosses one. Each crossing is a gate polyline in
 // [lng, lat] along the strait's water channel or the pass's crest, so a coastal line on either side
 // never touches it while any line crossing between the two sides intersects a gate segment.
 
@@ -11,11 +11,11 @@ export type CrossingId =
   | "tsugaru" | "kanmon" | "seto" | "koreaStrait" | "bohai"
   | "qiongzhou" | "taiwanStrait" | "sunda" | "malacca" | "palk"
   | "hormuz" | "babElMandeb" | "cookStrait" | "bassStrait"
-  | "floridaStrait" | "beringStrait";
+  | "floridaStrait" | "darienGap";
 
 export interface Crossing {
   id: CrossingId;
-  /** [lng, lat] points along the crossing's axis (in water for straits, on the crest for passes). */
+  /** [lng, lat] points along the crossing's axis (in water for straits, on the crest for passes, on the border for the Darién Gap). */
   gate: readonly (readonly [number, number])[];
 }
 
@@ -49,7 +49,10 @@ export const CROSSINGS: readonly Crossing[] = [
   { id: "cookStrait", gate: [[174.15, -40.8], [174.75, -41.75]] },
   { id: "bassStrait", gate: [[143.8, -39.9], [148.5, -40.0]] },
   { id: "floridaStrait", gate: [[-83.2, 23.6], [-79.8, 24.3]] },
-  { id: "beringStrait", gate: [[-168.6, 66.5], [-169.3, 65.1]] },
+  // The Panama–Colombia land border, Cabo Tiburón (between Puerto Obaldía and Sapzurro) to Punta Ardita (between
+  // Jaqué and Juradó), each end run a few km out to sea so a coastal line crossing the border meets it too.
+  { id: "darienGap", gate: [[-77.33, 8.8], [-77.367, 8.683], [-77.38, 8.6], [-77.4, 8.45], [-77.35, 8.2], [-77.3, 8.0], [-77.35, 7.85], [-77.6, 7.55], [-77.89, 7.21], [-77.98, 7.1]] },
+  // The Bering Strait ([[-168.6, 66.5], [-169.3, 65.1]]) waits until a line's path can cross 180° longitude.
 ];
 
 interface GateBox {
