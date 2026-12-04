@@ -14,6 +14,9 @@ import time
 from datetime import date, datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import tasks  # noqa: E402
 
 
 def run(cmd, cwd=None, timeout=8):
@@ -147,6 +150,9 @@ def section_trees(main, board, out, *, now=None):
 
 def section_agents(board, out):
     ags = (board or {}).get("agents") or []
+    why = tasks.active_allow_fewer(board or {})
+    if why:
+        out.append(f"  allow-fewer ({len(ags)}/{tasks.TARGET_AGENTS}): {why}")
     if not ags:
         out.append("  none")
     for a in ags:
