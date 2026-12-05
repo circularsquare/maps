@@ -1993,3 +1993,101 @@ fn t5409_crossover_removal_preview_and_lines_report_needed_lines() {
     assert!(!lines_unused.chunks_exact(4).any(|c| c[2] == 3.0), "unused crossover must not emit CrossoverInUse: {lines_unused:?}");
 }
 
+/// T-5455: a 4-track `A,A,B,B` (W,W,E,E) corridor 0..2400 with full-width side-platform stations A (x 400) and B
+/// (x 2000), all constructed, auto-crossovers on. Returns the api and the keys of slots 0..3.
+fn t5455_aabb() -> (TrackApi, [u8; 4]) {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e10);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.w.net.slot_ways(e), vec![2, 2, 1, 1], "bare 4-track defaults to A,A,B,B (W,W,E,E)");
+    let keys = [0, 1, 2, 3].map(|s| a.w.net.edge_recs[e as usize].recs()[s].key);
+    for (x, name) in [(400.0, "A"), (2000.0, "B")] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), super::draw::TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    (a, keys)
+}
+
+/// T-5455: line `l`'s bundle slots (4-track pieces) and crossover hops `(slot before, slot after)` over both runs.
+fn t5455_slots(a: &TrackApi, l: u32) -> (Vec<usize>, Vec<(usize, usize)>) {
+    use crate::track::net::{path_edge, path_key};
+    let net = &a.w.net;
+    let mut runs = vec![net.line_path(l).to_vec()];
+    runs.extend(net.back_run(l).map(|(_, b)| b));
+    let (mut slots, mut hops) = (vec![], vec![]);
+    for run in runs {
+        let at: Vec<(u8, Option<usize>)> = run
+            .iter()
+            .map(|&p| (net.edge_tracks[path_edge(p) as usize], net.edge_recs[path_edge(p) as usize].slot_of(path_key(p)).map(|s| s as usize)))
+            .collect();
+        slots.extend(at.iter().filter(|x| x.0 == 4).filter_map(|x| x.1));
+        for w in at.windows(3) {
+            if let ((4, Some(x)), (1, _), (4, Some(y))) = (w[0], w[1], w[2]) {
+                hops.push((x.min(y), x.max(y)));
+            }
+        }
+    }
+    (slots, hops)
+}
+
+/// T-5455 (a): auto-crossovers on high-speed track are high-speed track themselves (not downgraded to regular).
+#[test]
+fn t5455_hsr_auto_crossover_keeps_high_speed_kind() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e10);
+    a.set_route_hsr(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.w.net.edge_kind[e as usize], TrackKind::HighSpeed);
+    assert_eq!(a.add_station(3, e, 500.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3500.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[node_near(&a, 500.0), node_near(&a, 3500.0)], 4, 2, 0, 30.0, 180.0, 0, 0, "HSR".into()), 0, "{}", a.issues());
+    a.finalize_line_crossovers(l);
+    assert!(!a.line_broken(l));
+    let xos = singles(&a);
+    assert!(!xos.is_empty(), "the line's turnbacks lay auto-crossovers");
+    for xo in xos {
+        assert_eq!(a.w.net.edge_kind[xo as usize], TrackKind::HighSpeed, "crossover {xo} matches its high-speed host");
+        assert!(a.w.net.edge_built[xo as usize], "crossover {xo} built after finalize");
+        assert!(a.w.net.v_cap(xo) <= TrackKind::HighSpeed.spec().v_cap_kmh / 3.6 + 1e-6, "crossover {xo} speed within HSR cap");
+    }
+}
+
+/// T-5455 (b): on a 4-track `A,A,B,B` corridor a line on the outer tracks (slots 0 and 3) gets `0 <-> 3`
+/// auto-turnbacks, both alone and alongside an inner-track (`1 <-> 2`) line that already has its crossovers.
+#[test]
+fn t5455_outer_track_auto_crossovers_on_aabb() {
+    for inner_first in [false, true] {
+        let (mut a, keys) = t5455_aabb();
+        let (s1, s2) = (node_near(&a, 400.0), node_near(&a, 2000.0));
+        let inner = inner_first.then(|| {
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[s1, s2], 6, 4, 2, 30.0, 180.0, 0, 0, "In".into()), 0, "{}", a.issues());
+            a.finalize_line_crossovers(l);
+            let (slots, hops) = t5455_slots(&a, l);
+            assert!(slots.iter().all(|&s| s == 1 || s == 2) && hops.contains(&(1, 2)), "inner line on [1, 2]: {slots:?} {hops:?}");
+            (l, singles(&a))
+        });
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "Out".into()), 0, "{}", a.issues());
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        for (s, side, k) in [(s1, 0u32, keys[3]), (s1, 1, keys[0]), (s2, 0, keys[3])] {
+            assert_eq!(a.platform_stop(l, s, side, k as u32), 0, "inner_first {inner_first}: {}", a.issue_kinds());
+        }
+        a.finalize_line_crossovers(l);
+        assert!(!a.line_broken(l), "inner_first {inner_first}: outer line runs");
+        let (slots, hops) = t5455_slots(&a, l);
+        assert!(slots.iter().all(|&s| s == 0 || s == 3), "inner_first {inner_first}: outer line stays on [0, 3]: {slots:?}");
+        assert!(hops.contains(&(0, 3)), "inner_first {inner_first}: outer line turns on a 0 <-> 3 crossover: {hops:?}");
+        if let Some((il, inner_xos)) = inner {
+            assert!(!a.line_broken(il), "inner line stays intact");
+            assert!(inner_xos.iter().all(|xo| a.w.net.edge_ok(*xo)), "inner line's crossovers stay");
+        }
+    }
+}
+

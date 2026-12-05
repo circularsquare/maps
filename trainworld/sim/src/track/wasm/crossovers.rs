@@ -8,7 +8,6 @@
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use super::lines::{edited_stops, settle_stops};
-use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::throat::THROAT_MAX_M;
 pub(super) use turns::CycleInput;
@@ -103,10 +102,6 @@ pub(super) fn crossover_single_data(
     tracks.recs_mut()[0].end = [single_id, single_id + 1];
     let mid_cm = ((off_a + off_b) * 50.0).round() as i16;
     tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);
-    let kind = match kind {
-        k if k.spec().family != 0 => k,
-        _ => TrackKind::Regular,
-    };
     let day = if built { DAY_UNKNOWN } else { 0 };
     EdgeData { a, b, tracks, pis, built, off: false, thru: vec![], kind, sep: false, day, limit: 0, ramp, bundle: Default::default() }
 }
@@ -234,21 +229,6 @@ pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: us
         return slots[(one - 1) as usize].is_some() && net.axis_slot(station, tid) == slots[(one - 1) as usize];
     }
     true
-}
-
-/// T-5294: whether a crossover between `slots` on piece `e` spans across inner directional tracks
-/// (e.g. outer pair `[0, 3]` across inner express pair `[1, 2]` on 4-track `W,W,E,E`).
-/// Auto-crossovers refuse these cross-corridor diagonals; manual crossovers (`plan_manual_crossover`) still allow them.
-fn slots_span_inner_tracks(net: &Network, e: u32, slots: [usize; 2]) -> bool {
-    let (lo, hi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
-    if hi <= lo + 1 || !net.edge_ok(e) {
-        return false;
-    }
-    if hi - lo > 2 {
-        return true;
-    }
-    let ways = net.slot_ways(e);
-    ((lo + 1)..hi).any(|sl| ways.get(sl).copied() != Some(WAY_AB | WAY_BA))
 }
 
 /// Whether a crossover between `slots` (or any track when `None`) touches a platform of `station` on `edge`
@@ -442,7 +422,7 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggress
     }
     let recs = &net.edge_recs[mid_e as usize];
     let n = recs.n() as usize;
-    if n < 4 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || slots_span_inner_tracks(net, mid_e, slots) {
+    if n < 4 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
         return None;
     }
     if net.edge_pieces(mid_e).len() != 1 || !net.ramp_spans(mid_e).is_empty() {
@@ -1178,11 +1158,9 @@ impl TrackApi {
                 let single_verts = Self::concat_part_pis(net, parts);
                 let single_fit = net.fit(&single_verts);
                 let host0_d = &emap[&host0.0].0;
-                let single_kind = if host_chain.iter().all(|&(e, _)| emap[&e].0.kind == host0_d.kind) {
-                    host0_d.kind
-                } else {
-                    TrackKind::Regular
-                };
+                // the slowest host kind (one family, step 1), so a crossover off mixed HSR/regular track stays regular
+                let kinds = host_chain.iter().map(|&(e, _)| emap[&e].0.kind);
+                let single_kind = kinds.min_by(|x, y| x.spec().v_cap_kmh.total_cmp(&y.spec().v_cap_kmh)).unwrap_or(host0_d.kind);
                 let ramp = host0_d.ramp;
                 Some((emap, ma, mb, off_a, off_b, conns_a, conns_b, single_verts, single_fit, single_kind, ramp))
             } else {
@@ -1430,9 +1408,6 @@ impl TrackApi {
         let mut seen = vec![edge];
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
-            if slots_span_inner_tracks(net, edge, slots) {
-                return parallel_cand;
-            }
             let len = net.edge_len[edge as usize];
             let obs = anchor_obstacle_ex(net, edge, start_s, fwd, station, Some(slots), aggressive);
             let host = is_crossover_host(net, edge);
@@ -1872,31 +1847,7 @@ impl TrackApi {
         if from_hi {
             pis.reverse();
         }
-        let mut tracks = Tracks::new(1);
-        tracks.set_join(0, Join::Link);
-        tracks.set_join(1, Join::Link);
-        tracks.recs_mut()[0].way = way;
-        tracks.recs_mut()[0].end = [single_id, single_id + 1];
-        let kind = match mid_data.kind {
-            k if k.spec().family != 0 => k,
-            _ => TrackKind::Regular,
-        };
-        let day = if built { DAY_UNKNOWN } else { 0 };
-        let data = EdgeData {
-            a: a_node,
-            b: b_node,
-            tracks,
-            pis,
-            built,
-            off: false,
-            thru: vec![],
-            kind,
-            sep: false,
-            day,
-            limit: 0,
-            ramp: mid_data.ramp,
-            bundle: Default::default(),
-        };
+        let data = crossover_single_data(a_node, b_node, pis, single_id, 0.0, 0.0, way, built, mid_data.kind, mid_data.ramp);
         let mut conns1 = self.w.net.conns_at(n1).to_vec();
         let mut conns2 = self.w.net.conns_at(n2).to_vec();
         if from_hi {
