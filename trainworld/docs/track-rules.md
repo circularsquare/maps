@@ -1,0 +1,149 @@
+# Track rules (target)
+
+This page is the target model of track, stations and lines: the rules the deletion stages (T-5472 Stages 1-3, T-5484
+Stage 4, T-5473 Stage 5, T-5474 Stage 6, T-5475 Stage 7, T-5486) shrink the code toward. Rows marked `(target: T-…)`
+become true when that stage lands; every other row names code that exists today. `docs/track-and-service.md` section
+6.1 is the detail behind these rows. The invariants `I0`-`I4` land with T-5477 and `I5` with T-5473.
+
+**Core principle (Anita, 2026-12-05).** Follow standard rail sims (NIMBY Rails, Transport Fever 2) and physical
+reality closely. Every place we differ is a planned divergence with its own row; there are no unplanned ones.
+
+**Rule precedence** (`notes/track-rule-precedence.md`). When two rules disagree, the higher one wins:
+
+1. An explicit player act: a clicked end or track, a picked platform, a bought Terminal, a removal.
+2. Existing things staying put: placed rails, crossovers, other lines' routes.
+3. The cheapest automatic choice: the shortest full cycle, the fewest new crossovers.
+4. Looks: uniform width, tight packing.
+
+## Part A: The model
+
+**Track.** A single track is the only real unit. Every disambiguation, every connection and every complex behaviour
+works on single tracks. A piece (a bundle of side-by-side tracks: single, double, quad or more) is how tracks are saved
+and drawn, and the player may draw and think in pieces, but a quad is four singles and a double is two. Each track keeps
+its own offset profile, set when it is placed, so a placed rail never moves because something was built beside it.
+Tracks connect end to end at nodes through stored moves (switches); flat crossings, ramps and levels are properties of
+tracks, not of pieces.
+
+**Station and platforms.** A station sits on one or more adjacent single tracks. A platform touches the tracks beside
+it and serves them; side, island and one-side layouts shift the station's own tracks to make room. A platform serves
+both directions unless all of its tracks run one way.
+
+**Line and stop list.** A line is a closed stop list: run 0 out and run 1 back, each stop naming a station, a single
+track and a side. Pinned stops (clicked) never move; Auto stops may be re-picked when track changes. The router finds
+the cheapest full cycle (run 0, turn, run 1, turn) in effective seconds, and the line stores it. Out-and-back is an
+editor convenience that writes run 1 as run 0 reversed; it is not a second model.
+
+**Editing and turnbacks.** An edit is applied first. Lines it did not touch keep their stored cycle unchanged; lines it
+touched are routed again, or marked broken and not running when no cycle exists. Edits never ask for confirmation; they
+report the affected lines. A train turns back only where real track lets it: at a track end, through a crossover, or by a
+stub move. When no cycle exists on existing track, a separate proposer runs after the plain search and lays the
+crossovers the cheapest cycle needs. That proposer and Terminal scissors are the only planned divergences.
+
+## Part B: The rules table
+
+Each row is one plain sentence of at most 30 words with at most one condition. `exception to Rn` names its parent rule.
+Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
+
+### Track placement, offsets and spread
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R1 | Every track is its own unit; a piece only groups side-by-side tracks for saving and drawing. | rule | `compile.rs` `compile_piece` | `wasm/quad_piece_tests.rs` |
+| R2 | A piece holds any number of tracks from one up to the track limit. | rule | `tracks.rs` `MAX_TRACKS` | none yet |
+| R3 | A placed rail never moves when other track is laid, split, joined or branched beside it. | rule | `drawn.rs` `track_pos_at` | I3; `wasm/offset_tests.rs` `assert_rails_kept` |
+| R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `(target: T-5474)`; today `drawn.rs` `drawn_at` | I3, I5 |
+| R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
+| R6 | Between its two ends, a new track tapers, then shifts sideways, and is refused when neither fits. | rule | `(target: T-5474)` | `wasm/offset_tests.rs` |
+| R7 | Splitting a track cuts its stored offset profile at the cut, and joining two tracks concatenates their profiles. | rule | `drawn.rs` `effective_eases` | I3 |
+| R8 | Station spread is worked out only when platforms are placed or edited, and undo restores the stored spread. | rule | `net/stations.rs` `set_station_spread` | `wasm/spread_tests.rs` |
+| E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
+| E2 | The move tool moves the track the player picked. | exception to R3 | `wasm/move_plan.rs` | `wasm/move_plan_tests.rs` |
+| E3 | Deleting a track removes that rail. | exception to R3 | `wasm/oneway.rs` `delete_track` | `wasm/trackedit_tests.rs` |
+
+### Switches, crossings and levels
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R9 | Tracks connect end to end at a node through stored moves, and a train may take only a stored move. | rule | `compile.rs` `moves_from`, `move_ok` | I1 |
+| R10 | Two tracks crossing on one level without a move between them form a flat crossing that trains pass straight over. | rule | `wasm/stroke.rs` `trial_crossings` | `wasm/diamond_tests.rs` |
+| R11 | Tracks on different levels never meet unless a ramp joins them. | rule | `lv.rs` `levels`, `wasm/flyover.rs` `plan_flyover` | `wasm/flyover_tests.rs`, `wasm/ramp_tests.rs` |
+| R12 | One-way is a setting on a single track, and changing it never re-lays any track. | rule | `wasm/oneway.rs` `set_tracks_way` | `wasm/oneway_tests.rs` |
+| R13 | A crossover is an ordinary single track joining two tracks, laid by the player wherever it fits. | rule | `wasm/crossovers.rs` `plan_manual_crossover` | `wasm/crossover_tests.rs` |
+
+### Stations and platforms
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R14 | A station sits on one or more adjacent single tracks, such as the middle two of a quad. | rule | `wasm/stations.rs` `anchor_plan` | `wasm/trackplat_tests.rs` |
+| R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of` | `wasm/platpic_tests.rs` |
+| R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
+| R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
+
+### Line routing, cycles and stops
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. | rule | `net/cycle.rs` `CycleRuns`; `(target: T-5484)` one list | I1, I2 |
+| R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
+| R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `(target: T-5472)`; today `net/cycle.rs` `route_cycle` | I1 |
+| R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
+| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected. | rule | `runs.rs` `is_pinned` | I2; `wasm/exact_tests.rs` |
+| R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
+| R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `net/paths.rs` `find_hop_strict` | I2 |
+| R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
+| R26 | A tram line runs only on tram track, and a train line never does. | rule | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
+| E4 | A loop set to run one way has run 0 only. | exception to R18 | `wasm/turns.rs` `CycleInput::of` | `wasm/loop_tests.rs` |
+| E5 | A waypoint that no route can reach is dropped, so a track edit never breaks the line. | exception to R25 | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
+
+### Turnbacks and auto-laid crossovers
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R27 | A train turns back only at a track end, through a crossover, or by a stub move. | rule | `stubturn.rs` `stub_turns_into` | `wasm/stubturn_tests.rs` |
+| R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
+| R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
+| R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/cycle.rs` `cands` | `net/cycle_tests.rs` |
+| R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
+| D1 | When plain search finds no cycle, a separate proposer lays the crossovers the cheapest cycle needs. | divergence | `wasm/turns.rs` `lay_turn`; `(target: T-5486)` proposer | `wasm/turns_tests.rs`; walk.mjs |
+| D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
+
+### Track edits under lines
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R32 | An edit applies first, and lines it did not touch keep their stored cycle unchanged. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
+| R33 | A line the edit touched is routed again, or marked broken and not running when no cycle remains. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
+| R34 | An edit lists the lines it affects without asking for confirmation. | rule | `world/impact.rs` `LineImpact` | `world/impact_tests.rs` |
+| R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |
+| R36 | A preview is a dry run of the real edit, so the preview and the edit always agree. | rule | `world/history.rs` `trial_impact`; `(target: T-5475)` | I4 |
+| E6 | An edit that would put a train line on tram track is refused. | exception to R33 | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
+
+### Drawing and stand points
+
+| # | Rule | Kind | Code | Check |
+|---|---|---|---|---|
+| R37 | The map draws each line along the sim's per-track polylines and works out no geometry itself. | rule | `(target: T-5473)` | I5 |
+| R38 | One track has one stroke width at each zoom, whatever its piece's track count or the colouring mode. | rule | `(target: T-5473)` | walk.mjs |
+| R39 | Lines sharing a track are drawn side by side, each slot as wide as one line stroke. | rule | `(target: T-5473)` | walk.mjs |
+| R40 | A train's stand point at a stop lies on its platform's track. | rule | `net/paths.rs` `start_stand`, `arrive_stand` | I5 |
+
+## Part C: Budget and review trigger
+
+| Kind | Target table | Cap (provisional) |
+|---|---|---|
+| rules | 40 | 40 |
+| exceptions | 6 | 20 |
+| divergences | 2 | 5 |
+
+The caps are provisional. They are reset from the first honest count after T-5484 lands, plus a little room.
+
+- **At the cap the landing goes through.** Going over a cap files one non-blocking task, "Rules review: 21 of 20
+  exceptions", and the orchestrator runs a review of the whole table. The worker who added the row did nothing wrong.
+- **10% hysteresis.** The review aims for at most 90% of the cap (36 rules, 18 exceptions, 4 divergences). No new review
+  task is filed while one is open, and the trigger only re-arms once the count has been at or below 90% of the cap. So
+  a table sitting at the cap does not open a task on every landing.
+- **Three-exception rule.** A rule that gets a third exception opens a review of that rule alone. A rule with three
+  exceptions is usually wrong, not short of a fourth.
+- **Rows change only with behaviour.** A bug fix makes the code match an existing row and does not touch this page.
+- **Enforcement.** The budget check, the row check (every row's Code and Check must resolve) and the landing question in
+  `agent-tree.mjs finish` switch on after T-5484. Until then this page is a target, not a gate.
