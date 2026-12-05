@@ -21,6 +21,9 @@ import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
+import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
+import { applyHidden, sampleLevels } from "./rendererHidden";
+import { flushLagBuf, freshFill, putLevels, releaseStaged } from "./rendererTrains";
 
 type Ctx1 = NonNullable<ReturnType<typeof frameSetup>>;
 type Ctx2 = Ctx1 & ReturnType<typeof strokeUniforms>;
@@ -29,11 +32,11 @@ type Ctx3 = Ctx2 & ReturnType<typeof strokeDraws>;
 function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view?: readonly [number, number]) {
   const gl = rnd.gl;
   rnd.quiet = false;
-  rnd.releaseStaged(time);
+  releaseStaged(rnd, time);
   const n = rnd.net;
   if (!n) return null;
-  rnd.freshFill();
-  if (rnd.hiddenFor !== n || rnd.hiddenV !== vis.v) rnd.applyHidden(n);
+  freshFill(rnd);
+  if (rnd.hiddenFor !== n || rnd.hiddenV !== vis.v) applyHidden(rnd, n);
   const uTime = rnd.sync(time);
   rnd.bubbles.hide();
   // the network's buffers are relative to the anchor they were built at (T-307)
@@ -516,7 +519,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     const bridges = boxes && rnd.bridgeProg ? (n.stationLinkIdx?.length ?? 0) / 2 : 0;
     if (bridges) {
       useBridges(rnd, lc, vp, ring * dpr, BRIDGE_HALF_PX * dpr * unitAtBox);
-      rnd.hotPairs(rnd.bridgeU, n.stationLinkIdx!, hotSt);
+      hotPairs(rnd, rnd.bridgeU, n.stationLinkIdx!, hotSt);
     }
     // zoomed out, the connectors between a complex's dots and the player's links (T-313, Anita:
     // "it should look like its made of the same material"): the dots' rim, and their white
@@ -526,7 +529,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       const [x0, y0] = project(midX, midY), [x1, y1] = project(midX + 1, midY);
       const pxPerLoc = Math.max(1e-9, Math.hypot(x1 - x0, y1 - y0));
       useBridges(rnd, lc, vp, ring * dpr, (connectorHalfPx(rnd.stationStyle) - ring) / pxPerLoc);
-      rnd.hotPairs(rnd.bridgeU, rnd.connPairs, hotSt);
+      hotPairs(rnd, rnd.bridgeU, rnd.connPairs, hotSt);
     }
     // Riders waiting on the platforms (T-164, T-219), where platforms are drawn; zoomed out a pie
     // in each dot (T-228, T-553).
@@ -588,12 +591,12 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             p0ConnCount = cg.count;
           }
         } else {
-          rnd.flushStationSelBuf();
-          rnd.flushCrowdBuf();
+          flushStationSelBuf(rnd);
+          flushCrowdBuf(rnd);
         }
       } else {
-        rnd.flushStationSelBuf();
-        rnd.flushCrowdBuf();
+        flushStationSelBuf(rnd);
+        flushCrowdBuf(rnd);
       }
     }
     let p1Vao = rnd.stationVao, p1Count = n.stationCount, p1Annexes = rnd.annexes, p1HasCrowd = any;
@@ -741,7 +744,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           for (let k = 0; k < wedges.length; k++) {
             const w = wedges[k], fl = w.flags;
             if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-            if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
+            if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
             if (off) gl.uniform3f(rnd.wedgeRimU.u_rgb, 0.55, 0.55, 0.58);
             else if (bp) gl.uniform3f(rnd.wedgeRimU.u_rgb, 0.184, 0.384, 0.702);
@@ -756,7 +759,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           for (let k = 0; k < wedges.length; k++) {
             const w = wedges[k], fl = w.flags;
             if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-            if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
+            if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
             if (bp && !off) gl.uniform3f(rnd.wedgeFillU.u_rgb, 0.663, 0.804, 0.953);
             else gl.uniform3f(rnd.wedgeFillU.u_rgb, 1.0, 1.0, 1.0);
@@ -843,7 +846,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         for (let k = 0; k < n.stationWedges!.length; k++) {
           const w = n.stationWedges![k], fl = w.flags;
           if (stPass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
-          if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (stPass === 1) || rnd.stationHidden(w.a)) continue;
+          if ((vis.blueprints && (fl & 2) !== 0) || drawnSelected(rnd, w.a) !== (stPass === 1) || rnd.stationHidden(w.a)) continue;
           gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
         }
       }
@@ -859,7 +862,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         const shapes = rnd.selectedShapes(project);
         if (!shapes.length) break;
         if (rnd.stationCull && n.stationCount > 0) {
-          const selList = rnd.selectedDrawn();
+          const selList = selectedDrawn(rnd);
           if (selList.length > 1) selList.sort((x, y) => x - y);
           const sg = (rnd.selStationGather ??= new StationGather(gl, rnd.stationProg));
           sg.sync(n, selList, selList.length, rnd.selVersion, rnd.stationSelFlags, rnd.selVersion, rnd.crowds.crowds, rnd.crowds.dotCrowds, rnd.crowdVersion);
@@ -886,11 +889,11 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             p1ConnCount = cg.count;
           }
         } else {
-          rnd.flushStationSelBuf();
-          rnd.flushCrowdBuf();
+          flushStationSelBuf(rnd);
+          flushCrowdBuf(rnd);
         }
         // a selected building's outline goes round its floor, not its members' boxes (T-2219)
-        if (floored) rnd.floors.drawSelected(new Set(rnd.selectedDrawn()), project, vp, dpr, zoom, rnd.ink);
+        if (floored) rnd.floors.drawSelected(new Set(selectedDrawn(rnd)), project, vp, dpr, zoom, rnd.ink);
         drawGlow(rnd, floored ? rnd.selectedShapes(project, true) : shapes, dpr, vp);
       }
       // zoomed out the connectors' white goes under the dots' white, so a dot's crowd pie (T-228)
@@ -982,7 +985,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
           selCars = drawnCars(n.lineCars?.[profileLine(sel!.profile)] ?? 8);
         }
       } else {
-        rnd.flushLagBuf();
+        flushLagBuf(rnd);
         if (selIdx >= 0) {
           const gather = (rnd.trainGather ??= new TrainGather(gl, rnd.trainProg));
           gather.fillOne(cpu, selIdx);
@@ -990,7 +993,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
         }
       }
     } else {
-      rnd.flushLagBuf();
+      flushLagBuf(rnd);
     }
     gl.useProgram(rnd.trainProg);
     gl.uniform1i(rnd.trainU.u_hollow, opt.hollowTrains ? 1 : 0);
@@ -1032,7 +1035,7 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1f(rnd.trainU.u_keep, rnd.net?.keep ?? 1);
     // T-3420: cars on a hidden level, by their sample's height
     gl.uniform1i(rnd.trainU.u_level_hide, vis.levels);
-    if (vis.levels && !rnd.tex.slevel) rnd.putLevels(rnd.sampleLevels(n));
+    if (vis.levels && !rnd.tex.slevel) putLevels(rnd, sampleLevels(n));
     gl.activeTexture(gl.TEXTURE13);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.slevel);
     gl.uniform1i(rnd.trainU.u_slevel, 13);
@@ -1270,14 +1273,14 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   if (key === rnd.selDrawnKey) return;
   rnd.selDrawnKey = key;
   const flags = rnd.stationSelFlags.length >= n.stationCount ? rnd.stationSelFlags : (rnd.stationSelFlags = new Float32Array(Math.max(1, n.stationCount)));
-  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : rnd.drawnSelected(i) ? 1 : 0;
+  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : drawnSelected(rnd, i) ? 1 : 0;
   // a bridge or connector is selected with both its stations, and faded when either is a blueprint
   const fillPairFlags = (idx: ArrayLike<number>, dst: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
     const need = Math.max(2, idx.length);
     const b = dst.length >= need ? dst : new Float32Array(need);
     for (let k = 0; k < idx.length / 2; k++) {
       const i = idx[k * 2], j = idx[k * 2 + 1];
-      b[k * 2] = rnd.drawnSelected(i) && rnd.drawnSelected(j) ? 1 : 0;
+      b[k * 2] = drawnSelected(rnd, i) && drawnSelected(rnd, j) ? 1 : 0;
       b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & 2 ? 1 : 0;
     }
     return b;
@@ -1286,7 +1289,7 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   if (idx?.length) rnd.bridgeFlags = fillPairFlags(idx, rnd.bridgeFlags);
   if (rnd.connPairs.length) rnd.connFlags = fillPairFlags(rnd.connPairs, rnd.connFlags);
   rnd.selVersion++;
-  rnd.syncExtraSel();
+  syncExtraSel(rnd);
   if (rnd.stationCull) {
     rnd.selBufStale = true;
   } else {

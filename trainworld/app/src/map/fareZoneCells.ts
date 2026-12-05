@@ -98,11 +98,3 @@ function cutToDisc(xs: number[], ys: number[], nb: number[], r: number, rimOf: (
   }
   return out;
 }
-
-/** Whether (x, y), relative to the cell's site, is inside the cell (for checks). */
-export function inCell(c: Cell, x: number, y: number): boolean {
-  if (x * x + y * y > c.r * c.r) return false;
-  // the outline is convex and runs round the site with rising angle: inside is left of every straight side
-  for (const p of c.pieces) if (!p.arc && (p.x1 - p.x0) * (y - p.y0) - (p.y1 - p.y0) * (x - p.x0) < 0) return false;
-  return true;
-}

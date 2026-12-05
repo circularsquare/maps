@@ -34,7 +34,7 @@ import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
 import { netIn, platformShapeAt, stationIndexOf } from "./networkEval";
 import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { phaseRows, phasesFromFirst, type SlotLayout, type SlotNames, type SlotTex } from "./trainSlots";
+import { phaseRows, phasesFromFirst, type SlotLayout, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAND_RANGE } from "./bandConstants";
@@ -46,11 +46,11 @@ export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts"
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
-import { annexesOf, drawnSelected, drawnShapeOf, extraShapeOf, flushCrowdBuf, flushStationSelBuf, hotPairs, lotAt, selectedBridges, selectedDrawn, selectedShapes, selectedStationAt, stationAt, stationReachNow, stationReachStep, stationShapeOf, syncExtraSel, upgradeAt, type StationReach } from "./rendererSelect";
+import { drawnShapeOf, lotAt, selectedShapes, selectedStationAt, stationAt, stationReachStep, stationShapeOf, upgradeAt, type StationReach } from "./rendererSelect";
 import { sameBytes } from "../same";
 export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
-import { applyHidden, hideStations, lotHidden, sampleLevels, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
-import { blankFill, checkTrains, flushLagBuf, flushStaged, freshFill, probe, putLane, putLevels, putStaged, putTrain, putTrips, releaseStaged, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
+import { hideStations, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
+import { checkTrains, flushStaged, probe, putLane, putTrain, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 
 export class NetworkRenderer {
   gl!: WebGL2RenderingContext;
@@ -102,8 +102,6 @@ export class NetworkRenderer {
   lagDirty = false;
   /** T-1763: `guard.lag` changed since `lagBuf` was last uploaded (deferred while `trainGather` is used) */
   lagBufStale = false;
-  /** Upload `guard.lag` into `lagBuf` if deferred (needed before full `trainVao` or `probe()`). */
-  flushLagBuf() { flushLagBuf(this); }
   /** T-1965: trains on the same track drawn one behind the other, never through each other; off
    * with `?perfOff=follow` or live */
   guard = new TrainGuard();
@@ -203,18 +201,11 @@ export class NetworkRenderer {
   selTex: WebGLTexture | null = null;
   selData = new Float32Array(SEL_MAX * SEL_STRIDE * 4);
   drawnShapeOf(i: number, project: Project): StationShape { return drawnShapeOf(this, i, project); }
-  selectedBridges(project: Project): StationShape[] { return selectedBridges(this, project); }
   stationShapeOf(i: number, project: Project, plain = false): StationShape { return stationShapeOf(this, i, project, plain); }
-  extraShapeOf(k: number, project: Project): StationShape { return extraShapeOf(this, k, project); }
   hotList = new Int32Array(HOT_STATIONS);
-  hotPairs(bu: Record<string, WebGLUniformLocation | null>, pairs: Int32Array, hot: number[]) { hotPairs(this, bu, pairs, hot); }
-  drawnSelected(i: number) { return drawnSelected(this, i); }
   stationAt(px: number, py: number, project: Project, padding = 7): number { return stationAt(this, px, py, project, padding); }
   reachOf: StationReach | null = null;
-  stationReachNow(n: NetworkBuffers): { r: Float32Array; halfWidth: number } { return stationReachNow(this, n); }
-  selectedDrawn(): number[] { return selectedDrawn(this); }
   selectedShapes(project: Project, offFloors = false): StationShape[] { return selectedShapes(this, project, offFloors); }
-  annexesOf(i: number, s: StationShape) { return annexesOf(this, i, s); }
   upgradeAt(i: number, px: number, py: number, project: Project): number { return upgradeAt(this, i, px, py, project); }
   lotAt(px: number, py: number, project: Project): number { return lotAt(this, px, py, project); }
   selectedStationAt(px: number, py: number, project: Project, padding = 2): number { return selectedStationAt(this, px, py, project, padding); }
@@ -363,9 +354,6 @@ export class NetworkRenderer {
   /** station and bridge/connector instances the last station pass drew (checks read them) */
   stationInstances = 0;
   bridgeInstances = 0;
-  syncExtraSel() { syncExtraSel(this); }
-  flushStationSelBuf() { flushStationSelBuf(this); }
-  flushCrowdBuf() { flushCrowdBuf(this); }
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
   trafficWidths = false;
@@ -534,17 +522,17 @@ export class NetworkRenderer {
       this.trafficBands = tb;
       this.trafficReach = 0;
       if (tb) for (let i = 0; i < tb.sample.length; i += 2) this.trafficReach = Math.max(this.trafficReach, Math.abs(tb.sample[i]));
-      this.putLane(n);
+      putLane(this, n);
     }
     ts = stepSince("layers.set.lane", ts);
     if (wmulChanged || !this.keepGl) this.perSegV++;
     // T-4284, T-4314: only the rows whose fill changed are written, when the last fill put is the one they changed from
     const fc = l?.fillChanged, named = fc && this.fillSrc === fc.from ? { keys: fc.keys, from: [], fromRowMap: fc.from } : null;
     this.fillSrc = l ? l.fill : null;
-    this.putTrain("fill", n, named);
+    putTrain(this, "fill", n, named);
     stepSince("layers.set.fill", ts);
     this.fillStale = false;
-    if (this.checkPatch && this.keepGl) this.checkTrains(["fill", "lane"], n);
+    if (this.checkPatch && this.keepGl) checkTrains(this, ["fill", "lane"], n);
     this.layersMs = performance.now() - t0;
   }
 
@@ -946,7 +934,7 @@ export class NetworkRenderer {
     if (!aheadEmpty(this.ahead) || this.aheadDrawn) this.buildAhead();
     if (this.checkPatch && this.keepGl) {
       this.texturesRead = checkTextures(this);
-      this.checkTrains(["samples", "bendAt", "bends", "phases", "stretch", "lane", "track"], n);
+      checkTrains(this, ["samples", "bendAt", "bends", "phases", "stretch", "lane", "track"], n);
       if (!phasesFromFirst(n.meta, phaseRows(n.meta))) console.error("T-4274 check: a line's phases do not start at its first profile's first phase");
     }
     this.netMs = performance.now() - t0;
@@ -984,7 +972,6 @@ export class NetworkRenderer {
   netVersion = -1;
 
   private buildAhead() {
-    const gl = this.gl;
     for (const r of this.aheadRes) r.del();
     this.aheadRes = [];
     this.aheadVao = this.aheadTrackVao = this.aheadLinesTex = this.aheadEdgesTex = this.standVao = this.standLineTex = null;
@@ -1009,21 +996,8 @@ export class NetworkRenderer {
       if (lines.length) { const [d, top] = flags(lines); this.aheadLinesTex = texture(this, d, "r32f", LINES_W, this.aheadRes); this.aheadN[0] = top; }
       if (edges.length) { const [d, top] = flags(edges); this.aheadEdgesTex = texture(this, d, "r32f", TEX_W, this.aheadRes); this.aheadN[1] = top; }
       if ((m.stations.length || m.rawStations.length) && this.stationProg) {
-        const s = joinStations([...(m.stations.length ? [standInStations(m.stations)] : []), ...m.rawStations]), P2 = 2 * PLATFORM_POINTS;
-        this.standVao = gl.createVertexArray()!;
-        const v = this.standVao;
-        this.aheadRes.push({ del: () => gl.deleteVertexArray(v) });
-        gl.bindVertexArray(v);
-        attrib(this, this.stationProg, "a_st", buffer(this, s.st, this.aheadRes), 3, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_axis", buffer(this, s.axis, this.aheadRes), 2, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_shape", buffer(this, s.shape, this.aheadRes), 4, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, s.count)), this.aheadRes), 1, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, s.count) * 2), this.aheadRes), 2, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, s.count) * 4), this.aheadRes), 4, gl.FLOAT, 1);
-        attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(s.count), this.aheadRes), 1, gl.FLOAT, 1);
-        gl.bindVertexArray(null);
-        gl.bindBuffer(gl.ARRAY_BUFFER, null);
-        this.standLineTex = texture(this, s.line.length >= P2 ? s.line : new Float32Array(2), "rg32f", TEX_W, this.aheadRes);
+        const s = joinStations([...(m.stations.length ? [standInStations(m.stations)] : []), ...m.rawStations]);
+        [this.standVao, this.standLineTex] = this.uploadRawStations(s, this.aheadRes);
         this.standCount = s.count;
       }
     }
@@ -1032,11 +1006,9 @@ export class NetworkRenderer {
     else if (this.chevronsAhead) { this.oneWayTrack.setNetwork(n?.oneWayTrack); this.chevronsAhead = false; }
     if (n && this.tex.colours) this.putTexture("colours", this.shownColours(n), "rgba8", LINES_W);
     // stations hidden ahead, with those on a hidden level (the station flags are rebuilt from it)
-    if (n && this.hiddenFor === n) this.hideStations(n);
+    if (n && this.hiddenFor === n) hideStations(this, n);
     this.uploads++;
   }
-
-  private hideStations(n: NetworkBuffers) { hideStations(this, n); }
 
   /** Only the service changed (a train count, T-229): the run profiles' phase tables and meta are
    * replaced and every other buffer kept, rather than uploading the whole network again. */
@@ -1065,19 +1037,12 @@ export class NetworkRenderer {
   fillSrc: ReadonlyMap<number, Float32Array> | null = null;
   stretchFor: { n: NetworkBuffers; v: Float32Array } | null = null;
 
-  private putTrain(name: SlotName, n: NetworkBuffers, named?: SlotNames | null) { putTrain(this, name, n, named); }
-  private checkTrains(names: SlotName[], n: NetworkBuffers) { checkTrains(this, names, n); }
-  putLevels(lv: Float32Array | null) { putLevels(this, lv); }
-
   /** each network texture's GL object, freed when it is replaced (T-1028: kept across edits while its
    * data is the same) */
   texRes: Partial<Record<TexName, { del: () => void }[]>> = {};
-  putLane(n: NetworkBuffers, named?: SlotNames | null) { putLane(this, n, named); }
   /** T-4262: the demand views' fill is the last network's until `setLayers` puts this one's (`freshFill`) */
   fillStale = false;
   blank: Float32Array | null = null;
-  blankFill(m: number): Float32Array { return blankFill(this, m); }
-  freshFill() { freshFill(this); }
 
   /** T-4262: the network textures kept from one network to the next (`keepTexture`) */
   keptTex: Partial<Record<TexName, KeptTex>> = {};
@@ -1160,11 +1125,8 @@ export class NetworkRenderer {
   stationHid = new Uint8Array(0);
   shownColours(n: NetworkBuffers): Uint8Array { return shownColours(this, n); }
   stationHidden(i: number): boolean { return stationHidden(this, i); }
-  lotHidden(k: number): boolean { return lotHidden(this, k); }
   sampleLv: Float32Array | null = null;
   tripOnOffLevel(at: { geo: number; gr: number; s: number }): boolean { return tripOnOffLevel(this, at); }
-  sampleLevels(n: NetworkBuffers): Float32Array { return sampleLevels(n); }
-  applyHidden(n: NetworkBuffers) { applyHidden(this, n); }
   dropPlaced() {
     this.uncached(() => { for (const r of this.placedRes) r.del(); });
     this.placedRes = [];
@@ -1210,20 +1172,7 @@ export class NetworkRenderer {
     this.movePlanStVao = this.movePlanStLineTex = null;
     this.movePlanStCount = 0;
     if (stations && stations.count && this.stationProg) {
-      const gl = this.gl, P2 = 2 * PLATFORM_POINTS;
-      const v = (this.movePlanStVao = gl.createVertexArray()!);
-      this.movePlanStRes.push({ del: () => gl.deleteVertexArray(v) });
-      gl.bindVertexArray(v);
-      attrib(this, this.stationProg, "a_st", buffer(this, stations.st, this.movePlanStRes), 3, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_axis", buffer(this, stations.axis, this.movePlanStRes), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_shape", buffer(this, stations.shape, this.movePlanStRes), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, stations.count)), this.movePlanStRes), 1, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 2), this.movePlanStRes), 2, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 4), this.movePlanStRes), 4, gl.FLOAT, 1);
-      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(stations.count), this.movePlanStRes), 1, gl.FLOAT, 1);
-      gl.bindVertexArray(null);
-      gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      this.movePlanStLineTex = texture(this, stations.line.length >= P2 ? stations.line : new Float32Array(2), "rg32f", TEX_W, this.movePlanStRes);
+      [this.movePlanStVao, this.movePlanStLineTex] = this.uploadRawStations(stations, this.movePlanStRes);
       this.movePlanStCount = stations.count;
     }
     this.uploads++;
@@ -1302,28 +1251,33 @@ export class NetworkRenderer {
   }
 
   private buildHeldStations() {
-    const gl = this.gl;
     for (const r of this.heldRes) r.del();
     this.heldRes = [];
     this.heldVao = this.heldLineTex = null;
     this.heldCount = 0;
     if (!this.heldStations.size || !this.stationProg) return;
-    const s = standInStations([...this.heldStations.values()]), P2 = 2 * PLATFORM_POINTS;
-    this.heldVao = gl.createVertexArray()!;
-    const v = this.heldVao;
-    this.heldRes.push({ del: () => gl.deleteVertexArray(v) });
+    const s = standInStations([...this.heldStations.values()]);
+    [this.heldVao, this.heldLineTex] = this.uploadRawStations(s, this.heldRes);
+    this.heldCount = s.count;
+  }
+
+  /** Stations drawn apart from the network's (stand-ins, move plans, held boxes): their VAO and platform line texture,
+   * freed with `res`. */
+  private uploadRawStations(s: RawStations, res: { del: () => void }[]): [WebGLVertexArrayObject, WebGLTexture] {
+    const gl = this.gl, prog = this.stationProg, m = Math.max(1, s.count);
+    const v = gl.createVertexArray()!;
+    res.push({ del: () => gl.deleteVertexArray(v) });
     gl.bindVertexArray(v);
-    attrib(this, this.stationProg, "a_st", buffer(this, s.st, this.heldRes), 3, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_axis", buffer(this, s.axis, this.heldRes), 2, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_shape", buffer(this, s.shape, this.heldRes), 4, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, s.count)), this.heldRes), 1, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, s.count) * 2), this.heldRes), 2, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, s.count) * 4), this.heldRes), 4, gl.FLOAT, 1);
-    attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(s.count), this.heldRes), 1, gl.FLOAT, 1);
+    attrib(this, prog, "a_st", buffer(this, s.st, res), 3, gl.FLOAT, 1);
+    attrib(this, prog, "a_axis", buffer(this, s.axis, res), 2, gl.FLOAT, 1);
+    attrib(this, prog, "a_shape", buffer(this, s.shape, res), 4, gl.FLOAT, 1);
+    attrib(this, prog, "a_sel", buffer(this, new Float32Array(m), res), 1, gl.FLOAT, 1);
+    attrib(this, prog, "a_dcrowd", buffer(this, new Float32Array(m * 2), res), 2, gl.FLOAT, 1);
+    attrib(this, prog, "a_crowd", buffer(this, new Float32Array(m * 4), res), 4, gl.FLOAT, 1);
+    attrib(this, prog, "a_idx", buffer(this, seqFloats(s.count), res), 1, gl.FLOAT, 1);
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    this.heldLineTex = texture(this, s.line.length >= P2 ? s.line : new Float32Array(2), "rg32f", TEX_W, this.heldRes);
-    this.heldCount = s.count;
+    return [v, texture(this, s.line.length >= 2 * PLATFORM_POINTS ? s.line : new Float32Array(2), "rg32f", TEX_W, res)];
   }
 
   /** T-1071: states from the worker not drawn yet, oldest first. Each waits for its own trips (the
@@ -1337,10 +1291,7 @@ export class NetworkRenderer {
   flushStaged() { flushStaged(this); }
   /** when the last staged state took effect (checks/t1071-train-count.mjs) */
   stagedAt = NaN;
-  putStaged(s: (typeof this.staged)[number]) { putStaged(this, s); }
-  releaseStaged(time: number) { releaseStaged(this, time); }
   setTrips(...t: TripArgs) { setTrips(this, ...t); }
-  putTrips(epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array) { putTrips(this, epoch, version, data, board, ends, nexts, bays); }
   sync(time: number): number { return sync(this, time); }
 
   /** The epoch the trip buffer is relative to. */

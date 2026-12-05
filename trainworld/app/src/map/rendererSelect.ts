@@ -11,6 +11,7 @@ import { HOT_STATIONS } from "./rendererShaders";
 import { rewrite } from "./rendererStrokes";
 import { sameBytes } from "../same";
 import type { NetworkRenderer } from "./renderer";
+import { lotHidden } from "./rendererHidden";
 
 /** Station `i` on screen as the last draw drew it (stationGeometry.ts): its platform, or zoomed
  * out its own dot (T-313). */
@@ -27,7 +28,7 @@ export function selectedBridges(rnd: NetworkRenderer, project: Project): Station
   if (!rnd.stationStyle.boxes) {
     const p = rnd.connPairs, c = rnd.connEnds, half = connectorHalfPx(rnd.stationStyle);
     for (let k = 0; k < p.length / 2; k++) {
-      if (!rnd.drawnSelected(p[k * 2]) || !rnd.drawnSelected(p[k * 2 + 1])) continue;
+      if (!drawnSelected(rnd, p[k * 2]) || !drawnSelected(rnd, p[k * 2 + 1])) continue;
       const b = bridgeShape(c[k * 4], c[k * 4 + 1], c[k * 4 + 2], c[k * 4 + 3], project, rnd.stationStyle);
       if (b) out.push({ ...b, halfWidth: half });
     }
@@ -36,7 +37,7 @@ export function selectedBridges(rnd: NetworkRenderer, project: Project): Station
   const idx = n.stationLinkIdx, ends = n.stationLinks;
   if (!idx || !ends) return out;
   for (let k = 0; k < idx.length / 2; k++) {
-    if (!rnd.drawnSelected(idx[k * 2]) || !rnd.drawnSelected(idx[k * 2 + 1])) continue;
+    if (!drawnSelected(rnd, idx[k * 2]) || !drawnSelected(rnd, idx[k * 2 + 1])) continue;
     const b = bridgeShape(ends[k * 4], ends[k * 4 + 1], ends[k * 4 + 2], ends[k * 4 + 3], project, rnd.stationStyle);
     if (b) out.push(b);
   }
@@ -87,12 +88,12 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
   const hit = (i: number) => {
     const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
     const s = rnd.drawnShapeOf(i, project);
-    return insideStation(s, px, py, padding) || (annexed && rnd.annexesOf(i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
+    return insideStation(s, px, py, padding) || (annexed && annexesOf(rnd, i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
   };
   const wedgesFor = (sel: boolean): number => {
     if (!dots && n.stationWedges?.length) {
       for (const w of n.stationWedges) {
-        if (rnd.drawnSelected(w.a) !== sel || rnd.stationHidden(w.a)) continue;
+        if (drawnSelected(rnd, w.a) !== sel || rnd.stationHidden(w.a)) continue;
         if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
       }
     }
@@ -103,8 +104,8 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
       const eb = n.extraBoxes;
       for (let k = eb.count - 1; k >= 0; k--) {
         const i = eb.owner[k];
-        if (rnd.drawnSelected(i) !== sel || rnd.stationHidden(i)) continue;
-        if (insideStation(rnd.extraShapeOf(k, project), px, py, padding)) return i;
+        if (drawnSelected(rnd, i) !== sel || rnd.stationHidden(i)) continue;
+        if (insideStation(extraShapeOf(rnd, k, project), px, py, padding)) return i;
       }
     }
     return -1;
@@ -115,7 +116,7 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
   if (rnd.stationCull) {
     // T-1763 Stage 3: test only selectedDrawn() for sel=true and StationIndex spatial candidates
     // for sel=false (O(log N + K) on both flat and globe cameras, preserving exact descending order).
-    const selList = rnd.selectedDrawn();
+    const selList = selectedDrawn(rnd);
     if (selList.length > 1) selList.sort((x, y) => y - x);
     let best = -1, bestD = Infinity;
     for (let k = 0; k < selList.length; k++) {
@@ -135,12 +136,12 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
     if (rnd.stationStyle.hidden) return -1;
     const margin = stationMarginPx(rnd.stationStyle, padding);
     const { idx, count } = rnd.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
-    const reach = flat ? rnd.stationReachNow(n) : null;
+    const reach = flat ? stationReachNow(rnd, n) : null;
     const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
     const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
     for (let k = 0; k < count; k++) {
       const i = idx[k];
-      if (rnd.drawnSelected(i) || rnd.stationHidden(i)) continue;
+      if (drawnSelected(rnd, i) || rnd.stationHidden(i)) continue;
       if (reach) {
         const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
         const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
@@ -160,13 +161,13 @@ export function stationAt(rnd: NetworkRenderer, px: number, py: number, project:
   }
   // T-724: on a flat camera, a station whose node is further from the pointer than its platform
   // and shape reach is skipped before its shape is worked out (same answers)
-  const reach = flat ? rnd.stationReachNow(n) : null;
+  const reach = flat ? stationReachNow(rnd, n) : null;
   const perLoc = 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e));
   const extra = reach ? stationReachPx(rnd.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
   for (const sel of rnd.stationStyle.hidden ? [true] : [true, false]) {
     let best = -1, bestD = Infinity;
     for (let i = n.stationCount - 1; i >= 0; i--) {
-      if (rnd.drawnSelected(i) !== sel || rnd.stationHidden(i)) continue;
+      if (drawnSelected(rnd, i) !== sel || rnd.stationHidden(i)) continue;
       const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
       if (reach) {
         // an annex reaches about two box widths past the box (T-1416)
@@ -211,22 +212,22 @@ export function selectedDrawn(rnd: NetworkRenderer): number[] {
  * show above (T-189). */
 export function selectedShapes(rnd: NetworkRenderer, project: Project, offFloors = false): StationShape[] {
   const out: StationShape[] = [];
-  const sel = rnd.selectedDrawn();
+  const sel = selectedDrawn(rnd);
   for (const i of sel) {
     // a station building's members: its floor's outline goes round them (T-2219)
     if (offFloors && Math.round(rnd.net!.stations[i * 3 + 2]) & ST_BUILDING) continue;
     const s = rnd.drawnShapeOf(i, project);
-    out.push(s, ...rnd.annexesOf(i, s).map((x) => x.shape));
+    out.push(s, ...annexesOf(rnd, i, s).map((x) => x.shape));
   }
   if (rnd.stationStyle.boxes && rnd.net?.extraBoxes?.count && sel.length) {
     const eb = rnd.net.extraBoxes, selSet = new Set(sel);
     for (let k = 0; k < eb.count; k++) {
       const i = eb.owner[k];
       if (!selSet.has(i) || (offFloors && (Math.round(rnd.net.stations[i * 3 + 2]) & ST_BUILDING))) continue;
-      out.push(rnd.extraShapeOf(k, project));
+      out.push(extraShapeOf(rnd, k, project));
     }
   }
-  return out.concat(rnd.selectedBridges(project));
+  return out.concat(selectedBridges(rnd, project));
 }
 
 /** Station `i`'s annexes on screen (T-1416), `s` its shape as drawn: none zoomed out. */
@@ -240,7 +241,7 @@ export function upgradeAt(rnd: NetworkRenderer, i: number, px: number, py: numbe
   const n = rnd.net;
   if (!n || rnd.stationsOff || !rnd.stationStyle.boxes || i < 0 || i >= n.stationCount) return 0;
   const s = rnd.drawnShapeOf(i, project);
-  for (const x of rnd.annexesOf(i, s)) if (insideStation(x.shape, px, py, 1) && x.kind === ANNEX_ROOM) return UPGRADE.waitingRoom;
+  for (const x of annexesOf(rnd, i, s)) if (insideStation(x.shape, px, py, 1) && x.kind === ANNEX_ROOM) return UPGRADE.waitingRoom;
   const flags = Math.round(n.stations[i * 3 + 2]);
   if ((flags & ST_TERMINAL) && (flags & ST_BUFFER) && insideStation(s, px, py, 2)) {
     const [a] = stationCoords(s, px, py);
@@ -256,20 +257,20 @@ export function upgradeAt(rnd: NetworkRenderer, i: number, px: number, py: numbe
 /** The car park drawn under a point (T-1528), its index in `lots.lots`, or -1: drawn from
  * STATION_BOX_ZOOM in. */
 export function lotAt(rnd: NetworkRenderer, px: number, py: number, project: Project): number {
-  return rnd.stationStyle.boxes && !rnd.stationsOff ? rnd.lots.at(px, py, project, (k) => rnd.lotHidden(k)) : -1;
+  return rnd.stationStyle.boxes && !rnd.stationsOff ? rnd.lots.at(px, py, project, (k) => lotHidden(rnd, k)) : -1;
 }
 
 /** A selected station drawn at a point, or -1 (picking: it is above the demand bubbles). */
 export function selectedStationAt(rnd: NetworkRenderer, px: number, py: number, project: Project, padding = 2): number {
   if (rnd.stationsOff) return -1;
-  for (const i of rnd.selectedDrawn()) {
+  for (const i of selectedDrawn(rnd)) {
     if (rnd.stationHidden(i)) continue;
     const s = rnd.drawnShapeOf(i, project);
     if (s && insideStation(s, px, py, padding)) return i;
   }
   if (rnd.stationStyle.boxes && rnd.net?.stationWedges?.length) {
     for (const w of rnd.net.stationWedges) {
-      if (!rnd.drawnSelected(w.a) || rnd.stationHidden(w.a)) continue;
+      if (!drawnSelected(rnd, w.a) || rnd.stationHidden(w.a)) continue;
       if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
     }
   }
@@ -302,7 +303,7 @@ export function flushStationSelBuf(rnd: NetworkRenderer) {
     for (let k = 0; k < rnd.platCount; k++) pf[k] = flags[rnd.platStations[k]];
     rewrite(rnd, rnd.platSelBuf, pf);
   }
-  rnd.syncExtraSel();
+  syncExtraSel(rnd);
   const idx = n.stationLinkIdx;
   if (idx?.length && rnd.bridgeFlagBuf) rewrite(rnd, rnd.bridgeFlagBuf, rnd.bridgeFlags.subarray(0, Math.max(2, idx.length)));
   if (rnd.connPairs.length && rnd.connFlagBuf) rewrite(rnd, rnd.connFlagBuf, rnd.connFlags.subarray(0, Math.max(2, rnd.connPairs.length)));

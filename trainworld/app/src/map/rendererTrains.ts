@@ -237,13 +237,13 @@ export function stage(rnd: NetworkRenderer, version: number, at: number, apply: 
 
 /** Put in every staged state now: a state drawn at once comes after them. */
 export function flushStaged(rnd: NetworkRenderer) {
-  while (rnd.staged.length) rnd.putStaged(rnd.staged.shift()!);
+  while (rnd.staged.length) putStaged(rnd, rnd.staged.shift()!);
 }
 
 export function putStaged(rnd: NetworkRenderer, s: NetworkRenderer["staged"][number]) {
   rnd.stagedAt = s.at;
   s.apply();
-  for (const t of s.trips) rnd.putTrips(...t);
+  for (const t of s.trips) putTrips(rnd, ...t);
 }
 
 /** Put in the staged states due at `time`, in order. */
@@ -257,7 +257,7 @@ export function releaseStaged(rnd: NetworkRenderer, time: number) {
     if (!s.loads) return s.trips.length > 0;
     return s.trips.some((t) => t[3]) || (i + 1 < rnd.staged.length && due(i + 1));
   };
-  while (rnd.staged.length && due(0)) rnd.putStaged(rnd.staged.shift()!);
+  while (rnd.staged.length && due(0)) putStaged(rnd, rnd.staged.shift()!);
 }
 
 /** Trips for the hour starting at `epoch` (from the worker); those of a staged state wait with it. */
@@ -269,7 +269,7 @@ export function setTrips(rnd: NetworkRenderer, ...t: TripArgs) {
       return;
     }
   }
-  rnd.putTrips(...t);
+  putTrips(rnd, ...t);
 }
 
 export function putTrips(rnd: NetworkRenderer, epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array) {
@@ -344,9 +344,9 @@ export function probe(rnd: NetworkRenderer, time: number): Float32Array {
     rnd.probeProg = compile(gl, PROBE_VS, PROBE_FS, ["v_pos"]);
     rnd.probeU = uniforms(gl, rnd.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base"]);
   }
-  rnd.releaseStaged(time);
+  releaseStaged(rnd, time);
   const uTime = rnd.sync(time);
-  rnd.flushLagBuf();
+  flushLagBuf(rnd);
   const n = rnd.tripCount;
   if (!rnd.probeVao) {
     rnd.probeVao = gl.createVertexArray()!;

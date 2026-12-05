@@ -41,19 +41,17 @@ import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
 import { roadTileTemplate } from "./busRoads";
 import { toLngLat, toLocal } from "./geo";
-import { laneState } from "./renderer";
 import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
-import { warmGhostLocal, type Leave, type TangentSpec } from "./ghostLocal";
-import type { Strokes } from "./networkTypes";
+import { warmGhostLocal, type Leave } from "./ghostLocal";
 import { type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
 import { type BusStopMarkers } from "./busStops";
 import { type Layout } from "./stationSnap";
-import { RealSnap, type RealClick, type RealRoute } from "./realSnap";
-import { StreetSnap, type StreetClick, type StreetRoute } from "./streetSnap";
+import { RealSnap, type RealClick } from "./realSnap";
+import { StreetSnap, type StreetClick } from "./streetSnap";
 import { SAME_TAP_PX, touchActions, touchInput } from "./touch";
 import { BusDraw } from "./busDraw";
 import { FerryDraw } from "./ferryDraw";
@@ -68,8 +66,8 @@ import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
-import { besideAt, besideFor, buswayEdgeSet, doubleEnds, edgeById, edgeTrackJoin, joinPoint, nodeWideEdges, onStart, outerTracks, pointerJoin, pxPerMetre, snap, trackEndPts, tramEdgeSet, tramSpot, withJoin } from "./trackSnap";
-import { cameraMoved, clearPreview, clickAhead, clickEnd, drawGhost, drawLaid, drawOnward, drawStandIn, dropRun, endNode, ghostStrokes, heightOf, joinReq, localAs, localGhost, nearPts, ownTrackOut, realReq, requestPreview, routeReq, schedulePaint, segmentClick, showPreview, standIn, startLocal, straight, straightOn, streetAt, streetMove, streetReq, takeBackSegment, tangentSpec, tooFar, trackClick, trackHeading, waitFrom, waiting } from "./trackDraw";
+import { besideFor, joinPoint, outerTracks, pxPerMetre, snap, trackEndPts, tramSpot } from "./trackSnap";
+import { cameraMoved, clearPreview, clickEnd, drawOnward, dropRun, endNode, ghostStrokes, ownTrackOut, realReq, requestPreview, schedulePaint, segmentClick, showPreview, standIn, straight, streetMove, streetReq, takeBackSegment, tooFar, trackClick, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
@@ -228,7 +226,7 @@ export class Tools {
       const r = map.getContainer().getBoundingClientRect();
       [this.pointer.px, this.pointer.py] = [e.clientX - r.left, e.clientY - r.top];
     }, { capture: true, passive: true });
-    map.on("move", () => this.cameraMoved());
+    map.on("move", () => cameraMoved(this));
     // T-1778: the snap ring and ghost are in local units, stale once the draw anchor moves: taken again where the pointer rests
     worldFrameEpoch.subscribe(() => {
       const p = this.pointer;
@@ -246,7 +244,7 @@ export class Tools {
       if (this.start) this.reset();
       else this.exit();
     });
-    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : this.requestPreview(); });
+    effect(() => { buildLevel.value; autoRamp.value; highSpeed.value; tramTrack.value; quadTrack.value; moreTracks.value; singleTrack.value; designSpeed.value; flyoverSpeed.value; trackSpacing.value; if (tool.peek() === "track" && this.start) this.real?.active ? this.real.again() : this.street?.active ? this.street.again() : requestPreview(this); });
     // T-1929: the worker prices road crossings from the basemap's own zoom 14 tiles; the ghost is
     // asked again when more of them land
     let roadsSent = false;
@@ -258,21 +256,21 @@ export class Tools {
     };
     map.on("styledata", sendRoadTiles);
     sendRoadTiles();
-    onRoadsLanded(() => { if (tool.peek() === "track" && this.start) this.real?.active ? this.real.roadsLanded() : this.requestPreview(); });
+    onRoadsLanded(() => { if (tool.peek() === "track" && this.start) this.real?.active ? this.real.roadsLanded() : requestPreview(this); });
     // T-727d: the snap switch's routes along the real network
-    this.real = new RealSnap(map, overlay, client, (r) => this.realReq(r), (a, req) => {
+    this.real = new RealSnap(map, overlay, client, (r) => realReq(this, r), (a, req) => {
       if (a) return this.start && this.showPreview(a, req ? JSON.stringify(req) : "");
       this.lastPreview = null;
       this.clearPreview();
-      if (!this.real.active) this.requestPreview();
+      if (!this.real.active) requestPreview(this);
       this.place();
     }, () => this.place(), () => this.freeLevel());
     effect(() => this.real.setOn(snapMode.value));
     // T-2927: the street snap for tram track, its own route and preview as the real snap's
-    this.street = new StreetSnap(map, overlay, client, (r) => this.streetReq(r), (a, req) => {
+    this.street = new StreetSnap(map, overlay, client, (r) => streetReq(this, r), (a, req) => {
       if (a) return this.start && this.showPreview(a, req ? JSON.stringify(req) : "");
       // T-2996: an ordinary segment's ghost asked for replaces the street route's when it comes
-      if (this.snapped || !this.requestPreview()) {
+      if (this.snapped || !requestPreview(this)) {
         this.lastPreview = null;
         this.clearPreview();
       }
@@ -296,7 +294,7 @@ export class Tools {
     this.handle.addEventListener("pointerdown", (e) => dragHandle(this, e));
     Object.assign(touchActions, { confirm: () => { if (!waitClick(this, "confirm", null)) this.carrying(touchConfirm(this)); }, back: () => touchBack(this), stop: () => touchStop(this), drawn: () => placeTouch(this) });
     startClickWait(this);
-    setRunBreak(() => this.dropRun());
+    setRunBreak(() => dropRun(this));
     effect(() => {
       tool.value;
       touchInput.value;
@@ -390,7 +388,7 @@ export class Tools {
     if (on === this.street.isOn && (!on || profile === this.street.snapProfile)) return;
     this.street.setOn(on, profile);
     if (on && this.start) this.street.begin([this.start.lng, this.start.lat]);
-    if (!on && this.start) this.requestPreview();
+    if (!on && this.start) requestPreview(this);
   }
 
   screen(lx: number, ly: number) {
@@ -403,33 +401,22 @@ export class Tools {
   }
 
   snap(px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap { return snap(this, px, py, lngLat, nodes); }
-  withJoin(hit: Snap, px: number, py: number): Snap { return withJoin(this, hit, px, py); }
   joinPoint(hit: Spot, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined { return joinPoint(this, hit, px, py); }
   edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
-  edgeById(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge> { return edgeById(this, w); }
-  edgeTrackJoin(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, hit: Extract<Spot, { kind: "edge" }>, px: number, py: number, lanes: ReturnType<typeof laneState>): { pick?: RouteTrackPick; dot: [number, number] } | undefined { return edgeTrackJoin(this, w, n, hit, px, py, lanes); }
-  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][] } | undefined { return pointerJoin(this, hit, px, py); }
   nodeWideEdges_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
-  nodeWideEdges(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> { return nodeWideEdges(this, w); }
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
   outerTracks_: { edges: unknown; byEdge: Map<number, number>; max: number } | null = null;
   outerTracks(w: NonNullable<ReturnType<typeof world.peek>>): { byEdge: Map<number, number>; max: number } { return outerTracks(this, w); }
   pxPerMetre(lx: number, ly: number): number { return pxPerMetre(this, lx, ly); }
   doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
-  doubleEnds(w: NonNullable<ReturnType<typeof world.peek>>) { return doubleEnds(this, w); }
   /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */
   autoProbe = false;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) { return autoPick(this, at); }
   tramEdges: { edges: unknown; set: Set<number> } | null = null;
-  tramEdgeSet(w: NonNullable<ReturnType<typeof world.peek>>): Set<number> { return tramEdgeSet(this, w); }
   buswayEdges: { edges: unknown; set: Set<number> } | null = null;
-  buswayEdgeSet(w: NonNullable<ReturnType<typeof world.peek>>): Set<number> { return buswayEdgeSet(this, w); }
   tramSpot(s: Snap | null | undefined): boolean { return tramSpot(this, s); }
   /** the platform length a new station gets at a spot: tram stops have their own (T-2926) */
   platFor(_s?: Snap | null): number { return stationOnTram.peek() ? buildTramPlatform.peek() : buildPlatform.peek(); }
-  besideAt(px: number, py: number): { edge: number; lx: number; ly: number } | null { return besideAt(this, px, py); }
-  besideFor(s: Snap, px: number, py: number, ring: [number, number] | null): { edge: number; lx: number; ly: number } | null { return besideFor(this, s, px, py, ring); }
-  onStart(px: number, py: number, s: Snap): boolean { return onStart(this, px, py, s); }
 
   /** what the station tool would try at the pointer, in order (T-671) */
   alts: Spot[] = [];
@@ -523,14 +510,14 @@ export class Tools {
     const picked = t === "station" ? this.autoPick() : null;
     this.hover = t === "line" ? null : picked ?? this.snap(e.point.x, e.point.y, e.lngLat);
     if (t === "track" && this.hover) this.hover = this.straight(this.hover);
-    if (t === "track") this.streetMove(e.point.x, e.point.y);
+    if (t === "track") streetMove(this, e.point.x, e.point.y);
     if (t === "track") this.real.move(e.point.x, e.point.y);
     // T-1721: from any start, and before the first click for the ring
-    this.hoverBeside = t === "track" && this.hover ? this.besideFor(this.hover, e.point.x, e.point.y, this.real.ringAt) : null;
+    this.hoverBeside = t === "track" && this.hover ? besideFor(this, this.hover,e.point.x, e.point.y, this.real.ringAt) : null;
     let ghost = false;
-    if (t === "track" && this.clicked) this.drawOnward();
+    if (t === "track" && this.clicked) drawOnward(this);
     else if (t === "track" && this.start) {
-      this.requestPreview();
+      requestPreview(this);
       // T-4136: the ghost follows the pointer at once, its checked shape after
       if (this.lastPreview && this.previewKey !== this.wantKey) ghost = true;
     }
@@ -540,7 +527,7 @@ export class Tools {
       if (k !== "bus" && k !== "port" && !freeStarted()) checkGhost(this);
       nameAhead(this, e.point.x, e.point.y);
     }
-    this.schedulePaint(ghost);
+    schedulePaint(this, ghost);
   }
 
   /** A click with a tool: carried out now, or once the map holds every edit sent before it (T-4214). */
@@ -553,13 +540,13 @@ export class Tools {
     if (t === "track") {
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.streetSwitch();
-      this.trackClick(e);
+      trackClick(this, e);
     } else if (t === "station") {
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
       this.carrying(stationClick(this, e));
     }
-    else if (t === "line") this.lineClick(e);
+    else if (t === "line") lineClick(this, e);
     else if (t === "delete") this.carrying(deleteClick(this, e));
     else if (t === "bus") this.bus.click(e);
     else if (t === "ferry") this.ferry.click(e);
@@ -587,7 +574,7 @@ export class Tools {
       if (this.placing) return;
       if (!this.start) {
         this.move(e);
-        this.trackClick(e);
+        trackClick(this, e);
         return;
       }
       // the start tapped with nothing waiting ends the run, as a click on it does (T-707)
@@ -705,39 +692,17 @@ export class Tools {
   nodeMoved(node: number) {
     const at = (p: Placed) => endNode(p.end) === node;
     if (this.start && (at(this.start) || this.chain.some(at))) this.reset();
-    else if (this.start) this.requestPreview();
+    else if (this.start) requestPreview(this);
   }
 
   // ---------------------------------------------------------------- track
 
-  trackClick(e: MapMouseEvent) { trackClick(this, e); }
   segmentClick(e: MapMouseEvent, s: Snap) { return segmentClick(this, e, s); }
   takeBackSegment() { return takeBackSegment(this); }
-  routeReq(to: RouteEnd, by: { edge: number } | null = this.hoverBeside, at: Snap | null = this.hover) { return routeReq(this, to, by, at); }
-  joinReq(at: Snap | null): { pick?: [RouteTrackPick | null, RouteTrackPick | null] } { return joinReq(this, at); }
-  streetAt(px: number, py: number, h: Snap | null = this.hover): [number, number, number, number, boolean] { return streetAt(this, px, py, h); }
-  streetMove(px: number, py: number) { streetMove(this, px, py); }
-  streetReq(r: StreetRoute, at: Snap | null = this.hover) { return streetReq(this, r, at); }
-  realReq(r: RealRoute, at: Snap | null = this.hover) { return realReq(this, r, at); }
-  requestPreview(): boolean { return requestPreview(this); }
-  tangentSpec(): TangentSpec { return tangentSpec(this); }
-  localGhost(o: Leave, h: Snap | null) { return localGhost(this, o, h); }
-  startLocal(h: Snap | null = this.hover) { return startLocal(this, h); }
-  localAs(a: PreviewAnswer): PreviewAnswer | null { return localAs(this, a); }
-  drawStandIn(h: Snap) { drawStandIn(this, h); }
   standIn(sx: number, sy: number, h: Snap, dir: [number, number] | undefined, z: number) { standIn(this, sx, sy, h, dir, z); }
-  drawLaid(a: PreviewAnswer) { drawLaid(this, a); }
   clickEnd(s: Snap, rc: RealClick, sc: StreetClick): [number, number] { return clickEnd(s, rc, sc); }
-  clickAhead(p: PreviewAnswer | null, s: Snap, chain: boolean): Strokes | null { return clickAhead(this, p, s, chain); }
-  drawOnward() { drawOnward(this); }
-  trackHeading(st: Placed, sx: number, sy: number, h: Snap): [number, number] | undefined { return trackHeading(this, st, sx, sy, h); }
-  heightOf(e: RouteEnd, lx: number, ly: number): number { return heightOf(this, e, lx, ly); }
-  straightOn(): boolean { return straightOn(this); }
   straight(s: Snap): Snap { return straight(this, s); }
-  nearPts(lines: Float32Array[], px: number, py: number): boolean { return nearPts(this, lines, px, py); }
   ownTrackOut(at: LngLatish | null): "sent" | null { return ownTrackOut(this, at); }
-  dropRun() { dropRun(this); }
-  cameraMoved() { cameraMoved(this); }
   /** since when the ghost has been behind the pointer, and since when a click has waited (ms) */
   askedAt = 0;
   placingAt = 0;
@@ -748,10 +713,8 @@ export class Tools {
   /** T-4142: coalesce ghost GL rebuilds and DOM mark updates from move() / showPreview() to once per animation frame */
   paintRaf = 0;
   paintGhost = false;
-  private schedulePaint(ghost: boolean) { schedulePaint(this, ghost); }
   clearPreview() { clearPreview(this); }
   showPreview(a: PreviewAnswer, key: string, newest = true) { showPreview(this, a, key, newest); }
-  drawGhost() { drawGhost(this); }
   ghostStrokes(a: PreviewAnswer) { return ghostStrokes(a); }
 
   // ---------------------------------------------------------------- stations
@@ -772,7 +735,6 @@ export class Tools {
 
   // ---------------------------------------------------------------- lines
 
-  lineClick(e: MapMouseEvent) { lineClick(this, e); }
   viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null { return viaTrack(this, px, py); }
   addVia(at: { edge: number; slot: number; at: number }, afterRun?: number, afterHop?: number, afterFrom?: number, afterTo?: number) { addVia(this, at, afterRun, afterHop, afterFrom, afterTo); }
   dropVia(index: number) { dropVia(this, index); }

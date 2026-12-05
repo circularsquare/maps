@@ -9,6 +9,7 @@ import { codeHidden, hidden as vis, levelShown, lotOff, modesHidden, pickSkip, s
 import { edgesNear } from "./snapIndex";
 import { MARK_STRIDE } from "./markData";
 import type { NetworkRenderer } from "./renderer";
+import { putLevels } from "./rendererTrains";
 
 /** T-4400: a mark is on a track that passes within this many local units of it (marks sit on their track's points) */
 const MARK_ON_TRACK = 1.5;
@@ -24,7 +25,7 @@ export function hideStations(rnd: NetworkRenderer, n: NetworkBuffers) {
     const i = stationIndexOf(n, String(id));
     if (i >= 0) rnd.stationHid[i] = 1;
   }
-  rnd.lots.setShown(vis.levels || vis.modes || vis.blueprints || rnd.ahead.hideStations.size ? (k) => rnd.lotHidden(k) : null);
+  rnd.lots.setShown(vis.levels || vis.modes || vis.blueprints || rnd.ahead.hideStations.size ? (k) => lotHidden(rnd, k) : null);
   rnd.selDrawnKey = "";
 }
 
@@ -101,7 +102,7 @@ export function applyHidden(rnd: NetworkRenderer, n: NetworkBuffers) {
   rnd.hiddenV = vis.v;
   if (rnd.tex.colours) rnd.putTexture("colours", rnd.shownColours(n), "rgba8", LINES_W);
   hideStations(rnd, n);
-  rnd.putLevels(vis.levels ? sampleLevels(n) : null);
+  putLevels(rnd, vis.levels ? sampleLevels(n) : null);
   const L = n.lines, T = n.track;
   if (vis.lines.size || vis.levels || vis.modes || vis.blueprints) {
     const bp = vis.blueprints, modes = vis.modes;

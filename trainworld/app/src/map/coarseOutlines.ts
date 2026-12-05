@@ -256,17 +256,6 @@ export function allPackedOutlines(): Promise<PackedOutlines | null> {
   return loadAllOutlines().then(() => packedZones);
 }
 
-/** Backwards-compatible whole-file loaders (prefer `ensureRealmOutlines` + `onOutlinesUpdate` for incremental play). */
-export function packedOutlines(): Promise<PackedOutlines | null> {
-  return allPackedOutlines();
-}
-export function coarseOutlines(): Promise<Outlines> {
-  return loadAllOutlines().then(() => zonesView);
-}
-export function coarseWater(): Promise<Outlines> {
-  return loadAllOutlines().then(() => waterView);
-}
-
 /** Walk ring `r` of `p` as integer coordinates (x, y) before dividing by `p.q`, with each point's global index `pt`. */
 export function forEachRingXY(p: PackedOutlines, r: number, f: (pt: number, x: number, y: number) => void): void {
   const b = p.bytes, end = p.ringAt[r + 1] >> 1;

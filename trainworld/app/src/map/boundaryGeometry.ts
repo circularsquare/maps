@@ -1,7 +1,7 @@
 // Exact metropolitan footprints, including islands and excluded enclaves, with GeoJSON winding
 // (`cityGeometry`); the zones' outlines with each shared border drawn once (`OutlineEdges`); the
 // shade cut, the triangles outside the zones shown (`outsideZones`); and the shade outside the focused
-// zone (`outsideCity`, `outsideCityAndSea`).
+// zone (`outsideCity`, `outsideOutline`).
 import earcut from "earcut";
 import type { Feature, FeatureCollection, MultiLineString, MultiPolygon, Polygon, Position } from "geojson";
 
@@ -763,13 +763,6 @@ function keyhole(outer: Hole, holes: Hole[]): { ring: number[]; edge: number[] }
   };
   walk(0, 0);
   return { ring: out, edge };
-}
-
-/** T-1145: `outsideCity` with the zone's sea (the coarse file's `water`, which reaches a little into its
- * land) cut out too, as one outline with the city's outer rings. */
-export function outsideCityAndSea(city: MultiPolygon, sea: MultiPolygon | undefined): MultiPolygon {
-  if (!sea?.coordinates.length) return outsideCity(city);
-  return outsideOutline(city, unionOutline(footprintRings(city, sea)));
 }
 
 /** The outer rings of a zone's own boundary and of its sea, as flat lon, lat pairs (what

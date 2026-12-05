@@ -26,6 +26,7 @@ import { playBuild } from "./buildSound";
 import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
 import { clickWaiting, tryClicks } from "./toolWait";
 import type { Tools } from "./tools";
+import { besideFor, onStart } from "./trackSnap";
 
 export function trackClick(tk: Tools, e: MapMouseEvent) {
   // T-445: a double click ends a run; its first click placed the last segment
@@ -48,7 +49,7 @@ export function trackClick(tk: Tools, e: MapMouseEvent) {
       s = { kind: "free", lx, ly };
     }
     // T-1685: open ground beside track starts on the line beside it
-    const by = tk.besideFor(s, e.point.x, e.point.y, ring);
+    const by = besideFor(tk, s, e.point.x, e.point.y, ring);
     if (by) s = { kind: "free", lx: by.lx, ly: by.ly };
     tk.start = placedAt(tk.endOf(s), s.lx, s.ly, ring);
     tk.run++;
@@ -56,7 +57,7 @@ export function trackClick(tk: Tools, e: MapMouseEvent) {
     if (s.kind !== "free" && s.pick) tk.start.pick = s.pick;
     tk.real.begin(ring);
     tk.street.begin([tk.start.lng, tk.start.lat]);
-    tk.requestPreview();
+    requestPreview(tk);
     tk.place();
     return;
   }
@@ -71,7 +72,7 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
   if (!from || tk.placing) return;
   // T-707: a click on the start ends the run, as a double click does, or drops a start with no
   // segment yet; a segment can never end where it starts, so a loop's end is never this point
-  if (tk.onStart(e.point.x, e.point.y, s)) {
+  if (onStart(tk, e.point.x, e.point.y, s)) {
     tk.reset();
     return;
   }
@@ -104,7 +105,7 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
     }
     // T-2927: tram track with the street snap on follows the streets
     if (!rc && tk.street.isOn) {
-      sc = await tk.street.click(...tk.streetAt(e.point.x, e.point.y, s));
+      sc = await tk.street.click(...streetAt(tk, e.point.x, e.point.y, s));
       if (sc?.kind === "refuse" || tk.start !== from) {
         if (sc?.kind === "refuse") say(sc.text, true);
         return;
@@ -114,8 +115,8 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
       say(tooFarText(), true);
       return;
     }
-    by = !rc && !sc ? tk.besideFor(s, e.point.x, e.point.y, null) : null;
-    const req = rc ? tk.realReq(rc.route, s) : sc ? tk.streetReq(sc.route, s) : tk.routeReq(tk.endOf(s), by, s);
+    by = !rc && !sc ? besideFor(tk, s, e.point.x, e.point.y, null) : null;
+    const req = rc ? realReq(tk, rc.route, s) : sc ? streetReq(tk, sc.route, s) : routeReq(tk, tk.endOf(s), by, s);
     // T-830: the quote of this very request; an answer for an earlier pointer position (a slow
     // preview landing late) would give another segment's length and cost
     p = tk.previewKey === JSON.stringify(req) ? tk.lastPreview : null;
@@ -124,10 +125,10 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
     // (where it lies as drawn, for a click on it before its answer: `flying`; a route with no ghost of its own, through its
     // route's points)
     const [ex, ey] = tk.clickEnd(s, rc, sc), route = rc?.kind === "route" ? rc.route : sc?.kind === "route" ? sc.route : null;
-    pts = p?.pts ?? (route ? null : tk.startLocal(s)?.a.pts ?? tk.shownPreview?.pts) ?? sentLine(from, route, ex, ey);
+    pts = p?.pts ?? (route ? null : startLocal(tk, s)?.a.pts ?? tk.shownPreview?.pts) ?? sentLine(from, route, ex, ey);
     // T-4208: shown placed at the click, the ghost going on from its end; a ghost already refused stays as it is
     if (p?.ok !== false && !rc && !sc && !tk.snapped) {
-      const stamp = tk.clickAhead(p, s, chain);
+      const stamp = clickAhead(tk, p, s, chain);
       mark = stamp ? ahead({ track: [stamp] }, { atWord: fromMap }) : null;
       ow = tk.clicked?.onward ?? null;
     } else if (p?.ok !== false && (rc || sc)) {
@@ -190,8 +191,8 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
         tk.chain = chainWas;
         backTo(tk, from);
       } else if (mark && tk.start === from) {
-        tk.requestPreview();
-        tk.drawGhost();
+        requestPreview(tk);
+        drawGhost(tk);
       }
       return;
     }
@@ -228,7 +229,7 @@ function goOn(tk: Tools, from: Placed, end: RouteEnd, s: Snap, rc: RealClick, sc
   tk.lastPreview = null;
   tk.previewKey = tk.wantKey = "";
   tk.clearPreview();
-  tk.requestPreview();
+  requestPreview(tk);
   tk.place();
   return st;
 }
@@ -241,8 +242,8 @@ function backTo(tk: Tools, st: Placed) {
   tk.lastPreview = null;
   tk.previewKey = tk.wantKey = "";
   tk.clearPreview();
-  tk.requestPreview();
-  tk.drawGhost();
+  requestPreview(tk);
+  drawGhost(tk);
   tk.place();
 }
 
@@ -274,7 +275,7 @@ export async function takeBackSegment(tk: Tools) {
   tk.street.begin([prev.lng, prev.lat]);
   tk.lastPreview = null;
   tk.previewKey = tk.wantKey = "";
-  tk.requestPreview();
+  requestPreview(tk);
   tk.place();
 }
 
@@ -282,7 +283,7 @@ export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = 
   // T-5437: a start placed beside track is on the line there whatever the end is
   const from = tk.start!.beside ?? 0xffffffff, end = by && to.kind === "free" ? by.edge : 0xffffffff;
   const beside: { beside?: [number, number] } = from !== 0xffffffff || end !== 0xffffffff ? { beside: [from, end] } : {};
-  return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...tk.joinReq(at) };
+  return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...joinReq(tk, at) };
 }
 
 /** T-5172 (Slice 4): a route's `RouteAsk.pick`, from the start's and `at`'s `Snap.pick`; nothing when neither has one */
@@ -301,7 +302,7 @@ export function streetAt(tk: Tools, px: number, py: number, h: Snap | null = tk.
 
 export function streetMove(tk: Tools, px: number, py: number) {
   if (!tk.street.isOn) return;
-  const [x, y, lng, lat, on] = tk.streetAt(px, py);
+  const [x, y, lng, lat, on] = streetAt(tk, px, py);
   tk.street.move(x, y, lng, lat, on);
 }
 
@@ -311,8 +312,8 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
   // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...tk.joinReq(at) };
-  return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...tk.joinReq(at) };
+  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...joinReq(tk, at) };
+  return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...joinReq(tk, at) };
 }
 
 /** A real route's request (T-727d): from the start, or on open ground from the route's first
@@ -320,7 +321,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
 export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const se = tk.start!.end;
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...tk.joinReq(at) };
+  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...joinReq(tk, at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */
@@ -334,20 +335,20 @@ export function requestPreview(tk: Tools): boolean {
   const h = tk.hover, p = tk.pointer;
   if (!h) return false;
   // too far for one piece: not asked for, the tag says why (T-1020); T-4870: none on the start, where a click ends the run
-  if (tk.tooFar(h) || (p && tk.onStart(p.px, p.py, h))) {
+  if (tk.tooFar(h) || (p && onStart(tk, p.px, p.py, h))) {
     tk.wantKey = "";
     tk.lastPreview = null;
     tk.previewKey = "";
     tk.clearPreview();
     return false;
   }
-  const req = tk.routeReq(tk.endOf(h), undefined, h);
+  const req = routeReq(tk, tk.endOf(h), undefined, h);
   const key = JSON.stringify(req);
   if (!tk.wantKey || tk.wantKey === tk.previewKey) tk.waitFrom(false);
   tk.wantKey = key;
   // T-4210: the ghost laid on the page for this request, to hold its answer against
   const held = laidFromStart(tk, h)?.a.verts;
-  const from = tk.start, tangent = tangentTo(tk, h), spec = JSON.stringify(tk.tangentSpec());
+  const from = tk.start, tangent = tangentTo(tk, h), spec = JSON.stringify(tangentSpec(tk));
   tk.client.preview(req, (a) => {
     // T-3260: a ghost from a start on track leaves along its heading (its lead-in or tangent corner); T-5443: and the
     // ghosts laid until the next answer leave as this one does, where it is a tangent route from a heading
@@ -363,7 +364,7 @@ export function requestPreview(tk: Tools): boolean {
     if (held && a.verts.length >= 8) tk.localOff = sameRoute(held, a.verts, (x, y) => tk.screen(x, y), LOCAL_PX) ? null : from;
     tk.showPreview(a, key, tk.wantKey === key);
   });
-  if (!tk.lastPreview) tk.drawStandIn(h);
+  if (!tk.lastPreview) drawStandIn(tk, h);
   return true;
 }
 
@@ -382,7 +383,7 @@ export function tangentTo(tk: Tools, h: Snap | null): h is Snap & { kind: "free"
 /** T-4210, T-5443: the segment from `o` to `h` laid on the page; null where the worker lays another route
  * (`tangentTo`) or the code is not loaded yet */
 export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
-  return tangentTo(tk, h) ? ghostTangent(o, h.lx, h.ly, tk.heightOf(tk.endOf(h), h.lx, h.ly), tk.tangentSpec()) : null;
+  return tangentTo(tk, h) ? ghostTangent(o, h.lx, h.ly, heightOf(tk, tk.endOf(h), h.lx, h.ly), tangentSpec(tk)) : null;
 }
 
 /** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
@@ -393,8 +394,8 @@ function laidFromStart(tk: Tools, h: Snap | null) {
   const st = tk.start;
   if (!st || !h || !tangentTo(tk, h) || (st.end.kind === "free" && st.beside != null)) return null;
   const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
-  const o = lv?.st === st && lv.spec === JSON.stringify(tk.tangentSpec()) ? lv : { lx, ly, dir: st.dir ?? tk.trackHeading(st, lx, ly, h), z: st.z ?? tk.heightOf(st.end, lx, ly) };
-  return tk.localGhost(twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);
+  const o = lv?.st === st && lv.spec === JSON.stringify(tangentSpec(tk)) ? lv : { lx, ly, dir: st.dir ?? trackHeading(tk, st, lx, ly, h), z: st.z ?? heightOf(tk, st.end, lx, ly) };
+  return localGhost(tk, twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);
 }
 
 /** whether track can leave start `st` both ways along it (as the worker resolves it, draw.rs `resolve`): on a piece
@@ -413,7 +414,7 @@ export function startLocal(tk: Tools, h: Snap | null = tk.hover) {
 
 /** T-4210: answer `a`'s figures on the shape laid on the page for the pointer's spot */
 export function localAs(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
-  const g = tk.startLocal();
+  const g = startLocal(tk);
   return g ? { ...g.a, ok: a.ok, cost: a.cost, mult: a.mult, issues: a.issues, ground: a.ground, noFlyover: a.noFlyover } : null;
 }
 
@@ -421,15 +422,15 @@ export function localAs(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
  * state after a pan's street speeds land, an hour's trips): the ghost is drawn from what the page has, the start, its
  * heading if it has one and the pointer, until the checked answer replaces it. A click still waits for its own. */
 export function drawStandIn(tk: Tools, h: Snap) {
-  const g = tk.startLocal(h);
-  if (g) return tk.drawLaid(g.a);
+  const g = startLocal(tk, h);
+  if (g) return drawLaid(tk, g.a);
   const st = tk.start!, [sx, sy] = toLocal(st.lng, st.lat);
-  tk.standIn(sx, sy, h, st.dir ?? tk.trackHeading(st, sx, sy, h), st.z ?? tk.heightOf(st.end, sx, sy));
+  tk.standIn(sx, sy, h, st.dir ?? trackHeading(tk, st, sx, sy, h), st.z ?? heightOf(tk, st.end, sx, sy));
 }
 
 /** the stand-in ghost from (sx, sy), leaving along `dir` when given, at height `z` (m), to the pointer's `h` */
 export function standIn(tk: Tools, sx: number, sy: number, h: Snap, dir: [number, number] | undefined, z: number) {
-  const pts = standInPts(sx, sy, h.lx, h.ly, dir, z, tk.heightOf(tk.endOf(h), h.lx, h.ly));
+  const pts = standInPts(sx, sy, h.lx, h.ly, dir, z, heightOf(tk, tk.endOf(h), h.lx, h.ly));
   tk.bent = null;
   tk.overlay.renderer.setPreview(strokesFromPreview(pts, false, undefined, true, undefined, singleTrack.peek() ? 0 : 255, highSpeed.peek(), tramTrack.peek()));
   tk.overlay.invalidate();
@@ -438,7 +439,7 @@ export function standIn(tk: Tools, sx: number, sy: number, h: Snap, dir: [number
 /** T-4210: a ghost laid on the page, drawn as it is (no answer to bend yet) */
 export function drawLaid(tk: Tools, a: PreviewAnswer) {
   tk.bent = null;
-  tk.overlay.renderer.setPreview(laidStrokes(a, tk.tangentSpec()));
+  tk.overlay.renderer.setPreview(laidStrokes(a, tangentSpec(tk)));
   tk.overlay.invalidate();
 }
 
@@ -452,18 +453,18 @@ export function clickEnd(s: Snap, rc: RealClick, sc: StreetClick): [number, numb
  * the click's spot, else the ghost as shown; and the run's onward start set for the ghost until the answer */
 export function clickAhead(tk: Tools, p: PreviewAnswer | null, s: Snap, chain: boolean): Strokes | null {
   const r = tk.overlay.renderer;
-  const laid = tk.startLocal(s), shown = tk.bent?.a ?? tk.lastPreview;
+  const laid = startLocal(tk, s), shown = tk.bent?.a ?? tk.lastPreview;
   const q = p ?? laid?.a ?? null;
   tk.stampExact = !!q;
-  const st = q ? (q.pts.length < 6 ? null : q === p ? tk.ghostStrokes(q) : laidStrokes(q, tk.tangentSpec())) : r.previewSrc;
+  const st = q ? (q.pts.length < 6 ? null : q === p ? tk.ghostStrokes(q) : laidStrokes(q, tangentSpec(tk))) : r.previewSrc;
   const stamp = st?.count ? { ...st, marks: undefined, chevrons: undefined } : null;
   tk.bent = null;
   // the heading the next start takes (segmentClick), so the ghost keeps its shape when the answer lands: the laid
   // segment's end (the track model's own), else the answer's or the ghost's as shown
   const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, toLngLat, toLocal, (q ?? shown)!.speeds) : null;
   const { lx, ly } = s, [lng, lat] = toLngLat(lx, ly);
-  tk.clicked = { onward: chain ? { lx, ly, lng, lat, dir: eh ? [eh.ux, eh.uy] : undefined, z: tk.heightOf(tk.endOf(s), lx, ly) } : null };
-  tk.drawOnward();
+  tk.clicked = { onward: chain ? { lx, ly, lng, lat, dir: eh ? [eh.ux, eh.uy] : undefined, z: heightOf(tk, tk.endOf(s), lx, ly) } : null };
+  drawOnward(tk);
   tk.place();
   return stamp;
 }
@@ -474,8 +475,8 @@ export function drawOnward(tk: Tools) {
   if (o && h && !tk.endRun && !tk.tooFar(h, o)) {
     const [ax, ay] = tk.screen(o.lx, o.ly), [bx, by] = tk.screen(h.lx, h.ly);
     if (Math.hypot(ax - bx, ay - by) >= 3) {
-      const g = tk.localGhost(o, h);
-      return g ? tk.drawLaid(g.a) : tk.standIn(o.lx, o.ly, h, o.dir, o.z);
+      const g = localGhost(tk, o, h);
+      return g ? drawLaid(tk, g.a) : tk.standIn(o.lx, o.ly, h, o.dir, o.z);
     }
   }
   tk.clearPreview();
@@ -530,7 +531,7 @@ export function straightOn(tk: Tools): boolean {
  * branch off the middle of track goes straight either way); anything else as it is */
 export function straight(tk: Tools, s: Snap): Snap {
   const st = tk.start;
-  if (!st?.dir || s.kind !== "free" || !tk.straightOn()) return s;
+  if (!st?.dir || s.kind !== "free" || !straightOn(tk)) return s;
   const [sx, sy] = toLocal(st.lng, st.lat), [ux, uy] = st.dir;
   const t = (s.lx - sx) * ux + (s.ly - sy) * uy;
   return { kind: "free", lx: sx + t * ux, ly: sy + t * uy };
@@ -558,7 +559,7 @@ export function nearPts(tk: Tools, lines: Float32Array[], px: number, py: number
 export function ownTrackOut(tk: Tools, at: LngLatish | null): "sent" | null {
   if (!at || !tk.flying.length) return null;
   const p = tk.map.project([at.lng, at.lat]);
-  return tk.nearPts(tk.flying.map((f) => f.pts), p.x, p.y) ? "sent" : null;
+  return nearPts(tk, tk.flying.map((f) => f.pts), p.x, p.y) ? "sent" : null;
 }
 
 /** T-4311: a segment's line from `from` through a real or street route's points (none: straight) to (ex, ey), local x, y, z
@@ -613,7 +614,7 @@ export function schedulePaint(tk: Tools, ghost: boolean) {
     tk.paintRaf = 0;
     const g = tk.paintGhost;
     tk.paintGhost = false;
-    if (g) tk.drawGhost();
+    if (g) drawGhost(tk);
     tk.place();
   });
 }
@@ -644,9 +645,9 @@ export function showPreview(tk: Tools, a: PreviewAnswer, key: string, newest = t
 export function drawGhost(tk: Tools) {
   const a = tk.lastPreview;
   if (!a || tk.clicked) return;
-  const b = tk.previewKey !== tk.wantKey && !tk.snapped ? tk.localAs(a) : null;
+  const b = tk.previewKey !== tk.wantKey && !tk.snapped ? localAs(tk, a) : null;
   tk.bent = b ? { from: a, a: b } : null;
-  tk.overlay.renderer.setPreview(b ? laidStrokes(b, tk.tangentSpec()) : a.pts.length >= 6 ? tk.ghostStrokes(a) : null);
+  tk.overlay.renderer.setPreview(b ? laidStrokes(b, tangentSpec(tk)) : a.pts.length >= 6 ? tk.ghostStrokes(a) : null);
   tk.overlay.invalidate();
 }
 
