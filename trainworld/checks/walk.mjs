@@ -91,7 +91,6 @@ async function walkSave(games, url, name, cameras, dir) {
     const shots = [];
     for (const c of cameras) {
       await g.act.camera(c.at, c.zoom);
-      for (let k = 0; k < 40 && !(await g.state.mapIdle()); k++) await g.page.waitForTimeout(250);
       shots.push(await g.shot(join(dir, name + '-' + c.name + '.png')));
     }
     return { shots, errors: g.pageErrors() };

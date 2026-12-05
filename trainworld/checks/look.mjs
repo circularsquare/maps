@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 
 /** the map has drawn what it was asked to (a moving or loading map is not a shot) */
-const settle = async (g) => { for (let k = 0; k < 40 && !(await g.state.mapIdle()); k++) await g.page.waitForTimeout(250); };
+const settle = (g) => g.mapIdle();
 
 async function runSteps(g, steps, shotsDir, shots) {
   const take = async (name) => { await settle(g); shots.push(await g.shot(join(shotsDir, name.replace(/\.png$/, '') + '.png'))); };
