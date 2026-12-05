@@ -602,22 +602,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend
+- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-05, agent strict-cycle-option-a)
   - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5416 [P1] {L:track-rework} Per-run Pinned/Auto stop model and LRS1 save (Stage 1) (taking, 2026-12-04, agent exact-stop-runstop-s1)
-  - Context: Neon-approved design landed (80d3afeae). Stage 1 builds RunStop Pinned/Auto model and LEVEL 72 LRS1 save after T-5420 and T-5418; UI split to T-5421.
-  - Goal: Sim stores explicit per-run Pinned/Auto stops in LRS1 (LEVEL 72); deleting a stop/platform always succeeds.
-  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5417 [P1] {L:track-rework} {after:T-5416} Freeze valid lines and emit break/mend impact (Stage 1)
+- T-5417 [P1] {L:track-rework} Freeze valid lines and emit break/mend impact (Stage 1) (taking, 2026-12-05, agent freeze-lines-impact-s1)
   - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
   - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5421 [P1] {L:track-rework} {after:T-5416} Exact-stop platform click and delete UI (T-5416 Stage 2)
-  - Context: UI/TS half of T-5416 after Stage 1 (LRS1 + stride-7 line_visits) lands. Platform clicks add/toggle one Pinned stop; turning Exact off converts to Auto.
-  - Goal: Clicking a platform on an exact line adds/toggles one Pinned stop cleanly (t5419 cases c and first pass).
-  - Other: notes/T-5416.md
 - T-5422 [P1] {L:track-rework} {after:T-5417} Wire confirm-before-apply and undo report UI (T-5417 Stage 2)
   - Context: TS/UI wiring for T-5417 using landed app/src/game/impact.ts after Stage 1 Rust impact triples land. Built edits ask first (Shift skips); other edits show keep/undo report.
   - Goal: Players get ask-first confirmation (Shift-skippable) and post-edit break/mend reports; t5419 case a passes.
@@ -641,11 +633,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-rework} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5455 [P1] {L:track-rework} {after:T-5416} Auto-crossovers match host track kind and support outer bundle tracks (taking, 2026-12-04, agent autoxo-kind-outer)
-  - Context: Anita 12-04: crossovers.rs hardcodes TrackKind::Regular for family-0 rail (downgrading high-speed lines' auto-crossovers), and outer-track crossovers on a straight 4-track AABB refused with NoRoomForCrossovers.
-  - Goal: Auto-laid crossovers match their host track kind (including high-speed, keeping current curvature target) and place cleanly between any two tracks in a 3+/4-track bundle (including outer tracks 0<->3 on AABB).
-- T-5462 [P1] {L:track-rework} {after:T-5455} Shorter default auto-crossovers and overlapping X scissors
-  - Context: Auto-laid crossovers currently target full line speed (v_cap: ~170m at 160 km/h, ~320m at 300 km/h) and Terminal double crossovers lay two consecutive spans. Per Anita (2026-12-04): cap default auto-crossover speed (~55-60 km/h, ~3x shorter; manual crossovers uncapped) and prefer overlapping X scissors on one host span over two consecutive crossovers. Brief: notes/brief-t5462-short-x-crossovers.md.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
