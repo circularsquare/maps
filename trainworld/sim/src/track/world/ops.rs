@@ -39,6 +39,15 @@ pub(crate) fn last_line(ops: &[Op], l: u32) -> Option<&Option<LineData>> {
     })
 }
 
+/// The kept return the last op in `ops` setting line `l`'s return gives it, as `last_line`.
+pub(crate) fn last_back(ops: &[Op], l: u32) -> Option<&Option<RoutedBack>> {
+    ops.iter().rev().find_map(|o| match o {
+        Op::Back { id, back } if *id == l => Some(back),
+        Op::Batch(v) => last_back(v, l),
+        _ => None,
+    })
+}
+
 /// T-5418: whether an op in `ops` (inside batches too) writes or removes piece `e`.
 pub(crate) fn edge_set_in(ops: &[Op], e: u32) -> bool {
     ops.iter().any(|o| match o {
@@ -886,10 +895,13 @@ impl TrackWorld {
                         continue;
                     }
                     let mut restore_plats = None;
-                    if fwd_uses {
+                    let vias_move = n.line_vias(l).iter().any(|v| v.piece == edge && v.s as f64 >= len1);
+                    if fwd_uses || vias_move {
                         let mut d = n.line_data(l).unwrap();
-                        d.path = split_path(&d.path);
-                        // T-4929: and its waypoints past where it fell go to the second half
+                        if fwd_uses {
+                            d.path = split_path(&d.path);
+                        }
+                        // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
                         for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
                             (v.piece, v.s) = (new_edge, v.s - len1 as f32);
                         }
@@ -918,9 +930,6 @@ impl TrackWorld {
                 if !n.edge_ok(id) {
                     return Err(Issue::NoSuchEdge { edge: id });
                 }
-                let users = lines_using(n, id);
-                // a reroute never adds a reversal the player did not choose (T-797)
-                let turns: Vec<usize> = users.iter().map(|&l| n.turn_count(n.line_stops(l), n.line_path(l))).collect();
                 let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = n
                     .stations
                     .iter()
@@ -934,23 +943,11 @@ impl TrackWorld {
                         Some((leader, st.spread.clone(), next))
                     })
                     .collect();
+                // T-5417: DeleteEdge only deletes the piece and prunes spreads; lines are re-derived in the single pass.
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
                 for (leader, _, next) in &pruned {
                     self.net.set_station_spread(*leader, next.clone());
                 }
-                for (l, turns) in users.into_iter().zip(turns) {
-                    let mut d = self.net.line_data(l).unwrap();
-                    if let Some(path) = self.net.route(&d.stops, d.rules(self.net.rule_line(l))).filter(|p| self.net.turn_count(&d.stops, p) <= turns && self.net.route_runs(l, &d.stops, p)) {
-                        d.path = path;
-                        // T-3954: the kept return the new path clears goes back after the line (`inv` is reversed)
-                        if let Some(kept) = self.net.line_back[l as usize].clone() {
-                            inv.push(Op::Back { id: l, back: Some(kept) });
-                        }
-                        let old = self.net.set_line(l, Some(d))?;
-                        inv.push(Op::Line { id: l, data: old });
-                    }
-                }
-                inv.reverse();
                 for (leader, was, _) in pruned {
                     inv.push(Op::Spread { node: leader, pushes: was });
                 }

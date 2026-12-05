@@ -1,0 +1,609 @@
+//! T-5417 Stage 1 tests: freeze valid lines on edits & emit break/mend/bridge impact.
+
+use super::*;
+use crate::track::compile::WAY_AB;
+use crate::track::vias::Via;
+use crate::track::wasm::TrackApi;
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a
+}
+
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+
+fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
+    a.iter().chain(b.iter()).copied().collect()
+}
+
+fn st_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.node_count() as u32)
+        .filter(|&k| n.node_ok(k) && n.platform_len(k) > 0)
+        .min_by(|&p, &q| {
+            let dp = (n.node_x[p as usize] - x).hypot(n.node_y[p as usize] - y);
+            let dq = (n.node_x[q as usize] - x).hypot(n.node_y[q as usize] - y);
+            dp.total_cmp(&dq)
+        })
+        .unwrap()
+}
+
+fn edge_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32)
+        .filter(|&e| n.edge_ok(e))
+        .min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1))
+        .unwrap()
+}
+
+fn add_st(a: &mut TrackApi, x: f64, y: f64, name: &str) -> u32 {
+    let e = edge_near(a, x, y);
+    let n = a.w.net.edge_tracks[e as usize];
+    assert_eq!(a.add_station_as(3, e, x, y, 120, name.into(), 0, n, x, y), 0, "{name}: {}", a.issue_text());
+    st_near(a, x, y)
+}
+
+fn make_line(a: &mut TrackApi, stops: &[u32], name: &str) -> u32 {
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 1, 30.0, 180.0, 0, 0xff0000, name.into()), 0, "{name}: {}", a.issue_text());
+    id
+}
+
+fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
+    [2.0, e as f64, x, y, 0.0]
+}
+
+/// A line's run 0 and kept return as the (far node, track key) of each entry, with its runs.
+type Route = (Vec<(u32, u8)>, Option<Vec<(u32, u8)>>, [Vec<RunStop>; 2]);
+
+fn route(w: &TrackWorld, l: u32) -> Route {
+    let n = &w.net;
+    let at = |p: &[PathEntry]| p.iter().map(|&p| (n.path_nodes(p).1, path_key(p))).collect();
+    (at(n.line_path(l)), n.line_back[l as usize].as_ref().map(|b| at(&b.path)), n.line_runs(l).clone())
+}
+
+fn live_nodes(w: &TrackWorld) -> Vec<bool> {
+    (0..w.net.node_count() as u32).map(|n| w.net.node_ok(n)).collect()
+}
+
+/// `r` through only the nodes live before an edit (`was`) and after it, so a piece the edit cut or joined runs the same.
+fn on_kept(w: &TrackWorld, was: &[bool], r: &Route) -> Route {
+    let keep = |v: &Vec<(u32, u8)>| {
+        let mut o: Vec<(u32, u8)> = v.iter().copied().filter(|&(n, _)| was.get(n as usize).copied().unwrap_or(false) && w.net.node_ok(n)).collect();
+        o.dedup();
+        o
+    };
+    (keep(&r.0), r.1.as_ref().map(keep), r.2.clone())
+}
+
+fn line_snap(w: &TrackWorld, l: u32) -> (Vec<PathEntry>, Option<RoutedBack>, [Vec<RunStop>; 2], Vec<Via>, bool) {
+    let n = &w.net;
+    (
+        n.line_path(l).to_vec(),
+        n.line_back[l as usize].clone(),
+        n.line_runs(l).clone(),
+        n.line_vias(l).to_vec(),
+        n.line_broken[l as usize],
+    )
+}
+
+/// 1. Adding a terminus stop to A lays a turnback crossover splitting B's pieces; B stays frozen and has no impact row.
+#[test]
+fn t5417_unrelated_frozen() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 600.0, 0.0, "S0");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "S1");
+    let s2 = add_st(&mut a, 4200.0, 0.0, "S2");
+    let s3 = add_st(&mut a, 5400.0, 0.0, "S3");
+    let la = make_line(&mut a, &[s0, s1], "A");
+    let lb = make_line(&mut a, &[s0, s3], "B");
+    let (was, b_before) = (live_nodes(&a.w), route(&a.w, lb));
+    assert!(!a.line_broken(lb));
+    assert_eq!(a.add_stop(la, s2), 0, "{}", a.issue_text());
+    assert_eq!(on_kept(&a.w, &was, &route(&a.w, lb)), on_kept(&a.w, &was, &b_before), "B's path, return and runs unchanged");
+    assert!(!a.line_broken(lb));
+    let imp = a.edit_impact();
+    assert!(!imp.chunks(3).any(|c| c[0] as u32 == lb), "B has no impact row: {imp:?}");
+}
+
+/// 2. With one-way track elsewhere and a line C with no kept return far from the edit, drawing unrelated track leaves C untouched.
+#[test]
+fn t5417_no_back_watch_reach() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    // Corridor 1: one-way single track far away
+    assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(2000.0, 3000.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let ow = edge_near(&a, 1000.0, 3000.0);
+    assert_eq!(a.set_edge_oneway(ow, 1), 0, "{}", a.issue_text());
+    // Corridor 2: line C on double track with line_back = None
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "C0");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "C1");
+    let lc = make_line(&mut a, &[s0, s1], "C");
+    a.w.net.line_back[lc as usize] = None;
+    let c_before = line_snap(&a.w, lc);
+    // Unrelated track elsewhere
+    assert_eq!(a.add_route(&ends(free(0.0, -3000.0), free(2000.0, -3000.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(line_snap(&a.w, lc), c_before, "C completely untouched");
+    assert!(a.edit_impact().is_empty());
+}
+
+/// Build a Line-4-shaped fixture: double track 0..3000 with a long 2-way loop at the east end (3000 -> 5000 -> loop -> 3000),
+/// stations W (600) and E (2400) so a line runs out on track X, around the far loop, and back on track Y.
+fn line4_fixture() -> (TrackApi, u32, u32, u32) {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let end_e = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 3000.0).abs() < 10.0).unwrap();
+    // Long single-track loop from end_e out to x=5500 and back to end_e
+    assert_eq!(a.add_route(&ends([1.0, end_e as f64, 3000.0, 0.0, 0.0], free(5500.0, 800.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let far = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 5500.0).abs() < 20.0).unwrap();
+    assert_eq!(a.add_route(&ends([1.0, far as f64, 5500.0, 800.0, 0.0], [1.0, end_e as f64, 3000.0, 0.0, 0.0]), &[4500.0, -800.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    // West end single-track stub so W can turn
+    let end_w = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize].abs() < 10.0).unwrap();
+    assert_eq!(a.add_route(&ends([1.0, end_w as f64, 0.0, 0.0, 0.0], free(-400.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let sw = add_st(&mut a, 600.0, 0.0, "W");
+    let se = add_st(&mut a, 2400.0, 0.0, "E");
+    let l4 = make_line(&mut a, &[sw, se], "L4");
+    // Store the real closed cycle through the far loop (out on X, around the loop at x=5500, back on Y)
+    let mut d = a.w.net.line_data(l4).unwrap();
+    let cr_runs = [vec![sw, se], vec![se, sw]];
+    let cr = crate::track::net::CycleRuns {
+        runs: [&cr_runs[0], &cr_runs[1]],
+        vias: [&[], &[]],
+        one_way: false,
+        tram: false,
+        line: Some(l4),
+        turn_s: crate::track::net::TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
+        exact: [&d.runs[0], &d.runs[1]],
+        fresh: &[],
+    };
+    let cy = a.w.net.route_cycle(&cr, None).expect("L4 closes through the far loop");
+    let [r0, r1] = cy.runs;
+    d.path = r0;
+    let bk = RoutedBack { stops: vec![se, sw], path: r1 };
+    assert_eq!(a.run_free(Op::Batch(vec![Op::Line { id: l4, data: Some(d) }, Op::Back { id: l4, back: Some(bk) }]), false), 0, "{}", a.issue_text());
+    (a, sw, se, l4)
+}
+
+/// 3 & 4. Manual crossover bridging: faster crossover bridges Line 4 (`Bridged`); non-faster crossover leaves it frozen.
+#[test]
+fn t5417_bridge_line4_and_not_slower() {
+    let (mut a, _sw, _se, l4) = line4_fixture();
+    let e_host = edge_near(&a, 2000.0, 0.0);
+    let (s0, s1) = (a.w.net.project(e_host, 2050.0, 0.0).0, a.w.net.project(e_host, 2250.0, 0.0).0);
+    let plan = a.plan_crossover(e_host, [s0, s1], [0, 1], 3, false).expect("crossover planned");
+    let len_before = a.w.net.line_path(l4).len() + a.w.net.line_back[l4 as usize].as_ref().map_or(0, |b| b.path.len());
+    let snap_before = line_snap(&a.w, l4);
+    a.w.manual_xo = true;
+    assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issue_text());
+    a.w.manual_xo = false;
+    let imp = a.edit_impact();
+    assert!(imp.chunks(3).any(|c| c[0] as u32 == l4 && c[1] as u8 == Impact::Bridged as u8), "expected Bridged row: {imp:?}");
+    let len_after = a.w.net.line_path(l4).len() + a.w.net.line_back[l4 as usize].as_ref().map_or(0, |b| b.path.len());
+    assert!(len_after <= len_before, "bridged cycle is shorter/simpler");
+    // Undo puts the loop back element-for-element
+    assert_eq!(a.undo(), 0);
+    assert_eq!(line_snap(&a.w, l4), snap_before, "undo restores loop exactly");
+
+    // Not-faster crossover: after bridging onto 2050..2250, a second crossover further east past E (2700..2900) is slower -> no move, no row
+    let plan_fast = a.plan_crossover(e_host, [s0, s1], [0, 1], 3, false).unwrap();
+    a.w.manual_xo = true;
+    assert_eq!(a.run(Op::Batch(plan_fast.ops)), 0);
+    a.w.manual_xo = false;
+    let e_far = edge_near(&a, 2750.0, 0.0);
+    let (m0, m1) = (a.w.net.project(e_far, 2650.0, 0.0).0, a.w.net.project(e_far, 2850.0, 0.0).0);
+    let plan_far = a.plan_crossover(e_far, [m0, m1], [0, 1], 3, false).expect("second crossover planned");
+    let (was, before) = (live_nodes(&a.w), route(&a.w, l4));
+    a.w.manual_xo = true;
+    assert_eq!(a.run(Op::Batch(plan_far.ops)), 0, "{}", a.issue_text());
+    assert!(!a.w.manual_xo, "taken by the edit");
+    assert_eq!(on_kept(&a.w, &was, &route(&a.w, l4)), on_kept(&a.w, &was, &before), "not-faster crossover does not move L4");
+    assert!(!a.edit_impact().chunks(3).any(|c| c[0] as u32 == l4), "no Bridged row when not faster");
+}
+
+/// 5. Auto-laid turnback crossover for line A never bridge-reroutes line B (`manual_xo == false`).
+#[test]
+fn t5417_auto_xo_never_bridges() {
+    let (mut a, sw, se, l4) = line4_fixture();
+    let sm = add_st(&mut a, 1500.0, 0.0, "M");
+    let runs_before = a.w.net.line_runs(l4).clone();
+    let has_loop_before = a.w.net.line_path(l4).len() + a.w.net.line_back[l4 as usize].as_ref().map_or(0, |b| b.path.len());
+    a.set_auto_crossovers(true);
+    let _la = make_line(&mut a, &[sw, sm], "A");
+    let _ = se;
+    assert_eq!(a.w.net.line_runs(l4), &runs_before, "auto crossover never bridges L4");
+    assert!(!a.edit_impact().chunks(3).any(|c| c[0] as u32 == l4 && c[1] as u8 == Impact::Bridged as u8));
+    let len_after = a.w.net.line_path(l4).len() + a.w.net.line_back[l4 as usize].as_ref().map_or(0, |b| b.path.len());
+    assert!(len_after >= has_loop_before, "L4 still uses its loop");
+}
+
+/// 6. `manual_xo` comes from `add_route` drawing a crossover (`route_is_crossover`) and lasts one commit: (i) a preview
+/// sets nothing, (ii) a refused drawn crossover leaves the next edit unflagged, (iv) a crossover there before, re-sent by
+/// a flagged edit, is no new one; the drawn crossover itself bridges L4.
+#[test]
+fn t5417_manual_xo_scoped() {
+    let (mut a, _sw, _se, l4) = line4_fixture();
+    let bridged = |a: &TrackApi| a.edit_impact().chunks(3).any(|c| c[0] as u32 == l4 && c[1] as u8 == Impact::Bridged as u8);
+    let e_host = edge_near(&a, 2000.0, 0.0);
+    let draw = |a: &mut TrackApi, x0: f64, x1: f64| {
+        a.set_route_join(&[x0, 2.0, x1, -2.0]);
+        a.add_route(&[on(e_host, x0, 2.0), on(e_host, x1, -2.0)].concat(), &[], 1, false)
+    };
+    // (i)
+    a.set_route_join(&[2050.0, 2.0, 2250.0, -2.0]);
+    let _ = a.preview_route(&[on(e_host, 2050.0, 2.0), on(e_host, 2250.0, -2.0)].concat(), &[], 1, false);
+    assert!(!a.w.manual_xo);
+    assert_eq!(a.add_route(&ends(free(1000.0, -500.0), free(2000.0, -500.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert!(!a.w.manual_xo && !bridged(&a));
+    // (ii)
+    assert_ne!(draw(&mut a, 1500.0, 1515.0), 0, "too short to lay");
+    assert!(!a.w.manual_xo);
+    let (snap, was, before) = (line_snap(&a.w, l4), live_nodes(&a.w), route(&a.w, l4));
+    let (s0, s1) = (a.w.net.project(e_host, 2050.0, 0.0).0, a.w.net.project(e_host, 2250.0, 0.0).0);
+    let plan = a.plan_crossover(e_host, [s0, s1], [0, 1], 3, false).expect("crossover planned");
+    assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issue_text());
+    assert!(!bridged(&a), "a crossover nobody drew bridges nothing");
+    assert_eq!(on_kept(&a.w, &was, &route(&a.w, l4)), on_kept(&a.w, &was, &before));
+    // (iv)
+    let net = &a.w.net;
+    let xo = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.crossover_host_chain(e).is_some()).expect("the crossover");
+    let d = net.edge_data(xo).unwrap();
+    a.w.manual_xo = true;
+    assert_eq!(a.run(Op::Edge { id: xo, data: Some(d) }), 0, "{}", a.issue_text());
+    assert!(!a.w.manual_xo && !bridged(&a), "an old crossover is no new one");
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+    assert_eq!(line_snap(&a.w, l4), snap);
+    // drawn: `add_route` flags its own commit only
+    assert_eq!(draw(&mut a, 2050.0, 2250.0), 0, "{}", a.issue_text());
+    assert!(!a.w.manual_xo);
+    assert!(bridged(&a), "{:?}", a.edit_impact());
+}
+
+/// 6 (iii). A drawn crossover whose commit meets a problem already there (a ramp crossing its host half a level up, made
+/// outside the checks) takes `apply_checked_inner`'s retry, which still bridges.
+#[test]
+fn t5417_manual_xo_retry_bridges() {
+    let (mut a, _sw, _se, l4) = line4_fixture();
+    assert_eq!(a.add_route(&ends([0.0, 0.0, 1000.0, -600.0, 1.0], [0.0, 0.0, 1000.0, 600.0, 1.0]), &[], 1, false), 0, "{}", a.issue_text());
+    let ends_at = |a: &TrackApi, y: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 1000.0).abs() < 5.0 && (a.w.net.node_y[n as usize] - y).abs() < 5.0).unwrap();
+    let low: Vec<Op> = [ends_at(&a, -600.0)].iter().map(|&n| Op::Node { id: n, data: Some(NodeData { level: crate::track::lv::Lv::of_levels(0.0), ..a.w.net.node_data(n).unwrap() }) }).collect();
+    assert!(a.w.apply_and_derive(Op::Batch(low)).is_ok());
+    let e_host = edge_near(&a, 2000.0, 0.0);
+    let cross = edge_near(&a, 1000.0, 300.0);
+    assert!(a.w.net.validate(&[e_host, cross], &[], &[]).iter().any(|i| matches!(i, Issue::Crossing { .. })), "a crossing there before");
+    a.set_route_join(&[2050.0, 2.0, 2250.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e_host, 2050.0, 2.0), on(e_host, 2250.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issue_text());
+    assert!(a.edit_impact().chunks(3).any(|c| c[0] as u32 == l4 && c[1] as u8 == Impact::Bridged as u8), "{:?}", a.edit_impact());
+}
+
+/// 7. Deleting a track under B, setting one-way against B, and deleting a Pinned platform each succeed and report Broken/LostStop (no ExactStopInUse).
+#[test]
+fn t5417_broken_reported() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    assert_eq!(a.set_line_exact(lb, true), 0, "{}", a.issue_text());
+    let e = edge_near(&a, 1500.0, 0.0);
+
+    // Single-track reduction preview returns B's row (not empty!)
+    let rem_rows = a.track_removal_lines(&[e], &[0], &[]);
+    assert_eq!(rem_rows, vec![lb as f64, 0.0, 1.0, 0.0], "removal_lines_for returns B's Broken row");
+
+    // Deleting track under B succeeds and reports Broken
+    let snap = line_snap(&a.w, lb);
+    assert_eq!(a.delete_track(e, 0), 0, "{}", a.issue_text());
+    assert!(a.line_broken(lb));
+    assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(line_snap(&a.w, lb), snap, "undo exact after track delete");
+
+    // Setting one-way against B succeeds and reports Broken (flip slot 0 from WAY_BA to WAY_AB)
+    assert_eq!(a.set_tracks_way(&[e], &[0], &[WAY_AB]), 0, "{}", a.issue_text());
+    assert!(a.line_broken(lb));
+    assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(line_snap(&a.w, lb), snap, "undo exact after way flip");
+}
+
+/// 8. `apply_raw(Op::DeleteEdge)` alone leaves B's path and line_back unchanged (no inline reroute).
+#[test]
+fn t5417_delete_edge_no_inline_reroute() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    let e = edge_near(&a, 1500.0, 0.0);
+    let path_before = a.w.net.line_path(lb).to_vec();
+    let back_before = a.w.net.line_back[lb as usize].clone();
+    let inv = a.w.apply_raw(Op::DeleteEdge { id: e }).unwrap();
+    assert_eq!(a.w.net.line_path(lb), &path_before[..], "apply_raw DeleteEdge does not rewrite path");
+    assert_eq!(a.w.net.line_back[lb as usize], back_before, "apply_raw DeleteEdge does not drop line_back");
+    let _ = a.w.apply_raw(inv);
+}
+
+/// 9. `Op::Split` remaps run-1 vias past `len1` even when `back_uses && !fwd_uses`.
+#[test]
+fn t5417_split_back_vias() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(0.0, 1000.0), free(3000.0, 1000.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    let e_other = edge_near(&a, 1500.0, 1000.0);
+    let back_entry = a.w.net.entry_for(e_other, 0);
+    // Give lb a return run over e_other (while fwd does NOT use e_other) with a run-1 via at s = 2000.0
+    let mut d = a.w.net.line_data(lb).unwrap();
+    let k = a.w.net.edge_recs[e_other as usize].recs()[0].key;
+    d.vias = vec![Via { run: 1, hop: (s1, s0), hop_idx: 0, piece: e_other, key: k, s: 2000.0 }];
+    assert!(a.w.net.set_line(lb, Some(d)).is_ok());
+    a.w.net.line_back[lb as usize] = Some(RoutedBack { stops: vec![s1, s0], path: vec![back_entry] });
+    let node = a.w.net.alloc_node();
+    let new_edge = a.w.net.alloc_edge();
+    let inv = a.w.apply_raw(Op::Split { edge: e_other, s: 1200.0, node, new_edge }).unwrap();
+    let vias = a.w.net.line_vias(lb);
+    assert_eq!(vias.len(), 1);
+    assert_eq!(vias[0].piece, new_edge, "run-1 via moved to second half");
+    assert!((vias[0].s - 800.0).abs() < 5.0, "via chainage shifted by len1: {}", vias[0].s);
+    let _ = a.w.apply_raw(inv);
+}
+
+/// 10 & 11. Already-broken line (including `path = []`) auto-mends when new track connects its stops, and undo restores exact state.
+#[test]
+fn t5417_mended_and_undo_exact() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    // Two disconnected stubs with stations A and B
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let sa = add_st(&mut a, 400.0, 0.0, "A");
+    let sb = add_st(&mut a, 2600.0, 0.0, "B");
+    let lb = a.new_line_id();
+    // Create a broken line with path = []
+    assert_eq!(a.set_line_with_trains(lb, &[], 4, 2, 1, 30.0, 180.0, 0, 0xff0000, "B".into()), 0, "{}", a.issue_text());
+    let mut d = a.w.net.line_data(lb).unwrap();
+    d.stops = vec![sa, sb];
+    d.runs = crate::track::runs::autofill(&a.w.net, &[vec![], vec![]], &[sa, sb], false);
+    d.path.clear();
+    a.w.apply(Op::Line { id: lb, data: Some(d) }).unwrap();
+    assert!(a.line_broken(lb) && a.w.net.line_path(lb).is_empty(), "B starts broken with path = []");
+    let snap = line_snap(&a.w, lb);
+    // Connect the two stubs at x=1000 and x=2000 (touching neither A nor B!)
+    let n1 = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 1000.0).abs() < 10.0).unwrap();
+    let n2 = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 10.0).unwrap();
+    assert_eq!(a.add_route(&ends([1.0, n1 as f64, 1000.0, 0.0, 0.0], [1.0, n2 as f64, 2000.0, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issue_text());
+    assert!(!a.line_broken(lb) && !a.w.net.line_path(lb).is_empty(), "B auto-mended");
+    assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Mended as u8 as f64, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(line_snap(&a.w, lb), snap, "undo restores broken path=[] state exactly");
+}
+
+/// 12. Built-track (`final_`) edit that breaks B applies at once, asking nothing (Anita 2026-12-05), and reports B's row.
+#[test]
+fn t5417_final_applies() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let e = edge_near(&a, 1500.0, 0.0);
+    assert_eq!(a.run_free(Op::DeleteEdge { id: e }, true), 0, "{}", a.issue_text());
+    assert!(a.line_broken(lb));
+    assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
+}
+
+/// 13. Trial previews (`trial_impact` and `trial_light`) never clobber a committed edit's `edit_impact()`.
+#[test]
+fn t5417_trial_keeps_report() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    let e = edge_near(&a, 1500.0, 0.0);
+    assert_eq!(a.delete_track(e, 0), 0, "{}", a.issue_text());
+    let committed = a.edit_impact();
+    assert_eq!(committed, vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
+    let _ = a.w.trial_impact(Op::Batch(vec![]));
+    let _ = a.w.trial_light(Op::Batch(vec![]), |_| ());
+    assert_eq!(a.edit_impact(), committed, "trials did not clobber committed report");
+}
+
+/// 14. Seeded property test: lines without a row stay frozen, every `line_broken` flip has a `Broken`/`Mended` row,
+/// and `trial_impact(op)` equals committed `edit_impact()`.
+#[test]
+fn t5417_no_silent_change() {
+    let mut rng = 0x5417_u64;
+    let mut next = || {
+        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (rng >> 33) as u32
+    };
+    for case in 0..60 {
+        let mut a = api();
+        a.set_auto_crossovers(false);
+        let tracks = if case % 2 == 0 { 2 } else { 4 };
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], tracks, false), 0);
+        assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(4000.0, 2000.0)), &[], 2, false), 0);
+        let s0 = add_st(&mut a, 500.0, 0.0, "A");
+        let s1 = add_st(&mut a, 2000.0, 0.0, "B");
+        let s2 = add_st(&mut a, 3500.0, 0.0, "C");
+        let s3 = add_st(&mut a, 500.0, 2000.0, "D");
+        let s4 = add_st(&mut a, 3500.0, 2000.0, "E");
+        let lines = [
+            make_line(&mut a, &[s0, s1], "L0"),
+            make_line(&mut a, &[s1, s2], "L1"),
+            make_line(&mut a, &[s0, s2], "L2"),
+            make_line(&mut a, &[s3, s4], "L3"),
+        ];
+        if case % 3 == 0 {
+            let _ = a.set_line_exact(lines[(next() as usize) % 3], true);
+        }
+        let e = edge_near(&a, if next() % 2 == 0 { 1200.0 } else { 2800.0 }, 0.0);
+        let op = match next() % 3 {
+            0 => Op::DeleteEdge { id: e },
+            1 => {
+                let mut d = a.w.net.edge_data(e).unwrap();
+                d.tracks.set_slot_way(0, WAY_AB, true);
+                Op::Edge { id: e, data: Some(d) }
+            }
+            _ => Op::Station { node: s1, data: None },
+        };
+        let trial = a.w.trial_impact(op.clone());
+        let snaps: Vec<_> = lines.iter().map(|&l| line_snap(&a.w, l)).collect();
+        let (was, routes): (_, Vec<_>) = (live_nodes(&a.w), lines.iter().map(|&l| route(&a.w, l)).collect());
+        let r = a.run_free(op, false);
+        if let Ok(trial_rows) = trial {
+            assert_eq!(r, 0, "case {case}: trial ok => commit ok: {}", a.issue_text());
+            assert_eq!(a.edit_impact(), impact_triples(&trial_rows), "case {case}: trial_impact == edit_impact");
+            let imp = a.edit_impact();
+            for (i, &l) in lines.iter().enumerate() {
+                let after = line_snap(&a.w, l);
+                let has_row = imp.chunks(3).any(|c| c[0] as u32 == l);
+                if !has_row {
+                    assert_eq!(on_kept(&a.w, &was, &route(&a.w, l)), on_kept(&a.w, &was, &routes[i]), "case {case}: line {l} path, return or runs changed without row");
+                    assert_eq!(after.4, snaps[i].4, "case {case}: line {l} broken flipped without row");
+                }
+                if after.4 != snaps[i].4 {
+                    let want = if after.4 { Impact::Broken } else { Impact::Mended } as u8;
+                    assert!(imp.chunks(3).any(|c| c[0] as u32 == l && c[1] as u8 == want), "case {case}: broken flip missing row for {l}: {imp:?}");
+                }
+            }
+        }
+    }
+}
+
+/// 15. `removal_lines_for` compat adapter parity with `trial_impact` triples (`LostStop`, `Broken`, `LostVias`).
+#[test]
+fn t5417_removal_rows_parity() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 1500.0, 0.0, "B");
+    let s2 = add_st(&mut a, 2500.0, 0.0, "C");
+    let l = make_line(&mut a, &[s0, s1, s2], "L");
+    let rows = a.removal_lines(&[], &[s1]);
+    assert_eq!(rows, vec![l as f64, 1.0, 0.0, 0.0], "station removal reports loses-a-stop");
+    assert_eq!(a.remove_station(s1), 0, "{}", a.issue_text());
+    assert_eq!(a.edit_impact(), vec![l as f64, Impact::LostStop as u8 as f64, s1 as f64]);
+}
+
+/// 15, ferry lines: the pass is rail's; a port a ferry line stops at is not removed (`StationInUse`), so its confirm
+/// lists nothing, as before.
+#[test]
+fn t5417_removal_rows_ferry_port_refused() {
+    let mut a = api();
+    let ports: Vec<u32> = [(0.0, "P"), (4000.0, "Q"), (8000.0, "R")]
+        .iter()
+        .map(|&(x, name)| {
+            assert_eq!(a.add_port(x, -100.0, x, 0.0, name.into()), 0, "{}", a.issue_text());
+            a.last_port()
+        })
+        .collect();
+    let route: Vec<f64> = [0.0, 4000.0, 8000.0].iter().flat_map(|&x| [x, 0.0, crate::track::ferry::K_PORT as f64, 25.0 / 3.6]).collect();
+    let l = a.new_line_id();
+    assert_eq!(a.set_ferry_line(l, &ports, &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "F".into()), 0, "{}", a.issue_text());
+    assert!(a.removal_lines(&[], &[ports[1]]).is_empty());
+    assert_ne!(a.remove_station(ports[1]), 0);
+    assert!(a.issue_kinds().contains("StationInUse") && a.line_stops(l) == ports, "{}", a.issue_kinds());
+}
+
+/// R1 M1: a valid line keeping no return, its run 0 drawn the long way round (over a single-track arc, where no track
+/// has a partner), only has its return kept and its Auto stops settled when an edit touches its stop: run 0 stays.
+#[test]
+fn t5417_kept_line_run0_frozen() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0 && a.w.net.node_y[n as usize].abs() < 5.0).unwrap();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let p = node_at(&a, 1000.0);
+    assert_eq!(a.add_route(&ends([1.0, p as f64, 1000.0, 0.0, 0.0], free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let q = node_at(&a, 2000.0);
+    assert_eq!(a.add_route(&ends([1.0, q as f64, 2000.0, 0.0, 0.0], free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends([1.0, p as f64, 1000.0, 0.0, 0.0], [1.0, q as f64, 2000.0, 0.0, 0.0]), &[1500.0, 800.0, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    let arc = edge_near(&a, 1500.0, 700.0);
+    let (sw, se) = (add_st(&mut a, 500.0, 0.0, "W"), add_st(&mut a, 2500.0, 0.0, "E"));
+    let l = make_line(&mut a, &[sw, se], "L");
+    let len = a.w.net.edge_len[arc as usize];
+    assert_eq!(a.add_line_via_at(l, arc, 0, len / 2.0, 0, 0, -1, -1), 0, "{}", a.issue_text());
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.vias.clear();
+    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issue_text());
+    a.w.net.line_back[l as usize] = None;
+    let path = a.w.net.line_path(l).to_vec();
+    assert!(path.iter().any(|&p| path_edge(p) == arc) && a.w.net.check_line(l).is_ok(), "L runs the long way, valid");
+    let sd = a.w.net.station_data(sw);
+    assert_eq!(a.run(Op::Station { node: sw, data: sd }), 0, "{}", a.issue_text());
+    assert_eq!(a.w.net.line_path(l), &path[..], "run 0 not routed again");
+    assert!(!a.line_broken(l));
+}
+
+/// R1 M2: an `Op::Line` that only carries a line along with its track (`plats_renamed`) is not the player's edit, and
+/// the line broken by the same batch is reported, not refused.
+#[test]
+fn t5417_carried_line_not_edited() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 500.0, 0.0, "A");
+    let s1 = add_st(&mut a, 2500.0, 0.0, "B");
+    let lb = make_line(&mut a, &[s0, s1], "B");
+    assert_eq!(a.set_line_exact(lb, true), 0, "{}", a.issue_text());
+    // (the stations whose platforms the edit renames are set in it too)
+    let mut renamed: Vec<Op> = [s0, s1].iter().map(|&st| Op::Station { node: st, data: a.w.net.station_data(st) }).collect();
+    let picked = renamed.clone();
+    crate::track::world::plats_renamed(&a.w.net, &mut renamed, |_, side, p| (side, p ^ 1));
+    assert!(renamed.len() > picked.len());
+    let carried = op_info(&a.w.net, &Op::Batch(renamed.clone())).lines;
+    assert!(carried.is_empty(), "{carried:?}");
+    // the same platforms picked with no station set: the player's edit
+    assert_eq!(op_info(&a.w.net, &Op::Batch(renamed.split_off(picked.len()))).lines, vec![lb]);
+    let mut d = a.w.net.line_data(lb).unwrap();
+    d.name = "B2".into();
+    assert_eq!(op_info(&a.w.net, &Op::Line { id: lb, data: Some(d) }).lines, vec![lb], "the player's own edit");
+    let e = edge_near(&a, 1500.0, 0.0);
+    let mut ed = a.w.net.edge_data(e).unwrap();
+    ed.tracks.set_slot_way(0, WAY_AB, true);
+    let same = Op::Line { id: lb, data: a.w.net.line_data(lb) };
+    assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: e, data: Some(ed) }, same])), 0, "{}", a.issue_text());
+    assert!(a.line_broken(lb));
+    assert_eq!(a.edit_impact(), vec![lb as f64, Impact::Broken as u8 as f64, 0.0]);
+}
+
+/// R1 M4: a line returning on the partner track (keeping no return) is priced over both its runs, so a crossover the
+/// player draws before its terminus, faster than turning on the stub past it, bridges it.
+#[test]
+fn t5417_partner_return_line_bridges() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 10.0).unwrap();
+    for (x, to) in [(3000.0, 3600.0), (0.0, -400.0)] {
+        let n = node_at(&a, x);
+        assert_eq!(a.add_route(&ends([1.0, n as f64, x, 0.0, 0.0], free(to, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    }
+    let (sw, se) = (add_st(&mut a, 600.0, 0.0, "W"), add_st(&mut a, 2400.0, 0.0, "E"));
+    let l = make_line(&mut a, &[sw, se], "P");
+    assert!(a.w.net.line_back[l as usize].is_none() && !a.line_broken(l), "P returns on the partner track");
+    let e_host = edge_near(&a, 2000.0, 0.0);
+    let (s0, s1) = (a.w.net.project(e_host, 2100.0, 0.0).0, a.w.net.project(e_host, 2300.0, 0.0).0);
+    let plan = a.plan_crossover(e_host, [s0, s1], [0, 1], 3, false).expect("crossover planned");
+    a.w.manual_xo = true;
+    assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issue_text());
+    let imp = a.edit_impact();
+    assert!(imp.chunks(3).any(|c| c[0] as u32 == l && c[1] as u8 == Impact::Bridged as u8), "{imp:?}");
+}

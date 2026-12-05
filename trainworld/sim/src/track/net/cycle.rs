@@ -709,6 +709,43 @@ impl Network {
         Some(Cycle { runs, cost_s: f.cost, laid: f.laid, capped: pass.capped })
     }
 
+    /// T-5417: effective-seconds cost of a stored cycle `[run0, run1]` under the same cost function as `route_cycle`
+    /// (running time + turnarounds + reversals + wrong-way stub cost). Used to decide if a manual crossover is faster.
+    pub fn cycle_cost(&self, c: &CycleRuns, runs: &[Vec<PathEntry>; 2]) -> Option<f64> {
+        if runs[0].is_empty() {
+            return None;
+        }
+        let circle = c.runs[0].len() >= 2 && c.runs[0].first() == c.runs[0].last();
+        let all: Vec<PathEntry> = runs[0].iter().chain(&runs[1]).copied().collect();
+        let mut cost: f64 = all.iter().map(|&p| self.entry_time(p)).sum();
+        if !circle {
+            cost += c.turn_s.terminus_s;
+            if !runs[1].is_empty() {
+                cost += c.turn_s.terminus_s;
+            }
+        }
+        let n0 = runs[0].len();
+        let total = all.len();
+        for i in 0..total {
+            let (p, q) = (all[i], all[(i + 1) % total]);
+            if let Some(w) = self.stub_w(p, q) {
+                cost += crate::track::stubturn::wrong_s(w.len);
+            }
+            let at_run_end = !circle && (i + 1 == n0 || i + 1 == total);
+            if !at_run_end && self.turns_back(p, q) {
+                let node = self.path_nodes(p).1;
+                let r = usize::from(i >= n0);
+                let is_mid_stop = c.runs[r].len() > 2 && c.runs[r][1..c.runs[r].len() - 1].contains(&node);
+                if is_mid_stop {
+                    cost += c.turn_s.dwell_s + TURN_MIN_S;
+                } else if !self.turn_end(node) {
+                    cost += TURN_MIN_S;
+                }
+            }
+        }
+        Some(cost)
+    }
+
     /// The entries a cycle may leave its first stop `n` on: every track leaving it by a port or, at an anchor, both ways
     /// along its piece, and every stub turn's first leg turning there.
     fn cycle_starts(&self, n: u32) -> Vec<PathEntry> {

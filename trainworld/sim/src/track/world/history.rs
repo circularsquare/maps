@@ -250,7 +250,7 @@ impl TrackWorld {
         let can_partial = !has_other_cost_op(&op) && !op_moves_linked_station(&self.net, &op);
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
-        let (inv, t, der) = self.apply_checked_inner(op, true, true)?;
+        let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
         let (edges, nodes) = if can_partial && t.spread_edges.is_empty() && t.stations.is_empty() {
             self.trial_cost_scope(&t, &der)
         } else {
@@ -304,10 +304,24 @@ impl TrackWorld {
     /// Validate `op` against all track rules without pricing the whole network before and after,
     /// then roll back (for fast hover previews that ignore cost).
     pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
-        let (inv, _t, _der) = self.apply_checked_inner(op, true, true)?;
+        let (inv, _t, _der, _) = self.apply_checked_inner(op, true, Some(false))?;
         let value = inspect(self);
         let _ = self.apply_and_derive_trial(inv);
         Ok(value)
+    }
+
+    /// T-5417: run `op` through the exact same single affected-line pass as a real edit, roll back, and return its
+    /// impact rows without touching `self.impact`.
+    pub(crate) fn trial_impact(&mut self, op: Op) -> Result<Vec<LineImpact>, Vec<Issue>> {
+        self.trial_impact_with(op, |_| ()).map(|(rows, ())| rows)
+    }
+
+    /// `trial_impact`, and what `inspect` reads of the edited state (`removal_lines_for`: bus and ferry lines).
+    pub(crate) fn trial_impact_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(Vec<LineImpact>, T), Vec<Issue>> {
+        let (inv, _t, _der, rows) = self.apply_checked_inner(op, true, Some(true))?;
+        let value = inspect(self);
+        let _ = self.apply_and_derive_trial(inv);
+        Ok((rows, value))
     }
 
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
@@ -341,7 +355,7 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
         let (inv, t, der) = self.apply_and_derive_trial(op)?;
-        let issues = if checked { self.check(&t, &der) } else { vec![] };
+        let issues = if checked { self.check(&t, &der, None) } else { vec![] };
         self.sketch_shares.push(None);
         if issues.is_empty() {
             return Ok(inv);
@@ -358,7 +372,7 @@ impl TrackWorld {
         self.sketch_shares.push(None);
         let mut issues = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
         if issues.is_empty() {
-            issues = self.check(&t, &der);
+            issues = self.check(&t, &der, None);
         }
         if issues.is_empty() {
             return Ok(inv);
@@ -468,12 +482,13 @@ impl TrackWorld {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let (cost_before, built_before) = self.net.total_and_built_cost();
         let shares_snap = self.snapshot_shares();
-        let (inv, t, der) = self.apply_checked(op, true)?;
+        let (inv, t, der, rows) = self.apply_checked(op, true)?;
         if !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) {
             let _ = self.apply_and_derive(inv);
             self.restore_shares(shares_snap);
             return Ok(Local::Whole);
         }
+        self.impact = rows;
         let trains = !self.moves_no_train(&t, &der);
         let (cost_after, built_after) = self.net.total_and_built_cost();
         let run = match &self.owed {
@@ -968,7 +983,8 @@ impl TrackWorld {
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let ahead = service.then(|| self.ahead(Some(&op)));
-        let (inv, t, der) = self.apply_checked(op, checked)?;
+        let (inv, t, der, rows) = self.apply_checked(op, checked)?;
+        self.impact = if checked { rows } else { vec![] };
         let dirty = match ahead {
             Some(a) => self.services_after(&t, der, &a),
             None => Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() },
@@ -1016,39 +1032,44 @@ impl TrackWorld {
 
     /// The edit applied and derived; `checked`: refused for the problems it adds, nothing changed then. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
-    fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_checked_inner(op, checked, false)
+    fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+        self.apply_checked_inner(op, checked, None)
     }
 
-    fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+    /// `trial`: None for a real edit, else a trial rolled back by the caller, which mends lines broken before it only
+    /// where `Some(true)` (`trial_impact`; T-5417: hover previews skip routing every broken line).
+    fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+        let (mend, trial) = (trial.unwrap_or(true), trial.is_some());
+        let manual_xo = if trial { false } else { std::mem::take(&mut self.manual_xo) };
+        let op_lines = impact::op_info(&self.net, &op).lines;
         let shares_snap = if trial { None } else { self.snapshot_shares() };
         let again = op.clone();
-        let (inv, t, der, spread_issues) = if trial {
-            self.apply_rerouted_trial(op, checked)?
+        let (inv, t, der, spread_issues, rows) = if trial {
+            self.apply_rerouted_trial(op, checked, manual_xo, mend)?
         } else {
-            self.apply_rerouted_checked(op, checked)?
+            self.apply_rerouted_checked(op, checked, manual_xo)?
         };
-        let mut issues = if checked { self.check(&t, &der) } else { vec![] };
+        let mut issues = if checked { self.check(&t, &der, Some(&op_lines)) } else { vec![] };
         if checked {
             issues.extend(spread_issues);
         }
         if issues.is_empty() {
-            return Ok((inv, t, der));
+            return Ok((inv, t, der, rows));
         }
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let der2 = if trial { self.net.derive_trial(&t2) } else { self.net.derive(&t2) };
         self.restore_shares(shares_snap);
         self.note_lines_with(&t2, &der2, !trial);
-        let before = self.check(&t, &der);
+        let before = self.check(&t, &der, Some(&op_lines));
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
         if !added.is_empty() {
             return Err(added);
         }
         if trial {
-            self.apply_rerouted_trial(again, checked).map(|(inv, t, der, _)| (inv, t, der))
+            self.apply_rerouted_trial(again, checked, manual_xo, mend).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
         } else {
-            self.apply_rerouted(again, checked)
+            self.apply_rerouted_checked(again, checked, manual_xo).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
         }
     }
 

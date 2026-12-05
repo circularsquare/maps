@@ -688,27 +688,32 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
         (b, l, sb, e_mid, picked_slot)
     };
 
-    // 1. Flipping the exact line's picked track on 4-track refuses with ExactStopInUse
+    // 1. T-5417: Flipping the exact line's picked track succeeds and reports Broken (undo restores exact state)
     let (mut ex, l, _sb, e_mid, picked_slot) = make_quad(true);
     let before = ex.save();
-    assert_ne!(ex.set_tracks_way(&[e_mid], &[picked_slot], &[2]), 0, "flipping exact line's track refused");
-    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
-    assert_eq!(ex.save(), before, "state unchanged after refusal");
+    assert_eq!(ex.set_tracks_way(&[e_mid], &[picked_slot], &[2]), 0, "flipping exact line's track succeeds: {}", ex.issues());
+    assert!(ex.line_broken(l), "exact line broken when its pinned track flips");
+    assert_eq!(ex.edit_impact(), vec![l as f64, 1.0, 0.0], "reports Broken");
+    assert_eq!(ex.undo(), 0);
+    assert_eq!(ex.save(), before, "state restored after undo");
 
-    // 2. Restricting the exact line's picked track's purpose away from it refuses with ExactStopInUse
+    // 2. T-5417: Restricting the exact line's picked track's purpose succeeds and reports Broken
     let other = ex.new_line_id();
     assert_eq!(ex.set_line_with_trains(other, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Other".into()), 0, "{}", ex.issues());
     let before_p = ex.save();
-    assert_ne!(ex.set_tracks_purpose(&[e_mid], &[picked_slot], &[other], false), 0, "purpose barring exact line's platform refused");
-    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
-    assert_eq!(ex.save(), before_p, "state unchanged after purpose refusal");
+    assert_eq!(ex.set_tracks_purpose(&[e_mid], &[picked_slot], &[other], false), 0, "purpose barring exact line succeeds: {}", ex.issues());
+    assert!(ex.line_broken(l));
+    assert_eq!(ex.edit_impact(), vec![l as f64, 1.0, 0.0], "reports Broken");
+    assert_eq!(ex.undo(), 0);
+    assert_eq!(ex.save(), before_p, "state restored after undo");
 
-    // 3. Deleting the exact line's picked mid-line track keeps 4 m platform stubs at A, B, C, so no platform is hit:
-    //    refuses with OneWayNoWay (not ExactStopInUse).
+    // 3. T-5417: Deleting the exact line's picked mid-line track succeeds and reports Broken
     let before_d = ex.save();
-    assert_ne!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's mid-line track refused");
-    assert_eq!(ex.issue_kinds(), format!("OneWayNoWay:{l}"), "{}", ex.issue_kinds());
-    assert_eq!(ex.save(), before_d, "state unchanged after delete refusal");
+    assert_eq!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's mid-line track succeeds: {}", ex.issues());
+    assert!(ex.line_broken(l));
+    assert_eq!(ex.edit_impact(), vec![l as f64, 1.0, 0.0], "reports Broken");
+    assert_eq!(ex.undo(), 0);
+    assert_eq!(ex.save(), before_d, "state restored after undo");
 
     // 4. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
     let used_keys: Vec<u8> = ex.w.net.line_plats(l).iter().map(|x| x.2).collect();
@@ -741,8 +746,10 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     let cur_way = pe.edge_way(s_edge);
     let flip_way = if cur_way == 1 { 2 } else { 1 };
     let before_s = pe.save();
-    assert_ne!(pe.set_edge_oneway(s_edge, flip_way), 0, "flipping stand-in leg refused on exact line");
-    assert_eq!(pe.issue_kinds(), format!("ExactStopInUse:{me}"), "{}", pe.issue_kinds());
+    assert_eq!(pe.set_edge_oneway(s_edge, flip_way), 0, "T-5417: flipping stand-in leg succeeds and reports Broken: {}", pe.issues());
+    assert!(pe.line_broken(me));
+    assert_eq!(pe.edit_impact(), vec![me as f64, 1.0, 0.0]);
+    assert_eq!(pe.undo(), 0);
     assert_eq!(pe.save(), before_s);
     // T-5249: removing stand-in station succeeds on exact line, dropping the pick cleanly with undo intact.
     assert_eq!(pe.remove_station(s), 0, "removing stand-in station succeeds on exact line: {}", pe.issue_kinds());
@@ -1186,23 +1193,27 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     let plan1 = t.plan_crossover(e1_cor, [s_xo1 - 40.0, s_xo1 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 1");
     assert_eq!(t.run(Op::Batch(plan1.ops)), 0, "bare-track crossover on l1 must not be blocked by pre-existing stale plat: {}", t.issues());
 
-    // 4. Real exact-stop protection on Corridor 2 is still intact: flipping l2's active track at B2 refuses with ExactStopInUse:l2.
+    // 4. T-5417: Flipping l2's active track at B2 succeeds and reports Broken for l2 (not l1).
     let e2_b2 = t.w.net.anchor_of(b2).unwrap().0;
     let picked_place2 = t.w.net.line_plats(l2).iter().find(|x| x.0 == b2 && x.1 == 0).expect("l2 eastbound plat at B2").2;
     let picked_slot2 = t.w.net.edge_recs[e2_b2 as usize].slot_of(picked_place2).unwrap();
     let before_refuse = t.save();
-    assert_ne!(t.set_tracks_way(&[e2_b2], &[picked_slot2], &[2]), 0, "flipping l2's active platform track must still refuse");
-    assert_eq!(t.issue_kinds(), format!("ExactStopInUse:{l2}"), "{}", t.issue_kinds());
-    assert_eq!(t.save(), before_refuse, "state unchanged after refusal");
+    assert_eq!(t.set_tracks_way(&[e2_b2], &[picked_slot2], &[2]), 0, "{}", t.issues());
+    assert!(t.line_broken(l2));
+    assert_eq!(t.edit_impact(), vec![l2 as f64, 1.0, 0.0]);
+    assert_eq!(t.undo(), 0);
+    assert_eq!(t.save(), before_refuse, "state restored after undo");
 
-    // 5. Real exact-stop protection on Corridor 1 is also still intact for l1's valid platform at B1.
+    // 5. T-5417: Flipping l1's valid active platform track at B1 succeeds and reports Broken for l1.
     let e1_b1 = t.w.net.anchor_of(b1).unwrap().0;
     let picked_place1 = t.w.net.line_plats(l1).iter().find(|x| x.0 == b1 && x.1 == 0 && x.2 != 99).expect("l1 valid eastbound plat at B1").2;
     let picked_slot1 = t.w.net.edge_recs[e1_b1 as usize].slot_of(picked_place1).unwrap();
     let before_refuse1 = t.save();
-    assert_ne!(t.set_tracks_way(&[e1_b1], &[picked_slot1], &[2]), 0, "flipping l1's valid active platform track must still refuse");
-    assert_eq!(t.issue_kinds(), format!("ExactStopInUse:{l1}"), "{}", t.issue_kinds());
-    assert_eq!(t.save(), before_refuse1, "state unchanged after refusal");
+    assert_eq!(t.set_tracks_way(&[e1_b1], &[picked_slot1], &[2]), 0, "{}", t.issues());
+    assert!(t.line_broken(l1));
+    assert_eq!(t.edit_impact(), vec![l1 as f64, 1.0, 0.0]);
+    assert_eq!(t.undo(), 0);
+    assert_eq!(t.save(), before_refuse1, "state restored after undo");
 }
 
 /// T-5244 Stage 2: `LXS2` save chunk after `LPF2` round-trips `exact_stops` byte-for-byte, legacy `LXS1`-only saves
@@ -2250,11 +2261,12 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
         .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
         .expect("mid-line 2-track piece");
     for slot in 0..2u8 {
-        let spans = a.track_removal_spans(&[mid], &[slot], &[]);
-        assert!(spans.is_empty(), "deleting slot {slot} on mid-line 2-track must refuse");
-        assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"), "mid-line slot {slot} must refuse with OneWayNoWay, not ExactStopInUse");
-        assert_ne!(a.delete_track_parts(&[mid], &[slot], &[]), 0);
-        assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
+        let rows = a.track_removal_lines(&[mid], &[slot], &[]);
+        assert_eq!(rows, vec![l as f64, 0.0, 1.0, 0.0], "T-5417: mid-line slot {slot} reports Broken");
+        assert_eq!(a.delete_track_parts(&[mid], &[slot], &[]), 0, "{}", a.issues());
+        assert!(a.line_broken(l));
+        assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+        assert_eq!(a.undo(), 0);
     }
 
     // 2. 4-track corridor with anchor stations A, B, C:
@@ -2279,11 +2291,12 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
         let used = used_keys.contains(&key);
         let spans = b.track_removal_spans(&[e_mid4], &[slot], &[1]);
         if used {
-            assert!(spans.is_empty(), "used slot {slot} mid-line part 1 must refuse");
-            assert_eq!(b.issue_kinds(), format!("OneWayNoWay:{l4}"), "used mid-line slot {slot} must report OneWayNoWay");
-            // Flipping the track itself (which flips the platform at B) must still refuse with ExactStopInUse.
-            assert_ne!(b.set_tracks_way(&[e_mid4], &[slot], &[if b.w.net.slot_ways(e_mid4)[slot as usize] == 1 { 2 } else { 1 }]), 0);
-            assert_eq!(b.issue_kinds(), format!("ExactStopInUse:{l4}"), "flipping platform track must report ExactStopInUse");
+            let rows = b.track_removal_lines(&[e_mid4], &[slot], &[1]);
+            assert_eq!(rows, vec![l4 as f64, 0.0, 1.0, 0.0], "T-5417: used mid-line slot {slot} reports Broken");
+            assert_eq!(b.set_tracks_way(&[e_mid4], &[slot], &[if b.w.net.slot_ways(e_mid4)[slot as usize] == 1 { 2 } else { 1 }]), 0, "{}", b.issues());
+            assert!(b.line_broken(l4));
+            assert_eq!(b.edit_impact(), vec![l4 as f64, 1.0, 0.0]);
+            assert_eq!(b.undo(), 0);
         } else {
             assert!(!spans.is_empty(), "unused slot {slot} mid-line part 1 must be removable: {}", b.issues());
         }

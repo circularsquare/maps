@@ -201,7 +201,6 @@ fn t4036_rerouted_to_anchor_as_split() {
             // their stops, as the stop list does: the reroute tested is that one)
             assert_eq!(api.delete_edge(pd), 0, "{what}: {}", api.issue_text());
             let broken: Vec<u32> = (0..api.world_mut().net.line_count() as u32).filter(|&l| api.world_mut().net.line_broken[l as usize]).collect();
-            assert!(broken.contains(&id), "{what}");
             for l in broken {
                 let stops = api.world_mut().net.line_stops(l).to_vec();
                 assert_eq!(api.set_stops(l, &stops), 0, "{what}: line {l}: {}", api.issue_text());

@@ -115,6 +115,10 @@ pub struct TrackApi {
     bridge_short: Issue,
     /// T-418: a route from a heading to a free end is one tangent arc (`set_route_tangent`).
     route_tangent: bool,
+    /// T-5417: true when the op returned by `route_op_at` is a player-drawn crossover (`crossover_ops`).
+    route_is_crossover: bool,
+    /// T-5417: impact rows of the last committed edit.
+    impact: Vec<super::world::LineImpact>,
     /// T-817: the auto radius cap of the corners the drawing tool makes, ground m (`set_design_speed`).
     route_cap: f64,
     /// T-3027: the target speed itself, km/h (`set_design_speed`): it sizes the ramps drawn.
@@ -388,6 +392,8 @@ impl TrackApi {
             bridge_refused: false,
             bridge_short: Issue::BridgeNoRoom,
             route_tangent: false,
+            route_is_crossover: false,
+            impact: vec![],
             route_cap: R_CAP,
             route_kmh: DESIGN_SPEEDS[0],
             route_ramp_m: RAMP_PER_LEVEL as u16,

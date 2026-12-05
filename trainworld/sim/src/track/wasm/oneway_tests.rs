@@ -114,9 +114,12 @@ fn a_line_with_no_other_way_refuses_it_naming_the_line() {
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
     let _ = &mut cut;
     assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 0.0, 0.0]);
-    assert_eq!(a.set_edge_oneway(e[0], 1), 1);
-    assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
-    assert_eq!(a.edge_oneway(e[0]), 0, "nothing changed");
+    // T-5417: setting one-way with no other way succeeds and reports Broken (undo restores)
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert!(a.line_broken(l));
+    assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.edge_oneway(e[0]), 0, "undo restores");
 }
 
 /// T-3647: a line already broken by one-way track (an older save's way changed on load) never refuses a switch:

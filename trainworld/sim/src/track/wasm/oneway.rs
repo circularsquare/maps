@@ -2,8 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{path_edge, PathEntry, PlatformAt, PlatformsAt, StationData};
-use crate::track::platgoal::StopsAt;
+use crate::track::net::{PlatformAt, PlatformsAt, StationData};
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -333,17 +332,45 @@ fn zip3(edges: &[u32], slots: &[u8], ways: &[u8]) -> Vec<(u32, u8, u8)> {
     edges.iter().zip(slots).zip(ways).map(|((&e, &s), &w)| (e, s, w)).collect()
 }
 
-/// A way change's edit, the lines it moves with each one's new path (None: it has none), and (T-4772) per line whose
-/// trains it moves to another platform or station for a stop, the line and that stop (`way_lines`).
-pub(super) type WayPlan = (Op, Vec<(u32, Option<Vec<PathEntry>>)>, Vec<(u32, u32)>);
+/// A way change's edit and the lines it affects (`way_lines`, T-5417).
+pub(super) type WayPlan = (Op, Vec<crate::track::world::LineImpact>);
 
-/// A way plan's lines as `oneway_effects` gives them, three numbers each: line, kind (0 it has no way, 1 it takes
-/// another, 2 it stops at another platform or station for the stop that follows), stop (0 for kinds 0 and 1).
+/// Stage-1 compat adapter (notes/T-5417.md §3): maps `LineImpact` rows to the old 3-number wire format
+/// `[line, kind (0 broken, 1 rerouted, 2 stop moved), station]`. Deleted in T-5417b.
 pub(super) fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
-    match plan {
-        Ok((_, rows, moves)) => rows.iter().flat_map(|r| [r.0 as f64, r.1.is_some() as u8 as f64, 0.0]).chain(moves.iter().flat_map(|m| [m.0 as f64, 2.0, m.1 as f64])).collect(),
-        Err(_) => vec![],
+    use crate::track::world::Impact;
+    let Ok((_, rows)) = plan else { return vec![] };
+    let mut out = vec![];
+    let mut lines: Vec<u32> = rows.iter().map(|r| r.line).collect();
+    lines.sort_unstable();
+    lines.dedup();
+    for l in lines {
+        let mut broken = false;
+        let mut moved = false;
+        let mut stop_at: Vec<u32> = vec![];
+        for r in rows.iter().filter(|r| r.line == l) {
+            match r.kind {
+                Impact::Broken => broken = true,
+                Impact::StopMoved => {
+                    if !stop_at.contains(&r.at) {
+                        stop_at.push(r.at);
+                    }
+                }
+                _ => moved = true,
+            }
+        }
+        if broken {
+            out.extend([l as f64, 0.0, 0.0]);
+        } else {
+            if moved {
+                out.extend([l as f64, 1.0, 0.0]);
+            }
+            for st in stop_at {
+                out.extend([l as f64, 2.0, st as f64]);
+            }
+        }
     }
+    out
 }
 
 impl TrackApi {
@@ -487,12 +514,12 @@ impl TrackApi {
         out
     }
 
-    /// T-4877: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's joint,
-    /// `with_clear`) are released where it does not go through.
+    /// T-4877 / T-5417: a way plan (`oneway_plan`) made an edit of one undoable batch: the nodes it made new (a station's
+    /// joint, `with_clear`) are released where it does not go through.
     pub(super) fn run_way_plan(&mut self, plan: Result<WayPlan, Issue>) -> u32 {
         let fresh = plan.as_ref().map_or(vec![], |p| self.fresh_nodes(std::slice::from_ref(&p.0)));
-        let r = match plan.and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
+        let r = match plan {
+            Ok((op, _)) => self.run_free(op, false),
             Err(i) => self.refuse(i),
         };
         if r != 0 {
@@ -516,7 +543,7 @@ impl TrackApi {
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
-        let ((op, rows, moves), made) = self.with_clear(|a, remap| {
+        let ((op, rows), made) = self.with_clear(|a, remap| {
             // (a piece that joined another is picked by the one it joined, its slot and way turned where it ran against it)
             let set: Vec<(u32, u8, u8)> = set
                 .iter()
@@ -529,7 +556,7 @@ impl TrackApi {
         })?;
         // T-4877: a station that could not stay where pieces of two track counts meet moves first (`with_clear`)
         let op = if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) };
-        Ok((op, rows, moves))
+        Ok((op, rows))
     }
 
     fn oneway_plan_on(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
@@ -674,165 +701,14 @@ impl TrackApi {
         Ok(shifts)
     }
 
-    /// The edit `ops` (way changes on `edges`) and the lines it moves, each with its new path (None: it has none). The
-    /// anchors on those pieces are planned on with their platforms where the edit puts them (`sketch_followed`; `planned`:
-    /// laid over the tracks still in the blueprint too, for a plan as Construct will leave the track). T-4751, T-4772:
-    /// `keep`, each line still running whose trains would stop at another station or platform for a stop is listed with
-    /// it (`Network::stops_at`), so a way change never moves a line silently.
-    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<WayPlan, Issue> {
+    /// T-5417: build the way-change op (`ops` + `way_conns`) and compute its impact through the single pass
+    /// (`trial_impact`). Lines left with no way are reported as `Impact::Broken` instead of refused.
+    pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, _edges: Vec<u32>, _planned: bool, _keep: bool) -> Result<WayPlan, Issue> {
         let conns = self.way_conns(&ops);
         ops.extend(conns);
-        let station_nodes: Vec<u32> = ops
-            .iter()
-            .filter_map(|o| match o {
-                Op::Station { node, .. } => Some(*node),
-                _ => None,
-            })
-            .collect();
-        let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
-        let rail = |l: u32| net.line_ok(l) && !net.is_share(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
-        edges.sort_unstable();
-        // Scope strictly to rail lines that traverse an edited edge (forward or kept return) or stop at a station
-        // modified by this edit; never pull in unrelated lines across the network via `back_watch`.
-        let mut hit: Vec<u32> = (0..net.line_count() as u32)
-            .filter(|&l| {
-                rail(l)
-                    && (net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok())
-                        || (!station_nodes.is_empty() && net.line_stops(l).iter().any(|s| station_nodes.contains(s))))
-            })
-            .collect();
-        hit.extend(net.back_over(&edges).into_iter().filter(|&l| rail(l)));
-        hit.sort_unstable();
-        hit.dedup();
-        let lines: Vec<(u32, Vec<u32>, Vec<PathEntry>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
-        let was: Vec<Option<Vec<PathEntry>>> = lines.iter().map(|x| net.back_path(x.0)).collect();
-        // T-4897: capture asymmetric exact lines' return stop lists and exact lines' stored stop points before sketching.
-        let asym_back: Vec<Option<Vec<u32>>> = lines
-            .iter()
-            .map(|x| net.exact_asymmetric(x.0).then(|| net.line_back[x.0 as usize].as_ref().unwrap().stops.clone()))
-            .collect();
-        // T-5202, T-5244: snapshot exact lines' live stop points before sketching (shared with `reroute.rs`),
-        // so stop points already stale before the edit are never blamed on it.
-        let exact_was: Vec<Option<crate::track::world::ExactStopSnap>> = lines
-            .iter()
-            .map(|x| {
-                net.line_exact[x.0 as usize]
-                    .then(|| crate::track::world::ExactStopSnap::capture(net, x.0, net.line_plats(x.0).to_vec(), false, false))
-                    .flatten()
-            })
-            .collect();
-        // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
-        // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
-        let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
-        let plats: Vec<Option<StopsAt>> = lines.iter().map(|x| keep.then(|| net.stops_at(&x.1, &x.2, net.line_rules(x.0), net.line_picks(x.0), net.back_run(x.0))).flatten()).collect();
-        let inv = self.w.sketch_followed(op.clone(), planned).map_err(|mut v| v.swap_remove(0))?;
-        let net = &self.w.net;
-        let mut rows = vec![];
-        let mut moves = vec![];
-        let mut exact_err: Option<Issue> = None;
-        for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
-            // (T-3973: and on no track open only to other lines)
-            let rules = net.line_rules(l).with_ones(&ones);
-            let open = rules.line;
-            let fwd_ok = path.iter().all(|&p| net.dir_ok(p) && net.open_to(p, open));
-            let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, rules).ok() };
-            let back_after = |np: &[PathEntry]| -> Option<(Vec<u32>, Vec<PathEntry>)> {
-                if let Some(bs) = &asym_back[k] {
-                    if let Some(kb) = net.kept_back(l) {
-                        return Some((kb.stops.clone(), kb.path.clone()));
-                    }
-                    let tram = net.stops_tram(&stops) || net.stops_tram(bs) || net.path_tram(np);
-                    return net.route_hops_t(bs, rules.for_run(1), tram).ok().map(|bp| (bs.clone(), bp));
-                }
-                if *np == path {
-                    // Keep an existing return run that is still valid on the edited track (e.g. relaxing one-way to
-                    // two-way) instead of diffing against a freshly-computed partner return.
-                    if let Some(kb) = net.kept_back(l) {
-                        return Some((kb.stops.clone(), kb.path.clone()));
-                    }
-                    if net.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {
-                        return net.back_run(l);
-                    }
-                }
-                net.back_run_with(&stops, np, rules, net.line_picks(l))
-            };
-            // (a loop the edit leaves no way back round runs one way, T-3835)
-            let new = new.filter(|np| once || net.runs_once(l, &stops, np) || back_after(np).is_some());
-            // T-3662: and it still passes every check a line does (a one-way station's place among its stops), or it
-            // would go broken quietly: kept as it is, as the line is checked (its kept return too); rerouted, its
-            // new path
-            let new = new.filter(|np| {
-                if asym_back[k].is_some() {
-                    if *np == path && net.kept_back(l).is_some() {
-                        net.check_line(l).is_ok()
-                    } else {
-                        back_after(np).is_some()
-                    }
-                } else if *np == path {
-                    net.check_line(l).is_ok()
-                } else {
-                    net.check_route(l, &stops, np, once || net.runs_once(l, &stops, np)).is_ok()
-                }
-            });
-            // T-4897, T-5244: an exact line's stored stop points refuse a track edit that would drop or move them.
-            if !broken[k] {
-                if let Some(snap) = &exact_was[k] {
-                    let now_places = new.as_ref().map(|np| {
-                        let picks = net.line_picks(l);
-                        let fwd_stops = (!picks.is_empty()).then(|| net.way_stops(&stops, np, rules, picks).map(|(fwd, _)| fwd)).flatten();
-                        let back = (!(once || net.runs_once(l, &stops, np))).then(|| back_after(np)).flatten();
-                        let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(&stops), np, rules, back.as_ref().and_then(|b| b.1.last().copied()));
-                        if let Some((own, bp)) = back {
-                            out.extend(net.run_places(&own, &bp, rules, np.last().copied()));
-                        }
-                        out
-                    });
-                    if let Some(issue) = snap.check(net, now_places.as_deref(), !keep, None) {
-                        exact_err = Some(issue);
-                        break;
-                    }
-                }
-            }
-            if new.is_none() && broken[k] {
-                continue;
-            }
-            if let (Some(np), Some(was)) = (&new, &plats[k]) {
-                let back = if once { None } else { back_after(np) };
-                if let Some(s) = net.stops_at(&stops, np, rules, net.line_picks(l), back).and_then(|now| was.moved_at(&now)) {
-                    moves.push((l, s));
-                }
-            }
-            let moved = match &new {
-                Some(np) => *np != path || (!once && was[k].is_some() && back_after(np).map(|b| b.1) != was[k]),
-                None => true,
-            };
-            if moved {
-                rows.push((l, new));
-            }
-        }
-        self.w.unsketch(inv);
-        if let Some(err) = exact_err {
-            return Err(err);
-        }
-        Ok((op, rows, moves))
-    }
-
-    /// A way plan (`way_lines`) as the ops of one edit, refused with `OneWayNoWay` naming the first line it leaves
-    /// with no way.
-    pub(super) fn plan_ops(&mut self, (op, rows, _): WayPlan) -> Result<(Vec<Op>, usize), Issue> {
-        let mut ops = vec![op];
-        for (l, path) in &rows {
-            let Some(path) = path else { return Err(Issue::OneWayNoWay { line: *l }) };
-            // T-4771: the line as the edit sets it where it does (its platform picks renamed, `plats_renamed`)
-            let set = crate::track::world::last_line_mut(&mut ops, *l).and_then(|d| d.clone());
-            let mut ld = set.or_else(|| self.w.net.line_data(*l)).ok_or(Issue::NoSuchLine { line: *l })?;
-            if ld.path != *path {
-                ld.path = path.clone();
-                ops.push(Op::Line { id: *l, data: Some(ld) });
-            }
-        }
-        Ok((ops, rows.len()))
+        let rows = self.w.trial_impact(op.clone()).map_err(|mut v| v.swap_remove(0))?;
+        Ok((op, rows))
     }
 }
 

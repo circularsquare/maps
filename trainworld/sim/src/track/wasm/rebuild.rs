@@ -1272,24 +1272,16 @@ impl TrackApi {
                 if reduced.is_empty() {
                     return Ok(all);
                 }
-                let wp = self.way_lines(all, reduced, false, false)?;
-                let (mut ops, _) = self.plan_ops(wp)?;
-                let mut flat = match ops.first() {
-                    Some(Op::Batch(_)) => {
-                        let Op::Batch(inner) = ops.remove(0) else { unreachable!() };
-                        inner
-                    }
-                    _ => vec![],
-                };
-                flat.extend(ops);
+                let conns = self.way_conns(&all);
+                all.extend(conns);
                 if !shifts.is_empty() {
-                    crate::track::world::plats_renamed(&self.w.net, &mut flat, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
+                    crate::track::world::plats_renamed(&self.w.net, &mut all, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
                         Some((_, went)) if went.contains(&place) => (2, place),
                         Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
                         None => (side, place),
                     });
                 }
-                Ok(flat)
+                Ok(all)
             })();
             let issues = match prep {
                 Ok(ops) => match try_ops(&mut self.w, ops.clone()) {

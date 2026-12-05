@@ -253,9 +253,13 @@ fn t4024_single_with_a_line_both_ways() {
         let (m, n) = (node_near(&a, fx, 0.0), node_near(&a, tx, 0.0));
         let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x) && [a.w.net.edge_a[x as usize], a.w.net.edge_b[x as usize]] == [m, n]).unwrap();
         if junctions {
-            let r = a.add_track(&[p], 0);
-            assert_ne!(r, 0, "path {:?} back {:?} recs {:?} once {}", a.w.net.line_path(l), a.w.net.back_path(l), a.w.net.edge_recs[p as usize], a.w.net.line_runs_once(l));
-            assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
+            // T-5417: adding a track that leaves a line with no way succeeds and reports Broken (not OneWayNoWay)
+            assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issues());
+            if !built {
+                assert!(a.line_broken(l));
+                assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+            }
+            assert_eq!(a.undo(), 0);
             assert_eq!(a.save(), bytes);
         } else {
             assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());

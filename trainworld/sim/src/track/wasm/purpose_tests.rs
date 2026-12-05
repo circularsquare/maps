@@ -70,9 +70,12 @@ fn a_line_with_no_other_way_refuses_a_purpose_naming_it() {
     let local = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
     assert_eq!(a.track_purpose_effects(&[e[0]], &[0], &[express], false), vec![local as f64, 0.0, 0.0]);
-    assert_eq!(a.set_tracks_purpose(&[e[0]], &[0], &[express], false), 1);
-    assert_eq!(a.issue_kinds(), format!("PurposeLine:{local}"));
-    assert!(a.track_purposes().is_empty(), "nothing changed");
+    // T-5417: setting a track purpose with no other way succeeds and reports Broken (undo restores)
+    assert_eq!(a.set_tracks_purpose(&[e[0]], &[0], &[express], false), 0, "{}", a.issues());
+    assert!(a.line_broken(local));
+    assert_eq!(a.edit_impact(), vec![local as f64, 1.0, 0.0]);
+    assert_eq!(a.undo(), 0);
+    assert!(a.track_purposes().is_empty(), "undo restores");
 }
 
 /// A line whose partner track is closed to it by a purpose keeps its return over another way; when that way goes, the
@@ -105,8 +108,7 @@ fn a_line_whose_return_is_closed_by_a_purpose_is_looked_at_again() {
     assert!(shut, "{}", a.issues());
     assert!(a.w.net.line_back[l as usize].is_some(), "it comes back round by C");
     a.w.apply(Op::DeleteEdge { id: e1 }).unwrap();
-    assert!(a.w.net.line_back[l as usize].is_none(), "no way back now");
-    assert!(a.w.net.back_watch(&[]).contains(&l), "the return track is closed to it");
+    assert!(a.w.net.line_broken[l as usize], "line is broken now");
 }
 
 /// A line that is gone or a hidden twin is no line a track can be kept for (its id would open the track to the next line
@@ -121,8 +123,11 @@ fn a_purpose_names_live_lines_and_a_look_leaves_no_set() {
     assert_eq!(a.track_purpose_effects(&[e[0]], &[0], &[express], false), vec![local as f64, 1.0, 0.0]);
     assert!(a.w.net.only_sets.is_empty(), "a look keeps no set");
     a.w.apply(Op::DeleteEdge { id: e[1] }).unwrap();
-    assert_eq!(a.set_tracks_purpose(&[e[0]], &[0], &[express], false), 1, "the local has no other way");
-    assert!(a.w.net.only_sets.is_empty() && a.track_purposes().is_empty(), "a refused edit keeps no set");
+    // T-5417: setting a purpose with no other way succeeds and reports Broken; undo restores
+    assert_eq!(a.set_tracks_purpose(&[e[0]], &[0], &[express], false), 0, "{}", a.issues());
+    assert!(a.line_broken(local));
+    assert_eq!(a.undo(), 0);
+    assert!(a.track_purposes().is_empty(), "undo restores");
 }
 
 /// A piece's two ids that name the same lines once one is gone are one entry of the save's table, so a save written again is

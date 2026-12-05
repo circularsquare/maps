@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, path_key, path_part, PlatformAt, StationData};
+use crate::track::net::{face_plan, face_planned, PlatformAt, StationData};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -218,7 +218,8 @@ impl TrackApi {
         pass_st.sort_unstable();
         pass_st.dedup();
         if !held.is_empty() {
-            ops = self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p))?.0;
+            let conns = self.way_conns(&ops);
+            ops.extend(conns);
         }
         if !pass_st.is_empty() {
             if let Ok((inv, _, _)) = self.w.apply_and_derive(Op::Batch(ops.clone())) {
@@ -627,51 +628,39 @@ impl TrackApi {
             }
             Err(_) => return vec![],
         };
-        let st = plan.stations;
+        // T-5417: compute impact through the single pass; stage-1 compat adapter returns 4-number rows.
+        // (the pass is rail's: a bus or ferry line stopping at a removed station loses the stop, broken or not, as before)
         let net = &self.w.net;
-        let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
-        let was: Vec<bool> = lines.iter().map(|&l| net.line_broken[l as usize]).collect();
-        let stopping: Vec<bool> = lines.iter().map(|&l| net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())).collect();
-        let vias_before: Vec<usize> = lines.iter().map(|&l| net.line_vias(l).len()).collect();
-        let hit_keys: Vec<(u32, Vec<u8>, Option<&[u32]>)> = targets
-            .iter()
-            .map(|t| {
-                let recs = net.edge_recs[t.edge as usize].recs();
-                let keys = t.slots.iter().filter_map(|&s| recs.get(s as usize).map(|r| r.key)).collect();
-                (t.edge, keys, t.parts.as_deref())
-            })
+        let others: Vec<u32> = (0..net.line_count() as u32)
+            .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)) && net.line_stops(l).iter().any(|s| plan.stations.binary_search(s).is_ok()))
             .collect();
-        let path_hits = |path: &[PathEntry]| {
-            path.iter().any(|&p| {
-                let e = path_edge(p);
-                let k = path_key(p);
-                let part = path_part(p);
-                hit_keys.iter().any(|&(te, ref ks, parts)| te == e && ks.contains(&k) && parts.map_or(true, |ps| ps.contains(&part)))
-            })
-        };
-        let uses_target: Vec<bool> = lines
-            .iter()
-            .map(|&l| {
-                !net.is_bus(l)
-                    && !net.is_ferry(l)
-                    && (path_hits(net.line_path(l)) || net.back_run(l).is_some_and(|(_, back)| path_hits(&back)))
-            })
-            .collect();
-        // T-4214: the broken flags are the net's (`Network::derive`): the services are left as they are, which on her Asia
-        // save took 0.1-0.3 s before a station's delete was sent
-        let tried = self.w.trial_light(Op::Batch(plan.ops), |w| {
-            lines.iter().map(|&l| (w.net.line_broken[l as usize], w.net.line_vias(l).len())).collect::<Vec<_>>()
-        });
+        let tried = self.w.trial_impact_with(Op::Batch(plan.ops), |w| others.iter().map(|&l| w.net.line_broken.get(l as usize).copied().unwrap_or(false)).collect::<Vec<_>>());
         self.release(&plan.fresh.0, &plan.fresh.1);
-        let Ok((_, after)) = tried else { return vec![] };
+        let Ok((rows, others_broken)) = tried else { return vec![] };
+        use crate::track::world::Impact;
+        let mut lines: Vec<u32> = rows.iter().map(|r| r.line).chain(others.iter().copied()).collect();
+        lines.sort_unstable();
+        lines.dedup();
         let mut out = vec![];
-        for (i, &l) in lines.iter().enumerate() {
-            let lost_vias = vias_before[i].saturating_sub(after[i].1);
-            let breaks = after[i].0 && !was[i];
-            let reroutes = !stopping[i] && !breaks && lost_vias == 0 && !was[i] && !after[i].0 && uses_target[i];
-            if stopping[i] || breaks || lost_vias > 0 || reroutes {
-                let route_effect = if after[i].0 { 1.0 } else if reroutes { 2.0 } else { 0.0 };
-                out.extend([l as f64, stopping[i] as u8 as f64, route_effect, lost_vias as f64]);
+        for l in lines {
+            if let Some(k) = others.iter().position(|&o| o == l) {
+                out.extend([l as f64, 1.0, if others_broken[k] { 1.0 } else { 0.0 }, 0.0]);
+                continue;
+            }
+            let (mut loses, mut breaks, mut reroutes, mut needs_xo, mut vias) = (false, false, false, false, 0u32);
+            for r in rows.iter().filter(|r| r.line == l) {
+                match r.kind {
+                    Impact::LostStop => loses = true,
+                    Impact::Broken => breaks = true,
+                    Impact::Rerouted | Impact::Bridged | Impact::StopMoved => reroutes = true,
+                    Impact::NeedsCrossover => needs_xo = true,
+                    Impact::LostVias => vias += r.at,
+                    Impact::Mended => {}
+                }
+            }
+            if loses || breaks || reroutes || needs_xo || vias > 0 {
+                let eff = if needs_xo { 3.0 } else if breaks { 1.0 } else if !loses && vias == 0 && reroutes { 2.0 } else { 0.0 };
+                out.extend([l as f64, loses as u8 as f64, eff, vias as f64]);
             }
         }
         out
@@ -1116,7 +1105,7 @@ impl TrackApi {
 
     /// Build all ops after `splits` are sketched: whole sub-piece deletions, partial-track reductions,
     /// split-node `Op::Conns` pairing surviving tracks by key, station/node cleanup, line reroutes, and joins.
-    fn post_split_removal_ops(&mut self, sub_ids_all: &[Vec<(u32, Vec<u8>, usize)>], split_conns: &[(u32, u32, u32)], st: &[u32], break_ok: bool, plain: bool) -> Result<Vec<Op>, Issue> {
+    fn post_split_removal_ops(&mut self, sub_ids_all: &[Vec<(u32, Vec<u8>, usize)>], split_conns: &[(u32, u32, u32)], st: &[u32], _break_ok: bool, plain: bool) -> Result<Vec<Op>, Issue> {
         let mut gone: Vec<u32> = vec![];
         let mut reduced: Vec<(u32, Vec<u8>)> = vec![];
         for list in sub_ids_all {
@@ -1300,41 +1289,11 @@ impl TrackApi {
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));
         ops.extend(tail);
 
-        // Reroute lines affected by partial-track reductions (refusing `OneWayNoWay` only when `!break_ok`).
+        // T-5417: partial-track reductions keep their connection updates and platform renames; lines are left to the single pass.
         if !reduced_edges.is_empty() {
-            let wp = self.way_lines(ops, reduced_edges, false, false)?;
-            ops = if break_ok {
-                let (op, rows, _) = wp;
-                let mut out = vec![op];
-                for (l, path) in rows {
-                    if let Some(path) = path {
-                        let set = crate::track::world::last_line_mut(&mut out, l).and_then(|d| d.clone());
-                        if let Some(mut ld) = set.or_else(|| self.w.net.line_data(l)) {
-                            if ld.path != path {
-                                ld.path = path;
-                                out.push(Op::Line { id: l, data: Some(ld) });
-                            }
-                        }
-                    }
-                }
-                out
-            } else {
-                self.plan_ops(wp)?.0
-            };
+            let conns = self.way_conns(&ops);
+            ops.extend(conns);
             if !shifts.is_empty() {
-                if !break_ok {
-                    let net = &self.w.net;
-                    for l in 0..net.line_count() as u32 {
-                        if !net.line_ok(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] {
-                            continue;
-                        }
-                        for &(m, _, place) in net.line_plats(l) {
-                            if shifts.iter().any(|x| x.0 == m && x.1.contains(&place)) {
-                                return Err(Issue::ExactStopInUse { line: l, node: m });
-                            }
-                        }
-                    }
-                }
                 crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
                     Some((_, went)) if went.contains(&place) => (2, place),
                     Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),

@@ -188,7 +188,7 @@ impl TrackApi {
     }
 
     fn route_op_plain(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        self.pending_splits.clear();
+        self.pending_splits.clear(); self.route_is_crossover = false;
         if let Some(r) = self.drawn_crossover(ends, pis, tracks) {
             self.route_beside = None;
             return r;
@@ -672,7 +672,7 @@ impl TrackApi {
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();
-        self.bridge_refused = false;
+        self.bridge_refused = false; self.route_is_crossover = true;
         Ok((Op::Batch(plan.ops), plan.verts, plan.nodes, plan.edges))
     }
 

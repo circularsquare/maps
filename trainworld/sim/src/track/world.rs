@@ -12,20 +12,21 @@ use super::service::{Service, ServiceDirty};
 
 // the track-level modules the methods name as `super::x`, now one level down
 use super::{
-    bus, cost, frame, geom, legacy, moves, net, nudge, overtake, params, perdir,
+    bus, cost, frame, geom, legacy, moves, net, nudge, overtake, params,
     roads, service, shares, spacing, timing, upgrades,
 };
 
 mod history;
+mod impact;
 mod load;
 mod ops;
 mod reroute;
 mod settle;
 
-pub(crate) use ops::{edge_set_in, last_line, last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
+pub use impact::{to_triples as impact_triples, Impact, LineImpact};
+pub(crate) use ops::{edge_set_in, last_back, last_line,last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
-pub(crate) use reroute::ExactStopSnap;
-use reroute::{lines_using, merge_derived, same_issue};
+use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, auto_trains_at, clamp_auto, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
 use settle::{PaceIn, GAP_ROUNDS, OWN_END_ROUNDS, SETTLED};
@@ -390,6 +391,17 @@ pub struct TrackWorld {
     /// T-5003: saved derived share slots across nested `sketch_with_shares` / `unsketch` calls.
     #[cfg(feature = "track-api")]
     sketch_shares: Vec<Option<(u64, Vec<ShareSlotSnap>)>>,
+    /// T-5417: lines affected by the last committed edit.
+    pub(crate) impact: Vec<LineImpact>,
+    /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
+    pub(crate) manual_xo: bool,
+}
+
+impl TrackWorld {
+    /// T-5417: take and clear the last committed edit's impact rows.
+    pub(crate) fn take_impact(&mut self) -> Vec<LineImpact> {
+        std::mem::take(&mut self.impact)
+    }
 }
 
 /// T-5003: snapshot of a derived share slot for rollback of trials, refused edits and sketches (never on the undo stack).

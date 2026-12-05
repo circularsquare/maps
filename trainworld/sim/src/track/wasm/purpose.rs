@@ -12,12 +12,8 @@ impl TrackApi {
     /// and the edit is refused (`PurposeLine`) naming a line that has none.
     pub fn set_tracks_purpose(&mut self, edges: &[u32], slots: &[u8], lines: &[u32], any: bool) -> u32 {
         let sets = self.w.net.only_sets.len();
-        let plan = self.purpose_plan(edges, slots, lines, any).and_then(|p| match self.plan_ops(p) {
-            Err(Issue::OneWayNoWay { line }) => Err(Issue::PurposeLine { line }),
-            r => r,
-        });
-        match plan {
-            Ok((ops, _)) => self.run_free(Op::Batch(ops), false),
+        match self.purpose_plan(edges, slots, lines, any) {
+            Ok((op, _)) => self.run_free(op, false),
             Err(i) => {
                 self.w.net.only_sets.truncate(sets);
                 self.refuse(i)

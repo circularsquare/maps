@@ -184,9 +184,12 @@ fn one_track_of_a_double_removed() {
         let w = station(&mut a, 0.0, 0.0, "W");
         let east = station(&mut a, 6000.0, 0.0, "E");
         let l = line(&mut a, &[w, east]);
-        assert_ne!(a.delete_track(e, 0), 0);
-        assert!(matches!(a.issues[..], [Issue::OneWayNoWay { line }] if line == l), "{}", a.issues());
-        assert_eq!(a.w.net.edge_tracks[e as usize], 2, "nothing changed");
+        // T-5417: deleting one track of a double with a line on it succeeds and reports Broken; undo restores
+        assert_eq!(a.delete_track(e, 0), 0, "{}", a.issues());
+        assert!(a.line_broken(l));
+        assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+        assert_eq!(a.undo(), 0);
+        assert_eq!(a.w.net.edge_tracks[e as usize], 2, "undo restores");
         assert_eq!(a.delete_track(singles(&a).first().copied().unwrap_or(u32::MAX), 0), 1);
     }
 }

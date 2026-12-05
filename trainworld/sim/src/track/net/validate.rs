@@ -276,7 +276,27 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return super::ferry::check(self, l, self.line_stops(l), r).map(|_| vec![]);
         }
-        self.check_route_back(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.kept_back(l), self.line_rules(l), self.line_picks(l))
+        let res = self.check_route_back(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.kept_back(l), self.line_rules(l), self.line_picks(l))?;
+        if !self.line_path(l).is_empty() && !self.pinned_open(l) {            return Err(Issue::LinePath { line: l });
+        }
+        Ok(res)
+    }
+
+    /// T-5416 / T-5417: whether every Pinned stop of line `l` still has its platform, open to it. A Pinned stop is never
+    /// moved: one whose platform is closed or gone (but not deleted, which drops the stop) leaves the line broken.
+    pub(crate) fn pinned_open(&self, l: u32) -> bool {
+        let open = self.line_rules(l).line;
+        // a run's first stop is where it leaves from, which on a one-way track no train arrives at from that side
+        let ok = |k: usize, rs: &crate::track::runs::RunStop, pl: u8| {
+            if k == 0 {
+                self.station_places(rs.node).contains(&pl) && self.is_station(rs.node) &&self.place_open_to(rs.node, rs.side, pl, open)
+            } else {
+                self.exact_plat_exists((rs.node, rs.side, pl), open)
+            }
+        };
+        self.line_runs(l).iter().all(|run| {
+            run.iter().enumerate().all(|(k, rs)| !(rs.is_pinned() && rs.side < 2) || rs.place.map_or(true, |pl| ok(k, rs, pl)))
+        })
     }
 
     /// T-3954: the return run line `l` keeps (`line_back`), while it still runs (T-3973: and on no track closed to it): one an edit broke counts for nothing
@@ -363,8 +383,7 @@ impl Network {
             return Err(Issue::StopsOffPath { line: l });
         }
         let turns = self.stop_reversals(path);
-        let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
-            return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
+        let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {            return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if self.loop_kind(stops, path) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {

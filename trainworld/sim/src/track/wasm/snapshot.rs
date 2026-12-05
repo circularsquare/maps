@@ -82,6 +82,11 @@ impl TrackApi {
         }
         self.gaps.moved(&self.w.net, &self.w.svc, &r.dirty.lines)
     }
+    /// T-5417: lines affected by the last committed edit, as flat `[line, kind, at]` triples.
+    pub fn edit_impact(&self) -> Vec<f64> {
+        crate::track::world::impact_triples(&self.impact)
+    }
+
     /// T-4514: of `lines`, those on a shared stretch whose wait moved past `span::gaps::MOVE_S` since `shared_gaps`:
     /// for services worked out after their edit's answer (`take_settled_demand`'s).
     pub fn gaps_moved(&self, lines: &[u32]) -> Vec<u32> {

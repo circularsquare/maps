@@ -196,19 +196,8 @@ impl TrackApi {
         }
         // T-4771: the line picks at stations whose slots moved past the new track move with their platforms
         crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, s| (side, if shifted.contains(&m) { s + 1 } else { s }));
-        if ops.iter().any(|o| matches!(o, Op::Edge { data: Some(d), .. } if d.tracks.any_held())) {
-            let after: Vec<Op> = ops
-                .iter()
-                .map(|o| match o {
-                    Op::Edge { id, data: Some(d) } => Op::Edge { id: *id, data: Some(EdgeData { tracks: d.tracks.released(), ..d.clone() }) },
-                    o => o.clone(),
-                })
-                .collect();
-            self.way_lines(after, pieces.clone(), true, false).and_then(|p| self.plan_ops(p))?;
-        }
-        let (ops, _) = self.way_lines(ops, pieces, false, false).and_then(|p| self.plan_ops(p))?;
-        // `plan_ops` wraps the batch: one op of the tracks, then the lines moved
-        Ok(AddPlan { ops, done, total, why })
+        let (op, _) = self.way_lines(ops, pieces, false, false)?;
+        Ok(AddPlan { ops: vec![op], done, total, why })
     }
 
     /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).

@@ -20,7 +20,7 @@ mod turns;
 /// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
 const WALK_LEGS: usize = 16;
 /// Result of planning a crossover on one piece (`TrackApi::plan_crossover`).
-pub(super) struct PlannedCrossover {
+pub(crate) struct PlannedCrossover {
     pub ops: Vec<Op>,
     pub verts: Vec<Pi>,
     pub nodes: Vec<u32>,
@@ -771,7 +771,7 @@ impl TrackApi {
     /// T-3974 / T-4798 / T-5121: plan the ops laying a crossover on piece `e` from chainage `clicks[0]` on `slots[0]` to
     /// `clicks[1]` on `slots[1]`. `way` sets the single's `TrackRec::way` (0 automatic, 1 a->b, 2 b->a, 3 two-way);
     /// `built` sets whether the single is built (false for blueprint). Centred at the two tracks' midpoint (`TrackRec::off`).
-    pub(super) fn plan_crossover(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2], way: u8, built: bool) -> Result<PlannedCrossover, Issue> {
+    pub(crate) fn plan_crossover(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2], way: u8, built: bool) -> Result<PlannedCrossover, Issue> {
         self.plan_crossover_ex(e, clicks, slots, way, built, false)
     }
 
@@ -2741,12 +2741,7 @@ impl TrackApi {
         }
         // 1. Clean up any stale unused temporary auto-blueprints across the network.
         let mut cleaned = 0usize;
-        let stale: Vec<u32> = self
-            .placed_turnbacks
-            .keys()
-            .map(|&(xo, _)| xo)
-            .filter(|&xo| self.is_blueprint_turnback(xo) && !self.is_crossover_used(xo))
-            .collect();
+        let stale: Vec<u32> = self.placed_turnbacks.keys().map(|&(xo, _)| xo).filter(|&xo| self.is_blueprint_turnback(xo) && !self.is_crossover_used(xo)).collect();
         if !stale.is_empty() {
             let mut sketched = vec![];
             let mut clean_ops = vec![];

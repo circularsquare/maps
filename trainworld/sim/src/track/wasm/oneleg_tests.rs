@@ -1068,7 +1068,11 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     d.stops = vec![p, s, n, q];
     assert!(a.w.net.set_line(r, Some(d)).is_ok());
     assert!(super::legs::straightened(&a.w.net, r).is_some(), "R is straightened on load");
+    // (U's first piece has no partner, so a load keeps it a routed return whatever the repair does; T-5417 leaves the
+    // return cleared above as it is through R's edits, where `back_watch` used to route it)
+    a.w.net.keep_backs();
     let saved_u = (a.w.net.line_path(u).to_vec(), a.w.net.line_back[u as usize].clone());
+    assert!(saved_u.1.is_some());
     let mut b = api(true);
     assert!(b.load(&a.save()));
     assert_ne!(b.w.net.line_stops(r), &[p, s, n, q], "R repaired");

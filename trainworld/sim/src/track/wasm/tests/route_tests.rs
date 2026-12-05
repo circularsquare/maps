@@ -196,6 +196,8 @@ fn blueprint_past_a_headshunt_leaves_the_line_running() {
     assert!(ls.ok && ls.running, "a blueprint past X stops the line");
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // (built at once, nothing asked: the line's return is reported rerouted)
+    assert_eq!(a.edit_impact(), vec![id as f64, crate::track::world::Impact::Rerouted as u8 as f64, 0.0]);
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "built past X, the line no longer runs");
     assert_ne!(a.line_end_turns(id), vec![x as f64], "X is no track end once built past");
@@ -206,6 +208,7 @@ fn blueprint_past_a_headshunt_leaves_the_line_running() {
 #[test]
 fn built_past_a_headshunt_to_a_station_leaves_the_line_running() {
     use super::super::super::tests::{line, reversal_fixture_with, station};
+    use crate::track::world::Impact;
     let mut a = api();
     let (w, [x, _, _, m, br]) = reversal_fixture_with(false);
     a.w = w;
@@ -221,6 +224,7 @@ fn built_past_a_headshunt_to_a_station_leaves_the_line_running() {
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "a station on blueprint past X stops the line");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.edit_impact(), vec![id as f64, Impact::Rerouted as u8 as f64, 0.0]);
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "built past X to a station, the line no longer runs");
     assert_eq!(a.line_end_turns(id), vec![far as f64], "it turns at the new end, the station");
@@ -230,6 +234,7 @@ fn built_past_a_headshunt_to_a_station_leaves_the_line_running() {
     let on = [1.0, far as f64, fx, 0.0, 0.0, 0.0, 0.0, fx - 1500.0, 0.0, 0.0];
     assert_eq!(a.add_route(&on, &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.edit_impact(), vec![id as f64, Impact::Rerouted as u8 as f64, 0.0]);
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "built past the station too, the line no longer runs");
     let turns = a.line_end_turns(id);

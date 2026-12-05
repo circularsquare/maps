@@ -557,6 +557,10 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         assert_eq!(a.station_passing_state(mid), 1, "planned in blueprint before Construct ({ways:?})");
         assert!(a.passing_cost(&[mid]).is_nan(), "not re-offered while planned ({ways:?})");
         assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+        // (the local moving onto the new passing platform is reported, not asked first: Anita 2026-12-05)
+        let imp = super::super::world::Impact::Rerouted as u8 as f64;
+        let moved = super::super::world::Impact::StopMoved as u8 as f64;
+        assert_eq!(a.edit_impact(), vec![local as f64, imp, 0.0, local as f64, moved, mid as f64], "{ways:?}");
         assert_eq!(a.station_passing_state(mid), 2, "built after Construct ({ways:?})");
         let slot_at = |l: u32| {
             let p = a.w.net.line_path(l).iter().copied().find(|&p| a.w.net.path_nodes(p).1 == mid).unwrap();

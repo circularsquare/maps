@@ -59,7 +59,7 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
 
 /// T-3672: every rail line of a loaded save whose path runs against the way its track now takes (a
 /// save made before a way rule changed: legs that split and join again now run one way) through its
-/// same stops by a way that runs, as an edit changing a way moves its lines (`way_reroutes`). A line
+/// same stops by a way that runs, as the single affected-line pass moves broken lines. A line
 /// with no such way is left as it was, broken. Adds the lines changed to `changed`.
 fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
@@ -119,6 +119,7 @@ impl TrackApi {
                 }
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
+                self.impact.clear();
                 self.touched.everything();
                 self.kept.everything();
                 self.old_names = level <= save::OLD_BOUND_NAMES;

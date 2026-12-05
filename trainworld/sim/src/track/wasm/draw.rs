@@ -246,20 +246,17 @@ impl TrackApi {
         Ok(ops)
     }
 
-    /// T-4877: `clear_station_ops`' line ops, on the net with the move made (`m` now an anchor on `w`, the line records
-    /// as they were): a line over `w` has its path in parts at the new cut (`cut_path`), with its kept return; a stop at `m`
-    /// that the cut path does not reach (a line ending there, or turning back) is routed again, and refused
-    /// (`OneWayNoWay`) where no way is left, unless the line was already broken. The one-way stops at `m` turn with its
-    /// platforms where the node's heading and the piece's run opposite ways.
+    /// T-4877 / T-5417: `clear_station_ops`' line ops, on the net with the move made (`m` now an anchor on `w`, the line
+    /// records as they were): a line over `w` has its path in parts at the new cut (`cut_path`), with its kept return;
+    /// the single affected-line pass reroutes or reports any line whose cycle no longer passes. The one-way stops at `m`
+    /// turn with its platforms where the node's heading and the piece's run opposite ways.
     fn clear_lines(&mut self, m: u32, w: u32, flipped: bool) -> Result<Vec<Op>, Issue> {
         let net = &self.w.net;
         let Some((_, k)) = net.cut_at(m) else { return Err(Issue::PlatformJoint { node: m }) };
         let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == w);
-        let mut ops: Vec<Op> = vec![];
-        // (line, its return before the cut, whether it stops at m)
-        let mut hit: Vec<(u32, Option<crate::track::net::RoutedBack>, bool)> = vec![];
+        let mut out: Vec<Op> = vec![];
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
+            if !net.line_ok(l) || net.is_share(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };
@@ -272,42 +269,12 @@ impl TrackApi {
                 d.ones_flipped(|n| n == m);
             }
             d.path = net.cut_path(&d.path, w, k);
-            ops.push(Op::Line { id: l, data: Some(d) });
-            hit.push((l, back, stops));
-        }
-        // the lines as cut, so the stops at m are checked and routed on them
-        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|e| e.into_iter().next().unwrap_or(Issue::PlatformJoint { node: m }))?;
-        let net = &self.w.net;
-        let mut out: Vec<Op> = vec![];
-        let mut refused = None;
-        for (op, (l, back, stops)) in ops.into_iter().zip(hit) {
-            let Op::Line { data: Some(mut d), .. } = op else { continue };
-            let once = net.line_runs_once(l);
-            let mut rerouted = false;
-            if stops && net.check_route(l, &d.stops, &d.path, once).is_err() {
-                let new = net.route_hops(&d.stops, net.line_rules(l)).ok().filter(|np| net.check_route(l, &d.stops, np, once || net.runs_once(l, &d.stops, np)).is_ok());
-                match new {
-                    Some(np) => {
-                        d.path = np;
-                        rerouted = true;
-                    }
-                    None if net.line_broken.get(l as usize).copied().unwrap_or(false) => {}
-                    None => {
-                        refused.get_or_insert(l);
-                    }
-                }
-            }
             out.push(Op::Line { id: l, data: Some(d) });
-            // a line set again drops its kept return: put back, in parts where it ran over the piece
-            if let (Some(b), false) = (back, rerouted) {
+            if let Some(b) = back {
                 out.push(Op::Back { id: l, back: Some(crate::track::net::RoutedBack { stops: b.stops.clone(), path: net.cut_path(&b.path, w, k) }) });
             }
         }
-        self.w.unsketch(inv);
-        match refused {
-            Some(line) => Err(Issue::OneWayNoWay { line }),
-            None => Ok(out),
-        }
+        Ok(out)
     }
 
     /// T-4877: planning (`plan`, given the pieces that joined another, `Remap`) that asks a station to move (`Issue::StationClear`) with the
@@ -725,7 +692,9 @@ impl TrackApi {
             Ok(v) => v,
             Err(i) => return self.refuse(i),
         };
+        self.w.manual_xo = self.route_is_crossover;
         let r = self.run(op);
+        self.w.manual_xo = false;
         let net = &self.w.net;
         self.route_ways = if r == 0 { self.route_pieces.iter().map(|&e| net.edge_way(e)).collect() } else { vec![] };
         if r != 0 {

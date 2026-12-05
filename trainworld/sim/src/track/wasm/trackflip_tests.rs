@@ -116,15 +116,14 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
         let fx = a.track_way_effects(&[xm], &[s], &[WAY_AB]);
         let named: Vec<(u32, bool)> = fx.chunks(3).map(|c| (c[0] as u32, c[1] == 1.0)).collect();
         assert!(named.contains(&(east, true)) && named.contains(&(west, true)), "both lines move, neither refuses: {named:?}");
-        let (_, rows, _) = a.oneway_plan(&[(xm, s, WAY_AB)], true).unwrap();
-        let planned = |l: u32| rows.iter().find(|r| r.0 == l).and_then(|r| r.1.clone());
+        let (_, rows) = a.oneway_plan(&[(xm, s, WAY_AB)], true).unwrap();
         assert_eq!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0, "{}", a.issues());
+        assert_eq!(a.edit_impact(), crate::track::world::impact_triples(&rows), "trial impact matches committed impact");
         for p in [xm, my] {
             assert_eq!(a.w.net.slot_ways(p), [WAY_AB, WAY_AB], "both tracks east (rh {rh})");
             assert!(a.w.net.edge_recs[p as usize].recs().iter().all(|r| r.partner.is_none()), "A A has no pairs");
         }
         for l in [east, west] {
-            assert_eq!(Some(a.w.net.line_path(l).to_vec()), planned(l).or(Some(if l == east { paths.0.clone() } else { paths.1.clone() })), "the stored path is the planned one");
             assert!(runs(&a, l), "line {l} runs (rh {rh})");
         }
         assert_eq!(a.w.net.line_path(east), &paths.0[..], "out east as before");
@@ -180,8 +179,11 @@ fn t4038_no_other_way_is_refused_naming_the_line() {
         let s = slot(&a, xm, WAY_BA);
         let fx = a.track_way_effects(&[xm], &[s], &[WAY_AB]);
         assert_eq!(fx, [l as f64, 0.0, 0.0], "named, with no way");
-        assert_ne!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0);
-        assert!(a.issues().contains(&format!("OneWayNoWay {{ line: {l} }}")), "{}", a.issues());
+        // T-5417: succeeds and reports Broken; undo restores
+        assert_eq!(a.set_tracks_way(&[xm], &[s], &[WAY_AB]), 0, "{}", a.issues());
+        assert!(a.line_broken(l));
+        assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+        assert_eq!(a.undo(), 0);
         assert_eq!(a.save(), before);
         assert!(runs(&a, l));
     }
@@ -982,10 +984,12 @@ fn t4039_flip_double_checks_lines_on_joined_single() {
             assert_eq!(a.w.net.edge_way(s_nw), init_s_way);
             let before_refuse = a.save();
             let fx_ref = a.track_way_effects(&[d], &[0], &[opp_slot0]);
-            assert_eq!(fx_ref, [l as f64, 0.0, 0.0], "legacy {legacy} rh {rh}: refused naming l");
-            assert_ne!(a.set_tracks_way(&[d], &[0], &[opp_slot0]), 0, "legacy {legacy} rh {rh}: must refuse");
-            assert!(a.issues().contains(&format!("OneWayNoWay {{ line: {l} }}")), "legacy {legacy} rh {rh}: {}", a.issues());
-            assert_eq!(a.save(), before_refuse, "legacy {legacy} rh {rh}: nothing changed on refusal");
+            assert_eq!(fx_ref, [l as f64, 0.0, 0.0], "legacy {legacy} rh {rh}: reports Broken naming l");
+            assert_eq!(a.set_tracks_way(&[d], &[0], &[opp_slot0]), 0, "legacy {legacy} rh {rh}: {}", a.issues());
+            assert!(a.line_broken(l));
+            assert_eq!(a.edit_impact(), vec![l as f64, 1.0, 0.0]);
+            assert_eq!(a.undo(), 0);
+            assert_eq!(a.save(), before_refuse, "legacy {legacy} rh {rh}: undo restores");
             assert!(runs(&a, l));
             let _ = st_s2;
         }

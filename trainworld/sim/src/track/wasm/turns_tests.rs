@@ -23,8 +23,8 @@ fn singles(a: &TrackApi) -> Vec<u32> {
     (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect()
 }
 
-/// A double (0, 0) to (4000, 0) with stations W at 800 and E at 3200 and line `l` between them.
-fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
+/// A double (0, 0) to (4000, 0) with stations W at 800 and E at 3200.
+fn double(auto: bool) -> (TrackApi, u32, u32) {
     let mut a = api();
     a.set_auto_crossovers(auto);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
@@ -32,7 +32,17 @@ fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
     assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    (a, w, es)
+}
+
+fn add_line(a: &mut TrackApi, l: u32, w: u32, es: u32) {
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+}
+
+/// `double` with line `l` between W and E.
+fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
+    let (mut a, w, es) = double(auto);
+    add_line(&mut a, l, w, es);
     (a, w, es)
 }
 
@@ -188,12 +198,14 @@ fn t5415_terminal_facing_leg_used() {
 /// no third leg, both platforms are served, and turning Terminal off keeps the drawn legs.
 #[test]
 fn t5415_terminal_ports() {
-    let (mut a, _, es) = double_line(false, 0);
+    // (the line comes after the temporary crossovers: one drawn under it would carry it, T-5417, and so stay)
+    let (mut a, w, es) = double(false);
     for (x0, x1) in [(2840.0, 2900.0), (2950.0, 3010.0)] {
         draw_xo(&mut a, x0, 2.0, x1, -2.0);
         let tmp = singles_in(&a, x0, x1 + 1.0)[0];
         assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
     }
+    add_line(&mut a, 0, w, es);
     draw_xo(&mut a, 2780.0, -2.0, 3070.0, 2.0);
     // (the second leg on the first's two nodes, as a scissors is drawn)
     let first = singles_in(&a, 2500.0, 3100.0)[0];

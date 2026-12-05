@@ -26,10 +26,13 @@ impl TrackApi {
                 self.service_moved |= !(r.dirty.lines.is_empty() && s.rebuilt.is_empty() && s.recomputed.is_empty() && s.shared.is_empty() && s.demand.is_empty());
                 self.last = Some(r);
                 self.issues.clear();
+                self.impact = self.w.take_impact();
                 0
             }
             Err(e) => {
                 let n = e.len() as u32;
+                let _ = self.w.take_impact();
+                self.impact.clear();
                 self.issues = e;
                 n.max(1)
             }
@@ -38,7 +41,7 @@ impl TrackApi {
 
     /// An undoable edit. It pays for any trains it makes the running lines need (T-028), and is
     /// refused if the cash is short.
-    pub(super) fn run(&mut self, op: Op) -> u32 {
+    pub(crate) fn run(&mut self, op: Op) -> u32 {
         self.crossover_offer = None;
         self.pay_owed();
         // T-3889: a stop edit may make a line a tram line or a train line
@@ -258,7 +261,7 @@ impl TrackApi {
     /// on that line again and could move the built value up by a step; a way set on built track (T-4520), which
     /// can move the built value too (`cost::tracks_share`). Undoable, it takes back with the edit before it as
     /// `run` does (T-4185).
-    pub(super) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
+    pub(crate) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
         self.run_priced(op, 0.0, final_)
     }
 
@@ -351,6 +354,8 @@ impl TrackApi {
             Err(ChargeError::Issues(e)) => self.done(Err(e)),
             Err(ChargeError::Money { need, have }) => {
                 self.issues.clear();
+                self.impact.clear();
+                let _ = self.w.take_impact();
                 self.money_short = Some((need, have));
                 1
             }
@@ -359,6 +364,7 @@ impl TrackApi {
 
     pub(super) fn refuse(&mut self, i: Issue) -> u32 {
         self.money_short = None;
+        self.impact.clear();
         self.issues = vec![i];
         1
     }
@@ -805,24 +811,9 @@ impl TrackApi {
         }
         let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
         let over = |path: &[PathEntry], vias: &[crate::track::vias::Via]| path.iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || vias.iter().any(|v| on_forward(v.piece));
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.is_share(l) {
-                continue;
-            }
-            let mut ld = match crate::track::world::last_line(prior, l) {
-                Some(Some(ld)) if over(&ld.path, &ld.vias) => ld.clone(),
-                None if over(net.line_path(l), net.line_vias(l)) => net.line_data(l)?,
-                _ => continue,
-            };
-            // T-4929: its waypoints on those pieces go along with them, at the same place on their track
-            for v in ld.vias.iter_mut() {
-                if let Some(&(_, flip, recs, off, _)) = order.iter().find(|x| x.0 == v.piece) {
-                    let len = net.edge_len[v.piece as usize];
-                    (v.key, v.s, v.piece) = (joined_key(recs, v.key, flip), (off + if flip { len - v.s as f64 } else { v.s as f64 }) as f32, e);
-                }
-            }
+        let joined_path = |from: &[PathEntry]| {
             let mut path: Vec<PathEntry> = vec![];
-            for &p in &ld.path {
+            for &p in from {
                 let pe = crate::track::net::path_edge(p);
                 match forward.iter().find(|f| f.0 == pe) {
                     Some(&(_, fwd, recs)) => {
@@ -839,8 +830,37 @@ impl TrackApi {
                     None => path.push(p),
                 }
             }
-            ld.path = path;
+            path
+        };
+        for l in 0..net.line_count() as u32 {
+            if !net.line_ok(l) || net.is_share(l) {
+                continue;
+            }
+            let back_over = |b: &Option<crate::track::net::RoutedBack>| b.as_ref().is_some_and(|b| over(&b.path, &[]));
+            let (mut ld, back) = match crate::track::world::last_line(prior, l) {
+                Some(Some(ld)) => {
+                    let back = crate::track::world::last_back(prior, l).cloned().flatten();
+                    if !over(&ld.path, &ld.vias) && !back_over(&back) {
+                        continue;
+                    }
+                    (ld.clone(), back)
+                }
+                None if over(net.line_path(l), net.line_vias(l)) || back_over(&net.line_back[l as usize]) => (net.line_data(l)?, net.line_back[l as usize].clone()),
+                _ => continue,
+            };
+            // T-4929: its waypoints on those pieces go along with them, at the same place on their track
+            for v in ld.vias.iter_mut() {
+                if let Some(&(_, flip, recs, off, _)) = order.iter().find(|x| x.0 == v.piece) {
+                    let len = net.edge_len[v.piece as usize];
+                    (v.key, v.s, v.piece) = (joined_key(recs, v.key, flip), (off + if flip { len - v.s as f64 } else { v.s as f64 }) as f32, e);
+                }
+            }
+            ld.path = joined_path(&ld.path);
             ops.push(Op::Line { id: l, data: Some(ld) });
+            // (setting the line drops its kept return: it goes along with the path, T-5417)
+            if let Some(b) = back {
+                ops.push(Op::Back { id: l, back: Some(crate::track::net::RoutedBack { path: joined_path(&b.path), ..b }) });
+            }
         }
         // T-4771: a line's platform pick at one of those anchors names its track as the platforms now do, its side along
         // the joined edge
