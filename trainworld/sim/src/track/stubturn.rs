@@ -5,10 +5,11 @@
 //! **The rule.** A stub turn exists only on a corridor of 2+ tracks: W runs on pieces of 2+ tracks through inline nodes
 //! only (`Through::Plain`), from a crossover single's end X to the first station (R where the track has a platform
 //! there) or track end (R a bare or tail end); anything else between (another crossover node, a junction, single
-//! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). And trains run
-//! wrong-way only inside the terminal throat (`throat::THROAT_MAX_M`, the length capacity holds as throat): a longer W
-//! would stand in for running the same way back on the other track at no cost of its own, so routing would send trains
-//! wrong-way down the whole line.
+//! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). A wrong-way leg
+//! inside the terminal throat (`throat::THROAT_MAX_M`) is free; past it each further `THROAT_MAX_M` costs one
+//! `XO_TIE_S` (`wrong_s`, T-5424). W stands in for running the same distance the right way on the other track, so
+//! without that cost routing would send trains wrong-way down the whole line; with it a long drawn tail or crossover
+//! is still a stub turn, used where nothing nearer beats it.
 //!
 //! - **Arrival flavour** (the crossover behind the platform): the track runs from X towards R only. A train arrives at
 //!   R on it, turns, runs back down it wrong-way to X and takes the crossover onto the other track.
@@ -29,6 +30,25 @@ pub struct StubTurns {
     moves: Vec<(PathEntry, PathEntry)>,
     /// Each wrong-way entry W runs on and its track, sorted.
     legs: Vec<(PathEntry, TrackId)>,
+    /// Each stub turn's move between W and its crossover (out of W, or into it for the far flavour) and its W, sorted.
+    /// Keyed there, not at R: walks from two crossovers can share R's turn and differ in length.
+    wrong: Vec<((PathEntry, PathEntry), StubW)>,
+}
+
+/// A stub turn's W: its wrong-way legs' length, m, its crossover single, and R's node.
+#[derive(Clone, Copy, Debug)]
+pub struct StubW {
+    pub len: f64,
+    pub single: u32,
+    pub r: u32,
+}
+
+/// What running `len` m of one track of a multi-track corridor against its way costs on top of the running, s: nothing
+/// inside the terminal throat, then one `XO_TIE_S` per further `THROAT_MAX_M`, from where capacity holds it as single
+/// track (`throat.rs`; T-5424).
+pub(crate) fn wrong_s(len: f64) -> f64 {
+    use super::throat::THROAT_MAX_M;
+    super::params::XO_TIE_S * (len - THROAT_MAX_M).max(0.0) / THROAT_MAX_M
 }
 
 /// The entry `p` runs the other way: the same piece, track and part.
@@ -51,6 +71,7 @@ impl Network {
         st.moves.dedup();
         st.legs.sort_unstable();
         st.legs.dedup_by_key(|x| x.0);
+        st.wrong.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         self.stubs = st;
     }
 
@@ -59,9 +80,6 @@ impl Network {
         let Some(&(c, slot)) = self.linked_ends(s << 1 | w, 0).first() else { return };
         let Some(walk) = self.stub_walk(c >> 1, c & 1, self.edge_recs[(c >> 1) as usize].recs()[slot].key) else { return };
         let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
-        if walk.iter().map(|&p| self.entry_len(p)).sum::<f64>() > super::throat::THROAT_MAX_M {
-            return;
-        }
         let runs = |p: PathEntry| self.track_of(p).is_some();
         let key = self.edge_recs[s as usize].recs()[0].key;
         let part = self.enter_part(s, w);
@@ -72,13 +90,16 @@ impl Network {
         if legs.is_empty() {
             return;
         }
+        let wrong = StubW { len: legs.iter().map(|&(p, _)| self.entry_len(p)).sum(), single: s, r: self.path_nodes(last).1 };
         if walk.iter().all(|&p| runs(p)) && runs(out) {
             st.moves.push((last, flip(last)));
             st.moves.extend(walk.windows(2).map(|x| (flip(x[1]), flip(x[0]))));
             st.moves.push((flip(walk[0]), out));
+            st.wrong.push(((flip(walk[0]), out), wrong));
             st.legs.extend(legs.iter().map(|&(p, t)| (flip(p), t)));
         } else if walk.iter().all(|&p| runs(flip(p))) && runs(inn) {
             st.moves.push((inn, walk[0]));
+            st.wrong.push(((inn, walk[0]), wrong));
             st.moves.extend(walk.windows(2).map(|x| (x[0], x[1])));
             st.moves.push((last, flip(last)));
             st.legs.extend(legs);
@@ -128,6 +149,14 @@ impl Network {
                 let s = self.joint_slot(e, 1 - end as usize, o, which, slot)?;
                 Some((o, which, s))
             })?;
+            // (another single joining this track ends W, as the rule says: past a crossover W's legs would chain into
+            // its stub, a wrong-way run turning at both ends that crosses neither; past a junction it runs against
+            // trains joining from the branch)
+            let ours = [(e << 1 | (1 - end), slot), (o << 1 | which as u32, s)];
+            let ends = self.node_ports[n as usize].ends();
+            if ends.iter().any(|&c| self.edge_tracks[(c >> 1) as usize] == 1 && self.linked_ends(c, 0).iter().any(|x| ours.contains(x))) {
+                return None;
+            }
             (e, end, key) = (o, which as u32, self.edge_recs[o as usize].recs()[s].key);
         }
     }
@@ -150,12 +179,18 @@ impl Network {
     }
 
     /// `stub_from` for a search: each entry with its derived edge and what the move costs on top of running it, the turn
-    /// at R `turn_s` (none where the train may not turn there).
+    /// at R `turn_s` (none where the train may not turn there), and between W and its crossover W's `wrong_s`.
     pub(crate) fn stub_steps(&self, p: PathEntry, turn_s: Option<f64>) -> impl Iterator<Item = (PathEntry, u32, f64)> + '_ {
         self.stub_from(p).filter_map(move |q| {
-            let c = if self.turns_back(p, q) { turn_s? } else { 0.0 };
+            let c = if self.turns_back(p, q) { turn_s? } else { self.stub_w(p, q).map_or(0.0, |w| wrong_s(w.len)) };
             Some((q, self.entry_d(q)?, c))
         })
+    }
+
+    /// The W of the stub turn whose move between W and its crossover runs from `p` into `q`.
+    pub fn stub_w(&self, p: PathEntry, q: PathEntry) -> Option<StubW> {
+        let w = &self.stubs.wrong;
+        w.binary_search_by_key(&(p, q), |x| x.0).ok().map(|i| w[i].1)
     }
 
     /// The entries a stub turn turns back from into entry `q` (at R): how a run leaving on `q` arrived to turn.

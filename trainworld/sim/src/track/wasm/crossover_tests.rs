@@ -555,7 +555,7 @@ fn t5169_turnback_walks_past_branch_on_other_tracks() {
         let mut a = api();
         a.set_auto_crossovers(true);
         a.set_cash(1e9);
-        // 4-track A (550..1000, 310 m far tail inside THROAT_MAX_M) -> M (1000) -> short M2 (1000..1060) -> B (1060..3000), single branch off M
+        // 4-track A (550..1000, 310 m far tail) -> M (1000) -> short M2 (1000..1060) -> B (1060..3000), single branch off M
         assert_eq!(a.add_route(&[free(550.0, 0.0), free(1000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
         let p_a = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
         let m = a.w.net.edge_b[p_a as usize];
@@ -783,8 +783,8 @@ fn t4863_single_track_tail_stub_turns_without_arrival_crossover() {
 }
 
 /// T-4863: a crossover manually drawn on a non-station double-track tail stub past a terminus (trailing or facing) is
-/// honored even when the arrival side also has room, without laying a redundant arrival-side crossover. (T-5415b: the
-/// tail ends inside the terminal throat, 340 m past E's platform; trains run wrong-way only that far.)
+/// honored even when the arrival side also has room, without laying a redundant arrival-side crossover. (The tail ends
+/// 340 m past E's platform: its wrong-way run is inside the terminal throat and costs no `wrong_s`, T-5424.)
 #[test]
 fn t4863_drawn_far_side_crossover_on_double_tail_honored_even_with_arrival_room() {
     for (y0, y1) in [(-2.0, 2.0), (2.0, -2.0)] {
@@ -822,7 +822,7 @@ fn t4863_drawn_far_side_crossover_on_double_tail_honored_even_with_arrival_room(
 
 /// T-4863: when the arrival side lacks room, far-side fallback lays crossovers past both termini and routes both
 /// `path` (at `stops[0]`) and `back` (at `stops.last()`) continuously over those far-side tail tracks. (T-5415b: a
-/// far-flavour stub turn, each tail ending inside the terminal throat, 290 m and 330 m past the platforms.)
+/// far-flavour stub turn on each tail, 290 m and 330 m past the platforms.)
 #[test]
 fn t4863_far_side_fallback_routes_both_ends_continuously() {
     let mut a = api();
@@ -1491,10 +1491,11 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     assert_eq!(b.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
     let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
     assert_eq!(b.add_station(3, eb, 400.0, 0.0, 120, "W".into()), 0, "{}", b.issues());
-    assert_eq!(b.add_station(3, eb, 1500.0, 0.0, 120, "Fulton".into()), 0, "{}", b.issues());
+    // (Fulton over 900 m past N1's W crossover, so N lays its own turnback there rather than turn on it, T-5424)
+    assert_eq!(b.add_station(3, eb, 1700.0, 0.0, 120, "Fulton".into()), 0, "{}", b.issues());
     assert_eq!(b.add_station(3, eb, 2600.0, 0.0, 120, "E".into()), 0, "{}", b.issues());
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
-    let (wb, fb, eeb) = (node_near(&b, 400.0), node_near(&b, 1500.0), node_near(&b, 2600.0));
+    let (wb, fb, eeb) = (node_near(&b, 400.0), node_near(&b, 1700.0), node_near(&b, 2600.0));
     let bn1 = b.new_line_id();
     assert_eq!(b.set_line_with_trains(bn1, &[wb, fb, eeb], 4, 2, 0, 30.0, 180.0, 0, 0, "N1".into()), 0, "{}", b.issues());
     b.finalize_line_crossovers(bn1);
@@ -1654,14 +1655,15 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
     let en = b.new_line_id();
     assert_eq!(b.set_line_with_trains(en, &[mid, mc], 4, 2, 0, 30.0, 180.0, 0, 0, "EN".into()), 0, "{}", b.issues());
     assert!(!b.line_broken(en));
-    assert_eq!(singles(&b).len(), 3, "non-Terminal Meadow Circle reuses WN's trailing crossover (1 at West + 1 at Mid + 1 at MC)");
+    // (Mid turns on WN's crossover too: an existing one within ~900 m beats laying another, T-5424)
+    assert_eq!(singles(&b).len(), 2, "EN reuses WN's trailing crossovers (1 at West + 1 at MC)");
 
     assert_eq!(b.set_station_upgrade(&[mc], crate::track::upgrades::TERMINAL, true), 0, "{}", b.issues());
-    assert_eq!(singles(&b).len(), 4, "Rule 1: Terminal Meadow Circle gets both scissors legs (2 at MC + 1 at West + 1 at Mid)");
+    assert_eq!(singles(&b).len(), 3, "Rule 1: Terminal Meadow Circle gets both scissors legs (2 at MC + 1 at West)");
 
-    // Removing EN cleans up its blueprint Mid crossover while Terminal MC keeps its built scissors.
+    // Removing EN leaves WN's crossovers and Terminal MC's built scissors.
     assert_eq!(b.remove_line(en), 0, "{}", b.issues());
-    assert_eq!(singles(&b).len(), 3, "removing EN cleans up Mid crossover; built Terminal scissors stay");
+    assert_eq!(singles(&b).len(), 3, "built Terminal scissors stay");
     assert!(!b.line_broken(wn));
 }
 

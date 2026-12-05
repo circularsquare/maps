@@ -5,7 +5,8 @@
 use super::loops;
 use super::net::Network;
 
-/// The longest stretch of 2+ track between a crossover and a stub end that is terminal throat, m (T-5049).
+/// The longest stretch of 2+ track between a crossover and a stub end that is terminal throat, m (T-5049). Also where
+/// running wrong-way starts to cost (`stubturn::wrong_s`).
 pub(crate) const THROAT_MAX_M: f64 = 450.0;
 
 /// `section_directed`'s use bit: a line runs the section one way only while it is used both ways, so a stub turn's

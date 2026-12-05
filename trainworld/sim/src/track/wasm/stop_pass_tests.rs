@@ -369,11 +369,11 @@ fn t5200_mid_corridor_terminus_without_crossover_stops_both_ways() {
     let mut a = api(world());
     a.set_auto_crossovers(true);
     a.set_cash(1e9);
-    // Double-track corridor 1450..2350 with stations at 1800 (B) and 1930 (E): 10 m gap is too close for an
-    // arrival-side crossover between them, so both ends turn on the far side (within the throat) and pass back
-    // through the opposite platform.
+    // Double-track corridor 0..4000 with stations at 1800 (B) and 1930 (E): 10 m gap is too close for an
+    // arrival-side crossover between them, so both ends turn on the far side and pass back through the opposite
+    // platform.
     let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
-    assert_eq!(a.add_route(&[free(1450.0, 0.0), free(2350.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e_id = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
     assert_eq!(a.add_station(3, e_id, 1800.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, e_id, 1930.0, 0.0, 120, "E".into()), 0, "{}", a.issues());

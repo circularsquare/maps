@@ -22,7 +22,6 @@
 
 use super::*;
 use crate::track::compile::TrackId;
-use crate::track::throat::THROAT_MAX_M;
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -55,7 +54,15 @@ pub struct CycleRuns<'a> {
     pub turn_s: TurnCosts,
     pub plats: &'a [(u32, u8, u8)],
     pub exact: [&'a [ExactStop]; 2],
+    /// The crossover singles laid in this plan, each with the stop it was laid to turn at (`NEW_XO_REUSE_MAX_M`).
+    pub fresh: &'a [(u32, Option<u32>)],
 }
+
+/// The furthest a crossover laid in this plan turns trains wrong-way back to a station other than the stop it was laid
+/// for, m (T-5424, Anita's Option 2). Past it that station lays its own: its 20 s tie would otherwise lose to up to
+/// ~900 m of wrong-way running (`stubturn::wrong_s`), and a short line would lay one crossover for both termini. Drawn
+/// and earlier crossovers have no such limit.
+const NEW_XO_REUSE_MAX_M: f64 = 400.0;
 
 /// An unbuilt crossover the cycle may use: its piece and part, the keys of the tracks it joins at its a and b ends
 /// (which way the diagonal runs) and the chainage it spans there, dm. `far`: the stop a far-flavour stub turn lays it
@@ -335,9 +342,9 @@ impl<'a> Pass<'a> {
     }
 
     /// The far-flavour turn of a train arriving on `p` at its stop onto track `t2` there (section 2.6 of the note): it
-    /// runs on past the platform, crosses onto `t2` against its way and runs it wrong-way to a track end R inside the
-    /// throat, turns, and comes back on it its own way. The candidate where the corridor past the platform first holds
-    /// the tightest S, and the running there and back and over the S (the reversal at R is the caller's).
+    /// runs on past the platform, crosses onto `t2` against its way and runs it wrong-way to a track end R, turns, and
+    /// comes back on it its own way. The candidate where the corridor past the platform first holds the tightest S, and
+    /// the running there and back, over the S and wrong-way (`stubturn::wrong_s`; the reversal at R is the caller's).
     fn far_cand(&self, p: PathEntry, t2: TrackId, off: &Candidates) -> Option<(Candidate, f64)> {
         let net = self.net;
         let (n, e, dir) = (net.path_nodes(p).1, path_edge(p), path_dir(p));
@@ -357,12 +364,13 @@ impl<'a> Pass<'a> {
             }
         };
         let gap = slots[0].abs_diff(slots[1]) as f64 * TRACK_PITCH_M;
-        let (mut dist, mut at) = (0.0, None);
+        let (mut dist, mut wrong, mut at, mut seen) = (0.0, 0.0, None, vec![]);
         loop {
             let len = net.edge_len[piece as usize];
-            if net.edge_tracks[piece as usize] < 2 || !(0.0..=len).contains(&s) {
+            if net.edge_tracks[piece as usize] < 2 || !(0.0..=len).contains(&s) || seen.contains(&piece) {
                 return None;
             }
+            seen.push(piece);
             let room = if toward == 1 { len - s } else { s };
             let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[piece as usize].spec().min_radius));
             if at.is_none() && room >= tight {
@@ -374,8 +382,12 @@ impl<'a> Pass<'a> {
                 at = Some((Candidate { piece, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, far: Some(n) }, tight, net.v_cap(piece).max(1.0)));
             }
             dist += room;
-            if dist > THROAT_MAX_M {
-                return None;
+            // (`t2` is run here away from the platform; only where it does not run that way is it run wrong-way)
+            let mid = if toward == 1 { s + room / 2.0 } else { s - room / 2.0 };
+            let part = net.anchors_by_record(piece).iter().filter(|a| a.1 < mid).count() as u32;
+            let away = with_part(entry(piece, net.edge_recs[piece as usize].recs()[slots[1]].key, 1 - toward as u32), part);
+            if net.track_of(away).is_none() {
+                wrong += room;
             }
             let node = net.end_node(piece, toward as u32);
             if net.platform_len(node) > 0 {
@@ -390,7 +402,7 @@ impl<'a> Pass<'a> {
             s = if which == 0 { 0.0 } else { net.edge_len[o as usize] };
         }
         let (cand, len, v) = at?;
-        (!off.disabled.contains(&cand)).then_some((cand, 2.0 * dist / v + len / v))
+        (!off.disabled.contains(&cand)).then_some((cand, 2.0 * dist / v + len / v + crate::track::stubturn::wrong_s(wrong)))
     }
 
     /// A train on `st` reaching layer `ku`'s stop where only another track has its platform: it crosses onto that track
@@ -420,7 +432,12 @@ impl<'a> Pass<'a> {
         if let Some(tc) = turn_s {
             out.extend(net.turns_from(st).map(|(q, _)| (q, tc, None, true)));
         }
-        out.extend(net.stub_steps(st, stub_s).map(|(q, _, c)| (q, c, None, net.turns_back(st, q))));
+        let reused = |q: PathEntry| {
+            net.stub_w(st, q).is_some_and(|w| {
+                w.len > NEW_XO_REUSE_MAX_M && net.platform_len(w.r) > 0 && self.c.fresh.iter().any(|&(s, at)| s == w.single && at != Some(w.r))
+            })
+        };
+        out.extend(net.stub_steps(st, stub_s).filter(|&(q, ..)| !reused(q)).map(|(q, _, c)| (q, c, None, net.turns_back(st, q))));
         if let (Some((free, off)), Some(tc)) = (with, turn_s) {
             out.extend(self.cands(st, true, free, off).into_iter().map(|(q, s, cand)| (q, tc + s, Some(cand), true)));
         }
@@ -505,7 +522,8 @@ impl<'a> Pass<'a> {
                 self.next(st.p, turn_s, stub_s, with_turn.map(|o| (free, o))).into_iter().map(|(q, x, c, rev)| (q, stand + x + net.entry_time(q), c, if at_stop { ku + 1 } else { ku }, rev)).collect();
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {
-                if !off.turns_only {
+                // (not off a stub turn's wrong-way leg: a crossover there is a turnback laid away from any stop)
+                if !off.turns_only && net.track_of(st.p).is_some() {
                     steps.extend(self.cands(st.p, false, false, off).into_iter().map(|(q, s, c)| (q, s, Some(c), ku, false)));
                 }
                 if !at_stop && !self.circle {

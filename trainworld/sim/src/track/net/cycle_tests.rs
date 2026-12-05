@@ -179,7 +179,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]], fresh: &[] };
         let cy = net.route_cycle(&runs, None).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -211,7 +211,7 @@ fn t5415_settle_cap_per_call() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
+    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]], fresh: &[] };
     let mut pass = Pass::new(net, &c, usize::MAX).unwrap();
     for s in net.cycle_starts(w) {
         pass.search(&[s], None, &[], f64::INFINITY);
@@ -220,6 +220,24 @@ fn t5415_settle_cap_per_call() {
     let enough = net.route_cycle_in(&c, None, pass.settled).expect("every start searched");
     assert!(!enough.capped && enough == full, "{enough:?}");
     assert!(net.route_cycle_in(&c, None, 1).is_none_or(|cy| cy.capped));
+}
+
+/// T-5424 (notes/T-5424-T-5426.md section 2.6): a cycle costs its running, its turns, and each stub turn's `wrong_s`.
+/// E's crossover is drawn 800 m behind it, so its stub turn pays about 15.6 s.
+#[test]
+fn t5424_cost_identity() {
+    let mut a = double(4000.0, false);
+    let (w, e) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    draw_xo(&mut a, 2200.0, -2.0, 2050.0, 2.0);
+    let net = &a.w.net;
+    let cy = cycle(&a, &[w, e], false).expect("a cycle");
+    let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
+    let run: f64 = all.iter().map(|&p| net.entry_time(p)).sum();
+    let wrong: f64 = all.iter().zip(all.iter().cycle().skip(1)).filter_map(|(&p, &q)| net.stub_w(p, q)).map(|x| crate::track::stubturn::wrong_s(x.len)).sum();
+    assert!(wrong > 10.0, "E's stub turn pays wrong_s: {wrong}");
+    let expect = run + 2.0 * 180.0 + wrong;
+    assert!((cy.cost_s - expect).abs() < 1e-6, "{} against {expect}", cy.cost_s);
 }
 
 /// Section 1.4: a reversal at the terminus platform costs the line's turnaround, and one at a bare track end run on to
