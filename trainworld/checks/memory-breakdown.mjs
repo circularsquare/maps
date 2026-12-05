@@ -13,17 +13,11 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ARTIFACTS, GL, MAPS, REAL_SAVE, collectErrors, demandFinal, importSave, launchChrome, startVite } from './lib.mjs';
-import { chromeMemory, graphics, heaps, mb, memoryDump, rawCdp } from './lib/memory.mjs';
+import { PANS, PLACES, chromeMemory, graphics, heaps, mb, memoryDump, points, rawCdp } from './lib/memory.mjs';
 import { summarise, takeSnapshot } from './lib/heapsnap.mjs';
 
 const OUT = join(ARTIFACTS, 't5382');
 const SAVES = { nyc: REAL_SAVE, tyo: join(MAPS, 'trainworld/data/packs/real/tyo.save'), na: join(MAPS, 'artifacts/trainworld/saves/na-day-491.save'), asia: join(MAPS, 'artifacts/trainworld/t3600-asianita-1852.save') };
-const PLACES = { nyc: [-73.985, 40.758, 12], tyo: [139.76, 35.68, 11.5], sel: [126.98, 37.56, 12] };
-const PANS = {
-  na: [[-71.06, 42.36, 12], [-75.16, 39.95, 12], [-77.03, 38.9, 12], [-87.63, 41.88, 12], [-79.38, 43.65, 12], [-118.25, 34.05, 11]],
-  asia: [[126.98, 37.56, 12], [135.5, 34.69, 12], [121.47, 31.23, 11.5], [116.4, 39.9, 11.5], [121.56, 25.04, 12], [114.17, 22.3, 12]],
-};
-const points = (s) => s.split(';').map((p) => p.split(',').map(Number));
 
 // ---- the buckets every stage is read into, MB
 const sum = (xs, f) => xs.reduce((a, x) => a + Math.max(0, f(x) ?? 0), 0);

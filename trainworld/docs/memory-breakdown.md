@@ -277,3 +277,45 @@ riders and income; a big save opens showing the **previous session's** distant f
 everything is fully refreshed** (rolling and bounded, so memory stays safe); target: work toward **about 1 GB above the
 focused city alone**, without sacrificing other things; a click in a distant city may wait a few seconds; later stages
 may run beside the v0.5 track rework.
+
+## Caches & Memory Fixes Registry
+
+**Last updated: 2026-12-04** (T-5452). If this date is old, a cache was probably added or capped without a row here: grep
+`app/src` for `new Map` / `new Set` / `.clear()` and update both tables in the same change. Each row names a file and
+symbol that existed on 2026-12-04; the caps are read from the code, not measured.
+
+### Major in-memory caches
+
+| Cache | File and symbol | Cap / eviction | Owner | Check together with |
+|---|---|---|---|---|
+| MapLibre out-of-view tiles, per source | `map/tileCache.ts` `applyTileCache`, `tileCacheSize`; `map/mapView.ts` effect on `display.tileCache`; slider in `ui/SettingsTab.tsx` | the player's pick 8-60 tiles per source, step 4 (`TILE_CACHE_MIN/MAX/STEP`); Auto 12 on `smallDevice()`, else 28 (`tileCacheAuto`); `unboundTileCache` lifts it while `video.tsx` records | GPU (buffers) + Native (parsed tiles) | `demFlat` `tileBytes` (sized from the same count), MapLibre workers' GeoJSON data, `terrain-dem` |
+| Terrain PNG bytes | `map/demFlat.ts` `tileBytes`, `demBytes` | LRU by re-insertion; `tileCacheSize() * BYTES_PER_TILE` (5) entries | Main (page ArrayBuffers) | MapLibre tile cache above; `dem@rE` decoded copies |
+| Flattened DEM bitmaps | `map/demFlat.ts` (`ImageBitmap` from `workers/demFlat.worker.ts`) | none kept: a cancelled tile's bitmap is closed (`signal.aborted` -> `bitmap?.close()`), the worker's OffscreenCanvas leak was fixed in T-5382 6a | Main / Other worker (demFlat) | `tileBytes`, MapLibre `terrain-dem` cache |
+| Water mask fetches | `workers/clockGround.ts` `waterFetches`, `waterSettled` | LRU by re-insertion; settled rasters beyond `WATER_KEPT` = 16 dropped, in-flight never; `WATER_FETCHES` = 32 at once | Clock | `ferryWater.worker.ts` `rasters`; the track model's own copy (`masksIn`) |
+| Road crossings fed to the track model | `workers/roadFeed.ts` `RoadFeed` (`inModel`, `fetches`) | cleared on reset (`inModel.clear()`); no cap | Clock | `BusRoads` `tiles` (a separate copy of the same basemap tiles) |
+| Placed zone lookups | `game/zones.ts` `placed` | cleared whole at 50,000 entries | Main | `game/boundaries.ts` `cache` (no cap) |
+| Trip view rebuild guard | `map/tripView.ts` `builtOn` | one reference to the drawn network: not a cache, but a stale one pinned the old network until T-5382 6a; rebuilds when `overlay.renderer.net` differs | Main | `renderer.setNetwork`, `lastNet` held by the page and clock |
+| Bus and rail road routing | `map/busRoads.ts` `BusRoads`: `tiles`, `legs`, `snaps` | `legs` cleared past 300, `snaps` past 400, all cleared on a graph reset; `MAX_TILES` 100 caps a leg's length, not the cache | Main | `RoadFeed`, `ferryWater` |
+| Ferry water | `workers/ferryWater.worker.ts` `tiles`, `rasters`, `legs`, `assembled` | `KEEP_TILES` 160, `KEEP_RASTERS` 12, `KEEP_LEGS` 200 | Other worker | `clockGround` `waterFetches`, `ferry/ferryWater.ts` (page side) |
+| Band memo | `map/lineBands.ts` `BandMemo` (`memo`, `freshMemo`), typed columns `alignKeys` etc. (T-4310) | replaced when the network's bands are rebuilt; interned ids never renumber while it lasts | Clock | `LineSamplesMemo`, `bandSweep.ts` recipes |
+| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`; `capRatio` | by open zones (the aux/solving split decides what each holds); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
+
+### Past memory fixes and regressions
+
+Newest last; MB are what the task recorded, not re-measured here. Where a row has no number, the note has the detail.
+
+| Date | Task | Fix | Commit | Impact |
+|---|---|---|---|---|
+| 2026-11-16 | T-3373 stage A | solving workers together keep within 17.5% of the memory budget | `b3d2ea95d` | about 0.5 GB (NYC, 2 workers) and 3 GB (all-China, 1) less; loads up to a third slower |
+| 2026-11-25 | T-4187 | the clock worker's drawing cache on big player networks | see `notes/T-4187.md` | clock worker 323 -> 299 MB on an emulated iPhone, drawn map identical |
+| 2026-11 | T-4310 | the bands' memo as typed columns (`BandMemo`) | see `notes/T-4310.md` | detail in the note |
+| 2026-11-30 | T-3373 stages 6-8 | split-zones pool, slot pool, shared saves; on by default (`?perfOff=split` falls back) | `b3c985c09` (flip) | each solving worker holds only its zones and the market's |
+| 2026-12-04 | T-5382 stage 0 | the measuring harness and this document | `8c9236e83` | the scorecard above |
+| 2026-12-04 | T-5382 stage 6a | demFlat OffscreenCanvas leak, stale `tripView` `builtOn`, `waterFetches` LRU, `zones` `placed` cap | `62ec88383` | -276 MB on NYC (TASKS.md line) |
+| 2026-12-04 | T-5382 stage 2 | Map tile cache slider with Auto cap, demFlat abort cleanup | `620db8af3`, `29e9d9a34` (tooltip) | -125 MB GPU and -465 MB combined pan growth, as briefed for T-5452; the doc's own record is only the Settings range and Auto values |
+
+Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves nyc --pan na` records settled and
+after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`
+prints them by release, and a big save against its city alone when both were run (`na-nyc` / `nyc-alone`,
+`asia-tyo` / `tyo-alone`). The bench's buckets are Windows private bytes of a production build, so they sit below
+`memory-breakdown.mjs`'s dev-server figures.

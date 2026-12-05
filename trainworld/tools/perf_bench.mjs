@@ -6,7 +6,8 @@
 //   node trainworld/tools/perf_bench.mjs build <commit | tree folder> [--label L]   a production build, printed path
 //   node trainworld/tools/perf_bench.mjs run <dist> --label L [--saves nyc,tokyo,belgrade] [--runs 1]
 //        [--published vX.Y.Z] [--no-ledger] [--edit-trips] [--min-cores 3]       measure, append to the ledger
-//        [--baseline] [--heavy "<reason>"] [--dry-run]
+//        [--baseline] [--heavy "<reason>"] [--dry-run] [--cores 4] [--workers 3]
+//        [--focus nyc|tyo|sel|<lng,lat,zoom>] [--pan na|asia|<lng,lat,zoom;...>]   T-5452: --pan adds the memory after a flight
 //
 // The budget (trainworld/CLAUDE.md, T-4213; tools/bench_gate.mjs). Inside .tw-trees/<name>/: 2 invocations in all
 // (counted in <tree>/.bench-runs.json), --runs 1, the default save is nyc, tokyo/belgrade/asia saves need --heavy
@@ -21,6 +22,10 @@
 //   node trainworld/tools/perf_bench.mjs prune [--days 3]                           remove dists not used for that long (a build does it too; a new dist shares its unchanged files with the others by hard link)
 //   node trainworld/tools/perf_bench.mjs check [--label L]                          flags of the ledger's lines for L (default the last)
 //   node trainworld/tools/perf_bench.mjs published <label> <vX.Y.Z>                 after a publish: its lines become the reference
+//   node trainworld/tools/perf_bench.mjs trend [--save nyc] [--last 12]              T-5452: the ledger as a table by release: load, edit,
+//        downloads, settled total / GPU / malloc MB, growth after a pan, and each big save against its city alone (`-` where a
+//        line predates a field). Reads the ledger only. Pairs: run the saves na-nyc / nyc-alone, asia-tyo / tyo-alone (a
+//        saves/<name>.save each) with --focus and --pan, e.g. `run <dist> --label L --saves na-nyc,nyc-alone --focus nyc --pan na`
 //
 // From the maps root or a tree; the ledger is always the main tree's. Builds go through checks/agent-tree.mjs; dists,
 // Cargo target dirs, saves and each run's full record live in the main tree's artifacts/trainworld/perfbench/. Each run
@@ -34,6 +39,7 @@ import { join, resolve, basename, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TREE_NAME, refuse, gateRun, noiseWatch } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
+import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const TREE = resolve(HERE, '../..');                                    // the tree this file is in
@@ -44,8 +50,6 @@ const BASELINE = join(HOME, 'baseline.json');                            // mast
 const readBaseline = () => { try { return JSON.parse(readFileSync(BASELINE, 'utf8')); } catch { return {}; } };   // the main tree's, from any tree
 const MB = 1048576;
 const WORSE = 0.10;
-const WORKERS = 3;                                                     // demand workers in every run, whatever the cores
-const WANT_CORES = 5;
 /** --edit-trips: also wait for the trips after the edit (about the load's whole solve again on NYC); off by default */
 let EDIT_TRIPS = false;                                                  // the page, the clock worker and 3 demand workers
 
@@ -53,6 +57,13 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 const pos = args.filter((a, i) => i > 0 && !a.startsWith('--') && !args[i - 1].startsWith('--'));
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[i + 1]); };
+// Anita 2026-12-04: load time is measured with 3 demand workers on 4 cores; --workers and --cores override for a one-off
+const WORKERS = Number(opt('workers', 3));                               // demand workers in every run, whatever the cores
+const WANT_CORES = Number(opt('cores', 4));
+/** --pan na|asia|"lng,lat,zoom;...": after the edit, fly across those places and back, then read memory again (T-5452) */
+const PAN = typeof opt('pan', null) === 'string' ? (PANS[opt('pan')] ?? points(opt('pan'))) : null;
+/** --focus nyc|tyo|sel|"lng,lat,zoom": jump the map there once the lines are drawn, so a big save is read at one city */
+const FOCUS = typeof opt('focus', null) === 'string' ? (PLACES[opt('focus')] ?? points(opt('focus'))[0]) : null;
 
 /** The bench. \`touches\`: what a change to it would show, for picking one save for a small change. */
 const SAVES = {
@@ -391,6 +402,25 @@ async function wasmOf(raw, s) {
   } catch { return null; }
 }
 
+/** T-5452: the tab's memory by bucket, MB, from the newest process sample and a deep `probe` (`ctx`): GPU process, page JS,
+ * clock (JS + WASM), solving and aux WASM as the demand client reports them, the other workers' JS, and `native`, what is
+ * left of the tab (Blink partitions, malloc, compiled code, ArrayBuffers: memory-breakdown.mjs names them). `total` is every
+ * process of the run's Chrome. */
+async function memSnap(procs, ctx, page) {
+  await procs.cpu();
+  const l = procs.w.last;
+  if (!l) return null;
+  const dm = await page.evaluate(() => { try { return window.twDemand.client.memory().map((m) => ({ wasm: m.wasm, aux: !!m.aux })); } catch { return []; } }).catch(() => []);
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const named = (re) => Object.entries(ctx).filter(([k]) => re.test(k)).map(([, v]) => v);
+  const clock = sum(named(/clock/i).map((v) => v.heap + Math.max(0, v.wasm ?? 0)));
+  const page_ = ctx.page?.heap ?? 0;
+  const other = sum(Object.entries(ctx).filter(([k]) => k !== 'page' && !/clock/i.test(k)).map(([, v]) => v.heap));
+  const solving = sum(dm.filter((m) => !m.aux).map((m) => m.wasm)), aux = sum(dm.filter((m) => m.aux).map((m) => m.wasm));
+  const tab = l.by.renderer ?? 0;
+  return Object.fromEntries(Object.entries({ total: l.total, tab, gpu: l.by['gpu-process'] ?? 0, page: page_, clock, solving, aux, other, native: tab - page_ - clock - solving - aux - other }).map(([k, v]) => [k, Math.round(v)]));
+}
+
 /** In the page: marks in ms since \`t0\` for the imported game: its lines drawn, its trips calculated (the newest solve's
  * final, sent after t0), the clock running. Also each demand worker's WASM, the most seen. */
 const PROBE = ({ t0, edit }) => {
@@ -464,6 +494,10 @@ async function runOnce(save, base, srv, log) {
     srv.st.bytes = 0; srv.st.packs = 0; srv.st.requests = 0;
     const machine0 = cpuSnap();
     const t0 = await page.evaluate(({ data, PROBE }) => { const b = Uint8Array.from(data).buffer; const t = performance.now(); (0, eval)('(' + PROBE + ')')({ t0: t, edit: null }); window.tw.client.post({ kind: 'import', bytes: b }, [b]); return t; }, { data: Array.from(bytes), PROBE: PROBE.toString() });
+    if (FOCUS) {
+      await page.waitForFunction(() => (window.tw.world.value?.save?.lines?.length ?? 0) > 0, undefined, { timeout: 600000, polling: 200 });
+      await page.evaluate(([c, z]) => { window.tw.map.jumpTo({ center: c, zoom: z }); }, [FOCUS.slice(0, 2), FOCUS[2]]);
+    }
     const state = () => page.evaluate(() => { const d = window.twDemand, v = d?.view?.(), s = d?.log?.at(-1); return { marks: window.__b?.marks, round: v?.round, final: v?.final, version: v?.version, logV: s?.version, waiting: !!d?.client?.waiting, held: window.tw?.clock?.held?.peek(), capped: window.tw?.clock?.capped?.peek?.() ?? null, lines: window.tw?.world?.value?.save?.lines?.length, solves: d?.log?.length,
       log: (d?.log ?? []).map((x) => ({ v: x.version, rough: !!x.rough, f: d.client.fversions?.has(x.version) ?? null, pub: x.published, rounds: x.byRound?.length, first: x.firstAt ? Math.round(x.firstAt) : null, refined: x.refinedAt ? Math.round(x.refinedAt) : null, arrived: Math.round(x.arrivedAt), zones: x.cities?.length, newZones: !!x.newZones })),
       tag: document.querySelector('.status-tag, .statusTag, [class*=status]')?.textContent?.slice(0, 120) ?? null, now: Math.round(performance.now()),
@@ -475,6 +509,7 @@ async function runOnce(save, base, srv, log) {
     finally { clearInterval(ticker); }
     await page.waitForTimeout(2000);
     const cpu1 = await procs.cpu(), th1 = threadCpu(tabPid), ctx1 = await probe(true);
+    rec.memSettled = await memSnap(procs, ctx1, page);
     rec.threadsLoad = threadDelta(th0, th1);
     rec.busy = busyPct(machine0, cpuSnap());
     rec.marks = await page.evaluate(() => window.__b.marks);
@@ -506,6 +541,16 @@ async function runOnce(save, base, srv, log) {
       rec.editCounts = await page.evaluate(() => { const d = window.twDemand, s = d.log.filter((x) => x.arrivedAt >= window.__e0); const sum = (a) => (a ?? []).reduce((x, y) => x + (y ?? 0), 0); const last = s.findLast((x) => !d.client.fversions?.has(x.version)); return { solves: s.length, periodsSolved: last?.periods ? sum(last.periods.map((p) => p[1])) : null, units: last?.work ? sum(last.work.map((w) => w ? w.done[0] + w.done[1] : 0)) : null }; });
       rec.cpuEdit = (e1.renderer ?? 0) - (e0.renderer ?? 0);
     }
+    if (PAN) {
+      // the flight of memory-breakdown.mjs: each place, then three pans, settle 30 s, a forced collection, read
+      for (const p of [...PAN, ...(FOCUS ? [FOCUS] : [])]) {
+        await page.evaluate(([c, z]) => { window.tw.map.jumpTo({ center: c, zoom: z }); }, [p.slice(0, 2), p[2]]);
+        await page.waitForTimeout(6000);
+        for (const d of [[400, 0], [0, 300], [-400, 0]]) { await page.evaluate((d) => { window.tw.map.panBy(d, { duration: 800 }); }, d); await page.waitForTimeout(2500); }
+      }
+      await page.waitForTimeout(30000);
+      rec.memPan = await memSnap(procs, await probe(true), page);
+    }
     rec.ctxPeak = ctxPeak;
     rec.procPeak = { ...procs.w.peak };
   } catch (e) {
@@ -529,7 +574,9 @@ function summarise(rec) {
     wall: { boot: s(rec.boot), firstMap: s(rec.marks?.drawn), trips: s(rec.marks?.final), playable: s(rec.marks?.playable), editShows: s(rec.editMarks?.shown), editTrips: s(rec.editMarks?.final) },
     cpu: { load: r1(rec.cpuLoad?.renderer), edit: r1(rec.cpuEdit), page: r1(rec.cpuLoad?.byContext?.page), threads: (rec.threadsLoad ?? []).slice(0, 6).map((x) => r1(x)), editThreads: (rec.threadsEdit ?? []).slice(0, 4).map((x) => r1(x)) },
     mem: { tabPeak: Math.round(rec.procPeak?.renderer ?? 0), chromePeak: Math.round(rec.procPeak?.total ?? 0), pageHeap: Math.round(ctx.page?.heap ?? 0), pageHeapPeak: Math.round(rec.ctxPeak?.page ?? 0),
-      clockHeap: Math.round(clock?.heap ?? 0), clockWasm: Math.round(clock?.wasm ?? 0), demandWasm: dw.map((x) => Math.round(x)), demandWasmSum: Math.round(dw.reduce((a, b) => a + b, 0)) },
+      clockHeap: Math.round(clock?.heap ?? 0), clockWasm: Math.round(clock?.wasm ?? 0), demandWasm: dw.map((x) => Math.round(x)), demandWasmSum: Math.round(dw.reduce((a, b) => a + b, 0)),
+      ...(rec.memSettled ? { settled: rec.memSettled } : {}),
+      ...(rec.memPan ? { pan: rec.memPan, panGrowthMB: rec.memPan.total - (rec.memSettled?.total ?? 0) } : {}) },
     bytes: { bootMB: r1(rec.bootBytes / MB), allMB: r1(rec.bytes?.all / MB), packsMB: r1(rec.bytes?.packs / MB), requests: rec.bytes?.requests },
     work: { ...rec.counts, edit: rec.editCounts ?? null },
     edit: rec.edit, busy: rec.busy, errors: rec.errors.length,
@@ -558,6 +605,7 @@ function combine(sums) {
 /** What is judged (higher is worse) and the least change that counts. Wall-clock is never judged from the ledger. */
 const JUDGED = [
   ['cpu.load', 1], ['cpu.edit', 5], ['mem.tabPeak', 30], ['mem.chromePeak', 50], ['mem.pageHeap', 10], ['mem.clockWasm', 10], ['mem.demandWasmSum', 20],
+  ['mem.settled.total', 100], ['mem.settled.gpu', 40], ['mem.settled.native', 60], ['mem.panGrowthMB', 100],
   ['bytes.bootMB', 0.5], ['bytes.allMB', 1], ['work.periodMs', 1000], ['work.setupMs', 500],
 ];
 const CHANGED = ['work.solves', 'work.zones', 'work.markets', 'work.rounds', 'work.rows', 'work.railTripsPerDay', 'work.lines', 'work.stations'];
@@ -582,7 +630,39 @@ function line(r) {
   const w = r.wall, c = r.cpu, m = r.mem, k = r.work;
   return [r.save.padEnd(9), 'map ' + w.firstMap + 's', 'trips ' + w.trips + 's', 'edit ' + w.editShows + '/' + w.editTrips + 's', 'cpu ' + c.load + '+' + c.edit + 's',
     'tab ' + m.tabPeak + 'MB', 'page ' + m.pageHeap, 'clock ' + m.clockWasm, 'demand ' + m.demandWasmSum, r.bytes.allMB + 'MB down',
+    ...(m.settled ? ['settled ' + m.settled.total + 'MB (gpu ' + m.settled.gpu + ', native ' + m.settled.native + ')'] : []), ...(m.panGrowthMB != null ? ['pan +' + m.panGrowthMB + 'MB'] : []),
     k.zones + ' zones', 'solver ' + r1((k.periodMs ?? 0) / 1000) + 's', k.solves + ' solves', k.railTripsPerDay + ' rail/day'].join('  ');
+}
+
+// ---------------------------------------------------------------------------------------------- trend
+
+/** big save, the city alone it is judged against (the T-5382 scorecard's pairs) */
+const PAIRS = [['na-nyc', 'nyc-alone'], ['asia-tyo', 'tyo-alone']];
+const BUCKETS = ['total', 'gpu', 'tab', 'page', 'clock', 'solving', 'aux', 'other', 'native'];
+const num = (x, d = 0) => (typeof x === 'number' && !Number.isNaN(x) ? String(r1(x, d)) : '-');
+const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => '| ' + r.join(' | ') + ' |').join('\n');
+
+/** The ledger as markdown, per save, oldest first: a line that predates a field shows `-` for it. Never writes. */
+function trend() {
+  const all = readLedger().filter((r) => !r.failed);
+  const only = opt('save', null), last = Number(opt('last', 12));
+  for (const save of [...new Set(all.map((r) => r.save))].filter((s) => !only || s === only)) {
+    const rows = all.filter((r) => r.save === save).slice(-last);
+    console.log('\n### ' + save + ' (last ' + rows.length + ' lines; MB, s)\n');
+    console.log(table(['date', 'label', 'release', 'load s', 'edit s', 'down MB', 'settled', 'GPU', 'malloc', 'pan +MB', 'note'],
+      rows.map((r) => [r.date.slice(0, 10), r.label, r.published ?? '-', num(r.wall?.trips), num(r.wall?.editShows, 1), num(r.bytes?.allMB), num(r.mem?.settled?.total), num(r.mem?.settled?.gpu), num(r.mem?.settled?.native), num(r.mem?.panGrowthMB), r.noisy ? 'noisy' : ''])));
+  }
+  for (const [big, alone] of PAIRS) {
+    const b = all.filter((r) => r.save === big && r.mem?.settled).at(-1);
+    if (!b || (only && only !== big && only !== alone)) continue;
+    const a = all.find((r) => r.save === alone && r.label === b.label && r.mem?.settled) ?? all.filter((r) => r.save === alone && r.mem?.settled).at(-1);
+    if (!a) { console.log('\n' + big + ' (' + b.label + '): no ' + alone + ' line to pair with'); continue; }
+    console.log('\n### ' + big + ' (' + b.label + ') above ' + alone + ' (' + a.label + '), MB\n');
+    const d = (x, y) => (typeof x === 'number' && typeof y === 'number' ? (y - x >= 0 ? '+' : '') + (y - x) : '-');
+    console.log(table(['bucket', 'alone settled', 'big settled', 'delta', 'alone pan', 'big pan', 'delta'],
+      BUCKETS.map((k) => [k, num(a.mem.settled[k]), num(b.mem.settled[k]), d(a.mem.settled[k], b.mem.settled[k]), num(a.mem.pan?.[k]), num(b.mem.pan?.[k]), d(a.mem.pan?.[k], b.mem.pan?.[k])])));
+  }
+  if (!all.length) console.log('no ledger lines in ' + LEDGER);
 }
 
 // ---------------------------------------------------------------------------------------------- commands
@@ -634,6 +714,7 @@ async function main() {
   if (TREE_NAME && cmd === 'build' && resolve(pos[0] ?? '.') !== TREE) refuse('building ' + pos[0] + ' is a base build: only this tree may be built; compare against master\'s stored numbers');
   if (TREE_NAME && cmd === 'compare') refuse('compare needs a base build: compare against master\'s stored numbers (run diffs against them by itself)');
   if (TREE_NAME && opt('baseline', false)) refuse('--baseline is the orchestrator\'s, on master');
+  if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');

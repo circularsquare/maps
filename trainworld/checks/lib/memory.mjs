@@ -8,6 +8,15 @@ const run = promisify(execFile);
 export const MB = 1048576;
 export const mb = (x) => Math.round(x / MB);
 
+/** the flights memory-breakdown.mjs and perf_bench.mjs `--pan` make: [lng, lat, zoom] over six cities, then back */
+export const PANS = {
+  na: [[-71.06, 42.36, 12], [-75.16, 39.95, 12], [-77.03, 38.9, 12], [-87.63, 41.88, 12], [-79.38, 43.65, 12], [-118.25, 34.05, 11]],
+  asia: [[126.98, 37.56, 12], [135.5, 34.69, 12], [121.47, 31.23, 11.5], [116.4, 39.9, 11.5], [121.56, 25.04, 12], [114.17, 22.3, 12]],
+};
+export const PLACES = { nyc: [-73.985, 40.758, 12], tyo: [139.76, 35.68, 11.5], sel: [126.98, 37.56, 12] };
+/** "lng,lat,zoom;lng,lat,zoom" -> [[lng, lat, zoom], ...] */
+export const points = (s) => s.split(';').map((p) => p.split(',').map(Number));
+
 /** private bytes, MB, of the Chrome whose command line holds `profile`: all processes, the renderer (the tab), the GPU */
 export async function chromeMemory(profile) {
   const needle = profile.replace(/'/g, "''");
