@@ -60,7 +60,7 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # fewer than MIN_AGENTS run whatever the cores say (agents queue on core claims); otherwise, unless an allow-fewer
 # reason stands for the current agent set, while fewer than TARGET_AGENTS run, or fewer than MAX_AGENTS run and more
 # than SPARE_CORES cores are free. Up next keeps UPNEXT_MIN startable tasks. Current knobs live in docs/orchestrator.md "Current settings".
-MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 1, 3, 8, 6, 0
+MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 2, 4, 8, 6, 0
 ALLOW_FEWER_MIN_CHARS = 5
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
