@@ -2902,3 +2902,89 @@ fn t5295_free_stations_faced_platform_removal_and_crossover_edits() {
     assert_eq!(c.set_platform_edges(st, rows_c2[0].0, 0.0, 0, 0), 0, "remove platform near crossover: {}", c.issues());
     assert_eq!(c.w.net.node_platforms(st).count(), 3);
 }
+
+/// T-5461: a platform added to a built station waits for Construct (`FACE_BLUEPRINT`), and Construct then refits the S
+/// of a built neighbour whose spread zone it sits in. Adding it is refused where that refit has no room, instead of
+/// Construct being refused later; with room, it and Construct (one station or all) succeed.
+#[test]
+fn t5461_held_platform_in_a_neighbours_s_is_refused_at_placement() {
+    let setup = |bx: f64| {
+        let mut a = api();
+        let e = route(&mut a, 4);
+        // A: Side on the middle two of four pushes the outer two 6 m, its S running ~207 m on past x = 1100
+        assert_eq!(place(&mut a, e, 1000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+        let sa = station(&a);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        // B: one platform on an inner track A does not move, clear of A's S
+        assert_eq!(place(&mut a, e, bx, TEMPLATE_SINGLE, 1, -2.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let sb = (0..a.w.net.node_count() as u32).find(|&m| m != sa && a.w.net.node_ok(m) && a.w.net.anchor_of(m).is_some()).unwrap();
+        (a, e, sa, sb)
+    };
+    // B's added platform on A's outer pushed track sits in A's S with too little room to shorten it: refused now
+    for bx in [1260.0, 1270.0] {
+        let (mut a, e, sa, _) = setup(bx);
+        let before = a.w.net.station_spread(sa).unwrap();
+        assert_ne!(place(&mut a, e, bx, TEMPLATE_SINGLE, 1, 6.0), 0, "a held platform in A's S at {bx} must be refused");
+        assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+        assert_eq!(a.w.net.station_spread(sa).unwrap(), before, "A's built spread is untouched");
+        assert_eq!(a.construct_all(), 1, "nothing left to construct");
+    }
+    // With room the held platform is accepted, and Construct of B alone, then of all, succeeds
+    for bx in [1280.0, 1350.0] {
+        let (mut a, e, sa, sb) = setup(bx);
+        assert_eq!(place(&mut a, e, bx, TEMPLATE_SINGLE, 1, 6.0), 0, "{}", a.issues());
+        assert!(a.w.net.station_planned(sb), "the added platform waits for Construct");
+        let before = a.w.net.station_spread(sa).unwrap();
+        assert_eq!(a.construct(&[], &[sb]), 0, "Construct of the accepted held platform at {bx}: {}", a.issues());
+        assert!(!a.w.net.station_planned(sb));
+        let s_out = |v: &[crate::track::net::Push]| v.iter().map(|p| p.l[1]).fold(f64::INFINITY, f64::min);
+        let after = a.w.net.station_spread(sa).unwrap();
+        assert!(s_out(&after) < s_out(&before) - 1.0, "A's S shortens for B's platform: {after:?}");
+    }
+}
+
+/// T-5461 (Anita's report): a blueprint station beside a built station, on new double track drawn beside the line and
+/// merging into it: wherever placing it is accepted, Construct accepts it too, all at once, track first or station first.
+#[test]
+fn t5461_station_beside_a_built_station_on_merging_double_constructs() {
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    for mode in 0..3 {
+        for t1 in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+            for t2 in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+                for (gap, dx) in [(9.0, 0.0), (11.0, 40.0), (14.0, 150.0), (9.0, 260.0)] {
+                    let mut a = api();
+                    let k = a.w.net.k_at(0.0);
+                    let e = route(&mut a, 2);
+                    assert_eq!(place(&mut a, e, 2000.0, t1, 2, 0.0), 0, "{}", a.issues());
+                    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+                    let net = &a.w.net;
+                    let end = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).max_by(|&p, &q| net.node_x[p as usize].total_cmp(&net.node_x[q as usize])).unwrap();
+                    let to = [1.0, end as f64, net.node_x[end as usize], net.node_y[end as usize], 0.0];
+                    let ends: Vec<f64> = free(500.0, -gap * k).iter().chain(&to).copied().collect();
+                    assert_eq!(a.add_route(&ends, &[3000.0, -gap * k, 300.0, 0.0], 2, false), 0, "{}", a.issues());
+                    let bp = a.w.net.blueprint_edges();
+                    let e2 = bp.iter().copied().min_by(|&p, &q| a.w.net.project(p, 2000.0, -gap * k).1.total_cmp(&a.w.net.project(q, 2000.0, -gap * k).1)).unwrap();
+                    let x = 2000.0 + dx;
+                    let tag = format!("mode {mode}, templates {t1}/{t2}, gap {gap}, dx {dx}");
+                    if a.add_station_as(3, e2, x, -gap * k, 200, "B".into(), t2, 2, x, -gap * k) != 0 {
+                        assert!(a.issues().contains("NoRoomToSpread"), "{tag}: {}", a.issues());
+                        continue;
+                    }
+                    match mode {
+                        1 => {
+                            let edges = a.w.net.blueprint_edges();
+                            assert_eq!(a.construct(&edges, &[]), 0, "{tag}, track first: {}", a.issues());
+                        }
+                        2 => {
+                            let stations = a.w.net.blueprint_stations();
+                            assert_eq!(a.construct(&[], &stations), 0, "{tag}, station first: {}", a.issues());
+                        }
+                        _ => {}
+                    }
+                    assert_eq!(a.construct_all(), 0, "{tag}: {}", a.issues());
+                }
+            }
+        }
+    }
+}

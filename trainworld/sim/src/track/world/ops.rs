@@ -226,8 +226,9 @@ impl TrackWorld {
         // Existing stations whose stored spread on a track is overlapped by any newly placed/edited station's platform
         // (including S + SPREAD_CLEAR_M): after storing the new station's spread, strictly refresh these neighbors' S
         // lengths on their existing pieces so their facing S can shorten (or seam) cleanly, or refuse with NoRoomToSpread.
-        let mut hit_others: Vec<u32> = vec![];
-        if !plan.laid_validate.is_empty() {
+        let hit_others: Vec<u32> = if plan.laid_validate.is_empty() {
+            vec![]
+        } else {
             let mut val_roots: Vec<u32> = plan
                 .laid_validate
                 .iter()
@@ -236,43 +237,8 @@ impl TrackWorld {
                 .collect();
             val_roots.sort_unstable();
             val_roots.dedup();
-            let mut plats: Vec<(u32, u8, f64, f64)> = vec![];
-            for &sn in &val_roots {
-                let nodes: Vec<u32> = match self.net.station_of(sn) {
-                    Some(s) => self.net.station_nodes(s).to_vec(),
-                    None => vec![sn],
-                };
-                for m in nodes {
-                    let h = self.net.platform_len(m) as f64 / 2.0;
-                    for (_, p) in self.net.node_platforms(m) {
-                        if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
-                            if self.net.edge_ok(piece) && !super::net::face_blueprint(face) {
-                                plats.push((piece, key, mid - h, mid + h));
-                            }
-                        }
-                    }
-                }
-            }
-            if !plats.is_empty() {
-                for st in self.net.stations.iter().flatten() {
-                    if st.spread.is_empty() {
-                        continue;
-                    }
-                    let Some(&leader) = st.nodes.first() else { continue };
-                    if val_roots.binary_search(&leader).is_ok() {
-                        continue;
-                    }
-                    let hits = st.spread.iter().any(|q| {
-                        let qlo = q.s[0] - q.l[0] - super::params::SPREAD_CLEAR_M;
-                        let qhi = q.s[1] + q.l[1] + super::params::SPREAD_CLEAR_M;
-                        plats.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
-                    });
-                    if hits {
-                        hit_others.push(leader);
-                    }
-                }
-            }
-        }
+            self.spread_zone_hits(&val_roots, &val_roots, false)
+        };
         let mut done: std::collections::HashSet<u32> = std::collections::HashSet::new();
         let mut spread_ops: Vec<Op> = vec![];
         let mut seamed_neighbors: Vec<u32> = vec![];
@@ -479,8 +445,67 @@ impl TrackWorld {
                     }
                 }
             }
+            // T-5461: Construct lays held platforms and then strictly refits the S of every other station whose stored
+            // spread zone they sit in (`hit_others`), so that refit must already fit now or Construct would be refused.
+            if spread_issues.is_empty() {
+                for (sn, cluster, seamed, _) in &pv_res {
+                    let mut skip: Vec<u32> = cluster.iter().chain(seamed).copied().collect();
+                    skip.sort_unstable();
+                    skip.dedup();
+                    for o in self.spread_zone_hits(&[*sn], &skip, true) {
+                        if let Err(i) = self.net.refresh_stored_spread_s(o, &[]).1 {
+                            spread_issues.push(i);
+                            break;
+                        }
+                    }
+                }
+            }
         }
         spread_issues
+    }
+
+    /// Leaders of stations (not in sorted `skip`) whose stored spread, with its S and `SPREAD_CLEAR_M`, overlaps a
+    /// platform of stations `roots` on the same track; `held` counts platforms still waiting for Construct too.
+    fn spread_zone_hits(&self, roots: &[u32], skip: &[u32], held: bool) -> Vec<u32> {
+        let mut plats: Vec<(u32, u8, f64, f64)> = vec![];
+        for &sn in roots {
+            let nodes: Vec<u32> = match self.net.station_of(sn) {
+                Some(s) => self.net.station_nodes(s).to_vec(),
+                None => vec![sn],
+            };
+            for m in nodes {
+                let h = self.net.platform_len(m) as f64 / 2.0;
+                for (_, p) in self.net.node_platforms(m) {
+                    if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                        if self.net.edge_ok(piece) && (held || !super::net::face_blueprint(face)) {
+                            plats.push((piece, key, mid - h, mid + h));
+                        }
+                    }
+                }
+            }
+        }
+        if plats.is_empty() {
+            return vec![];
+        }
+        let mut out = vec![];
+        for st in self.net.stations.iter().flatten() {
+            if st.spread.is_empty() {
+                continue;
+            }
+            let Some(&leader) = st.nodes.first() else { continue };
+            if skip.binary_search(&leader).is_ok() {
+                continue;
+            }
+            let hits = st.spread.iter().any(|q| {
+                let qlo = q.s[0] - q.l[0] - super::params::SPREAD_CLEAR_M;
+                let qhi = q.s[1] + q.l[1] + super::params::SPREAD_CLEAR_M;
+                plats.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
+            });
+            if hits {
+                out.push(leader);
+            }
+        }
+        out
     }
 
     /// Apply without deriving or validating; returns the inverse. A failing batch is rolled back.
