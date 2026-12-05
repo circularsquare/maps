@@ -53,7 +53,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R3 | A placed rail never moves when other track is laid, split, joined or branched beside it. | rule | `drawn.rs` `track_pos_at` | I3; `wasm/offset_tests.rs` `assert_rails_kept` |
 | R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `drawn.rs` `track_off_at`, `ends.rs` `end_eases` | I3, I5 |
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
-| R6 | Between its two ends, a new track tapers, then shifts sideways, and is refused when neither fits. | rule | `(target: T-5474)` | `wasm/offset_tests.rs` |
+| R6 | Between its two ends, a new track tapers, then shifts sideways, and is refused when neither fits. | rule | `ends.rs` `end_eases`, `lateral.rs` `taper_lens`, `fits`, `world/reroute.rs` `end_ops` | `wasm/offset_tests.rs` |
 | R7 | Splitting a track cuts its stored offset profile at the cut, and joining two tracks concatenates their profiles. | rule | `lateral.rs` `slice_lateral` | I3 |
 | R8 | Station spread is worked out only when platforms are placed or edited, and undo restores the stored spread. | rule | `net/stations.rs` `set_station_spread` | `wasm/spread_tests.rs` |
 | E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
@@ -123,9 +123,9 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R37 | The map draws each line along the sim's per-track polylines and works out no geometry itself. | rule | `(target: T-5473)` | I5 |
-| R38 | One track has one stroke width at each zoom, whatever its piece's track count or the colouring mode. | rule | `(target: T-5473)` | walk.mjs |
-| R39 | Lines sharing a track are drawn side by side, each slot as wide as one line stroke. | rule | `(target: T-5473)` | walk.mjs |
+| R37 | The map draws each line along the sim's per-track polylines and works out no geometry itself. | rule | `wasm/polylines.rs` `rail_polylines`, `line_polylines`, `app/map/networkEdges.ts` `railPoints` | I5; `wasm/polylines_tests.rs` |
+| R38 | One track has one stroke width at each zoom, whatever its piece's track count or the colouring mode. | rule | `app/map/rendererShaders.ts` `STROKE_VS` | `app/map/strokeWidth.test.ts`; walk.mjs |
+| R39 | Lines sharing a track are drawn side by side, each slot as wide as one line stroke. | rule | `app/map/bandConstants.ts` `slotShift`, `bandWidth` | `app/map/bandConstants.test.ts`; walk.mjs |
 | R40 | A train's stand point at a stop lies on its platform's track. | rule | `net/paths.rs` `start_stand`, `arrive_stand` | I5 |
 
 ## Part C: Budget and review trigger
