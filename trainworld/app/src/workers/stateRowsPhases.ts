@@ -1,7 +1,8 @@
 // Per-line phase-table cache and incremental layout extracted from workers/stateRows.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
 import { META_PER_LINE, PROFILES_PER_LINE } from "../map/profiles";
-import { ALL, NO_TABLE, sameNumbers } from "./stateRowsParts";
+import { ALL, NO_TABLE } from "./stateRowsParts";
+import { sameNumbers } from "../same";
 
 export class StatePhases {
   /** each line's phase tables (`line_phases`), by id, and all of them laid end to end as `phases`

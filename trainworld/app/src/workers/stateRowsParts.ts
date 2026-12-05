@@ -6,6 +6,7 @@ import type { OuterGroup } from "../game/types";
 import type { ComplexInputs } from "../game/complexBuilder";
 import { runRowsOf, type RunRows } from "../map/runRows";
 import type { Taken } from "./regions";
+import { sameNumbers } from "../same";
 
 /** T-4113: stations per region at most (notes/T-4113.md: the curve it was picked from) */
 export const REGION_CAP = 64;
@@ -308,12 +309,6 @@ export function rowGeo(r: ClockNode): StationGeo {
 export function shows(r: ClockNode, complex: string | undefined): { name: string; hub: string | undefined } {
   const name = r.own || complex || r.name;
   return { name, hub: complex !== undefined && complex !== name ? complex : undefined };
-}
-
-export function sameNumbers(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
-  return true;
 }
 
 /** the model's sets an edge row reads, each read whole */

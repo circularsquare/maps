@@ -73,8 +73,8 @@ export const saves = {
   /** the active slot while nothing is stored under it (a new game's, T-677) */
   unwritten: null as string | null,
   storageReady: true,
-  /** `?new=1`, `?synth=1`, `?demandTest=1` (T-320): no slot is written until "Save as a copy" gives
-   * the game a slot of its own; a `?new=1` game has no active slot ("") and reads none */
+  /** `?new=1` (T-320): no slot is written until "Save as a copy" gives the game a slot of its own, and
+   * it has no active slot ("") and reads none */
   testPage: false,
   /** T-3257: the game in hand is a network viewed from Community: it has no slot and nothing writes it until Save
    * gives it one under this name, after which it is a game like any other; null otherwise */

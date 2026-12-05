@@ -7,6 +7,7 @@
 // lot or the label, shrinking if none does, and the least bad spot if nothing fits.
 
 import { fault } from "./selfTest";
+import { sameNumbers } from "../same";
 import { ShapeGrid } from "./shapeGrid";
 import { PLATFORM_POINTS, ST_FLIP, ST_ONE, ST_ONE_NEG, ST_PARK, ST_ROOM } from "./stationGeometry";
 
@@ -148,7 +149,6 @@ class CellLists {
   }
 }
 
-const sameNums = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 const cellKey = (cx: number, cy: number) => cx * 1_000_003 + cy;
 
 /** Place every complex's waiting room and car park. `stations` flags: ST_ROOM and ST_PARK as built
@@ -192,7 +192,7 @@ export function placeFacilities(
   const nearOf: number[] = [];
   for (const members of groups.values()) for (const i of members) nearOf.push(stations[i * 3], stations[i * 3 + 1], st[i].platform);
   let allDirty = false;
-  if (!Object.is(cache.perM, perM) || !sameNums(cache.nearOf, nearOf)) {
+  if (!Object.is(cache.perM, perM) || !sameNumbers(cache.nearOf, nearOf)) {
     // (T-3659: a square is marked a word per row, however many platforms share its cells)
     const near = new Map<number, Int32Array>();
     for (const members of groups.values()) for (const i of members) {
@@ -278,7 +278,7 @@ export function placeFacilities(
     if (!isNear(x, y)) continue;
     const line = [x, y, ...stationLine.subarray(o, o + 2 * PLATFORM_POINTS)];
     let s = cache.stations.get(st[i].id);
-    if (!s || !sameNums(s.line, line)) {
+    if (!s || !sameNumbers(s.line, line)) {
       if (s) drop(s.segs);
       s = { line, segs: [] };
       for (let j = 0; j + 1 < PLATFORM_POINTS; j++) add(x + stationLine[o + j * 2], y + stationLine[o + j * 2 + 1], x + stationLine[o + j * 2 + 2], y + stationLine[o + j * 2 + 3], -1 - st[i].id, s.segs);
@@ -290,7 +290,7 @@ export function placeFacilities(
   // the station buildings, by their stations' ids
   const outlineKey: number[] = [];
   for (const o of outlines) outlineKey.push(o.corners.length, ...Array.from(o.corners), o.members.length, ...o.members.map((i) => st[i].id));
-  if (!sameNums(cache.outlines, outlineKey)) {
+  if (!sameNumbers(cache.outlines, outlineKey)) {
     cache.outlines = outlineKey;
     allDirty = true;
   }
@@ -328,7 +328,7 @@ export function placeFacilities(
     }
     const was = allDirty ? undefined : cache.complexes.get(keys[n]);
     let p: Placed;
-    if (was && sameNums(was.inputs, inputs) && !cellsMeet(was.cells, changed) && !moved.some((r) => rectNearBox(r, was.env, perM))) {
+    if (was && sameNumbers(was.inputs, inputs) && !cellsMeet(was.cells, changed) && !moved.some((r) => rectNearBox(r, was.env, perM))) {
       p = was;
       for (const i of members) if (flag(i) & ST_ROOM) stations[i * 3 + 2] -= ST_ROOM;
       if (p.room) {

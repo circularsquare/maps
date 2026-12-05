@@ -14,6 +14,7 @@
 import { DEMAND_MERGE_M, NO_PAIRS, PLATFORM_GAP_M, buildComplexes, nearEnough, offsetsReach, pairKey, platformOffsets, straightOffsets, type Complexes } from "./complexes";
 import { buildingShape, touchesShape, withBuildingLinks, type BuildingShape } from "./buildings";
 import type { BuildingInput, StationId, StationInput } from "./types";
+import { sameNumbers } from "../same";
 
 type Geo = Pick<StationInput, "id" | "x" | "y" | "heading" | "length" | "line">;
 type Pair = readonly [StationId, StationId];
@@ -455,7 +456,7 @@ export class ComplexBuilder {
       const now = new Map(buildings.map((b) => [b.id, b] as const));
       for (const [id, b] of this.blds) {
         const c = now.get(id)?.corners;
-        if (c && (c === b.corners || sameNums(c, b.corners))) { b.corners = c; continue; }
+        if (c && sameNumbers(c, b.corners)) { b.corners = c; continue; }
         for (const m of [...b.members]) { take(m.comp); leave(b, m); }
         this.blds.delete(id);
       }
@@ -492,12 +493,7 @@ function moved(r: Rec, s: Geo): boolean {
   return r.x !== s.x || r.y !== s.y || r.heading !== s.heading || r.length !== s.length || (r.line !== s.line && !sameLine(r.line, s.line));
 }
 
-const sameLine = (p: ArrayLike<number> | undefined, q: ArrayLike<number> | undefined) => !!p && !!q && sameNums(p, q);
-function sameNums(p: ArrayLike<number>, q: ArrayLike<number>): boolean {
-  if (p.length !== q.length) return false;
-  for (let i = 0; i < p.length; i++) if (!Object.is(p[i], q[i])) return false;
-  return true;
-}
+const sameLine = (p: ArrayLike<number> | undefined, q: ArrayLike<number> | undefined) => !!p && !!q && sameNumbers(p, q);
 
 /** Whether `a` and `b` are one complex's: `a` is the earlier in node order, as in `buildComplexes`
  * (the platform gap is not bit-for-bit symmetric). */

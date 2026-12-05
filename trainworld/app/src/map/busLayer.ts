@@ -50,6 +50,7 @@ import { dotGroups } from "../game/complexView";
 import { checkPatches, worldDiff } from "../game/worldDiff";
 import { ROW_SLOT, profileOf } from "./profiles";
 import type { BusAhead } from "./busAhead";
+import { sameNumbers } from "../same";
 
 /** Street stops are drawn from this zoom, ends from `END_ZOOM` (T-2950). */
 export const BUS_RING_ZOOM = 13;
@@ -466,7 +467,6 @@ const pack = (colour: string) => {
   return r * 65536 + g * 256 + b;
 };
 
-const sameNums = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** How the renderer styles the pass: its own widths and colours, which this file does not import. */
 export interface BusStyle {
@@ -672,11 +672,11 @@ export class BusLayer {
       for (const [a, b] of brtJoins(w, dotGroups.peek()?.members.values() ?? [])) nextLinks.push({ at: [a.lng, a.lat, b.lng, b.lat], lines: [-2, -2], stops: [a.num, b.num], bp: !a.built || !b.built, walk: true });
     }
     const was = this.lines;
-    const sameS = (a: number[][] | null, b: number[][] | null) => a === b || (!!a && !!b && a.length === b.length && a.every((s, k) => sameNums(s, b[k])));
-    const sameLinks = this.linkSrc.length === nextLinks.length && this.linkSrc.every((x, i) => sameNums(x.at, nextLinks[i].at) && sameNums(x.stops, nextLinks[i].stops) && x.bp === nextLinks[i].bp);
+    const sameS = (a: number[][] | null, b: number[][] | null) => a === b || (!!a && !!b && a.length === b.length && a.every((s, k) => sameNumbers(s, b[k])));
+    const sameLinks = this.linkSrc.length === nextLinks.length && this.linkSrc.every((x, i) => sameNumbers(x.at, nextLinks[i].at) && sameNumbers(x.stops, nextLinks[i].stops) && x.bp === nextLinks[i].bp);
     if (sameLinks && was.length === next.length && was.every((x, i) => {
       const y = next[i];
-      return x.id === y.id && x.route === y.route && x.stopS === y.stopS && x.lanes === y.lanes && x.street === y.street && x.stops === y.stops && x.marks === y.marks && x.spurs === y.spurs && x.colour === y.colour && x.built === y.built && x.brt === y.brt && x.oneWay === y.oneWay && sameNums(x.transfers, y.transfers) || x.id === y.id && x.colour === y.colour && x.built === y.built && x.brt === y.brt && x.oneWay === y.oneWay && sameNums(x.lanes, y.lanes) && sameNums(x.route, y.route) && sameNums(x.street, y.street) && sameNums(x.stops, y.stops) && sameNums(x.transfers, y.transfers) && sameNums(x.spurs, y.spurs) && sameNums(x.marks, y.marks) && sameS(x.stopS, y.stopS);
+      return x.id === y.id && x.route === y.route && x.stopS === y.stopS && x.lanes === y.lanes && x.street === y.street && x.stops === y.stops && x.marks === y.marks && x.spurs === y.spurs && x.colour === y.colour && x.built === y.built && x.brt === y.brt && x.oneWay === y.oneWay && sameNumbers(x.transfers, y.transfers) || x.id === y.id && x.colour === y.colour && x.built === y.built && x.brt === y.brt && x.oneWay === y.oneWay && sameNumbers(x.lanes, y.lanes) && sameNumbers(x.route, y.route) && sameNumbers(x.street, y.street) && sameNumbers(x.stops, y.stops) && sameNumbers(x.transfers, y.transfers) && sameNumbers(x.spurs, y.spurs) && sameNumbers(x.marks, y.marks) && sameS(x.stopS, y.stopS);
     })) return false;
     this.lines = next;
     this.linkSrc = nextLinks;

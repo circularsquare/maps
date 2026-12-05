@@ -13,6 +13,7 @@ import type { WorldView } from "../game/types";
 import { world } from "../game/world";
 import { carryEdgeGrid, edgesNear } from "./snapIndex";
 import { kAtY } from "./geo";
+import { sameNumbers } from "../same";
 
 let patchedWorld: WorldView | null = null;
 
@@ -166,7 +167,7 @@ export function openUnder(drawn: NetworkBuffers | null, hidden: ReadonlySet<numb
     if (!pts) continue;
     const d = drawn.edgePts.get(x);
     // (drawn as the tools' map has it: hidden as before, the pieces since laid on it kept)
-    if (d && samePts(d, pts)) { underD.add(x); continue; }
+    if (d && sameNumbers(d, pts)) { underD.add(x); continue; }
     for (const u of lyingOn(drawn, out, pts, UNDER_SAMPLES)) {
       if (u.drawn) underD.add(u.id);
       else { underP.set(u.id, out.get(u.id)!); out.delete(u.id); }
@@ -177,7 +178,7 @@ export function openUnder(drawn: NetworkBuffers | null, hidden: ReadonlySet<numb
     const pts = v.edgePts.get(y);
     if (!pts || out.has(y) || hidden.has(y)) continue;
     const d = drawn.edgePts.get(y);
-    if (d && !underD.has(y) && samePts(d, pts)) continue;
+    if (d && !underD.has(y) && sameNumbers(d, pts)) continue;
     const [x0, y0, z0] = alongAt(pts, 0.5);
     let on = false;
     for (const id of underD) if (!on && offPolyline(drawn.edgePts.get(id) ?? EMPTY, x0, y0, z0) < UNDER_M * kAtY(y0)) on = true;
@@ -239,5 +240,3 @@ function offPolyline(p: Float32Array, x: number, y: number, z: number): number {
   }
   return best;
 }
-
-const samePts = (a: Float32Array, b: Float32Array) => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));

@@ -2,7 +2,7 @@
 // network the renderer draws as it draws the game's (after Anita's sketch in the track tool): each
 // stroke a line with its stations, overlapping boxes where strokes join or cross (an interchange),
 // and one train a line with the game's stop and start. No sim: the lines, stations and timetables are
-// made here as the renderer's buffers (NetworkBuffers), as synth.ts makes its stress network.
+// made here as the renderer's buffers (NetworkBuffers).
 //
 // Letters are drawn upright as straight runs joined by curves of one radius (CURVE_R; a loop or a
 // bowl may be wider), then stretched and slanted together, so the script keeps an even curve.

@@ -45,11 +45,8 @@ export function makeAnchor(lng: number, lat: number, version: number): Anchor {
   return { lng, lat, merc: [(lng + 180) / 360, mercY(lat)], version };
 }
 
-/** New York's anchor, for the first view and the stress network. */
+/** New York's anchor, for the first view. */
 export const HOME_ANCHOR = makeAnchor(-73.98, 40.73, 0);
-/** real metre -> local unit at HOME_ANCHOR's latitude: only for the stress network (synth.ts),
- * which lives at New York. Everything else uses k where it is (`kAtY`, `kAtLat`). */
-export const MERC_K = 1 / Math.cos(HOME_ANCHOR.lat * RAD);
 
 let current = HOME_ANCHOR;
 /** The anchor local units are measured from now (in a worker: the one it was last told). */

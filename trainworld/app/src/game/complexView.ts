@@ -4,23 +4,15 @@
 // (T-313).
 
 import { computed, effect, signal } from "@preact/signals";
-import { NO_PAIRS, apartKeys, buildComplexes, membersOf, type Complexes } from "./complexes";
+import { NO_PAIRS, apartKeys, membersOf, type Complexes } from "./complexes";
 import { ComplexBuilder, complexesDiffer } from "./complexBuilder";
-import { withBuildingLinks } from "./buildings";
 import { PATCH_MODE } from "./patchMode";
-import type { BuildingInput, StationId, StationInput, WorldView } from "./types";
+import type { BuildingInput, StationId, WorldView } from "./types";
 import { selection } from "./ui";
 import { world } from "./world";
 import { worldDiff } from "./worldDiff";
 import { groundScale } from "./coords";
 import { getWorldFrame } from "./cities";
-
-/** `?patch=0`: built whole when the stations' key changes */
-let wholeKey = "";
-let whole: Complexes = { of: new Map(), members: new Map() };
-let nearWholeKey = "";
-let nearWhole: Complexes = { of: new Map(), members: new Map() };
-const keyOf = (st: readonly StationInput[]) => getWorldFrame().kind + st.map((s) => `${s.id}:${s.x}:${s.y}:${s.heading}:${s.length}:${s.line ? Array.from(s.line).join(";") : ""}`).join("|");
 
 let apartKey = "", apartSet: ReadonlySet<string> = NO_PAIRS;
 /** T-4048: the pairs the player separated, as `pairKey`s; the same set while they stay the same */
@@ -67,17 +59,8 @@ const built = new WorldComplexes(), near = new WorldComplexes();
 /** The world's complexes; the same object while no station moved, appeared or changed length and
  * no link (T-197) was made or undone, nor stations separated (T-4048), nor a station building (T-2217) drawn or moved. */
 export const complexes = computed<Complexes>(() => {
-  const w = world.value, st = w?.save.stations ?? [];
-  const links = complexLinks(w), buildings = w?.save.buildings ?? NO_BUILDINGS;
-  const apart = apartNow();
-  if (PATCH_MODE === "0") {
-    // T-2217: a station building joins its members as a link would
-    const all = withBuildingLinks(links, buildings, st, groundScale);
-    const k = keyOf(st) + "/" + all.join("|") + "/" + apartKey;
-    if (k !== wholeKey) { wholeKey = k; whole = buildComplexes(st, all, groundScale, apart); }
-    return whole;
-  }
-  return built.get(w, links, apart, buildings);
+  const w = world.value;
+  return built.get(w, complexLinks(w), apartNow(), w?.save.buildings ?? NO_BUILDINGS);
 });
 
 /** The stations the distance rule groups, the player's links and buildings left out: zoomed out each
@@ -87,14 +70,7 @@ export const complexes = computed<Complexes>(() => {
 export const dotGroups = computed(() => {
   // with no links or buildings the two are the same grouping: built once (T-496)
   if (!complexLinks(world.value).length && !world.value?.save.buildings?.length) return complexes.value;
-  const st = world.value?.save.stations ?? [];
-  const apart = apartNow();
-  if (PATCH_MODE === "0") {
-    const k = keyOf(st) + "/" + apartKey;
-    if (k !== nearWholeKey) { nearWholeKey = k; nearWhole = buildComplexes(st, [], groundScale, apart); }
-    return nearWhole;
-  }
-  return near.get(world.value, NO_LINKS, apart, NO_BUILDINGS);
+  return near.get(world.value, NO_LINKS, apartNow(), NO_BUILDINGS);
 });
 
 /** The stations in `id`'s complex, itself included (just [id] for a station on its own). */

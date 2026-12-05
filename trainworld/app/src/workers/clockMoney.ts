@@ -16,6 +16,7 @@ import { kept } from "./clockPanic";
 import { moneyPost, patchMode } from "./clockPost";
 import { achievements, api, borders, copyOf, costHour, dayShift, fareHour, fares, gameNow, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, moneyLag, moneyNow, NP, partCost, partFare, partHour, peakC, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions } from "./clockState";
 import { LINE_INFO_STRIDE } from "./infoRows";
+import { sameNumbers } from "../same";
 
 export { gameNow, moneyNow };
 
@@ -302,7 +303,6 @@ function keptCopy<T extends object>(e: T): T {
   entryCopies.set(e, n);
   return n;
 }
-const sameFloats64 = (a: Float64Array, b: Float64Array) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 function sameShallow(a: object, b: object): boolean {
   const ka = Object.keys(a), kb = Object.keys(b);
   if (ka.length !== kb.length) return false;
@@ -519,7 +519,7 @@ export function linesPeriods(a: TrackApi, lines: number[], day: number): Float64
   const per = lines.map((n) => {
     const v = a.line_periods(n, day);
     // T-4149: kept in the track model per line while its account stands
-    if (patchMode === "check" && !sameFloats64(v, a.line_periods_whole(n, day))) console.error(`T-4149 check: line ${n}'s periods read from the kept ones differ from a whole read`);
+    if (patchMode === "check" && !sameNumbers(v, a.line_periods_whole(n, day))) console.error(`T-4149 check: line ${n}'s periods read from the kept ones differ from a whole read`);
     // per period: 11 numbers, 2 per stop, 3 per stretch (stops - 1): 5 * stops + 8; then the 24 hours' loads (T-2337)
     const stops = ((v.length - HOURS) / P - 8) / 5, tail = Number.isInteger(stops) && stops > 1 ? P * (stops - 1) : 0;
     if (v.length < block + HOURS) return v;
@@ -571,7 +571,7 @@ function pastDays(now: number): LineDay[] {
   syncHolidays();
   const v = a.past_day(now), count = v[0], hNow = Math.floor(now / 3600);
   // T-4149: each line's block is kept in the track model while what it reads stands
-  if (patchMode === "check" && !sameFloats64(v, a.past_day_whole(now))) console.error("T-4149 check: the past day read from kept lines differs from a whole read");
+  if (patchMode === "check" && !sameNumbers(v, a.past_day_whole(now))) console.error("T-4149 check: the past day read from kept lines differs from a whole read");
   const h0 = hNow - 24, wNow = hNow === partHour ? partFare : 0;
   const out: LineDay[] = [];
   let i = 1;
@@ -653,7 +653,7 @@ function lineFares(id: number, per: number[][], sh: number, hNow: number, dNow: 
   if (k && k.h === hNow && k.d === dNow && k.sh === sh && k.per === per && k.kindOf === kindOf && k.lag === moneyLag && k.peak.every((row, i) => row === peakC[i])) {
     if (patchMode === "check") {
       const w = faresOf(per, sh, hNow, dNow, kindOf);
-      if (!sameFloats64(Float64Array.from(w.hours), Float64Array.from(k.hours)) || !Object.is(w.day, k.day)) console.error(`T-4281 check: line ${id}'s kept fares differ from a whole read`);
+      if (!sameNumbers(w.hours, k.hours) || !Object.is(w.day, k.day)) console.error(`T-4281 check: line ${id}'s kept fares differ from a whole read`);
     }
     return k;
   }

@@ -21,9 +21,7 @@ import { checkPatches, freshly, freshNow, PerRecord, sameBuilt } from "../game/w
 import { backBaseOf, strokeSpans } from "./networkEval";
 import { rowKey } from "./trainSlots";
 import { stepSince, timed } from "../game/stepTimes";
-/** two float arrays bit for bit (NaN as NaN) */
-const sameWords = (a: Float32Array, b: Float32Array) => { if (a.length !== b.length) return false; const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
-const sameI16 = (a: Int16Array, b: Int16Array) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+import { sameBytes, sameNumbers } from "../same";
 
 export interface LayerSwitches {
   lineLoad: boolean;
@@ -162,7 +160,7 @@ function sameGauges(a: LineNums | undefined, b: LineNums | undefined): boolean {
   if (a === b) return true;
   if (!a?.g0 && !b?.g0) return true;
   if (!a?.g0 || !b?.g0 || !a.g1 || !b.g1) return false;
-  return sameWords(a.g0, b.g0) && sameWords(a.g1, b.g1);
+  return sameBytes(a.g0, b.g0) && sameBytes(a.g1, b.g1);
 }
 
 /** T-4314: work counters for the trains' fill pass (last call and totals) */
@@ -239,7 +237,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       widthMoved = new Set<number>();
       for (const [num, v] of nums) {
         const ov = wt.nums.get(num);
-        if (ov !== v && (!ov || !sameWords(ov.perDay, v.perDay))) widthMoved.add(num);
+        if (ov !== v && (!ov || !sameBytes(ov.perDay, v.perDay))) widthMoved.add(num);
       }
       for (const num of wt.nums.keys()) if (!nums.has(num)) widthMoved.add(num);
     }
@@ -300,9 +298,9 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       if (checkPatches()) timed("dev.check.traffic", () => {
         const wWhole = new Float32Array(nSeg).fill(TRAFFIC_WIDTH);
         fillTrafficRange(wWhole, L, stretchOf, nums, busiest, 0, nSeg);
-        if (!sameWords(lineWidth, wWhole)) console.error("T-4153 check: the Traffic view's patched lineWidth differs from a whole build");
+        if (!sameBytes(lineWidth, wWhole)) console.error("T-4153 check: the Traffic view's patched lineWidth differs from a whole build");
         const bWhole = trafficBands(L, wWhole, net.samples, net.sampleStroke, strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack);
-        const bad = (!bands !== !bWhole) || (!!bands && !!bWhole && (!sameWords(bands.seg, bWhole.seg) || !sameWords(bands.sample, bWhole.sample) || !sameI16(bands.pick, bWhole.pick)));
+        const bad = (!bands !== !bWhole) || (!!bands && !!bWhole && (!sameBytes(bands.seg, bWhole.seg) || !sameBytes(bands.sample, bWhole.sample) || !sameNumbers(bands.pick, bWhole.pick)));
         if (bad) console.error("T-4153 check: the Traffic view's patched bands differ from a whole build");
       });
       if (!fresh) lastTraffic = { net, busiest, nums, lineWidth, bands, lineSpans, bandsCache: outCache.cache };
@@ -406,7 +404,7 @@ export function buildLayers(net: NetworkBuffers, w: WorldView, dv: DemandView | 
       if (c > 0) whole.set(rowKey(r, base), fillRow(r, first, c));
     }
     let bad = whole.size !== fill.size;
-    if (!bad) for (const [k, a] of whole) { const b = fill.get(k); if (!b || !sameWords(a, b)) { bad = true; break; } }
+    if (!bad) for (const [k, a] of whole) { const b = fill.get(k); if (!b || !sameBytes(a, b)) { bad = true; break; } }
     if (bad) console.error("T-4314 check: the trains' fill kept per line row differs from a whole build");
   });
   // (T-4153: each train sample's stroke, its slot's base added, is a segment of its own line)

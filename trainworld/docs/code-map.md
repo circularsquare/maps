@@ -196,6 +196,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 
 - `src/main.ts`: wires map, workers, UI, URL switches
 - `src/perfFlags.ts`: `?perfOff=...` A/B switches
+- `src/same.ts`: `sameNumbers` (`Object.is` each) and `sameBytes` (bit for bit), the one copy of each
 - `src/video.tsx`: video recording overlay entry
 
 ### src/game/
@@ -336,7 +337,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `platformCrowds.ts`: platform and hall crowd totals
 - `geo.ts`, `anchorVersion.ts`, `levelCode.ts`, `visibility.ts`: draw anchor, zoom scale, packed elevation, visibility
 - `live.ts`, `overChrome.ts`, `safeColour.ts`, `glyphs.ts`: map singletons, chrome leave, colour sanitizer, icon paths
-- `synth.ts`, `logoNetwork.ts`, `selfTest.ts`: stress network, logo buffers, incremental fault switch
+- `logoNetwork.ts`, `selfTest.ts`: logo buffers, incremental fault switch
 
 #### Stations, buses, ferries and buildings
 
@@ -461,7 +462,7 @@ Network diagram (docs/ui-diagram.md).
 - `demandProgress.ts`, `demandLoadModel.ts`, `demandQueries.ts`, `demandView.ts`: loading bar model, query routing, caches
 - `demandCache.ts`, `cacheWrite.worker.ts`: IndexedDB cache and off-thread writer
 - `demandSums.ts`, `demandSums.worker.ts`, `selectionMerge.ts`, `exactSum.ts`: off-thread sums and order-independent summation
-- `demandAttractions.ts`, `marketParts.ts`, `netDigest.ts`, `demandTrace.ts`, `demandTest.ts`: attractions, market day-kinds, digests, tracing, test net
+- `demandAttractions.ts`, `marketParts.ts`, `netDigest.ts`, `demandTrace.ts`: attractions, market day-kinds, digests, tracing
 
 #### Other workers and helpers
 
@@ -477,7 +478,7 @@ Network diagram (docs/ui-diagram.md).
 
 - `?debug=1`: debug panel and `window.tw` / `window.twDemand` / `window.twViews`
 - `?new=1`, `?continue=1`, `?slot=<k>`, `?city=<id>`, `?mode=sandbox`, `?load=file|restore|new&trips=off`: skip start menu (`?new=1` never writes a slot)
-- `?paused=1`, `?synth=1&lines=N&trains=N`, `?demandTest=1`, `?opened=all`, `?logo=0`, `?rawdem=1`: test modes and visuals
+- `?paused=1`, `?opened=all`, `?logo=0`, `?rawdem=1`: test modes and visuals
 - `?demandWorkers=N|auto`, `?focusWorkers=N`, `?memFree=MB`, `?lod=<n>`: worker pool and LOD overrides
 - `?patch=check|shiftcheck|0`, `?perfOff=...`, `?exactSum=1`: verification and CPU A/B switches
 - `?acct=local|live|off`, `?share=<id>`, `?lang=<code>|pseudo`, `?track`, `?notrack`: account, sharing, language, channel/pings

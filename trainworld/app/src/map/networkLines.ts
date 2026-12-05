@@ -17,14 +17,13 @@ import {
   ownRail,
   railLane,
   railOffAt,
-  sameArray,
-  sameFloats,
   type EdgeDiff,
   type EdgeEntry,
   type EdgeSide,
   type EdgesBuildResult,
   type LoopKept,
 } from "./networkEdges";
+import { sameBytes, sameNumbers } from "../same";
 import { backSlotOf, speedAt } from "./networkEval";
 import {
   BOAT_CAR,
@@ -191,7 +190,7 @@ const sameEntryRows = (a: LineRows | null, ka: number, b: LineRows | null, kb: n
   if (!a || !b) return a === b;
   const x = a.entries[ka], y = b.entries[kb];
   return x.lo === y.lo && x.hi === y.hi && x.track === y.track && x.pair === y.pair
-    && (x.tracks === y.tracks || (!!x.tracks && !!y.tracks && sameArray(x.tracks, y.tracks)));
+    && (x.tracks === y.tracks || (!!x.tracks && !!y.tracks && sameNumbers(x.tracks, y.tracks)));
 };
 
 /** T-4187: `lineTrainSpeeds` in one array, entry k's from `idx[2k]`, `idx[2k + 1]` of them (-1: none), as an array an entry
@@ -865,7 +864,7 @@ function putEntries(x: SampleTab<Int32Array | Float32Array>, first: number, sm: 
  * the last build's, so written only where they differ; else it holds `fill` there) */
 function putRange(x: SampleTab<Int32Array | Float32Array>, at: number, n: number, src: Float32Array | null, fill: number, check: boolean) {
   const len = src?.length ?? 0;
-  if (len && (!check || !sameFloats(x.t.subarray(at, at + len) as Float32Array, src!))) owned(x).set(src!, at);
+  if (len && (!check || !sameBytes(x.t.subarray(at, at + len) as Float32Array, src!))) owned(x).set(src!, at);
   if (!check || len >= n) return;
   const v = x.t instanceof Float32Array ? Math.fround(fill) : fill, end = at + n;
   let q = at + len;
@@ -1213,7 +1212,7 @@ export function buildLines(
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
     const sameRow = cache.lineRows.get(l.id) === l;
     const bandMoved = (oldB: Float32Array | null, oldOwn: Float32Array | undefined, curB: Float32Array | null, curOwn: Float32Array | undefined) => oldB === null ? curB !== null : curB === null || (oldB !== curB && oldOwn !== curOwn && !sameBand(oldB, curB));
-    if (!c || c.colour !== drawId || !sameArray(c.sides, sides) || !sameArray(c.termExt, termKey) || !stubsKept || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameArray(c.path, planPath) || !sameArray(c.stops, planStops) || !sameArray(c.rowsKey, rowsKey))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !backPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
+    if (!c || c.colour !== drawId || !sameNumbers(c.sides, sides) || !sameNumbers(c.termExt, termKey) || !stubsKept || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameNumbers(c.path, planPath) || !sameNumbers(c.stops, planStops) || !sameNumbers(c.rowsKey, rowsKey))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !backPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
       netWork.lines++;
       const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
       // (room for about as many segments as the line's last strokes, rather than doubling up to them)
@@ -1587,7 +1586,7 @@ export function buildLines(
       // (T-4153: the same path over the same edges has the same lengths)
       const kept = !!sm && sm.c === c && sm.count === count && sm.step === step && sm.path === path && (edgesSame || untouched || path.every((p) => sameEdge(p >> 1)));
       const lens = kept ? sm!.lens : path.map((p, j) => (edgeLen.get(p >> 1) ?? 0) * (winTo(wins, j) - winFrom(wins, j)));
-      if (sm && !kept && sm.c === c && sm.count === count && sm.step === step && sameArray(sm.lens, lens)) sm = { ...sm, path };
+      if (sm && !kept && sm.c === c && sm.count === count && sm.step === step && sameNumbers(sm.lens, lens)) sm = { ...sm, path };
       else if (!kept) {
         netWork.samples++;
         // T-4153: the samples on the entries before the first unlike those the last ones were made from are those
@@ -1721,14 +1720,14 @@ export function buildSpeeds(
     }
     const runs = l.ok && l.running && Math.max(...l.trains) > 0;
     const phSame = !!sp && (sp.ph !== null) === runs && (!runs || samePhasesOf(sp.ph!, l.id, r, phaseBits));
-    let same = phSame && sameArray(sp!.path, l.path);
+    let same = phSame && sameNumbers(sp!.path, l.path);
     let lens: number[] | undefined, strokes: (TrackStrokes | undefined)[] | undefined, built: boolean[] | undefined;
     // (over the same pieces of track their lengths, strokes and building are as they were)
     if (same && !loopSame && !sp!.path.every((p) => sameEdge(p >> 1))) {
       lens = l.path.map((_, k) => runLen(l, k));
       strokes = l.path.map((p) => edgesSeen.get(p >> 1)?.strokes);
       built = l.path.map((p) => builtEdge.get(p >> 1) === true);
-      same = sameArray(sp!.lens, lens) && strokes.every((x, k) => x === sp!.strokes[k]) && built.every((x, k) => x === sp!.built[k]);
+      same = sameNumbers(sp!.lens, lens) && strokes.every((x, k) => x === sp!.strokes[k]) && built.every((x, k) => x === sp!.built[k]);
     }
     const meta = metaOf(l.id, r);
     if (!same) {
@@ -1792,7 +1791,7 @@ export function buildSpeeds(
   const trainPut = new Map<number, EdgeEntry>();
   const withTrain = (id: number, c: EdgeEntry) => {
     const t = trainOf(id);
-    if (t ? sameFloats(t, c.train) : !c.train.some((v) => v !== -1)) return c;
+    if (t ? sameBytes(t, c.train) : !c.train.some((v) => v !== -1)) return c;
     trainPut.set(id, (c = { ...c, train: t ?? NO_TRAIN }));
     return c;
   };

@@ -1,6 +1,6 @@
 // T-4291: what each read of the state's rows changed (workers/stateRows.ts), numbered, so a reader of the rows (the post,
 // the drawn network) takes the union of the reads since the one it last took instead of comparing whole lists. A reader
-// that has fallen off the ring, or has a whole read (a load, `?patch=walk`, `reset`) among those it missed, is told
+// that has fallen off the ring, or has a whole read (a load, `reset`) among those it missed, is told
 // nothing is known and compares whole.
 
 /** edges, nodes, lines */

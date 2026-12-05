@@ -422,8 +422,8 @@ export class ClockClient {
     }).catch((err) => this.failed(err instanceof Error ? err.message : String(err)));
     const q = new URLSearchParams(location.search);
     const fresh = !!choice.fresh;
-    // T-320: a check or stress page never writes over a saved game
-    this.testPage = fresh || q.get("synth") === "1" || q.get("demandTest") === "1";
+    // T-320: a check page never writes over a saved game
+    this.testPage = fresh;
     let slot = choice.slot ?? "autosave";
     if (!choice.slot) try { slot = localStorage.getItem("anitabuilder-save-slot") || slot; } catch { /* storage unavailable */ }
     const backupMs = Number(q.get("backupMs")) || undefined;
@@ -592,7 +592,7 @@ export class ClockClient {
   /** the patches laid on since the last state taken, and the words that came with none (`p` null), by arrival order: a
    * state taken drops those that came before it (it holds their edits) and lays the rest on its rows again */
   private patchLog: { order: number; p: MapPatch | null }[] = [];
-  /** `?new=1`, `?synth=1` or `?demandTest=1`: no autosave until a copy is saved (T-320) */
+  /** `?new=1`: no autosave until a copy is saved (T-320) */
   private testPage = false;
   private forgetSent = () => {};
   private resendFigures = () => {};

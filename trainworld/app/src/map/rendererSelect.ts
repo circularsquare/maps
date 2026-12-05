@@ -9,6 +9,7 @@ import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers } from "./networkTypes";
 import { HOT_STATIONS } from "./rendererShaders";
 import { rewrite } from "./rendererStrokes";
+import { sameBytes } from "../same";
 import type { NetworkRenderer } from "./renderer";
 
 /** Station `i` on screen as the last draw drew it (stationGeometry.ts): its platform, or zoomed
@@ -315,14 +316,6 @@ export function flushCrowdBuf(rnd: NetworkRenderer) {
   if (rnd.dotCrowdBuf) rewrite(rnd, rnd.dotCrowdBuf, rnd.crowds.dotCrowds);
 }
 
-/** two float arrays bit for bit */
-export function sameWords(a: Float32Array, b: Float32Array): boolean {
-  if (a.length !== b.length) return false;
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-  return true;
-}
-
 export interface StationReach { net: NetworkBuffers; r: Float32Array; halfWidth: number; maxHwAt: number }
 
 /** T-4314: work counters for the stations' reach pass (last call and totals) */
@@ -402,7 +395,7 @@ export function stationReachStep(n: NetworkBuffers, prev: StationReach | null, c
     reachWork.patched++;
     if (check) timed("dev.check.reach", () => {
       const whole = stationReachWhole(n);
-      if (!sameWords(whole.r, r) || whole.halfWidth !== halfWidth) console.error("T-4314 check: the stations' reach patched from the last network differs from a whole build");
+      if (!sameBytes(whole.r, r) || whole.halfWidth !== halfWidth) console.error("T-4314 check: the stations' reach patched from the last network differs from a whole build");
     });
   } else {
     out = stationReachWhole(n);

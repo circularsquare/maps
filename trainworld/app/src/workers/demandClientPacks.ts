@@ -42,13 +42,13 @@ import {
   MEM_RETRY_MS,
   MEM_WORKER,
   RETRY_MS,
-  sameBytes,
   type Download,
   type LoadLog,
   type Near,
   type Service,
   type Solve,
 } from "./demandClientCores";
+import { sameBytes } from "../same";
 
 export interface PacksHost {
   readonly workers: Worker[];

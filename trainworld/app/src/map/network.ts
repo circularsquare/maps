@@ -23,7 +23,6 @@ import {
   patchSide,
   pointsSetSince,
   ptsFrom,
-  setNetCheck,
   stationSelfTest,
   type EdgeEntry,
   type EdgeSide,
@@ -68,7 +67,6 @@ export {
   netWork,
   pointsSetSince,
   ptsFrom,
-  setNetCheck,
   stationSelfTest,
   writesOf,
 };

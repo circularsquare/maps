@@ -22,7 +22,8 @@ import { pinFareRef } from "./clockFares";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
-import { checkRows, checkShift, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS, sameBytes } from "./clockPost";
+import { checkRows, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
+import { sameBytes } from "../same";
 import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, legacyAsked, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { lowerOverCap } from "../game/capLoad";
@@ -247,8 +248,7 @@ function spliceBack(a: TrackApi, l: number, span: ArrayLike<number> | undefined)
  * (`[line, run, lo, hi, drift, len]`) sampled again as a whole resample samples it there, and its drift noted; null where
  * it must be sampled whole: no span, the drift past `DRIFT_MAX_M` or the count of samples changed */
 function splice(a: TrackApi, l: number, run: 0 | 1, m: Float64Array, b: Float32Array, span: ArrayLike<number> | undefined): { merc: Float64Array; bends: Float32Array; changed: boolean } | null {
-  // (`?patch=walk` samples every moved run whole, as before, to time against)
-  if (!span || patchMode === "walk") return null;
+  if (!span) return null;
   const [, , lo, hi, moved, len] = Array.from(span);
   const was = drift.get(runKey(l, run));
   const d = (was?.m ?? 0) + moved, n = Math.ceil(len / SAMPLE_STEP);
@@ -359,8 +359,7 @@ const platformLines = new PlatformLines();
 export const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number, anchor?: number) => platformLines.of(a, id, x, y, platform, groundK(y), anchor);
 export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf, complexInputs,
   platformLineNow: (a, id, x, y, platform, changed, anchor) => platformLines.peekOf(a, id, x, y, platform, groundK(y), changed, anchor) };
-/** the rows of the last states, read again only where the track model says something changed (T-1382);
- * `?patch=0` reads them whole */
+/** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();
 
 /** an edge's points in local units (x, y, z each), made and kept if not yet */
@@ -444,7 +443,7 @@ function drawnBack(a: TrackApi, id: number, back: readonly number[]): Float32Arr
 let listed: { read: number; edges: readonly ClockEdge[]; drawn: Float32Array[]; speeds: (Float32Array | undefined)[] } | null = null;
 const listedFresh = edgeDrawn.reader();
 function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): { drawn: Float32Array[]; speeds: (Float32Array | undefined)[] } {
-  const read = stateRows.readNumber, rows = listed && !listedFresh.all && patchMode !== "walk" ? stateRows.changedSince(listed.read, 0) : null;
+  const read = stateRows.readNumber, rows = listed && !listedFresh.all ?stateRows.changedSince(listed.read, 0) : null;
   let out: { drawn: Float32Array[]; speeds: (Float32Array | undefined)[] };
   if (!listed || !rows) out = { drawn: edges.map((e) => drawnEdge(a, e.id)), speeds: [] };
   else {
@@ -530,13 +529,8 @@ function buildState(rowsOnly = false): ClockState {
   const a = api!;
   // T-4272: the runs and rows of what answered edits still owe are their old ones until the follow-up's first step
   if (patchMode === "check" && a.owes()) console.error("T-4272 check: a state was built while answered edits still owe their services");
-  if (patchMode === "0") stateRows.reset();
   stateRows.bind(a, frame);
-  // T-4113: `?patch=walk` makes every record's own calls on every read, as before regions (for timing against)
-  StateRows.bounded = patchMode !== "walk";
   StateRows.alternate = patchMode === "check";
-  // (with `?patch=walk` a rows state is built as a full one, as before)
-  rowsOnly &&= StateRows.bounded;
   // T-4534: ground that re-priced patched track with no patch since (a road tile mid-burst) is patched again first;
   // T-4363: any laid since the last state posted, a read dropped since included
   patchOutside(a, true);
@@ -893,8 +887,6 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   } else for (;;) { const x = steps.next(); if (x.done) { n = x.value; break; } }
   runningLines = running;
   const t2 = performance.now();
-  // a moved build is off the exact one by float32 rounding: `?patch=shiftcheck` measures by how much
-  if (patchMode === "shiftcheck" && shifted) checkShift(n, networkFromState({ ...s, render: r, complexOf, buildingLL }));
   const out = (s.net = netForPost(n, patchMode === "check" && !shifted ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
   s.ms = [t1 - t0, t2 - t1 - between];
   timing.state = t1 - t0;

@@ -16,9 +16,9 @@ import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
-import { setNetCheck } from "../map/network";
 import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides } from "./railPolylines";
+import { sameNumbers } from "../same";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
@@ -28,7 +28,7 @@ import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay,
 import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
-import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
+import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, HOLD_MS, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
@@ -219,7 +219,6 @@ async function processMessage(msg: ToClock) {
     initSlotChannel();
     if (msg.patch) putPatchMode(msg.patch);
     setBandCheck(patchMode === "check");
-    setNetCheck(patchMode === "check");
     if (msg.bandMode !== undefined) setBandMode(msg.bandMode);
     putPackBase(msg.pack);
     putTerrainBase(msg.terrain);
@@ -1018,7 +1017,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // T-1810: the same transfers again change nothing drawn, and while new riders are still being
     // worked through, the step that finishes them sends the hour (a whole hour now would work out
     // every line left at once, ~0.5 s on shared New York)
-    if (sameFloats(msg.packed, xferSet)) return;
+    if (xferSet && sameNumbers(msg.packed, xferSet)) return;
     putXferSet(msg.packed);
     api!.set_transfers(msg.packed);
     if (api!.boarding_step(0)) stepBoarding();

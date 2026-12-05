@@ -8,9 +8,9 @@ import { BOATS, MEDIUM, type Boat } from "../game/boats";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
 import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
 import { baysKept } from "./clockBays";
-import { NO_PAIRS, buildComplexes, pairKey, type Complexes } from "../game/complexes";
+import { NO_PAIRS, pairKey, type Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
-import { buildingsFrom, withBuildingLinks, type BuildingInput } from "../game/buildings";
+import { buildingsFrom, type BuildingInput } from "../game/buildings";
 import { BRT_STATION, IN_BUILDING } from "../game/upgrades";
 import { type NewHeadways } from "./saveFile";
 import { rowGeo, upgradesOf, type StationGeo } from "./stateRows";
@@ -24,6 +24,7 @@ import { dayEntry, gameNow, hourEntry, moneyNow, putTodayGen, regionEntries, sha
 import { patchMode } from "./clockPost";
 import { api, city, epoch, fares, frame, frameSpec, heldCharges, lapped, ledgerDay, midLoad, newLineHeadway, newLineWeekendShare, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays, timing, trackVersion } from "./clockState";
 import { LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { sameNumbers } from "../same";
 
 let snapVersion = 0;
 
@@ -34,7 +35,6 @@ export let snapTimer = 0;
 export const BOARDING_STEP_LINES = 3;
 /** the transfers the boarding account holds (T-1810), null after its riders are cleared */
 export let xferSet: Float32Array | null = null;
-export const sameFloats = (a: Float32Array, b: Float32Array | null) => b !== null && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 let boardingTimer = 0;
 /** T-3655: steps a task until this many ms of work: a timer between tasks waits at least 4 ms once nested (the
  * browsers' clamp), as long as a 3-line step's work on London's real save */
@@ -223,10 +223,10 @@ function bayTimes() {
   if (!termEnds.size) return null;
   const a = api!, t0 = performance.now();
   // T-4149: the phase tables the rows keep, brought up to date (reading every line's anew was 150-400 ms per edit and
-  // per hour on a 2,647-station game); `?patch=walk` reads them from the model, as before, for timing against
-  const tables = patchMode === "walk" ? (l: number) => a.line_phases(l) : stateRows.phaseTablesNow(a);
+  // per hour on a 2,647-station game)
+  const tables = stateRows.phaseTablesNow(a);
   if (patchMode === "check") {
-    const bad = [...termEnds.keys()].filter((l) => !sameFloats(a.line_phases(l), tables(l)));
+    const bad = [...termEnds.keys()].filter((l) => !sameNumbers(a.line_phases(l), tables(l)));
     if (bad.length) console.error(`T-4149 check: the kept phase tables of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
   }
   const out = profileTimes(a.profile_meta(), termEnds.keys(), tables);
@@ -245,8 +245,8 @@ function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => 
   if (patchMode === "check" && termEnds.size) {
     const whole = assignBays(raw, e, rawAt(e - BAY_LOOKBACK_S), termEnds, timesOf());
     // (thrown, so a check run's page errors show it)
-    if (!sameFloats(whole, bays)) throw new Error(`T-4456 check: the places kept by line differ from the whole pick (hour ${e})`);
-    if (!sameFloats(api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
+    if (!sameNumbers(whole, bays)) throw new Error(`T-4456 check: the places kept by line differ from the whole pick (hour ${e})`);
+    if (!sameNumbers(api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
   }
   timing.trips += performance.now() - tT;
   const trips = new Float32Array(n * 2), ends = new Float32Array(n), nexts = new Float32Array(n);
@@ -274,7 +274,7 @@ function sendSlice(s: TripSlice, withBoard = true) {
     // line's account; the last of `stepBoarding`'s steps sends the hours again with theirs)
     const board = a.boarding_hour_kept(e);
     // (T-4456: the hour kept by line is the whole walk's, thrown so a check run's page errors show it)
-    if (patchMode === "check" && !sameFloats(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
+    if (patchMode === "check" && !sameNumbers(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
     const t1 = performance.now();
     shapeHour(e, board); // T-284: when this hour's fares land, read before the slice is sent
     const t2 = performance.now();
@@ -420,7 +420,7 @@ let bldFlat: ArrayLike<number> = [], bldShapes: readonly BuildingInput[] = [];
  * station buildings' outlines T-2217), each the same object while the model's numbers for it are the same */
 export function complexInputs(a: TrackApi): ComplexInputs {
   const fl = a.station_links();
-  if (!sameNums(fl, linksFlat)) {
+  if (!sameNumbers(fl, linksFlat)) {
     linksFlat = fl;
     const p: [string, string][] = [];
     for (let k = 0; k + 1 < fl.length; k += 2) p.push([String(fl[k]), String(fl[k + 1])]);
@@ -429,26 +429,20 @@ export function complexInputs(a: TrackApi): ComplexInputs {
   }
   const fj = a.station_stop_joins();
   if (!fj.length) { cxPairs = linkPairs; joinsFlat = []; }
-  else if (!sameNums(fj, joinsFlat)) {
+  else if (!sameNumbers(fj, joinsFlat)) {
     joinsFlat = fj;
     const p: (readonly [string, string])[] = [...linkPairs];
     for (let k = 0; k + 1 < fj.length; k += 2) p.push([String(fj[k]), String(fj[k + 1])]);
     cxPairs = p;
   }
   const bi = a.buildings_info();
-  if (!sameNums(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
+  if (!sameNumbers(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
   return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: frame.kind };
-}
-function sameNums(p: ArrayLike<number>, q: ArrayLike<number>): boolean {
-  if (p.length !== q.length) return false;
-  for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
-  return true;
 }
 
 /** The complexes of `geo` (each station once) kept by `builder` from the stations that changed since its last call. */
 function complexesOf(builder: ComplexBuilder, geo: StationGeo[]): Complexes {
   const c = complexInputs(api!);
-  if (patchMode === "0") return buildComplexes(geo, withBuildingLinks(c.links, c.buildings, geo, groundK), groundK, c.apart);
   const cx = builder.update(geo, c.links, groundK, c.frame, c.apart, c.buildings);
   if (patchMode === "check") {
     const d = complexesDiffer(cx, geo, c.links, groundK, c.apart, c.buildings);
@@ -873,8 +867,7 @@ export function complexOfNodes(): Uint32Array {
   const a = api!, c = complexInputs(a);
   // T-4299: between an edit and its state the stations it touched are read from the model in their place (review21);
   // after a read that left regions for the next one (a rows state's focus: review25) every station is
-  // (?patch=0 has no builder to patch: every station, as complexesOf builds them)
-  const t = a.peek_touched(), whole = stateRows.behind || t[0] === 0xffffffff || patchMode === "0";
+  const t = a.peek_touched(), whole = stateRows.behind || t[0] === 0xffffffff;
   let cx: Complexes;
   if (whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];

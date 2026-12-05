@@ -9,6 +9,7 @@ import { type Strokes } from "./networkTypes";
 import { BAND_STRIDE } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
+import { sameBytes } from "../same";
 
 export type TexKind = "r32f" | "rg32f" | "rgba32f" | "rgba8";
 const compsOf = (kind: TexKind) => (kind === "r32f" ? 1 : kind === "rg32f" ? 2 : 4);
@@ -712,12 +713,12 @@ export function carryLod(rnd: NetworkRenderer, old: StrokeVao, now: StrokeVao, s
   if (rnd.checkPatch) {
     const whole = new Float32Array(src.count);
     significance(src, speed, whole);
-    if (!sameBits(whole, sig)) console.error("T-4274 check: the significance carried through the edit differs from a whole one");
+    if (!sameBytes(whole, sig)) console.error("T-4274 check: the significance carried through the edit differs from a whole one");
     for (const [bz, nb] of next.bands) {
       const w = simplified(src, whole, LOD_TOL_PX / pxPerUnitAt(bz), speed);
       const keys = ["seg", "colour", "edge", "level", "flags", "speed", "stretch", "lane", "band"] as const;
-      const off = keys.filter((k) => !sameBits(w.strokes[k] as ArrayBufferView | undefined, nb.strokes[k] as ArrayBufferView | undefined));
-      if (!sameBits(w.first, nb.first)) off.push("first" as never);
+      const off = keys.filter((k) => !sameBytes(w.strokes[k] as ArrayBufferView | undefined, nb.strokes[k] as ArrayBufferView | undefined));
+      if (!sameBytes(w.first, nb.first)) off.push("first" as never);
       if (off.length) console.error(`T-4274 check: the simplified copy for zoom ${bz} carried through the edit differs from a whole one in ${off.join(", ")}`);
       checkStrokes(rnd, `zoom ${bz} copy`, nb.vao, nb.strokes); // i18n-ignore: diagnostics, not shown to players
       // (a lines copy's widths and marks are checked once the network's are set, `setNetwork`: kept from before, they are
@@ -749,15 +750,6 @@ function madeAgain(b: Strokes, runs: Int32Array): Int32Array {
     if (c > 0) out.push(k, c, a);
   }
   return Int32Array.from(out);
-}
-
-/** two arrays' bytes alike (both absent alike) */
-function sameBits(a: ArrayBufferView | undefined, b: ArrayBufferView | undefined): boolean {
-  if (!a || !b) return !a === !b;
-  if (a.byteLength !== b.byteLength) return false;
-  const x = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), y = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-  return true;
 }
 
 /** Rewrite a dynamic buffer in place (sizes never change between `setNetwork`s). */

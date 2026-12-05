@@ -46,7 +46,8 @@ export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts"
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
-import { annexesOf, drawnSelected, drawnShapeOf, extraShapeOf, flushCrowdBuf, flushStationSelBuf, hotPairs, lotAt, sameWords, selectedBridges, selectedDrawn, selectedShapes, selectedStationAt, stationAt, stationReachNow, stationReachStep, stationShapeOf, syncExtraSel, upgradeAt, type StationReach } from "./rendererSelect";
+import { annexesOf, drawnSelected, drawnShapeOf, extraShapeOf, flushCrowdBuf, flushStationSelBuf, hotPairs, lotAt, selectedBridges, selectedDrawn, selectedShapes, selectedStationAt, stationAt, stationReachNow, stationReachStep, stationShapeOf, syncExtraSel, upgradeAt, type StationReach } from "./rendererSelect";
+import { sameBytes } from "../same";
 export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
 import { applyHidden, hideStations, lotHidden, sampleLevels, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
 import { blankFill, checkTrains, flushLagBuf, flushStaged, freshFill, probe, putLane, putLevels, putStaged, putTrain, putTrips, releaseStaged, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
@@ -703,7 +704,7 @@ export class NetworkRenderer {
       checkStrokes(this, "lines", this.lines, n.lines);
       checkFull(this, this.track, n.track);
       checkFull(this, this.lines, n.lines, full.out, this.linesWmul ?? plainWmul(this.lines.count));
-      if (full.kept && !sameWords(full.out, this.fullValues(n, keys, null, null).out)) console.error("T-4262 check: the lines' traffic marks kept by runs differ from whole ones");
+      if (full.kept && !sameBytes(full.out, this.fullValues(n, keys, null, null).out)) console.error("T-4262 check: the lines' traffic marks kept by runs differ from whole ones");
     }
     // (the picture changed, whatever was uploaded)
     this.uploads++;

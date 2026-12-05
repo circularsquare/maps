@@ -69,7 +69,6 @@ import { clickNetIn, clickPatched, clickWorld, patchClickNet } from "./map/click
 import { NetworkRenderer } from "./map/renderer";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
-import { makeSynth } from "./map/synth";
 import { Tools } from "./map/tools";
 import { busDraft } from "./map/busDraw";
 import { ferryDraft } from "./map/ferryDraw";
@@ -160,12 +159,7 @@ const STOP_EDIT_DIM = 0.3;
 const SELECT_DIM = 0.55;
 
 const params = new URLSearchParams(location.search);
-const num = (k: string, d: number) => {
-  const v = Number(params.get(k));
-  return Number.isFinite(v) && v > 0 ? v : d;
-};
 const DEBUG = params.get("debug") === "1";
-const SYNTH = params.get("synth") === "1";
 
 // T-210: the game's own hover tag for every panel and control, never the browser's
 startTips();
@@ -212,8 +206,7 @@ const startFailed = (err: unknown) => {
 };
 // Demand pool (T-026) first: its downloads and pack opening are the longest part of startup, so
 // they start before the map is set up (T-172). The clock worker's network snapshots go to
-// `submitNetwork` below (workers/demandClient.ts); `?demandTest=1` solves T-005's hand-made
-// network instead.
+// `submitNetwork` below (workers/demandClient.ts).
 // T-4725: the pool starts once the worker files are in the browser's cache (workers/workerWarm.ts), so a slow line
 // is not made slower by workers asking for them again; the clock worker's start reads the same outcome and reports a
 // failure
@@ -412,84 +405,78 @@ if (urlChoice) {
 }
 startSaveSafety();
 startDiagramView(client, document.getElementById("map")!); // T-2160
-if (SYNTH) {
-  const s = makeSynth(Math.round(num("lines", 500)), Math.round(num("trains", 10000)));
-  renderer.setNetwork(s);
-  renderer.onEpoch = (e) => renderer.setTrips(e, 0, s.trips);
-} else {
-  // Demand views (T-084): network layers, the commuter dot map, a station's riders.
-  const views = startDemandViews(overlay, map);
-  demandClick = views.click;
-  demandHover = views.hover;
-  let trackSoon = false;
-  // T-4214: an edit's edges laid on the network the tools pick on, when it is drawn at the patch's anchor
-  client.onPatch = (set, gone, order, at) => {
-    const n = renderer.net;
-    if (!n || (n.anchor?.version ?? 0) !== at) return false;
-    patchClickNet(n, order, set, gone);
-    // (stage E: what is drawn ahead from that map, once the patch's rows are laid too)
-    queueMicrotask(aheadMapMoved);
-    return true;
-  };
-  client.onState = (s) => {
-    const put = () => {
-      // a train count: the same buffers with the new run profiles (T-229)
-      if (s.service && renderer.net) renderer.setService(s.render.phases, s.render.meta, s.touched);
-      else if (s.net) {
-        const was = renderer.net;
-        // T-4145: what is drawn ahead of the edits this network holds goes with it (built once, by setNetwork)
-        const held = pendingTaken(client.orderOf(s), { net: true });
-        renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
-        if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
-        renderer.netVersion = s.version;
-        timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
-        // T-4214: the patches of the edits it holds go from the map the tools pick on, later ones are laid on it again
-        timed("net.clickNetIn", () => clickNetIn(s.net!, client.orderOf(s)));
-        aheadMapMoved();
-        // T-4214: the map clicks pick on holds these edits now (a click waiting for them goes, map/toolWait.ts)
-        pendingNetIn(client.orderOf(s));
-        // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
-        if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
-        // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
-        map.triggerRepaint();
-      }
-      views.networkChanged();
-      const mp = buildMovePlanDraw(world.peek(), renderer.net);
-      renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);
-      blueprintBox.refreshHighlight();
-      overlay.invalidate();
-    };
-    // T-1071: a train count is drawn from the moment it takes effect, with its own trips
-    if (s.effectiveAt !== undefined) {
-      renderer.stage(s.version, s.effectiveAt, put, !!s.loadsFollow);
-      overlay.invalidate();
-    } else {
-      renderer.flushStaged();
-      put();
+// Demand views (T-084): network layers, the commuter dot map, a station's riders.
+const views = startDemandViews(overlay, map);
+demandClick = views.click;
+demandHover = views.hover;
+let trackSoon = false;
+// T-4214: an edit's edges laid on the network the tools pick on, when it is drawn at the patch's anchor
+client.onPatch = (set, gone, order, at) => {
+  const n = renderer.net;
+  if (!n || (n.anchor?.version ?? 0) !== at) return false;
+  patchClickNet(n, order, set, gone);
+  // (stage E: what is drawn ahead from that map, once the patch's rows are laid too)
+  queueMicrotask(aheadMapMoved);
+  return true;
+};
+client.onState = (s) => {
+  const put = () => {
+    // a train count: the same buffers with the new run profiles (T-229)
+    if (s.service && renderer.net) renderer.setService(s.render.phases, s.render.meta, s.touched);
+    else if (s.net) {
+      const was = renderer.net;
+      // T-4145: what is drawn ahead of the edits this network holds goes with it (built once, by setNetwork)
+      const held = pendingTaken(client.orderOf(s), { net: true });
+      renderer.setNetwork(s.net, s.touched); // built in the worker (T-063)
+      if (import.meta.env.DEV) timed("dev.checkHeld", () => checkHeld(s.net!, held));
+      renderer.netVersion = s.version;
+      timed("net.grids", () => { carryGrids(was, s.net!, renderer.checkPatch); carryEdgeGrid(was, s.net!, renderer.checkPatch); }); // T-1030
+      // T-4214: the patches of the edits it holds go from the map the tools pick on, later ones are laid on it again
+      timed("net.clickNetIn", () => clickNetIn(s.net!, client.orderOf(s)));
+      aheadMapMoved();
+      // T-4214: the map clicks pick on holds these edits now (a click waiting for them goes, map/toolWait.ts)
+      pendingNetIn(client.orderOf(s));
+      // T-1047; T-1021: a task of its own right after, so a big network's first state is two tasks
+      if (!trackSoon) { trackSoon = true; setTimeout(() => { trackSoon = false; followTrack(renderer.net, world.peek()); }, 0); }
+      // the placers that follow the network (the select tool's squares) run on map frames, which a paused game has none of (T-1537)
+      map.triggerRepaint();
     }
-  };
-  if (DEBUG) (window as any).twViews = { stats: viewStats, overlay: views.overlay, hover: views.hover, click: views.click };
-  client.onTrips = (epoch, version, trips, board, ends, nexts, bays) => {
-    renderer.setTrips(epoch, version, trips, board, ends, nexts, bays);
+    views.networkChanged();
+    const mp = buildMovePlanDraw(world.peek(), renderer.net);
+    renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);
+    blueprintBox.refreshHighlight();
     overlay.invalidate();
   };
-  renderer.onEpoch = (e) => client.setEpoch(e);
-  // The draw anchor follows the view (T-307, map/geo.ts): asked for when a move ends far from it;
-  // once the network drawn at the new one is in, a MapLibre frame moves everything placed on it
-  // (names, tags, the trip view) with the same camera.
-  const bounds = () => { const b = map.getBounds(); client.followBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()); };
-  map.on("moveend", () => {
-    const c = map.getCenter();
-    client.followView(c.lng, c.lat, map.getZoom());
-    // T-871: zoomed out, water masks are left to the edits that need them
-    if (map.getZoom() > ZONE_LOAD_ZOOM) bounds();
-  });
-  bounds();
-  client.onAnchor = () => {
-    map.triggerRepaint();
+  // T-1071: a train count is drawn from the moment it takes effect, with its own trips
+  if (s.effectiveAt !== undefined) {
+    renderer.stage(s.version, s.effectiveAt, put, !!s.loadsFollow);
     overlay.invalidate();
-  };
-}
+  } else {
+    renderer.flushStaged();
+    put();
+  }
+};
+if (DEBUG) (window as any).twViews = { stats: viewStats, overlay: views.overlay, hover: views.hover, click: views.click };
+client.onTrips = (epoch, version, trips, board, ends, nexts, bays) => {
+  renderer.setTrips(epoch, version, trips, board, ends, nexts, bays);
+  overlay.invalidate();
+};
+renderer.onEpoch = (e) => client.setEpoch(e);
+// The draw anchor follows the view (T-307, map/geo.ts): asked for when a move ends far from it;
+// once the network drawn at the new one is in, a MapLibre frame moves everything placed on it
+// (names, tags, the trip view) with the same camera.
+const bounds = () => { const b = map.getBounds(); client.followBounds(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()); };
+map.on("moveend", () => {
+  const c = map.getCenter();
+  client.followView(c.lng, c.lat, map.getZoom());
+  // T-871: zoomed out, water masks are left to the edits that need them
+  if (map.getZoom() > ZONE_LOAD_ZOOM) bounds();
+});
+bounds();
+client.onAnchor = () => {
+  map.triggerRepaint();
+  overlay.invalidate();
+};
 const tools = new Tools(map, overlay, client);
 // T-1260: on a touch screen a build tool's tap previews, and a control bar by it confirms
 watchInput();
@@ -503,7 +490,7 @@ live.tools = tools;
 tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleStop(station, oneWay), (station, tier) => tools.loopStop(station, tier), (station, side, place) => tools.platformStop(station, side, place), (index) => tools.dropVia(index), (px, py) => tools.viaTrack(px, py), (at) => tools.addVia(at), (index, at) => tools.moveVia(index, at));
 tools.busStops = new BusStopMarkers(map, overlay);
 // T-797: a large icon over every station where a line reverses partway
-if (!SYNTH) new ReversalMarks(map, overlay);
+new ReversalMarks(map, overlay);
 // The trip explorer (T-195): its clicks, its query and its drawing over the demand views.
 const tripTool = startTripView(map, overlay);
 // Reshaping a selected stretch of blueprint track (T-064).
@@ -605,9 +592,9 @@ fareZoneTool.nameBoxes = () => labels.shownBoxes();
 const joinButtons = new JoinButtons(map, overlay); // T-4048
 effect(() => {
   const w = world.value;
-  if (w && !SYNTH) labels.set(w);
+  if (w) labels.set(w);
 });
-effect(() => labels.setVisible(display.value.stationNames && display.value.stations && !SYNTH));
+effect(() => labels.setVisible(display.value.stationNames && display.value.stations));
 startOpeningDay(); // T-1434
 startLineFigures(); // T-1665
 startEditNote(); // T-2125
@@ -615,7 +602,7 @@ startBorderMults(); // T-4617
 effect(() => {
   openings.value;
   const w = world.peek();
-  if (w && !SYNTH) labels.set(w);
+  if (w) labels.set(w);
 });
 const capacity = new CapacityMarkers(map.getContainer(), overlay, map);
 joinButtons.nameBoxes = () => [...labels.shownBoxes(), ...capacity.shownBoxes()];
@@ -623,9 +610,9 @@ capacity.demandClick = demandOnTop;
 effect(() => {
   const w = world.value;
   // T-3542: the period's markers
-  if (w && !SYNTH) capacity.set(w, clock.period.value);
+  if (w) capacity.set(w, clock.period.value);
 });
-effect(() => capacity.setVisible(display.value.capacity && !SYNTH));
+effect(() => capacity.setVisible(display.value.capacity));
 // T-819, T-1125: in the traffic view, lines on track at capacity at the level in force, and those whose trains usually run full, get a red outline
 effect(() => {
   const w = world.value, traffic = display.value.trackColour === "traffic" && display.value.fullMarks; // T-1152's switch
@@ -637,11 +624,11 @@ effect(() => {
 startTrackHover(map, overlay);
 startOverChrome(map); // T-4009
 // T-732: resting the pointer lists what else is under it
-if (!SYNTH) startRestList(map, overlay, (x, y) => demandClick?.(x, y, false, true));
+startRestList(map, overlay, (x, y) => demandClick?.(x, y, false, true));
 // T-686: from the platforms' zoom, chimes, pops and faces as trains let riders off and on
-const stationLife = SYNTH ? null : startStationLife(map, overlay, (notes) => client.post({ kind: "lineNotes", notes }));
-if (DEBUG && stationLife) (window as any).twLife = stationLife;
-if (!SYNTH) startBuildSounds(); // T-1282: placing and constructing blueprint
+const stationLife = startStationLife(map, overlay, (notes) => client.post({ kind: "lineNotes", notes }));
+if (DEBUG) (window as any).twLife = stationLife;
+startBuildSounds(); // T-1282: placing and constructing blueprint
 map.on("load", () => {
   // T-974: no city names behind the start menu; T-1567: no names at all behind its logo
   effect(() => setBasemapLabels(map, display.value.basemapLabels && !(choosing.value && START_LOGO), choosing.value));
@@ -754,7 +741,7 @@ effect(() => {
   const s = selection.value, from = linking.value;
   if (from !== null && (tool.value !== "select" || !linkHolds(from, s))) linking.value = null;
 });
-if (!SYNTH && !perfOff("hover")) // ?perfOff=hover: T-045 measurement only
+if (!perfOff("hover")) // ?perfOff=hover: T-045 measurement only
   map.on("mousemove", (e) => {
     if (e.originalEvent.buttons) return; // dragging the map: no hover
     if (touchInput.peek()) return; // the mouse events a browser makes of a tap (T-1260)
@@ -1036,7 +1023,7 @@ if (DEBUG) {
     lastMapFrames = overlay.mapFrames;
     lastAt = now;
     perfText.value = [
-      `${renderer.tripCount.toLocaleString()} trips this hour${SYNTH ? " (synthetic)" : ""}`, // i18n-ignore
+      `${renderer.tripCount.toLocaleString()} trips this hour`, // i18n-ignore
       `Draw   ${overlay.drawMs.avg().toFixed(3)} ms avg, ${overlay.drawMs.max().toFixed(2)} max`, // i18n-ignore
       `Map    ${mapN ? (mapMs / mapN).toFixed(2) + " ms, " + mapPerS.toFixed(0) + " frames/s" : "idle"}`, // i18n-ignore
       `GPU    ${renderer.gpuMs === null ? "no timer" : renderer.gpuMs.toFixed(2) + " ms"}`, // i18n-ignore

@@ -168,8 +168,7 @@ arrives) changes, and every answer names its anchor. Disc sizes use k at the dis
   them.
 - **`k` is per vertex.** Shaders and views that turn ground metres into view units (train and car
   lengths, disc sizes, catchments) use `k` at the vertex, from a `u_anchor_y` uniform plus the
-  vertex's offset, not one constant (`MERC_K` in `geo.ts` is New York's, for the stress network
-  only): a constant would draw a train at London 18% short.
+  vertex's offset, not one constant: a constant would draw a train at London 18% short.
 - **Pick** works on the same anchored buffers with the camera matrix in f64, as now; nothing
   changes in its approach. Positions the player clicks go to the worker as longitude and latitude
   or world metres in f64.

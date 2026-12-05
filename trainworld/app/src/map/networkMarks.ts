@@ -6,7 +6,8 @@ import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import type { EntryRow } from "./lineRows";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
-import { railLane, sameArray, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
+import { railLane, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
+import { sameNumbers } from "../same";
 import { backSlotOf } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
@@ -174,7 +175,7 @@ export function buildMarks(
       const flat: number[] = [];
       for (const p of clear) flat.push(p[0], p[1]);
       const k = cache.oneWay;
-      if (k && sameArray(k.clear, flat) && k.tracks.length === tracks.length && k.tracks.every((x, i) => {
+      if (k && sameNumbers(k.clear, flat) && k.tracks.length === tracks.length && k.tracks.every((x, i) => {
         const y = tracks[i];
         return x.pts === y.pts && x.way === y.way && x.sepM === y.sepM && x.bpCode === y.bpCode && x.edgeId === y.edgeId && x.speed === y.speed;
       })) oneWayTrack = k.out;

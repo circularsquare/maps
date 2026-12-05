@@ -386,13 +386,13 @@ export type EditOp =
 export type ToClock =
   | { kind: "freezeTrace"; port: MessagePort }
   /** `pack`: the city pack's URL without extension (".../packs/nyc"), absolute. `fresh`: start a
-   * new game even if there is an autosave (`?new=1`). `testPage`: the page is a check or stress
-   * page (`?new=1`, `?synth=1`, `?demandTest=1`, T-320): it never writes a slot until the player
+   * new game even if there is an autosave (`?new=1`). `testPage`: the page is a check page
+   * (`?new=1`, T-320): it never writes a slot until the player
    * saves a copy; `fresh` also does not read one. `newSlot`: the start menu's New game beside
    * saved games (T-677): an empty game in a new slot of that name, written once something changes.
    * `backupMs`: wall ms of the first backup step, 10 minutes, the others scaled with it (T-744, T-1826; `?backupMs=` for checks). `game`: how a
-   * new game (`fresh` or `newSlot`) starts (T-728). `patch`: `?patch=` (T-1029: "0" every state
-   * whole, "check" changes compared with whole builds). */
+   * new game (`fresh` or `newSlot`) starts (T-728). `patch`: `?patch=` (T-1029: "check" changes
+   * compared with whole builds). */
   | { kind: "init"; pack: string; terrain: string; fresh?: boolean; testPage?: boolean; slot?: string; newSlot?: string; backupMs?: number; game?: NewGameSpec; pending?: boolean; patch?: string;
       /** T-2058: how lines side by side are worked out (`bandTry` in perfFlags.ts) */
       bandMode?: string;

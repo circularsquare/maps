@@ -133,8 +133,8 @@ export class DemandClientCache {
   /** the network's arrival after a cached result found ahead of it: when, and whether it was the same */
   aheadLog: { at: number; same: boolean; shown: boolean } | null = null;
 
-  constructor(private readonly h: CacheHost, test: boolean) {
-    this.cacheOn = cacheAvailable() && !test && !mobileDevice() && !marketOff();
+  constructor(private readonly h: CacheHost) {
+    this.cacheOn = cacheAvailable() && !mobileDevice() && !marketOff();
     // T-5453: not at `pagehide`, which ends the tab before a write this size commits
     if (this.cacheOn) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void this.writeStandIn(); });
   }

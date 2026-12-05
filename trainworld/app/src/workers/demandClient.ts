@@ -20,8 +20,6 @@
 //   ...). Each worker sends the free-flow estimate of all its periods first, then the crowding
 //   rounds.
 // - `submitNetwork` takes the clock worker's NetworkSnapshots (already debounced there, SPEC 6.5).
-//   With `?demandTest=1` the pool solves T-005's hand-made network instead (workers/demandTest.ts)
-//   and ignores the clock's.
 // - Never blocks: a newer network supersedes a running solve at the workers' next period
 //   boundary; game/demand.ts keeps the last finished result until every period of the new one
 //   has landed, then swaps it in whole (free flow first, again after each crowding round).
@@ -94,7 +92,6 @@ import { SPLIT, SUM_FLAGS } from "./exactSum";
 import { Holding, MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import type { Box } from "./demandClusters";
 import { setMarketTripQuery, setTripQuery } from "../game/trip";
-import { demandTestSnapshot } from "./demandTest";
 import type { NetworkSnapshot } from "./protocol";
 import { borderRatios, bordersJson, bordersPending } from "../game/borderTable";
 import { awaitFirstState, onFirstState } from "./clockClient";
@@ -501,7 +498,7 @@ class DemandClient {
     noteCachedLocal: () => me.pub.noteCachedLocal(),
     holdAhead: () => me.packs.holdAhead(),
     releaseAhead: () => me.packs.aheadHold.release(),
-  }, TEST))(this);
+  }))(this);
 
   private readonly memCtrl: DemandClientMemory = ((me: DemandClient) => new DemandClientMemory({
     get workers() { return me.workers; },
@@ -1264,7 +1261,7 @@ class DemandClient {
   private lastSnap: NetworkSnapshot | null = null;
   /** a network waits for the border table (the table is in the service, and its cached result is kept under the save's key with the borders) */
   private borderHeld = false;
-  /** A network from the clock worker (T-025), or the test network. */
+  /** A network from the clock worker (T-025). */
   submitNetwork(snap: NetworkSnapshot) {
     this.lastSnap = snap;
     if (bordersPending.peek()) { this.borderHeld = true; return; }
@@ -1405,18 +1402,17 @@ export const coresAuto = (): number => client?.autoCores() ?? poolSize(null);
 /** the slider's pick differs from the one the pool started with: it applies from the next load */
 export const coresChanged = (): boolean => !!client && client.picked !== coresPicked();
 
-const TEST = new URLSearchParams(location.search).get("demandTest") === "1";
 /** T-351: the page starts a new game (`?new=1`, or the start menu's New game, T-677): no stations,
  * so the viewed zone opens bare from the start. */
 let NEW_GAME = false;
 /** T-899: the page opens a saved game (not a new one), whose own view the camera has yet to reach */
 let SAVED_GAME = false;
 
-/** Start the pool for a city. With `?demandTest=1` it solves T-005's hand-made network. */
+/** Start the pool for a city. */
 export function startDemand(city = HOME_CITY, newGame = false) {
   if (client) return client;
-  NEW_GAME = newGame && !TEST;
-  SAVED_GAME = !newGame && !TEST;
+  NEW_GAME = newGame;
+  SAVED_GAME = !newGame;
   const c = (client = new DemandClient(city));
   onLoadStop((why) => c.fail(why));
   onLoadStuck(() => c.restartStuck()); // T-3781
@@ -1428,7 +1424,6 @@ export function startDemand(city = HOME_CITY, newGame = false) {
   setEverydaySource((place) => c.queries.everydayPartners(place)); // T-4610
   setZoneSource((place, x, y, max) => c.queries.zoneNear(place, x, y, max)); // T-4753
   setDemandQueries({ transfers: (members) => c.queries.transfers(members), platformTransfers: () => c.queries.platformTransfers(), cityCells: (city) => c.queries.cityCells(city), cellModes: (purpose, city, terminals) => c.queries.purposeModes(purpose ?? "all", city, terminals), stationRiders: (id, top, members) => c.queries.stationRiders(id, top, members), flows: (end, cells) => c.queries.flows(end, cells), intercitySelection: (end, cells, still) => c.queries.intercitySelection(end, cells, still), intercityStation: (id, members) => c.queries.intercityStation(id, members), tripLengths: (zone) => c.queries.tripLengths(zone), legsKey: (zone) => c.legsKey(zone) });
-  if (TEST) c.submitNetwork(demandTestSnapshot());
   if (tracing()) startDemandTrace(c); // T-4206
   if (new URLSearchParams(location.search).get("debug") === "1") (window as any).twDemand = { addressLimited, poolSize, marketOff, cores: { max: coresMax, auto: coresAuto, running: coresRunning, changed: coresChanged, estimate: coresEstimate }, client: c, log: c.log, days: () => demandByDay.peek(), start: c.start, resubmit: () => c.resubmit(), view: () => demandView.peek(), cities: () => cityDemandViews.peek(), nearby: () => nearbyZones.peek(), intercity: () => intercityDemand.peek(), activeCity, cellModes: () => c.queries.cellModes(), stationRiders: (id: string) => c.queries.stationRiders(id), cityCells: () => c.queries.cityCells(), flows: (end: "home" | "work", cells: Uint32Array) => c.queries.flows(end, cells), intercitySelection: (end: "home" | "work", cells: Uint32Array) => c.queries.intercitySelection(end, cells), intercityStation: (id: string) => c.queries.intercityStation(id), transfers: (members: string[]) => c.queries.transfers(members), trip: (from: [number, number], to: [number, number], purpose?: number) => c.queries.trip(from, to, purpose), tripLengths: (zone?: CityId) => c.queries.tripLengths(zone) };
   return c;
@@ -1436,17 +1431,17 @@ export function startDemand(city = HOME_CITY, newGame = false) {
 
 /** T-889: a loading save's built stations (clockClient's onStationsAhead). */
 export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
-  if (!TEST) client?.stationsAhead(frame, xy, fine, built, costs);
+  client?.stationsAhead(frame, xy, fine, built, costs);
 }
 
 /** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */
 export function netAhead(key: string, saved = false) {
-  if (!TEST) client?.netAhead(key, saved);
+  client?.netAhead(key, saved);
 }
 
 /** Hand the clock worker's NetworkSnapshot to the pool (from clockClient's onNetworkSnapshot). */
 export function submitNetwork(snap: NetworkSnapshot) {
-  if (!TEST) client?.submitNetwork(snap);
+  client?.submitNetwork(snap);
 }
 
 /** T-3869: a save that found no memory has the workers replaced (clockClient's onSaveRoom). */

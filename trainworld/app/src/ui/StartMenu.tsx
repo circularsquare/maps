@@ -43,7 +43,7 @@ const VERSION = typeof __TW_VERSION__ === "string" ? __TW_VERSION__ : "dev";
 /** The game the URL chooses, or null for the menu: `?new=1` a new game that owns no slot (T-320),
  * normal in New York unless `&mode=sandbox` or `&city=<zone id>` say otherwise (T-728), `&side=left|right` its
  * running side (T-3297);
- * `?synth=1`, `?demandTest=1`, `?paused=1` and `?continue=1` the game opened last; `?slot=<key>` and
+ * `?paused=1` and `?continue=1` the game opened last; `?slot=<key>` and
  * `?load=file|restore|new` the game the saves panel picked (T-1196); `?next=new` the menu, which starts the
  * saves panel's new game (T-3478). */
 export function choiceFromUrl(): GameChoice | null {
@@ -77,7 +77,7 @@ export function choiceFromUrl(): GameChoice | null {
     nextNew = { choice: { pending: true, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } }, at: at.length === 3 && at.every(Number.isFinite) ? { center: [at[0], at[1]], zoom: at[2] } : null };
     return null;
   }
-  if (on("synth") || on("demandTest") || on("paused") || on("continue")) return {};
+  if (on("paused") || on("continue")) return {};
   return null;
 }
 

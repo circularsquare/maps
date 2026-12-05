@@ -231,7 +231,7 @@ export class StationLabels {
     const cx = complexes.peek();
     // T-4150 stage 2: what changed since the world whose stations the names hold, when the complexes say which of theirs
     const held = this.names.held, base = this.heldW;
-    const roots = base && held.stations === base.save.stations && held.cx && PATCH_MODE !== "0" && ascendingBy(stations, (s) => s.num) ? complexChanges(held.cx, cx) : null;
+    const roots = base && held.stations === base.save.stations && held.cx && ascendingBy(stations, (s) => s.num) ? complexChanges(held.cx, cx) : null;
     const hint = roots ? { from: held.stations!, fromCx: held.cx!, stations: worldDiff(base, w)!.stations, roots } : null;
     const plan = this.names.plan(stations, w.save.lines, cx, anchor().version, hint);
     try { this.take(w, plan, cx, painted); } finally { if (this.names.held.stations === stations) this.heldW = w; }
@@ -248,7 +248,6 @@ export class StationLabels {
     }
     this.bldSeen = bk;
     if (!plan) return;
-    if (PATCH_MODE === "0") plan.full = true;
     // T-1357: many names not drawn before (a game's first network) are built once the network has
     // been painted
     let fresh = 0;

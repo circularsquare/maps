@@ -108,7 +108,7 @@ Web first, so it can be shared as a link.
   last ones with the edges and nodes an edit changed laid over them, found from the network's changed edges
   (`mergeNet`'s `edgeStep`, a patch's edges) and the worlds' diffs; past 4096 laid over, built whole [T-4284].
   Anything that cannot be taken as changes (a load, a new draw anchor, a mismatch) goes whole;
-  `?patch=0` posts everything whole, `?patch=check` compares the changes with whole builds
+  `?patch=check` compares the changes with whole builds
   (notes/T-1029.md). Trains are instanced and positioned on the GPU from keyframes
   and the clock. World coordinates and the moving draw anchor: [world.md](world.md). A lost WebGL
   context (phones drop them) is taken on both our canvases; on restore the renderer and the demand
@@ -323,8 +323,8 @@ Web first, so it can be shared as a link.
   the like), and in the regions those lie in: the world split into regions of at most 64 stations
   (`workers/regions.ts`, a quadtree that is a function of the station set). No other record is visited [T-4291]. A rows
   state with many regions dirty does those of the edit and the view first and leaves the rest for the next read. A noted
-  line whose stamp (everything the worker reads of it) is unchanged is left off the list (T-4113). A load, a repricing for
-  water or terrain and `?patch=walk` still look at every record. Each read goes in a numbered log of the ids whose rows
+  line whose stamp (everything the worker reads of it) is unchanged is left off the list (T-4113). A load and a repricing for
+  water or terrain still look at every record. Each read goes in a numbered log of the ids whose rows
   changed or went (`workers/rowLog.ts`): the post sends the rows the reads since the page's last state changed, and the
   lists, the platforms' tracks and line counts (`platformLines.ts`), the line ends and each edge's drawn points kept beside
   the edges' list are patched by those ids; a whole read among them, or a state built before a later read, compares every
@@ -558,7 +558,7 @@ Where a big game's memory lives, by process, worker and holder, and how to measu
   start menu ([ui-panels.md](ui-panels.md) "Start menu"); the pick starts the demand pool, then the
   clock worker (`ClockClient.start`, which queues anything posted before it), so nothing but the
   map loads under the menu and a load from the pick runs on a map already drawn. A URL switch that
-  chooses the game (`?new=1`, `?synth=1`, `?demandTest=1`, `?paused=1`, `?continue=1`;
+  chooses the game (`?new=1`, `?paused=1`, `?continue=1`;
   `choiceFromUrl` in ui/StartMenu.tsx) skips the menu, and the pool then starts before the map is
   set up. A new game, from the menu or `?new=1`, opens its viewed zone
   bare (`startDemand`'s `newGame`). **A save's packs open while its network is worked out**
@@ -868,8 +868,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   after anything paid for, else once a wall minute if something changed, and when the page is
   hidden; a game running in the background keeps saving once a wall minute [T-826]. On start the player picks a slot or New game on the start menu [T-677]; `?continue=1`
   opens the slot opened last. `?new=1` starts a game that reads no slot and owns none, and
-  does not autosave until Make a copy gives it one [T-320]; `?synth=1` and `?demandTest=1`
-  load the last game but never autosave it. A network viewed from Community (T-3257) comes as a
+  does not autosave until Make a copy gives it one [T-320]. A network viewed from Community (T-3257) comes as a
   `pending-load` import marked `view`: the worker loads it into no slot (`intoView`, `viewing` its
   name), nothing autosaves it, and Save (`saveView`, the copy path) gives it a slot under that name.
   The page asks before anything replaces it (`leaveViewed` in `switchGame` and `leaveToMenu`).
@@ -1160,7 +1159,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     not changed since its last sync (never from the account; its score entry is forgotten here so
     its figures stay), then signs out (`removeOnStart`).
   - A page whose `/noritetsu/config` did not answer asks again on `online` and every 2 minutes.
-  - `?new=1`, `?synth=1`, `?demandTest=1` sync nothing; localhost syncs only with `?acct=local` or
+  - `?new=1` syncs nothing; localhost syncs only with `?acct=local` or
     `?acct=live` given once. `checks/t988-cloud.mjs` runs it against a local server.
 - **Plays and playtime** [T-1771; `game/playtime.ts`; the server's `docs/trainworld-api.md` "Plays and
   playtime"]: once `/noritetsu/config` says `trainworldPing`, a page with a game open (not the start menu)

@@ -400,7 +400,6 @@ export const GROW_GAP_MS = 120_000;
 export const UNIT_QUIET_SLACK = 4;
 export const UNIT_QUIET_FIRST_MS = 30 * 60_000;
 export const mb = (bytes: number) => Math.round(bytes / 2 ** 20);
-export const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 /** T-776: the world market's rows, beside the registry index the app bundles (a hashed file in a build) */
 export const MARKET_ROWS = new URL("../game/market-rows.json", import.meta.url).href;
 /** T-4199: the market's corridors and corridor book, worked out once (tools/corridor_file.mjs); a build without it works them out */

@@ -30,21 +30,7 @@ import {
   slotOrder,
   type LanePoints,
 } from "./trackStrokes";
-
-export const sameArray = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-};
-
-/** Bit for bit, so a NaN height matches itself. */
-export const sameFloats = (a: Float32Array, b: Float32Array) => {
-  if (a.length !== b.length) return false;
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-  return true;
-};
+import { sameBytes, sameNumbers } from "../same";
 
 /** checks/t4153-net.mjs --self-test strokes: a line's entries copied whatever their band's knots, which its check must catch */
 export let netTrust = false;
@@ -53,9 +39,6 @@ export function netSelfTest(on: boolean) { netTrust = on; }
  * must catch (a copy of a line changes the stops it serves) */
 export let stationTrust = false;
 export function stationSelfTest(on: boolean) { stationTrust = on; }
-/** `?patch=check` (T-4153 stage 10): the network's kept work that nothing drawn shows yet (`innerStops`' and the passing
- * places along the lines) also worked out whole and compared */
-export function setNetCheck(_on: boolean) {}
 /** T-4153: per part of the last build, ms (for measuring the parts an edit's build still pays for) */
 export const netLaps: Record<string, number> = {};
 /** T-4153: per build, the pieces of track, lines, line samples, stations and line speeds worked out again (counts) */
@@ -311,7 +294,7 @@ export function sameCalls(a: readonly StrokeAdd[], b: readonly StrokeAdd[]): boo
     for (let j = 0; j < x.length; j++) {
       const u = x[j], v = y[j];
       if (u === v) continue;
-      if (!u || !v || typeof u !== "object" || typeof v !== "object" || !sameArray(u as ArrayLike<number>, v as ArrayLike<number>)) return false;
+      if (!u || !v || typeof u !== "object" || typeof v !== "object" || !sameNumbers(u as ArrayLike<number>, v as ArrayLike<number>)) return false;
     }
   }
   return true;
@@ -430,7 +413,7 @@ export function edgeDiff(prev: EdgeSide, edges: readonly ClockEdge[], parts: rea
         else rows.push(e.id);
         continue;
       }
-      if (was.parts[i] !== parts[i]) (sameFloats(was.parts[i], parts[i]) ? moved : rows).push(e.id);
+      if (was.parts[i] !== parts[i]) (sameBytes(was.parts[i], parts[i]) ? moved : rows).push(e.id);
       else if (was.speedParts?.[i] !== speedParts?.[i] || was.rails?.[i] !== rails?.[i]) moved.push(e.id);
     }
     if (same) return rows.length > edges.length / 4 ? null : { rows, removed: [], moved, idx: was.idx };
@@ -444,7 +427,7 @@ export function edgeDiff(prev: EdgeSide, edges: readonly ClockEdge[], parts: rea
     idx[e.id] = i;
     if (w) matched++;
     if (w !== e) { rows.push(e.id); continue; }
-    if (was.parts[j] !== parts[i]) (sameFloats(was.parts[j], parts[i]) ? moved : rows).push(e.id);
+    if (was.parts[j] !== parts[i]) (sameBytes(was.parts[j], parts[i]) ? moved : rows).push(e.id);
     else if (was.speedParts?.[j] !== speedParts?.[i] || was.rails?.[j] !== rails?.[i]) moved.push(e.id);
   }
   const removed: ClockEdge[] = [];
@@ -600,7 +583,7 @@ export function buildEdges(
     let byTrack = 0;
     const flagsOf = (t: number) => flags | byTrack | (planned.includes(t) ? F_BLUEPRINT : 0);
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === (flags | (c.more?.length && e.kind !== 4 ? F_MEMBER : 0)) && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && sameArray(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === (flags | (c.more?.length && e.kind !== 4 ? F_MEMBER : 0)) && c.apart === apart && c.planned === plannedKey && sameNumbers(c.offs, offs) && sameNumbers(c.spread, spread) && c.railsGiven === railsGiven && c.split === splitKey && (c.given === given || sameBytes(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -634,7 +617,7 @@ export function buildEdges(
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));
-      c = sameFloats(speed, c.speed) ? { ...c, speedGiven: sg, vmin: e.vminKmh } : { ...c, speedGiven: sg, vmin: e.vminKmh, speed };
+      c = sameBytes(speed, c.speed) ? { ...c, speedGiven: sg, vmin: e.vminKmh } : { ...c, speedGiven: sg, vmin: e.vminKmh, speed };
     }
     return c;
     /** per segment of a piece's strokes (`src`: the segment of the given points each is on), its speed limit */
@@ -687,7 +670,7 @@ export function buildEdges(
     // (the drawing order is the edges' own, built first, so it holds while no row did)
     trackOrder = reorder ? drawOrder(s.edges) : kept0!.trackOrder;
     // (T-4153: rows changed in place, none came, went or was built: the same order)
-    if (trackOrder !== kept0!.trackOrder && sameArray(trackOrder, kept0!.trackOrder)) trackOrder = kept0!.trackOrder;
+    if (trackOrder !== kept0!.trackOrder && sameNumbers(trackOrder, kept0!.trackOrder)) trackOrder = kept0!.trackOrder;
     // (in drawing order, as a whole build makes it)
     if (trackOrder !== kept0!.trackOrder) {
       const m = new Map<number, Float32Array>();

@@ -17,8 +17,8 @@
 // ends of the track whose lines changed, and those a list read whole names as changed; a line's own calls only for the
 // lines the model says changed, whose bulk numbers moved or that stop in those regions, and a bus or ferry line's
 // row only where its route or stops reach them. A read given a focus does the regions there first and leaves the
-// rest dirty for the next read, which never drops them. T-4291: no other edge or node is visited (a load, a repricing and
-// `?patch=walk` visit every one); each read's changes go in a numbered log (workers/rowLog.ts) that the post and the
+// rest dirty for the next read, which never drops them. T-4291: no other edge or node is visited (a load and a repricing
+// visit every one); each read's changes go in a numbered log (workers/rowLog.ts) that the post and the
 // worker's derived tables patch by, and the lists are patched by id.
 // The result is the same as `new StateRows().read(...)` on the same model, rows field for field
 // (checks/t1382-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
@@ -55,7 +55,6 @@ import {
   readHeavy,
   REGION_CAP,
   rowGeo,
-  sameNumbers,
   setsMoved,
   shows,
   touchedIds,
@@ -79,6 +78,7 @@ import {
   type TrackSets,
 } from "./stateRowsParts";
 import { StatePhases } from "./stateRowsPhases";
+import { sameNumbers } from "../same";
 
 export {
   REGION_CAP,
@@ -134,8 +134,6 @@ export class StateRows {
   /** past this many lines to read the tables of, one call for all of them is quicker (T-1540; the
    * rows check sets it to 0 to cover that way as well) */
   static wholePhases = 48;
-  /** T-4113: false makes every read call every record's own calls (the walk before regions; `?bounded=0`) */
-  static bounded = true;
   /** T-4280: `?patch=check`: every other read of the phase tables takes them whole, so both ways name what changed */
   static alternate = false;
   /** T-4113: the regions' station cap and the focus budget (the rows check sweeps them) */
@@ -326,15 +324,15 @@ export class StateRows {
     this.commit();
     this.patchedSince = false;
     const li = a.lines_info();
-    a.set_line_stamps(StateRows.bounded);
+    a.set_line_stamps(true);
     const touched = a.take_touched(), changed = a.take_changed_lines();
     this.oweFlags(a.take_flag_changes());
     this.nameSent.clear();
     // every line again after a load or repricing; every edge and node after a load, the focus's first in a rows state
     const linesAll = touched[0] === ALL || (changed.length > 0 && changed[0] === ALL) || !this.lineKept.size;
-    const all = !StateRows.bounded || touched[0] === ALL || !this.edgeRows.size;
+    const all = touched[0] === ALL || !this.edgeRows.size;
     // (repricing for water or terrain moves edge prices no edit touched: every record is visited then)
-    const walk = !StateRows.bounded || all || linesAll;
+    const walk = all || linesAll;
     const R = this.regions;
     const t = all ? undefined : touchedIds(touched);
     // T-4291: otherwise the model is asked for the records the edits touched alone, and the regions move by them: it lists
@@ -423,7 +421,7 @@ export class StateRows {
     const lines = new Set<number>(fresh);
     if (!linesAll && nodes.size) for (const [id, k] of this.lineKept) if (k.row.stops.some((s) => nodes.has(s))) lines.add(id);
     // (an "everything" a focus split leaves the rest to the bulk numbers now and its regions to the next read)
-    this.scope = { all: taken.all || all && (!focus || !StateRows.bounded), walk, linesAll, ei, ni, li, edges, nodes, lines, heavies, fresh, bus, taken, dirty };
+    this.scope = { all: taken.all || all && !focus, walk, linesAll, ei, ni, li, edges, nodes, lines, heavies, fresh, bus, taken, dirty };
     this.work = { edges: 0, nodes: 0, lines: 0, buses: 0, leaves: taken.leaves, left: taken.left, busWhy: "", foldMs: 0 };
   }
 
@@ -489,7 +487,7 @@ export class StateRows {
     return (this.edgeList = patchList(this.edgeList, kept, chg, order));
   }
 
-  /** every edge visited (its bulk numbers compared), as before T-4291: a load, `?patch=walk`, repricing */
+  /** every edge visited (its bulk numbers compared), as before T-4291: a load, repricing */
   private walkEdges(a: TrackApi, sc: ReadScope, sets: EdgeSets, tk: TrackSets): ClockEdge[] {
     const ei = sc.ei;
     const { offEdges, hsrEdges, oneWays, joins, limits, ramps } = sets;
@@ -621,7 +619,7 @@ export class StateRows {
     return r && nodeSame(r, ni, i, f, o) ? r : nodeRow(a, env, id, ni, i, f, o);
   }
 
-  /** every node visited (its bulk numbers compared), as before T-4291: a load, `?patch=walk`, repricing */
+  /** every node visited (its bulk numbers compared), as before T-4291: a load, repricing */
   private walkNodes(a: TrackApi, env: RowEnv, sc: ReadScope, sets: NodeSets, ups: Map<number, number>): ClockNode[] {
     const ni = sc.ni;
     const { offStations, namedStations, unbound, ones, onePlatforms, fares, upUpkeep } = sets;
@@ -907,7 +905,7 @@ export class StateRows {
       if (bus) {
         // T-4113: a bus or ferry line's row again where its route or stops are in the regions read again
         const bk = this.busKept.get(id);
-        const again = all || !StateRows.bounded || !bk || fresh || dirty.has(id) || !sameNumbers(raw, bk.raw) || this.reaches(sc.taken, bk);
+        const again = all || !bk || fresh || dirty.has(id) || !sameNumbers(raw, bk.raw) || this.reaches(sc.taken, bk);
         if (again) {
           this.work.buses++;
           this.work.busWhy += all ? "a" : !bk ? "n" : fresh ? "f" : dirty.has(id) ? "d" : !sameNumbers(raw, bk.raw) ? "r" : "t";
@@ -922,7 +920,7 @@ export class StateRows {
       }
       if (fresh) refresh.add(id);
       const heavy = fresh ? heavies.get(id) ?? readHeavy(a, id, ok) : prev!.heavy;
-      const deep = all || !StateRows.bounded || fresh || !prev || deepLines.has(id) || !sameNumbers(raw, prev.raw);
+      const deep = all || fresh || !prev || deepLines.has(id) || !sameNumbers(raw, prev.raw);
       const upkeep = upkeepOf.get(id) ?? 0;
       // (its own calls and heavy parts as kept: its row is the kept one but for the upkeep, worked out for every line at once)
       if (!deep && prev!.extra[0] === upkeep && prev!.row.bus === busRow) { out[i / LINE_INFO_STRIDE] = prev!.row; continue; }

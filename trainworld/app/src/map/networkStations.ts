@@ -7,11 +7,11 @@ import type { ClockEdge, ClockState } from "../workers/protocol";
 import { buildingsDrawn, type BuildingDraw, type EdgeBoxes } from "./buildingNet";
 import { placeFacilities, type FacilityCache } from "./facilityPlace";
 import { toLocal } from "./geo";
+import { sameNumbers } from "../same";
 import {
   StrokeLog,
   leadStrokes,
   netWork,
-  sameArray,
   sameCalls,
   stationTrust,
   type EdgeDiff,
@@ -447,7 +447,7 @@ export function buildStations(
       for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half || a![k].hemmed !== b[k].hemmed) return false;
       return true;
     };
-    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || !sameSpans(c.spans, spans)) {
+    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameNumbers(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || !sameSpans(c.spans, spans)) {
       netWork.stations++;
       // the platform along its track, curved as it is (T-189); local units are metres / cos(lat)
       const perM = 1 / Math.cos(n.lat * Math.PI / 180);

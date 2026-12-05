@@ -1287,7 +1287,7 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
 - **Leave page?** [T-1826]: closing or reloading the page asks first (the browser's own question)
   only while a change the player made could not be saved: autosave off in this tab for any reason
   above, or a failed write.
-- A page opened with `?new=1`, `?synth=1` or `?demandTest=1` does not autosave: the top bar says
+- A page opened with `?new=1` does not autosave: the top bar says
   "Autosave is off in this test page. Make a copy to keep the game." (the only place it is said,
   [T-971]), a `?new=1` page marks no card Playing, and the copy icon above the cards gives the game
   a slot of its own, which autosaves from then on.
@@ -1752,7 +1752,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   look around while it loads [T-2477; `enterGame` in `ui/locate.ts`].
 - URL switches that already say which game skip it: `?new=1` (a new game owning no slot; normal
   in New York, or `&mode=sandbox` and `&city=<zone id>`),
-  `?synth=1`, `?demandTest=1`, `?paused=1` and `?continue=1` (the game opened last).
+  `?paused=1` and `?continue=1` (the game opened last).
 
 ## Loading
 

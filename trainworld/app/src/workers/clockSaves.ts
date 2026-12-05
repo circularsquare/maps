@@ -195,7 +195,7 @@ export function newGame(game?: NewGameSpec, name = "", at?: { center: [number, n
 }
 
 /** T-1196: the URL switches that say which game a page opens (ui/StartMenu.tsx `choiceFromUrl`) */
-export const CHOICE_PARAMS = ["new", "city", "mode", "synth", "demandTest", "continue", "slot", "load", "real", "next", "at", "trips"];
+export const CHOICE_PARAMS = ["new", "city", "mode", "continue", "slot", "load", "real", "next", "at", "trips"];
 /** This page's URL with `params` in place of its game switches; none: the start menu (`?paused=1`, a
  * check's paused clock, stays with a game and goes with the menu). */
 export function pageWith(params: Record<string, string>): string {
@@ -234,7 +234,7 @@ export function canReloadIntoGame(): boolean {
 export function reloadIntoGame(before?: () => void, tolerant = false) {
   const st = saveSlotsState.peek();
   const q = new URLSearchParams(location.search);
-  const test = q.get("new") === "1" || q.get("synth") === "1" || q.get("demandTest") === "1";
+  const test = q.get("new") === "1";
   const w = world.peek();
   const hasSlot = !!st.active && !st.viewing && !test && (st.at > 0 || st.slots.some((s) => s.key === st.active) || !!w && (w.nodes.size > 0 || w.save.lines.length > 0));
   const to = hasSlot ? pageWith({ slot: st.active }) : location.href;

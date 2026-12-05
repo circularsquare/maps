@@ -214,7 +214,7 @@ if (!flag("--no-scan")) scan(await import(pathToFileURL(req.resolve("rolldown/pa
 function scan({ parseAst }) {
   // whole files of debug or developer text, never shown to a player
   // (game/currency.ts is the symbol table, data; the rest write the diagnostics a report or the console carries)
-  const SKIP = /^(i18n\/|wasm\/|perfFlags\.ts$|workers\/demandTest\.ts$|ui\/Debug\.tsx$|game\/fonts\.ts$|game\/currency\.ts$|game\/(saveState|crashCount|freezeTrace|oomRetry)\.ts$|workers\/(clockPatch|demandTrace)\.ts$)|\.test\.tsx?$/;
+  const SKIP = /^(i18n\/|wasm\/|perfFlags\.ts$|ui\/Debug\.tsx$|game\/fonts\.ts$|game\/currency\.ts$|game\/(saveState|crashCount|freezeTrace|oomRetry)\.ts$|workers\/(clockPatch|demandTrace)\.ts$)|\.test\.tsx?$/;
   const CODE_CALLS = new Set(["t", "tRich", "addEventListener", "removeEventListener", "querySelector", "querySelectorAll", "getElementById", "closest",
     "createElement", "createElementNS", "setAttribute", "getAttribute", "removeAttribute", "toggleAttribute", "hasAttribute", "getLayer", "getSource", "setLayoutProperty", "setPaintProperty", "setFilter",
     "getContext", "postMessage", "fetch", "dataUrl", "import", "add", "remove", "toggle", "contains", "getItem", "setItem", "removeItem",

@@ -40,6 +40,7 @@ const leftFrom = (v: number) => (v < 4 ? -1 : v - (v % 4) + 1 - (v % 4));
 import { perfOff } from "../perfFlags";
 import type { EditTouched } from "../workers/protocol";
 import { META_PER_LINE, profileLine, profileRun } from "./profiles";
+import { sameNumbers } from "../same";
 
 /** Room left between a held train's front and the back of the train ahead, m. */
 export const GUARD_GAP_M = 30;
@@ -80,13 +81,8 @@ const SINGLE_AFTER_S = 5;
  * relative to its stretch's first edge (0 same way, 1 opposite, `TrainGuard.readSingles`) */
 interface SingleMaps { of: Map<number, number>; ref: number[]; orient: Map<number, number> }
 
-/** two number lists with the same words (a missing list is an empty one) */
-function sameNums(a: ArrayLike<number> | undefined, b: ArrayLike<number> | undefined): boolean {
-  const la = a?.length ?? 0;
-  if (la !== (b?.length ?? 0)) return false;
-  for (let i = 0; i < la; i++) if (a![i] !== b![i]) return false;
-  return true;
-}
+/** a missing list is an empty one */
+const NO_LIST = new Float64Array(0);
 
 /** What the guard needs of the frame: the time and the view. */
 export interface GuardFrame {
@@ -299,7 +295,7 @@ export class TrainGuard {
       for (let r = 0; r < lines; r++) if ((cars(r) < 1) !== ((was!.lineCars?.[r] ?? 8) < 1)) (dirty.add(lineOf(r)), boxDirty.add(lineOf(r)));
       for (const id of touched!.paths) if (id >= 0 && id < lines) (boxDirty.add(id), singleDirty.add(id));
       // the flat crossings and junction moves by edge: a line is read again where one appeared or went
-      if (!sameNums(n.conflicts, was!.conflicts)) {
+      if (!sameNumbers(n.conflicts ?? NO_LIST, was!.conflicts ?? NO_LIST)) {
         const oc = this.crossOn, om = this.moveIdx;
         this.crossOn = new Map();
         this.moveIdx = new Map();
@@ -316,7 +312,7 @@ export class TrainGuard {
         this.readConflicts(n.conflicts);
       }
       if (this.singles) {
-        if (!sameNums(n.singles, was!.singles)) {
+        if (!sameNumbers(n.singles ?? NO_LIST, was!.singles ?? NO_LIST)) {
           const os = this.singleOn;
           this.singleOn = new Map();
           this.singleWaitRes.fill(-1);

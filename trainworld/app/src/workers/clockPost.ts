@@ -16,6 +16,7 @@ import { NO_CITIES } from "./saveFile";
 import { StateRows, weekendsOf } from "./stateRows";
 import type { ClockEdge, ClockLine, ClockNode, ClockState, EditTouched, MoneyPatch, MoneyState } from "./protocol";
 import { diffValue } from "./valuePatch";
+import { sameBytes } from "../same";
 import { complexOfNodes } from "./clockDemand";
 import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { api, diagramCities, diagramInside, frame, send, timing } from "./clockState";
@@ -156,8 +157,8 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
 
 // ---------------------------------------------------------------- posting only what changed (T-1029)
 
-/** `?patch=` of the page: "0" posts every state and network whole, "check" also builds each network
- * from scratch and compares (the client compares the merged state too); otherwise changes only */
+/** `?patch=` of the page: "check" also builds each network from scratch and compares (the client compares the merged
+ * state too) */
 export let patchMode = "1";
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
 export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
@@ -207,7 +208,7 @@ function heldMoney(m: MoneyState): MoneyState {
   return out as unknown as MoneyState;
 }
 export function moneyPost(m: MoneyState): { money: MoneyState; moneySerial: number; checkMoney?: undefined } | { money: undefined; moneyPatch: MoneyPatch; checkMoney?: MoneyState } {
-  if (!moneyHeld || patchMode === "0") {
+  if (!moneyHeld) {
     moneyHeld = heldMoney(m);
     return { money: m, moneySerial: ++moneySerial };
   }
@@ -217,19 +218,6 @@ export function moneyPost(m: MoneyState): { money: MoneyState; moneySerial: numb
   return { money: undefined, moneyPatch: { base, serial: ++moneySerial, patch }, ...(patchMode === "check" ? { checkMoney: m } : {}) };
 }
 
-const bytesOf = (v: ArrayBufferView) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-export function sameBytes(a: ArrayBufferView | undefined, b: ArrayBufferView): boolean {
-  if (a === b) return true;
-  if (!a || a.byteLength !== b.byteLength || a.constructor !== b.constructor) return false;
-  if (a.byteLength % 4 === 0 && a.byteOffset % 4 === 0 && b.byteOffset % 4 === 0) {
-    const x = new Int32Array(a.buffer, a.byteOffset, a.byteLength / 4), y = new Int32Array(b.buffer, b.byteOffset, b.byteLength / 4);
-    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-    return true;
-  }
-  const x = bytesOf(a), y = bytesOf(b);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-  return true;
-}
 export function keepPosted(k: string, v: ArrayBufferView) {
   posted.arrays.set(k, (v as Float32Array).slice());
 }
@@ -257,7 +245,7 @@ export const NO_PHASES = new Float32Array(0);
 export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): NetworkBuffers {
   const anchorNow = anchor().version;
   const pts = n.edgePts;
-  const whole = patchMode === "0" || !n.patch || !posted.net || posted.net.serial !== n.patch.base || posted.net.anchor !== anchorNow;
+  const whole = !n.patch || !posted.net || posted.net.serial !== n.patch.base || posted.net.anchor !== anchorNow;
   const pieces = n.strokePieces!;
   const out: NetworkBuffers = { ...n };
   delete out.strokePieces;
@@ -384,29 +372,6 @@ function checkPosted(n: NetworkBuffers, out: NetworkBuffers) {
     else if (v && !sameBytes(pageHas.get(k), v)) bad.push(k);
   }
   if (bad.length) console.error(`T-4153 check: the page keeps ${bad.join(", ")} as last posted, which differ from the network's`);
-}
-
-/** T-1170's check (`?patch=shiftcheck`): a build from pieces moved to a new anchor against one from
- * scratch: the same segments, positions near the anchor and distances along within a few
- * centimetres (logged), anything else an error. */
-export function checkShift(n: NetworkBuffers, full: NetworkBuffers) {
-  /** the most off anywhere, within 100 km or so of the anchor, and along strokes (`dist`) */
-  let most = 0, near = 0, along = 0;
-  const bad: string[] = [];
-  for (const kind of ["track", "lines"] as const) {
-    const a = strokesOfPieces(kind, n.strokePieces![kind]), b = full[kind];
-    if (a.count !== b.count) { bad.push(`${kind} count`); continue; }
-    for (let i = 0; i < a.seg.length; i++) {
-      const d = Math.abs(a.seg[i] - b.seg[i]);
-      most = Math.max(most, d);
-      if (Math.abs(b.seg[i - (i % 2)]) < 1e5 && Math.abs(b.seg[i - (i % 2) + 1]) < 1e5) near = Math.max(near, d);
-    }
-    for (let i = 0; i < a.dist.length; i++) along = Math.max(along, Math.abs(a.dist[i] - b.dist[i]));
-    for (const f of ["colour", "edge", "level", "flags"] as const) if (!sameBytes(a[f], b[f])) bad.push(`${kind}.${f}`);
-  }
-  if (!sameBytes(n.stations, full.stations)) bad.push("stations");
-  console.log(`T-1170 check: pieces moved to the new anchor are off by up to ${most.toFixed(4)} local units, ${near.toFixed(4)} near it, distances along by ${along.toFixed(4)}`);
-  if (bad.length || near > 0.2 || along > 0.5) console.error(`T-1170 check: moved pieces differ in ${bad.join(", ") || "position"} (near ${near.toFixed(3)}, along ${along.toFixed(3)})`);
 }
 
 /** T-1029's check (`?patch=check`): the network built from the cache against one built from scratch. */
@@ -554,7 +519,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   posted.posts++;
   const read = s.rowsRead;
   delete s.rowsRead;
-  if (patchMode === "0" || !posted.edgeIds.length && !posted.nodeIds.length && !posted.lineIds.length) {
+  if (!posted.edgeIds.length && !posted.nodeIds.length && !posted.lineIds.length) {
     rowsDelta(s.edges, posted.edges, posted.edgeIds);
     rowsDelta(s.nodes, posted.nodes, posted.nodeIds);
     rowsDelta(s.lines, posted.lines, posted.lineIds);
@@ -566,8 +531,8 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   }
   const t0 = performance.now();
   // T-4291: the rows the reads since the client's last changed, when this state holds the last read's lists; else every row
-  // compared (a state built before a later read, a whole read among them, `?patch=walk`)
-  const since = read !== undefined && read === stateRows.lastRead && posted.read !== undefined && patchMode !== "walk" ? stateRows.log.since(posted.read) : null;
+  // compared (a state built before a later read, a whole read among them)
+  const since = read !== undefined && read === stateRows.lastRead && posted.read !== undefined ? stateRows.log.since(posted.read) : null;
   const [de, dn, dl] = since
     ? [loggedDelta(s.edges, posted.edges, since.ids[0], since.order[0], (id) => stateRows.edgeNow(id)), loggedDelta(s.nodes, posted.nodes, since.ids[1], since.order[1], (id) => stateRows.nodeNow(id)),
       loggedDelta(s.lines, posted.lines, since.ids[2], since.order[2], (id) => stateRows.lineNow(id))]
