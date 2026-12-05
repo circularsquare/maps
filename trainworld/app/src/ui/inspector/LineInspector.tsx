@@ -55,6 +55,7 @@ import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, Pa
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
 import { displayedStopCount, ExactStops, ExactToggle, planLoops } from "./ExactStops";
+import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -555,16 +556,6 @@ export function ScheduleButtons({ l, st }: { l: LineInput; st: LineStats }) {
   );
 }
 
-/** A stop named by its station and which visit of it (a loop passes some twice), so an edit still points at it after
- * the edits queued before it changed the list. */
-type StopRef = { s: string; n: number };
-const refAt = (stops: readonly string[], i: number): StopRef => ({ s: stops[i], n: stops.slice(0, i).filter((x) => x === stops[i]).length });
-const indexOfRef = (stops: readonly string[], r: StopRef): number => {
-  let seen = 0;
-  for (let k = 0; k < stops.length; k++) if (stops[k] === r.s && seen++ === r.n) return k;
-  return -1;
-};
-
 function RailLineInspector({ id }: { id: string }) {
   const w = world.value;
   const [copying, setCopying] = useState(false);
@@ -625,7 +616,8 @@ function RailLineInspector({ id }: { id: string }) {
   // stations passed show before Construct); what only running trains have (times, boardings, stretches, turns) is
   // the served part's, which starts `s0` rows down, and is moved onto the plan's rows by `atPlan`
   const partly = !!l.planStops;
-  const plan = planStopsOf(l), s0 = l.stopStart ?? 0, lastRun = s0 + l.stops.length - 1;
+  // every stop edit is of the plan (`plan`, `lp`, `planLoop`), never of the part its trains run (`l.stops`, `st.loop`)
+  const plan = planStopsOf(l), planLoop = planLoops(l, st), s0 = l.stopStart ?? 0, lastRun = s0 + l.stops.length - 1;
   const lp: LineInput = partly ? { ...l, stops: plan } : l;
   const atPlan = <T,>(a: readonly T[]): readonly (T | undefined)[] => (partly ? plan.map((_, i) => a[i - s0]) : a);
   const looks = traffic && st.status === "running" ? stretchLooks(l, l.stops.map((s) => name.get(s) ?? ""), crowded) : null;
@@ -687,15 +679,9 @@ function RailLineInspector({ id }: { id: string }) {
   // a loop's closing row opens it: a turned line goes back to its way out (T-3021)
   // T-3122: a loop stops at every pass of a station, so the station goes with all its visits, as from the map
   const removeStop = (i: number) => {
-    if (partly) return;
-    if (st.loop && i > 0 && i === l.stops.length - 1) return stopEdit({ op: "openLoop", line: l.num });
-    const at = refAt(l.stops, i), here = l.stops[i];
-    if (!st.loop) return setStops((cur) => { const k = indexOfRef(cur, at); return k < 0 ? null : cur.filter((_, j) => j !== k).map(Number); });
-    return setStops((cur) => {
-      const left = cur.filter((s) => s !== here);
-      if (left.length && left[0] !== left[left.length - 1]) left.push(left[0]);
-      return left.map(Number);
-    });
+    if (planLoop && i > 0 && i === plan.length - 1) return stopEdit({ op: "openLoop", line: l.num });
+    const at = refAt(plan, i);
+    return setStops((cur) => withoutStop(cur, at, planLoop));
   };
   const stopEdit = (op: EditOp) => sendStops(() => op);
   // T-2919: no question, since an undo brings the line back (track and stations stay)
@@ -732,8 +718,8 @@ function RailLineInspector({ id }: { id: string }) {
   // T-2895, T-2920: while stops are edited a row drags to a new place in the list (mouse drag > 4 px,
   // or touch press-and-hold 350 ms; in related lines the line's own rows); a loop keeps its first and
   // closing stop where they are. The line then keeps the order.
-  const loopEnds = st.loop ? 1 : 0;
-  const canDrag = editingStops && !partly && !turned && nStops >= 3 + 2 * loopEnds;
+  const loopEnds = planLoop ? 1 : 0;
+  const canDrag = editingStops && !turned && nStops >= 3 + 2 * loopEnds;
   const orderWhy = (issues: string[]) => {
     const f = issues.find((k) => k.startsWith("StopOrder:"))?.split(":").map(Number); // i18n-ignore
     if (!f) return describeIssues(issues);
@@ -742,7 +728,7 @@ function RailLineInspector({ id }: { id: string }) {
   };
   // the stop goes in before the one that is now at `gap` (the end when `gap` is past the last)
   const moveStop = (from: number, gap: number) => {
-    const moved = refAt(l.stops, from), before = gap < nStops ? refAt(l.stops, gap) : null;
+    const moved = refAt(plan, from), before = gap < nStops ? refAt(plan, gap) : null;
     return sendStops((cur) => {
       const f = indexOfRef(cur, moved), b = before ? indexOfRef(cur, before) : cur.length;
       if (f < 0 || b < 0) return null;
@@ -832,7 +818,6 @@ function RailLineInspector({ id }: { id: string }) {
   // T-1894: while stops are edited a click on a stop's dot takes it out keeping the path, Shift-click
   // ends the line there, as in the group view; a stop the line needs has no click
   const takeOut = (row: TurnRow) => {
-    if (partly) return;
     const gone = row.occ.map((k) => refAt(l.stops, k));
     return setStops((cur) => {
       const out = new Set(gone.map((r) => indexOfRef(cur, r)));
@@ -843,20 +828,19 @@ function RailLineInspector({ id }: { id: string }) {
     });
   };
   const dotClick = (i: number, row?: TurnRow): { tip: string; click: (e: MouseEvent) => void } | null => {
-    if (partly) return null;
     if (row) {
       if (!editingStops || turned!.rows.length <= 2 || st.reversals?.some((k) => row.occ.includes(k))) return null;
       return { tip: tr("busInspector.removeStop", { name: name.get(l.stops[i]) ?? "" }), click: () => void takeOut(row) };
     }
-    const end = i === 0 || i === nStops - 1, loop = !!st.loop;
-    if (!editingStops || nStops <= 2 || st.reversals?.includes(i) || (loop && (end || nStops <= 3))) return null;
-    const here = name.get(l.stops[i]) ?? "";
-    const again = loop && l.stops.filter((s) => s === l.stops[i]).length > 1;
+    const end = i === 0 || i === nStops - 1, loop = planLoop;
+    if (!editingStops || nStops <= 2 || st.reversals?.includes(i - s0) || (loop && (end || nStops <= 3))) return null;
+    const here = name.get(plan[i]) ?? "";
+    const again = loop && plan.filter((s) => s === plan[i]).length > 1;
     return {
       tip: tr("busInspector.removeStop", { name: here }) + (end || loop || nStops < 3 || mobileDevice() ? "" : "\n" + tr("lineInspector.shiftEnd")),
       click: (e) => {
         if (again) return void removeStop(i);
-        const at = refAt(l.stops, i), shift = e.shiftKey && !end && !loop;
+        const at = refAt(plan, i), shift = e.shiftKey && !end && !loop;
         void sendStops((cur) => {
           const k = indexOfRef(cur, at);
           return k < 0 ? null : { op: shift ? "endLineAt" : "dropStop", line: l.num, index: k };
@@ -895,14 +879,14 @@ function RailLineInspector({ id }: { id: string }) {
     }
     const dot = dotClick(i, row);
     const only = st.stopOnly?.[s] ?? 0;
-    const canSplit = !editingStops && !partly;
+    const canSplit = !editingStops;
     const split = only !== 0;
     // T-5274: the click reaches every train and tram line stopping in the station's complex (`set_station_only`)
     const sharedOnly = canSplit && complexOf(s).some((m) => linesAt(m).some((o) => o.id !== l.id && !world.value?.lineStats[o.id]?.bus));
-    const dirLabels: [string, string] = st.loop
+    const dirLabels: [string, string] = planLoop
       ? [tr("schedulePanel.via", { station: name.get(plan[1] ?? "") ?? "" }), tr("schedulePanel.via", { station: name.get(plan[nStops - 2] ?? "") ?? "" })]
       : [tr("schedulePanel.to", { station: name.get(plan[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(plan[0] ?? "") ?? "" })];
-    const picks = !partly ? st.stopPicks?.[i] : undefined;
+    const picks = st.stopPicks?.[i];
     const chipName = (m: string) => name.get(m) ?? "";
     const edge = dropEdge(i);
     return (
@@ -937,13 +921,13 @@ function RailLineInspector({ id }: { id: string }) {
         <StopTransfers l={lp} i={i} drawn={drawn} extra={bullets} tall={tall} noSelf={!!row} />
         {row || served ? <StopToday line={l.id} i={row ? row.occ : i - s0} /> : <span class="n num" />}
         {showMarks && <RouteMarks marks={flip ? marks.filter((m) => m.gap === i - 1 - s0).reverse() : marks.filter((m) => m.gap === i - s0)} />}
-        {editingStops && !partly && row?.turn && (
+        {editingStops && row?.turn && (
           <button class="btn icon mini" data-tip={tr("lineInspector.openLoop")} aria-label={tr("lineInspector.openLoop")} onClick={() => void stopEdit({ op: "openLoop", line: l.num })}>
             <Icon.uturn />
           </button>
         )}
-        {editingStops && !partly && (
-          <button class="btn icon mini danger" data-tip={tr(!row && st.loop && i > 0 && i === l.stops.length - 1 ? "lineInspector.openLoop" : "lineInspector.takeOut")} aria-label={tr("lineInspector.removeStop", { name: name.get(s) ?? "" })} onClick={() => (row ? void takeOut(row) : removeStop(i))}>
+        {editingStops && (
+          <button class="btn icon mini danger" data-tip={tr(!row && planLoop && i > 0 && i === nStops - 1 ? "lineInspector.openLoop" : "lineInspector.takeOut")} aria-label={tr("lineInspector.removeStop", { name: name.get(s) ?? "" })} onClick={() => (row ? void takeOut(row) : removeStop(i))}>
             <Icon.cross />
           </button>
         )}
@@ -968,7 +952,7 @@ function RailLineInspector({ id }: { id: string }) {
         <span class="grow">
           <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>
         </span>
-        {editingStops && !partly && (
+        {editingStops && (
           <button class="btn icon mini danger" data-tip={tr("lineInspector.removeWaypoint")} aria-label={tr("lineInspector.removeWaypoint")} onClick={() => void stopEdit({ op: "dropVia", line: l.num, index: v.index })}>
             <Icon.cross />
           </button>
@@ -1037,7 +1021,7 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? plan.map((_, k) => nStops - 1 - k) : plan.map((_, i) => i)).map((i) => plan[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias}
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} vias={st.vias}
           onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })}
           onDropStop={(run, index) => void stopEdit({ op: "dropExactStop", line: l.num, run, index })} />
       ) : related ? (

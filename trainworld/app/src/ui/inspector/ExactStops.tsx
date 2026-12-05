@@ -92,16 +92,16 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
-export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, partly, vias, onDropVia, onDropStop }: {
-  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
+export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, vias, onDropVia, onDropStop }: {
+  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
 }) {
   const rows = exactRows(visits, flip);
   const adding = exactRowAdd.value;
   const active = adding && adding.line === lineNum && adding.n === rows.length ? adding : null;
   useEffect(() => {
     const cur = exactRowAdd.peek();
-    if (cur && cur.line === lineNum && (!editing || partly || cur.n !== rows.length)) exactRowAdd.value = null;
-  }, [lineNum, editing, partly, rows.length]);
+    if (cur && cur.line === lineNum && (!editing || cur.n !== rows.length)) exactRowAdd.value = null;
+  }, [lineNum, editing, rows.length]);
   useEffect(() => () => { if (exactRowAdd.peek()?.line === lineNum) exactRowAdd.value = null; }, [lineNum]);
   // a stop's boardings count both ways: they go on its first row (hidden while editing exact stops, T-5143)
   const counted = new Set<number>();
@@ -127,7 +127,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
                 <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>{label}</span>
               </span>
               {!editing && (first ? <StopToday line={line} i={r.place} /> : <span class="n" />)}
-              {editing && !partly && (
+              {editing && (
                 <>
                   <button class={"btn icon mini" + (addWayOn ? " on" : "")} aria-pressed={addWayOn}
                     data-tip={tr(addWayOn ? "exactStops.stopAdding" : "exactStops.addWaypoint", { name: label })}
@@ -152,7 +152,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
                 </>
               )}
             </li>
-            {editing && !partly && active?.index === k && (
+            {editing && active?.index === k && (
               <li class="adding">
                 <span class="grow"><span class="stop-name">+ {tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")}</span></span>
               </li>
@@ -162,7 +162,7 @@ export function ExactStops({ line, lineNum, visits, flip = false, colour, name, 
                 <span class="grow">
                   <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>
                 </span>
-                {editing && !partly && onDropVia && (
+                {editing && onDropVia && (
                   <button class="btn icon mini danger" data-tip={tr("lineInspector.removeWaypoint")} aria-label={tr("lineInspector.removeWaypoint")} onClick={() => onDropVia(v.index)}>
                     <Icon.cross />
                   </button>
