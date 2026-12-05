@@ -111,8 +111,6 @@ mod realwater_tests;
 mod bus_tests;
 #[path = "keeps_tests.rs"]
 mod keeps_tests;
-#[path = "station_limits_probe_tests.rs"]
-mod station_limits_probe_tests;
 /// T-4249: an edit rebuilds the bus lines and ways back it reaches.
 #[path = "scope_tests.rs"]
 mod scope_tests;
@@ -289,8 +287,6 @@ mod t4152_tests;
 /// T-4597: moved trains in the timetable's readout and the edit that moves one.
 #[path = "move_tests.rs"]
 mod move_tests;
-#[path = "gap_timing_tests.rs"]
-mod gap_timing_tests;
 #[path = "crossover_tests.rs"]
 mod crossover_tests;
 /// T-3980: exact stops.

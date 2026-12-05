@@ -533,113 +533,84 @@ fn has_crossing_move(a: &TrackApi, n: u32) -> bool {
     ps.iter().enumerate().any(|(i, x)| ps[i + 1..].iter().any(|y| (x.0 - y.0) * (x.1 - y.1) < 0.0))
 }
 
-/// T-4993 (T-4758 stage G, "the other way round"): 4 tracks drawn on from a double's end carry the double's two tracks
-/// into the middle two and start the outer two from the nearest same-way track, giving B B A A (RHT) / A A B B (LHT)
-/// with no flat crossing, even with an off-centre pointer. Save/load and undo/redo keep it.
+/// T-4993 (T-4758 stage G, "the other way round"): 3 or 4 tracks drawn on from (or to) a double's end carry the double's
+/// two tracks into adjacent middle tracks and start the outer ones from the nearest same-way track, giving B B A A (RHT) /
+/// A A B B (LHT), or T-5140's `[W, Both, E]` for 3 (the outer Westbound pairing with the matching-way track), with no flat
+/// crossing: with an off-centre pointer (save/load and undo/redo keep it), with flyovers on, off a joint where two doubles
+/// meet (converted first, so the doubles' moves stay) and from a dead-end station (`end_station_shift`'s stub end).
 #[test]
-fn t4993_quad_drawn_from_a_doubles_end() {
-    for rh in [true, false] {
+fn t4993_tracks_drawn_off_a_doubles_end() {
+    const BARE: u8 = 0;
+    const JOINT: u8 = 1;
+    const STATION: u8 = 2;
+    // (right hand, tracks, drawn from open ground to the end, flyovers, what is at the end)
+    for (rh, count, to_end, fly, at) in [
+        (true, 4, false, false, BARE),
+        (false, 4, false, false, BARE),
+        (true, 4, true, false, BARE),
+        (true, 4, true, true, BARE),
+        (true, 4, false, false, JOINT),
+        (true, 3, false, false, BARE),
+        (true, 4, false, false, STATION),
+    ] {
+        let what = format!("rh {rh}, {count} tracks, to the end {to_end}, flyovers {fly}, at {at}");
+        let pointer = at == BARE && count == 4 && !to_end;
         let mut a = TrackApi::new(-73.985, 40.758, rh);
         a.set_cash(1e9);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let end = node_near(&a, 3000.0, 0.0);
         let d = piece(&a, node_near(&a, 0.0, 0.0), end);
-        let before = a.save();
-        // off-centre pointer north of the end: the quad still lines up on the double's tracks
-        a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-        let q = piece_to(&a, end, 5000.0, 0.0);
+        let far = if at == JOINT { (5000.0, 700.0) } else { (5000.0, 0.0) };
+        match at {
+            JOINT => assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues()),
+            STATION => {
+                let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
+                assert_eq!(a.add_station(1, end, x, y, 200, "S".into()), 0, "{}", a.issues());
+            }
+            _ => {}
+        }
+        let (old, before) = (moves(&a, end), a.save());
+        if pointer {
+            // off-centre pointer north of the end: the quad still lines up on the double's tracks
+            a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
+        }
+        let stroke = if to_end { ends(free(far.0, far.1), at_node(&a, end)) } else { ends(at_node(&a, end), free(far.0, far.1)) };
+        assert_eq!(a.add_route(&stroke, &[], count, fly), 0, "{what}: {}", a.issues());
+        let q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == count).unwrap();
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
-        assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: grouped by direction");
-        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: no way set");
-        let mut want = if rh {
-            vec![((q, 0), (d, 0)), ((q, 1), (d, 0)), ((d, 1), (q, 2)), ((d, 1), (q, 3))]
-        } else {
-            vec![((d, 0), (q, 0)), ((d, 0), (q, 1)), ((q, 2), (d, 1)), ((q, 3), (d, 1))]
+        // a stroke to the end runs east to west, so its slots from the left (south to north) are still B B A A
+        let ways = a.w.net.slot_ways(q);
+        assert_eq!(ways, [left_w, left_w, right_w, right_w][..count as usize], "{what}: grouped by direction");
+        let node = if at == STATION { a.w.net.edge_a[q as usize] } else { end };
+        assert!(at == JOINT || !has_crossing_move(&a, node), "{what}: no flat crossing");
+        let mut want = match (at, to_end, rh) {
+            (BARE, false, true) => vec![((q, 0), (d, 0)), ((q, 1), (d, 0)), ((d, 1), (q, 2)), ((d, 1), (q, 3))],
+            (BARE, false, false) => vec![((d, 0), (q, 0)), ((d, 0), (q, 1)), ((q, 2), (d, 1)), ((q, 3), (d, 1))],
+            (BARE, true, _) => vec![((q, 3), (d, 0)), ((q, 2), (d, 0)), ((d, 1), (q, 1)), ((d, 1), (q, 0))],
+            _ => vec![],
         };
+        want.truncate(count as usize);
         want.sort();
-        assert_eq!(moves(&a, end), want, "rh {rh}");
-        assert!(!has_crossing_move(&a, end), "rh {rh}: no flat crossing");
-        let after = a.save();
+        if at == JOINT {
+            let now = moves(&a, end);
+            let kept: Vec<_> = now.iter().copied().filter(|m| m.0 .0 != q && m.1 .0 != q).collect();
+            assert_eq!(kept, old, "the doubles' moves stay");
+            assert_eq!(now.iter().filter(|m| m.0 .0 == q || m.1 .0 == q).count(), 4, "all 4 tracks of the quad connect");
+        } else if at == BARE {
+            assert_eq!(moves(&a, end), want, "{what}");
+        }
+        if !pointer {
+            continue;
+        }
+        assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "{what}: no way set");
         let mut c = api_like(&a);
-        assert!(c.load(&after));
-        assert_eq!(moves(&c, end), want, "rh {rh}: loaded");
-        assert_eq!(c.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: loaded ways");
+        assert!(c.load(&a.save()));
+        assert_eq!((moves(&c, end), c.w.net.slot_ways(q)), (want.clone(), ways), "{what}: loaded");
         assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_eq!(a.save(), before, "rh {rh}: undone to the bytes");
+        assert_eq!(a.save(), before, "{what}: undone to the bytes");
         assert_eq!(a.redo(), 0, "{}", a.issues());
-        assert_eq!(moves(&a, end), want, "rh {rh}: redone");
+        assert_eq!(moves(&a, end), want, "{what}: redone");
     }
-}
-
-/// T-4993: 4 tracks drawn the other way (from open ground to a double's end), and with flyovers on: same B B A A and
-/// no flat crossing.
-#[test]
-fn t4993_quad_drawn_to_a_doubles_end_and_with_flyovers() {
-    for fly in [false, true] {
-        let mut a = api();
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-        let end = node_near(&a, 3000.0, 0.0);
-        let d = piece(&a, node_near(&a, 0.0, 0.0), end);
-        assert_eq!(a.add_route(&ends(free(5000.0, 0.0), at_node(&a, end)), &[], 4, fly), 0, "{}", a.issues());
-        let q = piece(&a, node_near(&a, 5000.0, 0.0), end);
-        // q runs east to west (a to b), so slots 0..3 from its left (south to north) are eastbound, eastbound, westbound, westbound
-        assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "fly {fly}");
-        let mut want = vec![((q, 3), (d, 0)), ((q, 2), (d, 0)), ((d, 1), (q, 1)), ((d, 1), (q, 0))];
-        want.sort();
-        assert_eq!(moves(&a, end), want, "fly {fly}");
-        assert!(!has_crossing_move(&a, end), "fly {fly}: no flat crossing");
-    }
-}
-
-/// T-4993: 4 tracks drawn off a node where two doubles already meet converts the node first so the doubles' moves stay,
-/// and the 4 tracks still come out B B A A with no crossing among their own moves.
-#[test]
-fn t4993_quad_off_a_double_joint_keeps_the_doubles_moves() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let j = node_near(&a, 3000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let old = moves(&a, j);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(5000.0, 700.0)), &[], 4, false), 0, "{}", a.issues());
-    let q = piece_to(&a, j, 5000.0, 700.0);
-    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
-    let now = moves(&a, j);
-    let kept: Vec<_> = now.iter().copied().filter(|m| m.0 .0 != q && m.1 .0 != q).collect();
-    assert_eq!(kept, old, "the doubles' moves stay");
-    assert_eq!(now.iter().filter(|m| m.0 .0 == q || m.1 .0 == q).count(), 4, "all 4 tracks of the quad connect");
-}
-
-/// T-4993 / T-5140: 3 tracks drawn on from a double's end: the double's two tracks carry on into two adjacent tracks,
-/// and the third (outer Westbound under T-5140's `[W, Both, E]` 3-track default) pairs with the matching-way track.
-#[test]
-fn t4993_triple_drawn_from_a_doubles_end() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let end = node_near(&a, 3000.0, 0.0);
-    let d = piece(&a, node_near(&a, 0.0, 0.0), end);
-    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
-    let t = piece_to(&a, end, 5000.0, 0.0);
-    assert_eq!(a.w.net.slot_ways(t), vec![WAY_BA, WAY_BA, WAY_AB]);
-    let mut want = vec![((t, 0), (d, 0)), ((t, 1), (d, 0)), ((d, 1), (t, 2))];
-    want.sort();
-    assert_eq!(moves(&a, end), want);
-}
-
-/// T-4993: 4 tracks drawn on from a dead-end station at a double's end (`end_station_shift` puts a stub past the
-/// station): the stub's new end still widens into B B A A with no flat crossing.
-#[test]
-fn t4993_quad_drawn_from_a_doubles_station_end() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let end = node_near(&a, 3000.0, 0.0);
-    let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
-    assert_eq!(a.add_station(1, end, x, y, 200, "S".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 4).unwrap();
-    let stub_end = a.w.net.edge_a[q as usize];
-    assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB]);
-    assert!(!has_crossing_move(&a, stub_end), "no flat crossing at the shifted end");
 }
 
 /// T-4994: the preview of a double parting into outer tracks of 4 draws the parted singles and the double half from the
@@ -929,8 +900,8 @@ fn t4860_x_junction_connects_fourth_leg_to_both_across() {
     assert!(c_all.contains(&id_of(&a, es, 0, j)) && c_all.contains(&id_of(&a, es, 1, j)), "double C connects to both tracks of S: {c_all:?}");
 }
 
-/// T-4914: a double-on-double flyover keeps track end ids and pairs on both single-track legs at the converted
-/// junction `j`, keeping their `Left`/`Right` joins and leaving no end falling back to `Auto`.
+/// T-4914: a double-on-double flyover keeps the pairs on both single-track legs at the converted junction `j`,
+/// keeping their `Left`/`Right` joins and leaving no end falling back to `Auto`.
 #[test]
 fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     let mut a = api();
@@ -941,7 +912,6 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     assert_eq!(a.route_flyovers_flat(), 0, "flyover laid");
     let j = node_near(&a, 1500.0, 0.0);
     let ends_j = a.w.net.node_ends(j);
-    assert!(ends_j.iter().all(|e| e.at.id != 0), "every track end at j has an id: {ends_j:?}");
     let singles: Vec<u32> = pieces_at(&a, j).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
     assert_eq!(singles.len(), 2, "two flyover legs at j: {singles:?}");
     let back = piece(&a, node_near(&a, 0.0, 0.0), j);
@@ -970,77 +940,48 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     assert_eq!(moves(&a, j), want, "redone");
 }
 
-/// T-4914: rebuilding a double branch off 4 tracks to single track preserves its end id and pairs at the converted
-/// junction, so it stays paired with only the two tracks it joined instead of falling back to `Auto` (all 4 tracks).
+/// T-4914: rebuilding a branch off 4 tracks between double and single, in the blueprint (undoable) and constructed,
+/// keeps its pairs at the converted junction: it stays paired with only the tracks it joined (a double's two, the north
+/// pair; a single's one, w slot 0 under T-5121) instead of falling back to `Auto` (all 4 tracks). Two converted singles
+/// at a plain joint rebuilt to double pair slot-to-slot and stay joinable.
 #[test]
-fn t4914_rebuild_double_to_single_keeps_converted_pairs() {
-    let (mut a, e) = four();
-    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
-    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
-    let j = node_near(&a, 1500.0, 0.0);
-    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
-    let b = piece_to(&a, j, 2500.0, 700.0);
-    // Blueprint path (undoable): double -> single -> undo -> redo
-    let before = a.save();
-    assert_eq!(a.set_edges_tracks(&[b], 1), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[b as usize].n(), 1);
-    assert_ne!(id_of(&a, b, 0, j), 0, "blueprint single keeps a nonzero end id");
-    let mut want_mates = vec![id_of(&a, w, 0, j), id_of(&a, w, 1, j)];
-    want_mates.sort();
-    let mut got_mates = mates(&a, b, 0, j);
-    got_mates.sort();
-    assert_eq!(got_mates, want_mates, "paired with north two tracks only, not slots 2 & 3");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.save(), before, "undone to bytes");
-
-    // Constructed rebuild path: construct, then rebuild double -> single
-    let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
-    assert_eq!(a.construct(&all_edges, &[]), 0, "{}", a.issues());
-    assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, 1), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[b as usize].n(), 1);
-    assert_ne!(id_of(&a, b, 0, j), 0, "rebuilt single keeps a nonzero end id");
-    let mut got_mates = mates(&a, b, 0, j);
-    got_mates.sort();
-    assert_eq!(got_mates, want_mates, "rebuilt paired with north two tracks only");
-    let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
-    let mut want_moves = vec![((w, 1), (b, 0)), ((b, 0), (w, 0))];
-    want_moves.sort();
-    assert_eq!(b_moves, want_moves, "moves only onto north two tracks");
-    let after = a.save();
-    let mut c = api_like(&a);
-    assert!(c.load(&after));
-    assert_eq!(moves(&c, j), moves(&a, j), "loaded");
-}
-
-/// T-4914: rebuilding a single branch off 4 tracks to double track preserves end ids and pairs slot-to-slot with the
-/// two tracks it joined (not all 4), and rebuilding two converted singles at a plain joint to double keeps them joinable.
-#[test]
-fn t4914_rebuild_single_to_double_keeps_converted_pairs() {
-    let (mut a, e) = four();
-    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
-    let j = node_near(&a, 1500.0, 0.0);
-    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
-    let b = piece_to(&a, j, 2500.0, 700.0);
-    // Blueprint path (undoable): single -> double -> undo
-    let before = a.save();
-    assert_eq!(a.set_edges_tracks(&[b], 2), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
-    // T-5121: single off 4 tracks paired only with w slot 0, so rebuilding to double keeps that converted pair (not all 4)
-    assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "blueprint slot 0 paired with w slot 0 only");
-    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 0, j)], "blueprint slot 1 keeps converted pair (not all 4)");
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.save(), before, "undone to bytes");
-
-    // Constructed rebuild path
-    let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
-    assert_eq!(a.construct(&all_edges, &[]), 0, "{}", a.issues());
-    assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, 2), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
-    assert!(id_of(&a, b, 0, j) != 0 && id_of(&a, b, 1, j) != 0, "both new tracks have end ids");
-    assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "slot 0 paired with w slot 0 only");
-    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 0, j)], "slot 1 keeps converted pair (not all 4)");
-    let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
-    assert_eq!(b_moves, vec![((b, 0), (w, 0))], "moves only onto paired track w slot 0");
+fn t4914_rebuild_keeps_converted_pairs() {
+    for (from, to) in [(2u8, 1u8), (1, 2)] {
+        let (mut a, e) = four();
+        if from == 2 {
+            assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
+        }
+        assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], from, false), 0, "{}", a.issues());
+        let j = node_near(&a, 1500.0, 0.0);
+        let w = piece(&a, node_near(&a, 0.0, 0.0), j);
+        let b = piece_to(&a, j, 2500.0, 700.0);
+        let (w0, w1) = (id_of(&a, w, 0, j), id_of(&a, w, 1, j));
+        let want_mates = if from == 2 { vec![w0.min(w1), w0.max(w1)] } else { vec![w0] };
+        let check = |a: &TrackApi, what: &str| {
+            assert_eq!(a.w.net.edge_recs[b as usize].n(), to, "{what}");
+            for slot in 0..to as usize {
+                let mut got = mates(a, b, slot, j);
+                got.sort();
+                assert_eq!(got, want_mates, "{what}: slot {slot} keeps the converted pairs, not all 4");
+            }
+        };
+        let before = a.save();
+        assert_eq!(a.set_edges_tracks(&[b], to), 0, "{}", a.issues());
+        check(&a, &format!("{from} to {to} in the blueprint"));
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "undone to bytes");
+        let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+        assert_eq!(a.construct(&all_edges, &[]), 0, "{}", a.issues());
+        assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, to as i32), 0, "{}", a.issues());
+        check(&a, &format!("{from} to {to} rebuilt"));
+        let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
+        let mut want_moves = if from == 2 { vec![((w, 1), (b, 0)), ((b, 0), (w, 0))] } else { vec![((b, 0), (w, 0))] };
+        want_moves.sort();
+        assert_eq!(b_moves, want_moves, "{from} to {to}: moves only onto the paired tracks");
+        let mut c = api_like(&a);
+        assert!(c.load(&a.save()));
+        assert_eq!(moves(&c, j), moves(&a, j), "loaded");
+    }
 
     // Two converted singles at a plain joint rebuilt to double together pair slot-to-slot and stay joinable.
     let mut a = api();

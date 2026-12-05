@@ -28,25 +28,3 @@ fn t3553_real_save_water_cost() {
     }
     println!("T-3553 real save: {edges} edges, {n} with water, wet {wet:.0} m, built cost {:.0}", w.net.built_cost());
 }
-
-/// A pack's mask read at points from a file, for comparing `RunMask::is_water` with another implementation
-/// (notes/T-3553.md). The file: a line `bin cell x0 y0 w h row_offset row_count x_offset x_count`, then a line `x y`
-/// (pack metres) per point. Writes `<file>.out`, a 0/1 per point.
-#[test]
-#[ignore]
-fn t3553_mask_at_points() {
-    let path = std::env::var("T3553_POINTS").expect("T3553_POINTS: the points file");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let mut lines = text.lines();
-    let h: Vec<&str> = lines.next().unwrap().split(' ').collect();
-    let n = |i: usize| h[i].parse::<f64>().unwrap();
-    let bin = std::fs::read(h[0]).unwrap();
-    let (ro, rc, xo, xc) = (n(6) as usize, n(7) as usize, n(8) as usize, n(9) as usize);
-    let mask = RunMask::from_pack(n(1), [n(2), n(3)], [n(4) as u32, n(5) as u32], &bin[ro..ro + rc * 4], &bin[xo..xo + xc * 2]);
-    let out: String = lines.map(|l| {
-        let mut it = l.split(' ').map(|v| v.parse::<f64>().unwrap());
-        let (x, y) = (it.next().unwrap(), it.next().unwrap());
-        if mask.is_water(x, y) { "1\n" } else { "0\n" }
-    }).collect();
-    std::fs::write(format!("{path}.out"), out).unwrap();
-}

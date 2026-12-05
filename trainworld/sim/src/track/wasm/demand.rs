@@ -494,21 +494,3 @@ mod tests {
             "facing outer tracks of joined side-platform stations share one island id: {:?}", (s0_ids, s1_ids));
     }
 }
-
-/// T-3962: how long demand's rows take on a real network: `TW_NET=<network bytes> cargo test t3962_rows_time -- --ignored`.
-#[cfg(test)]
-#[test]
-#[ignore]
-fn t3962_rows_time() {
-    let bytes = std::fs::read(std::env::var("TW_NET").unwrap()).unwrap();
-    let mut a = TrackApi::new(0.0, 0.0, true);
-    assert!(a.load(&bytes));
-    let t = std::time::Instant::now();
-    let rows = a.demand_stations();
-    let first = t.elapsed().as_secs_f64() * 1e3;
-    let t = std::time::Instant::now();
-    for _ in 0..10 {
-        assert_eq!(a.demand_stations(), rows);
-    }
-    eprintln!("{} rows, {first:.1} ms first, {:.2} ms each after", rows.len() / DEMAND_ROW, t.elapsed().as_secs_f64() * 1e2);
-}

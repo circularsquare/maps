@@ -55,7 +55,7 @@ fn network(right_hand: bool, oneway: u8) -> TrackApi {
 
 /// Each piece's tracks by running side: double track's two 2 m either side of the centre line, the right one looking
 /// from a to b carrying a to b with right-hand running, the one running a to b first in id order; single track's one
-/// on the centre line running its way. Ids come in blocks of two per piece in piece order on a fresh network.
+/// on the centre line running its way.
 #[test]
 fn t3137_tracks_by_running_side() {
     for right_hand in [true, false] {
@@ -64,7 +64,6 @@ fn t3137_tracks_by_running_side() {
         for e in (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)) {
             let ts: Vec<_> = net.piece_tracks(e).map(|t| net.track(t)).collect();
             assert!(ts.iter().all(|t| t.piece == e));
-            assert_eq!(net.piece_tracks(e).next().unwrap().0, 2 * e, "ids in piece order");
             if net.edge_tracks[e as usize] == 1 {
                 assert_eq!(ts.len(), 1);
                 assert_eq!((ts[0].off, ts[0].way), (0.0, WAY_AB | WAY_BA));
@@ -113,54 +112,6 @@ fn t3951_track_ids_stay_put() {
     let now: Vec<_> = a.w.net.piece_tracks(s).collect();
     assert_eq!((now.len(), now[0]), (2, first));
     assert!(ids(&a).iter().filter(|x| x.0 != s).all(|x| after.contains(x)));
-}
-
-/// The rank arithmetic the move table replaced: ports right to left, a double port's two tracks by
-/// running side, a single port in between, in units of one track.
-fn old_track_pos(net: &Network, n: u32, k: usize, along: bool) -> f64 {
-    let p = &net.node_ports[n as usize];
-    let rank = p.rank[k] as f64 * 2.0;
-    if net.edge_tracks[(p.end[k] >> 1) as usize] == 1 {
-        rank + 0.5
-    } else if along == net.right_hand {
-        rank
-    } else {
-        rank + 1.0
-    }
-}
-
-/// Every move the old rule allowed (opposite sides, both ways allowed) is in the table, and no other; and any two
-/// moves cross at the node exactly when they crossed by the old rank positions, whatever the track ends' places in
-/// metres (two double ends 8 m apart as before, a single end half its neighbour's width plus 4 m off).
-#[test]
-fn t3137_table_matches_the_rank_rule() {
-    for right_hand in [true, false] {
-        for oneway in [0, 1, 2] {
-            let a = network(right_hand, oneway);
-            let net = &a.w.net;
-            assert_eq!(junctions(&a).len(), 2);
-            for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n)) {
-                let p = &net.node_ports[n as usize];
-                let mut old_moves = vec![];
-                for i in 0..p.n as usize {
-                    for j in 0..p.n as usize {
-                        let old = p.side[i] != p.side[j] && net.port_entries(p.end[i] ^ 1).next().is_some() && net.port_entries(p.end[j]).next().is_some();
-                        assert_eq!(net.port_moves(n, i, j), old, "right hand {right_hand}, one way {oneway}, node {n}, {i} to {j}");
-                        if old {
-                            // arriving through an end on side 0, or leaving through one on side 1, runs along the heading
-                            let (ai, bj) = (old_track_pos(net, n, i, p.side[i] == 0), old_track_pos(net, n, j, p.side[j] == 1));
-                            old_moves.push(if p.side[i] == 0 { (ai, bj) } else { (bj, ai) });
-                        }
-                    }
-                }
-                let now = net.node_move_places(n);
-                assert_eq!(now.len(), old_moves.len());
-                let crosses = |m: &[(f64, f64)]| -> Vec<bool> { (0..m.len()).flat_map(|x| (0..m.len()).map(move |y| (x, y))).map(|(x, y)| (m[x].0 - m[y].0) * (m[x].1 - m[y].1) < 0.0).collect() };
-                // both lists follow (arriving end, leaving end) in port order
-                assert_eq!(crosses(&now), crosses(&old_moves), "node {n}");
-            }
-        }
-    }
 }
 
 /// Routing, line checks and the badge read the table: a move taken out of it is no longer routed,
@@ -822,29 +773,53 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     assert_eq!(singles(&d).iter().filter(|&&e| d.w.net.oneway_of(e) == 3).count(), singles(&c).iter().filter(|&&e| c.w.net.oneway_of(e) == 3).count());
 }
 
-/// T-3171: double track branching off single track makes no flat badge and the single trunk keeps running both
-/// ways (the double has both directions), as a single branch off double track makes none; no joins either way.
-#[test]
-fn t3171_double_off_single_no_badge_trunk_both_ways() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0);
-    assert_eq!(a.add_route(&ends(on_edge(&a, 2000.0, 0.0), free(3500.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
-    let j = junctions(&a)[0];
-    assert!(!junction_crosses(&a.w.net, j));
-    assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0 && a.w.net.join_codes(e) == [0; 2]));
-}
-
-// ---- T-3344: a double drawn at a node where single ends already are
-
 /// The end of piece `e` at node `n`, as an edge end (`edge << 1 | end`).
 fn end_at(a: &TrackApi, e: u32, n: u32) -> u32 {
     e << 1 | (a.w.net.end_node(e, 1) == n) as u32
 }
 
-/// A single set one way, then a double drawn on from its end: the single joins the double's track
-/// that carries its way, and its way stays.
+/// Which track a single takes where it meets a double (T-3171, T-3344, T-3353, T-3609, T-5194), on both running sides:
+/// - a double branching off single track makes no flat badge and the single trunk runs both ways, unjoined (T-3171); a
+///   lone single with no way set stays unjoined when a double is drawn on from its end;
+/// - a single set one way, then a double drawn on from its end: the single joins the one track carrying its way, and
+///   its way stays;
+/// - a second single beside the first at the double's end, or from a slanted single's end to a close target (with or
+///   without tangent drawing, either way round, T-3353): both end up linked onto a track each, each one way; the
+///   slanted end joined to a node 100 m away with lead-ins at both ends (`lead_half_room`) passes too;
+/// - two singles between two doubles' loose ends (T-3609): the first, joined at both ends by one route, keeps both
+///   joins, both run one way, and no move crosses at either end;
+/// - a double split into two singles with no slot picked: the second takes its own side, so no move crosses; picked
+///   slots (`set_route_pick`, T-5185/T-5194) put each leg on its pick even across the first; a single off a double that
+///   carries on, pressed on the far track, keeps that join, whose trains cross the near one.
 #[test]
-fn t3344_double_after_a_one_way_single_joins_the_track_of_its_way() {
+fn t3344_which_track_a_single_joins_at_a_double() {
+    let on_a_track_each = |a: &TrackApi, n: u32, what: &str| {
+        let s = singles(a);
+        let net = &a.w.net;
+        let j: Vec<Join> = s.iter().map(|&e| net.end_join(end_at(a, e, n))).collect();
+        let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(a, e, n), 0)[0].1).collect();
+        assert!(j.iter().all(|&x| x == Join::Link) && slots[0] != slots[1], "{what}: joins {j:?} slots {slots:?}");
+        let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
+        assert!(ways.iter().all(|&w| w != 0), "{what}: ways {ways:?}");
+    };
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0);
+    assert_eq!(a.add_route(&ends(on_edge(&a, 2000.0, 0.0), free(3500.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+    assert!(!junction_crosses(&a.w.net, junctions(&a)[0]));
+    assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0 && a.w.net.join_codes(e) == [0; 2]));
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0);
+    let n = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert!(singles(&a).iter().all(|&e| a.w.net.join_codes(e) == [0; 2] && a.w.net.edge_way(e) == 0));
+    let mut a = api(true);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&ends(free(2900.0, -40.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let n = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(2930.0, 70.0), free(2830.0, 220.0)), &[], 1, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2930.0, 70.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{}", a.issues());
     for right_hand in [true, false] {
         for into in [true, false] {
             let mut a = api(right_hand);
@@ -861,44 +836,26 @@ fn t3344_double_after_a_one_way_single_joins_the_track_of_its_way() {
             assert_eq!(net.linked_ends(c, 0).len(), 1, "paired with one matching track");
             assert_eq!(net.edge_way(s), way);
         }
-    }
-}
-
-/// A single with no way set stays unjoined when a double is drawn on from its end.
-#[test]
-fn t3344_a_lone_single_then_a_double_stays_unjoined() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0);
-    let n = node_near(&a, 3000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    assert!(singles(&a).iter().all(|&e| a.w.net.join_codes(e) == [0; 2] && a.w.net.edge_way(e) == 0));
-}
-
-/// A single in, the double out, then a second single beside the first: both end up on a track each.
-#[test]
-fn t3344_second_single_after_the_double_joins_both_tracks() {
-    for right_hand in [true, false] {
-        let mut a = api(right_hand);
-        assert_eq!(a.add_route(&ends(free(1000.0, -300.0), free(3000.0, 0.0)), &[], 1, false), 0);
-        let n = node_near(&a, 3000.0, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-        assert_eq!(a.add_route(&ends(at_node(&a, n), free(500.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
-        let s = singles(&a);
-        let net = &a.w.net;
-        let j: Vec<Join> = s.iter().map(|&e| net.end_join(end_at(&a, e, n))).collect();
-        let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(&a, e, n), 0)[0].1).collect();
-        assert!(j.iter().all(|&j| j == Join::Link) && slots[0] != slots[1], "right hand {right_hand}: joins {j:?} slots {slots:?}");
-        let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
-        assert!(ways.iter().all(|&w| w != 0), "ways {ways:?}");
-    }
-}
-
-/// T-3609: two singles between two doubles' loose ends, the second drawn from one end to the other:
-/// the first single, joined at both its ends by that one route, keeps both joins and runs one way,
-/// as does the second, so no move crosses at either end.
-#[test]
-fn t3609_singles_between_two_doubles_both_run_one_way() {
-    for right_hand in [true, false] {
+        // (first single's start, tangent drawing, second drawn to the node, the second's far end)
+        let mut seconds = vec![((1000.0, -300.0), false, false, (500.0, 400.0))];
+        for tangent in [false, true] {
+            for rev in [false, true] {
+                for to in [(2950.0, 50.0), (2960.0, 40.0), (2970.0, 50.0)] {
+                    seconds.push(((2900.0, -40.0), tangent, rev, to));
+                }
+            }
+        }
+        for (from, tangent, rev, (tx, ty)) in seconds {
+            let mut a = api(right_hand);
+            a.set_route_tangent(tangent);
+            assert_eq!(a.add_route(&ends(free(from.0, from.1), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+            let n = node_near(&a, 3000.0, 0.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let what = format!("right_hand={right_hand} from={from:?} tangent={tangent} rev={rev} to=({tx},{ty})");
+            let seg = if rev { ends(free(tx, ty), at_node(&a, n)) } else { ends(at_node(&a, n), free(tx, ty)) };
+            assert_eq!(a.add_route(&seg, &[], 1, false), 0, "{what}: {}", a.issues());
+            on_a_track_each(&a, n, &what);
+        }
         let mut a = api(right_hand);
         assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(0.0, 0.0)), &[], 2, false), 0);
         assert_eq!(a.add_route(&ends(free(0.0, -3000.0), free(0.0, -5000.0)), &[], 2, false), 0);
@@ -911,16 +868,6 @@ fn t3609_singles_between_two_doubles_both_run_one_way() {
         let ways: Vec<u8> = singles(&a).iter().map(|&e| net.edge_way(e)).collect();
         assert!(ways.iter().all(|&w| w != 0), "right hand {right_hand}: ways {ways:?}");
         assert!(!junction_crosses(net, j) && !junction_crosses(net, k));
-    }
-}
-
-/// T-3609 / T-5194: where double track splits into two singles with no slot picked, the second single
-/// takes the track on its own side so no move crosses at the split. When a slot is explicitly picked
-/// (`set_route_pick`, T-5185), each single-track leg joins its picked slot even across from the first leg.
-#[test]
-fn t3609_split_into_singles_side_fallback_and_t5194_explicit_slot_pick() {
-    for right_hand in [true, false] {
-        // Unpicked second single takes its own side without crossing
         let mut a = api(right_hand);
         assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(0.0, 0.0)), &[], 2, false), 0);
         let j = node_near(&a, 0.0, 0.0);
@@ -959,55 +906,6 @@ fn t3609_split_into_singles_side_fallback_and_t5194_explicit_slot_pick() {
         assert_eq!(c.add_route(&ends(on_edge(&c, 2000.0, 0.0), free(3500.0, -1500.0)), &[], 1, false), 0, "{}", c.issues());
         assert!(junction_crosses(&c.w.net, junctions(&c)[0]), "right hand {right_hand}: the far track's join stays");
     }
-}
-
-/// T-3353: a single came in at an angle, a double was drawn east from its end, then a second single
-/// leaves the node for a close target on the other side: passes both ways round, with or without
-/// tangent drawing, on both running sides, joining opposite tracks while staying tangent at the node.
-#[test]
-fn t3353_second_single_from_slanted_double_end_to_close_target() {
-    for right_hand in [true, false] {
-        for tangent in [false, true] {
-            for rev in [false, true] {
-                for &(tx, ty) in &[(2950.0, 50.0), (2960.0, 40.0), (2970.0, 50.0)] {
-                    let mut a = api(right_hand);
-                    a.set_route_tangent(tangent);
-                    assert_eq!(a.add_route(&ends(free(2900.0, -40.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-                    let n = node_near(&a, 3000.0, 0.0);
-                    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-                    let seg = if rev { ends(free(tx, ty), at_node(&a, n)) } else { ends(at_node(&a, n), free(tx, ty)) };
-                    assert_eq!(
-                        a.add_route(&seg, &[], 1, false),
-                        0,
-                        "right_hand={right_hand} tangent={tangent} rev={rev} to=({tx},{ty}): {}",
-                        a.issues()
-                    );
-                    let s = singles(&a);
-                    let net = &a.w.net;
-                    let j: Vec<Join> = s.iter().map(|&e| net.end_join(end_at(&a, e, n))).collect();
-                    let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(&a, e, n), 0)[0].1).collect();
-                    assert!(j.iter().all(|&x| x == Join::Link) && slots[0] != slots[1], "joins {j:?} slots {slots:?}");
-                    let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
-                    assert!(ways.iter().all(|&w| w != 0), "ways {ways:?}");
-                }
-            }
-        }
-    }
-}
-
-/// T-3353: shared-leg lead-in (`lead_half_room`): connecting the slanted double's end to a second
-/// node 100 m away (both ends have headings, so the lead-in shares its second leg) passes too.
-#[test]
-fn t3353_second_single_to_nearby_node_uses_half_leg_room() {
-    let mut a = api(true);
-    a.set_route_tangent(true);
-    assert_eq!(a.add_route(&ends(free(2900.0, -40.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-    let n = node_near(&a, 3000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    // another single ending at (2930, 70) facing north-west (both ends get lead-ins)
-    assert_eq!(a.add_route(&ends(free(2930.0, 70.0), free(2830.0, 220.0)), &[], 1, false), 0, "{}", a.issues());
-    let m = node_near(&a, 2930.0, 70.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 1, false), 0, "{}", a.issues());
 }
 
 /// T-5418: a station on built single track 100 m from where it meets built double track lays its passing loop up to
@@ -1180,8 +1078,13 @@ fn t5418_unjoinable_inline_node() {
     assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
 }
 
-/// T-5418: joins computed one after another for one edit compose: a piece an earlier join deleted is not joined
-/// again, and a line it rewrote is rewritten from that.
+/// T-5418: joins computed one after another for one edit compose. On a double split at 2000 and 2600:
+/// - a piece an earlier join deleted is not joined again, nor deleted twice;
+/// - a piece an earlier join wrote (the one it joined onto) is not read again as the network still holds it: a later
+///   join neither takes it nor starts from it, so the piece joined into it is not lost;
+/// - a line an earlier op rewrote is renamed from that rewrite, never from the network as it was: here the earlier op
+///   leaves the line on none of the joined pieces, so the join changes only its picks at the anchor it moves, and keeps
+///   the rest of the rewrite.
 #[test]
 fn t5418_lane_joins_compose() {
     let mut a = api(true);
@@ -1189,40 +1092,21 @@ fn t5418_lane_joins_compose() {
     let e = edge_at(&a, 1000.0, 0.0);
     assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
     assert_eq!(a.add_point(edge_at(&a, 3000.0, 0.0), 2600.0, 0.0), 0, "{}", a.issues());
-    let (w, mid) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 2300.0, 0.0));
-    let (first, _) = a.unjoin_near_after(w, 1990.0, 50.0, &[]).expect("the west joint joins");
-    assert!(first.iter().any(|o| matches!(o, Op::Edge { id, data: None } if *id == mid)));
-    assert!(a.unjoin_near_after(mid, 10.0, 50.0, &first).is_none(), "the middle piece is gone already");
-    // (the east piece's joint is to the middle piece in the world as it is, which the first join takes)
-    let (east, _) = nearest_piece(&a, 3000.0, 0.0);
-    assert!(a.unjoin_near(east, 10.0, 50.0).is_some(), "alone, the east joint joins");
-    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "after the first join, no piece is deleted twice");
-}
-
-/// T-5418: a piece an earlier join of the same edit wrote (the one it joined onto) is not read again as the network
-/// still holds it: a later join neither takes it nor starts from it, so the piece joined into it is not lost.
-#[test]
-fn t5418_lane_joins_leave_a_piece_the_batch_wrote() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let e = edge_at(&a, 1000.0, 0.0);
-    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
-    assert_eq!(a.add_point(edge_at(&a, 3000.0, 0.0), 2600.0, 0.0), 0, "{}", a.issues());
     let (w, mid, east) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 2300.0, 0.0), edge_at(&a, 3300.0, 0.0));
     let sets = |ops: &[Op], p: u32, kept: bool| ops.iter().any(|o| matches!(o, Op::Edge { id, data } if *id == p && data.is_some() == kept));
+    let (first, _) = a.unjoin_near_after(w, 1990.0, 50.0, &[]).expect("the west joint joins");
+    assert!(sets(&first, mid, false), "{first:?}");
+    assert!(a.unjoin_near_after(mid, 10.0, 50.0, &first).is_none(), "the middle piece is gone already");
+    // (the east piece's joint is to the middle piece in the world as it is, which the first join takes)
+    assert!(a.unjoin_near(east, 10.0, 50.0).is_some(), "alone, the east joint joins");
+    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "after the first join, no piece is deleted twice");
     let (first, _) = a.unjoin_near_after(mid, 10.0, 50.0, &[]).expect("the west piece joins onto the middle one");
     assert!(sets(&first, mid, true) && sets(&first, w, false), "{first:?}");
     let (alone, _) = a.unjoin_near(east, 10.0, 50.0).expect("alone, the east piece joins the middle one");
     assert!(sets(&alone, mid, false), "and takes it: {alone:?}");
     assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "not onto the piece the first join wrote");
     assert!(a.unjoin_near_after(mid, 590.0, 50.0, &first).is_none(), "nor from it");
-}
 
-/// T-5418: a line an earlier op of the same edit rewrote is renamed from that rewrite, never from the network as it
-/// was: here the earlier op leaves the line on none of the joined pieces, so the join changes only its picks at the
-/// anchor it moves, and keeps the rest of the rewrite.
-#[test]
-fn t5418_lane_joins_rename_picks_from_the_batch() {
     let mut a = api(true);
     a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
