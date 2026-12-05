@@ -5,11 +5,13 @@
 // agent-tree.mjs finish prints the summary line always and enforces --change / --max-branches.
 // Run: node trainworld/checks/branch-delta.mjs [<ref>] [--change fix|feature|delete|move] [--max-branches N]
 //   with neither option it only reports.
+//      node trainworld/checks/branch-delta.mjs --totals [<commit>]   absolute totals per board section as one JSON line
+//   (board/linecounts.py stores them for the twboard plot).
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sourcePairs } from './line-limit.mjs';
+import { gated, sourcePairs } from './line-limit.mjs';
 
 export const SLACK = 3;
 export const CHANGES = ['fix', 'feature', 'delete', 'move'];
@@ -101,6 +103,40 @@ export const branchDeltaIn = (dir, files, into = 'master') => deltaOf(sourcePair
 const sign = (n) => (n > 0 ? `+${n}` : String(n));
 export const deltaLine = (d) => `branch delta: decisions ${sign(d.decisions)}, flags ${sign(d.flags)}, case-comments ${sign(d.cases)}`;
 
+// Section slugs as board/linecounts.py groups them (first matching prefix wins).
+const SECTION_PREFIX = [['trainworld/sim/src/track/', 'sim/track'], ['trainworld/sim/', 'sim/demand'], ['trainworld/app/src/map/', 'app/map'],
+  ['trainworld/app/src/ui/', 'app/ui'], ['trainworld/app/', 'app/game'], ['trainworld/pipeline/', 'tools'], ['trainworld/tools/', 'tools'],
+  ['trainworld/checks/', 'tools']];
+export const SECTIONS = ['sim/track', 'sim/demand', 'app/map', 'app/ui', 'app/game', 'tools'];
+
+// Absolute metrics of the gated source at a commit, per section: one ls-tree and one cat-file --batch for the whole tree.
+export function totalsAt(dir, commit = 'HEAD') {
+  const run = (args, input) => {
+    const r = spawnSync('git', ['-C', dir, ...args], { input, maxBuffer: 1 << 30, windowsHide: true });
+    if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${String(r.stderr)}`);
+    return r.stdout;
+  };
+  const wanted = [];
+  for (const line of run(['ls-tree', '-r', '-z', commit, '--', 'trainworld/']).toString('utf8').split('\0')) {
+    const tab = line.indexOf('\t');
+    const file = line.slice(tab + 1);
+    const sec = tab > 0 && gated(file) ? SECTION_PREFIX.find(([p]) => file.startsWith(p))?.[1] : undefined;
+    if (sec) wanted.push({ file, sec, sha: line.slice(0, tab).split(' ')[2] });
+  }
+  const out = run(['cat-file', '--batch'], `${wanted.map((w) => w.sha).join('\n')}\n`);
+  const sec = Object.fromEntries(SECTIONS.map((s) => [s, { decisions: 0, flags: 0, cases: 0 }]));
+  const total = { decisions: 0, flags: 0, cases: 0 };
+  let at = 0;
+  for (const w of wanted) {
+    const nl = out.indexOf('\n', at);
+    const size = Number(out.toString('latin1', at, nl).split(' ')[2]);
+    const m = metrics(out.toString('utf8', nl + 1, nl + 1 + size), w.file);
+    at = nl + 1 + size + 1;
+    for (const k of Object.keys(total)) { sec[w.sec][k] += m[k]; total[k] += m[k]; }
+  }
+  return { sec, total };
+}
+
 // The reasons a delta breaks the rule for the change kind (none when change is unset and no budget is given).
 export function deltaFailures(d, { change, maxBranches } = {}) {
   const kind = change ?? (maxBranches == null ? null : 'feature');
@@ -123,6 +159,11 @@ export function deltaFailures(d, { change, maxBranches } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+  const ti = args.indexOf('--totals');
+  if (ti >= 0) {
+    console.log(JSON.stringify(totalsAt(path.resolve(fileURLToPath(new URL('../..', import.meta.url))), args[ti + 1] ?? 'HEAD')));
+    process.exit(0);
+  }
   const change = opt('--change');
   const mb = opt('--max-branches');
   const into = args[0] ?? 'master';

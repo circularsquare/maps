@@ -1,7 +1,11 @@
 // node --test trainworld/checks/branch-delta.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deltaFailures, deltaLine, deltaOf, metrics, strip } from './branch-delta.mjs';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { deltaFailures, deltaLine, deltaOf, metrics, strip, totalsAt } from './branch-delta.mjs';
 
 test('comments and strings are not counted', () => {
   const rs = 'fn f() { let s = "if a && b"; // if x || y T-12\n let c = \'a\'; /* while T-3 */ let r = r#"if "# ; }';
@@ -46,4 +50,31 @@ test('net delta and the rules by change kind', () => {
   assert.deepEqual(deltaFailures({ decisions: 8, flags: 9, cases: 9 }, { maxBranches: 5 }), []);
   assert.equal(deltaFailures({ decisions: 9, flags: 0, cases: 0 }, { maxBranches: 5 }).length, 1);
   assert.deepEqual(deltaFailures({ decisions: 99, flags: 9, cases: 9 }, {}), []);
+});
+
+test('totalsAt counts gated source per section with metrics, skipping tests and vendored files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bd-totals-'));
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { windowsHide: true });
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+  const track = 'fn f() { if a && b {} } // T-1\n', ui = 'const x = a ? 1 : 2; // T-2 T-3\n';
+  try {
+    git('init', '-q');
+    put('trainworld/sim/src/track/a.rs', track);
+    put('trainworld/sim/src/track/a_tests.rs', track);
+    put('trainworld/app/src/ui/b.ts', ui);
+    put('trainworld/app/src/ui/b.test.ts', ui);
+    put('trainworld/app/public/v.js', ui);
+    put('trainworld/checks/t5488.mjs', ui);
+    put('trainworld/checks/c.mjs', 'if (a) {}\n');
+    put('other/z.rs', track);
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x');
+    const t = totalsAt(dir, 'HEAD');
+    assert.deepEqual(t.sec['sim/track'], metrics(track, 'a.rs'));
+    assert.deepEqual(t.sec['app/ui'], metrics(ui, 'b.ts'));
+    assert.deepEqual(t.sec.tools, metrics('if (a) {}\n', 'c.mjs'));
+    assert.deepEqual(t.sec['sim/demand'], { decisions: 0, flags: 0, cases: 0 });
+    assert.equal(t.total.cases, 3);
+    assert.equal(t.total.decisions, t.sec['sim/track'].decisions + t.sec['app/ui'].decisions + 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
