@@ -389,7 +389,7 @@ fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
 /// T-5467: exact line `A - B - C` on double track ending `tail` m past C, with a crossover at `xo` (m along the
 /// corridor). Checks its end C, run 1's first stop: one stop with run 0's last, standing where run 0 arrives, the only
 /// platform of C lit. `one_y`: C has one platform, on the track nearer that y. Returns run 1's path and C's stop.
-fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
+pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
     let mut t = api();
     t.set_auto_crossovers(true);
     let xs = [500.0, 1500.0, 2500.0];

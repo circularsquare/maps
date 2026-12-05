@@ -544,6 +544,7 @@ mod copy;
 mod trip_memo;
 mod platforms;
 mod vias;
+mod polylines;
 
 fn issue_kind(net: &Network, i: &Issue) -> String {
     let p = |l: u32| net.line_parent(l);

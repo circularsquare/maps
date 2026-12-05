@@ -1,0 +1,365 @@
+//! T-5473 stage 5a: the sim's finished rail and line polylines and stand points (invariant I5: drawn equals routed).
+
+use super::*;
+use crate::track::wasm::stations::TEMPLATE_ISLAND;
+
+/// Furthest apart, m, a line's polyline may be across one entry to the next.
+const JOIN_M: f64 = 0.5;
+/// Furthest, m, a stand point may lie from its line's polyline.
+const STAND_M: f64 = 2.0;
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e10);
+    a
+}
+
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
+    [2.0, e as f64, x, y, 0.0]
+}
+
+fn first_edge(a: &TrackApi) -> u32 {
+    (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap()
+}
+
+/// The live edge whose span holds `x` on the line y = 0 (a run drawn west to east).
+fn edge_over(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32)
+        .find(|&e| {
+            let (p, q) = (n.node_x[n.edge_a[e as usize] as usize], n.node_x[n.edge_b[e as usize] as usize]);
+            n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && p.min(q) < x && p.max(q) > x
+        })
+        .or_else(|| {
+            (0..n.edge_count() as u32).find(|&e| {
+                let (p, q) = (n.node_x[n.edge_a[e as usize] as usize], n.node_x[n.edge_b[e as usize] as usize]);
+                n.edge_ok(e) && p.min(q) < x && p.max(q) > x
+            })
+        })
+        .unwrap()
+}
+
+fn station_at(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| (n.node_x[p as usize] - x).abs().total_cmp(&(n.node_x[q as usize] - x).abs())).unwrap()
+}
+
+/// A line over `stations`, running.
+fn line(a: &mut TrackApi, stations: &[u32]) -> u32 {
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, stations, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "line routed");
+    l
+}
+
+/// An 8 km run of `tracks` west to east, a station (island platforms where `island`) at each of `xs`, a line over them.
+fn run(tracks: u8, xs: &[f64], island: bool, crossovers: bool) -> (TrackApi, u32) {
+    let mut a = api();
+    a.set_auto_crossovers(crossovers);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(8000.0, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
+    for (i, &x) in xs.iter().enumerate() {
+        let e = edge_over(&a, x);
+        let r = if island { a.add_station_as(3, e, x, 0.0, 200, format!("S{i}"), TEMPLATE_ISLAND, tracks, x, 0.0) } else { a.add_station(3, e, x, 0.0, 200, format!("S{i}")) };
+        assert_eq!(r, 0, "station {i}: {}", a.issues());
+    }
+    let st: Vec<u32> = xs.iter().map(|&x| station_at(&a, x)).collect();
+    let l = line(&mut a, &st);
+    (a, l)
+}
+
+/// A double (0, 0) to (4000, 0) with single track drawn across it from the north track at 1500 to the south at 1700,
+/// the middle half one-way westbound so eastbound trains take the crossover, stations at 300 and 3700, a line over them.
+fn drawn_crossover() -> (TrackApi, u32) {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = first_edge(&a);
+    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e, 1500.0, 2.0), on(e, 1700.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let n = &a.w.net;
+    let single = (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1).unwrap();
+    let (n1, n2) = (n.edge_a[single as usize], n.edge_b[single as usize]);
+    let (n1, n2) = if n.node_x[n1 as usize] < n.node_x[n2 as usize] { (n1, n2) } else { (n2, n1) };
+    let between = |p: u32, q: u32| {
+        (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 2 && [n.edge_a[e as usize], n.edge_b[e as usize]].iter().all(|k| [p, q].contains(k))).unwrap()
+    };
+    let mid = between(n1, n2);
+    let mut d = n.edge_data(mid).unwrap();
+    for r in d.tracks.recs_mut() {
+        r.way = 2;
+    }
+    assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{}", a.issues());
+    for x in [300.0, 3700.0] {
+        let e = edge_over(&a, x);
+        assert_eq!(a.add_station(2, e, x, 0.0, 120, "S".into()), 0, "{}", a.issues());
+    }
+    let st = [station_at(&a, 300.0), station_at(&a, 3700.0)];
+    let l = line(&mut a, &st);
+    (a, l)
+}
+
+/// `[rows, rows x stride, points]` as rows and points.
+fn unpack(v: &[f64], stride: usize) -> (Vec<&[f64]>, Vec<[f64; 2]>) {
+    let n = v[0] as usize;
+    let rows = v[1..1 + n * stride].chunks(stride).collect();
+    let pts = v[1 + n * stride..].chunks(PT_STRIDE).map(|p| [p[0], p[1]]).collect();
+    (rows, pts)
+}
+
+fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    (a[0] + dx * t - p[0]).hypot(a[1] + dy * t - p[1])
+}
+
+fn dist_to(p: [f64; 2], poly: &[[f64; 2]]) -> f64 {
+    if poly.len() == 1 {
+        return (p[0] - poly[0][0]).hypot(p[1] - poly[0][1]);
+    }
+    poly.windows(2).map(|w| seg_dist(p, w[0], w[1])).fold(f64::INFINITY, f64::min)
+}
+
+/// A row's points (its last two numbers: first point, count).
+fn row_pts<'a>(row: &[f64], pts: &'a [[f64; 2]]) -> &'a [[f64; 2]] {
+    let (first, count) = (row[row.len() - 2] as usize, row[row.len() - 1] as usize);
+    &pts[first..first + count]
+}
+
+/// I5 over every line of `a`: each run's polyline joins within `JOIN_M` across every entry; every stop of every run
+/// has a stand point within `STAND_M` of its line's polyline and on a rail (`rail_polylines`); each track's rail passes
+/// through `track_pos_at`. Returns the entries joined and the stand points checked.
+fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
+    let net = &a.w.net;
+    let rv = a.rail_polylines();
+    let (rails, rpts) = unpack(&rv, RAIL_STRIDE);
+    assert!(!rails.is_empty(), "{label}: rails");
+    // every track's rail is where the sim puts the track (`track_pos_at`)
+    for r in rails.iter().filter(|r| r[5] == RAIL_TRACK) {
+        let (e, key) = (r[0] as u32, r[2] as u8);
+        let poly = row_pts(r, &rpts);
+        assert!(poly.len() >= 2, "{label}: rail {r:?}");
+        let len = net.edge_len[e as usize];
+        for f in [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0] {
+            let (x, y, _) = net.track_pos_at(e, key, f * len);
+            let d = dist_to([x, y], poly);
+            assert!(d < 0.1, "{label}: piece {e} key {key} at {f}: {d} m off track_pos_at");
+        }
+    }
+    let lv = a.line_polylines();
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let mut joins = 0;
+    for w in rows.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        assert!(row_pts(p, &pts).len() >= 2, "{label}: entry {p:?}");
+        if p[0] != q[0] || p[1] != q[1] {
+            continue;
+        }
+        assert_eq!(q[2], p[2] + 1.0, "{label}: entries in order");
+        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
+        let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
+        assert!(gap <= JOIN_M, "{label}: line {} run {} entry {} -> {}: {gap} m apart ({p:?} {q:?})", p[0], p[1], p[2], q[2]);
+        joins += 1;
+    }
+    let sv = a.stop_stand_points();
+    let stands: Vec<&[f64]> = sv.chunks(STAND_STRIDE).collect();
+    let all_rails: Vec<&[[f64; 2]]> = rails.iter().map(|r| row_pts(r, &rpts)).collect();
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
+        let Some(ls) = a.drawn_run(l, 0) else { continue };
+        let mine: Vec<&[f64]> = stands.iter().copied().filter(|s| s[0] == l as f64).collect();
+        let want: usize = ls.runs.iter().take(ls.live_runs()).filter(|r| !r.segs.is_empty()).map(|r| r.stop_s.len()).sum();
+        assert_eq!(mine.len(), want, "{label}: line {l}: a stand point per stop of each run");
+        let polys: Vec<&[[f64; 2]]> = rows.iter().filter(|r| r[0] == l as f64).map(|r| row_pts(r, &pts)).collect();
+        for s in mine {
+            let p = [s[12], s[13]];
+            let d = polys.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
+            assert!(d <= STAND_M, "{label}: line {l} run {} stop {}: stands {d} m off its line", s[1], s[2]);
+            let on_rail = all_rails.iter().map(|q| dist_to(p, q)).fold(f64::INFINITY, f64::min);
+            assert!(on_rail <= JOIN_M, "{label}: line {l} run {} stop {}: stands {on_rail} m off any rail", s[1], s[2]);
+            assert!(((s[14]).hypot(s[15]) - 1.0).abs() < 1e-6, "{label}: unit tangent");
+            // the stand's entry is the one `line_polylines` names
+            let via = rows.iter().find(|r| r[0] == l as f64 && r[1] == s[8] && r[2] == s[9]).expect("stand's entry");
+            assert_eq!((via[3], via[4]), (s[10], s[11]), "{label}: stand on its entry's track");
+            assert!(dist_to(p, row_pts(via, &pts)) <= JOIN_M, "{label}: stand on its entry");
+        }
+    }
+    (joins, stands.len())
+}
+
+/// Single track with passing loops at its stations: the single eases onto each loop's track, held at the joints.
+#[test]
+fn single_track_with_loops_joins_and_stands_on_its_rails() {
+    let (a, _) = run(1, &[1000.0, 4000.0, 7000.0], false, false);
+    let n = &a.w.net;
+    assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1));
+    assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 2), "loops");
+    let (joins, stands) = check_i5(&a, "single+loops");
+    assert!(joins >= 8 && stands >= 6, "{joins} {stands}");
+}
+
+/// Double track with auto crossovers at its ends and island platforms pushing the tracks apart (station spreads).
+#[test]
+fn double_track_with_islands_and_turnback_crossovers() {
+    let (a, l) = run(2, &[800.0, 4000.0, 7200.0], true, true);
+    let n = &a.w.net;
+    assert!(!n.spread_all().pieces.is_empty(), "islands spread the tracks");
+    assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1), "crossovers laid");
+    let (joins, stands) = check_i5(&a, "double+islands");
+    assert!(joins >= 4 && stands >= 6, "{joins} {stands}");
+    // the two runs stand on the two tracks at the middle station, facing opposite ways
+    let sv = a.stop_stand_points();
+    let mid: Vec<&[f64]> = sv.chunks(STAND_STRIDE).filter(|s| s[0] == l as f64 && s[2] == 1.0).collect();
+    assert_eq!(mid.len(), 2);
+    assert!((mid[0][13] - mid[1][13]).abs() > 3.0, "{mid:?}");
+    assert!(mid[0][14] * mid[1][14] < 0.0, "{mid:?}");
+}
+
+/// Quad track with auto crossovers and two lines.
+#[test]
+fn quad_track_lines_join_and_stand() {
+    let (mut a, _) = run(4, &[800.0, 4000.0, 7200.0], false, true);
+    let st = [station_at(&a, 800.0), station_at(&a, 7200.0)];
+    line(&mut a, &st);
+    let (joins, stands) = check_i5(&a, "quad");
+    assert!(joins >= 4 && stands >= 10, "{joins} {stands}");
+}
+
+/// A drawn crossover the line's eastbound trains take from the north track to the south.
+#[test]
+fn drawn_crossover_line_joins_across_it() {
+    let (a, l) = drawn_crossover();
+    let lv = a.line_polylines();
+    let (rows, _) = unpack(&lv, LINE_STRIDE);
+    let n = &a.w.net;
+    assert!(rows.iter().any(|r| r[0] == l as f64 && n.edge_tracks[r[3] as usize] == 1), "over the crossover");
+    check_i5(&a, "drawn crossover");
+}
+
+/// The pieces' and lines' own exports answer as the whole ones do for them.
+#[test]
+fn of_exports_match_the_whole() {
+    let (a, l) = run(2, &[800.0, 7200.0], true, true);
+    assert_eq!(a.line_polylines_of(&[l]), a.line_polylines());
+    assert_eq!(a.stop_stand_points_of(&[l]), a.stop_stand_points());
+    let all = a.rail_polylines();
+    let n = &a.w.net;
+    let pieces: Vec<u32> = (0..n.edge_count() as u32).collect();
+    assert_eq!(a.rail_polylines_of(&pieces), all);
+    let e = first_edge(&a);
+    let (rows, pts) = unpack(&all, RAIL_STRIDE);
+    let alone = a.rail_polylines_of(&[e]);
+    let (one, one_pts) = unpack(&alone, RAIL_STRIDE);
+    for r in one.iter().filter(|r| r[5] == RAIL_TRACK) {
+        let w = rows.iter().find(|q| q[5] == RAIL_TRACK && q[1] == r[1]).unwrap();
+        assert_eq!(row_pts(r, &one_pts), row_pts(w, &pts), "a piece's rails alone as in the whole");
+    }
+    assert_eq!(TrackApi::polyline_strides(), vec![RAIL_STRIDE as u32, LINE_STRIDE as u32, STAND_STRIDE as u32, PT_STRIDE as u32]);
+}
+
+/// A stretch's chainages keep both its exact ends, however close a grid point falls to one, and never fewer than two.
+#[test]
+fn spaced_keeps_both_ends() {
+    assert_eq!(spaced(0.0, 10.0, vec![9.9995, 5.0, 0.0002, 5.0001, 10.0, 12.0]), vec![0.0, 5.0, 10.0]);
+    assert_eq!(spaced(3.0, 3.0004, vec![3.0, 3.0002]), vec![3.0, 3.0004]);
+}
+
+/// The `_of` exports answer each live id once: nothing for none or dead ids, an id asked twice as asked once.
+#[test]
+fn of_exports_skip_dead_and_repeated_ids() {
+    let (a, l) = run(2, &[800.0, 7200.0], true, true);
+    let n = &a.w.net;
+    let e = (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 2).unwrap();
+    let (dead_e, dead_l) = (n.edge_count() as u32 + 5, n.line_count() as u32 + 5);
+    let none = vec![0.0];
+    assert_eq!(a.rail_polylines_of(&[]), none);
+    assert_eq!(a.rail_polylines_of(&[dead_e]), none);
+    assert_eq!(a.line_polylines_of(&[]), none);
+    assert_eq!(a.line_polylines_of(&[dead_l]), none);
+    assert!(a.stop_stand_points_of(&[]).is_empty());
+    assert!(a.stop_stand_points_of(&[dead_l]).is_empty());
+    let once = a.rail_polylines_of(&[e]);
+    assert!(once[0] >= 2.0, "a double's two rails");
+    assert_eq!(a.rail_polylines_of(&[e, dead_e, e]), once);
+    assert_eq!(a.line_polylines_of(&[l, l, dead_l]), a.line_polylines_of(&[l]));
+    assert_eq!(a.stop_stand_points_of(&[l, dead_l, l]), a.stop_stand_points_of(&[l]));
+}
+
+/// T-5467: at an end station whose track runs on past it to turn (Tallinn's Vineeri), the return run's first stand
+/// faces the way the return run leaves (on past the platform, not back).
+#[test]
+fn run_on_end_stand_faces_the_way_the_run_leaves() {
+    let (a, l, _, back, _) = crate::track::runs::tests::end_line(200.0, [2580.0, 2650.0], None);
+    let net = &a.w.net;
+    let came_in = *net.line_path(l).last().unwrap();
+    assert!(!net.turns_back(came_in, back[0]), "the train runs on past the end");
+    let sv = a.stop_stand_points_of(&[l]);
+    let s = sv.chunks(STAND_STRIDE).find(|s| s[1] == 1.0 && s[2] == 0.0).expect("run 1's first stand");
+    let lv = a.line_polylines_of(&[l]);
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let first = rows.iter().find(|r| r[1] == 1.0 && r[2] == 0.0).expect("run 1's first entry");
+    let p = row_pts(first, &pts);
+    let (dx, dy) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
+    assert!(s[14] * dx + s[15] * dy > 0.0, "faces the way run 1 leaves: {s:?} {p:?}");
+    check_i5(&a, "run-on end");
+}
+
+/// A single-lead link (old saves only since T-5121's tools lay none) runs from the joined track at its node onto the
+/// other over `TAPER_M`, meeting that track's rail; a line's train on the other track runs over it (its end moved).
+#[test]
+fn lead_runs_onto_the_track_it_reaches() {
+    let mut a = api();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let n = &a.w.net;
+    let e = first_edge(&a);
+    let spreads = n.spread_all();
+    let [p, q] = [0, 1].map(|i| n.piece_tracks(e).nth(i).unwrap());
+    let (from, to) = (n.track(p).off, n.track(q).off);
+    let lead = Lead { node: n.edge_b[e as usize], piece: e, single: 99, end: 1, from, to };
+    let mut pts = vec![];
+    let count = lead_into(n, &lead, &mut pts);
+    assert!(count >= 3, "{count}");
+    let len = n.edge_len[e as usize];
+    let at = |i: usize| [pts[i * PT_STRIDE], pts[i * PT_STRIDE + 1]];
+    let near = |p: [f64; 2], r: [f64; 3]| (p[0] - r[0]).hypot(p[1] - r[1]);
+    let rail = |t| RailAt::new(n, &spreads, t, [n.track(t).off; 2]);
+    assert!(near(at(0), rail(p).point(len)) < 1e-6, "starts on the joined track at the node");
+    assert!(near(at(count - 1), rail(q).point(len - TAPER_M)) < 1e-6, "ends on the track it reaches");
+    // the line's view: track q's b end moves onto p where the piece across b is the lead's single
+    let ends = [to; 2];
+    assert_eq!(lead_ends(&[lead], e, to, ends, [None, Some(99)]), ([to, from], 2));
+    assert_eq!(lead_ends(&[lead], e, to, ends, [None, Some(98)]), (ends, 0), "not over the lead");
+    assert_eq!(lead_ends(&[lead], e, from, [from; 2], [None, Some(99)]), ([from; 2], 0), "already the joined track");
+    let moved = RailAt::new(n, &spreads, q, [to, from]);
+    assert!(near(at(0), moved.point(len)) < 1e-6, "the moved track meets the lead at the node");
+}
+
+/// Emitting everything for a multi-station double + quad network with crossovers is quick (the map asks after every
+/// edit; incremental `_of` calls ask less).
+#[test]
+fn polylines_are_quick() {
+    let (mut a, _) = run(2, &[800.0, 2400.0, 4000.0, 5600.0, 7200.0], true, true);
+    let far = [free(0.0, 3000.0), free(8000.0, 3000.0)].concat();
+    assert_eq!(a.add_route(&far, &[], 4, false), 0, "{}", a.issues());
+    let quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).unwrap();
+    for (i, x) in [1000.0, 7000.0].into_iter().enumerate() {
+        let e = if i == 0 { quad } else { (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4).last().unwrap() };
+        assert_eq!(a.add_station(3, e, x, 3000.0, 200, format!("Q{i}")), 0, "{}", a.issues());
+    }
+    let q: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.node_y[k as usize] > 2000.0).collect();
+    line(&mut a, &q);
+    let reps = 20;
+    let t = std::time::Instant::now();
+    let mut size = 0;
+    for _ in 0..reps {
+        size += a.rail_polylines().len() + a.line_polylines().len() + a.stop_stand_points().len();
+    }
+    let each = t.elapsed().as_secs_f64() * 1e3 / reps as f64;
+    eprintln!("T-5473 polylines: {each:.3} ms per full emit ({} numbers)", size / reps);
+    // (a debug build runs several times slower than the release WASM; the bound keeps a busy machine from failing it)
+    assert!(each < 25.0, "{each} ms");
+    check_i5(&a, "double+quad");
+}

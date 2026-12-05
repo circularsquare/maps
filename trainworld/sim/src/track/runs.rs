@@ -677,4 +677,4 @@ impl Network {
 
 #[cfg(all(test, feature = "track-api"))]
 #[path = "runs_tests.rs"]
-mod tests;
+pub(crate) mod tests;

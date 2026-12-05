@@ -276,18 +276,22 @@ impl Network {
         let tr = self.track(t);
         let len = self.edge_len[e as usize];
         let sc = s.clamp(0.0, len);
-        let own = tr.off as f64;
-        let eased = self.track_ease_off(e, tr.key, own, ends, sc);
-        let base = if let Some(h) = held {
+        let at = held.map_or((0.0, 0.0), |_| {
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), sc);
-            let k = self.k_at(y);
-            let a = eased - own;
-            let ho = hold_off(h, sc, x, y, k);
-            own + if ho.abs() > a.abs() { ho } else { a }
-        } else {
-            eased
-        };
-        base + self.spread_push_at(e, tr.key, sc, &[])
+            (x, y)
+        });
+        self.held_ease_off(e, tr.key, tr.off as f64, ends, held, sc, at) + self.spread_push_at(e, tr.key, sc, &[])
+    }
+
+    /// `track_off_with_held` without station spreads, at chainage `s` whose centre-line point is `at` (read only with a
+    /// hold): the ease or the hold, whichever is further off base `own`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn held_ease_off(&self, e: u32, key: u8, own: f64, ends: [f32; 2], held: Option<&Held>, s: f64, at: (f64, f64)) -> f64 {
+        let eased = self.track_ease_off(e, key, own, ends, s);
+        let Some(h) = held else { return eased };
+        let a = eased - own;
+        let ho = hold_off(h, s, at.0, at.1, self.k_at(at.1));
+        own + if ho.abs() > a.abs() { ho } else { a }
     }
 
     /// T-5168 / T-5171: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
@@ -384,8 +388,15 @@ impl Network {
     /// T-5128: `drawn_tracks` restricted to the tracks of `pieces`, visiting only their endpoint nodes (O(1) per preview
     /// instead of scanning every node and track in the network).
     pub fn drawn_tracks_for(&self, pieces: &[u32]) -> std::collections::HashMap<TrackId, [f32; 2]> {
+        self.drawn_for(pieces).0
+    }
+
+    /// `drawn_tracks_for`, with the single-lead links at the nodes it visits (every lead along one of `pieces` among them).
+    pub fn drawn_for(&self, pieces: &[u32]) -> (std::collections::HashMap<TrackId, [f32; 2]>, Vec<Lead>) {
         let mut at = std::collections::HashMap::new();
         let mut nodes = Vec::with_capacity(pieces.len() * 2);
+        // (a set beside the list: the whole network's pieces visit every node, and the list keeps their order)
+        let mut seen = std::collections::HashSet::with_capacity(pieces.len() * 2);
         for &e in pieces {
             if !self.edge_ok(e) {
                 continue;
@@ -394,7 +405,7 @@ impl Network {
                 at.entry(t).or_insert_with(|| self.init_drawn_ends(t));
             }
             for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
-                if self.node_ok(n) && self.node_ports[n as usize].n >= 2 && !nodes.contains(&n) {
+                if self.node_ok(n) && self.node_ports[n as usize].n >= 2 && seen.insert(n) {
                     nodes.push(n);
                 }
             }
@@ -408,7 +419,7 @@ impl Network {
             }
             self.drawn_at(n, &mut at, &mut leads);
         }
-        at
+        (at, leads)
     }
 
     fn drawn_at<M: DrawnEnds>(&self, n: u32, at: &mut M, leads: &mut Vec<Lead>) {
