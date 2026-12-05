@@ -392,7 +392,7 @@ inspector lists no commuters or inter-city riders [T-1812].
 - Neither a station's inspector [T-1812] nor a local bubble's [T-1668] has an "Inter-city trips"
   section. A selection's inter-city section, were it shown, would list trips leaving its areas and trips arriving there, each by place with all modes, then by
   train, car and plane [T-378] (column heads are the modes' icons, `Icon.train`, `Icon.ride`,
-  `Icon.plane` in `ui/widgets.tsx`; every number's hover gives the exact count and its share), then
+  `Icon.plane` in `map/icons.tsx`; every number's hover gives the exact count and its share), then
   an "Elsewhere" row for trips with places that have no zone (all modes only; counted in the
   direction's total); its own zone's row reads "Other New York places". Each direction lists its 15 biggest places, the rest
   summed in one "To other places" (or "From other places") row whose hover counts them [T-1165].

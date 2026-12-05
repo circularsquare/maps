@@ -776,7 +776,7 @@ body.resizing, body.resizing * { user-select: none; }
   background: var(--c); color: var(--ct, #fff);
   font-size: 12px; font-weight: 700; line-height: 1;
 }
-/* T-745: a measured bullet draws its own circle in its SVG (ui/bullet.ts); the span's background is
+/* T-745: a measured bullet draws its own circle in its SVG (game/bullet.ts); the span's background is
    only for a symbol that could not be measured */
 .chip:has(> svg), .chip.sm:has(> svg), .chip.lg:has(> svg) { background: none; padding: 0; }
 .chip > svg { display: block; overflow: visible; stroke: none; }

@@ -8,7 +8,7 @@ import { cityById, viewedZone } from "../game/cities";
 import { listScope, scopeEmpty } from "../game/listScope";
 import { normalise } from "../game/nameMatch";
 import { FindInput, SearchIcon } from "./FindInput";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
 import { tPlace } from "../i18n/places";

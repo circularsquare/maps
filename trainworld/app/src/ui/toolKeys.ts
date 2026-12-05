@@ -1,7 +1,6 @@
 // The build tools and the keys that pick things (main.ts, HelpPanel.tsx, the Dock, the Build and Settings tabs).
 
 import type { JSX } from "preact";
-import { MODE_KEYS } from "../game/modes";
 import { BASE_LEVELS, type Level } from "../game/types";
 import { closeNetworkView, deleteMode, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
@@ -34,14 +33,8 @@ export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map(([id
 /** The trip explorer's key (T-195, a letter since T-444); unlike the build tools it leaves the tab as
  * it is. Compared lowercase, so Caps Lock does not matter. */
 export const TRIP_KEY = "t";
-/** T-1464: a new bus line, from any tab (handled by map/busDraw.ts, before main.ts's keys). U since T-1819. */
-export const BUS_KEY = MODE_KEYS.bus!;
-/** T-2194: a new ferry line, from any tab (map/ferryDraw.ts, as the bus key). */
-export const FERRY_KEY = MODE_KEYS.ferry!;
 /** T-2338: cycles the demand bubbles None, Homes, Destinations, Total, from any tab. */
 export const DEMAND_KEY = "d";
-/** T-2338: the Select tool's enable or disable of the picked blueprints (map/blueprintBox.ts). */
-export const SWITCH_PICK_KEY = "e";
 /** T-1491: hides the interface for screenshots (ui/hideUi.ts). */
 export const HIDE_UI_KEY = "F2";
 /** T-4273, T-5174: opens the open station or line panel's name for editing, as clicking the name does (ui/inspector/NameEdit.tsx). */
@@ -64,7 +57,7 @@ export const tabKeyName = (t: Tab) => Object.keys(TAB_KEYS).find((k) => TAB_KEYS
 export const levelOfKeyCode = (code: string): Level | null => /^Digit[1-7]$/.test(code) ? BASE_LEVELS[Number(code[5]) - 1] : null;
 /** the key shown in an elevation button's hover, null for a level with none */
 export const levelKeyName = (l: Level) => (BASE_LEVELS.includes(l) ? `Shift+${BASE_LEVELS.indexOf(l) + 1}` : null); // i18n-ignore (key name)
-export { LEVEL_BUMP_KEYS, LEVEL_DOWN_KEY, LEVEL_UP_KEY, levelBumpOfKeyCode } from "./keys";
+export { BUS_KEY, FERRY_KEY, LEVEL_BUMP_KEYS, LEVEL_DOWN_KEY, LEVEL_UP_KEY, levelBumpOfKeyCode, SWITCH_PICK_KEY } from "../game/keys";
 
 /** Pick a build tool; the one in use again, or Select, goes back to selecting. Starting a build tool
  * closes the line, station and other network views; Select keeps them. */

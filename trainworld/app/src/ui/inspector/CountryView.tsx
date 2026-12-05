@@ -16,7 +16,7 @@ import { stopsById, world } from "../../game/world";
 import { locateCountry } from "../locate";
 import { Icon } from "../widgets";
 import { PlacesNetwork } from "./CityDetails";
-import { pct1 } from "./tripText";
+import { pct1 } from "../../game/tripText";
 import { useEffect, useState } from "preact/hooks";
 import { borderOrder, borderText, borderTrips, borderValues, countriesNear, countrySums, ownFactor, pairKey, stepBorder } from "../../game/borderMults";
 import type { BorderSums } from "../../game/marketRule";

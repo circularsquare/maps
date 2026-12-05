@@ -20,7 +20,7 @@ import { groupHeads, groupVersions, type GameGroup, type Version } from "../work
 import { saveRefusal } from "../game/memoryCheck";
 import { overBudget } from "../game/memoryEstimate";
 import { MemoryWarn } from "./MemoryWarn";
-import { blockKeysOutside } from "./keys";
+import { blockKeysOutside } from "../game/keys";
 import { NewGameSheet } from "./NewGame";
 import { newGameEnd, setStartAt } from "./locate";
 import { StartLogo } from "./StartLogo";

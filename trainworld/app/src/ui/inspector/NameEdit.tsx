@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { touchInput } from "../../map/touch";
 import { t } from "../../i18n";
 import { Icon } from "../widgets";
-import { composing, keyIsTheirs } from "../keys";
+import { composing, keyIsTheirs } from "../../game/keys";
 
 export function NameEdit({ name, onRename, prompt = false, onPrompted, control, hotkey, clearable = false, children }: {
   name: string;

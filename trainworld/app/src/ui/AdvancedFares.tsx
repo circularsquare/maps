@@ -27,7 +27,7 @@ import { useModalDialog } from "./Modal";
 import { advancedFares, fareAdding, FareButtons, FareGraph, FareNodeRows } from "./FareGraph";
 import { BusFareRow, chargedAt, fareCity, FareEffect, fareKindsInUse, fareRef, FerryFareRows, HsrFareRow, placeMultiple, placeName, stepMultiple, TransferFareRow } from "./MoneyTab";
 import { Check, Icon, Segmented, Stepper } from "./widgets";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 /** The panel's own drag preview: its country's scale may differ from the dock's graph's. */
 const panelPreview = signal<FareNode[] | null>(null);

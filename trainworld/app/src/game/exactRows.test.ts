@@ -1,7 +1,7 @@
 // T-5416: `line_visits` rows (seven numbers: run, place, node, stops here, side, platform place, pin) as the exact list
 // and the platform circles read them, and a simple line's stop count while every rail line carries its visits.
-// Run with: npx vite-node src/ui/inspector/exactRows.test.ts
-import type { LineStats } from "../../game/types";
+// Run with: npx vite-node src/game/exactRows.test.ts
+import type { LineStats } from "./types";
 import { displayedStopCount, exactRows, platPin } from "./exactRows";
 
 function assert(cond: unknown, msg: string): asserts cond {

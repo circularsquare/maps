@@ -24,7 +24,7 @@ import { dealFlows } from "../game/farChunks";
 import { GROUP_SAMPLE_SIDE, openFarTrip, tripOpenedFrom, type TripPlaces } from "../game/trip";
 import { compass, stationNameNear } from "../game/places";
 import { PURPOSE_CLASS, type PurposeFilter } from "../game/purposes";
-import { tripWords } from "../ui/inspector/tripText";
+import { tripWords } from "../game/tripText";
 import type { BubbleEnd, CommutersOneWay, Selection } from "../game/types";
 import { display, purposeFilter, selection, mapShade, selectMode, shownDayPhrase, tool } from "../game/ui";
 import { world } from "../game/world";

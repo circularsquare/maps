@@ -4,7 +4,7 @@
 // `.slider { display: flex }` beats `[hidden]`).
 
 import { FindInput, SearchIcon } from "./FindInput";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { normalise } from "../game/search";

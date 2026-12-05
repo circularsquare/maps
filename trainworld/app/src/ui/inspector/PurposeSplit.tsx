@@ -11,7 +11,7 @@ import { PURPOSES, purposeColour, type PurposeKey } from "../../game/purposes";
 import { purposeFilter } from "../../game/ui";
 import { t } from "../../i18n";
 import { SegBar } from "../widgets";
-import { pctOf } from "./tripText";
+import { pctOf } from "../../game/tripText";
 
 /** What to count: a whole line (`at` left out, its riders a day), some of its stops' boardings
  * (indices into the line's stops), or a set of stations' boardings (`stations`, T-3335). */

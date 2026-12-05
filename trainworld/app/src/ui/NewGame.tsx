@@ -19,7 +19,7 @@ import realNetworks from "../game/realNetworks.json";
 import { patientFetch } from "../workers/patientFetch";
 import { startRightHand } from "../game/runningSide";
 import { homeCountry } from "../game/flags";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 /** The suggested starts (T-728), easy starts (T-2690); Guangzhou for Toronto, for a start outside the West with
  * many cities near it (Anita, 2026-11-06). */

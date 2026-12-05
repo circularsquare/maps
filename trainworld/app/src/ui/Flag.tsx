@@ -9,7 +9,7 @@ import { normalise } from "../game/search";
 import { t } from "../i18n";
 import { Icon } from "./widgets";
 import "./flag.css";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 /** The flag's picture, its name in the hover; nothing for no flag or a code this page does not know. `small` beside
  * small grey text. */

@@ -285,7 +285,7 @@ purpose filter the purpose drawn is ringed in the bar.
   `legibleOn`): a colour lighter than 0.45 relative luminance is mixed toward black on the light
   shade until it reaches it, one darker than 0.14 toward white on the dark. The text's capital height (its ink box in other scripts)
   is centred in the pill, the baseline placed from a measure of the rendered pill because the zoomed dock rounds the
-  line box (`inkBox` in ui/bullet.ts, `GroupPill`) [T-1835]. Both can be set by hand in the group view's
+  line box (`inkBox` in game/bullet.ts, `GroupPill`) [T-1835]. Both can be set by hand in the group view's
   title; set ones are kept on every line of the group, so they join, copy and undo with it, and a
   line leaving loses them. It is the group's mark in the Lines tab's group row, the line panel's
   group row and the group view's title.
@@ -873,7 +873,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   Hovering one gives the line's name and a click selects the line, except in the selected line's
   own panel (its title bullet opens the line editor) and on a search row that is the
   line itself. The map's tags draw the same bullet as plain DOM (`lineBullet`). In both, the
-  circle and the symbol are one SVG (`ui/bullet.ts`, T-705, T-745): the symbol is SVG text placed
+  circle and the symbol are one SVG (`game/bullet.ts`, T-705, T-745): the symbol is SVG text placed
   from its ink box (measured on a canvas at 240 px and scaled), its baseline on a whole device pixel
   for the device pixel ratio and CSS zoom it is drawn at, and the circle moved with it, so the ink,
   not the font's line box, is centred in the circle at any font, UI scale and pixel ratio, within
@@ -888,7 +888,7 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   bullet faded lightly, everywhere it is drawn: 0.7 opacity and a little greyed (its column in a
   group diagram at 0.7 too), and its hover adds "Not running" (`game/lineRunning.ts`, one set read
   by `Chip` and `lineBullet`; `checks/t1792-idle-bullets.mjs`) [T-1792, T-1907]. The GPU map layers draw no symbol bullets.
-- **Line shapes** [T-3319, `game/lineShapeState.ts`, `bulletDraw` in `ui/bullet.ts`]: a bullet is a circle, a
+- **Line shapes** [T-3319, `game/lineShapeState.ts`, `bulletDraw` in `game/bullet.ts`]: a bullet is a circle, a
   square (rounded, corner 18% of its side), a diamond or an outline (T-3436: a circle drawn as a ring in the line colour with its letter in it, stroke as thick as the bold letter's stem, 1.6 px at 12 and 16 px and 2.4 px at 30 px, T-3594; a line group pill's border is 2 px), and the ferry's default a pill (at least 1.5 times as wide
   as tall; not pickable, T-3357: a saved "pill" reads as no choice, so the line takes its mode's); a longer
   symbol widens each the same way, a diamond into a hexagon with the diamond's slopes. So the shapes look one size

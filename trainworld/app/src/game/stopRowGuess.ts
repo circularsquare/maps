@@ -3,8 +3,8 @@
 // stations know the gap), and a station off the line's route gets none. The rows are drawn from the world with
 // per-stop figures lined up by index, so the guess is done on the DOM and the next render replaces it
 // (`applyRowGuesses` in a layout effect of the inspector).
-import { world } from "../../game/world";
-import { selection } from "../../game/ui";
+import { world } from "./world";
+import { selection } from "./ui";
 
 interface Guess { add: boolean; n: number; num: number; station: string }
 /** by line and station: a line's clicks may still be out while another line's panel is open (T-3731) */

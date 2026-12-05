@@ -24,7 +24,7 @@ import { Modal } from "./Modal";
 import { CommunityButton } from "./Community";
 import { Named } from "./Flag";
 import { Icon, Segmented } from "./widgets";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 export const WORLD = "points";
 export const COUNTRY = "country_";

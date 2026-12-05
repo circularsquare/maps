@@ -54,7 +54,7 @@ zoom-out limit all of it stays in view; T-3825). A drawing that fits in the view
   gap between neighbouring lines shrinks from 0.22 to 0.04 of a pitch at the largest. The saved picture follows it.
 - **Terminal line bullets** (T-5139): an optional toggle (`diagramBullets`, off by default, kept in localStorage as
   `anitabuilder-diagram-bullets`) with a circled-1 icon and hover "Show line bullets". When on, `diagram/terminalBullets.ts`
-  paints small line bullets (`ui/bullet.ts`, matching each line's colour and shape) near the terminal stations (and cut-city
+  paints small line bullets (`game/bullet.ts`, matching each line's colour and shape) near the terminal stations (and cut-city
   stubs) of visible non-loop rail and tram lines at pitches of at least 2.5 CSS px. Lines ending at the same terminal are
   grouped into a compact row (at most 4 per row, deduplicated by letter, colour and shape), placed off the pill along the
   line's outward direction first or at the clearest octilinear spot off pills, station names, ribbons and other bullets;

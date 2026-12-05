@@ -18,7 +18,7 @@ import { stationNames, world } from "../../game/world";
 import { riderTrip, type RiderTrip } from "../../map/tripView";
 import { Icon } from "../widgets";
 import { alightShares } from "./TrainStops";
-import { minText, noRoad, pctWhole } from "./tripText";
+import { minText, noRoad, pctWhole } from "../../game/tripText";
 
 interface Rider {
   from: number;

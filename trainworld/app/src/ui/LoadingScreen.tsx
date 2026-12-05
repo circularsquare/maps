@@ -10,7 +10,7 @@ import { h, render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
 import { world } from "../game/world";
-import { cardDismissed, cardEnding, choosing, clockStepNow, continueWithoutDemand, demandIdle, dismissLoadingCard, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietLoad, startup, unitQuietMs } from "../game/loading";
+import { cardDismissed, cardEnding, clockStepNow, continueWithoutDemand, dismissLoadingCard, gameFailed, gameLoadSeq, graphicsGone, lastAlive, loadCannotFinish, loadFailure, loadGraphicsGone, loadingHeld, loadStepNow, loadStuck, loadProgress, noSimd, noWebgl2, quietLoad, startup, unitQuietMs } from "../game/loading";
 import { contextsLost, freshContextWorks } from "../map/graphicsInfo";
 import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
@@ -19,10 +19,11 @@ import { leaveToMenu, reloadIntoGame } from "../workers/clockClient";
 import { marketOff } from "../game/ui";
 import { playWithoutIntercity } from "./DemandStopped";
 import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
-import { blockKeysOutside } from "./keys";
+import { blockKeysOutside } from "../game/keys";
+import { LoadBar } from "../map/LoadBar";
 import { BunnyTrain } from "./Spinner";
 import { Icon } from "./widgets";
-import { t, tNumber } from "../i18n";
+import { t } from "../i18n";
 
 function LoadingScreen() {
   // T-3582: the browser refuses the page graphics, at startup or mid-game: the same screen, a restart sentence
@@ -62,24 +63,9 @@ function LoadingScreen() {
   </div>;
 }
 
-/** True while a loaded game's clock waits for its demand (T-180), whether the card is up or closed (T-4346). */
-export function loadingHeld(): boolean {
-  return clock.held.value && !loadFailure.value && !demandIdle.value && !choosing.value; // T-318: nothing to load over dead space
-}
-
 /** True while the loading card is up in the middle of the map (T-180, T-4346). */
 export function loadingCardShown(): boolean {
   return loadingHeld() && !cardDismissed.value && !quietLoad.value;
-}
-
-/** T-243: a bar filling as the load goes, in place of a percentage; the percentage is its hover.
- * The fill jumps to each new value (no transition). */
-export function LoadBar({ fraction, step, thin, tip, quiet }: { fraction: number; step: string; thin?: boolean; tip?: string; quiet?: boolean }) {
-  const pct = Math.floor(fraction * 100);
-  return <span class={"load-bar" + (thin ? " thin" : "") + (quiet ? " quiet" : "")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-    data-tip={quiet ? undefined : tip ?? t("loadingScreen.loaded", { pct: tNumber(pct), step })}>
-    <i class="load-fill" style={{ width: `${fraction * 100}%` }} />
-  </span>;
 }
 
 /** T-180: while a loaded game's clock waits for its first demand estimate, a card in the middle of

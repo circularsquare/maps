@@ -4,7 +4,7 @@
 // page only through Preact's text and the canvas's fillText, never as HTML.
 
 import { FindInput } from "./FindInput";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CITIES, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
@@ -22,7 +22,7 @@ import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
 import { CityPick, WORLD, type MorePlaces } from "./Leaderboard";
 import { Named } from "./Flag";
-import { LoadBar } from "./LoadingScreen";
+import { LoadBar } from "../map/LoadBar";
 import { Modal, useModalDialog } from "./Modal";
 import { Icon } from "./widgets";
 import "./community.css";

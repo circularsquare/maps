@@ -29,7 +29,7 @@ import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, 
 import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
-import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./ui/keys";
+import { followCapsLock, keyIsTheirs, releaseSelectsAfterMousePick } from "./game/keys";
 import { noticeLog, stationsById, world } from "./game/world";
 import { aheadMapMoved } from "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
 import { pendingNetIn, pendingTaken } from "./game/pending";
@@ -771,7 +771,7 @@ if (!perfOff("hover")) // ?perfOff=hover: T-045 measurement only
     if (map.getCanvas().style.cursor !== cur) map.getCanvas().style.cursor = cur;
   });
 // The focused control's own keys stay with it: all of them in a text field, the arrows, Enter and
-// Space in a select (ui/keys.ts, T-183, the same rule as the search box's "/").
+// Space in a select (game/keys.ts, T-183, the same rule as the search box's "/").
 releaseSelectsAfterMousePick();
 followCapsLock();
 hideUiKey(); // F2 hides the interface for screenshots (T-1491)

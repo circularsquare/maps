@@ -1,10 +1,10 @@
 // Small text helpers shared by the trip and demand panels.
 
-import { capitalise, price, toShown } from "../../game/format";
-import { t, tNumber, type MessageKey } from "../../i18n";
-import { purposeWords, type PurposeFilter } from "../../game/purposes";
-import type { TripLeg } from "../../game/trip";
-import { wholePeople } from "../../game/trip";
+import { capitalise, price, toShown } from "./format";
+import { t, tNumber, type MessageKey } from "../i18n";
+import { purposeWords, type PurposeFilter } from "./purposes";
+import type { TripLeg } from "./trip";
+import { wholePeople } from "./trip";
 
 /** `v` to a fixed number of decimals in the language's digits, with no thousands separator (these are
  * minutes and weights, never counts). */

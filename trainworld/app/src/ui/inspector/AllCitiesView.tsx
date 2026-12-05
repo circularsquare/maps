@@ -13,7 +13,7 @@ import { allCitiesName, allCitiesTotals, moneyTip, net } from "../Cities";
 import { locateAllCities } from "../locate";
 import { Icon } from "../widgets";
 import { HomeButton } from "./HomeButton";
-import { pct1 } from "./tripText";
+import { pct1 } from "../../game/tripText";
 
 export function AllCitiesView() {
   const w = world.value;

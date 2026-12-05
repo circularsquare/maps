@@ -25,8 +25,8 @@ import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldVi
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
-import { bulletNode } from "../ui/bullet";
-import { exactRows, platPin } from "../ui/inspector/exactRows";
+import { bulletNode } from "../game/bullet";
+import { exactRows, platPin } from "../game/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";

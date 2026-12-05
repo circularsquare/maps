@@ -1,8 +1,8 @@
 // T-4896, T-5416: a rail line's stops per run (`TrackApi::line_visits`) as the exact list's rows, the Pinned/Auto cue
 // of a platform, and the stop count the panel and the Edit stops banner share. No DOM, so the tests run in node.
 
-import { planStopsOf, type LineInput, type LineStats } from "../../game/types";
-import { turnedLine } from "../../game/turnedLine";
+import { planStopsOf, type LineInput, type LineStats } from "./types";
+import { turnedLine } from "./turnedLine";
 
 /** A row of the list: the run (0 out, 1 back), its index in that run's stored stops, the stop's place in the
  * line's stops (-1 where the way back stops at other stations than the way out), the station, its platform `(side, platPlace)`,

@@ -29,7 +29,7 @@
 
 import { t } from "../i18n";
 import { render } from "preact";
-import { Icon } from "../ui/widgets";
+import { Icon } from "./icons";
 import { speedColour, profitColour, rgb, rgbf, levelColour } from "../game/palette";
 import type { ShadeColours } from "../game/shadeTable";
 import type { LineInput, LineStats, WorldView } from "../game/types";
@@ -385,7 +385,7 @@ out vec4 o;
 void main() {
   float d;
   if (v_end > 0.5) {
-    float cr = 0.36 * v_r;       // the bus bullet's corner share of the side (BUS_CORNER, ui/bullet.ts) x 2
+    float cr = 0.36 * v_r;       // the bus bullet's corner share of the side (BUS_CORNER, game/bullet.ts) x 2
     vec2 q = abs(v_p) - vec2(v_r - cr);
     d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
   } else d = length(v_p) - v_r;

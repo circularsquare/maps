@@ -80,7 +80,7 @@ Chinese take theirs, as Intl (ICU) writes them for the locale.
 - **Durations** (`duration`, `i18n/intl.ts` `formatDuration`): English "4m08s", "1h01m", "42s". Japanese 4分8秒,
   1時間1分, 42秒; zh-Hans 4分8秒, 1小时1分; zh-TW 4分8秒, 1小時1分. A zero last part is left off (1時間, and a
   whole minute 2分, 2分钟, 2分鐘). A language with no words in `DURATION_UNITS` writes English's.
-- **Minutes** (`headway`, `minutesText`, `ui/inspector/tripText.ts` `minText` and the like) go through the
+- **Minutes** (`headway`, `minutesText`, `game/tripText.ts` `minText` and the like) go through the
   `inspector.min` message: "5.5 min", 5.5分, 5.5分钟, 5.5分鐘.
 - **Units** km, m, mi, ft, km/h, mph and m² stay as written in every language: they are international, and
   Japanese and Chinese players read them so in games and on maps.

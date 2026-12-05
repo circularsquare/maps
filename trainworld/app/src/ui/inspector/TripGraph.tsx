@@ -16,7 +16,7 @@ import { shownDay } from "../../game/ui";
 import { farTrips, lengthsOf, wantLengths } from "../../game/zoneLengths";
 import { tipBullet, tipGrid } from "../tip";
 import { Segmented } from "../widgets";
-import { pct1 } from "./tripText";
+import { pct1 } from "../../game/tripText";
 
 /** What the graph's layers are; kept from one zone to the next. */
 type LayersBy = "mode" | "purpose";

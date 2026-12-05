@@ -12,7 +12,7 @@ import { trainsNowAt } from "../../game/lineRunning";
 import { stopKey } from "../../game/complexView";
 import { busPlaces, placeRowKey } from "../../game/busLinks";
 import { BAR, CHIP, CHIP_GAP, CHIP_W, groupLayout, pathPlaces, PITCH, type GroupLayout } from "../../game/groupLayout";
-import { bulletDraw, bulletText } from "../bullet";
+import { bulletDraw, bulletText } from "../../game/bullet";
 import { shapeOf } from "../../game/lineShapeState";
 import { groupAllStops, groupBullet, groupHover, groupLabel, groupMeta, groupName, lineGroups } from "../../game/lineGroups";
 import { GroupParent } from "./LineGroup";
@@ -37,7 +37,7 @@ import { TwoRows } from "./LineInspector";
 import { GroupChartButton } from "./SchedulePanel";
 import { t, tSeries } from "../../i18n";
 import { mobileDevice } from "../../workers/deviceMemory";
-import { composing } from "../keys";
+import { composing } from "../../game/keys";
 
 /** A stop pill's height in a named row with no crossing bars, a tick's height, px. */
 const PILL = 9, TICK = 3;

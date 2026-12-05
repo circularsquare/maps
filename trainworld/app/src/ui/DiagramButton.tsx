@@ -6,7 +6,7 @@ import { MODES as ALL_MODES, type ModeSpec } from "../game/modes";
 import { world } from "../game/world";
 import { BusyTag } from "./BusyTag";
 import { ShareButton } from "./Community";
-import { LoadBar } from "./LoadingScreen";
+import { LoadBar } from "../map/LoadBar";
 import { Check, Icon } from "./widgets";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { diagramCities } from "../game/diagramCities";

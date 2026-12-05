@@ -16,7 +16,7 @@ import { slotLines } from "./trackStrokes";
 import { type StopTier } from "./stopMarkers";
 import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
-import { guessRow, settleRow } from "../ui/inspector/stopRowGuess";
+import { guessRow, settleRow } from "../game/stopRowGuess";
 import { TRACK_EDGE_PX } from "./toolParts";
 import type { Tools } from "./tools";
 

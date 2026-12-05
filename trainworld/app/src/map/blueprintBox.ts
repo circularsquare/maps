@@ -18,7 +18,7 @@ import { rebuildQuote } from "../game/rebuild";
 import { addPath, bpPicked, clickPick, dragNodes, growPick, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { Stretch } from "../game/rebuild";
 import { trimPolyline } from "./toolParts";
-import { SWITCH_PICK_KEY } from "../ui/toolKeys";
+import { SWITCH_PICK_KEY } from "../game/keys";
 import { designSpeed, highSpeed, selection, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";

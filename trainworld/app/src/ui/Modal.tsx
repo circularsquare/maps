@@ -5,7 +5,7 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 /** Shows the dialog modally while `open` and gives focus back to what had it when it closes.
  * `again` changing closes and opens it afresh. */

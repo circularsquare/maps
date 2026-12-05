@@ -18,7 +18,7 @@ import { MIN_PAIR_TRIPS } from "../../map/intercityView";
 import { localModes } from "../../map/modeBar";
 import { goTo } from "../Search";
 import { Icon, SegBar } from "../widgets";
-import { pctOf } from "./tripText";
+import { pctOf } from "../../game/tripText";
 import type { City } from "../../game/cities";
 import { builtCities } from "../../game/worldTotals";
 import { GoalTicks } from "../GoalTicks";

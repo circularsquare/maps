@@ -73,6 +73,11 @@ export const loadFailure = signal<string | null>(null);
  * again. Demand carries on without them (workers/demandClient.ts); a zone leaves once its pack opens. */
 export const zoneFailures = signal<ReadonlyMap<CityId, string>>(new Map());
 
+/** True while a loaded game's clock waits for its demand (T-180), whether the card is up or closed (T-4346). */
+export function loadingHeld(): boolean {
+  return clock.held.value && !loadFailure.value && !demandIdle.value && !choosing.value; // T-318: nothing to load over dead space
+}
+
 /** T-1051: the game in hand has been loaded and its first demand is in (the moment the clock is let go,
  * or demand failed or was given up on). False from the start menu's pick and from every whole-game load. */
 export const gameReady = signal(false);

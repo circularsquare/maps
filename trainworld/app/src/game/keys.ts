@@ -9,7 +9,8 @@
 // A select picked with the mouse also gives its focus up (releaseSelectsAfterMousePick), so the
 // next Space pauses rather than opening the list again.
 
-import { keepPlacing } from "../game/ui";
+import { MODE_KEYS } from "./modes";
+import { keepPlacing } from "./ui";
 
 /** Input types that are buttons: they keep no keys, like a <button>. */
 const BUTTONS = new Set(["button", "submit", "reset", "image"]);
@@ -87,3 +88,10 @@ export const LEVEL_UP_KEY = "Shift+="; // i18n-ignore (key name)
 export const LEVEL_DOWN_KEY = "Shift+-"; // i18n-ignore (key name)
 export const LEVEL_BUMP_KEYS = "Shift =, Shift -"; // i18n-ignore (key name)
 export const levelBumpOfKeyCode = (code: string): 1 | -1 | null => (code === "Equal" ? 1 : code === "Minus" ? -1 : null);
+
+/** T-1464: a new bus line, from any tab (handled by map/busDraw.ts, before main.ts's keys). U since T-1819. */
+export const BUS_KEY = MODE_KEYS.bus!;
+/** T-2194: a new ferry line, from any tab (map/ferryDraw.ts, as the bus key). */
+export const FERRY_KEY = MODE_KEYS.ferry!;
+/** T-2338: the Select tool's enable or disable of the picked blueprints (map/blueprintBox.ts). */
+export const SWITCH_PICK_KEY = "e";

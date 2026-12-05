@@ -13,7 +13,7 @@ import type { Selection, WorldView } from "../game/types";
 import { ask, display, selection, tool } from "../game/ui";
 import { world } from "../game/world";
 import { busPlaceOf } from "../game/busLinks";
-import { hoverHeld } from "../ui/blurHold";
+import { hoverHeld } from "../game/blurHold";
 import { complexOf } from "../game/complexView";
 import { hoverAt, hoverDisc } from "./demandHover";
 import { setListHot, type Hot } from "./hovered";

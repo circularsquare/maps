@@ -25,7 +25,7 @@ import { shownPeriod } from "../../map/tripView";
 import { SegBar } from "../widgets";
 import { transitParts, tripTransit } from "../../game/transitModes";
 import { legRows, PeriodRows, routeRow, StationLink } from "./RouteParts";
-import { equation, minNum1, minRound, minText, modeName, num1, pct1, pctShare, rideTip, roundTo, termLabel, usd, type ModeId, type Term } from "./tripText";
+import { equation, minNum1, minRound, minText, modeName, num1, pct1, pctShare, rideTip, roundTo, termLabel, usd, type ModeId, type Term } from "../../game/tripText";
 
 // T-2798: cents in dollars, as ever; another currency says the price
 const perKm = (usdPerKm: number) => usingUsd()

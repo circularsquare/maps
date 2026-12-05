@@ -15,7 +15,7 @@ import { PERIOD_CODE } from "../game/periods";
 import type { Selection, WorldView } from "../game/types";
 import { selection, tool } from "../game/ui";
 import { hoverAt } from "./demandHover";
-import { hoverHeld } from "../ui/blurHold";
+import { hoverHeld } from "../game/blurHold";
 import { nearestNode } from "./snapIndex";
 import type { Overlay } from "./overlay";
 import { perfOff } from "../perfFlags";

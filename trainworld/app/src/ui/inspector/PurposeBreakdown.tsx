@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { PurposeTrips } from "../../game/demand";
 import { capitalise, count } from "../../game/format";
 import { t, tList, tSeries } from "../../i18n";
-import { pctWhole } from "./tripText";
+import { pctWhole } from "../../game/tripText";
 import { hourSpan, PERIODS } from "../../game/periods";
 import { shownDayPhrase } from "../../game/ui";
 import { purposeColour, shownName } from "../../game/purposes";

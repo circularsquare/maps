@@ -10,7 +10,7 @@ import { t as tr } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { edit, stationNames, stationsById, world } from "../../game/world";
 import { setListHot } from "../../map/hovered";
-import { composing } from "../keys";
+import { composing } from "../../game/keys";
 
 interface RenameRow {
   /** what the typing is kept by: an unbound station's id, or its complex's bound stations */

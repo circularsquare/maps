@@ -10,7 +10,7 @@ import { exactRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
 import { Icon } from "../widgets";
-import { exactRows } from "./exactRows";
+import { exactRows } from "../../game/exactRows";
 import { StopToday } from "./LineInspector";
 
 /** The switch, sent through the panel's stop edit queue (`send`) so it lands after the stop clicks before it */

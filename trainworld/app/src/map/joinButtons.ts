@@ -14,7 +14,7 @@ import { world } from "../game/world";
 import { dotGroups } from "../game/complexView";
 import { brtJoins } from "../game/busLinks";
 import type { StationId } from "../game/types";
-import { Icon } from "../ui/widgets";
+import { Icon } from "./icons";
 import { anchor, toLocal } from "./geo";
 import { BoxGrid } from "./labelLayout";
 import { STATION_BOX_ZOOM } from "./stationGeometry";

@@ -15,7 +15,7 @@ import { autoKind, buildModes, setTrackType, stationChoice, trackType, type Stat
 import { modeOf, type Vehicle } from "./vehicle";
 import { world } from "./world";
 
-/** Icon key in `ui/widgets.tsx` `Icon` for a transit mode. */
+/** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
 export type ModeIconKey = "train" | "highSpeed" | "tram" | "bus" | "ferry";
 
 /** Modes listed in the Build tab's mode gear (train and high speed are always shown). */

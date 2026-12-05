@@ -19,7 +19,7 @@ import { ask, selection, tool } from "../game/ui";
 import type { LineInput } from "../game/types";
 import { world } from "../game/world";
 import { live } from "../map/live";
-import { composing, keyIsTheirs } from "./keys";
+import { composing, keyIsTheirs } from "../game/keys";
 import { locateLine, locateStation, playerMovedCamera } from "./locate";
 import { goToCity } from "./Cities";
 import { Chip } from "./widgets";
@@ -125,7 +125,7 @@ export function Search() {
   }, [expanded]);
 
   // "/", Ctrl+K or Ctrl+F from anywhere but a text field or an open question (a select lets them
-  // through, ui/keys.ts). Ctrl+F is kept from the browser's find only then: in another text field
+  // through, game/keys.ts). Ctrl+F is kept from the browser's find only then: in another text field
   // it is the browser's. In the box itself Ctrl+K and Ctrl+F select its text.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

@@ -22,7 +22,7 @@ import { byNear, ListFind, ListFindButton, nameHas, natural, Near, ScopeToggle, 
 import { stationLineOrder, type StationLineOrder } from "./stationLines";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
 import { t } from "../i18n";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 import { normalise } from "../game/nameMatch";
 
 /** how far a row is dragged before it counts as a drag, not a click (px) */

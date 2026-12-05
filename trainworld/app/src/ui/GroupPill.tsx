@@ -6,7 +6,7 @@ import { legibleOn } from "../game/palette";
 import { today } from "../game/today";
 import type { LineInput } from "../game/types";
 import { shade, uiScale } from "../game/ui";
-import { bulletEpoch, inkBox } from "./bullet";
+import { bulletEpoch, inkBox } from "../game/bullet";
 
 interface PillJob {
   p: HTMLSpanElement;

@@ -58,7 +58,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   look, shown at once under the pointer, below right of it and flipped to stay in the window; a
   press, scroll, key (not a modifier alone) or the pointer leaving the page hides it. When the
   window loses focus (Win+Shift+S for a screenshot) every hover, the map's too, stays up until the
-  pointer next moves over the page, leaving ignored till then [T-483, `ui/blurHold.ts`]. Text lives in `data-tip` (SVG shapes
+  pointer next moves over the page, leaving ignored till then [T-483, `game/blurHold.ts`]. Text lives in `data-tip` (SVG shapes
   too); no `title` attribute is written anywhere, and one met under the pointer (MapLibre's
   controls) is turned into the tag first. The tag is a manual popover, shown again each time it
   appears, so it sits over a modal dialog such as the saved games panel [T-1656].
@@ -581,7 +581,7 @@ click downloads the game, as the saved games panel's Download does.
 
 ## Keys and focus
 
-[T-183, `ui/keys.ts`] One rule for the game's keys (listed below) and search's `/`, Ctrl+K and Ctrl+F. A text field keeps every key (search's
+[T-183, `game/keys.ts`] One rule for the game's keys (listed below) and search's `/`, Ctrl+K and Ctrl+F. A text field keeps every key (search's
 own box gives Ctrl+K and Ctrl+F to selecting its text). Another form control keeps only its own
 keys (arrows, Home, End, Page Up and Down, Enter, Space, and in a select a letter); the rest reach
 the game. A select picked with the mouse gives up focus at once, so the next Space pauses; one

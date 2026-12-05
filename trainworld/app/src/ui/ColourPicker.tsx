@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../i18n";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 type Hsv = [number, number, number];
 

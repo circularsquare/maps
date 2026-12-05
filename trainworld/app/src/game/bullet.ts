@@ -13,7 +13,7 @@
 // by map/trackTagRows.ts's lineBullet. Its outline is the line's shape (T-3319, `bulletDraw`).
 
 import { signal } from "@preact/signals";
-import type { LineShape } from "../game/lineShape";
+import type { LineShape } from "./lineShape";
 
 export type BulletSize = "" | "sm" | "lg";
 /** The chip's font size, height and side padding by size, as style.css sets them. */

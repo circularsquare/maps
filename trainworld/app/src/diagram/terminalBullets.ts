@@ -1,8 +1,8 @@
 // T-5139: optional line bullets near terminal stations on the network diagram.
 // Placed and painted on the page (no layout worker round-trip, instant toggle), reusing
-// ui/bullet.ts for bullet sizing and shapes so they match the map and panels.
+// game/bullet.ts for bullet sizing and shapes so they match the map and panels.
 
-import { bulletDraw, bulletText, type BulletDraw } from "../ui/bullet";
+import { bulletDraw, bulletText, type BulletDraw } from "../game/bullet";
 import { inkOn } from "../game/palette";
 import type { LineShape } from "../game/lineShape";
 import type { DiagramGraph } from "./graph";

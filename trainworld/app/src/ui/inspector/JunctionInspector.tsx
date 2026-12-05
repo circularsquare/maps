@@ -8,7 +8,7 @@ import { DEMAND_INDEX } from "../../game/types";
 import { edit, linesByNum, say, world } from "../../game/world";
 import { Actions, Built, Chip, Row } from "../widgets";
 import { useClockQuery } from "../useClockQuery";
-import { pctWhole } from "./tripText";
+import { pctWhole } from "../../game/tripText";
 import { movePlanRootForNodes } from "../../map/movePlan";
 import { MovePlanActions } from "./MovePlanActions";
 

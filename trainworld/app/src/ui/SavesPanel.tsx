@@ -39,7 +39,7 @@ import { NewGameSheet } from "./NewGame";
 import { t, tDate, tList } from "../i18n";
 import { openFailText } from "../game/openFailures";
 import { tPlace } from "../i18n/places";
-import { composing } from "./keys";
+import { composing } from "../game/keys";
 
 /** The saves panel is open. */
 export const savesOpen = signal(false);

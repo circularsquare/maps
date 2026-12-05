@@ -15,7 +15,7 @@ import { Chip, Icon, ShapePicker } from "../widgets";
 import { lineMode, modeShape, setLineShape, shapeOf } from "../../game/lineShapeState";
 import { LineGroup } from "./LineGroup";
 import { NameEdit } from "./NameEdit";
-import { composing } from "../keys";
+import { composing } from "../../game/keys";
 import { RENAME_KEY } from "../toolKeys";
 
 /** T-672: dragging a colour shows it at once (`setPreview`), and the line on the map follows with

@@ -11,8 +11,8 @@
 
 import { inkOn } from "../game/palette";
 import { isLineShape, type LineShape } from "../game/lineShape";
-import { bulletNode } from "./bullet";
-import { hoverHeld, isModifierKey } from "./blurHold";
+import { bulletNode } from "../game/bullet";
+import { hoverHeld, isModifierKey } from "../game/blurHold";
 import { mobileDevice } from "../workers/deviceMemory";
 
 /** T-1817: a line's bullet inside a hover's text, drawn as a small chip (`tipBullet`), in its shape (T-3319). */

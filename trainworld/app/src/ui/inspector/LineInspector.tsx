@@ -3,7 +3,7 @@
 import { ConstructButton } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { applyRowGuesses } from "./stopRowGuess";
+import { applyRowGuesses } from "../../game/stopRowGuess";
 import { nearestStation } from "../../game/places";
 import { demandAt, lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
@@ -62,7 +62,7 @@ import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, Pa
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
 import { ExactStops, ExactToggle } from "./ExactStops";
-import { displayedStopCount, planLoops } from "./exactRows";
+import { displayedStopCount, planLoops } from "../../game/exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS } from "../../game/trackKinds";
 

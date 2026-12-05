@@ -12,7 +12,7 @@ import { world } from "../../game/world";
 import { live } from "../../map/live";
 import { shownPeriod } from "../../map/tripView";
 import { Chip } from "../widgets";
-import { minText, pctShare } from "./tripText";
+import { minText, pctShare } from "../../game/tripText";
 
 /** A route by its rides: the lines' names, the first ride's start and the last leg's end, and the
  * row contents that show them (the line chips, then the names and the end). */

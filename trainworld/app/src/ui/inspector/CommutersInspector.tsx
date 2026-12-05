@@ -10,7 +10,7 @@ import { commuterPick } from "../../map/commuterView";
 import { Row } from "../widgets";
 import { ClosestStations } from "./ClosestStations";
 import { PurposeBreakdown } from "./PurposeBreakdown";
-import { pctWhole } from "./tripText";
+import { pctWhole } from "../../game/tripText";
 
 const swatch = (t: number, w: number, d: number) => {
   const c = modeMix(t, w, d);

@@ -21,7 +21,7 @@ import { timed } from "../game/stepTimes";
 import { hoverAt } from "./demandHover";
 import { restHolds } from "./hoverRest";
 import { markAt, markTip } from "./gradeMarks";
-import { hoverHeld } from "../ui/blurHold";
+import { hoverHeld } from "../game/blurHold";
 import { live } from "./live";
 import { F_FADED, levelAtStart, type NetworkBuffers } from "./networkTypes";
 import { circleTip, stationTip, trainTip, upgradeTip, type TipLine } from "./networkTips";

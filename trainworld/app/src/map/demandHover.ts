@@ -4,7 +4,7 @@
 import type { Map as MlMap } from "maplibre-gl";
 import { DISC } from "../workers/commutersProtocol";
 import { toLocal, unitPerPxAt, type Anchor } from "./geo";
-import { hoverHeld } from "../ui/blurHold";
+import { hoverHeld } from "../game/blurHold";
 import { restHolds } from "./hoverRest";
 import { bubblePad, setPointerDisc, type DiscHit } from "./hovered";
 import { placeMapTag } from "./labelLayout";

@@ -4,7 +4,7 @@
 import { t, tRich } from "../i18n";
 import type { ComponentChild, ComponentChildren } from "preact";
 import { distance, levelLabel, moneyShort, speed } from "../game/format";
-import { bulletNode } from "../ui/bullet";
+import { bulletNode } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { describeIssues } from "../game/issues";
 import { idleLines } from "../game/lineRunning";
@@ -77,7 +77,7 @@ export function elevationFact(level: number, ...also: number[]): HTMLSpanElement
   return s;
 }
 
-/** The track count buttons' icons (ui/widgets.tsx `Icon.tracks1/2` and `TracksMore`'s four lines), seen through a 16-unit window at 16 px so
+/** The track count buttons' icons (map/icons.tsx `Icon.tracks1/2` and `TracksMore`'s four lines), seen through a 16-unit window at 16 px so
  * their 2-unit strokes land on whole pixels. */
 const TRACK_COUNT_PATHS = { 1: "M10 3v14", 2: "M6 3v14M14 3v14", 4: "M4 3v14M8 3v14M12 3v14M16 3v14" } as const;
 const trackCountName = (n: number) => (n === 1 ? t("toolBar.singleTrack") : n === 2 ? t("toolBar.doubleTrack") : t("toolBar.moreTracks", { count: n }));

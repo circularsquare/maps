@@ -9,7 +9,7 @@ import { moneyState } from "./money";
 import { noteFareEdit } from "./fareEstimate";
 import { gameStamp } from "../workers/clockClient";
 import { edit, editsSent, setBorder, setFares } from "./world";
-import { keyIsTheirs } from "../ui/keys";
+import { keyIsTheirs } from "./keys";
 
 /** A setting's two ends: the fare curve's nodes, or (T-4617) a border pair's multiplier, null for the pair's own. */
 type Ends = { fares: FareNode[] } | { pair: string; value: number | null };

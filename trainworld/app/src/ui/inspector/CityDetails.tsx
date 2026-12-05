@@ -25,7 +25,7 @@ import { figures, moneyTip, net, pointsTip } from "../Cities";
 import { goalTip } from "../GoalTicks";
 import { Chip, Icon } from "../widgets";
 import { PurposeSplit, purposeSplit, type SplitScope } from "./PurposeSplit";
-import { pct1, pctWhole } from "./tripText";
+import { pct1, pctWhole } from "../../game/tripText";
 
 /** How many lines and stations the city view lists. */
 const TOP = 5;
