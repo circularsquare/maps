@@ -23,6 +23,11 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
     // per entry: its piece entry, and its window along the way it runs as fractions of the piece (None: all of it)
     let mut win: Vec<Option<(f64, f64)>> = vec![];
     for &x in &run.segs {
+        // T-5466: a stale run's dead entry names no piece; it adds no samples (below) and keeps `win` aligned
+        if !net.d_live(x.edge()) {
+            win.push(None);
+            continue;
+        }
         let p = net.d_pentry(x);
         let (w0, w1, whole) = net.d_window(x.edge());
         let e = path_edge(p);
@@ -38,6 +43,9 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
     }
     let mut pts: Vec<[f64; 2]> = vec![];
     for (j, &x) in run.segs.iter().enumerate() {
+        if !net.d_live(x.edge()) {
+            continue;
+        }
         let p = net.d_pentry(x);
         pts.clear();
         geom::sample(net.edge_pieces(path_edge(p)), 200.0, 2.0, 0.0, &mut pts);

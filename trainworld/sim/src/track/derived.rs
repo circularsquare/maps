@@ -391,7 +391,7 @@ impl Network {
     pub fn d_time(&self, d: u32) -> f64 {
         match self.part(d) {
             Some(p) => p.time,
-            None => self.edge_time[self.d_piece(d) as usize],
+            None => self.edge_time.get(self.d_piece(d) as usize).copied().unwrap_or(0.0),
         }
     }
 
@@ -427,10 +427,16 @@ impl Network {
     }
 
     /// Derived edge `d`'s window of its piece's chainage, m, and whether it is the whole piece.
+    /// A dead one (a stale run's entry, T-5466: a query answered while an edit's services are owed) has an empty
+    /// window rather than a panic that takes the whole model down.
     pub fn d_window(&self, d: u32) -> (f64, f64, bool) {
+        let len = |e: u32| self.edge_len.get(e as usize).copied().unwrap_or(0.0);
         match self.part(d) {
-            None => (0.0, self.edge_len[self.d_piece(d) as usize], true),
-            Some(p) => (p.s0, p.s1.min(self.edge_len[p.piece as usize]), false),
+            None => (0.0, len(self.d_piece(d)), true),
+            Some(p) => {
+                let l = len(p.piece);
+                (p.s0.min(l), p.s1.min(l), false)
+            }
         }
     }
 

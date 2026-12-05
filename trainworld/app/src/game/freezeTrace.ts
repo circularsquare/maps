@@ -1,6 +1,8 @@
 // Opt-in, bounded diagnostics. A separate worker owns the log so a blocked page or clock can
 // still be diagnosed after reload. Never send saves, account details or feedback automatically.
 import type { EditOp } from "../workers/protocol";
+import { CLOCK_WAIT_MS, clockSection } from "./diagnosticsExport";
+import { modelStopped } from "./modelStopped";
 
 declare const __TW_BUILD__: string | undefined;
 let recorder: Worker | undefined;
@@ -49,12 +51,6 @@ export function attachClockTrace(worker: Worker) {
   } catch { /* diagnostics must not affect startup */ }
 }
 
-function toBase64(bytes: Uint8Array) {
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(out);
-}
-
 function start() {
   let enabled = false;
   try {
@@ -86,12 +82,36 @@ function start() {
   const download = document.createElement("button");
   download.textContent = "Download diagnostics"; // i18n-ignore: opt-in developer diagnostic
   download.disabled = true;
-  // T-4206: the save as it is now goes into the same file (null when the clock does not answer in a minute)
-  let saveBytes: Uint8Array | null = null;
+  // T-4206: the save as it is now goes into the same file; T-5466: none, and why, when the clock worker is dead or slow
+  let extras: Awaited<ReturnType<typeof clockSection>> | null = null;
+  let waiting = false;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const deliver = (report: Record<string, unknown>) => {
+    if (!waiting) return;
+    waiting = false;
+    clearTimeout(late);
+    download.disabled = false;
+    try { report.demandNow = demandSnapshot?.() ?? null; } catch { report.demandNow = null; }
+    if (extras?.save) report.save = extras.save;
+    report.clock = extras?.clock ?? null;
+    extras = null;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = "trainsworld-diagnostics.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
   download.onclick = async () => {
     download.disabled = true;
-    try { saveBytes = await (await import("../workers/clockClient")).exportForShare(); } catch { saveBytes = null; }
+    const [cc, dg] = await Promise.all([import("../workers/clockClient").catch(() => null), import("./diagnostics").catch(() => null)]);
+    extras = await clockSection({
+      dead: () => !cc ? "clock client did not load" : modelStopped.peek() ? "track model down after a panic" // i18n-ignore
+        : cc.clockWorkerStatus.peek().startsWith("failed") ? cc.clockWorkerStatus.peek() : null,
+      save: () => cc ? cc.exportForShare() : Promise.resolve(null),
+      diagnosis: () => dg?.stateReport() ?? "",
+    });
+    waiting = true;
     recorder?.postMessage({ download: true });
+    // the recorder's own log may be stuck too (its storage never opening): the clock's part comes anyway
+    late = setTimeout(() => deliver({ format: 2, exported: Date.now(), recorder: `no answer in ${CLOCK_WAIT_MS} ms` }), CLOCK_WAIT_MS); // i18n-ignore
   };
   const stop = document.createElement("button");
   stop.textContent = "Stop recording"; // i18n-ignore: opt-in developer diagnostic
@@ -107,16 +127,7 @@ function start() {
   recorder.onmessage = (e) => {
     if (e.data.ready) { if (recording) status.textContent = "Diagnostics recording locally"; download.disabled = false; } // i18n-ignore
     if (e.data.error) { status.textContent = "Diagnostics storage unavailable; download before closing."; download.disabled = false; } // i18n-ignore
-    if (e.data.report) {
-      download.disabled = false;
-      const report = e.data.report;
-      try { report.demandNow = demandSnapshot?.() ?? null; } catch { report.demandNow = null; }
-      if (saveBytes) report.save = { bytes: saveBytes.length, base64: toBase64(saveBytes) };
-      saveBytes = null;
-      const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
-      const a = document.createElement("a"); a.href = url; a.download = "trainsworld-diagnostics.json"; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
+    if (e.data.report) deliver(e.data.report);
   };
   panel.append(status, download, stop);
   if (document.body) document.body.append(panel);

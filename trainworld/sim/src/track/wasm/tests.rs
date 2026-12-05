@@ -277,6 +277,9 @@ mod connect_tests;
 /// T-4116: panics found by replaying random edits on real saves.
 #[path = "t4116_tests.rs"]
 mod t4116_tests;
+/// T-5466: a click on track while the runs name dead track.
+#[path = "t5466_tests.rs"]
+mod t5466_tests;
 /// T-4112: stations placed away from a piece's ramps leave them where they were.
 #[path = "t4112_tests.rs"]
 mod t4112_tests;

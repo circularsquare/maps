@@ -5,6 +5,7 @@
 
 import { t, tDate, type MessageKey } from "../i18n";
 import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
+import { noteClockTrouble } from "../game/diagnosticsExport";
 import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
 import { backPathOf } from "../map/runRows";
@@ -503,6 +504,7 @@ export class ClockClient {
     w.onmessage = (e: MessageEvent<FromClock>) => this.arrive(e.data);
     w.onerror = (e) => {
       if (this.worker !== w) return;
+      noteClockTrouble("worker error", e.message || "no message", e.error?.stack ?? (e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : undefined)); // i18n-ignore
       // a script that did not download: an error with no message, before `booted`
       if (!e.message && !this.booted && this.bootTries < BOOT_WAITS_MS.length) {
         console.warn("clock worker: its script did not download; trying again"); // i18n-ignore
@@ -1015,10 +1017,12 @@ export class ClockClient {
       case "error":
         console.warn("clock worker:", msg.message);
         this.lastTrouble = msg.message;
+        noteClockTrouble("error", msg.message);
         break;
       case "recovered":
         console.error("clock worker:", msg.detail);
         this.lastTrouble = msg.detail;
+        noteClockTrouble(msg.down ? "panic, model down" : "panic, rebuilt", msg.detail); // i18n-ignore
         breakRun(); // T-4311: a rebuilt model may lack the node a track run goes on from
         if (msg.down) {
           clockWorkerStatus.value = "track model down after a panic"; // i18n-ignore
@@ -1032,6 +1036,7 @@ export class ClockClient {
         break;
       case "failed":
         console.error("clock worker:", msg.error);
+        noteClockTrouble("failed", msg.error);
         this.failed(msg.error, msg.storage ? "storage" : "error");
         break;
       case "state": {
