@@ -33,6 +33,12 @@ export function lineLimitMessage(bad) {
 // Counts in the tree as it stands (working copy) against the merge base with `into`. A renamed or moved file (git mv) is
 // measured against its old path, since the diff names only the new one and a move alone must not count as growth.
 export function lineLimitIn(dir, files, into = 'master') {
+  return overLimit(sourcePairs(dir, files, into).map((p) => ({ file: p.file, before: countLines(p.before), after: countLines(p.after) })));
+}
+
+// The gated files among `files` as { file, before, after } texts (merge base vs working copy; '' for a new or deleted file),
+// shared with branch-delta.mjs and deletes.mjs so every gate selects and pairs files the same way.
+export function sourcePairs(dir, files, into = 'master') {
   const base = execFileSync('git', ['-C', dir, 'merge-base', into, 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim();
   const at = (rel) => { try { return execFileSync('git', ['-C', dir, 'show', `${base}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); } catch { return ''; } };
   const now = (rel) => { try { return fs.readFileSync(path.join(dir, rel), 'utf8'); } catch { return ''; } };
@@ -40,7 +46,7 @@ export function lineLimitIn(dir, files, into = 'master') {
   const renames = execFileSync('git', ['-C', dir, 'diff', '--name-status', '-z', '-M', '--diff-filter=R', base], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\0');
   const from = new Map();
   for (let i = 0; i + 2 < renames.length; i += 3) from.set(renames[i + 2], renames[i + 1]);
-  return overLimit(files.filter(gated).map((file) => ({ file, before: countLines(at(from.get(file) ?? file)), after: countLines(now(file)) })));
+  return files.filter(gated).map((file) => ({ file, before: at(from.get(file) ?? file), after: now(file) }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

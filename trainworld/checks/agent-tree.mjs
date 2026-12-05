@@ -4,6 +4,7 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
+//        [--change fix|feature|delete|move] [--max-branches N] [--deletes <file with ## Deletes>] [--branches-why "<reason>"]   T-5471 gates
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -38,6 +39,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { pinSelf } from './cores.mjs';
 import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
+import { CHANGES, branchDeltaIn, deltaFailures, deltaLine } from './branch-delta.mjs';
+import { deletesIn } from './deletes.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
@@ -581,10 +584,31 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-function quickChecks(dir, into = 'master', { bootSmoke = true } = {}) {
+// T-5471: the branch-delta summary (always) and its rule for --change / --max-branches, which --branches-why overrides into
+// notes/branch-overrides.jsonl; then the ## Deletes block of --deletes (required by --change delete). gate: finish's options, or null.
+function simplificationGates(dir, tw, into, gate) {
+  const delta = branchDeltaIn(dir, tw, into);
+  const bad = deltaFailures(delta, gate ?? {});
+  if (bad.length && gate?.why) {
+    // kept on gate (overwritten per retry), written to the main root by finishRound once the landing succeeded
+    gate.override = { t: new Date().toISOString(), tree: path.basename(dir), task: gate.task ?? '', delta, why: gate.why };
+  } else if (bad.length) {
+    throw new Error(`the branch-delta gate failed, so nothing was landed or changed:\n${deltaLine(delta)}\n${bad.join('\n')}\nSimplify the change, or land with --branches-why "<reason>" (logged in notes/branch-overrides.jsonl).`);
+  }
+  if (gate?.change === 'delete' && !gate.deletes) throw new Error('--change delete needs --deletes <notes-or-brief file> with a "## Deletes" block');
+  if (gate?.deletes) {
+    const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
+    if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);
+    const dbad = deletesIn(dir, tw, into, fs.readFileSync(file, 'utf8'));
+    if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
+  }
+  return `${deltaLine(delta)}${bad.length ? ' (overridden: --branches-why)' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+}
+function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
   const { tw } = changes(dir, into);
   const long = lineLimitIn(dir, tw, into);
   if (long.length) throw new Error(lineLimitMessage(long));
+  const simple = simplificationGates(dir, tw, into, gate);
   const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];
@@ -601,8 +625,8 @@ function quickChecks(dir, into = 'master', { bootSmoke = true } = {}) {
   }
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
-  if (!steps.length) return 'quick checks: line limit ok, nothing else to run for the folders changed';
-  const done = ['line limit ok'];
+  if (!steps.length) return `quick checks: line limit ok, ${simple}, nothing else to run for the folders changed`;
+  const done = ['line limit ok', simple];
   for (const [label, cmd, args, cwd] of steps) {
     const t0 = Date.now();
     if (label === 'ruff') {
@@ -861,7 +885,7 @@ function rebaseTree(dir, { dry = false } = {}) {
 // Puts the tree's work on master as one commit: rebase, bindings, quick checks, squash, fast-forward. Returns the trainworld/ files
 // it changed and the checks' summary. A check that fails leaves the tree rebased, its work uncommitted again.
 const LAND_ATTEMPTS = 4;
-function landTree(dir, branch, message, { coauthors = [], skipChecks = false, skip = [], mine = [], simOwed = false } = {}) {
+function landTree(dir, branch, message, { coauthors = [], skipChecks = false, skip = [], mine = [], simOwed = false, gate = null } = {}) {
   if (!message) fail('land needs a commit message');
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   { const p = inProgress(dir); if (p) fail(p); }
@@ -895,7 +919,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
     try {
       if (!skipChecks) {
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
-        checks = quickChecks(dir, base);
+        checks = quickChecks(dir, base, { gate });
       }
       wiki = rebuildWiki(dir, base, skipChecks);
     } catch (e) {
@@ -1271,7 +1295,8 @@ function leftArgs(l, dry) {
 // One tree's part of a finish command line; exits 2 on a usage error, before anything is changed.
 function parseFinish(args) {
   const [name, ...rest] = args;
-  const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [] };
+  const gate = {};   // T-5471: --change, --max-branches, --deletes, --branches-why
+  const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [], gate };
   const bad = (m) => { console.error(m); process.exit(2); };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
@@ -1297,12 +1322,21 @@ function parseFinish(args) {
     else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
+    } else if (['--change', '--max-branches', '--deletes', '--branches-why'].includes(a)) {
+      if (i + 1 >= rest.length) bad(`${a} needs a value`);
+      gate[{ '--change': 'change', '--max-branches': 'maxBranches', '--deletes': 'deletes', '--branches-why': 'why' }[a]] = rest[++i];
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
+  }
+  if (gate.change && !CHANGES.includes(gate.change)) bad(`finish ${name}: --change must be one of ${CHANGES.join('|')}`);
+  if (gate.maxBranches !== undefined) {
+    if (!/^\d+$/.test(gate.maxBranches)) bad(`finish ${name}: --max-branches needs a whole number`);
+    gate.maxBranches = Number(gate.maxBranches);
   }
   treeOf(name);
   o.message = o.words.join(' ').trim();
   o.tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
+  gate.task = o.tasks.join(',');
   const who = `finish ${name}:`;
   if (!o.message) bad(`${who} needs a commit sentence`);
   if (o.tasks.length && !o.outcome) bad(`${who} --task needs --outcome "..."`);
@@ -1359,7 +1393,7 @@ function finishRound(specs) {
         const parked = readPending(s.dir).length;
         const fresh = cl.exists && cl.differs ? cl.items.length : 0;
         if (dry) {
-          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`);
+          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false, gate: { ...s.gate, dry: true } })} (on the tree as it is; the landing runs them again after the rebase)`);
           step = 1;
           line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
         } else {
@@ -1378,10 +1412,11 @@ function finishRound(specs) {
           return { simChanged: false };
         }
         acquireLanding(wantsMainWasm(pre.tw, s.skipChecks), s.name);
-        const res = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, mine: names, simOwed });
+        const res = landTree(s.dir, s.branch, s.message, { coauthors: s.coauthor, skipChecks: s.skipChecks, mine: names, simOwed, gate: s.gate });
         simChanged = res.simChanged;
         const { tw, checks } = res;
         s.state.landed = true;
+        if (s.gate.override) fs.appendFileSync(path.join(maps, 'trainworld', 'notes', 'branch-overrides.jsonl'), `${JSON.stringify(s.gate.override)}\n`);
         if (!s.keep) releaseBoard(s.name);
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         step = 1;
