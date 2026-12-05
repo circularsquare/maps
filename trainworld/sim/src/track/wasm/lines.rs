@@ -1562,6 +1562,30 @@ mod plan_info_tests {
         assert_eq!(a.line_plan_info(l)[1], 0.0, "nothing left to construct");
     }
 
+    /// T-5465: auto-laid crossovers on built track and stations, with and without Terminal scissors, are all that is left.
+    #[test]
+    fn crossovers_only_on_built_track_auto_and_terminal() {
+        for terminal in [false, true] {
+            let mut a = TrackApi::new(-73.985, 40.758, true);
+            a.set_cash(1e9);
+            a.set_auto_crossovers(true);
+            assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+            let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+            for (x, name) in [(800.0, "W"), (3200.0, "E")] {
+                assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{}", a.issues());
+            }
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[w, es], 0, 0, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            if terminal {
+                assert_eq!(a.set_station_upgrade(&[w, es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+            }
+            assert!(a.line_build_cost(l) > 0.0, "terminal {terminal}: crossovers left to build");
+            assert_eq!(a.line_plan_info(l)[1], 1.0, "terminal {terminal}: only crossovers are left");
+        }
+    }
+
     /// A held platform face on a stop node the line does not stop at, of a station it does, is built by Construct.
     #[test]
     fn sibling_stop_node_counts() {

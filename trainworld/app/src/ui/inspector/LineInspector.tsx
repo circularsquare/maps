@@ -1028,7 +1028,6 @@ function RailLineInspector({ id }: { id: string }) {
       </div>
       {st.status === "planned" && nStops >= 2 && (
         <div class="callout">
-          <p>{tr("busInspector.planned")}</p>
           <ConstructButton num={l.num} build={build} kind={st.tram ? "tram" : "line"} />
         </div>
       )}

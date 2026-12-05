@@ -471,7 +471,6 @@ export function BusInspector({ id }: { id: string }) {
       </div>
       {st.status === "planned" && (
         <div class="callout">
-          <p>{t("busInspector.planned")}</p>
           {ferry
             ? <ConstructButton num={l.num} build={build} kind="boat" />
             : <ConstructButton num={l.num} build={build} kind="bus" />}
