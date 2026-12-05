@@ -59,6 +59,34 @@ const V0_3_3_AT = "2026-11-13T14:30:00Z";
 
 export const UPDATES: Update[] = [
   {
+    version: "v0.4.7.2",
+    at: "2026-12-05T22:32:32Z",
+    line: "updates.v0472Line",
+    changes: [
+      ["updates.v0472Change1", "track"],
+      ["updates.v0472Change2", "track"],
+      ["updates.v0472Change3", "track", "fix"],
+      ["updates.v0472Change4", "demand", "fix"],
+      ["updates.v0472Change5", "demand", "fix"],
+      ["updates.v0472Change6", "demand", "fix"],
+      ["updates.v0472Change7", "scheduling"],
+      ["updates.v0472Change8", "scheduling", "fix"],
+      ["updates.v0472Change12", "community", "fix"],
+      ["updates.v0472Change13", "performance"],
+      ["updates.v0472Change14", "performance"],
+      ["updates.v0472Change15", "performance", "fix"],
+      ["updates.v0472Change16", "performance", "fix"],
+      ["updates.v0472Change20", "other", "fix"],
+      ["updates.v0472Change21", "other", "fix"],
+      ["updates.v0472Change22", "other", "fix"],
+      ["updates.v0472Change23", "other", "fix"],
+    ],
+    sub: {
+      "updates.v0472Change8": ["updates.v0472Change9", "updates.v0472Change10", "updates.v0472Change11"],
+      "updates.v0472Change16": ["updates.v0472Change17", "updates.v0472Change18", "updates.v0472Change19"],
+    },
+  },
+  {
     version: "v0.4.7.1",
     at: "2026-11-26T16:23:08Z",
     line: "updates.v0471Line",
