@@ -31,7 +31,7 @@ import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stat
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
 import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
-import { Alert, Check, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
+import { Alert, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
 import { SplitStopDot } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
@@ -381,32 +381,6 @@ function PlainStops({ looks, colour, loop, ends, order, onDblClick, children }: 
 
 /** Train length (T-733): 1 car up to what the line's shortest platform fits. At the cap the line
  * stores 0, the most that fits, so it follows the platforms as a new line does. */
-/** T-3333, T-4986: the switch that runs the line's trains on every parallel track, shown where it
- * can or while it is on, and why it runs on fewer tracks while the switch is on. */
-function LinePairs({ l, st }: { l: LineInput; st: LineStats }) {
-  const w = world.value;
-  const ans = useClockQuery({ what: "linePairs", line: l.num }, [l.num, w?.version], (d) => ({ ok: d[0] === 1, why: d.length >= 3 ? [d[1], d[2]] as const : null }));
-  if (!w || (!st.pairs && !ans?.ok)) return null;
-  const name = (k: number) => stationNames(w).get(l.stops[k]) ?? "";
-  const why = st.pairs && ans?.why;
-  const n = 1 + (st.shareStopS?.length ?? 0);
-  const notice = !why ? null
-    : why[0] === 1 ? tr("lineInspector.pairsStop", { n, station: name(why[1]) })
-    : why[0] === 2 ? tr("lineInspector.pairsHop", { n, from: name(why[1]), to: name(why[1] + 1) })
-    : why[0] === 4 ? tr("lineInspector.pairsUnbuilt", { n })
-    : tr("lineInspector.pairsRoute", { n });
-  return (
-    <>
-      <ul class="rows">
-        <li>
-          <Check checked={!!pendingShown(`line:${l.num}`, "pairs", st.pairs)} onChange={(on) => void edit({ op: "linePairs", line: l.num, on })}>{tr("lineInspector.pairs")}</Check>
-        </li>
-      </ul>
-      {notice && <ul class="alerts"><Alert>{notice}</Alert></ul>}
-    </>
-  );
-}
-
 function TrainLength({ l, st }: { l: LineInput; st: LineStats }) {
   const [want, setWant] = useState<{ line: string; cars: number } | null>(null);
   const stations = world.value ? stationsById(world.value) : new Map<string, StationInput>();
@@ -1011,7 +985,7 @@ function RailLineInspector({ id }: { id: string }) {
             <Icon.rename />
           </button>
         )}
-        {(editingStops || st.exact) && (nStops >= 2 || !!st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
+        {(editingStops || st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
         {editingStops && st.hand && !st.exact && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}
@@ -1081,7 +1055,6 @@ function RailLineInspector({ id }: { id: string }) {
       <Schedule l={l} st={st} period={period} limits={limits} crowd={periods} canAuto={canAuto} copy={<ScheduleButtons l={l} st={st} />} />
       {st.status !== "broken" && <TrainType l={l} st={st} lev={lev} />}
       {st.status !== "broken" && <TrainLength l={l} st={st} />}
-      {st.status !== "broken" && <LinePairs l={l} st={st} />}
       {st.status === "running" && held.length > 0 && (
         <ul class="alerts">
           {[...new Set(held.map((h) => h.place))].map((place) => {
