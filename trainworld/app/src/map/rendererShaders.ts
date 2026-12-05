@@ -255,7 +255,9 @@ void main() {
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
   float tk = tram || turnback || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z);
-  float core = bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
+  // T-5464: nor its kind of track's (tram, high speed), so its colour fills the slot trafficBands.ts lays out
+  float lineK = trafficLine ? 1.0 : tw * tk * (hsr ? u_hsr.x : 1.0);
+  float core =bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);
   // lines sharing track side by side (T-1799): each a band narrower than a line, shifted across;
@@ -272,7 +274,7 @@ void main() {
   float bandW = (1.0 - bandOut) * muteW;
   // (T-3533: bare track is never drawn narrower than its two tracks' outer edges, G + lt, from the first zoom
   // they would be; a line keeps the ramp, its width is its riders' in the Traffic view)
-  float grow = (u_kind == 0 ? 1.0 : u_lanes.z) * max(0.0, lfw * (G + lt) - core * (bpShape ? 1.0 : wmul));
+  float grow = (u_kind == 0 ? 1.0 : u_lanes.z) * max(0.0, lfw * (G + lt) - (bpShape ? core : trafficLine ? u_width.x * wmul : core * wmul));
   float extra = sel ? u_width.y : 0.0;
   bool full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
@@ -301,7 +303,7 @@ void main() {
       w = (ghost ? core
         : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
         : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
-        : u_width.x * wmul * bandWidth(tk * (hsr ? u_hsr.x : 1.0) * tw, bandOut) * muteW + extra + cas) + grow;
+        : u_width.x * wmul * bandWidth(lineK, bandOut) * muteW + extra + cas) + grow;
     }
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)

@@ -1,11 +1,13 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { BAND_SHARE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, slotShift } from "./bandConstants";
-import { HSR_WIDTH } from "./rendererParts";
-import { DOUBLE_WIDTH, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
+import { BAND_GAP_PX, BAND_SHARE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, slotShift } from "./bandConstants";
+import { DOUBLE_WIDTH, SINGLE_WIDTH, STROKE_VS, TRAM_WIDTH } from "./rendererShaders";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
+// (rendererParts' imports read the page's address when loaded)
+(globalThis as Record<string, unknown>).location ??= { search: "" };
+const { HSR_WIDTH } = await import("./rendererParts");
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 // every width a line's stroke takes alone, as STROKE_VS multiplies them (tram, single and double track, high speed)
@@ -81,4 +83,47 @@ for (const offs of bundles) {
     }
   }
 }
-console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull capped; ${checked} strokes, trains and picks alike`);
+
+// T-5464: in the Traffic view a ribbon's slots are its lines' riders' widths side by side (trafficBands.ts placesOf), and
+// each line's colour fills its slot less the casing's pixel (BAND_GAP_PX) whatever its track (tram, rail, high speed):
+// no bare track down the middle of thin tram bands, no high-speed band over its neighbours. Read from STROKE_VS's own
+// `lineK`, the kind it passes `bandWidth`.
+const kFrom = STROKE_VS.indexOf("  bool trafficLine"), kTo = STROKE_VS.indexOf("\n", STROKE_VS.indexOf("  float lineK ="));
+assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)"), "STROKE_VS no longer sizes a line's band by lineK");
+const lineKOf = new Function("env", `with (env) {\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
+for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
+  for (const lfd of [0, 1]) {
+    const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, lfd, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
+    assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
+    assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
+  }
+}
+const riders = [0.15, 0.2, 0.25, 0.4, 0.6, 0.9, 1.3, 2.0];
+let traffic = 0;
+for (const W of [2, 4.3, 8.58, 14]) {
+  for (let n = 2; n <= 6; n++) {
+    for (let r = 0; r < riders.length; r++) {
+      const ws = Array.from({ length: n }, (_, s) => riders[(r + s * 3) % riders.length]);
+      const total = ws.reduce((a, b) => a + b, 0);
+      // the shader's colour: wmul x bandWidth(lineK = 1, 0) line widths (bandOut is 0 in the Traffic view), a pixel less
+      // in a ribbon, never under a pixel; centred on its slot (`a_wmul.yz`), the pull alike for every line on one track
+      const pull = ribbonPull(3, W);
+      let left = (total / 2) * W + pull, prevRight = NaN;
+      for (let s = 0; s < n; s++) {
+        const slotPx = ws[s] * W, mid = left - slotPx / 2;
+        const colour = Math.max(1, slotPx * bandWidth(1, 0) - BAND_GAP_PX);
+        const a = mid + colour / 2, b = mid - colour / 2;
+        const what = `line ${W} px, slot ${s} of ${n} at ${ws[s]} riders' width`;
+        // a band under two pixels is a pixel wide: it spills at most half of what it lacks each side
+        const spill = Math.max(0, (1 - slotPx) / 2) + 1e-9;
+        assert(a <= left + spill && b >= left - slotPx - spill, `colour within its slot (${what})`);
+        if (s > 0) assert(prevRight - a <= BAND_GAP_PX + 1e-9, `at most the casing's pixel between bands, no bare track (${what})`);
+        prevRight = b;
+        left -= slotPx;
+        traffic++;
+      }
+      assert(near(left, -(total / 2) * W + pull), `the ribbon's slots fill it exactly (line ${W} px, ${n} lines)`);
+    }
+  }
+}
+console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull capped; ${checked} strokes, trains and picks alike; ${traffic} Traffic view bands fill their slots`);
