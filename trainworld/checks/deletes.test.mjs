@@ -13,6 +13,14 @@ test('parses the Deletes block only', () => {
   assert.deepEqual(parseDeletes('## Deletes\nfiles: (paths that must not exist)\n').files, []);
 });
 
+test('CRLF line endings parse identically to LF', () => {
+  const crlf = parseDeletes(BRIEF.replace(/\n/g, '\r\n'));
+  assert.deepEqual(crlf, parseDeletes(BRIEF));
+  assert.deepEqual(crlf.symbols, ['partner_back', 'keep_backs']);
+  assert.deepEqual(crlf.files, ['sim/src/back.rs']);
+  assert.deepEqual(crlf.net, { op: '<=', n: -5 });
+});
+
 test('symbols, files and net lines', () => {
   const spec = parseDeletes(BRIEF);
   const pairs = [{ file: 'trainworld/sim/src/x.rs', before: lines(20), after: lines(10) }];

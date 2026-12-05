@@ -20,6 +20,7 @@ const list = (s) => s.split(',').map((x) => x.trim()).filter((x) => x && !/^\(.*
 
 // The text after "## Deletes" up to the next heading, as { symbols, files, net: { op, n } | null }, or null without the block.
 export function parseDeletes(text) {
+  text = text.replace(/\r\n?/g, '\n');
   const m = /^##\s+Deletes\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text);
   if (!m) return null;
   const spec = { symbols: [], files: [], net: null };
