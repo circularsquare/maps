@@ -40,6 +40,7 @@ import { createHash } from 'node:crypto';
 import { pinSelf } from './cores.mjs';
 import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
 import { CHANGES, branchDeltaIn, deltaFailures, deltaLine } from './branch-delta.mjs';
+import { trackRulesLine } from './track-rules.mjs';
 import { deletesIn } from './deletes.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -608,7 +609,11 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
   const { tw } = changes(dir, into);
   const long = lineLimitIn(dir, tw, into);
   if (long.length) throw new Error(lineLimitMessage(long));
-  const simple = simplificationGates(dir, tw, into, gate);
+  let simple = simplificationGates(dir, tw, into, gate);
+  // T-5492: report-only, never blocks a landing. `--enforce` (and a gate here) switch on after T-5484 lands.
+  if (tw.some((f) => f.startsWith('trainworld/sim/src/track/') || f === 'trainworld/docs/track-rules.md')) {
+    simple += `, ${trackRulesLine(path.join(dir, 'trainworld'))}`;
+  }
   const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];
