@@ -2,7 +2,7 @@
 // track of the place picked, red where trains head east (north on north-south track), blue the other way, grey both
 // ways, the picked ones bold, each with a small arrowhead at the end its trains head to (both ends two way, T-4848). A
 // click on a stroke picks that one track; on the one picked, the whole place again.
-// T-5457: on one track a click, and with Shift on any, makes it one way or two way; a right-click turns a one-way one around.
+// T-5457/T-5469: Shift-click on any track makes it one way or two way; a right-click turns a one-way one around.
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";
@@ -96,7 +96,7 @@ export function TrackPicture() {
           const head = (to: 1 | -1) => { const tip = to > 0 ? W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
           return (
             <g key={`${tr.edge}:${tr.slot}`} class="tp-track" role="button" aria-label={label(tr, i)} data-tip={tip(tr, i)} aria-pressed={on}
-              onClick={(e) => (e.shiftKey || tracks.length < 2 ? direct(tr, false) : pickTrack(tr))}
+              onClick={(e) => (e.shiftKey ? direct(tr, false) : pickTrack(tr))}
               onContextMenu={(e) => { e.preventDefault(); if (tr.dir !== null) direct(tr, true); }}>
               <rect x={0} y={y - STEP / 2} width={W} height={STEP} fill="transparent" stroke="none" />
               <g opacity={on ? 1 : 0.55}>
