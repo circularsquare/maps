@@ -230,6 +230,9 @@ export class NetworkRenderer {
   /** Metres a train on double track is drawn to the right of its line's centre line at the last
    * draw (T-658): 2 m once the two tracks have parted, 0 further out (picking) */
   laneShiftM = 0;
+  /** T-5460: CSS px each of double track's two drawn tracks lies off its centre line at the last draw, once they
+   * show apart (0 before): picking measures to the track drawn, so what lies between them can be picked */
+  laneRailPx = 0;
   /** T-1799: CSS px a band's shift of one line width (`Strokes.band`) is drawn at the last draw, 0
    * where lines sharing track are drawn as one stroke (picking); the same in metres for trains */
   bandPx = 0;

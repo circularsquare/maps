@@ -203,13 +203,18 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   rnd.laneReachPx = lanes.reach;
   rnd.laneShiftM = LANE_M / 2 * lanes.t;
   const G = lanes.gap * dpr;
+  // T-5130, T-5265: built track draws double track's two tracks apart until they touch (G <= its track's width), before
+  // lines and blueprint part
+  const byOverlay = opt.byLevel || opt.bySpeed || opt.byProfit;
+  const bareApart = G > (byOverlay ? 0.5 * wLine : c.wTrack) * SINGLE_WIDTH;
+  rnd.laneRailPx = lanes.t > 0 || bareApart ? 0.5 * lanes.gap : 0;
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
   const modes = lanes.t > 0 ? [1, 2, 3] : [0];
-  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, modes };
+  return { u, mute, lanes, bandOn, shades, fullPass, bpMid, bpRail, G, modes, bareApart };
 }
 
 function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
-  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, modes } = c;
+  const { zoom, dpr, opt, gl, n, vp, wLine, wTrack, wSel, casing, project, redraw, u, lanes, fullPass, G, modes, bareApart } = c;
   const picked = new Map<StrokeVao, { vao: StrokeVao; ranges: number[] | null }>();
   if (redraw) {
     rnd.strokeInstances = 0;
@@ -246,9 +251,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    // T-5130, T-5265: built track draws double track's two tracks apart until they touch (G <= eachCore)
-    const barePartPx = (opt.byLevel || opt.bySpeed || opt.byProfit ? 0.5 : 1) * SINGLE_WIDTH * width;
-    const strokeModes = kind === 0 && G > barePartPx ? [1, 2, 3] : modes;
+    const strokeModes = kind === 0 && bareApart ? [1, 2, 3] : modes;
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);

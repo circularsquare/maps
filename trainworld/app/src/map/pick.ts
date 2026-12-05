@@ -136,7 +136,9 @@ const widestShift = new WeakMap<Int16Array, [number, number]>();
  * (`Strokes.band`, `slot` CSS px a shift of one line width; T-1799): then the band under the pointer
  * wins, else the nearest within the slop. Also used by the track tooltip (trackHover.ts, T-157) to
  * find the segment `pick` hit. `wide` and `widePx`: per segment, the drawn width as a multiple of
- * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. */
+ * `widePx` (line widths by riders, T-227); a segment drawn wider than the slop is hit anywhere across it. The network's
+ * track, once double track's two tracks are drawn apart (`laneRailPx`), takes the segment whose drawn track is nearest
+ * the pointer instead (T-5460). */
 export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number, py: number, best: number, band?: Int16Array | null, slot = 0, accept?: (index: number) => boolean, wide?: Float32Array | null, widePx = 0, only?: Int32Array): [number, number, boolean?] {
   // T-180: a segment whose box, grown by the slop and its sideways shift (and a pixel to spare),
   // misses the pointer cannot be within the slop, so it is skipped before the exact sum: first in
@@ -149,6 +151,8 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   if (!at && ov.globe) return [-1, best];
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
   const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
+  // T-5460: the network's track with double track drawn apart: the nearest drawn track within the slop, not the topmost
+  const T = ov.renderer.net?.track, rails = !bands && T?.seg === seg ? ov.renderer.laneRailPx : 0, lane = rails ? T!.lane : undefined;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
   const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
   let maxShift = 0;
@@ -208,11 +212,19 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
       x0 += (dy / l) * o0, y0 += (-dx / l) * o0, x1 += (dy / l) * o1, y1 += (-dx / l) * o1;
       dx = x1 - x0, dy = y1 - y0;
     }
-    const l2 = dx * dx + dy * dy;
-    const t = l2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
-    const d = (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
+    const d = segD2(px, py, x0, y0, x1, y1);
     if (!bands) {
-      if (d < Math.max(best, half * half)) return [i, d];
+      if (!(d < Math.max(best, half * half))) continue;
+      if (!rails) return [i, d];
+      // T-5460: parted double track is still hit anywhere across its pair, but ranks by its nearer drawn track, so a
+      // crossover drawn between the two is picked where it is the nearer
+      const l0 = lane ? lane[i * 2] / 255 : 1, l1 = lane ? lane[i * 2 + 1] / 255 : 1;
+      let r = d;
+      if (l0 > 0 || l1 > 0) {
+        const nx = dy / (Math.hypot(dx, dy) || 1), ny = -dx / (Math.hypot(dx, dy) || 1), a = rails * l0, b = rails * l1;
+        r = Math.min(segD2(px, py, x0 + nx * a, y0 + ny * a, x1 + nx * b, y1 + ny * b), segD2(px, py, x0 - nx * a, y0 - ny * a, x1 - nx * b, y1 - ny * b));
+      }
+      if (r < bestD) (bestI = i), (bestD = r);
       continue;
     }
     // the band under the pointer, topmost first; else the nearest (the third value: under it)
@@ -221,6 +233,13 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     if (d < Math.max(best, half * half) && d < bestD) (bestI = i), (bestD = d);
   }
   return bestI >= 0 ? [bestI, bestD] : [-1, best];
+}
+
+/** squared distance from (px, py) to the segment (x0, y0)-(x1, y1) */
+function segD2(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
+  return (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
 }
 
 /** Up to `max` different lines with a stroke under the pointer, in `pick`'s order: the selected
