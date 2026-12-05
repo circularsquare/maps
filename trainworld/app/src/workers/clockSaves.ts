@@ -65,17 +65,19 @@ export function exportGame() {
   host?.post({ kind: "export" });
 }
 /** T-1447: the picked track and stations copied into game `origin` as blueprint waiting for its next load, named after
- * `from`; `left`: picked pieces and stations the copy left out. Not ok with no game, nothing copyable or no storage. */
-const copies = new Map<number, (a: { ok: boolean; left: number }) => void>();
+ * `from`; `left`: picked pieces and stations the copy left out, `why` (T-5458) the refusals that did. Not ok with no
+ * game, nothing copyable or no storage. */
+export type Copied = { ok: boolean; left: number; why: string[] };
+const copies = new Map<number, (a: Copied) => void>();
 let copySeq = 0;
-export function resolveCopy(seq: number, a: { ok: boolean; left: number }) {
+export function resolveCopy(seq: number, a: Copied) {
   copies.get(seq)?.(a);
 }
-export function copyTo(origin: string, from: string, edges: number[], stations: number[]): Promise<{ ok: boolean; left: number }> {
-  if (!host) return Promise.resolve({ ok: false, left: 0 });
+export function copyTo(origin: string, from: string, edges: number[], stations: number[]): Promise<Copied> {
+  if (!host) return Promise.resolve({ ok: false, left: 0, why: [] });
   const seq = ++copySeq;
   return new Promise((done) => {
-    const late = setTimeout(() => copies.get(seq)?.({ ok: false, left: 0 }), 60_000);
+    const late = setTimeout(() => copies.get(seq)?.({ ok: false, left: 0, why: [] }), 60_000);
     copies.set(seq, (a) => { clearTimeout(late); copies.delete(seq); done(a); });
     host!.post({ kind: "copyTo", seq, origin, from, edges, stations });
   });

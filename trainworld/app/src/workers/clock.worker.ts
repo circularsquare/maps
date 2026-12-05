@@ -898,9 +898,9 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   copyTo: async (msg) => {
     // T-1447: the pick as a clip waiting for game `origin`'s next load
     const bytes = api!.clip(new Uint32Array(msg.edges), new Uint32Array(msg.stations));
-    const left = api!.clip_left_out();
+    const left = api!.clip_left_out(), why = api!.left_why().split("\n").filter(Boolean);
     const ok = bytes.length > 0 && await writeClip({ origin: msg.origin, from: msg.from, at: Date.now(), level: SAVE_LEVEL, bytes });
-    send({ kind: "copied", seq: msg.seq, ok, left });
+    send({ kind: "copied", seq: msg.seq, ok, left, why });
   },
   stationName: (msg) => {
     // T-4214: stations placed before their name came take it now, in the state their edit's follow-up sends (it goes ahead

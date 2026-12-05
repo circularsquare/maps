@@ -19,6 +19,7 @@ import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlo
 import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, readOtherDbSlot, slotName, WHOLE_PANEL, writeClonedSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
 import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
+import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
 import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
 import { saveRefusal } from "../game/memoryCheck";
@@ -701,7 +702,9 @@ function CopyActions({ group, slot }: { group: GameGroup; slot: SaveSlot }) {
     setMsg("");
     const r = await copyPickTo(group.origin);
     setState(r.ok ? "done" : "");
-    setMsg(!r.ok ? t("copyPanel.failed") : r.left ? t("copyPanel.copiedLeft", { count: r.left }) : t("copyPanel.copied"));
+    // T-5458: what was left out says why
+    const left = () => [t("copyPanel.copiedLeft", { count: r.left }), describeIssues(r.why)].filter(Boolean).join(" ");
+    setMsg(!r.ok ? t("copyPanel.failed") : r.left ? left() : t("copyPanel.copied"));
   };
   const open = () => guard.ask(async () => {
     if (!account) { manageSaveSlot("open", slot.key); savesOpen.value = false; return; }

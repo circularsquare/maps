@@ -7,6 +7,7 @@ import { bpPicked, type BpPicked } from "./blueprintPick";
 import { gameReady } from "./loading";
 import { edit, say, world } from "./world";
 import { copyTo, gameStamp, saveSlotsState } from "../workers/clockClient";
+import type { Copied } from "../workers/clockSaves";
 import { listClips } from "../workers/saveFile";
 import { slotOrigins } from "../workers/versions";
 import { locateNodes } from "../ui/locate";
@@ -16,9 +17,9 @@ import { t } from "../i18n";
 export const copying = signal<BpPicked | null>(null);
 
 /** The pick being copied, copied into game `origin`. */
-export function copyPickTo(origin: string): Promise<{ ok: boolean; left: number }> {
+export function copyPickTo(origin: string): Promise<Copied> {
   const p = copying.peek(), s = saveSlotsState.peek();
-  if (!p) return Promise.resolve({ ok: false, left: 0 });
+  if (!p) return Promise.resolve({ ok: false, left: 0, why: [] });
   return copyTo(origin, s.slots.find((x) => x.key === s.active)?.name ?? s.viewing?.name ?? "", p.edges, p.stations);
 }
 

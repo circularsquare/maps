@@ -917,8 +917,9 @@ export type FromClock =
   /** the save file, for the player to keep: `bytes` for a share, else in `parts` (T-3869: never one buffer); `error`
    * (a message key) when it could not be made */
   | { kind: "exported"; bytes?: Uint8Array; parts?: Uint8Array[]; day: number; share?: true; error?: string }
-  /** T-1447: "copyTo" stored its clip (`ok`); `left`: picked pieces and stations left out of it */
-  | { kind: "copied"; seq: number; ok: boolean; left: number }
+  /** T-1447: "copyTo" stored its clip (`ok`); `left`: picked pieces and stations left out of it, `why` (T-5458) the
+   * refusals that left them out as `issue_kinds` kinds */
+  | { kind: "copied"; seq: number; ok: boolean; left: number; why: string[] }
   /** T-3869: a save found no memory: the page replaces its demand workers, giving back what they hold, and answers
    * "roomMade" */
   | { kind: "room" }

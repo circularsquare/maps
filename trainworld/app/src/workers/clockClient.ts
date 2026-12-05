@@ -1176,7 +1176,7 @@ export class ClockClient {
         askBeforeLeaving(msg.on);
         break;
       case "copied":
-        resolveCopy(msg.seq, { ok: msg.ok, left: msg.left });
+        resolveCopy(msg.seq, { ok: msg.ok, left: msg.left, why: msg.why });
         break;
       case "exported": {
         if (msg.share) { resolveShareExport(msg.bytes ?? null); break; }

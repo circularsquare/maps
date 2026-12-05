@@ -268,6 +268,8 @@ pub struct TrackApi {
     clip_left: u32,
     /// T-1447: what the last `paste` added and left out (`last_paste`).
     pasted: Vec<u32>,
+    /// T-5458: the refusals that left track or stations out of the last `clip` or `paste`, as `issue_kinds` gives them.
+    left_why: Vec<String>,
 }
 
 // T-2820: the last panic's message, as the demand module's (`demand::wasm`), for the clock worker's
@@ -456,6 +458,7 @@ impl TrackApi {
             owed_from: None,
             clip_left: 0,
             pasted: vec![],
+            left_why: vec![],
         }
     }
 }

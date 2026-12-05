@@ -3,7 +3,7 @@
 //! what it refuses by name and tries the rest again.
 
 use super::*;
-use crate::track::net::{path_edge, with_piece};
+use crate::track::net::{face_planned, path_edge, with_piece, PathEntry, PlatformAt, RoutedBack};
 use std::collections::{HashMap, HashSet};
 
 /// Most rounds of leaving out what the checks refuse.
@@ -42,10 +42,13 @@ fn lines_within(src: &Network, edges: &HashSet<u32>, stations: &HashSet<u32>) ->
 
 fn want_of(src: &Network, edges: &[u32], stations: &[u32]) -> Want {
     let edges: Vec<u32> = edges.iter().copied().filter(|&e| src.edge_ok(e)).collect();
+    let es: HashSet<u32> = edges.iter().copied().collect();
     let ends: HashSet<u32> = edges.iter().flat_map(|&e| [src.edge_a[e as usize], src.edge_b[e as usize]]).collect();
-    // a station on track goes with some of its track; a port or a BRT station stands on none
-    let stations: Vec<u32> = stations.iter().copied().filter(|&n| src.station_data(n).is_some_and(|s| s.berth.is_some() || s.road.is_some() || ends.contains(&n))).collect();
-    let (es, ss): (HashSet<u32>, HashSet<u32>) = (edges.iter().copied().collect(), stations.iter().copied().collect());
+    // a station on track goes with some of its track (an anchor with the piece it stands inside); a port or a BRT
+    // station stands on none
+    let on_track = |n: u32| ends.contains(&n) || src.anchor_of(n).is_some_and(|(e, _)| es.contains(&e));
+    let stations: Vec<u32> = stations.iter().copied().filter(|&n| src.station_data(n).is_some_and(|s| s.berth.is_some() || s.road.is_some() || on_track(n))).collect();
+    let ss: HashSet<u32> = stations.iter().copied().collect();
     let both = |p: &[u32; 2]| ss.contains(&p[0]) && ss.contains(&p[1]);
     Want { lines: lines_within(src, &es, &ss), links: src.links_live().filter(both).collect(), apart: src.apart_live().filter(both).collect(), edges, stations }
 }
@@ -55,6 +58,10 @@ impl Want {
         let Some(i) = self.edges.iter().position(|&x| x == e) else { return false };
         self.edges.swap_remove(i);
         self.lines.retain(|&l| !src.line_path(l).iter().any(|&p| path_edge(p) == e));
+        let anchors: Vec<u32> = self.stations.iter().copied().filter(|&n| src.anchor_of(n).is_some_and(|(p, _)| p == e)).collect();
+        for n in anchors {
+            self.drop_station(src, n);
+        }
         true
     }
     fn drop_station(&mut self, src: &Network, n: u32) -> bool {
@@ -75,13 +82,16 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     use Issue::*;
     match *i {
         Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge } | StationTrack { edge } | EdgeLoop { edge }
-        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge } | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. } => (vec![edge], vec![], vec![]),
-        Crossing { e1, e2, .. } => (vec![e1, e2], vec![], vec![]),
+        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge } | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. }
+        | AddTrack { edge, .. } => (vec![edge], vec![], vec![]),
+        Crossing { e1, e2, .. } | FlatCrossing { e1, e2 } => (vec![e1, e2], vec![], vec![]),
         NoSuchNode { node } | TooManyPorts { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
         | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
         | PlatformTooLong { node } | PlatformStation { node } | PlatformJunction { node } | PlatformJoint { node } | PlatformNotLevel { node }
         | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
-        | PortBerth { node } | NotAtBrtStation { node } | StrokeTooShort { node } => (vec![], vec![node], vec![]),
+        | PortBerth { node } | NotAtBrtStation { node } | StrokeTooShort { node } | PlatformOffTrack { node } | NoRoomToSpread { node }
+        | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } | StationClear { node, .. } => (vec![], vec![node], vec![]),
+        PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayReach { line } | OneWayNoWay { line } | PurposeLine { line } | OneTrackStop { line, .. } | LineSchedule { line }
         | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } | CrossoverInUse { line } | ExactStopInUse { line, .. }
@@ -104,12 +114,22 @@ impl TrackApi {
         tmp.unlimited = true;
         let placed = tmp.place(src, want, false);
         self.clip_left = asked - placed.as_ref().map_or(0, |w| (w.edges.len() + w.stations.len()) as u32);
+        self.left_why = std::mem::take(&mut tmp.left_why);
         if placed.is_none() { vec![] } else { tmp.save() }
     }
 
     /// T-1447: picked pieces and stations the last `clip` left out.
     pub fn clip_left_out(&self) -> u32 {
         self.clip_left
+    }
+
+    /// T-5458: why the last `clip` or `paste` left track or stations out: the refusals' kinds as `issue_kinds` gives
+    /// them, one per line, each once; empty where nothing was refused (a picked station whose track was not picked).
+    pub fn left_why(&self) -> String {
+        let mut v = self.left_why.clone();
+        v.sort();
+        v.dedup();
+        v.join("\n")
     }
 
     /// T-1447: whether a clip written at save level `level` can be pasted: 0 it can, 1 a newer build wrote it (a level
@@ -129,6 +149,7 @@ impl TrackApi {
     /// in. 0 when anything went in; else the last refusal's issue count, at least 1.
     pub fn paste(&mut self, bytes: &[u8], level: u32) -> u32 {
         self.pasted = vec![0, 0, 0, 0];
+        self.left_why.clear();
         let Ok(src) = save::decode_at(bytes, level) else {
             self.issues.clear();
             return 1;
@@ -178,15 +199,18 @@ impl TrackApi {
         let whole = self.copy_round(src, want.clone(), &mut ids, clear_sep, false);
         let placed = match whole {
             Ok(w) => Some(w),
-            Err(left) if left.is_empty() => None,
-            Err(left) => {
+            Err((left, _)) if left.is_empty() => None,
+            Err((left, _)) => {
                 let mut done: Option<Want> = None;
                 for part in parts(src, &left) {
-                    if let Ok(w) = self.copy_round(src, part, &mut ids, clear_sep, done.is_some()) {
-                        let d = done.get_or_insert_with(Want::default);
-                        d.edges.extend(w.edges);
-                        d.stations.extend(w.stations);
-                        d.lines.extend(w.lines);
+                    match self.copy_round(src, part, &mut ids, clear_sep, done.is_some()) {
+                        Ok(w) => {
+                            let d = done.get_or_insert_with(Want::default);
+                            d.edges.extend(w.edges);
+                            d.stations.extend(w.stations);
+                            d.lines.extend(w.lines);
+                        }
+                        Err((_, why)) => self.left_why.extend(why),
                     }
                 }
                 done
@@ -200,11 +224,13 @@ impl TrackApi {
     }
 
     /// Rounds of one edit adding `want`, each leaving out what the last refusal named. `join`: taken back with the
-    /// edit before (`run`'s `join`). Ok with what went in; Err with what is left when a refusal named none of it.
-    fn copy_round(&mut self, src: &Network, mut want: Want, ids: &mut Ids, clear_sep: bool, join: bool) -> Result<Want, Want> {
+    /// edit before (`run`'s `join`). Ok with what went in; Err with what is left when a refusal named none of it, and
+    /// that refusal's kinds. The kinds of refusals that left track or stations out go on `left_why`.
+    fn copy_round(&mut self, src: &Network, mut want: Want, ids: &mut Ids, clear_sep: bool, join: bool) -> Result<Want, (Want, Vec<String>)> {
+        let mut last = vec![];
         for _ in 0..ROUNDS {
             if want.is_empty() {
-                return Err(want);
+                return Err((want, last));
             }
             let op = Op::Batch(self.ops_for(src, &want, ids, clear_sep));
             let was = std::mem::replace(&mut self.join, join);
@@ -216,8 +242,12 @@ impl TrackApi {
             let rev = |m: &HashMap<u32, u32>| -> HashMap<u32, u32> { m.iter().map(|(&k, &v)| (v, k)).collect() };
             let (edge_src, node_src, line_src) = (rev(&ids.edge), rev(&ids.node), rev(&ids.line));
             let mut dropped = false;
-            for i in std::mem::take(&mut self.issues) {
-                let (es, ns, ls) = named(&i);
+            let issues = std::mem::take(&mut self.issues);
+            // a refusal naming a line names it by this network's id, which the player's game does not share
+            last = issues.iter().filter(|i| named(i).2.is_empty()).map(|i| issue_kind(&self.w.net, i)).collect();
+            for i in &issues {
+                let had = want.edges.len() + want.stations.len();
+                let (es, ns, ls) = named(i);
                 for e in es {
                     if let Some(&s) = edge_src.get(&e) { dropped |= want.drop_edge(src, s); }
                 }
@@ -235,12 +265,16 @@ impl TrackApi {
                         if let Some(k) = want.lines.iter().position(|&x| x == s) { want.lines.swap_remove(k); dropped = true; }
                     }
                 }
+                if want.edges.len() + want.stations.len() < had {
+                    self.left_why.push(issue_kind(&self.w.net, i));
+                }
             }
             if !dropped {
-                return Err(want);
+                return Err((want, last));
             }
         }
-        Err(want)
+        self.left_why.extend(last.iter().cloned());
+        Err((want, last))
     }
 
     /// The ops adding `want`: nodes, track, stations, lines, then links and kept-apart pairs, every new id from `ids`.
@@ -281,8 +315,15 @@ impl TrackApi {
                 ops.push(Op::Conns { node: id, conns });
             }
         }
+        let picked: HashSet<u32> = want.edges.iter().copied().collect();
         for &n in &want.stations {
             let Some(mut s) = src.station_data(n) else { continue };
+            // platforms on the copied pieces, laid as Construct would leave them since the copy is all blueprint; one on
+            // a piece not copied is left out
+            s.at = s.at.iter().filter_map(|&a| match a {
+                PlatformAt::On { piece, key, mid, face } => picked.contains(&piece).then(|| PlatformAt::On { piece: ids.edge[&piece], key, mid, face: if s.built { face_planned(face) } else { face } }),
+                slot => Some(slot),
+            }).collect();
             s.off &= !s.built;
             s.built = false;
             s.day = 0;
@@ -310,6 +351,14 @@ impl TrackApi {
             d.group_name.clear();
             d.outer.clear();
             ops.push(Op::Line { id, data: Some(d) });
+            // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
+            if let Some(b) = src.kept_back(l) {
+                let stops: Option<Vec<u32>> = b.stops.iter().map(|n| want.stations.contains(n).then(|| ids.node[n])).collect();
+                let path: Option<Vec<PathEntry>> = b.path.iter().map(|&p| picked.contains(&path_edge(p)).then(|| with_piece(p, ids.edge[&path_edge(p)]))).collect();
+                if let (Some(stops), Some(path)) = (stops, path) {
+                    ops.push(Op::Back { id, back: Some(RoutedBack { stops, path }) });
+                }
+            }
         }
         for &[a, b] in &want.links {
             let (a, b) = (ids.node[&a], ids.node[&b]);
@@ -345,14 +394,16 @@ fn parts(src: &Network, want: &Want) -> Vec<Want> {
         if !by.contains_key(&r) { order.push(r); }
         by.entry(r).or_default().edges.push(e);
     }
+    // an anchor goes with the piece it stands inside
+    let at = |n: u32| src.anchor_of(n).filter(|(e, _)| want.edges.contains(e)).map_or(n, |(e, _)| src.edge_a[e as usize]);
     for &n in &want.stations {
-        let r = find(&mut root, n);
+        let r = find(&mut root, at(n));
         if !by.contains_key(&r) { order.push(r); }
         by.entry(r).or_default().stations.push(n);
     }
     for &l in &want.lines {
         if let Some(&s) = src.line_stops(l).first() {
-            let r = find(&mut root, s);
+            let r = find(&mut root, at(s));
             if let Some(p) = by.get_mut(&r) { p.lines.push(l); }
         }
     }
