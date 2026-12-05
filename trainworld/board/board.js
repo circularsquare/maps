@@ -222,6 +222,7 @@ async function load(failed) {
     const r = await fetch(`history.json?t=${Date.now()}`, { cache: 'no-store' });
     HIST = r.ok ? await r.json() : null;
   } catch (e) { HIST = null; }
+  await loadLineCounts();
   ARCHIVED = new Set(DATA.archived || []);
   ARCHIVE = null;
   for (const k of Object.keys(NOTES_CACHE)) if (NOTES_CACHE[k].state !== 'loading') loadNotes(k, true);
@@ -443,11 +444,9 @@ function render() {
   if (!DATA) return;
   buildView();
   renderTop();
-  const req = view === 'requests';
-  const cl = view === 'changelog';
-  for (const id of ['#strip', '#history', '#grid-wrap']) $(id).hidden = req || cl;
-  $('#requests').hidden = !req;
-  $('#changelog').hidden = !cl;
+  const req = view === 'requests', cl = view === 'changelog';
+  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap']) $(id).hidden = req || cl;
+  $('#requests').hidden = !req; $('#changelog').hidden = !cl;
   $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : 'Search lines and tasks';
   $('#v-board').setAttribute('aria-pressed', String(!req && !cl));
   $('#v-requests').setAttribute('aria-pressed', String(req));
@@ -457,6 +456,7 @@ function render() {
   else {
     renderStrip();
     renderHistory();
+    renderLineCounts();
     renderGrid();
   }
   renderWarnings();

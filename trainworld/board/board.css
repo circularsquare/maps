@@ -899,21 +899,24 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 }
 
 /* open tasks over time (T-3504) */
-#history { margin: 4px 0 10px; }
-#history .hhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
-#history .hhead b { font-size: 12px; color: var(--muted); }
-#history .hnow { font-weight: 700; }
-#history .hmeta { color: var(--muted); font-size: 12px; }
-#history .hsw { display: inline-flex; gap: 2px; }
-#history button { border: 1px solid var(--line); background: transparent; border-radius: 4px; padding: 0 7px; font-size: 12px; cursor: pointer; }
-#history button[aria-pressed="true"] { background: var(--soft); border-color: var(--muted); }
-#history .hbody { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; margin-top: 2px; }
-#history svg { display: block; flex: none; }
-#history svg text { fill: var(--muted); font-size: 10px; font-family: inherit; }
-#history svg .grid { stroke: var(--line); stroke-width: 1; }
-#history svg .tot { fill: none; stroke: var(--text); stroke-width: 1.3; }
-#history svg text.totl { fill: var(--text); font-weight: 700; }
-#history .hkey { display: flex; flex-direction: column; gap: 0; font-size: 12px; padding-top: 4px; }
-#history .hkey span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-#history .hkey i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-#history .hkey em { color: var(--muted); font-style: normal; margin-left: 4px; }
+/* #history and #linecounts (T-5468) share these */
+.histbox { margin: 4px 0 10px; }
+.histbox .hhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.histbox .hhead b { font-size: 12px; color: var(--muted); }
+.histbox .hnow { font-weight: 700; }
+.histbox .hmeta { color: var(--muted); font-size: 12px; }
+.histbox .hsw { display: inline-flex; gap: 2px; }
+.histbox button { border: 1px solid var(--line); background: transparent; border-radius: 4px; padding: 0 7px; font-size: 12px; cursor: pointer; }
+.histbox button[aria-pressed="true"] { background: var(--soft); border-color: var(--muted); }
+.histbox .hbody { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; margin-top: 2px; }
+.histbox svg { display: block; flex: none; }
+.histbox svg text { fill: var(--muted); font-size: 10px; font-family: inherit; }
+.histbox svg .grid { stroke: var(--line); stroke-width: 1; }
+.histbox svg .tot { fill: none; stroke: var(--text); stroke-width: 1.3; }
+.histbox svg text.totl { fill: var(--text); font-weight: 700; }
+.histbox svg .mile { stroke: var(--muted); stroke-dasharray: 3 3; }
+.histbox svg .hov { stroke: var(--text); stroke-width: 1; }
+.histbox .hkey { display: flex; flex-direction: column; gap: 0; font-size: 12px; padding-top: 4px; }
+.histbox .hkey span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.histbox .hkey i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.histbox .hkey em { color: var(--muted); font-style: normal; margin-left: 4px; }

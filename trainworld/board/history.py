@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build  # noqa: E402
+import linecounts  # noqa: E402
 
 TW = HERE.parent
 REPO = TW.parent
@@ -93,6 +94,7 @@ def now_stamp():
 
 
 def record(force=False):
+    linecounts.record()          # keyed on master's head: free when nothing landed
     rows = read_rows()
     if rows and not force:
         last = dt.datetime.strptime(rows[-1]["t"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc)
