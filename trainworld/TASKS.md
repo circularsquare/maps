@@ -225,10 +225,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Market zone_row_each and selection_all/selection_rail cache landed (1,541 Rust tests pass), measure North America vs NYC bubble answer on master before closing.
   - Goal: Bring the North America answer close to NYC.
   - Other: Plan: a rail-only pass per part and a cache of zone rows. notes/T-2747.md
-- T-5453 [P2] {L:solve-speed} Cut big-save load times via stand-in cache & Phase B (taking, 2026-12-04, agent load-time-standin)
-  - Context: Anita 12-04 (audited Fable plan): make warm loads much more common via (1) debounced autosave/visibilitychange provisional stand-in cache for unfinalized edits, (2) stand-in on city-pack/detail change dropping bubbles, (3) Phase B drop obsolete 2nd network load & parallelize fetches, (4) fix T-3373 B split-pool worker skew (5.9x Belgrade / 2.5x Tokyo). Ruled out: early cold-load card dismiss, precomputed real-network starts.
-  - Goal: Big-save reloads after unfinalized edits or city-pack updates open immediately with stand-in figures and refresh in background; Phase B and split-pool balance cut real wait.
-  - Other: notes/load-time-plan-2026-12-04.md; artifacts/trainworld/gemini/load-time-fable-audit.md
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -242,9 +238,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
-- T-5451 [P3] {L:small-fixes} Show all-cities country mode shares using stored bare walk/car splits
-  - Context: Anita 12-04: in the Cities panel with 'Show countries' enabled, country ridership shares currently only sum regions that are loaded (omitting unbuilt cities). Would rather show figures reflective of all cities in the country without loading unbuilt cities, by storing each city's fixed bare walk-vs-car trip split and adding it in.
-  - Goal: Country rows in the Cities panel reflect all cities in each country by combining loaded cities' live results with stored per-city bare walk/car baseline splits, without loading unbuilt cities.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -559,9 +552,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 0 reference doc, Stage 6a pan-leak fixes (-276 MB on NYC), and Stage 2 map tile cache slider (Auto 12 mobile / 28 desktop, range 8-60, Neon PASS) landed. Next: verify GPU drop on NYC pan when cores free, Stage 1 aux worker near-screen only, and Stages 3-5 opt-in ghosting.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
   - Other: notes/T-5382-plan.md
-- T-5452 [P2] {L:memory} Extend perf-ledger with pan memory & add dated cache registry
-  - Context: Anita 12-04: memory drifted across updates and parallel sibling caches were missed. Extend perf-ledger.jsonl with a post-pan step, per-bucket memory (GPU, page, clock, solving, aux, native malloc), big-save vs single-city delta, and a trend summary across releases. Add a living Caches & Memory Fixes Registry table to docs/memory-breakdown.md with an explicit Last updated date stamp so staleness is obvious.
-  - Goal: perf-ledger tracks load/edit speed, downloads, settled and post-pan per-bucket memory with a trend table, and docs/memory-breakdown.md holds a dated registry of major caches and past memory fixes.
 - T-3523 [P3] {L:open-source} {after:0.5 publish and post-0.5 bug-fixing wave} Make the public repo the real one
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
@@ -636,22 +626,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 0 (--lib default) and Stage 1 (21 redundant tests / 81 lines folded, Neon PASS) landed; remaining trims ride with T-5420, T-5416, and T-5414 deletions.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5424 [P1] {L:track-rework} {after:T-5426} Replace 450 m stub cap with wrong-way running cost
-  - Context: Neon-approved design notes/T-5424-T-5426.md landed (R2 PASS); implement after T-5420 and T-5426.
-  - Goal: No hard-coded 450 m stub length cap; T-4863 and long hand-drawn tail/crossover tests both pass.
-  - Other: notes/T-5415.md
 - T-5425 [P1] {L:track-rework} {after:T-5422} Live claude_play recreation of full London Piccadilly Line
   - Context: Playtest blueprint (a68f86c4d) and MCP safe screenshot PNG + export_save tools landed (Neon PASS). Run full London Piccadilly Line live playtest after T-5422 lands.
   - Goal: Complete Piccadilly Line topology built and running in live browser via claude_play.py with .save, screenshots, and bug list.
   - Other: notes/handoff.md
-- T-5426 [P1] {L:track-rework} Allow balloon-loop lines with first two stops on one-way loop (taking, 2026-12-04, agent balloon-loop-routing)
-  - Context: Neon-approved design notes/T-5424-T-5426.md landed (4c41753ea): gate cycle.rs:250 on turn_s + lent turnaround in match_run covering Tallinn tram loop and Heathrow T4.
-  - Goal: Both 2-stops-on-loop and trunk+loop lines route cleanly via cycle.rs with regression test matching Tallinn/Heathrow T4 balloon loops.
-  - Other: artifacts/trainworld/tallinn-repro-day75.save
-- T-5428 [P1] {L:track-rework} Delete REVERSAL_SEARCH_S and add T-5415 Stage 2 tests (taking, 2026-12-04, agent delete-reversal-search)
-  - Context: Split from T-5420 after Neon audit (artifacts/trainworld/gemini/t5420-s2-audit.md) so Stage 2a lands green first without mixing hop-search shifts. Delete REVERSAL_SEARCH_S and relaxed search from paths.rs and params.rs, port route.rs drawn_crossover step 3 to Corridor::walk, and add the 9 Stage 2 tests.
-  - Goal: paths.rs <= 1,560 lines without REVERSAL_SEARCH_S and all 9 Stage 2 tests pass.
-  - Other: notes/T-5415.md
 - T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
   - Context: Anita 12-04: recover most of the edit-speed regression from live, lower priority than track rework. constructAll re-runs apply_rerouted_checked, derive, validate, and synchronous services_after on already-checked blueprints; deleteTracks runs plan_removal twice, trial_check, and synchronous run() instead of run_answered().
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
@@ -660,14 +638,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Fix landed on master (deleted bend() smoothstep warping; fresh local tangent-arc curves with settings-keyed cache, two-way flip, per-request localOff, and center-line leaveOf; 7128 unit tests pass). Repeat stays open until Anita confirms snaking is gone on 8800.
   - Goal: Track ghost draws clean local curves between sim previews for starts on existing track/stations and all modes without snaking; verified by Anita on 8800.
   - Other: notes/repeats.md; notes/T-5443.md
-- T-5445 [P1] {L:track-rework} Unify Slot node station actions with anchor stations
-  - Context: Unification audit 12-04 (Cluster 1): PlatformAt::Slot node stations disable click-to-remove platform (PlatformPicture/platpic.rs), lose track count/island in Copy layout (layout.rs), report cut instead of oneWay on one-way blocks (lines.rs), and skip track-purpose filtering (platforms.rs/platgoal.rs).
-  - Goal: Slot node stations support click-to-remove platform, accurate Copy layout, one-way reach reasons, and track-purpose filtering identically to On anchor stations.
-  - Other: notes/unification-audit-2026-12-04.md
-- T-5448 [P2] {L:track-rework} {after:T-5416} Allow Line Inspector stop edits on partly-built lines
-  - Context: Unification audit 12-04 (Cluster 4): LineInspector and ExactStops disable remove/reorder/split/pick whenever planStops is set, even though passed-stop add, sorting, Exact toggle, and map/GroupInspector edits still work. Best done cleanly on top of T-5416 RunStop model.
-  - Goal: Line Inspector allows removing, reordering, splitting, and picking stops on partly-built lines consistently with map and GroupInspector edits.
-  - Other: notes/unification-audit-2026-12-04.md
+- T-5456 [P3] {L:track-rework} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
+  - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
+  - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
+- T-5455 [P1] {L:track-rework} {after:T-5416} Auto-crossovers match host track kind and support outer bundle tracks (taking, 2026-12-04, agent autoxo-kind-outer)
+  - Context: Anita 12-04: crossovers.rs hardcodes TrackKind::Regular for family-0 rail (downgrading high-speed lines' auto-crossovers), and outer-track crossovers on a straight 4-track AABB refused with NoRoomForCrossovers.
+  - Goal: Auto-laid crossovers match their host track kind (including high-speed, keeping current curvature target) and place cleanly between any two tracks in a 3+/4-track bundle (including outer tracks 0<->3 on AABB).
+- T-5462 [P1] {L:track-rework} {after:T-5455} Shorter default auto-crossovers and overlapping X scissors
+  - Context: Auto-laid crossovers currently target full line speed (v_cap: ~170m at 160 km/h, ~320m at 300 km/h) and Terminal double crossovers lay two consecutive spans. Per Anita (2026-12-04): cap default auto-crossover speed (~55-60 km/h, ~3x shorter; manual crossovers uncapped) and prefer overlapping X scissors on one host span over two consecutive crossovers. Brief: notes/brief-t5462-short-x-crossovers.md.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
