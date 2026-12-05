@@ -612,15 +612,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5422 [P1] {L:track-rework} Delete track-edit confirm dialog and old refusal UI (taking, 2026-12-05, agent delete-confirm-ui)
-  - Context: Repurposed per Anita 2026-12-05 Decision #5: drop AffectsLines confirm dialog completely; delete unused impact.ts confirm modal and old refusal/effects UI after T-5417 Stage 1 lands.
-  - Goal: Delete impact confirm modal, removal_lines_for/oneway_effects_many/track_way_effects/track_purpose_effects UI plumbing; net negative lines and branches.
-  - Other: notes/T-5417.md
 - T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
   - Context: Batch 1 landed (-596 net lines, -43 tests, 2 probe files deleted; 1,561/0 pass); Batch 2 awaits T-5417/T-5467, Batch 3 awaits T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5425 [P1] {L:track-rework} {after:T-5422} Live claude_play recreation of full London Piccadilly Line
+- T-5425 [P1] {L:track-rework} Live claude_play recreation of full London Piccadilly Line
   - Context: Playtest blueprint (a68f86c4d) and MCP safe screenshot PNG + export_save tools landed (Neon PASS). Run full London Piccadilly Line live playtest after T-5422 lands.
   - Goal: Complete Piccadilly Line topology built and running in live browser via claude_play.py with .save, screenshots, and bug list.
   - Other: notes/handoff.md
@@ -692,7 +688,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5470 [P1] {L:cleanup} Prepare v0.4.7.2 hotfix off v0.4.7.1 (taking, 2026-12-05, agent hotfix-0472)
+- T-5470 [P1] {L:cleanup} Prepare v0.4.7.2 hotfix off v0.4.7.1
   - Context: Anita 12-05: while v0.5 focuses on deletion/simplification, prep a v0.4.7.2 hotfix off 6692949a3 with crash/lost-work fixes (Group 1), low-risk app fixes (Group 2), T-4501 linked city-bubble set (pending perf_bench), missing translations (e.g. busway), and removing the BRT lane limit; leave out track rework and figure-moving demand fixes.
   - Goal: Clean hotfix branch off 6692949a3 with all approved fixes, full locale translations, BRT lane limit removed, smoke + 3-save perf_bench clean, ready for Anita's publish word.
 - T-5488 [P2] {L:workflow} Track net decision and case-comment totals in twboard plot

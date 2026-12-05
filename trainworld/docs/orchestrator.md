@@ -1,7 +1,7 @@
 # Orchestrating trainworld
 
 For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, whose rules hold here too. Live state:
-`venv\Scripts\python.exe trainworld/tools/handoff.py status`. Where the rules came from: `notes/rule-history.md`.
+`venv\Scripts\python.exe trainworld/tools/handoff.py status`. Recurring "when X changes, update Y" index: `docs/checklists.md`. Where the rules came from: `notes/rule-history.md`.
 
 ## Current settings (one place for knobs that flip; never copy into DECISIONS.md or handoff.md)
 

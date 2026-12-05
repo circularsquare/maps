@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5491 [P2] {L:track-rework} Draft target track-rules table and count current exceptions (2026-12-05): Created target docs/track-rules.md (Part A model, Part B 40 rules + 6 exceptions + 2 divergences <=30 words/row, Part C 10% hysteresis budget) and recorded ~170 current special-case baseline in notes/T-5491.md. notes/T-5491.md.
+- T-5422 [P1] {L:track-rework} Delete track-edit confirm dialog and old refusal UI (2026-12-05): Deleted app/src/game/impact.ts, impact.test.ts, 9 impact.* strings, and dead ExactStopInUse: branch in issues.ts per Anita 2026-12-05 Decision #5; branch delta decisions -34, flags -1, case-comments -3, deletes ok, tsc + i18n clean. notes/T-5422.md.
 - T-5417 [P1] {L:track-rework} Freeze valid lines and emit break/mend impact (Stage 1) (2026-12-05): Shrank reroute.rs 981->397 lines by freezing valid lines and repathing or marking broken only affected lines; removed ExactStopInUse and AffectsLines/set_impact_ok refusals per Anita 2026-12-05 Decision #5; 1,583/0 stamped, line-limit ok, Opus R1 + Neon-low R2/R3 PASS. notes/T-5417.md.
 - T-5487 [P1] {L:checks} Add I5 drawn-equals-routed invariant after sim polylines land (2026-12-05): closed without code: Folded into T-5473 (I5 drawn-equals-routed check is T-5473's done test per Fable 2026-12-05).
 - T-5485 [P1] {L:track-rework} Switch TS renderer to sim polylines and delete offset math (2026-12-05): closed without code: Folded into T-5473 (sim polyline export, TS consumer/deletions, and I5 check are one change per Fable 2026-12-05).
