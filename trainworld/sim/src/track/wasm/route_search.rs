@@ -114,6 +114,18 @@ impl HopMemo {
         }
     }
 
+    /// T-5280: before each platform row of `for_station_reach`, drop the station's `PathTree` and the hops read from it.
+    /// The tree's `prev` is indexed by `Network::d_slot`, which shifts when the previous row's dry-run sketch and
+    /// unsketch leave the track id count higher, so a kept tree chains a wrong, short path. Hops from other stops are
+    /// `PathEntry` lists, which the unsketch restores, so they stay.
+    pub(super) fn next_station_row(&mut self) {
+        if let Some(s) = self.searches.as_mut() {
+            s.local.clear();
+            let station = s.candidate;
+            self.hops.retain(|k, _| k.0 != station);
+        }
+    }
+
     pub(super) fn try_station(&mut self, station: u32) {
         self.candidate = station;
         self.local_hops.clear();

@@ -307,6 +307,7 @@ impl TrackApi {
         let mut shared_relaxed = RelaxedMemo::default();
         for c in rows.chunks_exact(6) {
             let (side, on, place) = (c[1] as u8, c[3] == 1.0, c[4] as u32);
+            shared_memo.next_station_row();
             let why = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place, &mut shared_memo, &mut shared_relaxed) };
             out.extend([side as f64, place as f64]);
             out.extend(why.row());
