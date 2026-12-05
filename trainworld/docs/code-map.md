@@ -494,7 +494,7 @@ Network diagram (docs/ui-diagram.md).
 ## checks/: standing checks
 
 `checks/INDEX.md` lists every check on one line; regenerate with `python trainworld/tools/checks_index.py`.
-Run from maps root (`node trainworld/checks/<file>`). Retired one-offs: `checks/old/`.
+Run from maps root (`node trainworld/checks/<file>`). Retired one-offs are deleted; git history keeps them.
 
 - `lint.cmd`: `tsc`, `cargo clippy` (default and `demand`), `ruff`, `pipeline/test_*.py`
 - `doc_lint.py`: doc-state lint (tasks, archive, long sections, dead names, keys, notes links)

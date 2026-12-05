@@ -25,7 +25,7 @@ import sys
 from collections import Counter, defaultdict
 
 CODE_EXT = (".ts", ".tsx", ".js", ".mjs", ".rs", ".py", ".css", ".ps1")
-SKIP = ("trainworld/app/src/wasm/", "trainworld/app/public/", "trainworld/checks/old/", "trainworld/sim/target/",
+SKIP = ("trainworld/app/src/wasm/", "trainworld/app/public/", "trainworld/sim/target/",
         "trainworld/app/dist/", "trainworld/app/node_modules/")
 SKIP_SUFFIX = (".d.ts", ".min.js")
 

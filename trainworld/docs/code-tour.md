@@ -76,7 +76,7 @@ The maintainer's own server, shared with noritetsu and other projects. The train
 
 ### 7. Around the game
 
-- **Checks** (`checks/`, about 365 scripts, 52,000 lines; about 44 more retired in `checks/old`): the smoke test (`smoke.mjs`), browser checks that click through the game, timing checks, the pack gate, and the linters.
+- **Checks** (`checks/`, about 340 scripts, 50,000 lines): the smoke test (`smoke.mjs`), browser checks that click through the game, timing checks, the pack gate, and the linters.
 - **Tools** (`tools/`, about 57 files, 10,000 lines): the changelog, feedback, country census readers and other scripts.
 - **Docs**: `SPEC.md` and `docs/` (31 files, about 280,000 words), and the player wiki in `wiki/`.
 - **Left out of the public copy**: the task board (`board/`), the per-task notes (`notes/`) and the maintainer's publishing and AWS scripts.
@@ -136,7 +136,7 @@ Things that look silly, doubled, oversized or tangled. None of these were change
    - The real-rail route finder is in the game (`workers/realRoute.worker.ts`) and copied into the pipeline (`pipeline/realroute.py`), which says it follows the same rules. The copy stays because it is Python, rail only, and runs offline in the pipeline.
    - Car speeds on streets used to be written twice in Rust; they are now one copy (`track/streets.rs`), which demand's `Params` defaults read.
 3. **A legacy pipeline helper (`pipeline/nocar.py`).** Demand stopped reading its `nocar` pack layer in T-854 and `world_run.py` no longer runs it as a build step; the module stays only because `everyday_rates.py` and `netget.py` still import `country_of` / `worldbank` from it.
-4. **Checks named after tasks.** Most of the standing checks are named after the task that made them (`t3137-single-join.mjs`, and so on), with more in `checks/old`. At about 52,000 lines they are bigger than the pipeline, and it is hard to tell which ones still guard something.
+4. **Checks named after tasks.** Most of the standing checks are named after the task that made them (`t3137-single-join.mjs`, and so on). At about 50,000 lines they are bigger than the pipeline, and it is hard to tell which ones still guard something.
 5. **Docs longer than the code they describe.** `docs/` is about 280,000 words. The code map alone is long, with sentences full of task numbers, which makes it slow to scan for "where does X live".
 6. **Ten scripts for real networks.** Building a city's real network for sandbox starts takes about ten Python scripts (`realnet.py`, `realcorridors.py`, `reallevels.py`, `realshared.py`, `realauto.py`, `realnet_n02.py` and more), roughly an eighth of the pipeline for one feature.
 7. **One very long pipeline file.** `world_plan.py` is about 3,400 lines in one file, the biggest Python file.

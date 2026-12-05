@@ -5,7 +5,7 @@
 // editNote's `railTrips`), not line boardings; an undo gives the opposite figure (new game: the train
 // count change; Tokyo's real save: 大江戸線's trains doubled, which saves people changes, then undone).
 // From the maps root, with a running dev server:
-//   node trainworld/checks/old/t2125-edit-note.mjs <port> [new|tyo|real|both|all] [demand workers]
+//   node trainworld/checks/t2125-edit-note.mjs <port> [new|tyo|real|both|all] [demand workers]
 // "both" (the default) is new and tyo; "all" adds the New York real save. Tokyo on one demand worker
 // settles in about 6 minutes, past the note's 5 (GIVE_UP_MS, T-2189): give it 3 or more.
 import { mkdir, readFile } from 'node:fs/promises';
