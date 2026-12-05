@@ -18,11 +18,13 @@ import sys
 from pathlib import Path
 
 from build_city import CITIES
+import shared_lock
 import simbin
 import zone_boxes
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
+SPLITS = ROOT / "app/src/game/local-splits.json"
 
 
 def register(reg):
@@ -54,12 +56,14 @@ def local_trips(reg):
         trips.update(json.loads(out.stdout))
     for c in reg["cities"]:
         if c["id"] in trips:
-            c["localTrips"] = trips[c["id"]]
-    return trips
+            c["localTrips"] = trips[c["id"]][0]
+    # T-5451: the average day's bare split by id, which the Cities tab's country rows add for unbuilt cities;
+    # written with the trips so the two cannot drift apart
+    shared_lock.write_atomic(SPLITS, json.dumps({i: v[1:] for i, v in trips.items()}, separators=(",", ":")) + "\n")
+    return {i: v[0] for i, v in trips.items()}
 
 
 if __name__ == "__main__":
-    import shared_lock
     with shared_lock.held("registry", "zones.py"):  # T-786
         reg = shared_lock.read_json(REG)
         if "--trips" not in sys.argv[1:]:

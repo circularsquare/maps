@@ -3,8 +3,9 @@
 // both read it, so they cannot disagree.
 
 import { signal } from "@preact/signals";
-import { cityDemandViews, type DemandView } from "./demand";
+import { cityDemandViews } from "./demand";
 import { hashView, zoneCountry, type CityId } from "./cities";
+import { sumModes } from "./bareSplits";
 import { stationZone } from "./listScope";
 import { busStopsById, world } from "./world";
 import type { ModeSplit, WorldView } from "./types";
@@ -17,19 +18,7 @@ export const WORLD_ZOOM = 7;
 /** The map is zoomed out past `WORLD_ZOOM`; set by map/zoneFocus.ts. */
 export const worldView = signal((() => { const v = hashView(); return !!v && v.zoom < WORLD_ZOOM; })());
 
-/** The mode split of the cities' trips added up, in rides a day: null until one has a view. `train`
- * of `rides` is also the train rides a day. */
-export function sumModes(views: Iterable<DemandView | undefined>): { split: ModeSplit; rides: SplitRides } | null {
-  let all = 0, train = 0, walk = 0, drive = 0, none = 0, seen = false;
-  for (const v of views) {
-    if (!v) continue;
-    const a = v.tripsPerDay;
-    seen = true;
-    all += a; train += v.railTripsPerDay; walk += a * v.split.walk / 100; drive += a * v.split.drive / 100; none += a * (v.split.none ?? 0) / 100;
-  }
-  if (!seen || all <= 0) return null;
-  return { split: { train: 100 * train / all, walk: 100 * walk / all, drive: 100 * drive / all, none: 100 * none / all }, rides: { all, train, walk, drive, none } };
-}
+export { sumModes } from "./bareSplits";
 
 /** T-1301: the world's rides a day by every mode the split counts (train, walking, driving, the
  * last holding buses and the rest), fixed, so the world's train share is of all of them: 8.2

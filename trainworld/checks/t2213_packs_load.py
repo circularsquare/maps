@@ -44,7 +44,7 @@ def main(args):
         r = subprocess.run([str(exe), os.path.join(PACKS, f"{i}.json")], capture_output=True, text=True)
         if r.returncode:
             return i, "ERROR " + (r.stderr.strip().splitlines() or ["?"])[-1][:300]
-        return i, json.loads(r.stdout)[i]
+        return i, json.loads(r.stdout)[i][0]
 
     with ThreadPoolExecutor(jobs) as pool:
         for i, v in pool.map(one, ids):

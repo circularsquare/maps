@@ -32,7 +32,7 @@ export function CountryView({ cc }: { cc: string }) {
   const name = countryLabel(cc);
   const built = builtCities(), ids = builtCountries().get(cc) ?? [];
   const set = new Set(ids), byId = stopsById(w);
-  const t = placesTotals(ids, built, whereIn(name), (points) => tr("cities.pointsPast", { points, city: name }));
+  const t = placesTotals(ids, built, whereIn(name), (points) => tr("cities.pointsPast", { points, city: name }), [cc]);
   const split = t.modes?.split ?? null, f = t.money;
   const lines = w.save.lines.filter((l) => l.stops.some((s) => { const st = byId.get(s); return !!st && st.built && set.has(stationZone(st)!); })).length;
   return (

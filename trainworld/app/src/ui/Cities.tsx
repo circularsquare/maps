@@ -17,7 +17,8 @@ import { splitTip } from "../game/splitTip";
 import { citySort, selection, showCountries, shownDay, shownDayOn, tool } from "../game/ui";
 import { world } from "../game/world";
 import { zonesLoaded } from "../game/zones";
-import { builtCities, builtCountries, sumModes } from "../game/worldTotals";
+import { builtCities, builtCountries } from "../game/worldTotals";
+import { countryModes } from "../game/bareSplits";
 import { countryName } from "../i18n/intl";
 import { language } from "../i18n";
 import type { DayLedger, MoneyState } from "../workers/protocol";
@@ -109,15 +110,17 @@ export const whereIn = (city: string) => tSpaced(t("cities.where", { dayed: show
  * any region has a figure) and points. */
 export function allCitiesTotals() {
   const built = builtCities();
-  return placesTotals([...built.keys()], built, tSpaced(t("cities.whereAll", { dayed: shownDay.value !== AVERAGE_DAY, day: shownDayOn.value })), (points) => t("cities.pointsPastAll", { points }));
+  // T-5451: in the countries list the top row sums its rows, so the built countries' other regions count at their bare split too
+  return placesTotals([...built.keys()], built, tSpaced(t("cities.whereAll", { dayed: shownDay.value !== AVERAGE_DAY, day: shownDayOn.value })), (points) => t("cities.pointsPastAll", { points }), showCountries.value ? [...builtCountries().keys()] : []);
 }
 
-/** T-4631: the same sums over some of the built regions (a country's), `where` the phrase after "Trips per day". */
-export function placesTotals(ids: CityId[], built: Map<CityId, number>, where: string, pointsLabel: (points: string) => string) {
+/** T-4631: the same sums over some of the built regions (a country's), `where` the phrase after "Trips per day".
+ * T-5451: `countries` are those whose other regions, with no view, count at their trips with no rail (the modes only). */
+export function placesTotals(ids: CityId[], built: Map<CityId, number>, where: string, pointsLabel: (points: string) => string, countries: string[] = []) {
   const views = cityDemandViews.value, m = moneyState.value;
   let stations = 0;
   for (const id of ids) stations += built.get(id) ?? 0;
-  const modes = sumModes(ids.map((id) => views.get(id)));
+  const modes = countryModes(ids, views, built, countries);
   const sum: DayLedger = { day: 0, fares: 0, running: 0, trains: 0, build: 0 };
   let yesterday = true, counted = 0;
   for (const id of ids) {
@@ -188,7 +191,7 @@ export function countryRows(): CountryRow[] {
   const built = builtCities();
   return [...builtCountries()].map(([cc, ids]) => {
     const name = countryLabel(cc);
-    return { cc, name, ids, tot: placesTotals(ids, built, whereIn(name), (points) => t("cities.pointsPast", { points, city: name })) };
+    return { cc, name, ids, tot: placesTotals(ids, built, whereIn(name), (points) => t("cities.pointsPast", { points, city: name }), [cc]) };
   });
 }
 
