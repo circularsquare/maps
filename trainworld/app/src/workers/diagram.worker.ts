@@ -24,7 +24,7 @@ import { carryMap, riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLa
 import { setThinWasm, type ThinWasm } from "../diagram/sheetThin";
 import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmSheetWasm, wasmThinWasm } from "../diagram/carryWasm";
 import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
-import { fetchRange } from "./rangeFetch";
+import { fetchRange, packHeader } from "./rangeFetch";
 
 /** per graph node: its name, and its width in CSS px on one line and on two (0 where not split) */
 export type DiagramNames = { text: string[]; width: Float32Array; width2: Float32Array; fontPx: number };
@@ -241,7 +241,8 @@ function maskOf(packs: string, id: string): Promise<WaterMask | null> {
   if (!p) {
     const url = new URL(id, packs).href;
     p = (async () => {
-      const head = await (await fetch(url + ".json")).json();
+      const head = await packHeader(url);
+      if (!head) return null;
       const row = head.arrays.find((a: { name: string }) => a.name === "water_row"), xs = head.arrays.find((a: { name: string }) => a.name === "water_x");
       if (!head.water || !row || !xs) return null;
       const start = row.offset, end = xs.offset + xs.count * 2;

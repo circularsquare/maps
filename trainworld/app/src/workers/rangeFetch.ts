@@ -13,16 +13,33 @@
 
 import { binGzOf, inflateSpan, isGzip, membersFor, type BinGz } from "./packZip";
 
-/** each pack's member index, from its header (fetched as the caller just did, so from the browser cache) */
+/** a pack's header (`<pack>.json`), fetched once per worker and shared by every reader of it: the server may send it
+ * no-store, so each reader's own fetch was a download. null: no such pack (404). */
+const headers = new Map<string, Promise<any | null>>();
+export function packHeader(pack: string, timeoutMs = 60_000): Promise<any | null> {
+  let p = headers.get(pack);
+  if (!p) {
+    p = fetch(pack + ".json", { signal: AbortSignal.timeout(timeoutMs) }).then((res) => {
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`${res.status} ${pack}.json`);
+      return res.json();
+    });
+    headers.set(pack, p);
+    p.catch(() => headers.get(pack) === p && headers.delete(pack));
+  }
+  return p;
+}
+
+/** each pack's member index, from its header */
 const indexes = new Map<string, Promise<BinGz | null>>();
 function indexOf(url: string, timeoutMs: number): Promise<BinGz | null> {
   if (!url.endsWith(".bin")) return Promise.resolve(null);
   let p = indexes.get(url);
   if (!p) {
     p = (async () => {
-      const res = await fetch(url.slice(0, -4) + ".json", { signal: AbortSignal.timeout(timeoutMs) });
-      if (!res.ok) throw new Error(`${res.status} ${url.slice(0, -4)}.json`);
-      const z = binGzOf(await res.json());
+      const head = await packHeader(url.slice(0, -4), timeoutMs);
+      if (!head) throw new Error(`404 ${url.slice(0, -4)}.json`);
+      const z = binGzOf(head);
       // a packed .bin under a header without the index (another upload's) reads as garbage and stalls the ground:
       // refused, as a failed fetch
       if (!z && isGzip(new Uint8Array(await fetchBytes(url, 0, 2, timeoutMs)))) throw new Error(`${url} is packed but its header has no bin_gz`);

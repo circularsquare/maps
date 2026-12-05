@@ -4,7 +4,7 @@ import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { NEW_GAME_FRAME, zoneBox, zonesTouching } from "../game/cities";
 import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/terrainBlocks";
 import { M_PER_DEG, makeFrame } from "../game/frame";
-import { fetchRange } from "./rangeFetch";
+import { fetchRange, packHeader } from "./rangeFetch";
 import { trackFrameKind, SAVE_DAMAGED } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
@@ -61,9 +61,8 @@ export function fetchWater(id: string): Promise<WaterRaster | null> {
   } else {
     const url = new URL(id, packBase).href;
     const once = async (): Promise<WaterRaster | null> => {
-      const res = await fetch(url + ".json", { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
-      if (res.status === 404) return null;
-      const head = await res.json();
+      const head = await packHeader(url, GROUND_TIMEOUT_MS);
+      if (!head) return null;
       const row = head.arrays.find((a: any) => a.name === "water_row");
       const xs = head.arrays.find((a: any) => a.name === "water_x");
       if (!head.water || !row || !xs) return null;
@@ -360,7 +359,7 @@ function fetchStreets(id: string): Promise<StreetData | null> {
   if (!p) {
     const url = new URL(id, packBase).href;
     p = (async () => {
-      const head = await (await fetch(url + ".json", { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) })).json();
+      const head = await packHeader(url, GROUND_TIMEOUT_MS);
       const g = head.gravity;
       const arr = (name: string) => head.arrays.find((a: any) => a.name === name);
       const need = ["pop", "jobs", "zone", "zone_gx", "zone_gy", "zone_cells9"].map(arr);
