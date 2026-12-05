@@ -209,6 +209,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5436 [P2] {L:checks} Add coalesced load-invariant check for workers and load changes
   - Context: Check script (checks/load-invariants.mjs), shared static-serve, and guarded snap8800.py hook landed on master (Sonnet review fixes verified). Remaining: run one live ode trainworld/checks/load-invariants.mjs run once 8800 rebuilds.
   - Goal: A lightweight converted nyc+tokyo check asserts solves==1, 0 aborted load solves, 0 duplicate pack fetches, and 0 404 packs, coalesced at most once per 4h when workers/load/demand changed.
+- T-5477 [P1] {L:checks} Runtime track/line invariants (I0-I5) loud on 8800 with idle sweep (taking, 2026-12-05, agent runtime-invariants)
+  - Context: Fable 2026-12-05 runtime invariants approved by Anita; compiled into 8800, off in published builds.
+  - Goal: Check I0-I5 on touched lines (<1 ms/line) plus 5 lines/s idle sweep and load sweep; red pill with copy button on 8800.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -527,6 +530,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-03) asked to reduce load on OpenFreeMap servers. Currently glyphs are local, but Positron style/sprites/ne2_shaded still fetch from OFM, MapLibre uses default tile cache limits, and MapLibre, BusRoads, and RoadFeed fetch the same z14 vector tiles separately with no cross-session Cache API persistence.
   - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
   - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
+- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track
+  - Context: Traffic-view tram/HSR band width vs slot mismatch landed (lineK=1 in STROKE_VS, 640 new tests, Neon-low PASS). Remaining: reproduce and fix Line-view thin/split tram lines around Kaubamaja using Anita's current Tallinn save.
+  - Goal: Lines sharing single-track tram/rail loops draw at proper band width flush together on the track with no exposed bare track down the middle or joint jumps.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -606,16 +612,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5417 [P1] {L:track-rework} Freeze valid lines and emit break/mend impact (Stage 1) (taking, 2026-12-05, agent freeze-lines-impact-s1)
-  - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
-  - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
-  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5422 [P1] {L:track-rework} {after:T-5417} Wire confirm-before-apply and undo report UI (T-5417 Stage 2)
-  - Context: TS/UI wiring for T-5417 using landed app/src/game/impact.ts after Stage 1 Rust impact triples land. Built edits ask first (Shift skips); other edits show keep/undo report.
-  - Goal: Players get ask-first confirmation (Shift-skippable) and post-edit break/mend reports; t5419 case a passes.
+- T-5422 [P1] {L:track-rework} Delete track-edit confirm dialog and old refusal UI (taking, 2026-12-05, agent delete-confirm-ui)
+  - Context: Repurposed per Anita 2026-12-05 Decision #5: drop AffectsLines confirm dialog completely; delete unused impact.ts confirm modal and old refusal/effects UI after T-5417 Stage 1 lands.
+  - Goal: Delete impact confirm modal, removal_lines_for/oneway_effects_many/track_way_effects/track_purpose_effects UI plumbing; net negative lines and branches.
   - Other: notes/T-5417.md
 - T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
-  - Context: Stage 0 (--lib default) and Stage 1 (21 redundant tests / 81 lines folded, Neon PASS) landed; remaining trims ride with T-5420, T-5416, and T-5414 deletions.
+  - Context: Batch 1 landed (-596 net lines, -43 tests, 2 probe files deleted; 1,561/0 pass); Batch 2 awaits T-5417/T-5467, Batch 3 awaits T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
 - T-5425 [P1] {L:track-rework} {after:T-5422} Live claude_play recreation of full London Piccadilly Line
@@ -633,6 +635,36 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-rework} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
+- T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8)
+  - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
+  - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
+- T-5473 [P1] {L:track-rework} Sim emits rail polylines and stand points (Stage 5) (taking, 2026-12-05, agent sim-rail-polylines)
+  - Context: Fable 2026-12-05 Option A (two landings: export + first consumer, then remaining consumers + TS offset/ease/lane deletions + I5 drawn-equals-routed check). Stage 5a running on sim-rail-polylines.
+  - Goal: Delete TS easeValue/taperLens/easeSum/easedAlong/spreadAt/holdAt/heldAt/sideLane/trackLane/leadLane, shader width mixing, and edge_eases/edge_runs exports; pass I5 (<=0.5m polyline, <=2m stand); net -1,500 to -2,000 TS lines.
+- T-5474 [P1] {L:track-rework} {after:T-5473} Store rail offsets when placed; delete drawn.rs hold_off (Stage 6)
+  - Context: Fable 2026-12-05 roadmap Stage 6 (one save level bump).
+  - Goal: Delete held_for, hold_off, extra ramp, and tie-breaks in drawn_at; net -400 to -500 non-test Rust lines.
+- T-5475 [P1] {L:track-rework} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
+  - Context: Fable 2026-12-05 Stage 7 ({after:T-5484}, runs side-by-side with T-5486): previews as dry runs of the real edit.
+  - Goal: Delete can_platform_stop body and leftover removal_lines_for/way_lines/clear_lines preview duplicates; net -600 to -900 non-test Rust lines.
+- T-5472 [P1] {L:track-rework} {after:T-5476 and T-5490} One line writer, stored cycle, one router (Stages 1-3)
+  - Context: Fable 2026-12-05 integration tree (<=3 days, served beside 8800; {after:T-5417, T-5476, T-5490}). Stages: S1 one writer (-300..-500), S2 delete derived return/exact_asymmetric (-1k..-1.3k), S3 delete old hop router + NYC edit_bench (-1.2k..-1.7k). Per-stage ## Deletes in notes/T-5472-s1..s3.md; union in notes/T-5472.md.
+  - Goal: Delete hop-first build_pending_line, route_runs, partner_back/exact_asymmetric, route_hops*, search_hop*, Arrived; net -2,500 to -3,500 non-test Rust lines with no NYC edit_bench regression.
+- T-5481 [P3] {L:track-rework} {after:0.5} Unify PlatformAt Slot and On into one station model
+  - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): unify PlatformAt::Slot and PlatformAt::On into one station model.
+  - Goal: Replace dual PlatformAt::Slot and PlatformAt::On representations with a single station platform model.
+- T-5484 [P1] {L:track-rework} {after:T-5472} One closed stop list and delete perdir sync_views (Stage 4)
+  - Context: Fable 2026-12-05 Stage 4 ({after:T-5472}): own ID and own tree; changes saved model and stop editor — send short design to Anita first.
+  - Goal: Delete views stops/ones/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, pick_ops, plat_ops, old autofill_with_path; net -1,200 to -1,800 non-test Rust lines.
+- T-5486 [P1] {L:track-rework} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
+  - Context: Fable 2026-12-05 Lesson 3 ({after:T-5484}, runs side-by-side with T-5475): isolate auto-laid crossovers (sole planned divergence) as a separate proposer after plain search fails.
+  - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails.
+- T-5489 [P3] {L:track-rework} {after:0.5} Move off bundled centerlines to single-rail track primitives
+  - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
+  - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
+- T-5490 [P1] {L:track-rework} {after:T-5414} Consolidate duplicated Rust test helpers into wasm test_util (Batch 3)
+  - Context: T-5423 audit Batch 3 after T-5414 lands (removes set_auto_crossovers opt-out across 60 test files).
+  - Goal: Deduplicate 152 copies of api/free/ends/node_near/at_node/edge_at into wasm/test_util.rs and delete whole_line_count_edit_timing probe; net -1,200 test lines.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -660,6 +692,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
+- T-5470 [P1] {L:cleanup} Prepare v0.4.7.2 hotfix off v0.4.7.1 (taking, 2026-12-05, agent hotfix-0472)
+  - Context: Anita 12-05: while v0.5 focuses on deletion/simplification, prep a v0.4.7.2 hotfix off 6692949a3 with crash/lost-work fixes (Group 1), low-risk app fixes (Group 2), T-4501 linked city-bubble set (pending perf_bench), missing translations (e.g. busway), and removing the BRT lane limit; leave out track rework and figure-moving demand fixes.
+  - Goal: Clean hotfix branch off 6692949a3 with all approved fixes, full locale translations, BRT lane limit removed, smoke + 3-save perf_bench clean, ready for Anita's publish word.
+- T-5488 [P2] {L:workflow} Track net decision and case-comment totals in twboard plot
+  - Context: Fable 2026-12-05 branch-delta --totals spec: track decisions and T-xxxx case-log comment totals per section alongside line counts.
+  - Goal: Add branch-delta.mjs --totals mode and show decisions/case-comments trend beside lines in twboard.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
