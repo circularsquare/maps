@@ -432,13 +432,12 @@ impl TrackApi {
         CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs(), None).is_some())
     }
 
-    /// Line `l`'s stored runs joined as one cycle (each step a move, turn or stub turn, closing onto the first entry).
+    /// Line `l`'s stored runs joined as one cycle (`Network::cycle_gap`, invariant I1's rule).
     fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
         let Some((_, back)) = net.back_run(l) else { return false };
-        let all: Vec<PathEntry> = path.iter().chain(back.iter()).copied().collect();
-        !path.is_empty() && !back.is_empty() && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).all(|w| path_edge(w[0]) == path_edge(w[1]) && path_dir(w[0]) == path_dir(w[1]) || net.steps_on(w[0], w[1]))
+        !path.is_empty() && !back.is_empty() && net.cycle_gap(&[path, &back]).is_none()
     }
 
     /// The ops writing open line `l`'s cheapest existing cycle as its runs, where its stored runs do not join (or `force`).

@@ -63,6 +63,9 @@ pub mod ferry;
 pub mod frame;
 pub mod gap_pass;
 pub mod geom;
+pub mod invariants;
+#[cfg(test)]
+mod invariants_tests;
 pub mod lateral;
 pub mod legacy;
 pub mod localtime;

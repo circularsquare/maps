@@ -44,6 +44,7 @@ import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, put
 import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, legacyAsked, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLegacyAsked, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
+import { startInvariants } from "./clockInvariants";
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
 bindSlots({ api: () => api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (putMessages(messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), messages), isPanic, panicLater, openFailed: failInPlace });
@@ -239,6 +240,7 @@ async function processMessage(msg: ToClock) {
       setNetworkCheck((track) => !/^TWT[4-7]$/.test(new TextDecoder().decode(track.subarray(0, 4))) ? "intact"
         : TrackApi.save_stations(track).length < 3 ? "damaged" : TrackApi.save_unread(track) > 0 ? "other" : "intact");
       const model = newModel();
+      if (msg.invariants) startInvariants();
       loadHolidays(sendTrips);
       putEmptyTrack(model.save());
       putPrices(pricesOf(model.money_params()));

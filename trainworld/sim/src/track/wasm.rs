@@ -511,6 +511,7 @@ mod lines;
 mod schedule;
 mod groups;
 mod gap;
+mod invariants;
 mod snapshot;
 mod runrows;
 mod demand;

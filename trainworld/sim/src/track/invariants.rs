@@ -1,0 +1,410 @@
+//! T-5477: runtime invariants, checked without panicking. Loud on 8800 and in dev builds (`wasm/invariants.rs`, the page's
+//! `ui/InvariantPill.tsx`); a published build turns them on only with `?invariants=1`.
+//!
+//! - I0: no read of a dead derived id: `d_window` and `d_time` answer one with nothing and note it here.
+//! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
+//! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
+//! - I3: placed rails never move: 5 points per track of the pieces an edit may touch lie within 1 cm of a rail after it.
+//! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
+//!   issue kinds.
+//!
+//! I0, I3 and I4 are noted as they happen (`take_noted`); I1 and I2 are checked a line at a time (`line_breaks`).
+
+use std::cell::{Cell, RefCell};
+use std::hash::{Hash, Hasher};
+
+use super::net::{path_dir, path_edge, Issue, Network, PathEntry};
+use super::runs::{exact_closed, run_ins, RunStop, EXACT_ONLY};
+use super::world::Op;
+
+/// I3: how far, ground m, a kept rail point may lie from every rail after an edit.
+pub const RAIL_KEPT_M: f64 = 0.01;
+/// I3: points per track of each piece sampled before an edit.
+const SAMPLES: usize = 5;
+/// What is held of the noted breaks before the page takes them; more are counted, not kept.
+const NOTED_MAX: usize = 32;
+/// No line or node.
+pub const NONE: u32 = u32::MAX;
+
+/// One broken invariant: its id (`I0`-`I4`), the line and node it is at (`NONE` where it has none), and what broke.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Break {
+    pub inv: &'static str,
+    pub line: u32,
+    pub node: u32,
+    pub detail: String,
+}
+
+thread_local! {
+    static ON: Cell<bool> = const { Cell::new(false) };
+    static NOTED: RefCell<Vec<Break>> = const { RefCell::new(Vec::new()) };
+    static DROPPED: Cell<u32> = const { Cell::new(0) };
+    static PREVIEW: RefCell<Option<Preview>> = const { RefCell::new(None) };
+}
+
+/// Whether the checks that cost an edit time (I3, I4) run: the clock worker turns them on for 8800 and dev builds.
+pub fn on() -> bool {
+    ON.with(Cell::get)
+}
+
+pub fn set_on(v: bool) {
+    ON.with(|c| c.set(v));
+    if !v {
+        PREVIEW.with(|p| p.borrow_mut().take());
+    }
+}
+
+fn note(b: Break) {
+    NOTED.with(|n| {
+        let mut n = n.borrow_mut();
+        if n.len() < NOTED_MAX {
+            n.push(b);
+        } else {
+            DROPPED.with(|d| d.set(d.get() + 1));
+        }
+    });
+}
+
+/// I0: derived id `d` was read after its track went (always noted: the hit path alone pays for it).
+pub fn note_dead(d: u32) {
+    let detail = format!("derived id {d} read after its track went");
+    // (a run of reads of one dead id is one break)
+    if !NOTED.with(|n| n.borrow().iter().any(|b| b.inv == "I0" && b.detail == detail)) {
+        note(Break { inv: "I0", line: NONE, node: NONE, detail });
+    }
+}
+
+/// The I0, I3 and I4 breaks noted since the last call, and how many more were not kept.
+pub fn take_noted() -> (Vec<Break>, u32) {
+    (NOTED.with(|n| std::mem::take(&mut *n.borrow_mut())), DROPPED.with(|d| d.replace(0)))
+}
+
+/// `breaks` as a JSON array of `{ inv, line, node, detail, name }` (`line`/`node` null where none; `name` the line's),
+/// or "" for none.
+pub fn breaks_json(breaks: &[Break], name: impl Fn(u32) -> String) -> String {
+    if breaks.is_empty() {
+        return String::new();
+    }
+    let num = |v: u32| if v == NONE { "null".to_string() } else { v.to_string() };
+    let rows: Vec<String> = breaks
+        .iter()
+        .map(|b| {
+            let nm = if b.line == NONE { String::new() } else { name(b.line) };
+            format!(r#"{{"inv":"{}","line":{},"node":{},"detail":{},"name":{}}}"#, b.inv, num(b.line), num(b.node), json_str(&b.detail), json_str(&nm))
+        })
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+fn json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+impl Network {
+    /// I1's rule, and `wasm/turns.rs`'s for a line's runs joining: the first step of `runs` joined end to end and
+    /// closing onto the first entry that no train takes, as its index into the joined entries. Running on along one
+    /// piece the same way (a cut track's next part) is a step taken.
+    pub fn cycle_gap(&self, runs: &[&[PathEntry]]) -> Option<usize> {
+        let all: Vec<PathEntry> = runs.iter().flat_map(|r| r.iter().copied()).collect();
+        let n = all.len();
+        (0..n).find(|&i| {
+            let (a, b) = (all[i], all[(i + 1) % n]);
+            !(path_edge(a) == path_edge(b) && path_dir(a) == path_dir(b) || self.steps_on(a, b))
+        })
+    }
+
+    /// Whether I1 and I2 check line `l`: a live rail line running on its path (not broken, a bus or a ferry).
+    pub fn invariant_line(&self, l: u32) -> bool {
+        self.line_ok(l)
+            && !self.line_broken.get(l as usize).copied().unwrap_or(true)
+            && !self.is_bus(l)
+            && !self.is_ferry(l)
+            && !self.line_path(l).is_empty()
+    }
+
+    /// Line `l`'s I1 and I2 breaks (none for a line `invariant_line` leaves out).
+    pub fn line_breaks(&self, l: u32) -> Vec<Break> {
+        let mut out = vec![];
+        if !self.invariant_line(l) {
+            return out;
+        }
+        let back = self.back_path(l).unwrap_or_default();
+        let paths: [&[PathEntry]; 2] = [self.line_path(l), &back];
+        // (the step checks below read each entry's piece ends unchecked)
+        for (r, path) in paths.iter().enumerate() {
+            if let Some(k) = path.iter().position(|&p| !self.edge_ok(path_edge(p))) {
+                let detail = format!("run {r} step {k} of {} names dead piece {}", path.len(), path_edge(path[k]));
+                out.push(Break { inv: "I1", line: l, node: NONE, detail });
+                return out;
+            }
+        }
+        let runs = self.line_runs(l);
+        // (a closed loop's two runs are laps of their own, `run_ins`; else run 0 then run 1 make one cycle)
+        let gap = if exact_closed(&runs[0]) {
+            (0..2).find_map(|r| self.cycle_gap(&[paths[r]]).map(|k| (r, k)))
+        } else {
+            let n0 = paths[0].len();
+            self.cycle_gap(&paths).map(|i| if i < n0 { (0, i) } else { (1, i - n0) })
+        };
+        if let Some((r, k)) = gap {
+            let a = paths[r][k];
+            let wrap = k + 1 == paths[r].len();
+            let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap onto the next run)" } else { "" });
+            out.push(Break { inv: "I1", line: l, node: self.path_nodes(a).1, detail });
+        }
+        let ins = run_ins(runs, paths);
+        for r in 0..2 {
+            if let Some((k, node, why)) = self.stop_gap(&runs[r], paths[r], ins[r], !runs[1 - r].is_empty()) {
+                out.push(Break { inv: "I2", line: l, node, detail: format!("run {r} stop {k}: {why}") });
+            }
+        }
+        out
+    }
+
+    /// I2 for one run: the first stored stop no entry of `path` stands at (after the stops before it), as `settle_auto`
+    /// settles them: index, node, why. `came_in`: the hop the train comes in on at the first stop (`run_ins`); `other`:
+    /// the line has another run (with none routed in, where the first stop stands is unknown).
+    fn stop_gap(&self, run: &[RunStop], path: &[PathEntry], came_in: Option<PathEntry>, other: bool) -> Option<(usize, u32, String)> {
+        if run.len() < 2 || path.is_empty() {
+            return None;
+        }
+        let s0 = run[0];
+        let n0 = self.path_nodes(path[0]).0;
+        if n0 != s0.node && n0 != s0.serves {
+            return Some((0, s0.node, format!("the run leaves from node {n0}")));
+        }
+        let unknown = came_in.is_none() && !exact_closed(run) && other;
+        if s0.side < EXACT_ONLY && !unknown {
+            if let Some((side, place)) = self.start_stand(came_in, path) {
+                if side != s0.side || (self.by_track(n0) && s0.place.is_some() && place != s0.place) {
+                    return Some((0, s0.node, format!("stored side {} place {:?}, stands at side {side} place {place:?}", s0.side, s0.place)));
+                }
+            }
+        }
+        let stands = |s: &RunStop, p: PathEntry| {
+            let arr = self.path_nodes(p).1;
+            if arr != s.node && (s.is_pinned() || arr != s.serves) {
+                return false;
+            }
+            if s.side >= EXACT_ONLY {
+                return true;
+            }
+            let side = self.arrive_side(p);
+            let place = || side.zip(self.entry_track(p)).and_then(|(sd, t)| self.arrive_place(arr, sd, t));
+            side == Some(s.side) && (s.place.is_none() || !self.by_track(arr) || place() == s.place)
+        };
+        let mut at = 0usize;
+        for (k, s) in run.iter().enumerate().skip(1) {
+            let hit = if k + 1 == run.len() { stands(s, path[path.len() - 1]).then_some(path.len() - 1) } else { (at..path.len()).find(|&i| stands(s, path[i])) };
+            match hit {
+                Some(i) => at = i + 1,
+                None => return Some((k, s.node, format!("no entry from {at} on arrives at node {} side {} place {:?}", s.node, s.side, s.place))),
+            }
+        }
+        None
+    }
+
+    /// I3: 5 points along each track of piece `e`, inside its ends, with their track keys.
+    fn rail_points(&self, e: u32, out: &mut Vec<RailPoint>) {
+        let len = self.edge_len[e as usize];
+        for r in self.edge_recs[e as usize].recs() {
+            for j in 1..=SAMPLES {
+                let (x, y, _) = self.track_pos_at(e, r.key, len * j as f64 / (SAMPLES + 1) as f64);
+                out.push(RailPoint { edge: e, key: r.key, at: [x, y] });
+            }
+        }
+    }
+
+    /// I3: how far, ground m, the rail nearest point `at` lies, over the tracks of `pieces`.
+    fn rail_gap(&self, at: [f64; 2], pieces: &[u32]) -> f64 {
+        let k = self.k_at(at[1]);
+        let mut best = f64::INFINITY;
+        for &p in pieces {
+            let (s, off) = self.project(p, at[0], at[1]);
+            if off > 30.0 * k {
+                continue;
+            }
+            for r in self.edge_recs[p as usize].recs() {
+                let (x, y, _) = self.track_pos_at(p, r.key, s);
+                best = best.min((x - at[0]).hypot(y - at[1]));
+            }
+        }
+        best / k
+    }
+
+    fn live_piece(&self, e: u32) -> bool {
+        self.edge_ok(e) && !self.edge_pieces(e).is_empty()
+    }
+
+    /// I3: the pieces an edit may move the rails of: those `op` names, those at the nodes it names, and those meeting
+    /// either at an end.
+    fn op_pieces(&self, op: &Op) -> Vec<u32> {
+        let (mut edges, mut nodes) = (vec![], vec![]);
+        op_names(op, &mut edges, &mut nodes);
+        for &e in &edges {
+            if self.edge_ok(e) {
+                nodes.extend([self.edge_a[e as usize], self.edge_b[e as usize]]);
+            }
+        }
+        for &n in &nodes {
+            if let Some(p) = self.node_ports.get(n as usize).filter(|_| self.node_ok(n)) {
+                edges.extend(p.ends().iter().map(|c| c >> 1));
+            }
+        }
+        edges.retain(|&e| self.live_piece(e));
+        edges.sort_unstable();
+        edges.dedup();
+        edges
+    }
+}
+
+/// The pieces and nodes `op` sets, removes or splits.
+fn op_names(op: &Op, edges: &mut Vec<u32>, nodes: &mut Vec<u32>) {
+    match op {
+        Op::Batch(v) => v.iter().for_each(|o| op_names(o, edges, nodes)),
+        Op::Edge { id, .. } | Op::DeleteEdge { id } => edges.push(*id),
+        Op::Split { edge, .. } => edges.push(*edge),
+        Op::Node { id, .. } => nodes.push(*id),
+        Op::Station { node, .. } | Op::Conns { node, .. } | Op::Spread { node, .. } => nodes.push(*node),
+        _ => {}
+    }
+}
+
+/// I3: ops that move rails by design (a station's spread pushes its tracks apart, a move plan moves track).
+fn moves_rails(op: &Op) -> bool {
+    match op {
+        Op::Batch(v) => v.iter().any(moves_rails),
+        Op::Station { .. } | Op::Spread { .. } | Op::JoinSpread { .. } | Op::MovePlan(_) => true,
+        _ => false,
+    }
+}
+
+/// I3: the pieces `op` splits whose rails its parts must keep. A batch that also deletes or rewrites either part
+/// (`wasm/rebuild.rs` splits then drops or downgrades a part) moves those rails on purpose.
+fn split_edges(op: &Op) -> Vec<u32> {
+    fn walk(op: &Op, splits: &mut Vec<(u32, u32)>, set: &mut Vec<u32>) {
+        match op {
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, splits, set)),
+            Op::Split { edge, new_edge, .. } => splits.push((*edge, *new_edge)),
+            Op::Edge { id, .. } | Op::DeleteEdge { id } => set.push(*id),
+            _ => {}
+        }
+    }
+    let (mut splits, mut set) = (vec![], vec![]);
+    walk(op, &mut splits, &mut set);
+    // A middle stretch is two splits of one edge; dropping its piece must also clear the edge's other split.
+    let moved: Vec<u32> = splits.iter().filter(|(e, n)| set.contains(e) || set.contains(n)).map(|(e, _)| *e).collect();
+    let mut out: Vec<u32> = splits.into_iter().map(|(e, _)| e).filter(|e| !moved.contains(e)).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+#[derive(Clone, Copy, Debug)]
+struct RailPoint {
+    edge: u32,
+    key: u8,
+    at: [f64; 2],
+}
+
+/// I4: a preview's op, the world it ran on and how it went.
+struct Preview {
+    print: u64,
+    rev: (usize, usize),
+    kinds: Option<Vec<String>>,
+}
+
+/// I4: an outcome's issue kinds, sorted (None: it went ahead).
+fn kinds_of<T>(r: &Result<T, Vec<Issue>>) -> Option<Vec<String>> {
+    let e = r.as_ref().err()?;
+    let mut k: Vec<String> = e.iter().map(|i| format!("{i:?}").split([' ', '{', '(']).next().unwrap_or("").to_string()).collect();
+    k.sort_unstable();
+    k.dedup();
+    Some(k)
+}
+
+/// What `TrackWorld::apply_checked_inner` keeps of the world before an edit for I3 and I4 (only while the checks are
+/// on); `after` checks the edit against it.
+pub struct EditProbe {
+    print: u64,
+    rev: (usize, usize),
+    trial: bool,
+    pieces: Vec<u32>,
+    verts: Vec<Vec<[f64; 2]>>,
+    points: Vec<RailPoint>,
+    splits: Vec<u32>,
+}
+
+impl EditProbe {
+    /// `rev`: what tells one world from another between a preview and its edit (the undo and redo depths).
+    pub fn before(net: &Network, op: &Op, trial: bool, rev: (usize, usize)) -> Option<Self> {
+        if !on() {
+            return None;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        format!("{op:?}").hash(&mut h);
+        let pieces = if moves_rails(op) { vec![] } else { net.op_pieces(op) };
+        let mut points = vec![];
+        for &e in &pieces {
+            net.rail_points(e, &mut points);
+        }
+        let verts = pieces.iter().map(|&e| net.edge_vert(e).to_vec()).collect();
+        let splits = split_edges(op);
+        Some(Self { print: h.finish(), rev, trial, pieces, verts, points, splits })
+    }
+
+    /// I3 on the edit as applied (`touched`: the pieces it set or derived again), and I4 on how it went.
+    pub fn after<T>(self, net: &Network, r: &Result<T, Vec<Issue>>, touched: &[u32]) {
+        if r.is_ok() && !self.points.is_empty() {
+            self.rails_kept(net, touched);
+        }
+        let kinds = kinds_of(r);
+        if self.trial {
+            PREVIEW.with(|p| *p.borrow_mut() = Some(Preview { print: self.print, rev: self.rev, kinds }));
+            return;
+        }
+        let Some(p) = PREVIEW.with(|p| p.borrow_mut().take()) else { return };
+        if p.print == self.print && p.rev == self.rev && p.kinds != kinds {
+            let say = |k: &Option<Vec<String>>| k.as_ref().map_or("went ahead".to_string(), |k| format!("refused {}", k.join(", ")));
+            note(Break { inv: "I4", line: NONE, node: NONE, detail: format!("preview {}, edit {}", say(&p.kinds), say(&kinds)) });
+        }
+    }
+
+    fn rails_kept(&self, net: &Network, touched: &[u32]) {
+        // (a piece reshaped or removed moved its rails on purpose; one split keeps them on its parts)
+        let kept: Vec<u32> = self
+            .pieces
+            .iter()
+            .zip(&self.verts)
+            .filter(|&(&e, v)| self.splits.contains(&e) || (net.live_piece(e) && net.edge_vert(e) == &v[..]))
+            .map(|(&e, _)| e)
+            .collect();
+        let mut near: Vec<u32> = self.pieces.iter().chain(touched).copied().filter(|&e| net.live_piece(e)).collect();
+        near.sort_unstable();
+        near.dedup();
+        for p in &self.points {
+            // (a track taken off a piece kept took its rail with it)
+            let gone = !self.splits.contains(&p.edge) && !net.edge_recs.get(p.edge as usize).is_some_and(|t| t.recs().iter().any(|r| r.key == p.key));
+            if !kept.contains(&p.edge) || gone {
+                continue;
+            }
+            let gap = net.rail_gap(p.at, &near);
+            if gap > RAIL_KEPT_M {
+                let detail = format!("piece {} track {} rail moved {:.1} cm at ({:.1}, {:.1}){}", p.edge, p.key, gap * 100.0, p.at[0], p.at[1], if self.trial { " (preview)" } else { "" });
+                note(Break { inv: "I3", line: NONE, node: net.edge_a.get(p.edge as usize).copied().unwrap_or(NONE), detail });
+                return;
+            }
+        }
+    }
+}

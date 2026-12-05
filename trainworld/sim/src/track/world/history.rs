@@ -1039,6 +1039,13 @@ impl TrackWorld {
     /// `trial`: None for a real edit, else a trial rolled back by the caller, which mends lines broken before it only
     /// where `Some(true)` (`trial_impact`; T-5417: hover previews skip routing every broken line).
     fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+        let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len())) } else { None };
+        let r = self.apply_checked_core(op, checked, trial);
+        if let Some(p) = probe { p.after(&self.net, &r, r.as_ref().map_or(&[][..], |x| &x.2.edges)); }
+        r
+    }
+
+    fn apply_checked_core(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let (mend, trial) = (trial.unwrap_or(true), trial.is_some());
         let manual_xo = if trial { false } else { std::mem::take(&mut self.manual_xo) };
         let op_lines = impact::op_info(&self.net, &op).lines;

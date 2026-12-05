@@ -410,7 +410,9 @@ export type ToClock =
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
       heapStep?: number;
       /** T-5215: true when the page is running the beta channel (BETA_BUILD in trackBuild.ts), which a worker can't read from its own URL */
-      beta?: boolean }
+      beta?: boolean;
+      /** T-5477: the track model's runtime invariants checked (`INVARIANTS_ON` in game/runtimeInvariants.ts) */
+      invariants?: boolean }
   /** T-3869: the page has replaced its demand workers for a save that found no memory (answering "room"), outside
    * the queue */
   | { kind: "roomMade" }

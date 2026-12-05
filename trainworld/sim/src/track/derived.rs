@@ -390,8 +390,12 @@ impl Network {
     /// Derived edge `d`'s running time, s, at the speed limits (the route search's cost).
     pub fn d_time(&self, d: u32) -> f64 {
         match self.part(d) {
+            Some(p) if p.piece == u32::MAX => {
+                super::invariants::note_dead(d);
+                0.0
+            }
             Some(p) => p.time,
-            None => self.edge_time.get(self.d_piece(d) as usize).copied().unwrap_or(0.0),
+            None => self.edge_time.get(self.d_piece(d) as usize).copied().unwrap_or_else(|| { super::invariants::note_dead(d); 0.0 }),
         }
     }
 
@@ -428,9 +432,9 @@ impl Network {
 
     /// Derived edge `d`'s window of its piece's chainage, m, and whether it is the whole piece.
     /// A dead one (a stale run's entry, T-5466: a query answered while an edit's services are owed) has an empty
-    /// window rather than a panic that takes the whole model down.
+    /// window rather than a panic that takes the whole model down, noted as I0 (T-5477).
     pub fn d_window(&self, d: u32) -> (f64, f64, bool) {
-        let len = |e: u32| self.edge_len.get(e as usize).copied().unwrap_or(0.0);
+        let len = |e: u32| self.edge_len.get(e as usize).copied().unwrap_or_else(|| { super::invariants::note_dead(d); 0.0 });
         match self.part(d) {
             None => (0.0, len(self.d_piece(d)), true),
             Some(p) => {

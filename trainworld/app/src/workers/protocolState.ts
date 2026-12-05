@@ -739,8 +739,13 @@ export interface CrossoverFinalize { built: number; cost: number; unpaid: number
  * `savedS > 0` indicates a detour offer (line edit already succeeded); omitted for unreachable-track offers. */
 export interface CrossoverOffer { line: number; count: number; price: number; verts: number[]; savedS?: number }
 
+/** T-5477: one broken runtime invariant (`Break` in sim/src/track/invariants.rs): `line`/`node` null where it has none */
+export interface InvariantBreak { inv: string; line: number | null; node: number | null; detail: string; name: string }
+
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }
+  /** T-5477: runtime invariants broken (only sent when the page asked for them on `init`) */
+  | { kind: "invariants"; breaks: InvariantBreak[] }
   /** an edit's answer; `issues` are the track model's problem kinds (`TrackApi.issue_kinds`);
    * `ms`: the worker's time on the edit by step (T-229, for `?debug=1`); `node` after addBuilding: the building's id */
   /** T-4145: an edit applied, sent before anything else it sends (rows, state, answer): what the map and panels can

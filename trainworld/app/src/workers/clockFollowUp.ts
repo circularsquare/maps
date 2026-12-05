@@ -9,6 +9,7 @@ import { diagramOn, postDiagram, posted } from "./clockPost";
 import { api, gameNow, lapped, messages, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
+import { checkEditInvariants } from "./clockInvariants";
 
 export { isPreview, jumpsAhead, passesFollowUp, waitsFollowUp };
 
@@ -107,6 +108,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   if (light && a.name && diagramOn) postDiagram();
   if (a.service && !loadsOwed()) serviceEditMs = performance.now() - a.at;
   f.after();
+  checkEditInvariants();
 }
 /** T-4272: the services answered edits owe worked out (`settle_owed`), or what a refused edit, an undo with nothing to take
  * or a trial worked out of them first, taken in as an edit's would be: the trains they bought on the ledger, the drawn
