@@ -59,7 +59,8 @@ const PAGE = async ({ what, arg }) => {
   };
   const exactRows = (st) => {
     const v = st?.exact?.visits ?? [], runs = [[], []];
-    for (let k = 0; k + 5 < v.length; k += 6) if (v[k + 3] === 1) runs[v[k]].push({ node: v[k + 2], side: v[k + 4], place: v[k + 5] });
+    // line_visits rows: [run, place, node, stops_here, side, plat_place, pin]
+    for (let k = 0; k + 6 < v.length; k += 7) if (v[k + 3] === 1) runs[v[k]].push({ node: v[k + 2], side: v[k + 4], place: v[k + 5] });
     return runs;
   };
   const facts = (id) => {

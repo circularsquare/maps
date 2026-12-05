@@ -110,7 +110,7 @@ impl Network {
             line_day: vec![],
             line_hand: vec![],
             line_exact: vec![],
-            line_exact_stops: vec![],
+            line_runs: vec![],
             line_vias: vec![],
             line_ones: vec![],
             line_picks: vec![],
@@ -505,7 +505,7 @@ impl Network {
         self.line_day.push(0);
         self.line_hand.push(false);
         self.line_exact.push(false);
-        self.line_exact_stops.push([vec![], vec![]]);
+        self.line_runs.push([vec![], vec![]]);
         self.line_vias.push(vec![]);
         self.line_ones.push(vec![]);
         self.line_picks.push(vec![]);
@@ -623,7 +623,7 @@ impl Network {
                 day: self.line_day[i],
                 hand: self.line_hand[i],
                 exact: self.line_exact[i],
-                exact_stops: self.line_exact_stops[i].clone(),
+                runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),
                 ones: self.line_ones[i].clone(),
                 picks: self.line_picks[i].clone(),
@@ -984,10 +984,10 @@ impl Network {
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {
         self.line_plats.get(l as usize).map_or(&[], |v| &v[..])
     }
-    /// T-5244: an exact line's per-run stored stop points (`LineData::exact_stops`).
-    pub fn line_exact_stops(&self, l: u32) -> &[Vec<ExactStop>; 2] {
-        static EMPTY: [Vec<ExactStop>; 2] = [Vec::new(), Vec::new()];
-        self.line_exact_stops.get(l as usize).unwrap_or(&EMPTY)
+    /// T-5416: a rail line's per-run stored stop lists (`LineData::runs`).
+    pub fn line_runs(&self, l: u32) -> &Runs {
+        static EMPTY: Runs = [Vec::new(), Vec::new()];
+        self.line_runs.get(l as usize).unwrap_or(&EMPTY)
     }
     /// T-4013: a line's boarding-only and getting-off-only stops (`LineData::only`).
     pub fn line_only(&self, l: u32) -> &[(u32, u8)] {

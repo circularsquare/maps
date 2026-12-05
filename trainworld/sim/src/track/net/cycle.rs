@@ -43,8 +43,8 @@ impl TurnCosts {
 
 /// A line's cycle to search: each run's stops in its own order, and the waypoints of each run with the index of the
 /// stop before each. A circle's runs each end at their first stop; a one-way circle has no run 1 (`one_way`).
-/// A train stops where a platform serves its track from the side it arrives on, at the platform the line picks for that
-/// side (`plats`), or for an exact line where each run's stop names its side and platform (`exact`, by stop index).
+/// A train stops where a platform serves its track from the side it arrives on; each run's stop (`exact`, by stop
+/// index) names the side and platform it must stop at (Pinned) or stops at now (Auto).
 pub struct CycleRuns<'a> {
     pub runs: [&'a [u32]; 2],
     pub vias: [&'a [(usize, HopVia)]; 2],
@@ -52,8 +52,7 @@ pub struct CycleRuns<'a> {
     pub tram: bool,
     pub line: Option<u32>,
     pub turn_s: TurnCosts,
-    pub plats: &'a [(u32, u8, u8)],
-    pub exact: [&'a [ExactStop]; 2],
+    pub exact: [&'a [RunStop]; 2],
     /// The crossover singles laid in this plan, each with the stop it was laid to turn at (`NEW_XO_REUSE_MAX_M`).
     pub fresh: &'a [(u32, Option<u32>)],
 }
@@ -107,10 +106,20 @@ pub struct Cycle {
     pub capped: bool,
 }
 
+/// Tiny non-negative tie-break penalty (s) when an `Auto` stop moves off its current `(side, place)`:
+/// smaller than any real path-cost difference, and non-negative so A*'s heuristic stays admissible.
+const AUTO_MOVE_TIE_S: f64 = 0.05;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Layer {
-    /// A stop, and the side and platform an exact line names there.
-    Stop(u32, Option<(u8, Option<u8>)>),
+    /// A stop: target `node`, optional stand-in `serves` (for Auto stand-ins), hard `(side, place)` if Pinned,
+    /// and soft preferred `(side, place)` if Auto.
+    Stop {
+        node: u32,
+        serves: u32,
+        pinned: Option<(u8, Option<u8>)>,
+        pref: Option<(u8, Option<u8>)>,
+    },
     Via((u32, u8, u32)),
 }
 
@@ -214,7 +223,9 @@ struct Pass<'a> {
 }
 
 impl<'a> Pass<'a> {
-    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize) -> Option<Pass<'a>> {
+    /// `hard`: an Auto stop with a platform keeps it as a Pinned one does (an existing route stays put). `prefs`: an
+    /// Auto stop leans to the platform it has; off where crossovers may be laid, so none is laid just to keep it.
+    fn new(net: &'a Network, c: &'a CycleRuns<'a>, cap: usize, hard: bool, prefs: bool) -> Option<Pass<'a>> {
         let circle = c.one_way || (c.runs[0].len() > 1 && c.runs[0].first() == c.runs[0].last());
         let (mut layers, mut laps) = (vec![], vec![]);
         for r in 0..if c.one_way { 1 } else { 2 } {
@@ -223,13 +234,21 @@ impl<'a> Pass<'a> {
             }
             for (i, &s) in c.runs[r].iter().enumerate().skip(1) {
                 layers.extend(c.vias[r].iter().filter(|v| v.0 + 1 == i && net.hop_via_live(v.1)).map(|v| Layer::Via(net.via_target(v.1))));
-                let aim = c.exact[r].get(i).filter(|x| x.node == s && x.side < 2).map(|x| (x.side, x.place));
-                layers.push(Layer::Stop(s, aim));
+                // a run's last stop is the other run's first too: a pin on either copy holds there
+                let own = c.exact[r].get(i).filter(|x| x.node == s);
+                let twin = (!circle && i + 1 == c.runs[r].len()).then(|| c.exact[1 - r].first()).flatten().filter(|x| x.node == s && x.is_pinned());
+                let at = if own.is_some_and(|o| o.is_pinned()) { own } else { twin.or(own) };
+                let (serves, pinned, pref) = match at {
+                    Some(rs) if rs.is_pinned() || (hard && rs.side < 2 && rs.place.is_some()) => (s, (rs.side < 2).then_some((rs.side, rs.place)), None),
+                    Some(rs) => (rs.serves, None, (prefs && rs.side < 2).then_some((rs.side, rs.place))),
+                    None => (s, None, None),
+                };
+                layers.push(Layer::Stop { node: s, serves, pinned, pref });
             }
             laps.push(layers.len().checked_sub(1)?);
         }
         let first = *c.runs[0].first()?;
-        if !matches!(layers.last(), Some(&Layer::Stop(n, _)) if n == first) || !net.node_ok(first) {
+        if !matches!(layers.last(), Some(&Layer::Stop { node, serves, .. }) if node == first || serves == first) || !net.node_ok(first) {
             return None;
         }
         let k0 = laps[0];
@@ -241,18 +260,18 @@ impl<'a> Pass<'a> {
         let mut aim = vec![(first, 0.0); layers.len()];
         let mut next: Option<(u32, f64)> = None;
         for k in (0..layers.len()).rev() {
-            if let Layer::Stop(s, _) = layers[k] {
-                let on = next.map_or(0.0, |(n, rest)| net.passage_m(s, n) / v_top + rest);
+            if let Layer::Stop { node: s, serves, .. } = layers[k] {
+                let on = next.map_or(0.0, |(n, rest)| if serves != s { rest } else { net.passage_m(s, n) / v_top + rest });
                 let stand = if !circle && (k == k0 || k == layers.len() - 1) { c.turn_s.terminus_s } else { 0.0 };
                 next = Some((s, on + stand));
             }
             aim[k] = next?;
         }
-        let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop(..)))?;
+        let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop { .. }))?;
         let turning = net.stubs_turning_at(first);
         // (the stretch holding layer k ends at stop `ends[k]`, counted among the stop layers: stop 0 touches the first
         // stretch and the last, run 0's last stop the stretches either side of it)
-        let stop_at: Vec<usize> = (0..layers.len()).filter(|&k| matches!(layers[k], Layer::Stop(..))).collect();
+        let stop_at: Vec<usize> = (0..layers.len()).filter(|&k| matches!(layers[k], Layer::Stop { .. })).collect();
         let i0 = stop_at.iter().position(|&k| k == k0)?;
         let (lend0, lend_k0) = (!circle && net.turnless(first), !circle && c.runs[0].last().is_some_and(|&s| net.turnless(s)));
         let lends = (0..layers.len())
@@ -261,7 +280,7 @@ impl<'a> Pass<'a> {
                 (if lend0 && (i == 0 || i + 1 == stop_at.len()) { LENT0 } else { 0 }) | if lend_k0 && (i == i0 || i == i0 + 1) { LENT_K0 } else { 0 }
             })
             .collect();
-        let stop_nodes = stop_at.iter().filter_map(|&k| if let Layer::Stop(s, _) = layers[k] { Some(s) } else { None }).collect();
+        let stop_nodes = stop_at.iter().flat_map(|&k| if let Layer::Stop { node, serves, .. } = layers[k] { vec![node, serves] } else { vec![] }).collect();
         Some(Pass { net, c, layers, k0, first_stop, circle, laps, turning, lends, stop_nodes, aim, v_top, room: RefCell::default(), cap, settled: 0, capped: false })
     }
 
@@ -410,13 +429,18 @@ impl<'a> Pass<'a> {
     /// own way. Each with the entry it leaves on, what the stop, the turn and the S cost, and the candidate.
     fn into_cands(&self, st: PathEntry, ku: usize, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
-        let Layer::Stop(n, aim) = self.layers[ku] else { return vec![] };
+        let Layer::Stop { node: n, pinned: aim, .. } = self.layers[ku] else { return vec![] };
         let Some(side) = net.arrive_side(st).filter(|&s| net.path_nodes(st).1 == n && aim.is_none_or(|a| a.0 == s)) else { return vec![] };
         let end = ku == self.k0 || ku == self.layers.len() - 1;
         let stop_s = if end { self.c.turn_s.terminus_s } else { self.c.turn_s.dwell_s + TURN_MIN_S };
         self.cands(st, true, end, &Candidates::default())
             .into_iter()
-            .filter(|(q, _, c)| c.far.is_none() && net.track_of(*q).is_some_and(|t| net.stop_point(n, side, t).is_some()))
+            .filter(|(q, _, c)| {
+                c.far.is_none()
+                    && net.track_of(*q).is_some_and(|t| {
+                        net.stop_point(n, side, t).is_some() && aim.and_then(|a| a.1).is_none_or(|pl| net.arrive_place(n, side, t).is_none_or(|x| x == pl))
+                    })
+            })
             .map(|(q, s, c)| (q, stop_s + s, Candidate { a_key: c.b_key, b_key: c.a_key, ..c }))
             .filter(|(_, _, c)| !off.disabled.contains(c))
             .collect()
@@ -445,16 +469,37 @@ impl<'a> Pass<'a> {
         out
     }
 
-    /// Whether a train arriving on `st` stops at stop `n` there: a platform serves its track from that side, the side
-    /// and platform `aim` names or else the platform the line picks for that side.
-    fn stops(&self, st: PathEntry, n: u32, aim: Option<(u8, Option<u8>)>) -> bool {
+    /// Whether a train arriving on `st` stops at `layer`, returning its tie-break penalty (s) if so:
+    /// Pinned stops require exact `(node, side, place)`; Auto stops accept any serving platform of `node` (or `serves`
+    /// for a stand-in) with a tiny penalty for moving off their current `(side, place)`.
+    fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
+        let Layer::Stop { node, serves, pinned, pref } = layer else { return None };
         let net = self.net;
-        let (Some(side), Some(t)) = (net.arrive_side(st), net.entry_track(st)) else { return false };
-        let place = aim.map_or_else(|| self.c.plats.iter().find(|x| x.0 == n && x.1 == side).map(|x| x.2), |a| a.1);
-        net.path_nodes(st).1 == n
-            && net.stop_point(n, side, t).is_some()
-            && aim.is_none_or(|a| a.0 == side)
-            && place.is_none_or(|pl| net.arrive_place(n, side, t).is_none_or(|x| x == pl))
+        let arr = net.path_nodes(st).1;
+        if arr != node && arr != serves {
+            return None;
+        }
+        let (side, t) = (net.arrive_side(st)?, net.entry_track(st)?);
+        if net.stop_point(arr, side, t).is_none() {
+            return None;
+        }
+        if let Some((p_side, p_place)) = pinned {
+            if arr != node || side != p_side {
+                return None;
+            }
+            if p_place.is_some_and(|pl| net.arrive_place(arr, side, t).is_some_and(|x| x != pl)) {
+                return None;
+            }
+            return Some(0.0);
+        }
+        let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| {
+            side == pr_s && pr_pl.is_none_or(|pl| net.arrive_place(arr, side, t).is_none_or(|x| x == pl))
+        });
+        if serves != node {
+            Some(if arr == serves { 0.0 } else if matches_pref { 0.01 } else { AUTO_MOVE_TIE_S })
+        } else {
+            Some(if matches_pref { 0.0 } else { AUTO_MOVE_TIE_S })
+        }
     }
 
     /// The cheapest cycle under `ub` s whose laps leave on `starts` (one entry each) and close back onto them, with the
@@ -491,10 +536,11 @@ impl<'a> Pass<'a> {
                 break;
             }
             let ku = st.k as usize;
-            let at_stop = matches!(self.layers[ku], Layer::Stop(n, aim) if self.stops(st.p, n, aim));
+            let stop_tie = self.stops(st.p, self.layers[ku]);
+            let at_stop = stop_tie.is_some();
             // (a run's end: the train stands its turnaround there whether it reverses there or further on)
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
-            let stand = if end { self.c.turn_s.terminus_s } else { 0.0 };
+            let stand = stop_tie.unwrap_or(0.0) + if end { self.c.turn_s.terminus_s } else { 0.0 };
             let fresh = st.lend & FRESH != 0;
             let n = net.path_nodes(st.p).1;
             // (a stop of the cycle reached out of its order is no track end the run runs on to)
@@ -608,13 +654,22 @@ impl Network {
     /// T-5415: the cheapest full cycle of `c` over existing track and, unless `cands` is None, the unbuilt crossovers
     /// it may lay (`Candidates::disabled` apart); None where no cycle closes. Optimal (section 1.6 of the note) unless
     /// `Cycle::capped`.
+    /// T-5416 (notes/T-5416.md §1.5): on existing track an Auto stop stays on the platform it has where the cycle still
+    /// closes so, and moves only where it does not. With candidates it is free to move (no crossover is laid just to
+    /// keep it).
     pub fn route_cycle(&self, c: &CycleRuns, cands: Option<&mut Candidates>) -> Option<Cycle> {
-        self.route_cycle_in(c, cands, CYCLE_SETTLE_MAX)
+        let held = cands.is_none() && c.exact.iter().any(|r| r.iter().any(|s| !s.is_pinned() && s.side < 2 && s.place.is_some()));
+        if held {
+            if let Some(cy) = self.route_cycle_in(c, None, CYCLE_SETTLE_MAX, true) {
+                return Some(cy);
+            }
+        }
+        self.route_cycle_in(c, cands, CYCLE_SETTLE_MAX, false)
     }
 
     /// `route_cycle` settling at most `cap` states in all.
-    fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize) -> Option<Cycle> {
-        let mut pass = Pass::new(self, c, cap)?;
+    fn route_cycle_in(&self, c: &CycleRuns, cands: Option<&mut Candidates>, cap: usize, hard: bool) -> Option<Cycle> {
+        let mut pass = Pass::new(self, c, cap, hard, cands.is_none())?;
         let mut combos: Vec<Vec<PathEntry>> = vec![vec![]];
         for r in 0..pass.laps.len() {
             let starts = self.cycle_starts(c.runs[r][0]);

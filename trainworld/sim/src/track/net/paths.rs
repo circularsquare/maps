@@ -335,10 +335,14 @@ impl Network {
 
     /// T-4897: whether exact rail line `l` has an independent return run whose stops share no common order with
     /// its forward run (`line_back[l]` holds a custom return stop list that is not the reversed forward stops / picks).
+    /// A simple line is asymmetric by `runs::simple_asymmetric` (T-5416 Q2).
     pub fn exact_asymmetric(&self, l: u32) -> bool {
         let i = l as usize;
-        if !self.line_ok(l) || !self.line_exact[i] || self.is_bus(l) || self.is_ferry(l) || self.line_runs_once(l) {
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_runs_once(l) {
             return false;
+        }
+        if !self.line_exact[i] {
+            return self.line_back[i].is_some() && crate::track::runs::simple_asymmetric(self, &self.line_runs[i], self.line_path(l), self.line_one_way[i]);
         }
         let Some(b) = self.line_back.get(i).and_then(|b| b.as_ref()) else { return false };
         let stops = self.line_stops(l);
@@ -1084,12 +1088,12 @@ impl Network {
 
     /// T-5244: route an exact-mode run strictly hop-by-hop over `stops`, aiming at each `ExactStop`'s `(side, place)`
     /// via `find_hop_strict` (`Aim::new_strict`, no `PLAT_REACH_S` fallback) while ignoring `ones`/`picks`/`plats`.
-    pub fn route_exact_hops(&self, stops: &[ExactStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
+    pub fn route_exact_hops(&self, stops: &[RunStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
         if stops.len() < 2 || stops.iter().any(|s| !self.node_ok(s.node) || self.platform_len(s.node) == 0) {
             return Err(0);
         }
-        let exact_valid = |s: ExactStop| -> bool {
-            if s.side >= 2 {
+        let exact_valid = |s: RunStop| -> bool {
+            if !s.is_pinned() || s.side >= 2 {
                 return true;
             }
             if self.by_track(s.node) {
@@ -1113,16 +1117,16 @@ impl Network {
             }
             let arrived = if path.is_empty() { first_arrived } else { Arrived::after(&path) };
             let mut from_picks = [None; 2];
-            if path.is_empty() && a.side < 2 {
+            if path.is_empty() && a.is_pinned() && a.side < 2 {
                 from_picks[a.side as usize] = a.place;
             }
             let mut to_picks = [None; 2];
-            if b.side < 2 {
+            if b.is_pinned() && b.side < 2 {
                 to_picks[b.side as usize] = b.place;
             }
-            let from_side = (path.is_empty() && first_arrived == Arrived::None && a.side < 2).then_some(a.side);
+            let from_side = (path.is_empty() && first_arrived == Arrived::None && a.is_pinned() && a.side < 2).then_some(a.side);
             let mut ends = HopEnds { from: from_picks, to: to_picks, from_side, line: rules.line, vias: crate::track::vias::hop_vias_of(&vias, k as u32) };
-            let want = (b.side < 2).then_some(b.side);
+            let want = (b.is_pinned() && b.side < 2).then_some(b.side);
             let find = |want_side: Option<u8>, hop_ends: HopEnds| self.find_hop_strict(a.node, b.node, arrived, want_side, tram, hop_ends);
             let p = if closes && k + 2 == stops.len() {
                 if let Some(&first) = path.first() {
@@ -1149,7 +1153,7 @@ impl Network {
             } else {
                 find(want, ends).ok_or(k)?.0
             };
-            if path.is_empty() && first_arrived == Arrived::None && !p.is_empty() && a.side < 2 {
+            if path.is_empty() && first_arrived == Arrived::None && !p.is_empty() && a.is_pinned() && a.side < 2 {
                 if self.run_end_side(&p, false).is_some_and(|sd| sd != a.side) {
                     return Err(0);
                 }
@@ -1210,78 +1214,8 @@ impl Network {
         Ok(path)
     }
 
-    /// T-5244: derive stored `ExactStop` entries for one run from its routed `stops` and `path` (only stations the run
-    /// actually stops at, recording `(node, side, place)`).
-    pub fn derive_run_exact_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<ExactStop> {
-        if stops.is_empty() {
-            return vec![];
-        }
-        if path.is_empty() {
-            return stops
-                .iter()
-                .copied()
-                .filter(|&s| self.node_ok(s))
-                .map(|s| {
-                    if let Some(&(_, side, place)) = rules.plats.iter().find(|x| x.0 == s && x.1 < 2) {
-                        ExactStop { node: s, side, place: Some(place) }
-                    } else if let Some(side) = self.one_stop_side(rules.ones, s) {
-                        let place = self.by_track(s).then(|| self.side_places(s, side).first().copied()).flatten();
-                        ExactStop { node: s, side, place }
-                    } else {
-                        ExactStop { node: s, side: EXACT_ONLY, place: None }
-                    }
-                })
-                .collect();
-        }
-        let sn = self.stop_nodes_for(path, stops);
-        let Some((at, _)) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr) else {
-            return stops.iter().copied().filter(|&s| self.node_ok(s)).map(|s| ExactStop { node: s, side: EXACT_ONLY, place: None }).collect();
-        };
-        let mut out = Vec::with_capacity(stops.len());
-        for (j, &s) in stops.iter().enumerate() {
-            if !self.node_ok(s) {
-                continue;
-            }
-            let k = if j + 1 == stops.len() && stops.len() >= 2 && sn.nodes.last() == Some(&s) {
-                sn.nodes.len() - 1
-            } else {
-                at[j]
-            };
-            if k == 0 {
-                let side = self.one_stop_side(rules.ones, s).or_else(|| self.run_end_side(path, false));
-                if self.by_track(s) {
-                    let Some(sp) = self.first_stop_point(s, path[0]) else { continue };
-                    let place = self.platform_place(s, sp.platform);
-                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place });
-                } else {
-                    if self.first_stop_point(s, path[0]).is_none() && self.one_side(s).is_some() {
-                        continue;
-                    }
-                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None });
-                }
-            } else {
-                let pin = sn.arr[k - 1];
-                let side = self.arrive_side(pin);
-                if self.one_stop_side(rules.ones, s).is_some_and(|w| side != Some(w)) {
-                    continue;
-                }
-                if self.by_track(s) {
-                    let Some(sd) = side else { continue };
-                    let Some(place) = self.track_of(pin).and_then(|t| self.arrive_place(s, sd, t)) else { continue };
-                    out.push(ExactStop { node: s, side: sd, place: Some(place) });
-                } else {
-                    if side.is_some_and(|sd| self.one_side(s).is_some_and(|w| w != sd)) {
-                        continue;
-                    }
-                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None });
-                }
-            }
-        }
-        out
-    }
-
     /// Fill in a re-closed loop's cleared first stop (`side == EXACT_ONLY`) from its routed `path[0]`.
-    pub fn fill_first_exact_stop(&self, run: &mut [ExactStop], path: &[PathEntry]) {
+    pub fn fill_first_exact_stop(&self, run: &mut [RunStop], path: &[PathEntry]) {
         let (Some(first), Some(&p0)) = (run.first_mut(), path.first()) else { return };
         if first.side != EXACT_ONLY {
             return;
@@ -1290,62 +1224,6 @@ impl Network {
         first.side = side;
         if self.by_track(first.node) {
             first.place = self.first_stop_point(first.node, p0).and_then(|sp| self.platform_place(first.node, sp.platform));
-        }
-    }
-
-    /// T-5244: derive `[run0, run1]` `ExactStop` lists for live rail line `l` from its currently served runs
-    /// (used once on `set_line_exact(true)` and on load when `LXS1` has no `LXS2`).
-    pub fn derive_exact_stops(&self, l: u32) -> [Vec<ExactStop>; 2] {
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.is_share(l) {
-            return [vec![], vec![]];
-        }
-        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
-        let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0));
-        let run1 = if path.is_empty() || self.runs_once(l, stops, path) {
-            vec![]
-        } else if let Some((own, back)) = self.back_run(l) {
-            self.derive_run_exact_stops(&own, &back, rules.for_run(1))
-        } else {
-            vec![]
-        };
-        [run0, run1]
-    }
-
-    /// T-5244: derive `[run0, run1]` `ExactStop` lists for candidate `LineData` `d` (before it is committed).
-    pub fn derive_exact_stops_for_data(&self, id: u32, d: &LineData) -> [Vec<ExactStop>; 2] {
-        if d.bus.is_some() || d.ferry.is_some() {
-            return [vec![], vec![]];
-        }
-        let rules = d.rules(id);
-        let fwd_stops = (!d.picks.is_empty()).then(|| self.way_stops(&d.stops, &d.path, rules, &d.picks).map(|(fwd, _)| fwd)).flatten();
-        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(&d.stops), &d.path, rules.for_run(0));
-        let once = d.one_way || self.runs_once(id, &d.stops, &d.path);
-        let run1 = if d.path.is_empty() || once {
-            vec![]
-        } else if let Some((own, back)) = self.back_run_with(&d.stops, &d.path, rules, &d.picks) {
-            self.derive_run_exact_stops(&own, &back, rules.for_run(1))
-        } else {
-            vec![]
-        };
-        [run0, run1]
-    }
-
-    /// T-5244: populate `line_exact_stops` once on load for exact lines decoded from legacy `LXS1` without `LXS2`.
-    pub fn keep_exact_stops(&mut self) {
-        for l in 0..self.line_count() as u32 {
-            let i = l as usize;
-            if self.line_ok(l)
-                && self.line_exact[i]
-                && !self.is_share(l)
-                && !self.is_bus(l)
-                && !self.is_ferry(l)
-                && self.line_exact_stops[i][0].is_empty()
-                && self.line_exact_stops[i][1].is_empty()
-                && !self.line_stops(l).is_empty()
-            {
-                self.line_exact_stops[i] = self.derive_exact_stops(l);
-            }
         }
     }
 

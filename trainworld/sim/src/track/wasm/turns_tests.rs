@@ -271,7 +271,7 @@ fn t5415_same_choice_every_entry() {
     assert!(!edit.is_empty());
 
     let d = a.w.net.line_data(0).unwrap();
-    assert!(a.validate_line_turnbacks_dry(0, d, None, vec![], false).is_ok(), "{}", a.issues());
+    assert!(a.validate_line_turnbacks_dry(0, d, None, vec![], false, EditKind::Add).is_ok(), "{}", a.issues());
     assert_eq!(places(&a), edit, "the dry run lays nothing more");
 
     let (mut bare, _, _) = double_line(false, 0);
@@ -363,10 +363,10 @@ fn t5415_kadaka_and_bastioni() {
     assert_eq!(b.add_station(3, e, 2000.0, 0.0, 120, "Bastioni".into()), 0, "{}", b.issues());
     let bs = node_near(&b, 2000.0);
     assert_eq!(b.set_line_exact(0, true), 0, "{}", b.issues());
-    let side = b.w.net.line_exact_stops(0)[0][1].side;
+    let side = b.w.net.line_runs(0)[0][1].side;
     let place = b.w.net.side_places(bs, side)[0];
     assert_eq!(b.add_exact_stop_after(0, 0, 0, bs, side as u32, place as u32), 0, "{}", b.issues());
-    assert!(!b.line_broken(0) && b.w.net.line_exact_stops(0)[0].iter().any(|s| s.node == bs), "{}", b.issues());
+    assert!(!b.line_broken(0) && b.w.net.line_runs(0)[0].iter().any(|s| s.node == bs), "{}", b.issues());
     assert!(no_two_way_double(&b));
     cheapest_over_candidates(&b, 0);
 }

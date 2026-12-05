@@ -276,6 +276,7 @@ impl Network {
         }
         lines.sort_unstable();
         lines.dedup();
+        self.refresh_line_views();
         for l in lines {
             if self.line_ok(l) {
                 self.line_broken[l as usize] = self.check_line(l).is_err();

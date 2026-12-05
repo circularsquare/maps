@@ -503,16 +503,45 @@ impl Network {
         self.exact_plat_exists(x, open) && places.contains(&x)
     }
 
-    /// Every non-exact rail line's picks set to `plats_now`, with no undo (a load, a running-side switch): whether any changed.
+    /// T-4772 / T-5416 §1.6: write each rail line's picked `(side, place)` into its Auto `RunStop`s and sync `line_plats`.
     pub fn keep_plats(&mut self) -> bool {
         let mut any = false;
         for l in 0..self.line_count() as u32 {
-            if self.line_exact.get(l as usize).copied().unwrap_or(false) {
+            let i = l as usize;
+            if !self.line_ok(l) || self.is_share(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
+            // T-5416: a simple line saved before its track made a station one-way (or two-way again) splits it afresh
+            let runs = &self.line_runs[i];
+            let open = !self.line_exact.get(i).copied().unwrap_or(false) &&!self.line_path(l).is_empty() && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
+            if open && !self.exact_asymmetric(l) && self.line_stops(l).iter().any(|&st| crate::track::runs::split_stale(self, runs, st)) {
+                let order = self.line_stops(l).to_vec();
+                // a saved path the track no longer runs (against a way set since) would split the station as it ran then
+                let path = self.line_path(l);
+                let runs_now = path.iter().all(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.entry_d(p).is_some()) && path.windows(2).all(|w| self.steps_on(w[0], w[1]));
+                let refilled = crate::track::runs::autofill_with_path(self, runs, &order, self.line_one_way[i], runs_now.then_some(path));
+                if refilled != self.line_runs[i] {
+                    self.line_ones[i] = crate::track::runs::ones_of(self, &refilled, self.line_one_way[i]);
+                    self.line_runs[i] = refilled;
+                    any = true;
+                }
+            }
             let now = self.plats_now(l);
-            if self.line_plats.get(l as usize).is_some_and(|v| *v != now) {
-                self.line_plats[l as usize] = now;
+            for &(st, side, place) in &now {
+                for run in &mut self.line_runs[i] {
+                    for rs in run.iter_mut() {
+                        if rs.node == st && !rs.is_pinned() && (rs.side == side || rs.side == crate::track::runs::EXACT_ONLY) {
+                            if rs.side != side || rs.place != Some(place) {
+                                rs.side = side;
+                                rs.place = Some(place);
+                                any = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if !self.line_exact.get(i).copied().unwrap_or(false) && self.line_plats.get(i).is_some_and(|v| *v != now) {
+                self.line_plats[i] = now;
                 any = true;
             }
         }

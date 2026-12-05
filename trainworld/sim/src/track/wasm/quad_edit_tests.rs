@@ -318,7 +318,10 @@ fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     assert_ne!(a.end_line_at(id, 0), 0);
     assert_ne!(a.end_line_at(id, 4), 0);
     assert_eq!(a.set_stops(id, &[s[0], s[4]]), 0);
-    assert_ne!(a.drop_stop(id, 0), 0);
+    // T-5416 §2.3: removals always succeed; dropping below 2 stops leaves the line not running.
+    assert_eq!(a.drop_stop(id, 0), 0);
+    assert!(a.w.net.line_path(id).is_empty());
+    assert_eq!(a.undo(), 0);
     assert_ne!(a.drop_stop(id, 9), 0);
 }
 

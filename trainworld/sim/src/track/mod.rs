@@ -81,6 +81,7 @@ pub mod platgoal;
 pub mod profile;
 pub mod related;
 pub mod roads;
+pub mod runs;
 pub mod save;
 pub mod service;
 pub mod spacing;

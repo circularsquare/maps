@@ -60,7 +60,7 @@ pub(crate) fn plats_renamed_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op]
         net,
         ops,
         prior,
-        |l| !net.line_plats(l).is_empty() || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
+        |l| !net.line_plats(l).is_empty() || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
         |d| d.plats_moved(&to),
     );
 }
@@ -77,7 +77,7 @@ pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op],
         net,
         ops,
         prior,
-        |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
+        |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
         |d| d.ones_flipped(&flipped),
     );
 }

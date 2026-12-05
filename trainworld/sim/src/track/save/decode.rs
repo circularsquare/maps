@@ -129,7 +129,11 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, exact_stops: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        let line_picks_saved = line_picks.clone();
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load, and preserve decoded picks.
+        net.line_runs[id as usize] = [vec![], vec![]];
+        net.line_picks[id as usize] = line_picks_saved;
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
@@ -1139,7 +1143,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_bus[i].is_none()
                 && net.line_ferry[i].is_none()
                 && !net.is_share(i as u32);
-            let mut runs: [Vec<crate::track::net::ExactStop>; 2] = [vec![], vec![]];
+            let mut runs: crate::track::net::Runs = [vec![], vec![]];
             for run in &mut runs {
                 for _ in 0..r.u()? {
                     let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
@@ -1156,14 +1160,14 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                         n.filter(|&n| net.is_station(n)).and_then(|n| plat_place(&net, n, slot)).map(Some)
                     };
                     match (n.filter(|_| side <= crate::track::net::EXACT_ONLY as u64), place) {
-                        (Some(n), Some(pl)) => run.push(crate::track::net::ExactStop { node: n, side: side as u8, place: pl }),
+                        (Some(n), Some(pl)) => run.push(crate::track::net::RunStop::pinned(n, side as u8, pl)),
                         _ => unknown += 1,
                     }
                 }
             }
             if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
                 net.line_exact[i] = true;
-                net.line_exact_stops[i] = runs;
+                net.line_runs[i] = runs;
             }
         }
     }
@@ -1210,6 +1214,52 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
             if let (Some(e), false) = (live, eases.is_empty()) {
                 net.edge_recs[e as usize].set_eases(eases);
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LRS1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let rail = i < n_lines
+                && net.line_ok(i as u32)
+                && net.line_bus[i].is_none()
+                && net.line_ferry[i].is_none()
+                && !net.is_share(i as u32);
+            let mut runs: crate::track::net::Runs = [vec![], vec![]];
+            for run in &mut runs {
+                for _ in 0..r.u()? {
+                    let (node, flags, slot) = (r.u()?, r.u()?, r.u()?);
+                    let serves_raw = if flags & 8 != 0 { Some(r.u()?) } else { None };
+                    let side = (flags & 3) as u8;
+                    let bad_flags = (flags >> 4) != 0 || side > crate::track::net::EXACT_ONLY;
+                    let pin = if flags & 4 != 0 { crate::track::net::Pin::Pinned } else { crate::track::net::Pin::Auto };
+                    let n = if !rail || bad_flags {
+                        None
+                    } else if node == u32::MAX as u64 {
+                        Some(*dead_node.get_or_insert_with(|| net.alloc_node()))
+                    } else {
+                        u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes)
+                    };
+                    let serves = match (n, serves_raw) {
+                        (Some(n), None) => Some(n),
+                        (Some(_), Some(s)) if s == u32::MAX as u64 => Some(*dead_node.get_or_insert_with(|| net.alloc_node())),
+                        (Some(_), Some(s)) => u32::try_from(s).ok().filter(|&x| (x as usize) < n_nodes),
+                        (None, _) => None,
+                    };
+                    let place = if slot == 255 {
+                        Some(None)
+                    } else {
+                        n.filter(|&n| net.is_station(n)).and_then(|n| plat_place(&net, n, slot)).map(Some)
+                    };
+                    match (n, serves, place) {
+                        (Some(n), Some(sv), Some(pl)) => run.push(crate::track::net::RunStop { node: n, side, place: pl, pin, serves: sv }),
+                        _ => unknown += 1,
+                    }
+                }
+            }
+            if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
+                net.line_runs[i] = runs;
             }
         }
     }

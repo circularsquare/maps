@@ -751,7 +751,7 @@ impl TrackApi {
                     if let Some(kb) = net.kept_back(l) {
                         return Some((kb.stops.clone(), kb.path.clone()));
                     }
-                    if net.line_exact.get(l as usize).copied().unwrap_or(false) && !net.line_exact_stops[l as usize][1].is_empty() {
+                    if net.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {
                         return net.back_run(l);
                     }
                 }

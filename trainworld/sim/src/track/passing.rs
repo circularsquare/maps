@@ -443,12 +443,21 @@ impl TrackWorld {
         let mut ops = vec![];
         for (l, picks) in by_line {
             let Some(mut d) = net.line_data(l) else { continue };
-            // keep where the line already stops at other multi-platform stations (T-4772 invariant)
-            d.plats = net.plats_now(l);
+            let mut moved_any = false;
             for &(n, side, place) in &picks {
-                d.plats.retain(|x| !(x.0 == n && x.1 == side));
-                d.plats.push((n, side, place));
+                for run in &mut d.runs {
+                    for rs in run.iter_mut() {
+                        if rs.node == n && rs.side == side && !rs.is_pinned() {
+                            rs.place = Some(place);
+                            moved_any = true;
+                        }
+                    }
+                }
             }
+            if !moved_any {
+                continue;
+            }
+            d.sync_views(net);
             let Ok(path) = net.route_hops_t(&d.stops, d.rules(l), net.stops_tram(&d.stops)) else { continue };
             d.path = path;
             ops.push(Op::Line { id: l, data: Some(d) });

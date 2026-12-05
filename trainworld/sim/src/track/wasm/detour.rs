@@ -61,7 +61,7 @@ impl TrackApi {
     /// Snapshot every hop `(from, to, hop_path)` of line `id`'s forward and return runs before a line edit,
     /// so `check_detour_offer` only inspects hops added or changed by this edit (preventing re-nagging on
     /// previously declined detours).
-    pub(super) fn snapshot_line_hops(&self, id: u32) -> HashSet<RunHop> {
+    pub(in crate::track::wasm) fn snapshot_line_hops(&self, id: u32) -> HashSet<RunHop> {
         let mut out = HashSet::new();
         let net = &self.w.net;
         if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) {
@@ -81,7 +81,7 @@ impl TrackApi {
     /// T-5055: after a rail line's own edit succeeds and changed a hop on 2+ tracks, compare its cheapest cycle on
     /// existing track with the cheapest one laying crossovers; when that is >= 1.5x shorter or >= 2 minutes faster,
     /// lay its crossovers on a sketch, verify the line on them, and store `self.crossover_offer` with `saved_s`.
-    pub(super) fn check_detour_offer(&mut self, id: u32, before_hops: &HashSet<RunHop>) {
+    pub(in crate::track::wasm) fn check_detour_offer(&mut self, id: u32, before_hops: &HashSet<RunHop>) {
         let net = &self.w.net;
         if !net.line_ok(id) || net.is_bus(id) || net.is_ferry(id) {
             return;

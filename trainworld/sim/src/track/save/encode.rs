@@ -1200,49 +1200,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-5244: after LPF2, per-run stored ExactStop lists for exact-mode rail lines: count, then per line its dense
-    // index and two runs (run 0 out, run 1 back), each a count followed by (dense_node_id, side, slot_or_255).
-    let exact_stops: Vec<(usize, [Vec<(u32, u8, u8)>; 2])> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| !net.is_share(l) && net.line_exact[l as usize] && net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
-        .filter_map(|(i, &l)| {
-            let ex = net.line_exact_stops(l);
-            let encode_run = |run: &[crate::track::net::ExactStop]| -> Vec<(u32, u8, u8)> {
-                run.iter()
-                    .map(|es| {
-                        let nid = node_id.get(es.node as usize).copied().unwrap_or(u32::MAX);
-                        let side = es.side.min(crate::track::net::EXACT_ONLY);
-                        let slot = if nid != u32::MAX && net.is_station(es.node) {
-                            es.place.and_then(|p| plat_slot(net, es.node, p)).unwrap_or(255)
-                        } else {
-                            255
-                        };
-                        (nid, side, slot)
-                    })
-                    .collect()
-            };
-            let r0 = encode_run(&ex[0]);
-            let r1 = encode_run(&ex[1]);
-            (!r0.is_empty() || !r1.is_empty()).then_some((i, [r0, r1]))
-        })
-        .collect();
-    if !exact_stops.is_empty() {
-        w.0.extend_from_slice(b"LXS2");
-        w.u(exact_stops.len() as u64);
-        for (i, runs) in exact_stops {
-            w.u(i as u64);
-            for run in runs {
-                w.u(run.len() as u64);
-                for (nid, side, slot) in run {
-                    w.u(nid as u64);
-                    w.u(side as u64);
-                    w.u(slot as u64);
-                }
-            }
-        }
-    }
-    // T-5418b: after LXS2 (and `LTE1`'s place, which is only read now), every stored lateral record (`TrackEase`): count,
+    // T-5418b: after LPF2 (and `LXS2`/`LTE1`'s places, which are read-only now), every stored lateral record (`TrackEase`): count,
     // then per piece its dense edge index, record count, and per record its track slot, `[da, db]` and `[pos_a, pos_b]`
     // (signed 0.1 mm), `[len_a, len_b]` (unsigned 0.1 mm), its window `[w0, w1]` (signed, open bounds as they are) and shape.
     let eases: Vec<(usize, Vec<(u8, crate::track::tracks::TrackEase)>)> = edges
@@ -1270,6 +1228,54 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                 w.i(te.win[0] as i64);
                 w.i(te.win[1] as i64);
                 w.u(te.shape.code() as u64);
+            }
+        }
+    }
+    // T-5416: after LTE2, per-run stored RunStop lists for every rail line: count, then per line its dense index
+    // and two runs, each a count followed by (nid, flags[0..2=side, 2=pinned, 3=has_serves], slot_or_255, [serves_nid]).
+    let run_stops: Vec<(usize, [Vec<(u32, u8, u8, Option<u32>)>; 2])> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, &l)| !net.is_share(l) && net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
+        .filter_map(|(i, &l)| {
+            let runs = net.line_runs(l);
+            let encode_run = |run: &[crate::track::net::RunStop]| -> Vec<(u32, u8, u8, Option<u32>)> {
+                run.iter()
+                    .map(|rs| {
+                        let nid = node_id.get(rs.node as usize).copied().unwrap_or(u32::MAX);
+                        let side = rs.side.min(crate::track::net::EXACT_ONLY);
+                        let has_serves = rs.serves != rs.node;
+                        let flags = side | if rs.is_pinned() { 4 } else { 0 } | if has_serves { 8 } else { 0 };
+                        let slot = if nid != u32::MAX && net.is_station(rs.node) {
+                            rs.place.and_then(|p| plat_slot(net, rs.node, p)).unwrap_or(255)
+                        } else {
+                            255
+                        };
+                        let serves_nid = has_serves.then(|| node_id.get(rs.serves as usize).copied().unwrap_or(u32::MAX));
+                        (nid, flags, slot, serves_nid)
+                    })
+                    .collect()
+            };
+            let r0 = encode_run(&runs[0]);
+            let r1 = encode_run(&runs[1]);
+            (!r0.is_empty() || !r1.is_empty()).then_some((i, [r0, r1]))
+        })
+        .collect();
+    if !run_stops.is_empty() {
+        w.0.extend_from_slice(b"LRS1");
+        w.u(run_stops.len() as u64);
+        for (i, runs) in run_stops {
+            w.u(i as u64);
+            for run in runs {
+                w.u(run.len() as u64);
+                for (nid, flags, slot, serves_nid) in run {
+                    w.u(nid as u64);
+                    w.u(flags as u64);
+                    w.u(slot as u64);
+                    if let Some(sn) = serves_nid {
+                        w.u(sn as u64);
+                    }
+                }
             }
         }
     }

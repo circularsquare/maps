@@ -1,0 +1,342 @@
+//! T-5416: unit and property tests for `runs.rs`, `autofill`, `settle_auto`, `sync_views`,
+//! one-run clicks, removals, `LRS1` save/migration, and Group B unification invariants.
+
+use super::*;
+use crate::track::net::PlatformAt;
+use crate::track::save::{decode_read, encode, LEVEL};
+use crate::track::wasm::{PlatReach, TrackApi};
+
+const TEMPLATE_SIDE: u8 = 0;
+
+fn has_offer(t: &TrackApi) -> bool {
+    !t.crossover_offer_info().is_empty()
+}
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a
+}
+
+fn corridor(tracks: u8, xs: &[(f64, &str)]) -> (TrackApi, Vec<u32>) {
+    let mut t = api();
+    let max_x = xs.last().map_or(3000.0, |x| x.0 + 600.0);
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, max_x, 0.0, 0.0], &[], tracks, false), 0, "{}", t.issue_text());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    for &(x, name) in xs {
+        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, tracks, x, 0.0), 0, "{}", t.issue_text());
+    }
+    let nodes = xs
+        .iter()
+        .map(|&(_, name)| {
+            (0..t.w.net.node_count() as u32)
+                .find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == name)
+                .unwrap()
+        })
+        .collect();
+    (t, nodes)
+}
+
+#[test]
+fn t5416_click_edits_one_run() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+    let (a, b, c, d) = (st[0], st[1], st[2], st[3]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, d], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+
+    // Click B's side-1 platform: adds a Pinned stop to run 1 only; run 0 is untouched element-for-element.
+    let r0_before = t.w.net.line_runs(l)[0].clone();
+    let b_s1 = t.w.net.side_places(b, 1)[0];
+    assert_eq!(t.platform_stop(l, b, 1, b_s1 as u32), 0, "{}", t.issue_text());
+    assert_eq!(t.w.net.line_runs(l)[0], r0_before, "run 0 untouched when clicking B side 1");
+    assert_eq!(t.w.net.line_runs(l)[1].len(), 3, "run 1 gained B");
+    assert!(t.w.net.line_runs(l)[1].iter().any(|s| s.node == b && s.side == 1 && s.is_pinned()));
+
+    // On a line whose return run is already asymmetric (manual), clicking C side 0 edits only run 0.
+    let r1_before = t.w.net.line_runs(l)[1].clone();
+    let c_s0 = t.w.net.side_places(c, 0)[0];
+    assert_eq!(t.platform_stop(l, c, 0, c_s0 as u32), 0, "{}", t.issue_text());
+    assert_eq!(t.w.net.line_runs(l)[1], r1_before, "manual return run untouched when clicking C side 0");
+    assert!(t.w.net.line_runs(l)[0].iter().any(|s| s.node == c && s.side == 0 && s.is_pinned()));
+}
+
+#[test]
+fn t5416_auto_not_wiped_and_pinned_stays() {
+    let (mut t, st) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert!(t.w.net.line_runs(l)[0].iter().all(|s| !s.is_pinned()), "simple line starts all Auto");
+
+    let b0_before = t.w.net.line_runs(l)[0][1];
+    let c0_before = t.w.net.line_runs(l)[0][2];
+    let places_b0 = t.w.net.side_places(b, 0);
+    assert!(places_b0.len() >= 2, "4-track station has >=2 eastbound platforms");
+    let alt_b0 = places_b0.iter().copied().find(|&p| Some(p) != b0_before.place).unwrap();
+
+    // Pick-platform click at B pins B to alt_b0 while leaving A and C Auto.
+    let code = t.platform_stop(l, b, 0, alt_b0 as u32);
+    if code != 0 && has_offer(&t) {
+        assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+    } else {
+        assert_eq!(code, 0, "{}", t.issue_text());
+    }
+    let runs = t.w.net.line_runs(l);
+    let b_stop = runs[0].iter().find(|s| s.node == b).unwrap();
+    assert!(b_stop.is_pinned() && b_stop.place == Some(alt_b0), "B pinned to clicked platform");
+    let c_stop = runs[0].iter().find(|s| s.node == c).unwrap();
+    assert!(!c_stop.is_pinned(), "C stays Auto");
+    assert_eq!((c_stop.side, c_stop.place), (c0_before.side, c0_before.place), "Auto stop at C not wiped");
+}
+
+#[test]
+fn t5416_stops_at_pick_after_add() {
+    let (mut t, st) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    let b_s0 = t.w.net.side_places(b, 0)[0];
+    let code = t.platform_stop(l, b, 0, b_s0 as u32);
+    if code != 0 && has_offer(&t) {
+        assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+    } else {
+        assert_eq!(code, 0, "{}", t.issue_text());
+    }
+    let places = t.w.net.line_places(l);
+    assert!(places.contains(&(b, 0, b_s0)), "routed path actually stops at ({b}, 0, {b_s0}): {places:?}");
+}
+
+#[test]
+fn t5416_can_equals_click_and_dry_is_clean() {
+    let layouts: &[(u8, bool, bool)] = &[
+        (2, false, false),
+        (2, true, false),
+        (2, true, true),
+        (4, false, false),
+        (4, true, false),
+    ];
+    for &(tracks, exact, break_first) in layouts {
+        let (mut t, st) = corridor(tracks, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[st[0], st[1], st[3]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        if exact {
+            assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+        }
+        if break_first {
+            assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "{}", t.issue_text());
+        }
+        let rows = t.line_platforms(l);
+        for c in rows.chunks_exact(6) {
+            let (s, side, on, place) = (c[0] as u32, c[1] as u8, c[3] == 1.0, c[4] as u32);
+            let issues_before = t.issue_text();
+            let offer_before = has_offer(&t);
+            let reach = if on { PlatReach::Ok } else { t.can_platform_stop(l, s, side, place) };
+            assert_eq!(t.issue_text(), issues_before, "dry run must not touch issues");
+            assert_eq!(has_offer(&t), offer_before, "dry run must not touch crossover_offer");
+
+            // Replay on a fresh clone to verify `can_platform_stop == Ok` <=> click succeeds or opens an offer.
+            let snap = t.save();
+            let mut probe = api();
+            assert!(probe.load(&snap));
+            probe.set_cash(1e9);
+            let code = probe.platform_stop(l, s, side as u32, place);
+            let accepted = code == 0 || has_offer(&probe);
+            assert_eq!(
+                reach == PlatReach::Ok,
+                accepted,
+                "tracks={tracks} exact={exact} break={break_first} s={s} side={side} place={place} on={on}: reach={reach:?} code={code} offer={}",
+                has_offer(&probe)
+            );
+        }
+    }
+}
+
+#[test]
+fn t5416_removal_never_refuses() {
+    for &exact in &[false, true] {
+        let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+        if exact {
+            assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+        }
+        // Remove stops one by one via drop_stop (by stop index): never refuses, line is valid or has empty path.
+        for idx in [1u32, 1, 0] {
+            assert_eq!(t.drop_stop(l, idx), 0, "drop_stop never refuses: {}", t.issue_text());
+            assert!(
+                t.w.net.line_path(l).is_empty() || t.w.net.check_line(l).is_ok(),
+                "after drop_stop({idx}), line either passes check_line or has empty path"
+            );
+        }
+    }
+
+    // Station delete never refuses even on an exact line.
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    assert_eq!(t.remove_station(st[1]), 0, "remove_station never refuses: {}", t.issue_text());
+    assert!(t.w.net.line_path(l).is_empty() || t.w.net.check_line(l).is_ok());
+}
+
+#[test]
+fn t5416_views_derive_from_runs_and_edge_cases() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    let d = t.w.net.line_data(l).unwrap();
+    let mut expected = d.clone();
+    expected.sync_views(&t.w.net);
+    assert_eq!(d.stops, expected.stops);
+    assert_eq!(d.ones, expected.ones);
+    assert_eq!(d.picks, expected.picks);
+    assert_eq!(d.plats, expected.plats);
+
+    // Run-1-only station keeps its entry in `ones`.
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issue_text());
+    let d2 = t.w.net.line_data(l).unwrap();
+    assert!(!d2.runs[0].iter().any(|s| s.node == b));
+    assert!(d2.runs[1].iter().any(|s| s.node == b));
+    assert!(d2.ones.iter().any(|&(n, _)| n == b), "run-1-only station kept in ones: {:?}", d2.ones);
+
+    // One-way line has empty `ones`.
+    let mut d_ow = d.clone();
+    d_ow.one_way = true;
+    d_ow.runs[1].clear();
+    d_ow.sync_views(&t.w.net);
+    assert!(d_ow.ones.is_empty(), "one-way line has empty ones");
+}
+
+#[test]
+fn t5416_autofill_promotes_end_and_drop_station_dedups() {
+    let (t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    // Old runs: A - B(one-way, only in run 0) - C. Removing C promotes B to terminus of both runs -> run 1 = [B, A].
+    let old: Runs = [
+        vec![RunStop::auto(a), RunStop::auto(b), RunStop::auto(c)],
+        vec![RunStop::auto(c), RunStop::auto(a)],
+    ];
+    let next = autofill(&t.w.net, &old, &[a, b], false);
+    assert_eq!(next[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![a, b]);
+    assert_eq!(next[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![b, a], "B promoted to run 1 terminus");
+
+    // drop_station collapses adjacent stops at the same node on different platforms into one.
+    let mut r: Runs = [
+        vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))],
+        vec![],
+    ];
+    drop_station(&mut r, |s| s.node != b);
+    assert_eq!(r[0].len(), 1, "adjacent A stops collapse to one after dropping B: {:?}", r[0]);
+}
+
+#[test]
+fn t5416_exact_off_all_auto_and_lrs1_roundtrip() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issue_text());
+    assert!(t.w.net.line_runs(l)[0].iter().all(RunStop::is_pinned));
+
+    // LRS1 round-trip at LEVEL 72.
+    assert_eq!(LEVEL, 72);
+    let bytes = encode(&t.w.net);
+    let (net2, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(net2.line_runs(l), t.w.net.line_runs(l));
+    let bytes2 = encode(&net2);
+    assert_eq!(bytes, bytes2, "LRS1 encode/decode is byte-for-byte stable");
+
+    // Turning Exact off converts Pinned -> Auto while keeping asymmetric runs intact (Q2).
+    let r0_nodes: Vec<u32> = t.w.net.line_runs(l)[0].iter().map(|s| s.node).collect();
+    let r1_nodes: Vec<u32> = t.w.net.line_runs(l)[1].iter().map(|s| s.node).collect();
+    assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issue_text());
+    assert!(!t.w.net.line_exact[l as usize]);
+    assert!(t.w.net.line_runs(l)[0].iter().all(|s| !s.is_pinned()));
+    assert!(t.w.net.line_runs(l)[1].iter().all(|s| !s.is_pinned()));
+    assert_eq!(t.w.net.line_runs(l)[0].iter().map(|s| s.node).collect::<Vec<_>>(), r0_nodes);
+    assert_eq!(t.w.net.line_runs(l)[1].iter().map(|s| s.node).collect::<Vec<_>>(), r1_nodes);
+}
+
+#[test]
+fn t5416_delete_platform_drops_pinned_and_keeps_auto() {
+    let (mut t, st) = corridor(4, &[(600.0, "A"), (1800.0, "B"), (3000.0, "C")]);
+    let (a, b, c) = (st[0], st[1], st[2]);
+    let l_pin = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_pin, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "Pin".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l_pin, true), 0, "{}", t.issue_text());
+    let l_auto = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_auto, &[a, b, c], 4, 2, 0, 30.0, 180.0, 0, 0, "Auto".into()), 0, "{}", t.issue_text());
+
+    let pin_b0 = t.w.net.line_runs(l_pin)[0].iter().find(|s| s.node == b).unwrap().place.unwrap();
+    let pin_before = t.w.net.line_runs(l_pin).clone();
+    let auto_before = t.w.net.line_runs(l_auto).clone();
+
+    // Remove the platform at B that `l_pin` is Pinned to.
+    let plat_id = t.w.net.node_platforms(b).find_map(|(id, p)| {
+        matches!(p.at(), Some(PlatformAt::On { key, .. }) if key == pin_b0).then_some(id.0)
+    }).unwrap();
+    assert_eq!(t.set_platform_edges(b, plat_id, 0.0, 0, 0), 0, "{}", t.issue_text());
+
+    assert!(!t.w.net.line_runs(l_pin)[0].iter().any(|s| s.node == b && s.place == Some(pin_b0)), "Pinned stop at deleted platform was dropped");
+    assert!(t.w.net.line_runs(l_auto)[0].iter().any(|s| s.node == b), "Auto stop at B stayed and re-settled");
+
+    // One undo restores the platform and both lines.
+    assert_eq!(t.undo(), 0, "{}", t.issue_text());
+    assert_eq!(t.w.net.line_runs(l_pin), &pin_before);
+    assert_eq!(t.w.net.line_runs(l_auto), &auto_before);
+}
+
+#[test]
+fn t5416_group_b_asymmetric_exact_and_stop_tiers() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C"), (3500.0, "D")]);
+    let (a, b, c, d) = (st[0], st[1], st[2], st[3]);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c, d], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    // Make B run-1-only by removing B from run 0.
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issue_text());
+    assert!(!t.w.net.line_runs(l)[0].iter().any(|s| s.node == b));
+    assert!(t.w.net.line_runs(l)[1].iter().any(|s| s.node == b));
+
+    // Group B #2: stop_tiers_with includes Run-1-only station B as tier 0.0 (stopping).
+    let tiers = t.stop_tiers(l);
+    let b_tier = tiers.chunks_exact(3).find(|r| r[0] as u32 == b).map(|r| r[1]);
+    assert_eq!(b_tier, Some(0.0), "run-1-only stop B must appear in stop_tiers as tier 0.0: {tiers:?}");
+
+    // Group B #1: dropping C (index 1 in run 0 = [A, C, D]) preserves asymmetric B in run 1.
+    let c_idx = t.w.net.line_runs(l)[0].iter().position(|s| s.node == c).unwrap() as u32;
+    assert_eq!(t.drop_stop(l, c_idx), 0, "{}", t.issue_text());
+    assert!(!t.w.net.line_runs(l)[0].iter().any(|s| s.node == b), "run 0 still skips B after drop_stop(C)");
+    assert!(t.w.net.line_runs(l)[1].iter().any(|s| s.node == b), "run 1 still stops at B after drop_stop(C)");
+}
+
+#[test]
+fn t5416_remove_lone_run0_stop_keeps_run0_first() {
+    let s = 7;
+    let mut r: Runs = [vec![RunStop::pinned(s, 0, Some(0))], vec![RunStop::pinned(s, 1, Some(1))]];
+    assert!(remove_at(&mut r, 0, 0));
+    assert_eq!(r, [vec![RunStop::pinned(s, 1, Some(1))], vec![]], "the stop left moves to run 0");
+}
+
+#[test]
+fn t5416_migrated_one_way_stop_is_pinned_without_place() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (1500.0, "B"), (2500.0, "C")]);
+    let b = st[1];
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    let b_s1 = t.w.net.side_places(b, 1)[0];
+    assert_eq!(t.platform_stop(l, b, 1, b_s1 as u32), 0, "{}", t.issue_text());
+    assert!(t.w.net.line_ones(l).iter().any(|&(n, sd)| n == b && sd == 0), "B one way: {:?}", t.w.net.line_ones(l));
+
+    // A pre-LRS1 save keeps only the views (`stops`/`ones`/`plats`/`path`): derive the runs from them again.
+    t.w.net.line_runs[l as usize] = [vec![], vec![]];
+    t.w.net.migrate_runs();
+    let kept: Vec<&RunStop> = t.w.net.line_runs(l).iter().flatten().filter(|s| s.serves == b).collect();
+    assert_eq!(kept.len(), 1, "{:?}", t.w.net.line_runs(l));
+    assert!(kept[0].pin == Pin::Pinned && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
+}

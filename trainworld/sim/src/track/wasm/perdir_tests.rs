@@ -179,8 +179,7 @@ fn t4678_shift_click_on_each_split_leg_is_a_one_way_stop() {
             assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
             let clicks = if order == 0 { [n, s] } else { [s, n] };
             for click in clicks {
-                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
-            }
+                assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());            }
             let net = &a.w.net;
             let stops = net.line_stops(l).to_vec();
             let tag = format!("right hand {right_hand}, clicked {clicks:?}: stops {stops:?}");

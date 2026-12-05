@@ -109,6 +109,13 @@ fn t4909_tap_on_the_return_node_sets_its_pick() {
     assert_eq!(a.w.net.line_picks(l), &[(east, west)]);
     let mut d = a.w.net.line_data(l).unwrap();
     d.picks.clear();
+    for r in &mut d.runs {
+        for s in r {
+            if s.serves != s.node {
+                s.node = s.serves;
+            }
+        }
+    }
     assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0);
     let path = a.w.net.line_path(l).to_vec();
     assert_eq!(a.w.net.stand_in(l, west), Some(StandIn::Pick { stop: east, heading: std::f64::consts::PI }));

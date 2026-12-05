@@ -179,7 +179,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]], fresh: &[] };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[] };
         let cy = net.route_cycle(&runs, None).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -211,15 +211,15 @@ fn t5415_settle_cap_per_call() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]], fresh: &[] };
-    let mut pass = Pass::new(net, &c, usize::MAX).unwrap();
+    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[] };
+    let mut pass = Pass::new(net, &c, usize::MAX, false, true).unwrap();
     for s in net.cycle_starts(w) {
         pass.search(&[s], None, &[], f64::INFINITY);
     }
     let full = net.route_cycle(&c, None).expect("a cycle");
-    let enough = net.route_cycle_in(&c, None, pass.settled).expect("every start searched");
+    let enough = net.route_cycle_in(&c, None, pass.settled, false).expect("every start searched");
     assert!(!enough.capped && enough == full, "{enough:?}");
-    assert!(net.route_cycle_in(&c, None, 1).is_none_or(|cy| cy.capped));
+    assert!(net.route_cycle_in(&c, None, 1, false).is_none_or(|cy| cy.capped));
 }
 
 /// T-5424 (notes/T-5424-T-5426.md section 2.6): a cycle costs its running, its turns, and each stub turn's `wrong_s`.

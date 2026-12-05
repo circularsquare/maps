@@ -165,7 +165,8 @@ impl TrackWorld {
                 }
             }
             // T-4772: each line's platform picks follow where its path and return run stop now ("the path wins")
-            let ops = if rerouted { self.plat_ops(&self.edit_lines(&t, &der)) } else { vec![] };
+            let changed: Vec<u32> = t.stations.iter().chain(&der.nodes).copied().collect();
+            let ops = if rerouted { self.plat_ops(&self.edit_lines(&t, &der), &changed) } else { vec![] };
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                     merge_derived(&mut t, &mut der, t2, der2);
@@ -321,8 +322,8 @@ impl TrackWorld {
         ops
     }
 
-    /// T-3960: ops picking again each rail line's stored picks that no longer serve (`Network::picks_gone`): those
-    /// stops alone, by smart allocation (`smart_picks`), the rest kept. Exact lines never silently re-pick (T-4897).
+    /// T-3960 / T-5416: ops picking again each rail line's Auto stand-ins that no longer serve (`Network::picks_gone`),
+    /// updating `d.runs` (never moving Pinned stops).
     fn pick_ops(&self) -> Vec<Op> {
         let net = &self.net;
         (0..net.line_count() as u32)
@@ -335,42 +336,43 @@ impl TrackWorld {
                 let mut d = net.line_data(l)?;
                 let (stops, path, ones) = (net.line_stops(l), net.line_path(l), net.line_ones(l));
                 let held: Vec<(u32, u32)> = d.picks.iter().copied().filter(|x| !gone.contains(&x.0)).collect();
-                let picks = net.smart_picks(stops, path, net.line_rules(l), &held, |s| gone.contains(&s));
-                d.picks = super::perdir::tidy_picks(&picks, stops, ones);
-                Some(Op::Line { id: l, data: Some(d) })
+                let picks = super::perdir::tidy_picks(&net.smart_picks(stops, path, net.line_rules(l), &held, |s| gone.contains(&s)), stops, ones);
+                let mut changed = false;
+                for run in &mut d.runs {
+                    for rs in run.iter_mut() {
+                        if !rs.is_pinned() && gone.contains(&rs.serves) {
+                            let new_node = picks.iter().find(|x| x.0 == rs.serves).map_or(rs.serves, |x| x.1);
+                            if rs.node != new_node {
+                                rs.node = new_node;
+                                rs.side = crate::track::runs::EXACT_ONLY;
+                                rs.place = None;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                changed.then_some(Op::Line { id: l, data: Some(d) })
             })
             .collect()
     }
 
-    /// T-3954 (05-sim section 6): ops keeping each return run an edit may have changed (the lines it set, those on
-    /// track it touched or stopping at a station it touched, and `Network::back_watch`'s) as `back_to_keep` routes it
-    /// now. A return no edit near it touched stays as kept: new track elsewhere never moves it, as for forward paths.
-    /// T-4897: an asymmetric exact line keeps its own return stop list (`b.stops`), re-routing only if its path broke.
+    /// T-3954 / T-5416 §1.6: ops keeping each return run an edit may have changed.
     fn back_ops(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<Op> {
         let net = &self.net;
         self.edit_lines(t, der)
             .into_iter()
             .filter(|&l| net.line_ok(l) && !net.is_share(l))
             .filter_map(|l| {
-                if net.exact_asymmetric(l) {
-                    if net.kept_back(l).is_some() {
-                        return None;
+                // Keep any valid `kept_back` whose stop list already matches `line_runs(l)[1]` on exact or asymmetric lines.
+                if net.line_exact[l as usize] || net.exact_asymmetric(l) {
+                    if let Some(kb) = net.kept_back(l) {
+                        let r1 = &net.line_runs(l)[1];
+                        if !r1.is_empty() && kb.stops.len() == r1.len() && kb.stops.iter().zip(r1).all(|(&n, rs)| n == rs.node) {
+                            return None;
+                        }
                     }
-                    let b = net.line_back[l as usize].as_ref()?;
-                    let ex1 = &net.line_exact_stops(l)[1];
-                    let tram = net.stops_tram(net.line_stops(l)) || net.stops_tram(&b.stops) || net.path_tram(net.line_path(l));
-                    let path = if !ex1.is_empty() {
-                        net.route_exact_hops(ex1, net.line_rules(l).for_run(1), tram, super::net::Arrived::None).ok()?
-                    } else {
-                        net.route_hops_t(&b.stops, net.line_rules(l).for_run(1), tram).ok()?
-                    };
-                    let stops = if !ex1.is_empty() { ex1.iter().map(|s| s.node).collect() } else { b.stops.clone() };
-                    let back = Some(super::net::RoutedBack { stops, path });
-                    return (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back });
                 }
                 let back = net.back_to_keep(l);
-                // T-4863: keep an explicitly routed continuous far-side tail return (`reroute_share_real_loop`) when
-                // `back_to_keep` would overwrite it with `None` (partner lookup) or a non-continuous return.
                 if let Some(kept) = &net.line_back[l as usize] {
                     if Self::keep_continuous_back(net, l, kept, back.as_ref()) {
                         return None;
@@ -392,7 +394,12 @@ impl TrackWorld {
             return false;
         }
         let rules = net.line_rules(l);
-        if kept.stops != net.back_way_stops(stops, path, rules, net.line_picks(l)) {
+        let expected_back: Vec<u32> = if net.line_exact[l as usize] && !net.line_runs(l)[1].is_empty() {
+            net.line_runs(l)[1].iter().map(|s| s.node).collect()
+        } else {
+            net.back_way_stops(stops, path, rules, net.line_picks(l))
+        };
+        if kept.stops != expected_back {
             return false;
         }
         let (Some(&p0), Some(&plast), Some(&b0), Some(&blast)) = (path.first(), path.last(), kept.path.first(), kept.path.last()) else {
@@ -441,17 +448,18 @@ impl TrackWorld {
         lines
     }
 
-    /// T-4897: snapshot live, unbroken exact rail lines' stored stop points before a track/station edit.
+    /// T-4897 / T-5416 §1.6 & §6: snapshot live, unbroken rail lines with any `Pin::Pinned` stop before a track/station edit.
     fn snapshot_exact_stops(&self, op: &Op) -> Vec<ExactStopSnap> {
         let net = &self.net;
-        if !(0..net.line_count() as u32).any(|l| net.line_ok(l) && !net.is_share(l) && net.line_exact[l as usize] && !net.line_broken[l as usize]) {
+        let has_pin = |l: u32| net.line_ok(l) && !net.is_share(l) && !net.line_broken[l as usize] && crate::track::runs::any_pinned(net.line_runs(l));
+        if !(0..net.line_count() as u32).any(has_pin) {
             return vec![];
         }
-        // Scope to exact lines touching `op`'s edges/nodes when no single-track or 3+ track piece can propagate ways.
+        // Scope to lines with Pinned stops touching `op`'s edges/nodes when no single-track or 3+ track piece can propagate ways.
         let (op_edges, op_nodes, way_prop) = exact_op_scope(net, op);
         let mut out = vec![];
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.is_share(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
+            if !has_pin(l) || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
                 continue;
             }
             if !way_prop
@@ -471,7 +479,7 @@ impl TrackWorld {
                     if d.stops != old.stops || d.ones != old.ones || d.picks != old.picks || d.exact != old.exact || d.vias != old.vias {
                         continue;
                     }
-                    (d.plats.clone(), d.plats != old.plats || d.exact_stops != old.exact_stops)
+                    (d.plats.clone(), d.plats != old.plats || d.runs != old.runs)
                 }
                 None => (net.line_plats(l).to_vec(), false),
             };
@@ -505,24 +513,38 @@ impl TrackWorld {
         None
     }
 
-    /// T-4772 (notes/T-4758.md "The path wins"): ops setting each of `lines`' platform picks to where its path and return
-    /// run stop now (`Network::plats_now`): a pick whose platform no longer serves its way goes, and a stop at a station
-    /// with two or more platforms serving the way it arrives gets one.
-    fn plat_ops(&self, lines: &[u32]) -> Vec<Op> {
+    /// T-4772 / T-5416 §1.4: settle Auto stops in `d.runs` to where each line's path and return run stop now
+    /// ("the path wins"). Pinned stops are never rewritten. Preserves any valid `line_back` alongside `Op::Line`.
+    /// `changed`: the stations and nodes the edit changed.
+    fn plat_ops(&self, lines: &[u32], changed: &[u32]) -> Vec<Op> {
         let net = &self.net;
-        lines
-            .iter()
-            .filter(|&&l| net.line_ok(l) && !net.is_share(l) && !net.line_exact[l as usize])
-            .filter_map(|&l| {
-                let now = net.plats_now(l);
-                if now == net.line_plats(l) {
-                    return None;
+        let mut ops = vec![];
+        for &l in lines {
+            if !net.line_ok(l) || net.is_share(l) || net.is_bus(l) || net.is_ferry(l) {
+                continue;
+            }
+            let Some(mut d) = net.line_data(l) else { continue };
+            let old_runs = d.runs.clone();
+            // a simple line's station this edit changed, left out of a run that neither the player nor its track keeps
+            // out any more (a platform built, a track made two-way), is served both ways again (notes/T-5416.md §1.2)
+            let open = !d.exact && !d.path.is_empty() && !d.runs[1].is_empty() && !crate::track::runs::exact_closed(&d.runs[0]);
+            let stale = open && !net.exact_asymmetric(l) && d.stops.iter().any(|&st| changed.contains(&st) && crate::track::runs::split_stale(net, &d.runs, st));
+            if stale {
+                d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+                d.sync_views(net);
+            }
+            let back_path = net.back_path(l).unwrap_or_default();
+            let cy_runs = [d.path.clone(), back_path];
+            crate::track::runs::settle_auto(net, &mut d.runs, &cy_runs);
+            if d.runs != old_runs {
+                let kept = net.line_back[l as usize].clone();
+                ops.push(Op::Line { id: l, data: Some(d) });
+                if let Some(b) = kept {
+                    ops.push(Op::Back { id: l, back: Some(b) });
                 }
-                let mut d = net.line_data(l)?;
-                d.plats = now;
-                Some(Op::Line { id: l, data: Some(d) })
-            })
-            .collect()
+            }
+        }
+        ops
     }
 
     /// T-4929: ops setting each of `lines`' waypoints to the hops its path passes them in (`Network::vias_now`): one the path
@@ -611,8 +633,8 @@ impl TrackWorld {
             let once = net.line_runs_once(l);
             let turns = net.path_reversals(net.line_path(l)).len();
             let rules = net.line_rules(l);
-            let ex0 = &net.line_exact_stops(l)[0];
-            let routed = if net.line_exact[li] && !ex0.is_empty() {
+            let ex0 = &net.line_runs(l)[0];
+            let routed = if crate::track::runs::any_pinned(net.line_runs(l)) && !ex0.is_empty() {
                 net.route_exact_hops(ex0, rules, net.stops_tram(stops), super::net::Arrived::None).ok()
             } else {
                 net.route_hops(stops, rules).ok()
@@ -645,7 +667,7 @@ impl TrackWorld {
             if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
                 issues.push(Issue::PortStop { line: l });
             } else if self.net.line_ok(l)
-                && !((!t.stations.is_empty() || self.net.line_exact[l as usize]) && self.net.line_path(l).is_empty())
+                && !self.net.line_path(l).is_empty()
                 && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p)))
             {
                 if let Err(i) = self.net.check_line(l) {
@@ -715,8 +737,7 @@ pub(crate) struct ExactStopSnap {
 }
 
 impl ExactStopSnap {
-    /// Capture one live exact rail line's stored stop points before an edit so stop points already stale before the
-    /// edit are never blamed on it.
+    /// Capture one live rail line's Pinned stop points before an edit (notes/T-5416.md §6: Auto stops may move).
     pub(crate) fn capture(
         net: &Network,
         l: u32,
@@ -724,14 +745,22 @@ impl ExactStopSnap {
         plats_changed: bool,
         track_non_by_track: bool,
     ) -> Option<Self> {
-        let picks = net.line_picks(l).to_vec();
+        let runs = net.line_runs(l);
+        let is_pinned_node = |n: u32| runs.iter().any(|r| r.iter().any(|s| s.is_pinned() && (s.node == n || s.serves == n)));
+        let is_pinned_plat = |n: u32, side: u8, pl: u8| {
+            runs.iter().any(|r| r.iter().any(|s| s.is_pinned() && s.node == n && (s.side == side || s.side >= 2) && s.place.map_or(true, |p| p == pl)))
+        };
+        let picks: Vec<(u32, u32)> = net.line_picks(l).iter().copied().filter(|x| is_pinned_node(x.0) || is_pinned_node(x.1)).collect();
         let was_gone = if picks.is_empty() { vec![] } else { net.picks_gone(l) };
-        let places = if plats_changed { vec![] } else { exact_run_places(net, l) };
+        let mut places = if plats_changed { vec![] } else { exact_run_places(net, l) };
+        places.retain(|&(n, s, pl)| is_pinned_plat(n, s, pl));
+        expected_plats.retain(|&(n, s, pl)| is_pinned_plat(n, s, pl));
         if !plats_changed {
             let open = net.line_rules(l).line;
             expected_plats.retain(|&x| net.exact_plat_held(x, open, &places));
         }
-        let stopped = if plats_changed || !track_non_by_track { vec![] } else { exact_non_by_track_stopped(net, l) };
+        let mut stopped = if plats_changed || !track_non_by_track { vec![] } else { exact_non_by_track_stopped(net, l) };
+        stopped.retain(|&(_, n)| is_pinned_node(n));
         if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
             return None;
         }

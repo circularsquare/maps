@@ -193,9 +193,10 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     assert_eq!((a.w.net.line_dwell[train as usize], a.w.net.line_turn[train as usize]), (DEFAULT_DWELL_S, 120.0));
     assert_eq!(a.add_stop(train, st[2]), 0, "{}", a.issues());
     assert_eq!(a.line_stops(train), st);
-    // and back: without its tram stop it would run trains over tram track
-    assert_ne!(a.drop_stop(train, 1), 0);
-    assert!(a.issue_kinds().contains("TramTrack"), "{}", a.issue_kinds());
+    // T-5416 §2.3: removals always succeed; dropping the tram stop leaves the line not running (trains cannot run on tram track).
+    assert_eq!(a.drop_stop(train, 1), 0);
+    assert!(a.w.net.line_path(train).is_empty());
+    assert_eq!(a.undo(), 0);
     // a high-speed tram line is refused
     let mut d = a.w.net.line_data(train).unwrap();
     d.fast = true;

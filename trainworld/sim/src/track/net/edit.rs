@@ -350,7 +350,34 @@ impl Network {
         let routes: Vec<Vec<[f64; 2]>> = if was != now { [was, now].into_iter().flatten().map(|r| r.points.clone()).collect() } else { vec![] };
         match data {
             Some(mut d) => {
+                let is_share = self.is_share(id);
+                let is_rail = !is_share && d.bus.is_none() && d.ferry.is_none();
+                if is_rail {
+                    // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
+                    if old.is_none() && !d.stops.is_empty() {
+                        let empty = d.runs[0].is_empty() && d.runs[1].is_empty();
+                        let stale_clone = !d.exact
+                            && !crate::track::runs::any_pinned(&d.runs)
+                            && d.runs[0].iter().map(|s| s.serves).ne(d.stops.iter().copied());
+                        if empty || stale_clone {
+                            d.runs = crate::track::runs::autofill(self, &[vec![], vec![]], &d.stops, d.one_way);
+                        }
+                    } else if let Some(o) = &old {
+                        if d.runs == o.runs && d.stops != o.stops {
+                            d.runs = crate::track::runs::autofill(self, &d.runs, &d.stops, d.one_way);
+                        }
+                    }
+                    d.sync_views(self);
+                }
                 if let Some((stops, path)) = self.branch_end(&d) {
+                    if is_rail && d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
+                        if let Some(i) = d.runs[0][..d.runs[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
+                            let n = d.runs[0].len();
+                            let mut rot: Vec<RunStop> = d.runs[0][i..n - 1].iter().chain(&d.runs[0][..i]).copied().collect();
+                            rot.push(d.runs[0][i]);
+                            d.runs[0] = rot;
+                        }
+                    }
                     (d.stops, d.path) = (stops, path);
                 }
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || d.dwell_s < 0.0 || d.turnaround_s < 0.0 || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
@@ -363,7 +390,7 @@ impl Network {
                 self.claim_line(id);
                 let i = id as usize;
                 // T-3954: a kept return run goes with the plan it was routed for (`Op::Line`'s inverse keeps it)
-                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || o.exact_stops != d.exact_stops || d.bus.is_some() || d.ferry.is_some()) {
+                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || o.runs != d.runs || d.bus.is_some() || d.ferry.is_some()) {
                     self.line_back[i] = None;
                 }
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
@@ -372,8 +399,8 @@ impl Network {
                 self.line_name[i] = d.name;
                 self.line_symbol[i] = d.symbol;
                 self.line_colour[i] = d.colour;
-                let is_share = self.is_share(id);
-                let is_exact = d.exact && d.bus.is_none() && d.ferry.is_none() && !is_share;
+                let is_exact = d.exact && is_rail;
+                let all: Vec<u32> = if is_rail { crate::track::runs::all_nodes(&d.runs) } else { d.stops.clone() };
                 self.line_stops[i] = self.stops.replace(self.line_stops[i], &d.stops);
                 self.line_path[i] = self.paths.replace(self.line_path[i], &d.path);
                 self.line_trains[i] = d.trains;
@@ -386,24 +413,21 @@ impl Network {
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
                 self.line_exact[i] = is_exact;
-                self.line_exact_stops[i] = if is_exact { d.exact_stops } else { [vec![], vec![]] };
-                self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || is_share { vec![] } else { d.vias };
-                self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
-                self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
+                self.line_runs[i] = if is_rail { d.runs } else { [vec![], vec![]] };
+                self.line_vias[i] = if !is_rail { vec![] } else { d.vias };
+                self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| all.contains(&x.0)).collect() };
+                self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &self.line_ones[i]) };
                 self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() {
                     vec![]
-                } else if let Some(b) = self.line_back[i].as_ref().filter(|_| self.line_exact[i]) {
-                    let all: Vec<u32> = d.stops.iter().chain(&b.stops).copied().collect();
-                    super::tidy_plats(&d.plats, &all, &self.line_picks[i])
                 } else {
-                    super::tidy_plats(&d.plats, &d.stops, &self.line_picks[i])
+                    super::tidy_plats(&d.plats, &all, &self.line_picks[i])
                 };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
                 } else if d.bus.is_some() {
                     d.only.iter().copied().filter(|x| super::only_valid(x.1) && !crate::track::bus::is_stop_id(x.0)).collect()
                 } else {
-                    d.only.iter().copied().filter(|x| super::only_valid(x.1) && d.stops.contains(&x.0)).collect()
+                    d.only.iter().copied().filter(|x| super::only_valid(x.1) && all.contains(&x.0)).collect()
                 };
                 self.line_one_way[i] = d.one_way;
                 self.line_limit[i] = d.limit;
@@ -439,7 +463,7 @@ impl Network {
                 self.line_day[i] = 0;
                 self.line_hand[i] = false;
                 self.line_exact[i] = false;
-                self.line_exact_stops[i] = [vec![], vec![]];
+                self.line_runs[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
                 self.line_ones[i].clear();
                 self.line_picks[i].clear();

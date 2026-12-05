@@ -517,7 +517,7 @@ pub fn share_data(p: &LineData, stops: Vec<u32>, path: Vec<PathEntry>, plats: Ve
     d.outer.clear();
     d.hand = false;
     d.exact = false;
-    d.exact_stops = [vec![], vec![]];
+    d.runs = [vec![], vec![]];
     // T-3960: the parent's picks name stations on its own track; a share's platform picks are its own
     d.picks.clear();
     d.plats = plats;

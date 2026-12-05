@@ -38,7 +38,40 @@ impl TrackApi {
         if sorted(&picks) == sorted(&d.picks) {
             return 1;
         }
-        d.picks = picks;
-        self.run_line_turnbacks(id, d, None)
+        // T-5416 §1.6: set the stop's `node` (keeping `serves`) and `pin = Pinned` in the run matching `heading`.
+        let ways = self.w.net.stop_ways(id);
+        let run_idx = ways
+            .iter()
+            .find(|w| d.stops.get(w.index) == Some(&stop))
+            .map(|w| if (w.heading - heading).cos() >= 0.0 { 0usize } else { 1usize })
+            .unwrap_or(1);
+        let mut updated = false;
+        for rs in &mut d.runs[run_idx] {
+            if rs.serves == stop {
+                rs.node = at;
+                rs.side = crate::track::runs::EXACT_ONLY;
+                rs.place = None;
+                rs.pin = crate::track::runs::Pin::Pinned;
+                updated = true;
+            }
+        }
+        if !updated && !d.one_way && !crate::track::runs::exact_closed(&d.runs[0]) {
+            // where the stop comes in the run's own order: run 1 goes through the stops the other way
+            let k = d.stops.iter().position(|&x| x == stop).unwrap_or(0);
+            let rank = |st: u32| d.stops.iter().position(|&x| x == st);
+            let run = &d.runs[run_idx];
+            let pos = run.iter().position(|rs| rank(rs.serves).is_some_and(|i| if run_idx == 0 { i > k } else { i < k })).unwrap_or(run.len());
+            d.runs[run_idx].insert(pos, crate::track::runs::RunStop {
+                node: at,
+                side: crate::track::runs::EXACT_ONLY,
+                place: None,
+                pin: crate::track::runs::Pin::Pinned,
+                serves: stop,
+            });
+        }
+        match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
+            Ok(code) => code,
+            Err(_) => self.refuse(Issue::LinePath { line: id }),
+        }
     }
 }

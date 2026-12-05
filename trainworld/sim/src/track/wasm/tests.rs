@@ -326,3 +326,19 @@ fn t5274_station_only_reaches_every_line_stopping_there() {
     assert_eq!(api.undo(), 0);
     assert!(api.w.net.line_only(east).is_empty() && api.w.net.line_only(west).is_empty(), "one undo each");
 }
+
+/// T-5416: moving one side of a split-side terminus leaves the other side's Pinned stop alone; a same-platform twin follows.
+#[test]
+fn t5416_pin_with_twin_keeps_split_side_terminus() {
+    use crate::track::runs::{RunStop, Runs};
+    let s = 7;
+    let mut split: Runs = [vec![RunStop::pinned(s, 0, Some(0))], vec![RunStop::pinned(s, 1, Some(1))]];
+    super::platforms::pin_with_twin(&mut split, 0, 0, 0, Some(2));
+    assert_eq!(split[0][0], RunStop::pinned(s, 0, Some(2)));
+    assert_eq!(split[1][0], RunStop::pinned(s, 1, Some(1)), "side 1's Pinned stop is not clobbered");
+
+    let (a, b) = (3, 5);
+    let mut shared: Runs = [vec![RunStop::pinned(a, 0, Some(0)), RunStop::pinned(b, 0, Some(0))], vec![RunStop::pinned(b, 0, Some(0)), RunStop::pinned(a, 1, Some(1))]];
+    super::platforms::pin_with_twin(&mut shared, 0, 1, 0, Some(2));
+    assert_eq!(shared[1][0], RunStop::pinned(b, 0, Some(2)), "a shared end's twin moves with it");
+}

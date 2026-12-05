@@ -585,128 +585,24 @@ pub struct LineData {
     /// T-3758: its rides pay the distance fare where the game has fare zones (else zone fares).
     /// Saved in `LFD1`.
     pub fare_dist: bool,
-    /// T-3980 (stage 11a of notes/T-3444-design/04-stops.md): the player switched the line to exact stops, its stops
-    /// as stop points in running order (`TrackApi::line_visits`). It keeps the order it has (`keeps_order`) and its
-    /// stored per-run platform stops (`exact_stops`). Saved in `LXS1` / `LXS2`.
+    /// T-3980 (stage 11a of notes/T-3444-design/04-stops.md): editor mode for exact stops (`TrackApi::line_visits`).
+    /// Keeps the order it has (`keeps_order`). Saved in `LXS1`.
     pub exact: bool,
-    /// T-5244: per-run stored stop points (`0` out, `1` back; `run 1` empty on one-way loops) when `exact` is true.
-    /// `stops` stays synced to `exact_stops[0]`'s station nodes while `ones`/`picks`/`plats`/`hand` are ignored when
-    /// `exact` is true. Saved in `LXS2` (derived once on load from `LXS1` or `set_line_exact(true)`).
-    pub exact_stops: [Vec<ExactStop>; 2],
+    /// T-5416: single per-run stop list (`0` out, `1` back; `run 1` empty on one-way lines or closed loops) for every
+    /// rail line. `stops`, `ones`, `picks` and `plats` are derived views written solely by `LineData::sync_views`.
+    /// Saved in `LRS1`.
+    pub runs: Runs,
     /// T-4929, T-5175: the points the line passes through without stopping, in running order, each on one single track
     /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
     /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
     pub vias: Vec<super::vias::Via>,
 }
 
-/// T-5244: arrival side for a single-platform / non-sided station (`line_platforms`, `platform_stop`, `ExactStop::side`).
-pub const EXACT_ONLY: u8 = 2;
+pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop};
 
 /// Sentinel side in `LineData::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled
 /// (`settle_ones_locked`). Kept distinct from `EXACT_ONLY` (2).
 pub const ONE_UNSETTLED: u8 = u8::MAX;
-
-/// T-5244: one stored stop point of an exact-mode rail line (`LineData::exact_stops`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ExactStop {
-    pub node: u32,
-    pub side: u8,
-    pub place: Option<u8>,
-}
-
-/// Whether an exact-stop run forms a closed loop (by node only, since a through-running loop's first stop
-/// records its leave side and its closing stop records its arrive side).
-pub fn exact_closed(stops: &[ExactStop]) -> bool {
-    stops.len() >= 3 && stops[0].node == stops[stops.len() - 1].node
-}
-
-/// Re-close an exact-stop loop after removing its first/closing station: push the new first stop as the
-/// closing arrival (keeping its arrive side/place) and clear the new starting stop's side/place so routing
-/// picks the matching leave side (then `Network::fill_first_exact_stop` fills it in).
-pub fn reclose_exact_loop(run: &mut Vec<ExactStop>, was_closed: bool) {
-    if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
-        let closing = run[0];
-        run[0] = ExactStop { node: closing.node, side: EXACT_ONLY, place: None };
-        run.push(closing);
-    }
-}
-
-/// T-5244: count non-terminus visits per `ExactStop` across both runs. Shared termini (`run0.first() == run1.last()`,
-/// `run0.last() == run1.first()`, or a closed loop's closing visit) count once rather than twice.
-fn exact_platform_counts(stops: &[Vec<ExactStop>; 2]) -> Vec<(ExactStop, usize)> {
-    let mut counts: Vec<(ExactStop, usize)> = vec![];
-    for run in stops {
-        let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
-        for &es in slice {
-            if let Some(c) = counts.iter_mut().find(|x| x.0 == es) {
-                c.1 += 1;
-            } else {
-                counts.push((es, 1));
-            }
-        }
-    }
-    let mut sub = |es: ExactStop| {
-        if let Some(c) = counts.iter_mut().find(|x| x.0 == es) {
-            c.1 = c.1.saturating_sub(1);
-        }
-    };
-    let r0 = &stops[0];
-    let r1 = &stops[1];
-    if !r0.is_empty() && !r1.is_empty() {
-        if r0.last() == r1.first() {
-            sub(r1[0]);
-        }
-        if r0.first() == r1.last() && (r0.len() > 1 || r1.len() > 1) {
-            sub(r0[0]);
-        }
-    }
-    counts
-}
-
-/// T-5244: whether `new` introduces a duplicate same-platform stop compared to `old` (Anita 12-02: disallowed except
-/// explicit "Add a stop after"; existing explicit duplicates stay allowed during unrelated edits). Within a single run,
-/// any repeated `ExactStop` (other than a closed loop's `first == last`) is a duplicate; across run 0 and run 1,
-/// shared termini and single-ended dead-end switchback stations (`node_ports.n <= 1`) are exempt.
-pub fn exact_stops_has_new_dup(net: &Network, old: &[Vec<ExactStop>; 2], new: &[Vec<ExactStop>; 2]) -> bool {
-    let counts = |stops: &[Vec<ExactStop>; 2]| -> Vec<(ExactStop, usize)> {
-        let mut c = exact_platform_counts(stops);
-        // A dead-end switchback station (1 port, no anchor) has only one approach side, so run 0 and run 1 each
-        // visiting it once (reversing there) is not a duplicate platform; visiting it twice in the same run still is.
-        if !stops[0].is_empty() && !stops[1].is_empty() {
-            let r0_end = stops[0].len() - 1;
-            let r1_end = stops[1].len() - 1;
-            let mut seen_dead: Vec<ExactStop> = vec![];
-            for (i, &es) in stops[0].iter().enumerate() {
-                if seen_dead.contains(&es) {
-                    continue;
-                }
-                let is_dead = net.node_ok(es.node) && net.anchor_of(es.node).is_none() && net.node_ports[es.node as usize].n <= 1;
-                if !is_dead {
-                    continue;
-                }
-                let in_r1_interior = stops[1].iter().enumerate().any(|(j, &b)| {
-                    b == es && !(i == 0 && j == r1_end) && !(i == r0_end && j == 0)
-                });
-                if in_r1_interior {
-                    seen_dead.push(es);
-                    if let Some(entry) = c.iter_mut().find(|x| x.0 == es) {
-                        entry.1 = entry.1.saturating_sub(1);
-                    }
-                }
-            }
-        }
-        c
-    };
-    let new_counts = counts(new);
-    let old_counts = counts(old);
-    new_counts.iter().any(|&(es, n)| {
-        if n <= 1 {
-            return false;
-        }
-        let prev = old_counts.iter().find(|x| x.0 == es).map_or(0, |x| x.1);
-        n > prev.max(1)
-    })
-}
 
 impl LineData {
     /// T-2895, T-3980: no stop edit puts the stops in another order (`straighten`, `legs::ordered`): the player set
@@ -721,7 +617,7 @@ impl LineData {
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, exact_stops: [vec![], vec![]], vias: vec![], ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
             }
@@ -739,14 +635,14 @@ impl LineData {
             any |= now != (x.1, x.2);
             (x.1, x.2) = now;
         }
-        for run in &mut self.exact_stops {
+        // (a stop's side turns with its anchor in `ones_flipped`, which the same edits run)
+        for run in &mut self.runs {
             for s in run {
                 if s.side < 2 {
                     if let Some(p) = s.place {
-                        let now = to(s.node, s.side, p);
-                        any |= now != (s.side, p);
-                        s.side = now.0;
-                        s.place = Some(now.1);
+                        let now = to(s.node, s.side, p).1;
+                        any |= now != p;
+                        s.place = Some(now);
                     }
                 }
             }
@@ -762,7 +658,7 @@ impl LineData {
             x.1 ^= 1;
             any = true;
         }
-        for run in &mut self.exact_stops {
+        for run in &mut self.runs {
             for s in run.iter_mut().filter(|s| s.side < 2 && flipped(s.node)) {
                 s.side ^= 1;
                 any = true;
@@ -1326,8 +1222,8 @@ pub struct Network {
     pub line_hand: Vec<bool>,
     /// T-3980: per line, whether it is on exact stops (`LineData::exact`).
     pub line_exact: Vec<bool>,
-    /// T-5244: per line, its stored per-run exact stops (`LineData::exact_stops`).
-    pub line_exact_stops: Vec<[Vec<ExactStop>; 2]>,
+    /// T-5416: per rail line, its stored per-run stop lists (`LineData::runs`).
+    pub line_runs: Vec<Runs>,
     /// T-4929: per line, its waypoints (`LineData::vias`).
     pub line_vias: Vec<Vec<super::vias::Via>>,
     /// T-3711: per line, its one-way stops the player set (`LineData::ones`).

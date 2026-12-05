@@ -195,6 +195,10 @@ pub(super) fn straighten_legs(net: &mut Network, changed: &mut Vec<u32>) {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_keeps_order(l) {
             continue;
         }
+        // T-5416: a Pinned run stop is the player's own order; rewriting its stops would drop the kept return
+        if crate::track::runs::any_pinned(&net.line_runs[l as usize]) {
+            continue;
+        }
         let Some((stops, path)) = straightened(net, l) else { continue };
         let mut d = net.line_data(l).unwrap();
         (d.stops, d.path) = (stops, path);

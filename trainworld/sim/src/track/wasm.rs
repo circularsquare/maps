@@ -487,6 +487,8 @@ use money::{
 use route_search::*;
 #[cfg(test)]
 use saves::ERAS_TAG;
+#[cfg(test)]
+pub(crate) use platforms::PlatReach;
 use stroke::*;
 pub use stroke::{ghost_tangent, QUAD_SPACING};
 use world_data::{pack_mask_in, PackWater};

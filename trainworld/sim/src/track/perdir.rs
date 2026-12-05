@@ -142,7 +142,7 @@ impl Network {
 
     /// The station of `s`'s group (`way_group`) where a run heading `th` (radians, world frame) at
     /// `s` stops: the nearest whose platform its trains pass on their own track, none of `skip`.
-    fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool) -> Option<u32> {
+    pub(crate) fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool) -> Option<u32> {
         self.way_group(s, legs).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
     }
 
@@ -1101,19 +1101,34 @@ impl Network {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) {
             return None;
         }
-        if self.line_exact[l as usize] && !self.line_exact_stops[l as usize][1].is_empty() {
-            let ex1 = &self.line_exact_stops[l as usize][1];
+        if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && !self.line_runs[l as usize][1].is_empty() {
+            let ex1 = &self.line_runs[l as usize][1];
+            let back_nodes: Vec<u32> = ex1.iter().map(|s| s.node).collect();
+            let back_stops: Vec<u32> = if self.line_exact[l as usize] {
+                back_nodes.clone()
+            } else {
+                self.back_way_stops(stops, path, rules, self.line_picks(l))
+            };
+            let has_pin = crate::track::runs::any_pinned(&self.line_runs[l as usize]);
             if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
-                if self.derive_run_exact_stops(&own, &back, rules.for_run(1)) == *ex1 {
+                if !has_pin && own == back_stops {
                     return None;
                 }
+                if has_pin {
+                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l));
+                    if derived.len() == ex1.len() && derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
+                        return None;
+                    }
+                }
             }
-            let back_stops: Vec<u32> = ex1.iter().map(|s| s.node).collect();
-            let tram = self.stops_tram(stops) || self.stops_tram(&back_stops) || self.path_tram(path);
-            return self
-                .route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None)
-                .ok()
-                .map(|p| RoutedBack { stops: back_stops, path: p });
+            let tram = self.stops_tram(stops) || self.stops_tram(&back_nodes) || self.path_tram(path);
+            return if has_pin {
+                self.route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None)
+            } else {
+                self.route_hops_t(&back_nodes, rules.for_run(1), tram)
+            }
+            .ok()
+            .map(|p| RoutedBack { stops: back_stops, path: p });
         }
         let own = self.partner_back(stops, path, rules, self.line_picks(l)).err()?;
         self.routed_back(stops, path, rules, own).map(|(stops, path)| RoutedBack { stops, path })
@@ -1146,20 +1161,38 @@ impl Network {
         if let Some(b) = self.kept_back(l) {
             return Some((b.stops.clone(), b.path.clone()));
         }
-        if self.line_exact.get(l as usize).copied().unwrap_or(false) && !self.line_exact_stops[l as usize][1].is_empty() {
+        if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && self.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
             if path.is_empty() || self.runs_once(l, stops, path) {
                 return None;
             }
-            let ex1 = &self.line_exact_stops[l as usize][1];
+            let ex1 = &self.line_runs[l as usize][1];
+            let back_nodes: Vec<u32> = ex1.iter().map(|s| s.node).collect();
+            let back_stops: Vec<u32> = if self.line_exact[l as usize] {
+                back_nodes.clone()
+            } else {
+                self.back_way_stops(stops, path, rules, self.line_picks(l))
+            };
+            let has_pin = crate::track::runs::any_pinned(&self.line_runs[l as usize]);
             if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
-                if self.derive_run_exact_stops(&own, &back, rules.for_run(1)) == *ex1 {
+                if !has_pin && own == back_stops {
                     return Some((own, back));
                 }
+                if has_pin {
+                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l));
+                    if derived.len() == ex1.len() && derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
+                        return Some((own, back));
+                    }
+                }
             }
-            let back_stops: Vec<u32> = ex1.iter().map(|s| s.node).collect();
-            let tram = self.stops_tram(stops) || self.stops_tram(&back_stops) || self.path_tram(path);
-            return self.route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None).ok().map(|p| (back_stops, p));
+            let tram = self.stops_tram(stops) || self.stops_tram(&back_nodes) || self.path_tram(path);
+            return if has_pin {
+                self.route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None)
+            } else {
+                self.route_hops_t(&back_nodes, rules.for_run(1), tram)
+            }
+            .ok()
+            .map(|p| (back_stops, p));
         }
         self.back_run_with(self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l))
     }

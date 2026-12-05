@@ -54,6 +54,20 @@ fn places(a: &TrackApi, n: u32) -> [u8; 2] {
     let at = a.w.net.station_data(n).unwrap().at;
     [at[0].place(), at[1].place()]
 }
+/// Line `l`'s stops at `n` given the platform of the side each arrives on (`places`), set by hand as a pick was
+/// (T-5416: picks are the runs' places).
+fn pin_places(a: &mut TrackApi, l: u32, n: u32, by_side: [u8; 2]) -> crate::track::runs::Runs {
+    for s in a.w.net.line_runs[l as usize].iter_mut().flatten().filter(|s| s.node == n && s.side < 2) {
+        s.place = Some(by_side[s.side as usize]);
+    }
+    let runs = a.w.net.line_runs[l as usize].clone();
+    assert!(runs.iter().flatten().any(|s| s.node == n && s.side < 2), "the line stops at {n} on a side: {runs:?}");
+    runs
+}
+/// Each of `runs`' stops at `n` on a side, as `(side, place)`.
+fn placed(runs: &crate::track::runs::Runs, n: u32) -> Vec<(u8, Option<u8>)> {
+    runs.iter().flatten().filter(|s| s.node == n && s.side < 2).map(|s| (s.side, s.place)).collect()
+}
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, single track X - Y bowed north (so X
 /// and Y are junctions), a line W - M - E, and one Add a track on X - M: M's platforms by slot.
@@ -82,17 +96,17 @@ fn by_slot() -> (TrackApi, [u32; 5], u32) {
 fn t4771_add_a_track_shifts_picks_with_their_platforms() {
     let (mut a, [_, _, m, y, _], l) = by_slot();
     let was = places(&a, m);
-    a.w.net.line_plats[l as usize] = vec![(m, 0, was[0]), (m, 1, was[1])];
+    let seeded = pin_places(&mut a, l, m, was);
     let before = a.save();
     let mut ops = a.add_track_plan(&[piece(&a, m, y)], -1).expect("a track added").ops;
-    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| d.plats);
+    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, m));
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issue_kinds());
     let now = places(&a, m);
     assert_ne!(now, was, "M's slots moved");
-    // (T-4772: the edit then sets the picks from where the line stops, here none: a way has one platform at M)
-    assert_eq!(planned, Some(vec![(m, 0, now[0]), (m, 1, now[1])]), "renamed in the edit's own op for the line");
+    let renamed: Vec<(u8, Option<u8>)> = placed(&seeded, m).into_iter().map(|(side, _)| (side, Some(now[side as usize]))).collect();
+    assert_eq!(planned, Some(renamed), "renamed in the edit's own op for the line");
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_plats(l), &[(m, 0, was[0]), (m, 1, was[1])]);
+    assert_eq!(a.w.net.line_runs[l as usize], seeded);
     assert_eq!(a.save(), before);
 }
 
@@ -137,18 +151,18 @@ fn t4771_pieces_joined_rename_an_anchor_s_picks() {
     let s = anchor(&mut a, cm, 1000.0);
     let l = line(&mut a, &[w, s, c]);
     let was = places(&a, s);
-    a.w.net.line_plats[l as usize] = vec![(s, 0, was[0]), (s, 1, was[1])];
-    let picks = a.w.net.line_plats(l).to_vec();
+    let seeded = pin_places(&mut a, l, s, was);
     let (mut ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
-    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| d.plats);
+    let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, s));
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     let joined = a.w.net.station_data(s).unwrap().at;
     assert!(joined.iter().all(|p| matches!(p, PlatformAt::On { piece, .. } if *piece == wm)), "on the joined piece: {joined:?}");
     let now = places(&a, s);
-    // (T-4772: the edit then sets the picks from where the line stops, here none: a way has one platform at S)
-    assert_eq!(planned, Some(vec![(s, 1, now[0]), (s, 0, now[1])]), "from {picks:?}");
+    // (each platform kept, now named from the other side)
+    let renamed: Vec<(u8, Option<u8>)> = placed(&seeded, s).into_iter().map(|(side, _)| (1 - side, Some(now[side as usize]))).collect();
+    assert_eq!(planned, Some(renamed), "from {seeded:?}");
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_plats(l), &picks[..]);
+    assert_eq!(a.w.net.line_runs[l as usize], seeded);
 }
 
 /// A pick whose slot no wasm32 usize holds, or whose slot at a node station has no platform, is left unread, not read as
@@ -162,6 +176,9 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     let keys = places(&a, s);
     a.w.net.line_plats[l as usize] = vec![(s, 0, keys[0])];
     let mut bytes = save::encode(&a.w.net);
+    if let Some(pos) = bytes.windows(4).rposition(|w| w == b"LRS1") {
+        bytes.truncate(pos);
+    }
     let last = bytes.pop().unwrap();
     assert!(last < 0x80, "the slot is the block's last byte");
     bytes.extend([0x80, 0x80, 0x80, 0x80, 0x10]); // 1 << 32 reads as slot 0 through a 32-bit cast
@@ -449,7 +466,9 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
         assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
         let got_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
         assert_eq!(got_side, opp_side, "exact={exact}: terminus C must stay on clicked opposite side, not snap back");
-        assert!(a.w.net.line_ones(l).contains(&(nc, opp_side)), "exact={exact}: ones keeps clicked side");
+        // (a shared end is no one-way stop: run 0's end is held on the clicked side)
+        let end = *a.w.net.line_runs(l)[0].last().unwrap();
+        assert!(end.node == nc && end.side == opp_side && end.is_pinned(), "exact={exact}: the end keeps the clicked side: {end:?}");
         if exact {
             let on: Vec<u8> = a.line_platforms(l).chunks(6).filter(|c| c[0] as u32 == nc && c[3] == 1.0).map(|c| c[1] as u8).collect();
             assert_eq!(on, vec![opp_side], "exact: only clicked opposite platform lit at terminus C");

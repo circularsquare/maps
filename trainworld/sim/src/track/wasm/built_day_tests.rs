@@ -29,7 +29,7 @@ fn station(name: &str, built: bool) -> StationData {
 }
 
 fn plain_line(stops: Vec<u32>, path: Vec<crate::track::net::PathEntry>) -> LineData {
-    LineData { rows: 0, x: Default::default(), name: "L".into(), symbol: String::new(), colour: 0, stops, path, tph: [0.0; 3], trains: Some([0; 3]), auto: None, dwell_s: 30.0, turnaround_s: 120.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, exact_stops: [vec![], vec![]], vias: vec![] }
+    LineData { rows: 0, x: Default::default(), name: "L".into(), symbol: String::new(), colour: 0, stops, path, tph: [0.0; 3], trains: Some([0; 3]), auto: None, dwell_s: 30.0, turnaround_s: 120.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] }
 }
 
 /// Two built stations, an edge between them and a line over it, all built on day 5.
@@ -202,7 +202,7 @@ fn a_damaged_day_block_loses_only_the_days() {
         assert_eq!(net.edge_day[e as usize], DAY_UNKNOWN, "cut {cut}");
     }
     // any single byte changed in the block loads, whatever the days then say
-    for i in at + 4..bytes.len() {
+    for i in at + 4..save::bare_end(&bytes) {
         for x in [1u8, 0x7f, 0x80, 0xff] {
             let mut b = bytes.clone();
             b[i] ^= x;

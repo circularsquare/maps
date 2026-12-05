@@ -99,33 +99,6 @@ impl HopMemo {
         Self { searches, ..Self::default() }
     }
 
-    /// T-5280: memo for checking one station's platforms against a line: keeps `PathTree` only for `from == station`
-    /// (answering `station -> old[k]` for all stops in one search) while caching all other hops across platform buttons.
-    pub(super) fn for_station_reach(station: u32) -> Self {
-        Self {
-            searches: Some(StopSearches {
-                stops: HashSet::new(),
-                line: HashMap::new(),
-                candidate: station,
-                local: HashMap::new(),
-                line_limit: 0,
-            }),
-            ..Self::default()
-        }
-    }
-
-    /// T-5280: before each platform row of `for_station_reach`, drop the station's `PathTree` and the hops read from it.
-    /// The tree's `prev` is indexed by `Network::d_slot`, which shifts when the previous row's dry-run sketch and
-    /// unsketch leave the track id count higher, so a kept tree chains a wrong, short path. Hops from other stops are
-    /// `PathEntry` lists, which the unsketch restores, so they stay.
-    pub(super) fn next_station_row(&mut self) {
-        if let Some(s) = self.searches.as_mut() {
-            s.local.clear();
-            let station = s.candidate;
-            self.hops.retain(|k, _| k.0 != station);
-        }
-    }
-
     pub(super) fn try_station(&mut self, station: u32) {
         self.candidate = station;
         self.local_hops.clear();

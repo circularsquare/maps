@@ -204,7 +204,7 @@ impl TrackApi {
     /// another platform at `node` when a valid route exists, otherwise dropping `node` (and leaving the
     /// line broken with an empty path if no route remains).
     fn adjust_lines_for_platform_change(&mut self, node: u32, station_op: &Op) -> Vec<Op> {
-        let affected: Vec<(u32, LineData, Option<crate::track::net::RoutedBack>, bool)> = {
+        let affected: Vec<(u32, LineData)> = {
             let net = &self.w.net;
             (0..net.line_count() as u32)
                 .filter(|&l| {
@@ -215,15 +215,10 @@ impl TrackApi {
                         && !net.is_ferry(l)
                         && (net.line_stops(l).contains(&node)
                             || net.line_picks(l).iter().any(|x| x.0 == node || x.1 == node)
-                            || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.node == node))
+                            || net.line_runs(l).iter().any(|r| r.iter().any(|s| s.node == node || s.serves == node))
                             || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.contains(&node)))
                 })
-                .filter_map(|l| {
-                    let d = net.line_data(l)?;
-                    let back = net.line_back.get(l as usize).and_then(|b| b.as_ref()).cloned();
-                    let asym = net.exact_asymmetric(l);
-                    Some((l, d, back, asym))
-                })
+                .filter_map(|l| net.line_data(l).map(|d| (l, d)))
                 .collect()
         };
         if affected.is_empty() {
@@ -233,255 +228,93 @@ impl TrackApi {
             return vec![];
         };
         let mut ops = vec![];
-        for (l, mut d, had_back, was_asym) in affected {
+        for (l, mut d) in affected {
             let net = &self.w.net;
-            let orig_d = d.clone();
-            let orig_back = had_back.clone();
-            let rule_line = net.rule_line(l);
-
-            if d.exact && (!d.exact_stops[0].is_empty() || !d.exact_stops[1].is_empty()) {
-                let stop_valid = |es: &crate::track::net::ExactStop| -> bool {
-                    if es.node != node {
-                        return true;
-                    }
-                    if !net.node_ok(node) || !net.is_station(node) {
-                        return false;
-                    }
-                    if es.side < 2 {
-                        if net.by_track(node) {
-                            let sp = net.side_places(node, es.side);
-                            !sp.is_empty() && es.place.map_or(true, |p| sp.contains(&p))
-                        } else {
-                            net.one_side(node).map_or(true, |w| w == es.side)
-                        }
-                    } else {
-                        true
-                    }
-                };
-                let was_closed = crate::track::net::exact_closed(&d.exact_stops[0]);
-                let mut changed = false;
-                for run in &mut d.exact_stops {
-                    let before = run.len();
-                    run.retain(stop_valid);
-                    run.dedup();
-                    if run.len() != before {
-                        changed = true;
-                    }
+            // Q1 (notes/T-5416.md §2.3): a stop whose run's arrival side has no platform left leaves that run, Auto or
+            // Pinned; a Pinned stop also goes with its own platform, while an Auto one is settled again (stale place cleared).
+            let stop_valid = |rs: &crate::track::runs::RunStop| -> bool {
+                if rs.node != node {
+                    return true;
                 }
-                crate::track::net::reclose_exact_loop(&mut d.exact_stops[0], was_closed);
-                let path_passes_node = |stops: &[u32], path: &[crate::track::net::PathEntry], run: u8| -> bool {
-                    if path.is_empty() || !stops.contains(&node) {
-                        return false;
-                    }
-                    let rules = d.rules(rule_line).for_run(run);
-                    let sn = net.stop_nodes_for(path, stops);
-                    let turns = net.stop_turns(&sn, path);
-                    net.match_run(&sn.nodes, stops, &turns, rules, &sn.arr).map_or(true, |(at, _)| {
-                        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
-                        let pass = net.run_passes(path, &idx, false);
-                        stops.iter().enumerate().any(|(i, &s)| s == node && pass.get(i).copied().unwrap_or(true))
-                    })
-                };
-                let needs_reroute = changed
-                    || (!d.path.is_empty() && path_passes_node(&d.stops, &d.path, 0))
-                    || had_back.as_ref().is_some_and(|b| path_passes_node(&b.stops, &b.path, 1));
-                if needs_reroute {
-                    if changed {
-                        d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
-                        d.picks.retain(|x| x.0 != node && x.1 != node);
-                        d.ones.retain(|x| x.0 != node);
-                        d.plats.retain(|x| x.0 != node);
-                        d.only.retain(|x| x.0 != node || d.exact_stops.iter().any(|r| r.iter().any(|s| s.node == node)));
-                    }
-                    let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
-                    let tram = net.stops_tram(&d.stops) || net.stops_tram(&back_nodes) || net.path_tram(&d.path);
-                    let rules = d.rules(rule_line);
-                    let fwd = if d.exact_stops[0].len() >= 2 {
-                        net.route_exact_hops(&d.exact_stops[0], rules.for_run(0), tram, crate::track::net::Arrived::None).ok()
-                    } else {
-                        None
-                    };
-                    let back = if d.exact_stops[1].len() >= 2 {
-                        net.route_exact_hops(&d.exact_stops[1], rules.for_run(1), tram, crate::track::net::Arrived::None)
-                            .ok()
-                            .map(|bp| crate::track::net::RoutedBack { stops: back_nodes.clone(), path: bp })
-                    } else {
-                        None
-                    };
-                    let back_needed = d.exact_stops[1].len() >= 2;
-                    if let Some(fp) = fwd.filter(|_| !back_needed || back.is_some()) {
-                        net.fill_first_exact_stop(&mut d.exact_stops[0], &fp);
-                        d.path = fp;
-                        ops.push(Op::Line { id: l, data: Some(d) });
-                        if back != orig_back || back.is_some() {
-                            ops.push(Op::Back { id: l, back });
-                        }
-                    } else {
-                        d.path = vec![];
-                        ops.push(Op::Line { id: l, data: Some(d) });
-                        if had_back.is_some() {
-                            ops.push(Op::Back { id: l, back: None });
-                        }
-                    }
+                if !net.node_ok(node) || !net.is_station(node) {
+                    return false;
                 }
-                continue;
-            }
-
-            let mut new_back: Option<Option<crate::track::net::RoutedBack>> = None;
-            if !d.picks.is_empty() {
-                let gone = net.picks_gone(l);
-                if !gone.is_empty() {
-                    d.picks.retain(|x| !gone.contains(&x.0) && !gone.contains(&x.1));
-                    if !was_asym && had_back.is_some() {
-                        new_back = Some(None);
-                    }
+                if rs.side >= 2 {
+                    return true;
                 }
-            }
-
-            let stale_plats = d.plats.iter().any(|&(st, side, place)| {
-                st == node && !net.side_places(node, side).contains(&place)
-            });
-            if stale_plats {
-                d.plats.retain(|&(st, side, place)| st != node || net.side_places(node, side).contains(&place));
-            }
-
-            let forced_side_gone = d.ones.iter().find(|x| x.0 == node).is_some_and(|&(_, w)| {
-                w < 2 && (net.one_side(node).is_some_and(|s| s != w) || (net.by_track(node) && net.side_places(node, w).is_empty()))
-            });
-
-            if was_asym {
-                if let Some(ref b) = had_back {
-                    if b.stops.contains(&node) {
-                        let rules1 = d.rules(rule_line).for_run(1);
-                        let run_stops_at_node = |bs: &[u32], bp: &[crate::track::net::PathEntry]| {
-                            let sn = net.stop_nodes_for(bp, bs);
-                            let turns = net.stop_turns(&sn, bp);
-                            net.match_run(&sn.nodes, bs, &turns, rules1, bp).is_some_and(|(at, _)| {
-                                let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
-                                let pass = net.run_passes(bp, &idx, false);
-                                bs.iter().enumerate().all(|(i, &s)| s != node || !pass.get(i).copied().unwrap_or(true))
-                            })
-                        };
-                        let back_ok = !forced_side_gone && !stale_plats && run_stops_at_node(&b.stops, &b.path);
-                        if !back_ok {
-                            let tram = net.stops_tram(&d.stops) || net.stops_tram(&b.stops) || net.path_tram(&d.path);
-                            let kept_same = (!forced_side_gone)
-                                .then(|| net.route_hops_t(&b.stops, rules1, tram).ok().filter(|bp| run_stops_at_node(&b.stops, bp)))
-                                .flatten();
-                            if let Some(bp) = kept_same {
-                                new_back = Some(Some(crate::track::net::RoutedBack { stops: b.stops.clone(), path: bp }));
-                            } else {
-                                let mut b_kept: Vec<u32> = b.stops.iter().copied().filter(|&s| s != node).collect();
-                                b_kept.dedup();
-                                if b_kept.len() >= 2 {
-                                    new_back = Some(net.route_hops_t(&b_kept, rules1, tram).ok().map(|bp| crate::track::net::RoutedBack { stops: b_kept, path: bp }));
-                                } else {
-                                    new_back = Some(None);
-                                }
-                            }
-                        }
-                    }
+                if net.by_track(node) {
+                    let sp = net.side_places(node, rs.side);
+                    !sp.is_empty() && (!rs.is_pinned() || rs.place.map_or(true, |p| sp.contains(&p)))
+                } else {
+                    net.one_side(node).map_or(true, |w| w == rs.side)
                 }
-            }
-
-            fn cur_back<'a>(nb: &'a Option<Option<crate::track::net::RoutedBack>>, hb: &'a Option<crate::track::net::RoutedBack>) -> Option<&'a crate::track::net::RoutedBack> {
-                match nb {
-                    Some(b) => b.as_ref(),
-                    None => hb.as_ref(),
-                }
-            }
-            let check_cur = |d: &LineData, back: Option<&crate::track::net::RoutedBack>| {
+            };
+            // a simple line whose route still holds keeps it and its return run: only its runs settle again, as after
+            // a track edit (`plat_ops`), where re-routing would lose the turn it already has
+            let pinned_ok = d.runs.iter().all(|r| r.iter().all(|s| !s.is_pinned() || stop_valid(s)));
+            if pinned_ok && super::platforms::routes_simply(&d) && !d.path.is_empty() {
                 let once = d.one_way || net.runs_once(l, &d.stops, &d.path);
-                net.check_route_back(l, &d.stops, &d.path, once, back, d.rules(rule_line), &d.picks).is_ok()
+                let back = net.line_back[l as usize].as_ref();
+                if net.check_route_back(l, &d.stops, &d.path, once, back, d.rules(net.rule_line(l)), &d.picks).is_ok() {
+                    let old_runs = d.runs.clone();
+                    d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+                    d.sync_views(net);
+                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()]);
+                    if d.runs != old_runs {
+                        let kept = net.line_back[l as usize].clone();
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                        if let Some(b) = kept {
+                            ops.push(Op::Back { id: l, back: Some(b) });
+                        }
+                    }
+                    continue;
+                }
+            }
+            crate::track::runs::drop_station(&mut d.runs, stop_valid);
+            for run in &mut d.runs {
+                for rs in run.iter_mut() {
+                    if rs.node == node && !rs.is_pinned() && rs.side < 2 {
+                        let stale = if net.by_track(node) {
+                            let sp = net.side_places(node, rs.side);
+                            sp.is_empty() || rs.place.is_some_and(|p| !sp.contains(&p))
+                        } else {
+                            net.one_side(node).is_some_and(|w| w != rs.side)
+                        };
+                        if stale {
+                            rs.side = crate::track::runs::EXACT_ONLY;
+                            rs.place = None;
+                        }
+                    }
+                }
+            }
+            let mut planned = self.plan_removal_ops(l, d.clone());
+            // If an Auto stop at `node` made the line unroutable or fail `check_route_back` (e.g. `OneTrackStop`
+            // after removing its only serving platform), drop it and re-plan.
+            let plan_bad = {
+                let mut ld_opt = None;
+                let mut bk_opt = None;
+                for op in &planned {
+                    match op {
+                        Op::Line { data: Some(ld), .. } => ld_opt = Some(ld),
+                        Op::Back { back, .. } => bk_opt = back.as_ref(),
+                        _ => {}
+                    }
+                }
+                match ld_opt {
+                    None => true,
+                    Some(ld) if ld.path.is_empty() => true,
+                    Some(ld) => {
+                        let once = ld.one_way && crate::track::runs::exact_closed(&ld.runs[0]);
+                        net.check_route_back(l, &ld.stops, &ld.path, once, bk_opt, ld.rules(net.rule_line(l)), &ld.picks).is_err()
+                    }
+                }
             };
-            let line_valid_now = !forced_side_gone && !stale_plats && if was_asym {
-                let b_ref = cur_back(&new_back, &had_back);
-                b_ref.is_some() && check_cur(&d, b_ref)
-            } else {
-                check_cur(&d, None)
-            };
-
-            if !line_valid_now {
-                let mut reassigned = false;
-                if !forced_side_gone && d.stops.contains(&node) {
-                    let rules = d.rules(rule_line);
-                    if let Some((st, path)) = super::lines::edited_stops(net, &d.stops, d.keeps_order(), rules) {
-                        let once = d.one_way || net.runs_once(l, &st, &path);
-                        let b_ref = if was_asym { cur_back(&new_back, &had_back) } else { None };
-                        if net.check_route_back(l, &st, &path, once, b_ref, rules, &d.picks).is_ok() {
-                            d.stops = st;
-                            d.path = path;
-                            reassigned = true;
-                            if !was_asym && had_back.is_some() {
-                                new_back = Some(None);
-                            }
-                        }
-                    }
-                }
-
-                if !reassigned && d.stops.contains(&node) {
-                    let old_stops = d.stops.clone();
-                    let mut kept: Vec<u32> = d.stops.iter().copied().filter(|&s| s != node).collect();
-                    kept.dedup();
-                    if closed(&old_stops) && kept.len() >= 2 && kept[0] != kept[kept.len() - 1] {
-                        kept.push(kept[0]);
-                    }
-                    d.ones.retain(|x| x.0 != node);
-                    d.plats.retain(|x| x.0 != node);
-                    d.picks.retain(|x| x.0 != node && x.1 != node);
-                    d.only.retain(|x| x.0 != node);
-                    super::lines::drop_promoted_end_ones(&old_stops, &kept, &mut d.ones);
-                    if kept.len() < 2 {
-                        d.stops = kept;
-                        d.path = vec![];
-                        if had_back.is_some() {
-                            new_back = Some(None);
-                        }
-                    } else {
-                        let rules = d.rules(rule_line);
-                        let b_ref = if was_asym { cur_back(&new_back, &had_back) } else { None };
-                        let routed = super::lines::edited_stops(net, &kept, d.keeps_order(), rules).filter(|(st, path)| {
-                            let once = d.one_way || net.runs_once(l, st, path);
-                            net.check_route_back(l, st, path, once, b_ref, rules, &d.picks).is_ok()
-                        });
-                        match routed {
-                            Some((st, path)) => {
-                                d.stops = st;
-                                d.path = path;
-                                if !was_asym && had_back.is_some() {
-                                    new_back = Some(None);
-                                }
-                            }
-                            None => {
-                                d.stops = kept;
-                                d.path = vec![];
-                                if had_back.is_some() {
-                                    new_back = Some(None);
-                                }
-                            }
-                        }
-                    }
-                } else if !reassigned && !check_cur(&d, if was_asym { cur_back(&new_back, &had_back) } else { None }) {
-                    // `node` was only in `picks` or `line_back`, yet the line is now unroutable: leave broken.
-                    d.path = vec![];
-                    if had_back.is_some() {
-                        new_back = Some(None);
-                    }
-                }
+            if plan_bad && d.runs.iter().any(|r| r.iter().any(|s| s.node == node && !s.is_pinned())) {
+                let mut d2 = d;
+                crate::track::runs::drop_station(&mut d2.runs, |rs| !(rs.node == node && !rs.is_pinned()));
+                planned = self.plan_removal_ops(l, d2);
             }
-
-            let path_changed = d.path != orig_d.path;
-            if d != orig_d {
-                ops.push(Op::Line { id: l, data: Some(d) });
-            }
-            if let Some(nb) = new_back {
-                if nb != orig_back || (path_changed && nb.is_some()) {
-                    ops.push(Op::Back { id: l, back: nb });
-                }
-            } else if path_changed && was_asym && had_back.is_some() {
-                // `Op::Line` clears `line_back` when `path` changes; preserve a still-valid asymmetric return run.
-                ops.push(Op::Back { id: l, back: had_back });
-            }
+            ops.extend(planned);
         }
         self.w.unsketch(inv);
         ops

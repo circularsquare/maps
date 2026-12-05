@@ -44,6 +44,9 @@ impl TrackWorld {
             self.net.sync_back_vias();
         }
         self.net.keep_backs();
+        // T-5416: migrate pre-level-72 saves (without `LRS1`) into `line_runs` before `merge_old_stations`
+        // (which emits `Op::Line` and calls `sync_views`).
+        self.net.migrate_runs();
         if merge {
             self.merge_old_stations();
         }
@@ -53,10 +56,8 @@ impl TrackWorld {
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
         }
-        // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
+        // T-4772 / T-5416: update Auto stops' `(side, place)` to match routed paths on load.
         self.net.keep_plats();
-        // T-5244: older saves with `LXS1` and no `LXS2` derive exact lines' per-run `exact_stops` once on load
-        self.net.keep_exact_stops();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();
