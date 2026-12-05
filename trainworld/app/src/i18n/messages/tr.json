@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Bu rayın yönü değiştirilemez.",
   "issues.purposeLine": "{line} bu rayda çalışıyor.",
   "issues.crossoverInUse": "{line} geri dönmek için bu geçiş makasına ihtiyaç duyuyor.",
-  "issues.exactStopInUse": "{line} bu peronda duruyor.",
   "issues.needCrossovers": "{line} geçiş makası olmadan o raya ulaşamaz.",
   "issues.noRoomForTurnback": "{station} istasyonunda dönüş geçiş makası için yer yok.",
   "issues.noRoomForCrossoversBetween": "{from} ile {to} arasında geçiş makası için yer yok.",

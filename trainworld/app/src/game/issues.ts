@@ -169,8 +169,6 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   if (kind.startsWith("PurposeLine:")) return purposeLine(Number(kind.split(":")[1]));
   // T-5049: deleting a crossover still needed by a line, or no room for auto-crossovers
   if (kind.startsWith("CrossoverInUse:")) return t("issues.crossoverInUse", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
-  // T-4897: a track or platform edit would drop or move a stored stop point of an exact line
-  if (kind.startsWith("ExactStopInUse:")) return t("issues.exactStopInUse", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   if (kind.startsWith("NeedCrossovers:")) return t("issues.needCrossovers", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   if (kind.startsWith("NoRoomForCrossovers:")) {
     const [, , fromId, toId] = kind.split(":").map(Number);

@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "無法變更這條軌道的方向。",
   "issues.purposeLine": "{line}行駛在這條軌道上。",
   "issues.crossoverInUse": "{line}需要這條渡線掉頭。",
-  "issues.exactStopInUse": "{line}停靠這座月台。",
   "issues.needCrossovers": "沒有渡線，{line}無法到達那條軌道。",
   "issues.noRoomForTurnback": "{station}沒有空間設置折返渡線。",
   "issues.noRoomForCrossoversBetween": "{from}與{to}之間沒有空間設置渡線。",

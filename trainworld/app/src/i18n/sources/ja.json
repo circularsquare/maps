@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Can't change this track's direction.",
   "issues.purposeLine": "{line} runs on this track.",
   "issues.crossoverInUse": "{line} needs this crossover to turn around.",
-  "issues.exactStopInUse": "{line} stops at this platform.",
   "issues.needCrossovers": "{line} can't reach that track without a crossover.",
   "issues.noRoomForTurnback": "No room for a turnback crossover at {station}.",
   "issues.noRoomForCrossoversBetween": "No room for crossovers between {from} and {to}.",

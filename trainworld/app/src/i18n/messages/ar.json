@@ -3605,7 +3605,6 @@
   "trainMove.autoSpacePacked": "قطارات هذا الخط قريبة جداً من بعضها بحيث لا يمكن تحريكها.",
   "oneWay.noChange": "لا يمكن تغيير اتجاه هذه السكة.",
   "issues.crossoverInUse": "يحتاج {line} إلى هذه التحويلة للالتفاف.",
-  "issues.exactStopInUse": "يتوقف {line} عند هذا الرصيف.",
   "issues.needCrossovers": "لا يمكن للخط {line} الوصول إلى تلك السكة دون تحويلة.",
   "issues.noRoomForTurnback": "لا توجد مساحة لتحويلة التفاف في {station}.",
   "issues.noRoomForCrossoversBetween": "لا توجد مساحة لتحويلات بين {from} و{to}.",

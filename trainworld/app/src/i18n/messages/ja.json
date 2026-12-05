@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "この線路の向きは変更できません。",
   "issues.purposeLine": "この線路は{line}が走行しています。",
   "issues.crossoverInUse": "{line}が折り返すためにこの渡り線が必要です。",
-  "issues.exactStopInUse": "{line}はこのホームに停車します。",
   "issues.needCrossovers": "{line}は渡り線なしではその線路に進入できません。",
   "issues.noRoomForTurnback": "{station}には折り返し用渡り線のスペースがありません。",
   "issues.noRoomForCrossoversBetween": "{from}と{to}の間に渡り線のスペースがありません。",

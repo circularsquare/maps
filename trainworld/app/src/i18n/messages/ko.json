@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "이 선로의 방향은 바꿀 수 없어요.",
   "issues.purposeLine": "{line}이(가) 이 선로를 달려요.",
   "issues.crossoverInUse": "{line}이(가) 회차하려면 이 건넘선이 필요해요.",
-  "issues.exactStopInUse": "{line}이(가) 이 승강장에 정차해요.",
   "issues.needCrossovers": "{line}은(는) 건넘선 없이 저 선로로 갈 수 없어요.",
   "issues.noRoomForTurnback": "{station}에 회차용 건넘선을 놓을 공간이 없어요.",
   "issues.noRoomForCrossoversBetween": "{from}과(와) {to} 사이에 건넘선을 놓을 공간이 없어요.",

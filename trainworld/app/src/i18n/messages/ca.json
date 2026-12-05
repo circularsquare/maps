@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "No es pot canviar el sentit d’aquesta via.",
   "issues.purposeLine": "{line} circula per aquesta via.",
   "issues.crossoverInUse": "{line} necessita aquest escapament per girar cua.",
-  "issues.exactStopInUse": "{line} para a aquesta andana.",
   "issues.needCrossovers": "{line} no pot arribar a aquella via sense un escapament.",
   "issues.noRoomForTurnback": "No hi ha espai per a un escapament de retorn a {station}.",
   "issues.noRoomForCrossoversBetween": "No hi ha espai per a escapaments entre {from} i {to}.",

@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Impossible de changer le sens de cette voie.",
   "issues.purposeLine": "{line} circule sur cette voie.",
   "issues.crossoverInUse": "{line} a besoin de cette communication pour faire demi-tour.",
-  "issues.exactStopInUse": "{line} s’arrête à ce quai.",
   "issues.needCrossovers": "{line} ne peut pas atteindre cette voie sans communication.",
   "issues.noRoomForTurnback": "Pas assez de place pour une communication de retournement à {station}.",
   "issues.noRoomForCrossoversBetween": "Pas assez de place pour des communications entre {from} et {to}.",

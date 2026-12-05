@@ -3605,7 +3605,6 @@
   "trainMove.autoSpacePacked": "I treni di questa linea sono troppo vicini tra loro per essere spostati.",
   "oneWay.noChange": "Impossibile cambiare la direzione di questo binario.",
   "issues.crossoverInUse": "{line} ha bisogno di questa comunicazione per invertire marcia.",
-  "issues.exactStopInUse": "{line} ferma a questa banchina.",
   "issues.needCrossovers": "{line} non può raggiungere quel binario senza una comunicazione.",
   "issues.noRoomForTurnback": "Nessuno spazio per una comunicazione di inversione a {station}.",
   "issues.noRoomForCrossoversBetween": "Nessuno spazio per comunicazioni tra {from} e {to}.",

@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "无法更改此轨道的方向。",
   "issues.purposeLine": "{line}在此轨道上运行。",
   "issues.crossoverInUse": "{line}需要这条渡线掉头。",
-  "issues.exactStopInUse": "{line}停靠此站台。",
   "issues.needCrossovers": "没有渡线，{line}无法到达那条轨道。",
   "issues.noRoomForTurnback": "{station}没有空间设置折返渡线。",
   "issues.noRoomForCrossoversBetween": "{from}与{to}之间没有空间设置渡线。",

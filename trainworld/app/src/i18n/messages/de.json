@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Richtung dieses Gleises kann nicht geändert werden.",
   "issues.purposeLine": "{line} fährt auf diesem Gleis.",
   "issues.crossoverInUse": "{line} braucht diese Gleisverbindung zum Wenden.",
-  "issues.exactStopInUse": "{line} hält an diesem Bahnsteig.",
   "issues.needCrossovers": "{line} kann dieses Gleis ohne Gleisverbindung nicht erreichen.",
   "issues.noRoomForTurnback": "Kein Platz für eine Wende-Gleisverbindung an {station}.",
   "issues.noRoomForCrossoversBetween": "Kein Platz für Gleisverbindungen zwischen {from} und {to}.",

@@ -3605,7 +3605,6 @@
   "trainMove.autoSpacePacked": "Pociągi na tej linii jadą zbyt blisko siebie, aby je przesunąć.",
   "oneWay.noChange": "Nie można zmienić kierunku tego toru.",
   "issues.crossoverInUse": "{line} potrzebuje tego przejścia rozjazdowego, aby zawracać.",
-  "issues.exactStopInUse": "{line} zatrzymuje się przy tym peronie.",
   "issues.needCrossovers": "{line} nie może dotrzeć na ten tor bez przejścia rozjazdowego.",
   "issues.noRoomForTurnback": "Brak miejsca na przejście rozjazdowe do zawracania na stacji {station}.",
   "issues.noRoomForCrossoversBetween": "Brak miejsca na przejścia rozjazdowe między {from} a {to}.",

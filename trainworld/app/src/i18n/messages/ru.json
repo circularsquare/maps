@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Нельзя изменить направление этого пути.",
   "issues.purposeLine": "По этому пути ходит {line}.",
   "issues.crossoverInUse": "Этот съезд нужен линии {line} для разворота.",
-  "issues.exactStopInUse": "{line} останавливается на этой платформе.",
   "issues.needCrossovers": "{line} не может попасть на этот путь без съезда.",
   "issues.noRoomForTurnback": "Нет места для оборотного съезда на станции {station}.",
   "issues.noRoomForCrossoversBetween": "Нет места для съездов между {from} и {to}.",

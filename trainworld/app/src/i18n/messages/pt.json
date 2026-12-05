@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Não é possível mudar o sentido desta via.",
   "issues.purposeLine": "{line} circula nesta via.",
   "issues.crossoverInUse": "{line} precisa deste cruzamento de vias para fazer o retorno.",
-  "issues.exactStopInUse": "{line} para nesta plataforma.",
   "issues.needCrossovers": "{line} não consegue alcançar essa via sem um cruzamento de vias.",
   "issues.noRoomForTurnback": "Sem espaço para um cruzamento de vias de retorno em {station}.",
   "issues.noRoomForCrossoversBetween": "Sem espaço para cruzamentos de vias entre {from} e {to}.",

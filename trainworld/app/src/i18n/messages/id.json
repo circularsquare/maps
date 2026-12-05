@@ -3600,7 +3600,6 @@
   "oneWay.noChange": "Arah rel ini tidak bisa diubah.",
   "issues.purposeLine": "{line} berjalan di rel ini.",
   "issues.crossoverInUse": "{line} memerlukan crossover ini untuk berbalik arah.",
-  "issues.exactStopInUse": "{line} berhenti di peron ini.",
   "issues.needCrossovers": "{line} tidak dapat mencapai rel itu tanpa crossover.",
   "issues.noRoomForTurnback": "Tidak ada ruang untuk crossover balik arah di {station}.",
   "issues.noRoomForCrossoversBetween": "Tidak ada ruang untuk crossover antara {from} dan {to}.",

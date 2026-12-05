@@ -3605,7 +3605,6 @@
   "trainMove.autoSpacePacked": "Trains on this line are too close together to move.",
   "oneWay.noChange": "Can't change this track's direction.",
   "issues.crossoverInUse": "{line} needs this crossover to turn around.",
-  "issues.exactStopInUse": "{line} stops at this platform.",
   "issues.needCrossovers": "{line} can't reach that track without a crossover.",
   "issues.noRoomForTurnback": "No room for a turnback crossover at {station}.",
   "issues.noRoomForCrossoversBetween": "No room for crossovers between {from} and {to}.",
