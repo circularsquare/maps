@@ -126,8 +126,9 @@ impl Laid {
     }
 }
 
-/// The most times one line's cycle is searched again while laying its crossovers or after a refusal.
-const LAY_ROUNDS: usize = 16;
+/// The most times one line's cycle is searched again while laying its crossovers or after a refusal (T-5462: short
+/// auto-crossovers split a throat into more pieces, each a candidate the search may try and refuse, t5228 Way B).
+const LAY_ROUNDS: usize = 32;
 
 /// Which mid-run lane-change crossovers `lay_input` may lay.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -210,7 +211,7 @@ impl TrackApi {
             // (another of the cycle's crossovers in the same part shares its room: each gets half)
             let shared = cy.laid.iter().any(|o| *o != c && o.piece == c.piece && o.part == c.part);
             let half = shared.then(|| net.entry_d(p).map(|d| net.d_window(d))).flatten().map(|(w0, w1, _)| (w1 - w0 - BRANCH_CLEAR - 2.0) * 0.5);
-            let cap = if c.far.is_some() { None } else { self.terminal_scissors_cap(&need).or(half) };
+            let cap = if c.far.is_some() { None } else { half };
             let start = if c.far.is_some() { self.far_start(&need) } else { self.arrival_start(&need) };
             // (a turn's diagonal leads from the arrival track to the leaving one away from the stop; the other way round
             // it is the facing leg a train crosses before running in to a platform on the leaving track only)
@@ -255,33 +256,54 @@ impl TrackApi {
     }
 
     /// Lay a turnback for `need` walking out from `start` (`arrival_start`, or `far_start` past the platform; the facing
-    /// leg of a scissors where `facing`), nearest the platform within the terminal throat; false where none fits.
+    /// leg of a scissors where `facing`), nearest the platform within the terminal throat; false where none fits. T-5462:
+    /// where the other leg is there already, on its two nodes as an X scissors when it takes one.
     pub(super) fn lay_turn(&mut self, need: &TurnNeed, start: Option<(u32, f64, bool, [usize; 2])>, facing: bool, built: bool, cap: Option<f64>, out: &mut Laid) -> bool {
         let Some((e, s, fwd, slots)) = start else { return false };
+        let net = &self.w.net;
+        let mate = crossover_on_side_info_net(net, need.station, e, s, fwd, slots, Some(!facing));
+        let x_host = mate.filter(|&(x, mid_e, _, _)| {
+            let ends = |q: u32| [net.edge_a[q as usize], net.edge_b[q as usize]];
+            let [p, q] = ends(x);
+            ends(mid_e) == [p, q] || ends(mid_e) == [q, p]
+        });
+        if let Some((_, mid_e, mid_far_w, mid_slots)) = x_host {
+            // (as tight as its mate, which may have been fitted down to `min_radius`)
+            if self.lay_alongside(mid_e, mid_slots, facing == (mid_far_w == 1), built, true, out) {
+                return true;
+            }
+        }
         let Some(spot) = [false, true].into_iter().find_map(|agg| self.spot_on_side_ex(need.station, e, s, fwd, slots, cap, agg)) else { return false };
+        if spot.parallel_host {
+            return self.lay_alongside(spot.edge, spot.slots, facing != spot.toward_hi, built, spot.aggressive, out);
+        }
         let keys = spot.slots.map(|x| self.w.net.edge_recs[spot.edge as usize].recs()[x].key);
         let xo_built = built && self.w.net.edge_built[spot.edge as usize];
-        if spot.parallel_host {
-            let Some((ops, edges, key)) = self.plan_parallel_crossover(spot.edge, spot.slots, facing != spot.toward_hi, 3, xo_built, spot.aggressive) else { return false };
-            return match self.w.sketch(Op::Batch(ops.clone()), false) {
-                Ok(inv) => {
-                    out.sketched.push(inv);
-                    out.ops.extend(ops);
-                    out.edges.extend(edges);
-                    out.placed.push((key, TurnbackRecord::default()));
-                    out.singles.push(key.0);
-                    true
-                }
-                Err(_) => {
-                    self.release(&[], &edges);
-                    false
-                }
-            };
-        }
         let [lo, hi] = spot.span;
         let clicks = if facing == spot.toward_hi { [lo, hi] } else { [hi, lo] };
         let Ok(plan) = self.plan_crossover_ex(spot.edge, clicks, spot.slots, 3, xo_built, spot.aggressive) else { return false };
         self.lay_plan(plan, keys, true, out)
+    }
+
+    /// Lay a two-way crossover single between `slots` of existing crossover host `mid_e` on its two nodes
+    /// (`plan_parallel_crossover`); false where it does not fit.
+    fn lay_alongside(&mut self, mid_e: u32, slots: [usize; 2], from_hi: bool, built: bool, aggressive: bool, out: &mut Laid) -> bool {
+        let xo_built = built && self.w.net.edge_built[mid_e as usize];
+        let Some((ops, edges, key)) = self.plan_parallel_crossover(mid_e, slots, from_hi, 3, xo_built, aggressive) else { return false };
+        match self.w.sketch(Op::Batch(ops.clone()), false) {
+            Ok(inv) => {
+                out.sketched.push(inv);
+                out.ops.extend(ops);
+                out.edges.extend(edges);
+                out.placed.push((key, TurnbackRecord::default()));
+                out.singles.push(key.0);
+                true
+            }
+            Err(_) => {
+                self.release(&[], &edges);
+                false
+            }
+        }
     }
 
     /// Lay the crossovers cycle `inp` needs, one per round so each subsequent candidate sees fresh piece ids after
@@ -294,6 +316,8 @@ impl TrackApi {
         let mut mark_closed = out.mark();
         // (each turnback this call lays and the stop it was laid for; the plan's other singles turn no stop of theirs)
         let mut turned_at: Vec<(u32, u32)> = vec![];
+        // (each candidate laid, with the index in `out.singles` and the id of the first single laid for it)
+        let mut laid_for: Vec<(Candidate, usize, u32)> = vec![];
         for _ in 0..LAY_ROUNDS {
             let fresh: Vec<(u32, Option<u32>)> = out.singles.iter().map(|&s| (s, turned_at.iter().find(|x| x.0 == s).map(|x| x.1))).collect();
             let runs = CycleRuns { fresh: &fresh, ..inp.runs() };
@@ -318,11 +342,18 @@ impl TrackApi {
                 }
                 return Ok(());
             };
+            // (offered again while what was laid for it stands: the cycle does not run that, so another copy along the
+            // throat would not serve it either)
+            if laid_for.iter().any(|&(x, i, s)| x == c && out.singles.get(i) == Some(&s)) {
+                cands.disabled.push(c);
+                continue;
+            }
             let mark = out.mark();
             match self.lay_candidate(c, &cy, built, out) {
                 // (not found on the cycle's path: searching again would offer it again every round)
                 Ok(_) if out.mark() == mark => cands.disabled.push(c),
                 Ok(stop) => {
+                    laid_for.extend(out.singles.get(mark[5]).map(|&s| (c, mark[5], s)));
                     let new = &out.singles[mark[5]..];
                     turned_at.retain(|x| !new.contains(&x.0));
                     turned_at.extend(stop.into_iter().flat_map(|n| new.iter().map(move |&s| (s, n))));
@@ -455,15 +486,15 @@ impl TrackApi {
         out
     }
 
-    /// Rule 1: at each Terminal terminus of line `l`, both legs of the arrival-side scissors, the trailing one first.
+    /// Rule 1: at each Terminal terminus of line `l`, both legs of the arrival-side scissors, the trailing one first
+    /// (T-5462: the facing one across its two nodes as an X where it fits there, `lay_turn`).
     pub(super) fn ensure_terminal_scissors(&mut self, l: u32, built: bool, out: &mut Laid) {
         for need in self.line_turns(l).into_iter().filter(|n| n.is_terminal) {
-            let cap = self.terminal_scissors_cap(&need);
             for facing in [false, true] {
                 let need = self.line_turns(l).into_iter().find(|n| n.station == need.station).unwrap_or(need);
                 if self.throat_crossover(&need, Some(facing)).is_none() {
                     let start = self.arrival_start(&need);
-                    self.lay_turn(&need, start, facing, built, cap, out);
+                    self.lay_turn(&need, start, facing, built, None, out);
                 }
             }
         }

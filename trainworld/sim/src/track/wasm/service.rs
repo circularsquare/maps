@@ -1179,13 +1179,14 @@ mod station_timetable_tests {
         for (i, &n) in ew.iter().enumerate() {
             assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("EW{i}")), 0, "{}", a.issues());
         }
-        // North-south line at level -2 (under EW): 3 stations at x = 2000, y = -2000, 100, 2000 (middle near EW1)
+        // North-south line at level -2 (under EW): 3 stations at x = 2000, y = -1900, 100, 2100 (middle near EW1; spaced
+        // as EW's so both run the same timetable and the complex's departures tie exactly)
         let mut ns = vec![];
-        for (i, y) in [-2000.0, 100.0, 2000.0].iter().enumerate() {
+        for (i, y) in [-1900.0, 100.0, 2100.0].iter().enumerate() {
             if i == 0 {
                 continue;
             }
-            let from = if i == 1 { [0.0, 0.0, 2000.0, -2000.0, -2.0] } else { [1.0, ns[i - 1] as f64, 0.0, 0.0, 0.0] };
+            let from = if i == 1 { [0.0, 0.0, 2000.0, -1900.0, -2.0] } else { [1.0, ns[i - 1] as f64, 0.0, 0.0, 0.0] };
             let ends: Vec<f64> = from.iter().chain([0.0, 0.0, 2000.0, *y, -2.0].iter()).copied().collect();
             assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
             if i == 1 {

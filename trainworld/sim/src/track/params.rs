@@ -73,6 +73,9 @@ pub const SPREAD_CLEAR_M: f64 = 20.0;
 /// T-4940: the least speed a spread's S is laid for where its room is short, m/s; less room refuses the spread. A drawn
 /// crossover and a parted double shorten theirs to the same 40 km/h (draw.rs `crossover_span`, `part_route`).
 pub const S_LEAST_V: f64 = 40.0 / 3.6;
+/// T-5462: the speed an auto-laid crossover is sized and priced for, or its track's own where lower, m/s (58 m on 4 m
+/// pitch, not the ~170 m 160 km/h would take). Drawn crossovers keep the length the player draws.
+pub const AUTO_XO_V: f64 = 55.0 / 3.6;
 /// T-3955 / T-5168: distance over which a single track eases from a node's drawn end offset to its own base offset, m (`network.ts::EASE_M`).
 pub const EASE_M: f64 = 80.0;
 /// T-3955 / T-5168: distance over which a multi-track piece tapers from a node's drawn end offset to its own base offset, m (`network.ts::TAPER_M`).

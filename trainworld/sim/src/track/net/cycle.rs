@@ -318,7 +318,7 @@ impl<'a> Pass<'a> {
             return vec![];
         }
         let recs = &net.edge_recs[e as usize];
-        let (k1, v) = (net.track(t1).key, net.v_cap(e).max(1.0));
+        let (k1, v) = (net.track(t1).key, net.v_cap(e).min(AUTO_XO_V).max(1.0));
         let (w0, w1, _) = net.d_window(d);
         let (u, v_node) = net.path_nodes(p);
         let bounded = |n: u32| net.platform_len(n) > 0 || net.turn_end(n);

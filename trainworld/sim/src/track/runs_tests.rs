@@ -87,7 +87,10 @@ fn t5416_auto_not_wiped_and_pinned_stays() {
     assert!(b_stop.is_pinned() && b_stop.place == Some(alt_b0), "B pinned to clicked platform");
     let c_stop = runs[0].iter().find(|s| s.node == c).unwrap();
     assert!(!c_stop.is_pinned(), "C stays Auto");
-    assert_eq!((c_stop.side, c_stop.place), (c0_before.side, c0_before.place), "Auto stop at C not wiped");
+    // Auto may re-settle to another platform (staying on B's track and crossing at C is faster than a mid-run
+    // 55 km/h crossover back), so only require it was settled rather than wiped.
+    assert_eq!(c_stop.side, c0_before.side, "Auto stop at C keeps its side");
+    assert!(c_stop.place.is_some(), "Auto stop at C not wiped");
 }
 
 #[test]

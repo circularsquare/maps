@@ -347,7 +347,7 @@ fn junction_inspector_and_delay_split() {
     assert_eq!(a.set_line_with_trains(l1, &[w, east], 15, 8, 4, 30.0, 180.0, 0, 0xff0000, "Main".into()), 0, "{}", a.issues());
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[w, branch], 18, 8, 4, 30.0, 180.0, 0, 0x0000ff, "Branch".into()), 0, "{}", a.issues());
-    // by headway, 15 and 18 an hour at high
+    // by headway, 15 and 18 an hour asked at high
     assert_eq!(a.set_auto_headway(l1, 240, 450, 900), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(l2, 200, 450, 900), 0, "{}", a.issues());
     let flyover = a.flyover_cost(j);
@@ -355,6 +355,10 @@ fn junction_inspector_and_delay_split() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!((a.flyover_cost(j) - flyover).abs() < 1e-9, "the same price built or not");
     let v = a.junction_info(j);
+    // T-5462: both lines turn back at W over the one auto crossover there, whose terminus takes 15 an hour in all, so
+    // T-517's fill shares that out (15 + 18 asked would fill it twice over)
+    let rate = |l: u32| a.w.net.line_tph[l as usize][a.w.net.row_slot(l as usize, 0)] as f64;
+    assert!((rate(l1) + rate(l2) - 15.0).abs() < 1e-3 && rate(l1) < 15.0 && rate(l2) < 18.0, "{} + {}", rate(l1), rate(l2));
     let np = v[0] as usize;
     assert_eq!(np, 3);
     let mut i = 1 + np * 4;
@@ -365,9 +369,10 @@ fn junction_inspector_and_delay_split() {
     let mut delayed = 0;
     for _ in 0..nm {
         let tph = v[i + 2];
-        assert!(tph == 15.0 || tph == 18.0);
         let delay = v[i + 5];
         let nl = v[i + 11] as usize;
+        assert_eq!(nl, 1);
+        assert_eq!(tph, rate(v[i + 12] as u32), "a move's rate is its line's");
         let nc = v[i + 12 + nl] as usize;
         crossing += nc;
         if delay > 0.0 {

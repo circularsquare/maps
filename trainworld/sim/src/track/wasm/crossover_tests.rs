@@ -313,7 +313,8 @@ fn t5121_off_centre_manual_crossover_sets_midpoint_offset() {
 }
 
 /// T-5121 stage 1: manual crossovers follow the track kind's curvature limit (`HSR_MIN_RADIUS` = 50 m -> ~28 m on HSR,
-/// `MIN_RADIUS` = 25 m -> ~19.6 m on regular), while auto crossovers (`spot_on_piece`) keep high speed (floor 40 km/h).
+/// `MIN_RADIUS` = 25 m -> ~19.6 m on regular), while auto crossovers (`spot_on_piece`) are sized for `AUTO_XO_V`
+/// (T-5462, floor 40 km/h).
 #[test]
 fn t5121_manual_crossover_curvature_limit_vs_auto_speed() {
     // High-speed rail: min radius 50 m => min S length sqrt(4*4*50 - 16) = 28.0 m
@@ -335,8 +336,128 @@ fn t5121_manual_crossover_curvature_limit_vs_auto_speed() {
     assert_eq!(b.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
     let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
     assert!(b.spot_on_piece(eb, (1500.0, 1535.0), [0, 1], false, None).is_none(), "auto keeps 40 km/h floor");
-    let spot = b.spot_on_piece(eb, (1500.0, 2000.0), [0, 1], false, None).expect("auto places full-speed spot");
-    assert!(spot[1] - spot[0] > 165.0, "auto prefers full track speed: {:?}", spot);
+    let spot = b.spot_on_piece(eb, (1500.0, 2000.0), [0, 1], false, None).expect("auto places an AUTO_XO_V spot");
+    let want = geom::s_len(4.0, crate::track::params::AUTO_XO_V);
+    assert!((spot[1] - spot[0] - want).abs() < 1.0, "auto sized for AUTO_XO_V ({want} m): {spot:?}");
+}
+
+/// A double (0, 0) to (4000, 0) (high-speed where `hsr`), stations W at 800 and E at 3200 and line W-E on it, auto
+/// crossovers on. Returns the API, W, E and the line.
+fn w_e_line(hsr: bool) -> (TrackApi, u32, u32, u32) {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    a.set_route_hsr(hsr);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    (a, w, es, l)
+}
+
+/// Single `s`'s two nodes, sorted.
+fn ends_of(a: &TrackApi, s: u32) -> (u32, u32) {
+    let (p, q) = (a.w.net.edge_a[s as usize], a.w.net.edge_b[s as usize]);
+    (p.min(q), p.max(q))
+}
+
+/// Single `s`'s length between its nodes, m.
+fn span_of(a: &TrackApi, s: u32) -> f64 {
+    let (p, q) = ends_of(a, s);
+    let n = &a.w.net;
+    (n.node_x[p as usize] - n.node_x[q as usize]).hypot(n.node_y[p as usize] - n.node_y[q as usize])
+}
+
+/// T-5462: auto-laid crossovers are sized for `AUTO_XO_V` (55 km/h, ~58 m on 4 m pitch) on 160 km/h regular and
+/// 320 km/h high-speed double track alike, not the 170-350 m their track's speed would take; a crossover drawn by hand
+/// on the same track still lays the longer span it is drawn over.
+#[test]
+fn t5462_auto_crossover_length_capped_at_55_kmh() {
+    for (hsr, kmh) in [(false, 160.0), (true, 320.0)] {
+        let (mut a, ..) = w_e_line(hsr);
+        let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        assert!((a.w.net.v_cap(main) * 3.6 - kmh).abs() < 1.0, "hsr={hsr}: {} km/h track", a.w.net.v_cap(main) * 3.6);
+        let xs = singles(&a);
+        assert_eq!(xs.len(), 2, "hsr={hsr}: one turnback crossover per end");
+        for &s in &xs {
+            let len = span_of(&a, s);
+            assert!(len > 50.0 && len < 70.0, "hsr={hsr}: auto crossover {s} is {len} m");
+            assert!((a.w.net.v_cap(s) * 3.6 - 55.0).abs() < 1.5, "hsr={hsr}: auto crossover {s} at {} km/h", a.w.net.v_cap(s) * 3.6);
+        }
+        let host = (0..a.w.net.edge_count() as u32)
+            .find(|&e| {
+                let n = &a.w.net;
+                let (p, q) = (n.node_x[n.edge_a[e as usize] as usize], n.node_x[n.edge_b[e as usize] as usize]);
+                n.edge_ok(e) && n.edge_tracks[e as usize] == 2 && p.min(q) < 1500.0 && p.max(q) > 1700.0
+            })
+            .unwrap();
+        a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+        assert_eq!(a.add_route(&[on(host, 1500.0, 2.0), on(host, 1700.0, -2.0)].concat(), &[], 1, false), 0, "hsr={hsr}: {}", a.issues());
+        let drawn = singles(&a).into_iter().find(|s| !xs.contains(s)).unwrap();
+        assert!((span_of(&a, drawn) - 200.0).abs() < 0.5, "hsr={hsr}: drawn crossover keeps its 200 m");
+    }
+}
+
+/// T-5462: Terminal at a double-track terminus lays the arrival-side scissors as an overlapping X: both legs on the
+/// same two nodes of one host span. The line stops at both platforms there (`terminal_alt_ends`), the terminus turns
+/// over two places (not single track), turning Terminal off removes the unused blueprint leg, removing the line removes
+/// both and rejoins the host, and undo restores each.
+#[test]
+fn t5462_terminal_overlapping_x_scissors() {
+    use crate::track::capacity::{turn_places, ResKind};
+    let x_at = |a: &TrackApi, es: u32| -> Option<(u32, u32)> {
+        let xs: Vec<u32> = singles(a).into_iter().filter(|&s| (a.w.net.node_x[ends_of(a, s).0 as usize] - a.w.net.node_x[es as usize]).abs() < 400.0).collect();
+        (xs.len() == 2 && ends_of(a, xs[0]) == ends_of(a, xs[1])).then(|| ends_of(a, xs[0]))
+    };
+    let doubles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).count();
+    let (mut a, _, es, l) = w_e_line(false);
+    // each crossover splits its host in three
+    let plain = doubles(&a) - 2 * singles(&a).len();
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 3, "1 at W + both scissors legs at E");
+    let (n1, n2) = x_at(&a, es).expect("both legs at E share their two nodes");
+    let host = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .find(|&e| ends_of(&a, e) == (n1, n2));
+    assert!(host.is_some(), "one host span between the X's nodes");
+    assert!(singles(&a).iter().all(|&s| span_of(&a, s) < 70.0));
+    let alts = a.terminal_alt_ends(l);
+    assert!(alts.iter().any(|x| x.station == es), "the line stops at both platforms of E");
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+    for (x, xs) in [(n1, a.w.net.node_ports[n1 as usize].n), (n2, a.w.net.node_ports[n2 as usize].n)] {
+        assert_eq!(xs, 4, "X node {x}: the host's two halves and both legs");
+    }
+
+    // Terminal off: the leg the line does not run over is removed, the other stays; undo lays the X again
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "unused blueprint leg removed");
+    assert!(a.terminal_alt_ends(l).is_empty());
+    assert!(!a.line_broken(l));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(x_at(&a, es), Some((n1, n2)), "undo restores the X");
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+
+    // Removing the line removes both legs (and W's) and rejoins the host; undo restores them
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty(), "{:?}", singles(&a));
+    assert_eq!(doubles(&a), plain, "host pieces rejoined");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 3);
+    assert_eq!(x_at(&a, es), Some((n1, n2)), "undo restores the X");
+    assert!(!a.line_broken(l));
+    assert_eq!(picture_line_platforms(&a, es, l), 2);
+
+    // built (a blueprint station's platforms are not yet track), E turns over both platforms through the X
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(x_at(&a, es), Some((n1, n2)));
+    assert_eq!(turn_places(&a.w.net, es), 2);
+    let cap = &a.w.svc.cap;
+    assert!(cap.res.iter().any(|r| r.node == es && r.kind == ResKind::Terminus), "E turns as a terminus");
+    assert!(cap.res.iter().all(|r| r.kind != ResKind::SingleTrack), "the X is terminal throat, not single track");
 }
 
 /// T-5121 stage 1: drawing single track off double track (mid-piece split or bare end) links only to the single picked

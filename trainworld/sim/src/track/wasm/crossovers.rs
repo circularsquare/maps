@@ -19,7 +19,6 @@ mod turns;
 
 /// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
 const WALK_LEGS: usize = 16;
-
 /// Result of planning a crossover on one piece (`TrackApi::plan_crossover`).
 pub(super) struct PlannedCrossover {
     pub ops: Vec<Op>,
@@ -363,10 +362,6 @@ fn busy_spans_aggressive(net: &Network, e: u32, slots: Option<[usize; 2]>, with_
 }
 
 /// Disjoint obstacle-free chainage intervals `(a, b)` on piece `e` where an auto-placed crossover may sit.
-pub(super) fn free_spans(net: &Network, e: u32, slots: Option<[usize; 2]>) -> Vec<(f64, f64)> {
-    free_spans_ex(net, e, slots, false)
-}
-
 fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
     let mut busy = if aggressive {
@@ -412,19 +407,23 @@ fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32
     (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
 }
 
-/// T-5181: whether existing crossover host `mid_e` (4+ tracks) can host another parallel crossover single between
-/// `slots` on the same `(n1, n2)` nodes without overlapping or sharing any track with existing crossover singles there.
-/// Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))` when eligible.
-fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggressive: bool) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
+/// T-5181 / T-5462: whether existing crossover host `mid_e` can host another crossover single between `slots` on the
+/// same `(n1, n2)` nodes: a parallel one (4+ tracks) overlapping or sharing no track with the singles there, or, where
+/// `from_hi` gives its diagonal (`n1` on `slots[1]` where true, else on `slots[0]`), the opposing leg of an X scissors
+/// on the same pair as the one single there. Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))`.
+fn parallel_host_slot_free(
+    net: &Network,
+    mid_e: u32,
+    slots: [usize; 2],
+    aggressive: bool,
+    from_hi: Option<bool>,
+) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
     if !net.edge_ok(mid_e) || !is_crossover_host(net, mid_e) {
         return None;
     }
     let recs = &net.edge_recs[mid_e as usize];
     let n = recs.n() as usize;
-    if n < 4 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
-        return None;
-    }
-    if net.edge_pieces(mid_e).len() != 1 || !net.ramp_spans(mid_e).is_empty() {
+    if slots[0] == slots[1] || slots[0] >= n || slots[1] >= n || !net.ramp_spans(mid_e).is_empty() {
         return None;
     }
     let (n1, n2) = (net.edge_a[mid_e as usize], net.edge_b[mid_e as usize]);
@@ -461,6 +460,8 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggress
         return None;
     }
     let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
+    let x_n1 = from_hi.map(|hi| slots[hi as usize]);
+    let mut x_mate = false;
     let map_to_mid = |s: u32, sw: u32, mid_w: u32| -> Option<usize> {
         let mid_c = mid_e << 1 | mid_w;
         for (ce, oslot) in net.linked_ends(s << 1 | sw, 0) {
@@ -484,9 +485,17 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggress
         let ma = map_to_mid(s, sw, 0)?;
         let mb = map_to_mid(s, 1 - sw, 1)?;
         let (elo, ehi) = (ma.min(mb), ma.max(mb));
-        if !(nhi < elo || nlo > ehi) {
+        if nhi < elo || nlo > ehi {
+            continue;
+        }
+        if x_mate || (elo, ehi) != (nlo, nhi) || x_n1.is_none_or(|x| x == ma) {
             return None;
         }
+        x_mate = true;
+    }
+    // (an X leg follows its mate's S, so it may lie on any host; a parallel single copies the host's one straight piece)
+    if !x_mate && (n < 4 || net.edge_pieces(mid_e).len() != 1) {
+        return None;
     }
     Some(((oa, oaw, oas), (ob, obw, obs)))
 }
@@ -1205,7 +1214,8 @@ impl TrackApi {
     }
 
     /// T-4798 / T-3975 / T-5049: find the nearest free spot on piece `e` inside `window = (w0, w1)` for a crossover between
-    /// `slots[0]` and `slots[1]`, taking the highest speed that fits up to `e`'s own speed (down to `S_LEAST_V`).
+    /// `slots[0]` and `slots[1]`, taking the highest speed that fits up to `AUTO_XO_V` or `e`'s own if lower (down to
+    /// `S_LEAST_V`).
     /// Curvature-proof: validates post-snap chainages and slides past arc-end snap zones / steps length down when needed.
     #[allow(dead_code)]
     pub(super) fn spot_on_piece(&self, e: u32, window: (f64, f64), slots: [usize; 2], near_hi: bool, near_limit: Option<f64>) -> Option<[f64; 2]> {
@@ -1251,7 +1261,7 @@ impl TrackApi {
         let base_d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let v_cap = net.v_cap(e);
         let r_min = net.edge_kind[e as usize].spec().min_radius;
-        let full_want = geom::s_len(base_d, v_cap);
+        let full_want = geom::s_len(base_d, AUTO_XO_V.min(v_cap));
         let least = if aggressive {
             min_radius_s_len(base_d, r_min)
         } else {
@@ -1266,7 +1276,7 @@ impl TrackApi {
             let s0 = (b - a).min(want);
             let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
             let d_true = (net.track_off_at(e, k1, hi0) - net.track_off_at(e, k0, lo0)).abs().max(base_d);
-            let w_true = geom::s_len(d_true, v_cap);
+            let w_true = geom::s_len(d_true, AUTO_XO_V.min(v_cap));
             let l_true = if aggressive {
                 min_radius_s_len(d_true, r_min)
             } else {
@@ -1430,7 +1440,7 @@ impl TrackApi {
                 }
             } else if parallel_cand.is_none()
                 && dist <= reach + 1e-6
-                && parallel_host_slot_free(net, edge, slots, aggressive).is_some()
+                && parallel_host_slot_free(net, edge, slots, aggressive, None).is_some()
             {
                 parallel_cand = Some(TurnbackSpot {
                     edge,
@@ -1823,8 +1833,8 @@ impl TrackApi {
         }
     }
 
-    /// T-5181: lay a parallel crossover single alongside existing 4+ track crossover host `mid_e` on a disjoint
-    /// track pair (`slots`) between `mid_e`'s existing endpoints without splitting `mid_e`.
+    /// T-5181 / T-5462: lay a crossover single alongside existing crossover host `mid_e` between its endpoints without
+    /// splitting it: parallel on a disjoint track pair (`slots`, 4+ tracks), or the opposing leg of an X scissors.
     fn plan_parallel_crossover(
         &mut self,
         mid_e: u32,
@@ -1834,9 +1844,13 @@ impl TrackApi {
         built: bool,
         aggressive: bool,
     ) -> Option<(Vec<Op>, Vec<u32>, (u32, u32))> {
-        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots, aggressive)?;
+        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots, aggressive, Some(from_hi))?;
         let mid_data = self.w.net.edge_data(mid_e)?;
         let (n1, n2) = (mid_data.a, mid_data.b);
+        // (centred between its two tracks, left looking along it, as `plan_crossover` lays one)
+        let (len, net) = (self.w.net.edge_len[mid_e as usize], &self.w.net);
+        let off = |slot: usize, s: f64| net.track_off_at(mid_e, net.edge_recs[mid_e as usize].recs()[slot].key, s);
+        let (off_a, off_b) = if from_hi { (-off(slots[0], len), -off(slots[1], 0.0)) } else { (off(slots[0], 0.0), off(slots[1], len)) };
         let end_n1 = self.w.net.edge_recs[oa as usize].recs()[oas[if from_hi { 1 } else { 0 }]].end[oaw];
         let end_n2 = self.w.net.edge_recs[ob as usize].recs()[obs[if from_hi { 0 } else { 1 }]].end[obw];
         let single_id = self.w.net.next_end;
@@ -1846,7 +1860,7 @@ impl TrackApi {
         if from_hi {
             pis.reverse();
         }
-        let data = crossover_single_data(a_node, b_node, pis, single_id, 0.0, 0.0, way, built, mid_data.kind, mid_data.ramp);
+        let data = crossover_single_data(a_node, b_node, pis, single_id, off_a, off_b, way, built, mid_data.kind, mid_data.ramp);
         let mut conns1 = self.w.net.conns_at(n1).to_vec();
         let mut conns2 = self.w.net.conns_at(n2).to_vec();
         if from_hi {
@@ -1862,42 +1876,6 @@ impl TrackApi {
             Op::Conns { node: n2, conns: conns2 },
         ];
         Some((ops, vec![single], (single, single_id)))
-    }
-
-    /// T-5049: budget `want_cap` for a 2-crossover Terminal X scissors on the arrival side of `need` when neither
-    /// crossover exists yet and the first free span is shorter than two full-speed crossovers + `BRANCH_CLEAR`.
-    fn terminal_scissors_cap(&self, need: &TurnNeed) -> Option<f64> {
-        if !need.is_terminal {
-            return None;
-        }
-        let (e, start_s, fwd, slots) = self.arrival_start(need)?;
-        if self.throat_crossover(need, None).is_some() {
-            return None;
-        }
-        let net = &self.w.net;
-        let len = net.edge_len[e as usize];
-        let obs = anchor_obstacle(net, e, start_s, fwd, need.station, Some(slots));
-        let (w0, w1) = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
-        let recs = &net.edge_recs[e as usize];
-        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
-        let v_cap = net.v_cap(e);
-        let want = geom::s_len(d, v_cap);
-        let least = geom::s_len(d, S_LEAST_V.min(v_cap));
-        let mut free = free_spans(net, e, Some(slots));
-        if !fwd {
-            free.reverse();
-        }
-        for (fa, fb) in free {
-            let (a, b) = (fa.max(w0), fb.min(w1));
-            let avail = b - a;
-            if avail >= 2.0 * least + BRANCH_CLEAR && avail < 2.0 * want + BRANCH_CLEAR + 2.0 {
-                return Some(((avail - BRANCH_CLEAR - 2.0) * 0.5).max(least));
-            }
-            if avail >= least {
-                break;
-            }
-        }
-        None
     }
 
     /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line` + optional extra op such as `Op::Back`),

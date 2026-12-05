@@ -834,7 +834,7 @@ impl Network {
         let recs = &self.edge_recs[e as usize];
         let slot1 = recs.slot_of(self.track(t1).key);
         let want_bit = if dir == 0 { WAY_AB } else { WAY_BA };
-        let v_cap = self.v_cap(e).max(1.0);
+        let v_cap = self.v_cap(e).min(AUTO_XO_V).max(1.0);
         let tracks = if self.edge_tracks[e as usize] >= 2 { self.piece_tracks(e).collect() } else { vec![] };
         tracks.into_iter().filter(move |&t2| t2 != t1 && self.track(t2).way & want_bit != 0).filter_map(move |t2| {
             let st2 = with_part(self.track_entry(t2, dir), part);
