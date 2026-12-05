@@ -9,7 +9,8 @@
 //        one run now, on a hard-linked copy of the dist (default 8800's), so a rebuild swapping it mid-run changes nothing;
 //        --record (the hidden run) writes the state, appends runs.jsonl and tells the orchestrator (tell.py) on a failure;
 //        a run that could not tell (Chrome, a timeout, a crash) is told too, checks nothing and is retried
-//   node trainworld/checks/load-invariants.mjs status                the last run and what changed since
+//   node trainworld/checks/load-invariants.mjs splits                (T-5451) local-splits.json covers every city with localTrips
+//   node trainworld/checks/load-invariants.mjs status               the last run and what changed since
 //
 // State, runs.jsonl and the hidden run's log: artifacts/trainworld/load-invariants/ of the main tree.
 import { spawnSync } from 'node:child_process';
@@ -178,8 +179,24 @@ function status() {
   console.log(changedSince(st.checked, head).length + ' watched files changed since, up to master ' + head.slice(0, 9));
 }
 
+/** T-5451: local-splits.json covers every city with localTrips, each [walk, none] permille with walk + none <= 1000; returns the problems */
+function splitsProblems(game = join(TREE, 'trainworld', 'app', 'src', 'game')) {
+  let splits;
+  try { splits = JSON.parse(readFileSync(join(game, 'local-splits.json'), 'utf8')); } catch (e) { return ['local-splits.json: ' + firstLine(e)]; }
+  const bad = [], missing = [];
+  for (const c of JSON.parse(readFileSync(join(game, 'registry.json'), 'utf8')).cities) {
+    if (!(c.localTrips > 0)) continue;
+    const s = splits[c.id];
+    if (!s) missing.push(c.id);
+    else if (!(Array.isArray(s) && s.length === 2 && s.every((v) => Number.isInteger(v) && v >= 0 && v <= 1000) && s[0] + s[1] <= 1000)) bad.push(c.id);
+  }
+  return [...(missing.length ? [missing.length + ' cities without a split (' + missing.slice(0, 4).join(', ') + ')'] : []),
+    ...(bad.length ? [bad.length + ' invalid splits (' + bad.slice(0, 4).join(', ') + ')'] : [])];
+}
+
 const cmd = args[0];
-if (cmd === 'due') due(args[1]);
+if (cmd === 'splits') { const p = splitsProblems(); console.log(p.length ? 'local splits FAILED: ' + p.join('; ') : 'local splits ok'); process.exit(p.length ? 1 : 0); }
+else if (cmd === 'due') due(args[1]);
 else if (cmd === 'status') status();
 else if (cmd === 'run') run().then((c) => process.exit(c), (e) => { console.error(e); process.exit(2); });
 else console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).join('\n'));
