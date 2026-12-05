@@ -54,7 +54,8 @@ import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
-import { displayedStopCount, ExactStops, ExactToggle, planLoops } from "./ExactStops";
+import { ExactStops, ExactToggle } from "./ExactStops";
+import { displayedStopCount, planLoops } from "./exactRows";
 import { indexOfRef, refAt, withoutStop } from "./stopEdits";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
@@ -909,7 +910,7 @@ function RailLineInspector({ id }: { id: string }) {
     );
   };
   // T-4896: an exact line is a plain numbered list in running order, with no related lines or flat junction marks
-  const exact = st.exact?.visits.length ? st.exact.visits : null;
+  const exact = st.exact && st.visits?.length ? st.visits : null;
   // (laid out by where its trains stop, so not for a partly built line's plan)
   const related = relatedLines.value && nStops >= 2 && !exact && !partly;
   // T-1391: a loop shows each station once, its bar going on past both ends; while its stops are

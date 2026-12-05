@@ -343,8 +343,10 @@ export interface LineStats {
   stopPicks?: Record<number, StopPicks>;
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
-  /** T-4896: on exact stops, with its stops in running order (`ClockLine.exact`); absent when not */
-  exact?: { visits: number[] };
+  /** T-4896: on exact stops (`ClockLine.exact`); absent when not */
+  exact?: true;
+  /** T-5416: its stops per run, Pinned or Auto (`ClockLine.visits`, read with `exactRows`); absent for none */
+  visits?: number[];
   /** a loop (T-798): its last stop is its first; a circle carries on round there, a balloon turns
    * back. Run both ways, each way has its own trains, half the line's (`loopHalves`). */
   loop: "circle" | "balloon" | null;

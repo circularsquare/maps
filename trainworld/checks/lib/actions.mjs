@@ -519,7 +519,7 @@ export function actions(d) {
     /** T-5151: Toggle "Use exact stops" on the open line panel */
     async setExactStops(on = true, { timeout = 5000 } = {}) {
       const cur = await see('exactStops');
-      if (!cur?.hasToggle) throw new Error('Use exact stops toggle not visible (open a rail line with 2+ stops and enter Edit stops)');
+      if (!cur?.hasToggle) throw new Error('Use exact stops toggle not visible (open a rail line and enter Edit stops)');
       if (cur.exact !== !!on) {
         await d.control({ css: '#inspector button.exact-toggle' });
         await until(d, () => see('exactStops'), (x) => x?.exact === !!on, { timeout, what: `Use exact stops -> ${on}` });

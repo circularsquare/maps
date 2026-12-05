@@ -2,7 +2,7 @@
 // stacked/crossing stations too) and mapping of exact-mode visit numbers onto each station's circles.
 
 import { compass } from "../game/oneTrack";
-import type { Visit } from "../ui/inspector/ExactStops";
+import type { Visit } from "../ui/inspector/exactRows";
 
 /** Fallback centre-to-centre track spacing in metres (`2 * HALF_GAP_M`) when an anchor piece's drawn slot lines are unavailable. */
 const TRACK_PITCH_M = 4;

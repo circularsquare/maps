@@ -343,3 +343,45 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
     assert_eq!(kept.len(), 1, "{:?}", t.w.net.line_runs(l));
     assert!(kept[0].pin == Pin::Pinned && kept[0].place.is_none() && kept[0].side == 0, "{:?}", kept[0]);
 }
+
+/// T-5416b: what the app reads while an exact line is built by platform clicks from 0 stops (A side 0, A side 1, then
+/// B): each hover (`platform_reach`) says Ok before its click, each click adds one `line_visits` row with pin 1, an `on`
+/// circle's click takes its stop off, and Exact off turns every row's pin to 0.
+#[test]
+fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
+    let (mut t, st) = corridor(2, &[(500.0, "A"), (2500.0, "B")]);
+    let (a, b) = (st[0], st[1]);
+    t.set_auto_crossovers(true);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    // The shared terminus ends run 0 and starts run 1, so `line_visits` lists it twice; `exactRows.ts` shows it once.
+    let rows = |t: &TrackApi| {
+        let mut r = t.line_visits(l).chunks_exact(7).map(|v| (v[2] as u32, v[4] as u8, v[6] as u8)).collect::<Vec<_>>();
+        r.dedup();
+        r
+    };
+    let reach = |t: &mut TrackApi, s: u32, side: u8, place: u8| {
+        t.platform_reach(l, s).chunks_exact(5).find(|r| r[0] as u8 == side && r[1] as u8 == place).map(|r| r[2])
+    };
+    for (k, (s, side)) in [(a, 0u8), (a, 1), (b, 0)].into_iter().enumerate() {
+        let place = t.w.net.side_places(s, side)[0];
+        assert_eq!(reach(&mut t, s, side, place), Some(1.0), "click {k}: hover says Ok");
+        let code = t.platform_stop(l, s, side as u32, place as u32);
+        if code != 0 && has_offer(&t) {
+            assert_eq!(t.accept_crossover_offer(), 0, "{}", t.issue_text());
+        } else {
+            assert_eq!(code, 0, "click {k}: {}", t.issue_text());
+        }
+        let got = rows(&t);
+        assert_eq!(got.len(), k + 1, "click {k} adds one row: {got:?}");
+        assert!(got.contains(&(s, side, 1)), "click {k} is a Pinned row: {got:?}");
+    }
+    // the hover on an `on` circle and its click: the stop goes, never refused
+    let place = t.w.net.side_places(b, 0)[0];
+    assert_eq!(reach(&mut t, b, 0, place), Some(1.0));
+    assert_eq!(t.platform_stop(l, b, 0, place as u32), 0, "{}", t.issue_text());
+    assert_eq!(rows(&t).len(), 2, "{:?}", rows(&t));
+    assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issue_text());
+    assert!(rows(&t).iter().all(|r| r.2 == 0), "Exact off: every row Auto: {:?}", rows(&t));
+}

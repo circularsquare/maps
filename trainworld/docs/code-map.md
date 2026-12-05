@@ -419,7 +419,7 @@ Network diagram (docs/ui-diagram.md).
 - `Inspector.tsx`: selection dispatcher
 - `StationInspector.tsx`, `StationUpgrades.tsx`, `PlatformPicture.tsx`, `ComplexMap.tsx`, `StationTimetable.tsx`: station panel, upgrades, platforms, complex map, departures
 - `LineInspector.tsx`, `BusInspector.tsx`, `LineTitle.tsx`, `LineGroup.tsx`, `LineMoney.tsx`, `LineTopSpeed.tsx`, `LineProfile.tsx`, `schedule.tsx`: rail/bus/ferry panels, schedule, profile
-- `StopChip.tsx`, `ExactStops.tsx`, `stopOnly.tsx`, `stopRowGuess.ts`, `RenameStops.tsx`, `RelatedStops.tsx`: stop chips, exact stops, rename, related diagram
+- `StopChip.tsx`, `ExactStops.tsx` (+ `exactRows.ts`, its DOM-free `line_visits` readers), `stopOnly.tsx`, `stopRowGuess.ts`, `RenameStops.tsx`, `RelatedStops.tsx`: stop chips, exact stops, rename, related diagram
 - `BusStopInspector.tsx`, `BusConnections.tsx`, `GroupInspector.tsx`: bus stop place and line group panels
 - `SchedulePanel.tsx`, `MareyChart.tsx`, `mareyShare.ts`, `TrainTable.tsx`, `ttRows.ts`, `TrainMove.tsx`, `trainPick.ts`, `lineTrips.ts`: timetable, Marey chart, train table, moves
 - `CrowdingPanel.tsx`, `CrowdingUpgrades.tsx`: crowding breakdown and upgrades

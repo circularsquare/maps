@@ -571,7 +571,8 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1]])) } : {}),
       ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       hand: l.hand,
-      ...(l.exact ? { exact: l.exact } : {}),
+      ...(l.exact ? { exact: true as const } : {}),
+      ...(l.visits ? { visits: l.visits } : {}),
       loop: l.loopKind === 1 ? "circle" : l.loopKind === 2 ? "balloon" : null, // i18n-ignore
       oneWay: l.oneWay,
       ...(l.oneWayByTrack ? { oneWayByTrack: true as const } : {}),

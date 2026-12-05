@@ -1407,6 +1407,8 @@
   "lineInspector.sortStopsTip": "Hover on the Sort stops button in a line view.",
   "exactStops.toggle": "Short toggle button in a line view's Stops heading, while its stops are edited or while it is on. On, the line keeps the stop order the player gives it and its stops are listed in the order trains reach them, the way out then the way back.",
   "exactStops.toggleTip": "Hover on the Use exact stops toggle in a line view.",
+  "exactStops.autoTip": "Hover line on a stop's number in a line view's exact stop list, or on a lit platform circle on the map while a line's stops are edited, when the game picked that platform. Such a stop may move to another platform of the station when the track is edited.",
+  "exactStops.pinnedTip": "Hover line on a stop's number in a line view's exact stop list, or on a lit platform circle on the map while a line's stops are edited, when the player picked that platform.",
   "exactStops.addStop": "Hover and screen-reader label of the per-row button in Exact stops edit mode that lets the player pick a station on the map to insert right after this stop. name: station name.",
   "exactStops.addWaypoint": "Hover and screen-reader label of the per-row button in Exact stops edit mode that lets the player pick a track on the map to add a waypoint after this station. name: station name.",
   "exactStops.stopAdding": "Hover on an active Add a stop after or Add a waypoint after button in Exact stops edit mode: clicking it again cancels the pick.",

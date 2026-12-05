@@ -144,8 +144,10 @@ export interface Heavy {
   stopPicks: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
-  /** T-4896: `TrackApi.line_visits` on an exact line, else null */
-  visits: number[] | null;
+  /** T-4896: on exact stops (`TrackApi.line_exact`) */
+  exact: boolean;
+  /** T-5416: `TrackApi.line_visits`, on every rail line (a simple line's stops are Pinned or Auto too) */
+  visits: number[];
 }
 
 /** a kept line: its row, and the numbers the row was made from */
@@ -587,7 +589,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     stopOnly: [...a.line_stop_only(id)],
     stopPicks: [...a.line_stop_picks(id)],
     hand: a.line_hand(id),
-    // (no stamp of its own: a run's visits follow from its stops, path and one-way stops, which `line_stamp` covers)
-    visits: a.line_exact(id) ? [...a.line_visits(id)] : null,
+    exact: a.line_exact(id),
+    visits: [...a.line_visits(id)],
   };
 }

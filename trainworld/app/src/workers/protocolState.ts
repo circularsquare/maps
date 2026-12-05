@@ -378,9 +378,11 @@ export interface ClockLine {
   stopPicks?: number[];
   /** T-2895: the player set its stop order by hand (`TrackApi::line_hand`) */
   hand: boolean;
-  /** T-4896, T-5244: on exact stops (`TrackApi::line_exact`), with its stops in running order, seven numbers each
-   * (`TrackApi::line_visits`: run, place, node, stops here, side, platform place, pin); absent when not */
-  exact?: { visits: number[] };
+  /** T-4896: on exact stops (`TrackApi::line_exact`); absent when not */
+  exact?: true;
+  /** T-5244, T-5416: a rail line's stops per run in running order, seven numbers each (`TrackApi::line_visits`: run,
+   * place, node, stops here, side, platform place, pin 1 Pinned / 0 Auto); absent for none */
+  visits?: number[];
   /** a loop (`TrackApi::line_loop`, T-798): 0 none, 1 a circle, 2 a balloon */
   loopKind: number;
   /** T-2981: a loop that runs one way (`TrackApi::line_one_way`) */

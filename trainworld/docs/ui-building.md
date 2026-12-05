@@ -1211,10 +1211,13 @@ a **Sort stops** button (hover "Put the stops in the order with the shortest rou
 `sort_stops`): the stops, each station once, go in again one at a time as clicks would add them, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.
 
-**Exact stops** (T-4896, T-3981, T-5122, T-5143; `ExactStops.tsx`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md): while a rail line's stops are
-edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop in
-order"), one edit (`lineExact`) and one undo each way, which changes no run, path or
-figure. An exact line keeps its stop order as a line ordered by hand does, takes manual clicks only (no implicit
+**Exact stops** (T-4896, T-3981, T-5122, T-5143, T-5416; `ExactStops.tsx`, `exactRows.ts`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md, notes/T-5416.md): while a rail line's stops are
+edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop and
+platform in order; stops you click stay on their platform"), one edit (`lineExact`) and one undo each way, which changes no run, path or
+figure; on, every stop becomes Pinned, off, every stop Auto (T-5416). Every rail line carries its runs' stops
+(`LineStats.visits`, `line_visits`, seven numbers a stop, the last 1 Pinned / 0 Auto); only an exact line lists them as
+rows. An Auto stop's number in the list is italic with a dashed underline and its lit platform circle has a dashed ring
+(hover "Platform chosen automatically; it may move when the track changes"; a Pinned one "You chose this platform"). An exact line keeps its stop order as a line ordered by hand does, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
 loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run

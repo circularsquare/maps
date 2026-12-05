@@ -1187,6 +1187,7 @@ rect.now { fill-opacity: .45; }
 .h .exact-toggle { margin-left: 8px; font-weight: 400; }
 .h .exact-toggle + .sort-stops { margin-left: 4px; }
 .stops .visit-n { display: inline-block; min-width: 18px; margin-right: 6px; text-align: right; color: var(--muted); }
+.stops .visit-n.auto { font-style: italic; text-decoration: underline dashed; text-underline-offset: 2px; }
 .stops.exact .btn.icon.mini { color: var(--muted); }
 .stops.exact .btn.icon.mini:hover { color: var(--text); }
 .stops.exact .btn.icon.mini.on { background: var(--tint); color: var(--text); border: 1px solid var(--accent); }
@@ -2172,8 +2173,9 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn.cut { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.5; }
 .plat-btn.cut > .heading-chevron { color: var(--mk-cut-ring); }
 .plat-btn.cut.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--mk-cut-ring); opacity: 0.85; }
-.plat-btn.on { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff);
-  box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
+.plat-btn.on, .stop-mark.on.tinted { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff); }
+.plat-btn.on { box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
+.plat-btn.on.auto { border-style: dashed; } /* T-5416: an Auto stop's platform, chosen by the game, not the player */
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
 .plat-btn > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--mk-route-ring); }
@@ -2192,13 +2194,11 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-hint-chip svg text { fill: #fff; font-weight: 700; font-size: 12px; }
 .plat-hint-chip.ring svg text { fill: var(--mk-route-ring); }
 .plat-hint-more { font-size: 9px; font-weight: 700; color: var(--mk-route-ring); margin-left: 1px; }
-.plat-hint-arrow { width: 11px; height: 11px; color: var(--mk-route-ring); }
-.plat-hint-arrow svg { width: 11px; height: 11px; }
+.plat-hint-arrow, .plat-hint-arrow svg { width: 11px; height: 11px; color: var(--mk-route-ring); }
 .plat-btn > .visit-num, .stop-mark > .visit-num { font-size: calc(var(--pd, var(--ms)) * 0.52); font-weight: 700;
   line-height: 1; color: var(--ct, #fff); letter-spacing: -0.03em; pointer-events: none; white-space: nowrap; }
 .plat-btn > .visit-num.tight, .stop-mark > .visit-num.tight { font-size: calc(var(--pd, var(--ms)) * 0.38); }
 .stop-mark.tinted { background: color-mix(in srgb, var(--lv, #fff) 25%, #fff); }
-.stop-mark.on.tinted { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff); }
 .stop-mark.on.numbered { display: flex; align-items: center; justify-content: center; }
 .stop-mark > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--map-chev) !important; filter: drop-shadow(0 0 1px var(--map-chev-halo)); }

@@ -26,7 +26,7 @@ import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing 
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../ui/bullet";
-import { exactRows } from "../ui/inspector/ExactStops";
+import { exactRows, platPin } from "../ui/inspector/exactRows";
 import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -395,7 +395,7 @@ export class StopMarkers {
       this.colour = this.line.colour;
       this.tram = !!st?.tram;
       this.exact = !!st?.exact;
-      this.visits = st?.exact?.visits ?? [];
+      this.visits = st?.visits ?? [];
       this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
       this.oneStops = new Set(st?.oneStops ?? []);
       this.vias = st?.vias ?? [];
@@ -866,7 +866,8 @@ export class StopMarkers {
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const unreachable = reach === false;
       const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
-      const cls = "plat-btn" + (isOn ? " on" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      const auto = isOn && platPin(this.visits, Number(id), p.side, p.place) === 0;
+      const cls = "plat-btn" + (isOn ? " on" : "") + (auto ? " auto" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
@@ -1102,8 +1103,10 @@ export class StopMarkers {
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
       const movesPick = !isOn && allPlats.some((q) => q.side === p.side && q !== p && this.platOn(id, q));
+      const pin = isOn ? platPin(this.visits, Number(id), p.side, p.place) : -1;
+      const pinNote = pin === 1 ? [t("exactStops.pinnedTip")] : pin === 0 ? [t("exactStops.autoTip")] : [];
       const action = isOn
-        ? [t("stopMarkers.platformOff")]
+        ? [...pinNote, t("stopMarkers.platformOff")]
         : reach === false
           ? [this.platWhy(id, p.side, p.place)]
           : reach === true
