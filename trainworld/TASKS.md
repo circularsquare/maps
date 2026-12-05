@@ -631,10 +631,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8)
   - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
   - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
-- T-5473 [P1] {L:track-rework} Sim emits rail polylines and stand points (Stage 5)
-  - Context: Stage 5a landed (sim/src/track/wasm/polylines.rs + I5 tests + notes/T-5473-s5a.md); Stage 5b next to wire TS map onto sim polylines, add runtime I5, and delete duplicated TS rail geometry (notes/T-5473.md).
-  - Goal: Delete TS easeValue/taperLens/easeSum/easedAlong/spreadAt/holdAt/heldAt/sideLane/trackLane/leadLane, shader width mixing, and edge_eases/edge_runs exports; pass I5 (<=0.5m polyline, <=2m stand); net -1,500 to -2,000 TS lines.
-- T-5474 [P1] {L:track-rework} {after:T-5473} Store rail offsets when placed; delete drawn.rs hold_off (Stage 6)
+- T-5474 [P1] {L:track-rework} Store rail offsets when placed; delete drawn.rs hold_off (Stage 6) (taking, 2026-12-05, agent stored-rail-offsets)
   - Context: Fable 2026-12-05 roadmap Stage 6 (one save level bump).
   - Goal: Delete held_for, hold_off, extra ramp, and tie-breaks in drawn_at; net -400 to -500 non-test Rust lines.
 - T-5475 [P1] {L:track-rework} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
