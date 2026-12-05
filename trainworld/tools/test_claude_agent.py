@@ -111,6 +111,47 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             self.assertIn(f"Edit({d}/**)", deny)
             self.assertIn(f"Write({d}/**)", deny)
 
+    def test_worker_allows_local_verification_runners_and_keeps_denies(self):
+        cfg = claude_agent.worker_settings()["permissions"]
+        allow, deny = cfg["allow"], cfg["deny"]
+        for rule in (
+            "Bash(node --test trainworld/checks/*.test.mjs)",
+            "Bash(node --test trainworld/checks/*)",
+            "Bash(node trainworld/checks/branch-delta.mjs)",
+            "Bash(node trainworld/checks/branch-delta.mjs:*)",
+            "Bash(node trainworld/checks/deletes.mjs)",
+            "Bash(node trainworld/checks/deletes.mjs:*)",
+            "Bash(node trainworld/checks/look.mjs:*)",
+            "Bash(npm --prefix trainworld/app run check)",
+            "Bash(npx --prefix trainworld/app tsc --noEmit)",
+            "Bash(npx tsc --noEmit)",
+            "Bash(ruff check:*)",
+        ):
+            self.assertIn(rule, allow)
+        for py in ("python", "venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
+            for rule in (
+                f"Bash({py} -m unittest:*)",
+                f"Bash({py} -m ruff check:*)",
+                f"Bash({py} -m py_compile:*)",
+                f"Bash({py} trainworld/tools/test_*.py:*)",
+                f"Bash({py} trainworld/board/linecounts.py --dry-run)",
+                *[f"Bash({py} trainworld/tools/agent_cargo.py {s})" for s in ("test", "check", "wasm", "tested")],
+            ):
+                self.assertIn(rule, allow)
+        for r in allow:
+            self.assertNotIn(" -c", r)
+            for bad in ("smoke.mjs", "agent-tree", "deploy.py", "8800", "tools/ops/", "cores.py", "tasks.py", "handoff.py"):
+                self.assertNotIn(bad, r)
+        for rule in ("Bash(python:*)", "Bash(npm:*)", "Bash(node:*)"):
+            self.assertNotIn(rule, allow)
+        for rule in (
+            "Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git stash:*)", "Bash(git checkout:*)",
+            "Bash(cargo:*)", "Bash(taskkill:*)", "Bash(*8800*)", "Bash(*agent-tree*)", "Bash(*smoke.mjs*)",
+            "Bash(*tools/ops/*)", "Bash(*deploy.py*)", "Bash(python -c:*)", "Bash(python3 -c:*)", "Bash(py -c:*)",
+            "Bash(rm -rf:*)", "Bash(*boto3*)", "mcp__*",
+        ):
+            self.assertIn(rule, deny)
+
     def test_worker_hooks_include_guards_only(self):
         hooks = claude_agent.worker_settings()["hooks"]
         self.assertEqual(list(hooks.keys()), ["PreToolUse"])

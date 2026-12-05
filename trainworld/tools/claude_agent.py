@@ -80,6 +80,23 @@ def worker_allow_rules():
         *[f"Bash(git {sub}:*)" for sub in _GIT_READ_SUBCOMMANDS],
         "Bash(npm run check --prefix trainworld/app)",
         "Bash(npm run check:*)",
+        "Bash(npm run check)",
+        "Bash(npm --prefix trainworld/app run check)",
+        "Bash(npm --prefix trainworld/app run check:*)",
+        "Bash(npx --prefix trainworld/app tsc --noEmit)",
+        "Bash(npx --prefix trainworld/app tsc --noEmit:*)",
+        "Bash(npx tsc --noEmit)",
+        "Bash(npx tsc --noEmit:*)",
+        "Bash(node --test trainworld/checks/*)",
+        "Bash(node --test trainworld/checks/*.test.mjs)",
+        "Bash(node trainworld/checks/branch-delta.mjs)",
+        "Bash(node trainworld/checks/branch-delta.mjs:*)",
+        "Bash(node trainworld/checks/deletes.mjs)",
+        "Bash(node trainworld/checks/deletes.mjs:*)",
+        "Bash(node trainworld/checks/look.mjs)",
+        "Bash(node trainworld/checks/look.mjs:*)",
+        "Bash(ruff check)",
+        "Bash(ruff check:*)",
         "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
         "Bash(node trainworld/checks/play.mjs:*)",
         "Bash(node trainworld/checks/i18n.mjs)",
@@ -94,7 +111,13 @@ def worker_allow_rules():
     ]
     for py in _PY_PREFIXES:
         for sub in ("test", "wasm", "check", "tested"):
+            allow.append(f"Bash({py} trainworld/tools/agent_cargo.py {sub})")
             allow.append(f"Bash({py} trainworld/tools/agent_cargo.py {sub}:*)")
+        # Fixed module runners only; never `-c` or other `-m` modules.
+        for runner in ("-m unittest", "-m ruff check", "-m py_compile"):
+            allow.append(f"Bash({py} {runner}:*)")
+        allow.append(f"Bash({py} trainworld/tools/test_*.py:*)")
+        allow.append(f"Bash({py} trainworld/board/linecounts.py --dry-run)")
         for sub in ("add", "list", "reword"):
             allow.append(f"Bash({py} trainworld/tools/changelog.py {sub}:*)")
     return allow
