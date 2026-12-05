@@ -248,8 +248,8 @@ export const SEE = {
 };
 
 export const STATE = {
-  /** the page is up: the world, the tools and the demand client exist */
-  ready: () => !!(window.tw?.world?.value && window.tw.tools && window.twDemand?.client),
+  /** the page is up: the world, the tools and the demand client exist (`?nodemand=1` starts no client) */
+  ready: () => !!(window.tw?.world?.value && window.tw.tools && (window.twDemand?.client || /[?&]nodemand=1/.test(location.search))),
   /** the camera */
   view: () => { const m = window.tw.map, c = m.getCenter(); return { center: [c.lng, c.lat], zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }; },
   /** page pixels of lon/lat points (the map's own projection plus its container's place), each with what is under it:

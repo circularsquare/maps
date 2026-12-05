@@ -1,0 +1,17 @@
+{
+  "tallinn": [
+    { "name": "kaubamaja", "at": [24.7536, 59.4342], "zoom": 16.5 },
+    { "name": "vineeri", "at": [24.7292, 59.4395], "zoom": 16.5 },
+    { "name": "lillekula", "at": [24.7075, 59.4250], "zoom": 16 },
+    { "name": "tammsaare-tee", "at": [24.7000, 59.4160], "zoom": 16 },
+    { "name": "bastioni-kaigud", "at": [24.7430, 59.4385], "zoom": 17 }
+  ],
+  "nyc": [
+    { "name": "penn-station", "at": [-73.9935, 40.7506], "zoom": 16 },
+    { "name": "grand-central", "at": [-73.9772, 40.7527], "zoom": 16 }
+  ],
+  "tokyo": [
+    { "name": "tokyo-station", "at": [139.7671, 35.6812], "zoom": 16 },
+    { "name": "shinjuku", "at": [139.7005, 35.6896], "zoom": 16 }
+  ]
+}

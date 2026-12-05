@@ -69,7 +69,8 @@ export function choiceFromUrl(): GameChoice | null {
     const city = q.get("city");
     return { pending: true, newGame: !on("real"), game: { mode: q.get("mode") === "sandbox" ? "sandbox" : "normal", ...(isCity(city) ? { start: city! } : {}) } };
   }
-  if (load) return { pending: true, ...(q.get("trips") === "off" ? { noTrips: true } : {}) };
+  // `?nodemand=1` (T-5478, checks only): the same light load as `?trips=off`, kept in the address across the load's reload
+  if (load) return { pending: true, ...(q.get("trips") === "off" || on("nodemand") ? { noTrips: true } : {}) };
   if (next === "new") {
     const city = q.get("city");
     const at = (q.get("at") ?? "").split(",").map(Number);

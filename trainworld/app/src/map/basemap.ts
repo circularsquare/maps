@@ -76,6 +76,9 @@ const DEM_PROTOCOL = "twdem";
  * browser with neither (Firefox resisting fingerprinting) would shade noise, so no shade is drawn there. */
 const demReadable = () => canvasReadsTrue() || typeof VideoFrame !== "undefined";
 const VECTOR_SOURCE = "openmaptiles";
+/** T-5478, checks only: `?notiles=1` draws a plain background, so a headless page fetches no basemap tile */
+const NO_TILES = new URLSearchParams(location.search).get("notiles") === "1";
+const BLANK_STYLE = (): maplibregl.StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e9e7e1" } }] });
 /** how often a held terrain tile asks whether the basemap has stopped loading (ms): its last tile failing fires no tile event */
 const DEM_POLL_MS = 500;
 const TERRAIN_CREDIT = '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Terrain Tiles</a>';
@@ -283,6 +286,7 @@ export const basemapSlow = signal(false);
 const BASEMAP_SLOW_MS = 3000;
 let basemapTimer = 0;
 function checkBasemapWait(map: maplibregl.Map, polled = false) {
+  if (NO_TILES) return;
   const waiting = !styleUp(map) || !map.getSource(VECTOR_SOURCE) || !map.isSourceLoaded(VECTOR_SOURCE);
   if (!waiting) { clearTimeout(basemapTimer); basemapTimer = 0; if (basemapSlow.peek()) basemapSlow.value = false; }
   else if (polled) basemapSlow.value = true;
@@ -349,7 +353,7 @@ export function loadBasemap(map: maplibregl.Map) {
   // Arabic and Hebrew names (world view) are drawn unjoined and reversed without it. Lazy: fetched
   // only once such a label is on screen (memory reference_maplibre_rtl_and_name_en).
   if (maplibregl.getRTLTextPluginStatus() === "unavailable") maplibregl.setRTLTextPlugin(new URL(RTL_PLUGIN, document.baseURI).href, true).catch(() => {});
-  map.setStyle(POSITRON, { transformStyle: (_previous, next) => restyle(next) });
+  map.setStyle(NO_TILES ? BLANK_STYLE() : POSITRON, { transformStyle: (_previous, next) => restyle(next) });
   checkBasemapWait(map);
   // T-957: changes that came while there was no style (a lost context) are painted when it is back
   map.on("style.load", () => {

@@ -12,7 +12,8 @@ T-5435: the build bundles the commit's registry.json and market-rows.json over t
 or the freeze's), so a build whose zones those packs do not fit (pack_integrity.py) is refused, naming the zones;
 --broken-packs builds anyway.
 
-T-5436: a successful build then asks checks/load-invariants.mjs whether its load invariants are due on it.
+T-5436: a successful build then asks checks/load-invariants.mjs whether its load invariants are due on it
+(T-5478: and checks/walk.mjs whether a camera walk is).
 
 Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--broken-packs] [--log <file>]
 """
@@ -199,6 +200,12 @@ def main(argv):
                            cwd=str(MAPS), creationflags=CREATE_NO_WINDOW, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             print(f"load invariants: not asked ({e})")
+        # T-5478: the camera walk on this build, started hidden when track, map or UI code changed; the build stands whatever happens
+        try:
+            subprocess.run(["node", str(MAPS / "trainworld" / "checks" / "walk.mjs"), "due", argv[0]],
+                           cwd=str(MAPS), creationflags=CREATE_NO_WINDOW, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"walk: not asked ({e})")
     print(f"exit {rc}")
     return rc
 
