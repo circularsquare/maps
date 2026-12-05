@@ -29,6 +29,11 @@ test('Python decisions', () => {
   assert.equal(metrics('if a and b or c:\n  pass\nelif d:\n  pass\nwhile e: pass\n', 'a.py').decisions, 5);
 });
 
+test('Python flag parameters', () => {
+  const m = metrics('def f(x: bool = False, y=True):\n  if x and y or x:\n    pass\n  elif y:\n    pass\n', 'foo.py');
+  assert.deepEqual(m, { decisions: 4, flags: 3, cases: 0 });
+});
+
 test('net delta and the rules by change kind', () => {
   const d = deltaOf([{ file: 'a.rs', before: 'fn f() { if a {} if b {} }', after: 'fn f() { if a {} }' }, { file: 'b.rs', before: '', after: 'fn g() {}' }]);
   assert.deepEqual(d, { decisions: -1, flags: 0, cases: 0 });

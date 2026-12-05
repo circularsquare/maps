@@ -57,7 +57,13 @@ export function strip(text, file) {
 const count = (s, re) => (s.match(re) ?? []).length;
 const flagLists = {
   rust: /\bfn\s+\w+\s*(?:<[^>]*>)?\s*\(([^)]*)\)/g,
+  py: /\bdef\s+\w+\s*\(([^)]*)\)/g,
   ts: /(?:\w+|=)?\s*\(([^()]*)\)\s*(?::[^={;]*)?(?:=>|\{)/g,
+};
+const FLAG_PARAM = {
+  rust: /:\s*bool\b/g,
+  py: /:\s*bool\b|=\s*(?:True|False)\b/g,
+  ts: /:\s*boolean\b|=\s*(?:true|false)\b/g,
 };
 const NOT_FN = /^(?:if|while|for|switch|catch)$/;
 
@@ -76,7 +82,7 @@ export function metrics(text, file) {
   }
   for (const m of code.matchAll(flagLists[l] ?? /$^/g)) {
     if (NOT_FN.test(m[0].match(/\w+(?=\s*\()/)?.[0] ?? '')) continue;
-    flags += count(m[1], l === 'rust' ? /:\s*bool\b/g : /:\s*boolean\b|=\s*(?:true|false)\b/g);
+    flags += count(m[1] ?? '', FLAG_PARAM[l]);
   }
   return { decisions, flags, cases: count(comments, /T-\d+/g) };
 }
