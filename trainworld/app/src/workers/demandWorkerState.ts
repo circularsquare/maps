@@ -1,7 +1,8 @@
-// The demand worker's shared state and small helpers (T-2374). Other demand worker modules read these bindings and write them through the `put` functions.
+// The demand worker's shared state and small helpers (T-2374).
 
 import { DemandApi, EverydayApi, IntercityApi, MarketPacks, last_panic, wasm_heap_bytes, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
 import { CITIES, type CityId } from "../game/cities";
+import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
 import { type BareFigures, type ClusterFacts, type DemandNetwork, type FromDemand, type Heap, type MarketRows, type ToDemand } from "./demandProtocol";
 import { LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
@@ -11,34 +12,83 @@ import { ShownPop, type SnapFares } from "./demandShown";
 export type SolveJob = Extract<ToDemand, { kind: "solve" }>;
 export type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "facts" | "aside" }>;
 
-/** WASM started (and the market opened if `init` carried it): `open` and solves wait for this. */
-export let started = false;
-export function putStarted(v: boolean) { started = v; }
-export let aux = false;
-export function putAux(v: boolean) { aux = v; }
-/** T-4103: a solving worker that is the aux worker too (a phone's pool): it holds the zones open bare */
-export let bareToo = false;
-export function putBareToo(v: boolean) { bareToo = v; }
+/** Mutable worker-wide state shared across demandWorker*.ts modules. */
+export const state = {
+  /** WASM started (and the market opened if `init` carried it): `open` and solves wait for this. */
+  started: false,
+  aux: false,
+  /** T-4103: a solving worker that is the aux worker too (a phone's pool): it holds the zones open bare */
+  bareToo: false,
+  /** the cities the network in hand was set on (`current`'s job): only these answer queries */
+  jobCities: new Set<CityId>(),
+  /** T-377: the zones' market packs open here, and `intercity` the market composed of all of them */
+  marketPacks: null as MarketPacks | null,
+  /** T-776: the world market's rows until `marketPacks` is made from them */
+  marketRows: null as MarketRows | null,
+  /** T-4632: the border table `marketPacks` composes with (`DemandNetwork.borders`, "" for none), and the newest the page sent */
+  bordersHeld: "",
+  bordersWanted: "",
+  intercity: null as IntercityApi | null,
+  /** the market's open 6 km zones' world ids and boxes (`IntercityApi.zone_boxes`) */
+  marketZones: null as Float64Array | null,
+  mine: [] as number[],
+  /** T-1607: the periods whose market this worker solves in a solve with the barrier, when `share` */
+  mkt: [] as number[],
+  shareMarkets: false,
+  /** T-3373 B stage 2 (`init.exactSum`): sums across populations in whole steps; `reverseSums` (dev): reverse order */
+  exactSums: false,
+  reverseSums: false,
+  /** the periods the solve in hand has this worker solve anything of: `mine`, and with `share` `mkt` */
+  units: [] as number[],
+  /** T-3373 B: each zone's everyday purposes in the solve in hand's plan (`SplitPlan.cities`), empty without one */
+  planKinds: new Map<CityId, number>(),
+  pending: null as SolveJob | null,
+  busy: false,
+  /** the version whose network `api` holds (queries about any other get nulls) */
+  current: -1,
+  /** T-1904: the kind of day the page shows and the zones whose bubbles it draws (`view`) */
+  viewDay: 0,
+  viewZones: new Set<CityId>(),
+  /** the round the solve in hand is working on or last finished */
+  stageRound: -1,
+  /** T-327: the round every worker may start, by version and group (a solve marked `barrier` waits for it) */
+  go: { version: -1, group: 0, round: 0 },
+  stageGroup: 0,
+  /** a paused round boundary's resume (a `go` or a newer network) */
+  wake: null as (() => void) | null,
+  jobClusters: [] as JobCluster[],
+  jobNodes: 0,
+  /** T-1733: the page's `whole` for this version: the edit's local results are shown, so the whole solve may start */
+  wholeGo: -1,
+  /** T-4220 stage 8: the last solve whose `whole` came as its plans came in (`early`): none of its local results is shown */
+  wholeEarly: -1,
+  /** T-2188: the page's `endLocal` for this version: every worker's local stage is a city edit's */
+  endLocalGo: -1,
+  /** T-325, the aux worker: each solving worker's periods as a bit mask, in worker order */
+  groupMasks: [] as number[],
+  /** T-4220 stage 4: the zones a side job solves here (`sideJob`) */
+  asideCities: new Set<CityId>(),
+  /** T-1205: the periods the pool dealt this worker when it shrank, taken up between solves */
+  dealt: null as Extract<ToDemand, { kind: "periods" }> | null,
+  /** `debugPanic` (dev server only): the next step of a solve panics / stalls / OOMs */
+  panicInSolve: false,
+  stallInSolve: false,
+  oomPanic: false,
+  work: null as Work | null,
+  /** T-263: the world's attractions, loaded with the WASM */
+  attractions: EMPTY_ATTRACTIONS as AttractionPoints,
+};
+
+export async function waitWake(timeoutMs?: number): Promise<void> {
+  await new Promise<void>((res) => {
+    state.wake = res;
+    if (timeoutMs !== undefined) setTimeout(res, timeoutMs);
+  });
+  state.wake = null;
+}
+
 export const cities = new Map<CityId, DemandApi>();
-/** the cities the network in hand was set on (`current`'s job): only these answer queries */
-export let jobCities = new Set<CityId>();
-export function putJobCities(v: Set<CityId>) { jobCities = v; }
 export const everyday = new Map<CityId, EverydayApi>();
-/** T-377: the zones' market packs open here, and `intercity` the market composed of all of them
- * (composed again whenever one opens or closes); it answers every question's all-mode part */
-export let marketPacks: MarketPacks | null = null;
-export function putMarketPacks(v: MarketPacks | null) { marketPacks = v; }
-/** T-776: the world market's rows until `marketPacks` is made from them */
-export let marketRows: MarketRows | null = null;
-export function putMarketRows(v: MarketRows | null) { marketRows = v; }
-/** T-4632: the border table `marketPacks` composes with (`DemandNetwork.borders`, "" for none), and the newest the page
- * sent, which a `marketPacks` made later takes before its first composition */
-export let bordersHeld = "";
-export function putBordersHeld(v: string) { bordersHeld = v; }
-export let bordersWanted = "";
-export function putBordersWanted(v: string) { bordersWanted = v; }
-export let intercity: IntercityApi | null = null;
-export function putIntercity(v: IntercityApi | null) { intercity = v; }
 /** T-409: the market's parts by `Cluster.marketKey`, one per cluster the market reaches, each on its
  * cluster's network alone (`IntercityApi.beside`). A part keeps the composition it was made from
  * while its key lasts (its zones' packs are in it); a part whose key is gone is reused for a new
@@ -46,28 +96,6 @@ export function putIntercity(v: IntercityApi | null) { intercity = v; }
 export const marketParts = new Map<string, IntercityApi>();
 /** T-1198: the market packs (places, in order) each composition and its parts were made of */
 export const composedOf = new WeakMap<IntercityApi, string>();
-/** the market's open 6 km zones' world ids and boxes (`IntercityApi.zone_boxes`), which its
- * clusters are joined by */
-export let marketZones: Float64Array | null = null;
-export function putMarketZones(v: Float64Array | null) { marketZones = v; }
-export let mine: number[] = [];
-export function putMine(v: number[]) { mine = v; }
-/** T-1607: the periods whose market this worker solves in a solve with the barrier, when `share`
- * (the pool sets some market apart from its period's cities, which stay in `mine`) */
-export let mkt: number[] = [];
-export function putMkt(v: number[]) { mkt = v; }
-export let shareMarkets = false;
-export function putShareMarkets(v: boolean) { shareMarkets = v; }
-/** T-3373 B stage 2 (`init.exactSum`): sums across populations in whole steps (`exactSum.ts`); then every
- * partial another worker adds to (`inbox`, `sharedMkt`, `sharedTrail`, a part's `exact`) is a Float64Array.
- * `reverseSums` (dev): the populations of every such sum taken in reverse order, to show the order changes nothing */
-export let exactSums = false;
-export function putExactSums(v: boolean) { exactSums = v; }
-export let reverseSums = false;
-export function putReverseSums(v: boolean) { reverseSums = v; }
-/** the periods the solve in hand has this worker solve anything of: `mine`, and with `share` `mkt` */
-export let units: number[] = [];
-export function putUnits(v: number[]) { units = v; }
 /** T-1607: the other side's loads of a shared period, by `${version}:${cluster}:${period}:${round}` */
 /** another worker's partial sum: whole steps in an f64 under `exactSums` */
 export type PartSum = Float32Array | Float64Array;
@@ -76,18 +104,8 @@ export const inbox = new Map<string, PartSum>();
 export const zonesIn = new Map<number, Float64Array>();
 /** T-3373 B stage 6: other holders' `facts`, by `version:key:from` */
 export const factsIn = new Map<string, (ClusterFacts | null)[] | number>();
-/** T-3373 B: each zone's everyday purposes in the solve in hand's plan (`SplitPlan.cities`), empty without one */
-export let planKinds = new Map<CityId, number>();
-export function putPlanKinds(v: Map<CityId, number>) { planKinds = v; }
 /** T-1607: market parts last solved sharing (their shared periods held by two workers) */
 export const sharedParts = new WeakSet<IntercityApi>();
-export let pending: SolveJob | null = null;
-export function putPending(v: SolveJob | null) { pending = v; }
-export let busy = false;
-export function putBusy(v: boolean) { busy = v; }
-/** the version whose network `api` holds (queries about any other get nulls) */
-export let current = -1;
-export function putCurrent(v: number) { current = v; }
 /** the round each of this worker's periods has reached; -1 before a result, -2 while a stage runs */
 export const roundsHeld: number[] = [];
 /**
@@ -106,11 +124,6 @@ export function layoutAt(a: DemandApi, version: number) {
   if (s && a.layout_kept()) s.to = version;
   else layoutSpan.set(a, { from: version, to: version });
 }
-/** T-1904: the kind of day the page shows and the zones whose bubbles it draws (`view`) */
-export let viewDay = 0;
-export function putViewDay(v: number) { viewDay = v; }
-export let viewZones = new Set<CityId>();
-export function putViewZones(v: Set<CityId>) { viewZones = v; }
 /**
  * A city's bubble sums for `rounds` of a solve, kept for `subSums` and sent unasked with the last
  * round (`kept`: by day, already worked out). The day shown's always, since a day other than a
@@ -129,7 +142,7 @@ export function keepSums(version: number, rounds: number[], id: CityId, a: Deman
     sendMessage({ kind: "sums", version, round: rounds[rounds.length - 1], city: id, mask: k.mask, sums: copy, everyday: extra, ...(day ? { day } : {}), ...(local ? { local } : {}) }, [copy.buffer, ...(extra ? [extra.buffer] : [])]);
   }
 }
-export const sumsDays = (id: CityId) => (viewDay !== 0 && viewZones.has(id) ? [0, viewDay] : [viewDay]);
+export const sumsDays = (id: CityId) => (state.viewDay !== 0 && state.viewZones.has(id) ? [0, state.viewDay] : [state.viewDay]);
 export function sumsNow(id: CityId, a: DemandApi, day: number): Sums {
   return day === 0 ? { mask: a.solved_mask(), sums: a.sub_sums(), everyday: everydayModes(everyday.get(id), 0) }
     : { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
@@ -144,27 +157,15 @@ export function withNone(modes: Float32Array, none: Float32Array): Float32Array 
   return out;
 }
 export const everydayModes = (e: EverydayApi | undefined, day: number) => (e ? withNone(e.cell_modes_day(day), e.cell_unreach_day(-1, day)) : null);
-/** the round the solve in hand is working on or last finished */
-export let stageRound = -1;
-export function putStageRound(v: number) { stageRound = v; }
-/** T-327: the round every worker may start, by version and group (a solve marked `barrier` waits
- * for it) */
-export let go = { version: -1, group: 0, round: 0 };
-export function putGo(v: { version: number; group: number; round: number }) { go = v; }
 export const goAllows = (version: number, group: number, round: number) =>
-  go.version > version || (go.version === version && (go.group > group || (go.group === group && go.round >= round)));
+  state.go.version > version || (state.go.version === version && (state.go.group > group || (state.go.group === group && state.go.round >= round)));
 /** T-402: the solve in hand's dirty clusters by group: a solve with the barrier steps the zone in
  * view's cluster alone through its rounds first, then the rest together. `stageGroup` is the group
  * being solved; `ready` the clusters set up on the network in hand */
 export const groupOf = new Map<JobCluster, number>();
-export let stageGroup = 0;
-export function putStageGroup(v: number) { stageGroup = v; }
 export const ready = new Set<JobCluster<Reader>>();
 /** the group the city's cluster is solved in (undefined: kept, or in no cluster) */
-export const cityGroup = (city: CityId) => { const c = jobClusters.find((c) => c.cities.includes(city)); return c ? groupOf.get(c) : undefined; };
-/** a paused round boundary's resume (a `go` or a newer network) */
-export let wake: (() => void) | null = null;
-export function putWake(v: (() => void) | null) { wake = v; }
+export const cityGroup = (city: CityId) => { const c = state.jobClusters.find((c) => c.cities.includes(city)); return c ? groupOf.get(c) : undefined; };
 export type Population = DemandApi | EverydayApi | IntercityApi;
 /** T-4220: a population, or a stand-in for one frozen as on screen (`ShownPop`): what the calls reading figures take */
 export type Reader = Population | ShownPop;
@@ -298,10 +299,6 @@ export function nodeLocal(v: PopView, nodes: number): Int32Array {
   }
   return m;
 }
-export let jobClusters: JobCluster[] = [];
-export function putJobClusters(v: JobCluster[]) { jobClusters = v; }
-export let jobNodes = 0;
-export function putJobNodes(v: number) { jobNodes = v; }
 /** T-326: the cluster `sig` each population holds every one of this worker's periods solved for,
  * to the last round */
 export const held = new Map<Population, string>();
@@ -334,17 +331,6 @@ export function keepCapRatio(sig: string, q: number, before: Float32Array, after
 export const heldOn = new WeakMap<Population, { sig: string; psig: string[]; shape: string; net: DemandNetwork }>();
 /** T-3753: each city population's multiples of the curve as set (`countryFareScales`), the fares its riders pay */
 export const popScales = new WeakMap<Reader, { base: number; rate: number }>();
-/** T-1733: the page's `whole` for this version: the edit's local results are shown (and a moment
- * has passed for the next edit), so the whole solve may start */
-export let wholeGo = -1;
-export function putWholeGo(v: number) { wholeGo = v; }
-/** T-4220 stage 8: the last solve whose `whole` came as its plans came in (`early`): none of its local results is shown */
-export let wholeEarly = -1;
-export function putWholeEarly(v: number) { wholeEarly = v; }
-/** T-2188: the page's `endLocal` for this version: every worker's local stage is a city edit's, so each ends the
- * solve at its local results instead of waiting for `whole` */
-export let endLocalGo = -1;
-export function putEndLocalGo(v: number) { endLocalGo = v; }
 /** T-1733: at most this long waiting for `whole` (a worker that never sends its local result) */
 export const WHOLE_WAIT_MS = 300_000;
 /** T-1733: the network the last solve started on, to map route nodes from it to the next one's */
@@ -390,7 +376,7 @@ export function boxesOf(cityInfo: Record<CityId, number[]>): { boxes: Record<Cit
     if (!a) continue;
     if (!boxes.has(id)) boxes.set(id, cellBox(a.cell_xy()));
     out[id] = boxes.get(id) ?? null;
-    if (!aux) kinds[id] = everyday.get(id)?.purpose_count() ?? 0; // (the aux worker opens no everyday layer)
+    if (!state.aux) kinds[id] = everyday.get(id)?.purpose_count() ?? 0; // (the aux worker opens no everyday layer)
   }
   return { boxes: out, kinds };
 }
@@ -405,9 +391,6 @@ export const versions = new Map<number, Version>();
 export const KEEP_VERSIONS = 6;
 /** every population of the cluster holds its network solved to the last round */
 export const isHeld = (c: JobCluster) => c.pops.length > 0 && c.pops.every((p) => held.get(p) === c.sig);
-/** T-325, the aux worker: each solving worker's periods as a bit mask, in worker order */
-export let groupMasks: number[] = [];
-export function putGroupMasks(v: number[]) { groupMasks = v; }
 /** T-325, the aux worker: zones open bare, apart from `cities` (a solve never covers these) */
 export const bare = new Map<CityId, { a: DemandApi; e: EverydayApi | null; figures: BareFigures }>();
 
@@ -427,17 +410,14 @@ export const squares = new Map<CityId, Squares>();
 export const MARKET_OF: Record<CityId, number> = Object.fromEntries(CITIES.map(c => [c.id, c.place]));
 export const CITY_ORDER = new Map(CITIES.map((c, i) => [c.id, i]));
 
-export const newSum = (n: number): PartSum => (exactSums ? new Float64Array(n) : new Float32Array(n));
-export const termOf = (x: number, scale = LOAD_SCALE) => (exactSums ? stepOf(x, scale) : x);
-export const inOrder = <T>(xs: readonly T[]): readonly T[] => (reverseSums ? xs.slice().reverse() : xs);
+export const newSum = (n: number): PartSum => (state.exactSums ? new Float64Array(n) : new Float32Array(n));
+export const termOf = (x: number, scale = LOAD_SCALE) => (state.exactSums ? stepOf(x, scale) : x);
+export const inOrder = <T>(xs: readonly T[]): readonly T[] => (state.reverseSums ? xs.slice().reverse() : xs);
 /** a sum as the kernel and the results take it: rounded to f32 once */
 export const asF32 = (a: PartSum): Float32Array => (a instanceof Float32Array ? a : toF32(a));
 
-/** T-4220 stage 4: the zones a side job solves here (`sideJob`) */
-export let asideCities = new Set<CityId>();
-export function putAsideCities(v: Set<CityId>) { asideCities = v; }
 /** a zone the job in hand solves: a close of it, or an open at another level, waits for the job to end */
-export const inHand = (id: CityId) => busy && (jobCities.has(id) || asideCities.has(id));
+export const inHand = (id: CityId) => state.busy && (state.jobCities.has(id) || state.asideCities.has(id));
 
 export function sendMessage(msg: FromDemand, transfer: Transferable[] = []) {
   postMessage(msg, { transfer });
@@ -463,28 +443,15 @@ export function died(err: unknown) {
 }
 /** T-1205: `done`'s peak is its solve's (reset as each job starts) */
 export const heap = (): Heap => [wasm_heap_bytes(), wasm_heap_peak(false)];
-/** T-1205: the periods the pool dealt this worker when it shrank, taken up between solves; nothing
- * kept is trusted after (a period dealt anew was never solved here) */
-export let dealt: Extract<ToDemand, { kind: "periods" }> | null = null;
-export function putDealt(v: Extract<ToDemand, { kind: "periods" }> | null) { dealt = v; }
 export function deal() {
-  mine = dealt!.periods;
-  mkt = dealt!.markets ?? mine;
-  shareMarkets = !!dealt!.share;
-  groupMasks = (dealt!.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0));
-  dealt = null;
+  state.mine = state.dealt!.periods;
+  state.mkt = state.dealt!.markets ?? state.mine;
+  state.shareMarkets = !!state.dealt!.share;
+  state.groupMasks = (state.dealt!.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0));
+  state.dealt = null;
   held.clear();
   heldQ.clear();
 }
-/** `debugPanic` (dev server only): the next step of a solve panics */
-export let panicInSolve = false;
-export function putPanicInSolve(v: boolean) { panicInSolve = v; }
-/** T-3781 `debugPanic` "stall" (dev server only): the next step of a solve waits forever, as a stuck period would */
-export let stallInSolve = false;
-export function putStallInSolve(v: boolean) { stallInSolve = v; }
-/** T-2867: `debugPanic`'s `oom`: dies as a failed grow does, with the words of a real one */
-export let oomPanic = false;
-export function putOomPanic(v: boolean) { oomPanic = v; }
 export function oomNow() {
   dead = true;
   let memBytes = 0;
@@ -652,9 +619,6 @@ export class Work {
     sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], sizedLate: [...this.sizedLate], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
   }
 }
-export let work: Work | null = null;
-export function putWork(v: Work | null) { work = v; }
-
 /** Yield to the event loop so a waiting message (a newer network) is delivered. */
 export async function yieldNow(): Promise<void> {
   await new Promise<void>((resolve) => {

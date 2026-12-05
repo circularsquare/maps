@@ -8,7 +8,7 @@ import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOU
 import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
-import { aux, bare, bareToo, busy, cities, cityGroup, current, died, everyday, everydayModes, exactSums, groupMasks, groupOf, intercity, isHeld, isPanic, jobCities, layoutSpan, MARKET_OF, maskOf, mine, nodeLocal, ready, roundsHeld, squares, stageGroup, stageRound, sumsByRound, units, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
+import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, layoutSpan, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
 
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
@@ -148,11 +148,11 @@ export function query(msg: Query) {
   // (T-1533: and the bubbles' sums read from the live state: a weekend's, one purpose's)
   // (T-3373 B: and the squares of a selection of a zone this worker solves, `bareSquares` from a solving worker)
   const byRound = BY_ROUND.has(msg.kind) || msg.kind === "purposeModes" || (msg.kind === "subSums" && ((msg as { day?: number }).day ?? 0) !== 0) || (msg.kind === "bareSquares" && !bare.has(msg.city));
-  if ((msg as { wait?: boolean }).wait && msg.kind !== "cells" && byRound && !aux) {
+  if ((msg as { wait?: boolean }).wait && msg.kind !== "cells" && byRound && !state.aux) {
     const { version, round } = msg;
     // T-402: a zone in a later group of the solve in hand waits for that group's round
-    const g = version === current ? cityGroup(msg.city) ?? stageGroup : stageGroup;
-    const behind = version > current || (version === current && busy && (g > stageGroup || (g === stageGroup && (stageRound < round || (stageRound === round && !units.every((q) => roundsHeld[q] === round))))));
+    const g = version === state.current ? cityGroup(msg.city) ?? state.stageGroup : state.stageGroup;
+    const behind = version > state.current || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
     if (behind) return void waiting.push(msg);
   }
   // A city the network in hand was not set on (opened since, T-149) answers as if not opened.
@@ -162,7 +162,7 @@ export function query(msg: Query) {
   const at = msg.kind === "cells" ? undefined : versions.get(msg.version);
   const cl = at?.clusters.find((c) => c.cities.includes(msg.city));
   const kept = !!cl && isHeld(cl);
-  const own = msg.kind === "cells" ? undefined : jobCities.has(msg.city) || cl ? cities.get(msg.city) : undefined;
+  const own = msg.kind === "cells" ? undefined : state.jobCities.has(msg.city) || cl ? cities.get(msg.city) : undefined;
   // T-4063: the zone reopened at another level since that network (`openPacks`) leaves the cluster without the
   // population it solved, and the one open now has no view on it: answered as not open, never read through `viewOf`
   const a = msg.kind === "cells" ? cities.get(msg.city) ?? bare.get(msg.city)?.a : own && cl && !cl.views.has(own) ? undefined : own;
@@ -185,14 +185,14 @@ export function query(msg: Query) {
     return cities.has(msg.city) ? [msg.city] : [];
   };
   // T-402: the rounds this worker holds are its group's; a cluster of another group has none of them
-  const atRound = (c: JobCluster | undefined) => msg.kind !== "cells" && msg.version === current && (!c || (groupOf.get(c) ?? stageGroup) === stageGroup) && units.every(q => roundsHeld[q] === msg.round);
+  const atRound = (c: JobCluster | undefined) => msg.kind !== "cells" && msg.version === state.current && (!c || (groupOf.get(c) ?? state.stageGroup) === state.stageGroup) && state.units.every(q => roundsHeld[q] === msg.round);
   const live = !!a && msg.kind !== "cells" && (atRound(cl) || (kept && msg.round === at!.rounds));
   // (T-3373 B: under the split, for a worker that may hold nothing of the zone asked about's cluster, the market's
   // holder or a worker adding its own populations' transfers: the version's last round, or the round in hand; each
   // cluster then answers only if it holds that round, `transfersAt`, `clusterLive`)
-  const netLive = !!at?.split && msg.kind !== "cells" && (msg.round === at.rounds || (msg.version === current && units.every((q) => roundsHeld[q] === msg.round)));
+  const netLive = !!at?.split && msg.kind !== "cells" && (msg.round === at.rounds || (msg.version === state.current && state.units.every((q) => roundsHeld[q] === msg.round)));
   // the network's subzones, whatever round (cellModes, flows)
-  const sameNet = msg.kind !== "cells" && ((msg.version === current && (!cl || !groupOf.has(cl) || ready.has(cl))) || kept);
+  const sameNet = msg.kind !== "cells" && ((msg.version === state.current && (!cl || !groupOf.has(cl) || ready.has(cl))) || kept);
   // the regional market's state at the round asked about (its clusters may not be the city's):
   // every part of it for a selection, the station's own for a station
   const clusterLive = (c: JobCluster) => msg.kind !== "cells" && (atRound(c) || (isHeld(c) && msg.round === at!.rounds));
@@ -217,14 +217,14 @@ export function query(msg: Query) {
       // T-260: a weekend's sums are not kept per round (nobody asks while the weekday shows); they
       // are worked out from the state now, so only while every period holds the round asked about
       // (T-1904: or from the copy kept for the zones on screen when the round was whole)
-      const copy = a && msg.version === current ? sumsByRound.get(`${msg.city}:${msg.round}:${day}`) : undefined;
+      const copy = a && msg.version === state.current ? sumsByRound.get(`${msg.city}:${msg.round}:${day}`) : undefined;
       const sums = copy ? copy.sums.slice() : live ? a!.sub_sums_day(day) : null;
       const extra = copy ? copy.everyday?.slice() ?? null : live ? everydayModes(everyday.get(msg.city), day) : null;
       sendMessage({ kind: "subSums", id: msg.id, version: msg.version, mask: copy ? copy.mask : live ? a!.solved_mask() : 0, sums, everyday: extra }, [...(sums ? [sums.buffer] : []), ...(extra ? [extra.buffer] : [])]);
     } else if (msg.kind === "subSums") {
       // from the copy taken when the round was whole, not from the state now (see sumsByRound)
       // (or, for a cluster held to its last round, from its state, which has not moved since)
-      const copy = a && msg.version === current ? sumsByRound.get(`${msg.city}:${msg.round}`) : undefined;
+      const copy = a && msg.version === state.current ? sumsByRound.get(`${msg.city}:${msg.round}`) : undefined;
       const sums = copy ? copy.sums.slice() : live ? a!.sub_sums() : null;
       const extra = copy ? copy.everyday?.slice() ?? null : live ? everydayModes(everyday.get(msg.city), 0) : null;
       sendMessage({ kind: "subSums", id: msg.id, version: msg.version, mask: copy ? copy.mask : live ? a!.solved_mask() : 0, sums, everyday: extra }, [...(sums ? [sums.buffer] : []), ...(extra ? [extra.buffer] : [])]);
@@ -257,7 +257,7 @@ export function query(msg: Query) {
     } else if (msg.kind === "icSel") {
       // T-336: a zone open bare in the aux worker comes with its squares (this worker does not hold
       // the zone)
-      const ok = marketLive && (!!msg.sq || !!a) && !!intercity;
+      const ok = marketLive && (!!msg.sq || !!a) && !!state.intercity;
       const sq = !ok ? null : msg.sq ?? selectionSquares(msg.city, a!, msg.end, msg.cells, everyday.get(msg.city), day);
       // T-409, T-377: the all-mode trips and the zones once, from the market of every open pack,
       // then every part's rail
@@ -266,16 +266,16 @@ export function query(msg: Query) {
         const place = MARKET_OF[msg.city];
         // (T-2747: packed, only the far zones the selection reaches)
         const air = sq.air ?? new Float32Array(0);
-        packed = intercity!.selection_all_day(place, sq.xy, sq.share, air, day, maskOf(at?.markets ?? mine));
+        packed = state.intercity!.selection_all_day(place, sq.xy, sq.share, air, day, maskOf(at?.markets ?? state.mine));
         for (const c of mcs) packed = addIntercity("icSel", packed, c.part!.selection_rail_day(place, sq.xy, sq.share, air, day), REGISTRY.market.places.length);
       }
       const mask = ok ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : 0;
       sendMessage({ kind: "icSel", id: msg.id, version: msg.version, mask, packed }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "icStation") {
       const sc = mcs.find((c) => (c.stLocal[msg.station] ?? -1) >= 0);
-      const ok = (live || netLive) && (!sc || clusterLive(sc)) && !!intercity;
-      const packed = ok ? (marketStationFlows(at!, sc, intercity!, msg.station, day)) : null;
-      sendMessage({ kind: "icStation", id: msg.id, version: msg.version, mask: ok ? (sc?.part ?? intercity!).solved_mask() : 0, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
+      const ok = (live || netLive) && (!sc || clusterLive(sc)) && !!state.intercity;
+      const packed = ok ? (marketStationFlows(at!, sc, state.intercity!, msg.station, day)) : null;
+      sendMessage({ kind: "icStation", id: msg.id, version: msg.version, mask: ok ? (sc?.part ?? state.intercity!).solved_mask() : 0, packed: packed && packed.length ? packed : null }, packed ? [packed.buffer] : []);
     } else if (msg.kind === "purposeModes") {
       // one everyday purpose's legs (T-158); a city without that purpose answers empty, not null
       const layer = live ? everyday.get(msg.city) : undefined;
@@ -284,10 +284,10 @@ export function query(msg: Query) {
     } else if (msg.kind === "transfers") {
       if (split) {
         // T-3373 B: every population this worker holds, whether or not it holds the zone asked about
-        const pairs = netLive ? transfersAt(at!, msg.version === current && units.every(q => roundsHeld[q] === msg.round), msg.nodes, day, covers) : null;
+        const pairs = netLive ? transfersAt(at!, msg.version === state.current && state.units.every(q => roundsHeld[q] === msg.round), msg.nodes, day, covers) : null;
         sendMessage({ kind: "transfers", id: msg.id, version: msg.version, mask: pairs ? covers.mask : 0, pairs }, pairs ? [pairs.buffer] : []);
       } else {
-        const pairs = live ? transfersAt(at!, msg.version === current && units.every(q => roundsHeld[q] === msg.round), msg.nodes, day) : null;
+        const pairs = live ? transfersAt(at!, msg.version === state.current && state.units.every(q => roundsHeld[q] === msg.round), msg.nodes, day) : null;
         sendMessage({ kind: "transfers", id: msg.id, version: msg.version, mask: live ? a!.solved_mask() : 0, pairs }, pairs ? [pairs.buffer] : []);
       }
     } else if (msg.kind === "trip") {
@@ -295,14 +295,14 @@ export function query(msg: Query) {
       // holds; the cells back in world metres
       // (T-979: a zone open bare is answered by the aux worker's copy, every period solved on no network)
       // (T-4103: in a solving worker that is the aux worker too, a zone it does not solve)
-      const b = aux || (bareToo && !live) ? bare.get(msg.city) : undefined;
+      const b = state.aux || (state.bareToo && !live) ? bare.get(msg.city) : undefined;
       const api = b ? b.a : live ? a! : null;
       const answers: Float64Array[] = [], periods: number[] = [];
       if (api) {
         const o = worldToCity(msg.from[0], msg.from[1], msg.city), d = worldToCity(msg.to[0], msg.to[1], msg.city);
         const c = b ? undefined : cl;
         const k = msg.purpose ?? -1, layer = b ? b.e : everyday.get(msg.city);
-        const qs = b ? PERIODS.map((_, i) => i) : split ? mine.filter((q) => (api.solved_mask() & (1 << q)) !== 0) : mine;
+        const qs = b ? PERIODS.map((_, i) => i) : split ? state.mine.filter((q) => (api.solved_mask() & (1 << q)) !== 0) : state.mine;
         for (const q of qs) {
           const v = k < 0 ? api.trip(q, o.x, o.y, d.x, d.y) : layer && k < layer.purpose_count() ? layer.trip(k, q, o.x, o.y, d.x, d.y) : new Float64Array(35);
           if (v[0] === 1) {
@@ -319,7 +319,7 @@ export function query(msg: Query) {
       // T-866: each period from the market part with the most rail (each part's rail is its own
       // network's); with no part, an answer with no rail (T-3632: why 6), and with parts but none
       // that solved the period, one the client reads as not answered (7)
-      const ok = marketLive || (mcs.length === 0 && !!intercity && (live || netLive));
+      const ok = marketLive || (mcs.length === 0 && !!state.intercity && (live || netLive));
       // T-885: a near place or 6 km zone instead of cells
       const near = ok ? msg.near : undefined;
       const sq = !ok || near ? null : msg.sq ?? (a ? selectionSquares(msg.city, a, msg.end, msg.cells) : null);
@@ -327,7 +327,7 @@ export function query(msg: Query) {
       const answers: Float64Array[] = [], periods: number[] = [];
       if (go) {
         const place = MARKET_OF[msg.city];
-        for (const q of at?.markets ?? mine) {
+        for (const q of at?.markets ?? state.mine) {
           let best: Float64Array | null = null;
           for (const c of mcs) {
             const v = near ? c.part!.market_trip_between(q, day, near.place, near.gid, msg.end, msg.far, msg.farGid) : c.part!.market_trip(q, day, place, sq!.xy, sq!.share, msg.end, msg.far, msg.farGid);
@@ -339,7 +339,7 @@ export function query(msg: Query) {
           periods.push(q);
         }
       }
-      const mask = !go ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : maskOf(at?.markets ?? mine);
+      const mask = !go ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : maskOf(at?.markets ?? state.mine);
       sendMessage({ kind: "icTrip", id: msg.id, version: msg.version, mask, periods, answers: go ? answers : null }, answers.map((v) => v.buffer));
     } else if (msg.kind === "bare") {
       // T-325: no network in it, so any version and round; the everyday legs per solving worker's
@@ -350,19 +350,19 @@ export function query(msg: Query) {
       const e = msg.purpose === -2 ? null : b?.e;
       const has = !!e && msg.purpose < e.purpose_count();
       // each part its own buffer, even empty: every one is transferred
-      const parts = !e ? [] : groupMasks.map((m) => has ? (msg.terminals ? e.cell_modes_of_mask_day_terminals(msg.purpose, m, day) : withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day))) : new Float32Array(0));
-      sendMessage({ kind: "bare", id: msg.id, commute, masks: parts.length ? groupMasks : [], parts }, [...(commute ? [commute.buffer] : []), ...parts.map((p) => p.buffer)]);
+      const parts = !e ? [] : state.groupMasks.map((m) => has ? (msg.terminals ? e.cell_modes_of_mask_day_terminals(msg.purpose, m, day) : withNone(msg.purpose === -1 ? e.cell_modes_mask_day(m, day) : e.cell_modes_of_mask_day(msg.purpose, m, day), e.cell_unreach_mask_day(msg.purpose, m, day))) : new Float32Array(0));
+      sendMessage({ kind: "bare", id: msg.id, commute, masks: parts.length ? state.groupMasks : [], parts }, [...(commute ? [commute.buffer] : []), ...parts.map((p) => p.buffer)]);
     } else if (msg.kind === "bareFlows") {
       // T-336: a bare zone's selection with no rail: the commuters' far end as `flows` gives it
       // (no subzones, so no rail sums), and per solving worker's periods what its `purposes` would
       const b = bare.get(msg.city);
       const packed = b ? b.a.flows_day(msg.end, msg.cells, new Float32Array(0), day) : null;
-      const work = b ? groupMasks.map((m) => b.a.purpose_timing_mask_day(msg.end, msg.cells, m, day)) : [];
+      const work = b ? state.groupMasks.map((m) => b.a.purpose_timing_mask_day(msg.end, msg.cells, m, day)) : [];
       const e = b?.e;
-      const extra = e ? groupMasks.map((m) => e.selection_sparse_mask_day(msg.end, msg.cells, m, day)) : [];
+      const extra = e ? state.groupMasks.map((m) => e.selection_sparse_mask_day(msg.end, msg.cells, m, day)) : [];
       const names = EVERYDAY_NAMES.slice(0, e?.purpose_count() ?? 0);
       const out = packed && packed.length ? packed : null;
-      sendMessage({ kind: "bareFlows", id: msg.id, packed: out, masks: b ? groupMasks : [], work, everyday: extra, names }, [...(out ? [out.buffer] : []), ...work.map((v) => v.buffer), ...extra.map((v) => v.buffer)]);
+      sendMessage({ kind: "bareFlows", id: msg.id, packed: out, masks: b ? state.groupMasks : [], work, everyday: extra, names }, [...(out ? [out.buffer] : []), ...work.map((v) => v.buffer), ...extra.map((v) => v.buffer)]);
     } else if (msg.kind === "bareSquares") {
       // T-336: the solving workers hold the market but not the zone: its squares come from here
       // (T-3373 B: under the split, a zone this worker solves, for the market's holder: at the round asked about, as
@@ -375,10 +375,10 @@ export function query(msg: Query) {
       // periods, then every part's rail; with no part (no station reaches across a zone line) the
       // legs alone
       const place = MARKET_OF[msg.city];
-      const ok = !!intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
-      const all = maskOf(at?.markets ?? mine);
+      const ok = !!state.intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
+      const all = maskOf(at?.markets ?? state.mine);
       const legs = (end: number, xy: Float32Array, w: Float32Array) => {
-        const v = intercity!.airport_legs_day(place, end, xy, w, day, all, false);
+        const v = state.intercity!.airport_legs_day(place, end, xy, w, day, all, false);
         for (const c of mcs) {
           const r = c.part!.airport_legs_day(place, end, xy, w, day, c.part!.solved_mask(), true);
           for (let k = 0; k < v.length; k++) v[k] += r[k];
@@ -397,28 +397,28 @@ export function query(msg: Query) {
       // T-3503: as `airLegs`: the all-mode legs from the market of every open pack over this
       // worker's periods (kept: they need no network), then every part's rail
       const place = MARKET_OF[msg.city];
-      const ok = !!intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
-      const all = maskOf(at?.markets ?? mine);
+      const ok = !!state.intercity && !!at && place !== undefined && place >= 0 && (mcs.length === 0 || marketLive);
+      const all = maskOf(at?.markets ?? state.mine);
       let legs: Float64Array | null = null;
       if (ok) {
-        legs = baseLegs(intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice();
+        legs = baseLegs(state.intercity!, msg.city, place, msg.xy, day, all, msg.kinds).slice();
         for (const c of mcs) {
           const r = c.part!.zone_legs_day(place, msg.xy, day, c.part!.solved_mask(), msg.kinds, true);
           for (let k = 0; k < legs.length; k++) if (k % 4) legs[k] += r[k];
         }
-      } else if (!intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
+      } else if (!state.intercity || place === undefined || place < 0) legs = new Float64Array(0); // none: no market, or a zone outside it
       const mask = !ok ? 0 : mcs.length ? mcs.reduce((m, c) => m & c.part!.solved_mask(), ALL_PERIODS) : all;
       sendMessage({ kind: "regLegs", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
     } else if (msg.kind === "icEveryday") {
       // T-4610: the market parts' answers over this worker's periods, each part's rail added
       const ok = marketLive;
-      const periods = at?.markets ?? mine;
+      const periods = at?.markets ?? state.mine;
       const legs = ok ? everydayPartners(mcs.map((c) => c.part!), periods, msg.place) : null;
       const mask = !ok ? 0 : mcs.reduce((m, c) => m & c.part!.solved_mask(), maskOf(periods));
       sendMessage({ kind: "icEveryday", id: msg.id, version: msg.version, mask, legs }, legs ? [legs.buffer] : []);
     } else if (msg.kind === "icZone") {
       // T-4753: a zone's position is the same in every part
-      const periods = at?.markets ?? mine;
+      const periods = at?.markets ?? state.mine;
       const zone = marketLive ? mcs[0].part!.zone_near(msg.place, msg.x, msg.y, msg.max) : null;
       const mask = !zone ? 0 : split ? ALL_PERIODS : mcs.reduce((m, c) => m & c.part!.solved_mask(), maskOf(periods));
       sendMessage({ kind: "icZone", id: msg.id, version: msg.version, mask, zone }, zone ? [zone.buffer] : []);
@@ -485,7 +485,7 @@ function transfersAt(at: Version, allLive: boolean, nodes: Uint32Array, day: num
       if (c.market) covers.of.add(`${MARKET_POP}:${k}`);
     }
     // T-392: a cluster mid-solve has no figures for this network yet (T-402: nor one of a later group)
-    if (!isHeld(c) && !(allLive && (groupOf.get(c) ?? stageGroup) === stageGroup)) return;
+    if (!isHeld(c) && !(allLive && (groupOf.get(c) ?? state.stageGroup) === state.stageGroup)) return;
     if (covers) {
       for (const id of c.cities) { const p = cities.get(id); if (p && c.pops.includes(p)) { covers.pops.add(id); covers.masks.set(id, p.solved_mask()); } }
       if (c.part && c.pops.includes(c.part)) { const mk = `${MARKET_POP}:${k}`; covers.pops.add(mk); covers.masks.set(mk, c.part.solved_mask()); }
@@ -503,13 +503,13 @@ function transfersAt(at: Version, allLive: boolean, nodes: Uint32Array, day: num
       const v = p.transfers_day(sel, day);
       for (let k = 0; k + 2 < v.length; k += 3) {
         const key = view.nodeGlobal[v[k]] * jobNodes + view.nodeGlobal[v[k + 1]];
-        sum.set(key, (sum.get(key) ?? 0) + (exactSums ? stepOf(v[k + 2]) : v[k + 2]));
+        sum.set(key, (sum.get(key) ?? 0) + (state.exactSums ? stepOf(v[k + 2]) : v[k + 2]));
       }
     }
   });
-  const out = exactSums ? new Float64Array(3 * sum.size) : new Float32Array(3 * sum.size);
+  const out = state.exactSums ? new Float64Array(3 * sum.size) : new Float32Array(3 * sum.size);
   let o = 0;
-  for (const [key, riders] of exactSums ? [...sum].sort((x, y) => x[0] - y[0]) : sum) {
+  for (const [key, riders] of state.exactSums ? [...sum].sort((x, y) => x[0] - y[0]) : sum) {
     out[o++] = Math.floor(key / jobNodes); out[o++] = key % jobNodes; out[o++] = riders;
   }
   return out;

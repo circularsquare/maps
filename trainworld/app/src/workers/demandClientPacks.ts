@@ -19,7 +19,7 @@ import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
 import { trackZones } from "../game/trackZones";
 import { viewCentre } from "../game/listScope";
 import type { BareFigures, OpenRejected, ToDemand } from "./demandProtocol";
-import { Holding, MARKET_UNIT, type RedealChange, type SavedCosts } from "./demandPlan";
+import { MARKET_UNIT, type SavedCosts } from "./demandPlan";
 import { dataUrl } from "../game/dataBase";
 import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
@@ -29,10 +29,7 @@ import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
 import { binGzOf, isGzip, unpackBin } from "./packZip";
-import type { DemandLod } from "./demandLodState";
-import type { DemandAside } from "./demandAside";
-import type { DemandProgress } from "./demandProgress";
-import type { DemandQueries } from "./demandQueries";
+import type { DemandClient } from "./demandClient";
 import {
   BROKEN_RETRY_MS,
   CLOSE_MS,
@@ -49,60 +46,6 @@ import {
   type Solve,
 } from "./demandClientCores";
 import { sameBytes } from "../same";
-
-export interface PacksHost {
-  readonly workers: Worker[];
-  readonly computeN: number;
-  readonly auxShared: boolean;
-  readonly auxAt: number;
-  readonly holding: Holding | null;
-  readonly ready: number;
-  readonly failed: boolean;
-  readonly hold: { version?: number } | null;
-  readonly lastKey: string;
-  readonly newGame: boolean;
-  readonly log: Solve[];
-  readonly fetching: Set<string>;
-  readonly fetchingBare: Set<CityId>;
-  readonly fetchingUndecided: Set<CityId>;
-  readonly downloads: Map<string, Download>;
-  readonly acks: Map<string, number>;
-  readonly ackedBy: Set<string>[];
-  readonly pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[];
-  readonly packAcks: Map<string, number>;
-  readonly opened: Set<string>;
-  readonly bareOpen: Map<CityId, BareFigures>;
-  readonly bareKept: Map<CityId, BareFigures>;
-  readonly unreadable: Map<CityId, number>;
-  readonly cityVersion: Map<CityId, number>;
-  readonly bytes: Map<string, number>;
-  onOpen: { item: string; f: (ok: boolean) => void }[];
-  readonly start: { loads: LoadLog[] };
-  readonly levels: DemandLod;
-  readonly asides: DemandAside;
-  readonly bars: DemandProgress;
-  readonly queries: DemandQueries;
-  mktOpenMs: number;
-  mktMem: number;
-  readonly cacheOn: boolean;
-  estUnitMem(unit: string): number;
-  planRoom(n: number): { room: number; totalRoom: number };
-  solvingHolders(item: string): number[];
-  holdersOf(item: string): number[];
-  holds(i: number, item: string): boolean;
-  fail(why: string, updated?: boolean): void;
-  capAhead(perWorker: number, auxWasm: number): void;
-  applyRedeal(changes: readonly RedealChange[], respawning: ReadonlySet<number>, deferAfter?: number): void;
-  latest(): Service | null;
-  idle(): boolean;
-  flush(force?: boolean): void;
-  checkHold(): void;
-  shownOf(id: CityId): number | undefined;
-  gone(id: CityId, version: number): boolean;
-  addBareViews(): void;
-  hashPack(id: string, parts: Uint8Array[]): void;
-  packHashOf(id: string): { p: Promise<string>; set: (h: string) => void };
-}
 
 /** a pack that could not be had: an invariant break where they are logged, the live site's plain warning elsewhere
  * (offline or a timeout is common there, and not a broken pack) */
@@ -202,7 +145,7 @@ export class DemandClientPacks {
   /** T-4051: the last market batch's time from its download to open in every worker, after the load (none before) */
   marketOpenMs = 0;
 
-  constructor(private readonly h: PacksHost, savedGame: boolean) {
+  constructor(private readonly h: DemandClient, savedGame: boolean) {
     this.viewHeld = savedGame;
   }
 
@@ -266,7 +209,7 @@ export class DemandClientPacks {
       if (this.h.levels.lod === "auto" && !this.h.levels.lodZones) this.h.levels.initFine([...this.withoutBroken(new Set(reached))]);
       // T-3373: a big save's pool is cut before its packs open, by their estimate
       const need = memoryNeed([...reached]);
-      this.h.capAhead(need.wasmGB * 2 ** 30 + MEM_WORKER, need.auxGB * 2 ** 30);
+      this.h.memCtrl.capAhead(need.wasmGB * 2 ** 30 + MEM_WORKER, need.auxGB * 2 ** 30);
       // T-1533: the zone in view's pack first (T-2453: then the selected zone's), then the markets,
       // then the other zones
       const firsts = this.firstZones();
@@ -279,7 +222,7 @@ export class DemandClientPacks {
         if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.h.estUnitMem(MARKET_UNIT) });
         const { room, totalRoom } = this.h.planRoom(this.h.computeN);
         const changes = this.h.holding.planAll(specs, this.h.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
-        this.h.applyRedeal(changes, new Set());
+        this.h.memCtrl.applyRedeal(changes, new Set());
       }
       const fetchZone = (id: CityId) => {
         if (this.h.fetching.has(id) || this.h.fetchingUndecided.has(id)) return;
@@ -461,7 +404,7 @@ export class DemandClientPacks {
    * (T-392) or the solve shown's */
   solvedShown(id: CityId): boolean {
     if (this.h.asides.fpool?.alive && this.h.asides.fshown.has(id)) return true;
-    if (this.h.unreadable.get(id) === this.h.shownOf(id)) return false;
+    if (this.h.unreadable.get(id) === this.h.pub.shownOf(id)) return false;
     if (this.h.cityVersion.has(id)) return true;
     const v = demandView.peek()?.version;
     return !!this.h.log.find((s) => s.version === v)?.cities.includes(id);
@@ -877,7 +820,7 @@ export class DemandClientPacks {
       const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
       const pack = { id, header: new TextDecoder().decode(header), bin: own };
       // T-328: hashed before the bytes go to the workers (WebCrypto copies them at the call)
-      if (!bare) this.h.hashPack(id, [header, bin]);
+      if (!bare) this.h.cache.hashPack(id, [header, bin]);
       if (!bare) {
         // T-4051: a zone with no figures shown opens bare in the aux worker first, ahead of its full open there, so
         // the solve that covers it, sent once every worker has it, finds its view and takes the short path
@@ -922,8 +865,8 @@ export class DemandClientPacks {
   /** T-4625: zone `id`'s figures of solve `version` could not be drawn, though its newer solve is under way (`gone`): its
    * bubbles come from a bare copy, no rail, until that solve lands */
   markUnreadable(id: CityId, version: number) {
-    if (!this.h.gone(id, version) || this.h.unreadable.get(id) === this.h.shownOf(id)) return;
-    const shown = this.h.shownOf(id);
+    if (!this.h.pub.gone(id, version) || this.h.unreadable.get(id) === this.h.pub.shownOf(id)) return;
+    const shown = this.h.pub.shownOf(id);
     if (shown === undefined || shown !== version) return;
     this.h.unreadable.set(id, shown);
     if (this.bubblesBare(id)) this.fetchCity(id, "bare");
@@ -968,8 +911,8 @@ export class DemandClientPacks {
       this.recovered(item);
       this.h.bytes.set(item, bytes.byteLength);
       // T-279: the routed drives change the market's figures as its packs do
-      if (this.h.cacheOn) {
-        const h = this.h.packHashOf(item);
+      if (this.h.cache.cacheOn) {
+        const h = this.h.cache.packHashOf(item);
         Promise.all([sha256(bytes as Uint8Array<ArrayBuffer>), this.drivesSha ?? ""]).then((hs) => h.set(hs.join("")), () => h.set("unhashed"));
       }
       this.marketsDownloading.delete(id);
@@ -999,7 +942,7 @@ export class DemandClientPacks {
       .then(([rows, drives, corridors]) => {
         this.drives = drives;
         this.corridorFile = corridors;
-        if (drives && this.h.cacheOn) this.drivesSha = sha256(drives as Uint8Array<ArrayBuffer>);
+        if (drives && this.h.cache.cacheOn) this.drivesSha = sha256(drives as Uint8Array<ArrayBuffer>);
         return rows;
       })
       .catch((err) => { this.rows = null; throw err; }));
@@ -1122,7 +1065,7 @@ export class DemandClientPacks {
       if (this.openFails.delete(id)) this.recovered(id);
       this.logLoad(id, true, "openedAt");
     }
-    this.h.addBareViews();
+    this.h.pub.addBareViews();
     // (T-4501: a zone reached since the solve shown, whose bubbles asked and found nothing, asks again)
     if (this.drawnZones().some((id) => id in figures && (this.h.fetching.has(id) || this.h.unreadable.has(id)))) demandAskTurn.value++;
     this.settleWaiters();

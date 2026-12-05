@@ -4,7 +4,7 @@ import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
 import { VIEW_TOLERANCE } from "./demandView";
-import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, mine, sharedMkt, sharedTrail, shownIntact, trail, windowShown, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
+import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, sharedMkt, sharedTrail, shownIntact, state, trail, windowShown, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
 
 /** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
@@ -37,7 +37,7 @@ export let netBefore: NetIds | null = null;
  * where every period or none changed, or a line is new or its stops changed (every period changed).
  */
 export function localOrder(lines: ArrayLike<number>, a: NetIds | null, b: NetIds | null): { periods: number[]; quiet: Set<number> } {
-  const none = { periods: mine, quiet: new Set<number>() };
+  const none = { periods: state.mine, quiet: new Set<number>() };
   if (!a || !b) return none;
   const P = PERIODS.length, lineA = new Map(a.lines.map((id, l) => [id, l]));
   const offs = (n: Uint32Array) => { const o = [0]; for (const v of n) o.push(o[o.length - 1] + v); return o; };
@@ -48,7 +48,7 @@ export function localOrder(lines: ArrayLike<number>, a: NetIds | null, b: NetIds
     for (let k = 0; k < b.lineN[lb]; k++) if (a.stations[a.stops[oa[la] + k]] !== b.stations[b.stops[ob[lb] + k]]) return none;
     for (let q = 0; q < P; q++) { const x = a.tph[P * la + q], y = b.tph[P * lb + q]; if (!(Math.abs(x - y) <= NOISE_TRAINS * Math.abs(x))) moved[q] = true; }
   }
-  const first = mine.filter((q) => moved[q]), rest = mine.filter((q) => !moved[q]);
+  const first = state.mine.filter((q) => moved[q]), rest = state.mine.filter((q) => !moved[q]);
   return first.length && rest.length ? { periods: [...first, ...rest], quiet: new Set(rest) } : none;
 }
 

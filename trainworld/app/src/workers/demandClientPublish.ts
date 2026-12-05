@@ -33,73 +33,21 @@ import { linesSettled } from "../game/lineFigures";
 import { noteEditSolve } from "../game/editLeft";
 import { takesMarketless } from "../game/fareInEffect";
 import type { Fares } from "../game/fareCurve";
-import type { BareFigures, ToDemand } from "./demandProtocol";
+import type { ToDemand } from "./demandProtocol";
 import { dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
-import { Holding, type RedealChange } from "./demandPlan";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
 import { EARLY_ROUND, rememberSolve, ROUNDS } from "./demandLoadModel";
-import { everyPeriodOnce, mergeSums, type DemandQueries } from "./demandQueries";
-import type { DemandLod } from "./demandLodState";
-import type { DemandAside } from "./demandAside";
-import type { DemandProgress } from "./demandProgress";
-import type { ShownStore } from "./demandShown";
+import { everyPeriodOnce, mergeSums } from "./demandQueries";
+import type { DemandClient } from "./demandClient";
 import {
   EDIT_SETTLE_MS,
   madeDays,
   REFRESH_IDLE_MS,
   type Result,
-  type Service,
   type Solve,
   type Step,
 } from "./demandClientCores";
-
-export interface PublishHost {
-  readonly workers: Worker[];
-  readonly computeN: number;
-  readonly holding: Holding | null;
-  readonly cur: Solve | null;
-  waiting: { svc: Service; arrivedAt: number } | null;
-  readonly failed: boolean;
-  readonly hold: { version?: number } | null;
-  cacheSolve: Service | null;
-  readonly log: Solve[];
-  readonly cityVersion: Map<CityId, number>;
-  readonly pushed: Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }[]>;
-  readonly dayTable: number[];
-  readonly periodTable: number[];
-  readonly bareOpen: Map<CityId, BareFigures>;
-  readonly bareKept: Map<CityId, BareFigures>;
-  readonly netWorld: WeakMap<Service, number>;
-  readonly uncovered: { svc: Service; minute: number }[];
-  unsettled: Set<CityId> | null;
-  editAt: number;
-  editTimed: { ms: number; workers: number } | null;
-  readonly cachedLocal: boolean;
-  readonly respawn: Map<number, unknown>;
-  readonly levels: DemandLod;
-  readonly asides: DemandAside;
-  readonly bars: DemandProgress;
-  readonly queries: DemandQueries;
-  readonly shownSnap: ShownStore;
-  days: DayDemand[];
-  planRoom(n: number): { room: number; totalRoom: number };
-  applyRedeal(changes: readonly RedealChange[], respawning: ReadonlySet<number>, deferAfter?: number): void;
-  flushPendingCloses(beforeVersion?: number, skip?: ReadonlySet<number>): void;
-  solving(): boolean;
-  viewedSet(): Set<CityId>;
-  selectedZone(): CityId | null;
-  solvedShown(id: CityId): boolean;
-  solveNeed(svc: Service | null): Set<CityId> | null;
-  covers(s: Solve, need: Set<CityId>): boolean;
-  cacheShown(): boolean;
-  writeCache(s: Solve): Promise<void>;
-  flush(force?: boolean): void;
-  dispatch(svc: Service, arrivedAt: number, refresh?: boolean): void;
-  checkHold(): void;
-  bareForBubbles(): void;
-  sweep(): void;
-}
 
 export class DemandClientPublish {
   /** T-1208: the publishes waiting for their views (`inOrder`) */
@@ -114,7 +62,7 @@ export class DemandClientPublish {
   private localEdits = 0;
   private refreshTimer = 0;
 
-  constructor(private readonly h: PublishHost) {}
+  constructor(private readonly h: DemandClient) {}
 
   clearRefreshTimer() {
     clearTimeout(this.refreshTimer);
@@ -280,7 +228,7 @@ export class DemandClientPublish {
       // first estimate at once, every other figure waits for the final round as above (after an edit its rounds
       // all come with its final: the zone in view's cluster's preview gives them, `publishCluster`)
       if (round === 0 && s === this.h.cur && s.barrier !== false) this.publishNewLines(s, res);
-      if (this.h.cacheShown()) this.h.asides.retireFocus(); // (T-2533: a cached result's network solved again)
+      if (this.h.cache.cacheShown()) this.h.asides.retireFocus(); // (T-2533: a cached result's network solved again)
       return;
     }
     this.inOrder(async () => {
@@ -300,7 +248,7 @@ export class DemandClientPublish {
         // T-3599: the next edit's time left starts from this one's pace and tail
         if (!s.barrier && !s.refresh && s.work && s.lastUnitAt !== undefined) noteEditSolve(s.work, s.refinedAt - s.lastUnitAt, s.localEndAt !== undefined && s.wholeAt !== undefined && s.wholeAt > s.localEndAt ? s.wholeAt - s.localEndAt : null);
         // T-3932: the edit's wait, from the first edit this solve's chain of restarts follows on from (T-3925)
-        if (!s.barrier && !s.refresh && s === this.h.cur) this.h.editTimed = { ms: s.refinedAt - (s.restartFrom ?? s.sentAt), workers: this.h.computeN };
+        if (!s.barrier && !s.refresh && s === this.h.cur) this.h.memCtrl.editTimed = { ms: s.refinedAt - (s.restartFrom ?? s.sentAt), workers: this.h.computeN };
         const k = this.h.uncovered.findIndex((u) => u.svc === s.svc);
         if (k >= 0) {
           this.h.uncovered.splice(0, k + 1);
@@ -310,19 +258,19 @@ export class DemandClientPublish {
         for (const o of this.h.log) if (o.version < s.version) (o.results = []), (o.byRound = []), (o.clusterRes = undefined);
         this.h.queries.aheadP.clear();
         this.h.cityVersion.clear();
-        this.h.flushPendingCloses(s.version);
+        this.h.memCtrl.flushPendingCloses(s.version);
         this.h.shownSnap.dropTo(s.version); // (T-4220: what was on screen before this final)
         this.keepShownSums(this.h.cur !== s ? this.h.cur?.version ?? null : null);
         if (s === this.h.cur) {
           // T-4055: a pack that began opening during the solve (a zone at another level, a market) makes it stale:
           // its figures show, and its network waits to be solved again once the pack is open, that solve the final
           const need = this.h.waiting ? null : this.h.solveNeed(s.svc);
-          const stale = !!need && !this.h.covers(s, need);
+          const stale = !!need && !this.h.solver.covers(s, need);
           if (stale) this.h.waiting = { svc: s.svc, arrivedAt: performance.now() };
           else demandUpdating.value = false;
           demandSolving.value = null;
           this.h.unsettled = null;
-          if (!stale) setTimeout(() => void this.h.writeCache(s), 0); // T-328; a task of its own (T-789)
+          if (!stale) setTimeout(() => void this.h.cache.writeCache(s), 0); // T-328; a task of its own (T-789)
           // T-1734: what was held back meanwhile
           if (s.barrier === false || stale) this.h.flush();
           // T-2560: the levels of detail waited for this solve as for a load's card (`checkHold`)
@@ -342,7 +290,7 @@ export class DemandClientPublish {
       this.h.bars.progress();
       this.h.checkHold();
       // T-4501: the bare copies this final made redundant close, and a zone drawn that it leaves out gets one
-      if (final) { this.h.bareForBubbles(); this.h.sweep(); }
+      if (final) { this.h.packs.bareForBubbles(); this.h.packs.sweep(); }
     });
   }
 
@@ -412,11 +360,11 @@ export class DemandClientPublish {
     // (T-4614: with the solve shown gone from the log, which zones it covered is not known)
     if (!ids.length || !this.h.log.some((x) => x.version === demandView.peek()?.version)) return;
     this.inOrder(async () => {
-      if (s !== this.h.cur || !ids.some((id) => !this.h.solvedShown(id))) return;
+      if (s !== this.h.cur || !ids.some((id) => !this.h.packs.solvedShown(id))) return;
       const ests = await this.daysOf(s, [], round, false, res, true);
       if (s !== this.h.cur) return;
       // (a cluster's final, the focus pool's figures or a final covering it beat these, filled before or not)
-      const want = ids.filter((id) => !this.h.solvedShown(id));
+      const want = ids.filter((id) => !this.h.packs.solvedShown(id));
       const filled = (s.filled ??= new Set());
       let any = false;
       const next = this.h.days.map((d, k) => {
@@ -460,7 +408,7 @@ export class DemandClientPublish {
     else {
       if (s.endLocal || !this.localEdits) this.localEdits++;
       // (T-4260: the final result may have been kept before this `done` said it holds local figures)
-      if (!this.h.cachedLocal && !this.h.waiting) void this.h.writeCache(s);
+      if (!this.h.cache.cachedLocal && !this.h.waiting) void this.h.cache.writeCache(s);
     }
     this.refreshSoon();
     // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
@@ -470,14 +418,14 @@ export class DemandClientPublish {
       }
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);
-      if (!this.h.waiting && !this.h.solving() && !this.h.respawn.size && this.h.computeN > 1) {
+      if (!this.h.waiting && !this.h.memCtrl.solving() && !this.h.memCtrl.respawn.size && this.h.computeN > 1) {
         // T-5142: defer re-deal past publish(s, ROUNDS)'s async daysOf; running applyRedeal before
         // publish checks covers(s, need) deletes moved units from opened, marking s stale and triggering a duplicate solve
         this.inOrder(() => {
-          if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.solving() || this.h.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
+          if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.memCtrl.solving() || this.h.memCtrl.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
           const { room, totalRoom } = this.h.planRoom(this.h.computeN);
           const changes = this.h.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
-          if (changes?.length) this.h.applyRedeal(changes, new Set(), s.version);
+          if (changes?.length) this.h.memCtrl.applyRedeal(changes, new Set(), s.version);
         });
       }
     }
@@ -497,7 +445,7 @@ export class DemandClientPublish {
     if (!this.localEdits || this.h.failed) return; // (T-4260: a failed pool does not recover, so there is nothing to wait for)
     // (a network held or the clock held passes: try again, as a pause below does)
     if (!s || s.published < ROUNDS || s.rough || this.h.waiting || this.h.hold || gameLoadArmed() || (!display.peek().recalcWhilePaused && !clock.running.peek())) { this.refreshTimer = setTimeout(() => this.refreshNow(), REFRESH_IDLE_MS); return; }
-    this.h.dispatch(s.svc, performance.now(), true);
+    this.h.solver.dispatch(s.svc, performance.now(), true);
   }
 
   /** T-2188: an edit waits for the refresh (T-3925: past 40% of it), which then shows as an edit's whole solve does */
@@ -531,8 +479,8 @@ export class DemandClientPublish {
    * T-2476: so does the zone in view when no focus pool shows it (a small device, a focus pool that
    * stopped), which otherwise showed its figures with no rail until the cluster's final. */
   private async selectedRound(s: Solve, res: Result[], cities: CityId[], round: number) {
-    const view = !perfOff("viewRound") && this.h.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
-    const want = () => [view, this.h.selectedZone()].filter((id): id is CityId => !!id && cities.includes(id) && this.unsettledZone(id));
+    const view = !perfOff("viewRound") && this.h.packs.viewedSet().has(activeCity.peek()) ? activeCity.peek() : null;
+    const want = () => [view, this.h.packs.selectedZone()].filter((id): id is CityId => !!id && cities.includes(id) && this.unsettledZone(id));
     const ids = want();
     if (!ids.length) return;
     const ests = await this.daysOf(s, [], round, false, res, true);

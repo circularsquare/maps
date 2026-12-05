@@ -27,19 +27,19 @@ import { initWasm, initWasmWithMax } from "./wasmInit";
 import type { CorridorRows } from "../game/demand";
 import type { FromDemand, ToDemand } from "./demandProtocol";
 import type { AsideAnswer } from "./demandShown";
-import { attractionsArrive, attractionsSent, bumpCloseEpoch, closeEpoch, closePacks, openPacks, openQueue, openQueued, putAttractions, roughReady, warmUp } from "./demandWorkerPacks";
+import { attractionsArrive, attractionsSent, bumpCloseEpoch, closeEpoch, closePacks, openPacks, openQueue, openQueued, roughReady, warmUp } from "./demandWorkerPacks";
 import { askCorridorsAgain, rowsFor } from "./demandWorkerMarket";
 import { query } from "./demandWorkerQuery";
 import { holdSnap, planAside } from "./demandWorkerAside";
 import { run } from "./demandWorkerSolve";
-import { busy, dead, deal, endLocalGo, factsIn, failed, goAllows, heap, inbox, marketPacks, mine, oomNow, oomPanic, panicNow, pending, putAux, putBareToo, putBordersWanted, putDealt, putEndLocalGo, putExactSums, putGo, putGroupMasks, putMarketRows, putMine, putMkt, putOomPanic, putPanicInSolve, putPending, putReverseSums, putShareMarkets, putStallInSolve, putStarted, putViewDay, putViewZones, putWholeEarly, putWholeGo, sendMessage, started, wake, wholeEarly, wholeGo, zonesIn } from "./demandWorkerState";
+import { dead, deal, factsIn, failed, goAllows, heap, inbox, oomNow, panicNow, sendMessage, state, zonesIn } from "./demandWorkerState";
 
 /** init and open in arrival order, each after the one before (T-149: packs arrive one by one) */
 let opening: Promise<void> = Promise.resolve();
 
 /** A rough solve starts as soon as its zones are open here, ahead of the opens still waiting. */
 function startRough() {
-  if (pending?.only && started && !busy && !dead && roughReady(pending)) void run();
+  if (state.pending?.only && state.started && !state.busy && !dead && roughReady(state.pending)) void run();
 }
 
 onmessage = (e: MessageEvent<ToDemand>) => {
@@ -55,26 +55,26 @@ onmessage = (e: MessageEvent<ToDemand>) => {
             : initWasm(() => init(), "demand worker").then(() => undefined), // i18n-ignore
           msg.attractionsFollow ? attractionsSent : loadAttractions(),
         ]);
-        putAttractions(rows);
+        state.attractions = rows;
         if (msg.heapStep) set_heap_step(msg.heapStep);
         const t1 = performance.now();
-        putAux(!!msg.aux);
-        putBareToo(!!msg.bareToo);
-        putMine(msg.periods);
-        putMkt(msg.markets ?? mine);
-        putShareMarkets(!!msg.share);
-        putExactSums(!!msg.exactSum);
-        putReverseSums(!!msg.reverseSums);
-        putGroupMasks((msg.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0)));
+        state.aux = !!msg.aux;
+        state.bareToo = !!msg.bareToo;
+        state.mine = msg.periods;
+        state.mkt = msg.markets ?? state.mine;
+        state.shareMarkets = !!msg.share;
+        state.exactSums = !!msg.exactSum;
+        state.reverseSums = !!msg.reverseSums;
+        state.groupMasks = (msg.groups ?? []).map((g) => g.reduce((m, q) => m | (1 << q), 0));
         // T-173: one worker opens a small synthetic everyday layer first, so the browser has
         // optimised that code before the real cities open in every worker at once
         // (150: 22,500 cells, 900 zones; about 150 ms, mostly while the packs download)
         const everydayWarmMs = msg.warmEveryday ? everyday_warm_up(150) : 0;
-        if (msg.rows && !marketPacks) putMarketRows(msg.rows);
+        if (msg.rows && !state.marketPacks) state.marketRows = msg.rows;
         const cityInfo = openPacks(msg.packs, msg.intercity);
         const t2 = performance.now();
         const warmMs = warmUp() + everydayWarmMs;
-        putStarted(true);
+        state.started = true;
         sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), airportVisitors: airport_visitors(), memBytes: wasm_memory_bytes(), ...(maxMemBytes !== undefined ? { maxMemBytes } : {}), heap: heap() });
       } catch (err) {
         failed(err);
@@ -94,7 +94,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     bumpCloseEpoch();
     // in the opening chain, so a close and a reopen of the same pack keep their order
     opening = opening.then(() => {
-      if (!started || dead) return;
+      if (!state.started || dead) return;
       try { closePacks(msg); } catch (err) { failed(err); }
     });
   } else if (msg.kind === "solve") {
@@ -102,26 +102,26 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     if (msg.aside?.shown) holdSnap(msg.aside.gen, msg.aside.shown);
     const job = msg.aside?.shown ? { ...msg, aside: { gen: msg.aside.gen, cities: msg.aside.cities } } : msg;
     // (T-4297: a side job this supersedes before it began still answers, so the page is not left waiting for it)
-    if (pending?.aside) sendMessage({ kind: "asideDone", version: pending.version, gen: pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
-    putPending(job);
-    if (!msg.aside) putBordersWanted(msg.net.borders ?? "");
-    wake?.();
+    if (state.pending?.aside) sendMessage({ kind: "asideDone", version: state.pending.version, gen: state.pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
+    state.pending = job;
+    if (!msg.aside) state.bordersWanted = msg.net.borders ?? "";
+    state.wake?.();
     if (msg.only) startRough();
-    else void opening.then(() => { if (started && !busy) run(); });
+    else void opening.then(() => { if (state.started && !state.busy) run(); });
   } else if (msg.kind === "whole") {
-    putWholeGo(Math.max(wholeGo, msg.version));
-    if (msg.early) putWholeEarly(Math.max(wholeEarly, msg.version));
-    wake?.();
+    state.wholeGo = Math.max(state.wholeGo, msg.version);
+    if (msg.early) state.wholeEarly = Math.max(state.wholeEarly, msg.version);
+    state.wake?.();
   } else if (msg.kind === "endLocal") {
-    putEndLocalGo(Math.max(endLocalGo, msg.version));
-    wake?.();
+    state.endLocalGo = Math.max(state.endLocalGo, msg.version);
+    state.wake?.();
   } else if (msg.kind === "go") {
     const group = msg.group ?? 0;
-    if (!goAllows(msg.version, group, msg.round)) putGo({ version: msg.version, group, round: msg.round });
-    wake?.();
+    if (!goAllows(msg.version, group, msg.round)) state.go = { version: msg.version, group, round: msg.round };
+    state.wake?.();
   } else if (msg.kind === "view") {
-    putViewDay(msg.day);
-    putViewZones(new Set(msg.zones));
+    state.viewDay = msg.day;
+    state.viewZones = new Set(msg.zones);
   } else if (msg.kind === "first") {
     const i = openQueue.findIndex((q) => q.msg.packs.some((p) => p.id === msg.id));
     if (i > 0) {
@@ -136,19 +136,19 @@ onmessage = (e: MessageEvent<ToDemand>) => {
   } else if (msg.kind === "rows") {
     // T-2136: answered whatever is being solved (the rows depend on no network, period or round)
     let rows: CorridorRows | null = null;
-    try { rows = started && !dead ? rowsFor(msg.key, msg.place) : null; } catch (err) { console.error("demand rows:", err); }
+    try { rows = state.started && !dead ? rowsFor(msg.key, msg.place) : null; } catch (err) { console.error("demand rows:", err); }
     const r = rows;
     postMessage({ kind: "rows", id: msg.id, rows: r } satisfies FromDemand, { transfer: r ? [r.at, r.from, r.to, r.longer, r.commute, r.air, r.car].map((a) => a.buffer as ArrayBuffer) : [] });
   } else if (msg.kind === "periods") {
-    putDealt(msg);
-    if (!busy) deal();
+    state.dealt = msg;
+    if (!state.busy) deal();
   } else if (msg.kind === "loads") {
     inbox.set(`${msg.version}:${msg.cluster}:${msg.period}:${msg.round}${msg.from === undefined ? "" : `:${msg.from}`}${msg.tag ? `:${msg.tag}` : ""}`, msg.loads);
-    wake?.();
+    state.wake?.();
   } else if (msg.kind === "facts") {
     factsIn.set(`${msg.version}:${msg.key}:${msg.from}`, msg.data);
     for (const k of [...factsIn.keys()]) if (Number(k.slice(0, k.indexOf(":"))) < msg.version) factsIn.delete(k);
-    wake?.();
+    state.wake?.();
   } else if (msg.kind === "aside") {
     // T-4220 stage 3: planned at once, between a solve's populations if one runs here (it reads none of its state)
     let plan: AsideAnswer;
@@ -160,16 +160,16 @@ onmessage = (e: MessageEvent<ToDemand>) => {
   } else if (msg.kind === "zones") {
     zonesIn.set(msg.version, msg.zones);
     for (const v of zonesIn.keys()) if (v < msg.version) zonesIn.delete(v);
-    wake?.();
+    state.wake?.();
   } else if (msg.kind === "attractions") {
     setAttractions(msg.rows);
     attractionsArrive(msg.rows);
   } else if (msg.kind === "debugPanic") {
     if (!import.meta.env.DEV) return;
-    putOomPanic(!!msg.oom);
-    if (msg.when === "stall") putStallInSolve(true);
-    else if (msg.when === "solve") putPanicInSolve(true);
-    else if (oomPanic) oomNow();
+    state.oomPanic = !!msg.oom;
+    if (msg.when === "stall") state.stallInSolve = true;
+    else if (msg.when === "solve") state.panicInSolve = true;
+    else if (state.oomPanic) oomNow();
     else try { panicNow(); } catch (err) { failed(err); }
   } else {
     query(msg);

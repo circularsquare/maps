@@ -1,6 +1,6 @@
 // The side job (T-4220: an edit solved aside while a whole solve runs) and the focus pool (T-2045, T-2605: the zone in view
 // solved alone during a game load, or refined aside), with the figures each puts on screen (T-4650, split from
-// demandClient.ts). The pool is read through `AsideHost`.
+// demandClient.ts).
 
 import { activeCity, CITIES, viewedZone, type CityId } from "../game/cities";
 import {
@@ -12,8 +12,8 @@ import {
   focusZones,
 } from "../game/demand";
 import { FOCUS_WORKERS, FocusPool } from "./demandFocus";
-import { ASIDE_MAX_ZONES, ShownStore, type AsideAnswer, type AsideShown } from "./demandShown";
-import { addressLimited, smallDevice } from "./deviceMemory";
+import { ASIDE_MAX_ZONES, type AsideAnswer, type AsideShown } from "./demandShown";
+import { addressLimited, memBudget, smallDevice } from "./deviceMemory";
 import { gameLoadArmed, gameLoadSeq, markStep } from "../game/loading";
 import { linesSettled } from "../game/lineFigures";
 import { PERIODS } from "../game/periods";
@@ -21,16 +21,14 @@ import { perfOff } from "../perfFlags";
 import { cityReach } from "./demandClusters";
 import { zonesLoadForView } from "../game/zones";
 import { LOD_COARSE, LOD_FINE, zoneGB } from "./demandLod";
-import { DemandLod } from "./demandLodState";
-import type { FromDemand, ToDemand } from "./demandProtocol";
+import type { FromDemand } from "./demandProtocol";
 import { addParts, dayResultOf, dayViews } from "./demandSums";
-import { Holding } from "./demandPlan";
 import { takesMarketless } from "../game/fareInEffect";
 import { CACHE_VERSION } from "./demandCache";
 import { ROUNDS, OPEN_MS_PER_MB, unitsLeft, OPEN_CITY_MS, GUESS_BYTES } from "./demandLoadModel";
 import { packService, periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
-import type { QueriesHost } from "./demandQueries";
-import type { Reply, Result, Service, Solve } from "./demandClient";
+import { GROW_ROOM, MEM_BASE, MEM_WORKER } from "./demandClientCores";
+import type { DemandClient, Result, Service, Solve } from "./demandClient";
 
 /** T-4220 (?debug=1, `twDemand.client.asideLog`): a side job decided. `version` its own, `on` the running whole solve's,
  * `held` whether its network was held behind that solve (else that solve's own); `at` and `endAt` performance.now() */
@@ -58,58 +56,8 @@ const ASIDE_START_MS = 1500;
 /** T-4220: the side pool's failures in one game after which no side job starts until another game */
 const ASIDE_FAILS = 2;
 
-/** What the side job and the focus pool read of the pool and the figures on screen. */
-export interface AsideHost {
-  readonly cur: Solve | null;
-  readonly hold: { version?: number } | null;
-  readonly waiting: { svc: Service; arrivedAt: number } | null;
-  readonly computeN: number;
-  readonly holding: Holding | null;
-  readonly failed: boolean;
-  readonly editAt: number;
-  readonly opened: Set<string>;
-  readonly shownSnap: ShownStore;
-  readonly log: Solve[];
-  readonly levels: DemandLod;
-  readonly netSeq: WeakMap<Service, number>;
-  readonly netWorld: WeakMap<Service, number>;
-  lastTrouble: string;
-  readonly bytes: Map<string, number>;
-  readonly periodsOf: number[][];
-  readonly dayTable: number[];
-  readonly periodTable: number[];
-  readonly pendingQueries: QueriesHost["pendingQueries"];
-  readonly ahead: { svc: Service; markets: Set<CityId>; arrived?: boolean } | null;
-  readonly cityVersion: Map<CityId, number>;
-  /** the figures the publishes merge into; `days` is what `demandByDay` is made from (the side job's over them) */
-  readonly mainDays: DayDemand[];
-  days: DayDemand[];
-  readonly memWorker: number;
-  readonly memBase: number;
-  /** the page's memory with `add` more fits the budget as the pool's growth counts it */
-  memFits(add: number): boolean;
-  nextVersion(): number;
-  progress(): void;
-  firm(): boolean;
-  quickHold(s: Solve): boolean;
-  solveNeed(svc: Service | null): Set<CityId> | null;
-  reachedSet(svc: Service | null): Set<CityId> | null;
-  latest(): Service | null;
-  inOrder(work: () => Promise<void> | void): void;
-  daysOf(s: Pick<Solve, "version" | "svc">, layout: Solve["layout"], round: number, final: boolean, res: Result[], noCorridors?: boolean): Promise<DayDemand[]>;
-  viewMsg(): ToDemand;
-  downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]>;
-  cacheShown(): boolean;
-  selectedZone(): CityId | null;
-  selectedAhead(s: Solve): boolean;
-  lengthsAhead(): void;
-  reply(i: number, msg: FromDemand): msg is Reply;
-  askTurn(): void;
-  checkHold(): void;
-}
-
 export class DemandAside {
-  constructor(private h: AsideHost) {}
+  constructor(private h: DemandClient) {}
 
   /**
    * T-4220 (notes/T-4220.md, "The pick" 5): the side job's pool, one worker holding up to `ASIDE_MAX_ZONES` zones. Never
@@ -152,7 +100,7 @@ export class DemandAside {
     const s = this.h.cur;
     if (!s || s.barrier !== false || s.rough || s.published >= ROUNDS || this.h.hold || gameLoadArmed()) return null;
     const w = this.h.waiting;
-    if (w) return w.svc !== s.svc && this.h.firm() && !this.h.quickHold(s) ? { svc: w.svc, s, held: true } : null;
+    if (w) return w.svc !== s.svc && this.h.solver.firm() && !this.h.solver.quickHold(s) ? { svc: w.svc, s, held: true } : null;
     if (s.refresh) return null;
     const plans = Array.from({ length: this.h.computeN }, (_, k) => s.localPlans?.[k]);
     return plans.every((v) => v !== undefined) && plans.some((v) => v === 0) ? { svc: s.svc, s, held: false } : null;
@@ -211,7 +159,7 @@ export class DemandAside {
     const left = unitsLeft(s, this.h.computeN, performance.now());
     if (left === null) { this.asideWaitsLeft = true; return; }
     this.asideDecided.set(svc, gen);
-    const ent: AsideLog = { version: this.h.nextVersion(), on: s.version, gen, held, at: performance.now(), mainMs: left };
+    const ent: AsideLog = { version: ++this.h.version, on: s.version, gen, held, at: performance.now(), mainMs: left };
     this.asideLog.push(ent);
     if (this.asideLog.length > 50) this.asideLog.shift();
     const no = (refused: string, why: string) => { this.asideEnd(ent, { refused, why }); this.asideNothing(svc); };
@@ -337,7 +285,7 @@ export class DemandAside {
   private asideShow(ent: AsideLog, svc: Service, shown: AsideShown, plan: AsideAnswer, got: Map<string, (Result | undefined)[]>): Promise<string> {
     const seq = this.h.netSeq.get(svc) ?? -1, game = gameLoadSeq.peek();
     const { net, layout } = packService(svc);
-    return new Promise<string>((done) => this.h.inOrder(async () => {
+    return new Promise<string>((done) => this.h.pub.inOrder(async () => {
       let why = "";
       try {
         // i18n-ignore (the dev log's)
@@ -356,7 +304,7 @@ export class DemandAside {
           const reach = wide ? [] : c.fresh.map((id) => cityReach(net, id, shown.zones.find((z) => z.id === id)?.box ?? null));
           const sees = (l: number) => wide || reach.some((r) => { for (let k = off[l]; k < off[l + 1]; k++) if (r[net.stops[k]]) return true; return false; });
           const seen = new Set(idx.filter(sees).map((l) => layout[l]?.id).filter((id): id is string => !!id));
-          const ests = await this.h.daysOf({ version: ent.version, svc }, all, ROUNDS, true, res as Result[], true);
+          const ests = await this.h.pub.daysOf({ version: ent.version, svc }, all, ROUNDS, true, res as Result[], true);
           clusters.push({ zones: c.zones, fresh: c.fresh, all, seen, ests });
         }
         if ((why = gone())) return;
@@ -555,7 +503,7 @@ export class DemandAside {
     for (const id of [...pool.open, ...pool.opening]) if (!want.has(id) && pool.open.length + pool.opening.size + go.length > ASIDE_MAX_ZONES) pool.close(id);
     try {
       await Promise.all(go.map(async ({ id, level }) => {
-        const [header, bin] = await this.h.downloadPack(id);
+        const [header, bin] = await this.h.packs.downloadPack(id);
         if (this.apool !== pool) return;
         this.aopening.get(id)?.();
         const opened = new Promise<void>((r) => this.aopening.set(id, r));
@@ -592,9 +540,9 @@ export class DemandAside {
    * its level by `zoneGB` */
   private asideFits(zones: { id: CityId; level: number }[]): boolean {
     const p = this.apool?.alive ? this.apool : null;
-    let add = this.h.memWorker + this.h.shownSnap.bytes() + (p?.mem.length ? p.mem.reduce((a, b) => a + (b ?? 0), 0) : this.h.memBase);
+    let add = MEM_WORKER + this.h.shownSnap.bytes() + (p?.mem.length ? p.mem.reduce((a, b) => a + (b ?? 0), 0) : MEM_BASE);
     for (const { id, level } of zones) if (!(p?.open.includes(id) && this.alevel.get(id) === level)) add += zoneGB(id, level === LOD_COARSE) * 2 ** 30;
-    return this.h.memFits(add);
+    return this.h.memCtrl.memHeld() + add <= GROW_ROOM * memBudget();
   }
 
   /** the newest network and the snapshot a side job's dev call goes against, or null (logged) */
@@ -602,7 +550,7 @@ export class DemandAside {
     const svc = this.h.latest(), shown = this.h.shownSnap.forAside(), cities = svc && this.asideCities(svc);
     // i18n-ignore
     if (!svc || !shown || !cities || this.asideJob) { console.info(`T4220 ${what}: ${this.asideJob ? "a side job is in hand" : "no whole snapshot held"}`); return null; }
-    return { ...packService(svc), svc, shown, version: this.h.nextVersion(), cities };
+    return { ...packService(svc), svc, shown, version: ++this.h.version, cities };
   }
 
   /**
@@ -713,7 +661,7 @@ export class DemandAside {
   refineAside() {
     const id = activeCity.peek(), s = this.h.cur, svc = this.h.latest();
     if (this.h.levels.lod !== "auto" || this.h.failed || this.h.hold || gameLoadArmed() || this.asideJob || this.asideTimer || (this.fpool?.alive && !this.frefine)) return;
-    if (!s || !svc || !this.h.firm() || !this.h.solveNeed(svc)?.has(id)) return;
+    if (!s || !svc || !this.h.solver.firm() || !this.h.solveNeed(svc)?.has(id)) return;
     // the zone gone fine, which the solve in hand covers coarse; or an edit of the zone held behind that solve
     const relevel = this.h.levels.levelPosted.has(id) && this.h.levels.levelFor(id) === LOD_FINE && s.cities.includes(id) && this.coarseIn(s, id);
     const edit = svc !== s.svc && this.asideNone.has(svc) && this.side?.svc !== svc && (this.h.levels.edited.get(id) ?? -Infinity) > Date.now() - (performance.now() - s.arrivedAt);
@@ -789,7 +737,7 @@ export class DemandAside {
    * the workers' solve with no round of it; `fsent` is woken when a focus solve is sent or the pool ends */
   focusComing(): boolean {
     const id = activeCity.peek(), svc = this.h.latest(), s = this.h.cur;
-    if (!this.fpool?.alive || !this.h.cacheShown() || this.focusAsked(id) || !svc || !this.h.solveNeed(svc)?.has(id)) return false;
+    if (!this.fpool?.alive || !this.h.cache.cacheShown() || this.focusAsked(id) || !svc || !this.h.solveNeed(svc)?.has(id)) return false;
     const a = s?.ahead?.cities.includes(id) ? s.clusterRes?.get(s.ahead.key)?.published ?? -1 : -1;
     return !(s && s.svc === svc && Math.max(s.published, a) >= 0);
   }
@@ -801,7 +749,7 @@ export class DemandAside {
   /** T-2533: the focus solve asked about `zone` while a cached result of its network is shown */
   focusAsked(zone: CityId): Solve | null {
     const f = this.fsolve;
-    return f && this.fpool?.alive && f.cities[0] === zone && this.h.cacheShown() && f.svc === this.h.log.find((s) => s.version === CACHE_VERSION)?.svc ? f : null;
+    return f && this.fpool?.alive && f.cities[0] === zone && this.h.cache.cacheShown() && f.svc === this.h.log.find((s) => s.version === CACHE_VERSION)?.svc ? f : null;
   }
 
   /** The pool's workers go (their WASM memory with them); questions still waiting on them get no answer. */
@@ -863,7 +811,7 @@ export class DemandAside {
   private focusTarget(svc: Service | null, early: boolean): CityId | null {
     if (this.frefine) return this.frefine;
     const view = viewedZone.peek() && zonesLoadForView.peek() ? activeCity.peek() : null;
-    const sel = early || !svc || perfOff("focusSelected") || this.h.cacheShown() ? null : this.h.selectedZone();
+    const sel = early || !svc || perfOff("focusSelected") || this.h.cache.cacheShown() ? null : this.h.packs.selectedZone();
     if (!sel) return view;
     const need = this.h.solveNeed(svc);
     if (view && need?.has(view) && !this.fshown.has(view)) return view;
@@ -883,18 +831,18 @@ export class DemandAside {
     const p = this.fpool;
     if (!p?.alive) return;
     // T-2533: before the loading game's network, its pack opens there already if the save's stations reach the zone
-    const a = this.h.ahead, early = gameLoadArmed() && !!a && !a.arrived;
+    const a = this.h.packs.ahead, early = gameLoadArmed() && !!a && !a.arrived;
     const svc = early ? null : this.h.latest();
     const id = this.focusTarget(svc, early);
     if (!id) return;
-    if (!(svc ? this.h.solveNeed(svc) : early ? this.h.reachedSet(a!.svc) : null)?.has(id)) return;
+    if (!(svc ? this.h.solveNeed(svc) : early ? this.h.packs.reachedSet(a!.svc) : null)?.has(id)) return;
     if (focusZones.peek().get(id) || (this.fsolve?.cities[0] === id && this.fsolve.svc === svc)) return;
     if (!p.holds(id)) {
       if (this.ffetching.has(id)) return;
       this.ffetching.add(id);
       const fl = { id, at: performance.now(), got: 0 };
       this.fdlog.push(fl);
-      void this.h.downloadPack(id).then(([header, bin]) => {
+      void this.h.packs.downloadPack(id).then(([header, bin]) => {
         this.ffetching.delete(id);
         fl.got = performance.now();
         if (this.fpool !== p) return;
@@ -905,7 +853,7 @@ export class DemandAside {
     }
     if (!svc || !p.open.includes(id)) return; // its `opened` (or the network's arrival) comes back here
     const { net, layout, ids } = packService(svc);
-    const version = this.h.nextVersion();
+    const version = ++this.h.version;
     const now = performance.now();
     const s: Solve = { version, svc, layout, results: PERIODS.map(() => null), byRound: Array.from({ length: ROUNDS + 1 }, () => PERIODS.map(() => null)), published: -1, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities: [id], markets: [], coarse: this.h.levels.levelFor(id) === LOD_COARSE ? [id] : [], showEstimates: true, rough: true, barrier: true };
     this.fsolve = s;
@@ -915,11 +863,11 @@ export class DemandAside {
     this.flog.push({ version, zone: id, sentAt: now, openAt: this.fopened?.get(id), roundAt: [] });
     p.solve({ kind: "solve", version, net, rounds: ROUNDS, barrier: true, first: id, only: [id], keep: true, ids, ...(perfOff("estimate") ? { exact0: true } : {}) });
     this.wakeFocusAsks();
-    this.h.lengthsAhead(); // T-2476: the city view's graph of the zone, of round 0
+    this.h.pub.lengthsAhead(); // T-2476: the city view's graph of the zone, of round 0
   }
 
   private focusMessage(i: number, msg: FromDemand) {
-    if (this.h.reply(i, msg)) return;
+    if (this.h.solver.reply(i, msg)) return;
     markStep();
     if (msg.kind === "sums") {
       if (!this.fversions.has(msg.version)) return;
@@ -954,7 +902,7 @@ export class DemandAside {
       s.published = r;
       // (T-2533: with a cached result shown its round 0 answers the zone's questions; the rounds after would only take
       // the cores from the main pool's solve)
-      if (r < ROUNDS && !this.h.cacheShown()) this.fpool?.go(s.version, r + 1);
+      if (r < ROUNDS && !this.h.cache.cacheShown()) this.fpool?.go(s.version, r + 1);
       this.publishFocus(s, r);
       if (r > 0) s.byRound[r - 1] = [];
     }
@@ -966,31 +914,31 @@ export class DemandAside {
     const id = s.cities[0], final = round >= ROUNDS, res = s.results as Result[];
     if (this.frefine === id) return this.publishRefine(s, round, res);
     const lines = s.onlyLines ? Array.from(s.onlyLines, (l) => s.layout[l]).filter(Boolean) : s.layout;
-    this.h.inOrder(async () => {
+    this.h.pub.inOrder(async () => {
       const w = this.h.cur;
       // T-2533: with a cached result shown its rounds answer questions only (`focusAsked`)
-      if (this.h.cacheShown()) {
+      if (this.h.cache.cacheShown()) {
         const l = this.flog.find((x) => x.version === s.version);
         if (l) l.roundAt[round] = performance.now();
         return void this.retireFocus();
       }
       // (the load's own solve further on than a round before the last, or landed)
       if (!this.fpool || (!final && w && !w.rough && w.svc === s.svc && w.published > round) || (w && this.h.cityVersion.get(id) === w.version)) return void this.retireFocus();
-      const ests = await this.h.daysOf(s, lines, round, false, res, true);
+      const ests = await this.h.pub.daysOf(s, lines, round, false, res, true);
       if (!this.fpool) return;
       const shown = this.h.days[0].view;
       const alone = !shown || (shown.version === s.version);
-      const days = alone ? await this.h.daysOf(s, s.layout, round, false, res) : this.withZone(this.h.days, ests, [id], false, new Set(s.layout.map((l) => l.id)));
+      const days = alone ? await this.h.pub.daysOf(s, s.layout, round, false, res) : this.withZone(this.h.days, ests, [id], false, new Set(s.layout.map((l) => l.id)));
       if (!this.fpool) return;
       // (before the figures go out: the bubbles' effect asks at once where they come from, T-2508)
       this.fshown.set(id, { s, ests, round });
       this.h.days = days;
       focusZones.value = new Map(focusZones.peek()).set(id, final);
-      if (!alone) this.h.askTurn(); // T-2453
+      if (!alone) this.h.pub.askTurn(); // T-2453
       const l = this.flog.find((x) => x.version === s.version);
       if (l) l.roundAt[round] = performance.now();
       this.h.levels.lodShown([id], s.coarse);
-      this.h.progress();
+      this.h.bars.progress();
       this.h.checkHold();
       this.retireFocus();
       this.focusSoon(); // T-4501: the city view's zone next, once the zone in view has a round
@@ -1002,7 +950,7 @@ export class DemandAside {
    * solve in hand (the shown lines are then of the network before). */
   private publishRefine(s: Solve, round: number, res: Result[]) {
     const id = s.cities[0], final = round >= ROUNDS;
-    this.h.inOrder(async () => {
+    this.h.pub.inOrder(async () => {
       if (this.frefine !== id || !this.h.days[0]?.view) return;
       // (the main pool's own solve of the network, sent since, has shown the zone)
       const w = this.h.cur;
@@ -1011,13 +959,13 @@ export class DemandAside {
       // this zone alone would read far below the shown ones)
       const dv = demandView.peek();
       const lines = (s.onlyLines ? Array.from(s.onlyLines, (l) => s.layout[l]).filter(Boolean) : s.layout).filter((l) => !dv?.lines.has(l.id));
-      const days = await this.h.daysOf(s, lines, round, false, res, true);
+      const days = await this.h.pub.daysOf(s, lines, round, false, res, true);
       if (this.frefine !== id) return;
       const ests = lines.length ? days : days.map((d) => (d.view ? { ...d, view: { ...d.view, lines: new Map(), stations: new Map(), purposes: new Map() } } : d));
       this.fshown.set(id, { s, ests, round });
       this.h.days = this.withZone(this.h.days, ests, [id], false, new Set(s.layout.map((l) => l.id)), true);
       focusZones.value = new Map(focusZones.peek()).set(id, final);
-      this.h.askTurn();
+      this.h.pub.askTurn();
       const l = this.flog.find((x) => x.version === s.version);
       if (l) l.roundAt[round] = performance.now();
       this.h.levels.lodShown([id], []);

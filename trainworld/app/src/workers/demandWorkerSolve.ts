@@ -11,7 +11,7 @@ import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWor
 import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, dealt, endLocalGo, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, jobClusters, jobNodes, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, mine, newSum, onSide, oomNow, oomPanic, panicInSolve, passMs, pending, putBusy, putPanicInSolve, putPending, putStageGroup, putStageRound, putStallInSolve, putWake, putWork, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, stallInSolve, started, termOf, trail, unitMsLast, units, viewOf, viewZones, wholeEarly, wholeGo, WHOLE_WAIT_MS, windowShown, work, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -24,28 +24,28 @@ function setUp(r: RunState, c: JobCluster) {
   // worker (or by none): dropped, so no answer counts it twice. A shared period is never
   // kept, since one side always lacks it here
   for (const p of c.pops) {
-    const own = sp ? allP.filter((q) => solvesQ(p, q)) : (p instanceof IntercityApi ? marketQs : mine), m = p.solved_mask();
+    const own = sp ? allP.filter((q) => solvesQ(p, q)) : (p instanceof IntercityApi ? marketQs : state.mine), m = p.solved_mask();
     for (let q = 0; q < PERIODS.length; q++) if (m & (1 << q) && !own.includes(q)) p.forget_period(q);
   }
   if (c.part) sharedParts.delete(c.part);
-  let reuse = job.fresh ? 0 : maskOf(units);
+  let reuse = job.fresh ? 0 : maskOf(state.units);
   for (const p of c.pops) {
     const m = p.solved_mask(), h = heldQ.get(p);
-    for (const q of units) {
+    for (const q of state.units) {
       if (!solvesQ(p, q)) continue;
       if (!(m & (1 << q)) || h?.[q] !== c.psig[q]) reuse &= ~(1 << q);
     }
   }
   for (const p of c.pops) {
     const h = heldQ.get(p) ?? [];
-    for (const q of units) if (!solvesQ(p, q) || !(reuse & (1 << q))) h[q] = "";
+    for (const q of state.units) if (!solvesQ(p, q) || !(reuse & (1 << q))) h[q] = "";
     heldQ.set(p, h);
   }
   c.reuse = reuse;
   // T-3512: a kept period's trail holds as it did, for the next edit's local solve
   keepTrails(trails, reuse);
   ready.add(c);
-  for (const q of units) if (sideOf(c, q)) { if (reuse & (1 << q)) r.periodsKept++; else ctx.periodsSolved++; }
+  for (const q of state.units) if (sideOf(c, q)) { if (reuse & (1 << q)) r.periodsKept++; else ctx.periodsSolved++; }
 }
 
 // T-3373 B stage 6: a period set-up kept (`reuse`, T-124) stays kept only where every holder of the cluster kept
@@ -54,23 +54,20 @@ async function agreeKeep(r: RunState, cs: JobCluster[]): Promise<boolean> {
   const { job, sp, ctx, solvesQ, allOthersOf, sideOf } = r;
   if (!sp) return true;
   const ours = cs.filter((c) => c.pops.length && allOthersOf(c).length);
-  for (const c of ours) sendMessage({ kind: "facts", version: job.version, key: `keep:${jobClusters.indexOf(c)}`, from: sp.me, to: allOthersOf(c), data: c.reuse });
+  for (const c of ours) sendMessage({ kind: "facts", version: job.version, key: `keep:${state.jobClusters.indexOf(c)}`, from: sp.me, to: allOthersOf(c), data: c.reuse });
   for (const c of ours) {
     let m = c.reuse;
     for (const j of allOthersOf(c)) {
-      const k = `${job.version}:keep:${jobClusters.indexOf(c)}:${j}`;
-      while (!factsIn.has(k) && !pending) {
-        await new Promise<void>((res) => putWake(res));
-        putWake(null);
-      }
-      if (pending) return false;
+      const k = `${job.version}:keep:${state.jobClusters.indexOf(c)}:${j}`;
+      while (!factsIn.has(k) && !state.pending) await waitWake();
+      if (state.pending) return false;
       m &= factsIn.get(k) as number;
     }
     const lost = c.reuse & ~m;
     if (!lost) continue;
-    for (const p of c.pops) { const h = heldQ.get(p)!; for (const q of units) if (solvesQ(p, q) && (lost & (1 << q))) h[q] = ""; }
+    for (const p of c.pops) { const h = heldQ.get(p)!; for (const q of state.units) if (solvesQ(p, q) && (lost & (1 << q))) h[q] = ""; }
     c.reuse = m;
-    for (const q of units) if (sideOf(c, q) && (lost & (1 << q))) { r.periodsKept--; ctx.periodsSolved++; }
+    for (const q of state.units) if (sideOf(c, q) && (lost & (1 << q))) { r.periodsKept--; ctx.periodsSolved++; }
   }
   return true;
 }
@@ -82,7 +79,7 @@ function solved(r: RunState, c: JobCluster) {
     shownIntact.set(p, shown);
     held.set(p, c.sig);
     const h = heldQ.get(p)!;
-    for (const q of units) if (solvesQ(p, q)) h[q] = c.psig[q];
+    for (const q of state.units) if (solvesQ(p, q)) h[q] = c.psig[q];
     heldOn.set(p, { sig: c.sig, psig: c.psig, shape: c.shape, net: c.net });
     if (p instanceof IntercityApi) { const v = viewOf(c, p); marketOn.set(p, v.nodeGlobal); marketSt.set(p, { stLocal: v.stLocal, n: v.net.stXY.length / 2 }); }
     else cityOn.set(p, viewOf(c, p));
@@ -93,24 +90,18 @@ function solved(r: RunState, c: JobCluster) {
 
 // the other side's loads of a shared period after round r (null: a newer network came)
 async function partner(r: RunState, c: JobCluster, q: number, round: number): Promise<PartSum | null> {
-  const key = `${r.job.version}:${jobClusters.indexOf(c)}:${q}:${round}`;
-  while (!inbox.has(key) && !pending) {
-    await new Promise<void>((res) => putWake(res));
-    putWake(null);
-  }
-  return pending ? null : inbox.get(key)!;
+  const key = `${r.job.version}:${state.jobClusters.indexOf(c)}:${q}:${round}`;
+  while (!inbox.has(key) && !state.pending) await waitWake();
+  return state.pending ? null : inbox.get(key)!;
 }
 
 // T-3373 B: every other holder's loads of cluster c's period q after round r (null: a newer network came)
 async function partners(r: RunState, c: JobCluster, q: number, round: number): Promise<PartSum[] | null> {
   const out: PartSum[] = [];
   for (const j of r.othersOf(c, q)) {
-    const key = `${r.job.version}:${jobClusters.indexOf(c)}:${q}:${round}:${j}`;
-    while (!inbox.has(key) && !pending) {
-      await new Promise<void>((res) => putWake(res));
-      putWake(null);
-    }
-    if (pending) return null;
+    const key = `${r.job.version}:${state.jobClusters.indexOf(c)}:${q}:${round}:${j}`;
+    while (!inbox.has(key) && !state.pending) await waitWake();
+    if (state.pending) return null;
     out.push(inbox.get(key)!);
   }
   return out;
@@ -133,7 +124,7 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
   const { job, sp, solvesQ, othersOf, sideOf, tools: { sumAll, ownOfIn, comeRaw, comeOf } } = r;
   // the cluster's segment loads, boardings and alightings per route node: the crowding and
   // the waits for full trains (T-188) the round is solved with
-  const N = jobNodes;
+  const N = state.jobNodes;
   // T-1607: the populations this worker solves of a shared period, and the other side's loads
   const side = sideOf(c, q) ?? "all", here = (a: Reader) => onSide(side, a) && solvesQ(a, q);
   const ownLoads = (): PartSum => {
@@ -155,8 +146,8 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
   if (round > 0 && !total) return false;
   if (total) for (const a of c.pops) if (here(a)) keepTrail(a, q, round - 1);
   for (const a of c.solveOrder) {
-    if (import.meta.env.DEV && panicInSolve && a instanceof DemandApi) { putPanicInSolve(false); if (oomPanic) { oomNow(); return false; } a.debug_panic(); }
-    if (import.meta.env.DEV && stallInSolve) { putStallInSolve(false); await new Promise<never>(() => {}); }
+    if (import.meta.env.DEV && state.panicInSolve && a instanceof DemandApi) { state.panicInSolve = false; if (state.oomPanic) { oomNow(); return false; } a.debug_panic(); }
+    if (import.meta.env.DEV && state.stallInSolve) { state.stallInSolve = false; await new Promise<never>(() => {}); }
     if (!here(a) || (total === null && skip?.has(a))) continue;
     const t1 = performance.now();
     if (total === null) a.solve(q);
@@ -165,16 +156,16 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     // a population's pass is up to a second of one call: let a waiting query or a newer
     // network in between
     await yieldNow();
-    if (pending) return false;
+    if (state.pending) return false;
   }
   // T-1255: the free-flow pass's boardings, the riders who would come if the trains had room
   if (total === null) for (const a of c.pops) { if (!here(a)) continue; const b = boardsOf(a); b.free[q] = a.board(q); b.rounds[q] = undefined; }
   if (side === "held") {
     const t = ownLoads();
-    sendMessage({ kind: "loads", version: job.version, cluster: jobClusters.indexOf(c), period: q, round, side, loads: t, from: sp!.me, to: othersOf(c, q) }, [t.buffer]);
+    sendMessage({ kind: "loads", version: job.version, cluster: state.jobClusters.indexOf(c), period: q, round, side, loads: t, from: sp!.me, to: othersOf(c, q) }, [t.buffer]);
   } else if (side !== "all") {
     const t = ownLoads();
-    sendMessage({ kind: "loads", version: job.version, cluster: jobClusters.indexOf(c), period: q, round, side, loads: t }, [t.buffer]);
+    sendMessage({ kind: "loads", version: job.version, cluster: state.jobClusters.indexOf(c), period: q, round, side, loads: t }, [t.buffer]);
   }
   if (round === job.rounds && round > 0) {
     // T-1070, T-1255: the final loads, every population's, held to the riders the trains take
@@ -236,7 +227,7 @@ async function splitRound(r: RunState, cs: JobCluster[], cluster: JobCluster | n
     for (const c of cs) for (const a of c.pops) {
       if (!own(a)) continue;
       a.set_part(0, 1);
-      for (const q of all) if (!mine.includes(q)) { a.forget_period(q); boardsOf(a).free[q] = undefined; }
+      for (const q of all) if (!state.mine.includes(q)) { a.forget_period(q); boardsOf(a).free[q] = undefined; }
     }
   };
   let ok = true;
@@ -246,28 +237,28 @@ async function splitRound(r: RunState, cs: JobCluster[], cluster: JobCluster | n
       a.set_part(share[0], share[1]);
       a.solve(SPLIT_FROM);
       await yieldNow();
-      if (pending) return false;
+      if (state.pending) return false;
     }
     for (const c of cs) for (const a of c.solveOrder) for (let q = 0; q < PERIODS.length && ok; q++) if (own(a) && q !== SPLIT_FROM) ok = a.estimate(SPLIT_FROM, q);
     if (!ok) return null;
     for (const c of cs) {
       if (!c.part) continue;
-      for (const q of mine) {
+      for (const q of state.mine) {
         c.part.solve(q);
         if (done) { const d = done.get(q) ?? new Set<Population>(); d.add(c.part); done.set(q, d); }
         await yieldNow();
-        if (pending) return false;
+        if (state.pending) return false;
       }
     }
   } finally {
     // (a part of the origins is never left in a population; on success the figures are read first)
-    if (!ok || pending) drop();
+    if (!ok || state.pending) drop();
   }
   for (const c of cs) for (const a of c.pops) { const b = boardsOf(a); for (const q of all) { b.free[q] = a.board(q); b.rounds[q] = undefined; } }
   for (const [id, a] of sums) keepSums(job.version, [0], id, a);
   const ms = performance.now() - t0;
   for (const q of all) {
-    const { msg, transfer } = figures(q, 0, ms, figCs, { at: share, noMarket: !mine.includes(q) });
+    const { msg, transfer } = figures(q, 0, ms, figCs, { at: share, noMarket: !state.mine.includes(q) });
     sendMessage({ kind: "result", ...msg, ...(cluster ? { cluster: { cities: cluster.cities, market: cluster.market, lines: cluster.lines.slice() } } : onlyLines()) }, transfer);
   }
   drop();
@@ -276,7 +267,7 @@ async function splitRound(r: RunState, cs: JobCluster[], cluster: JobCluster | n
 
 // T-1735: blocks of three per route node `map` gives (NONE: dropped) onto the whole network's
 function toWhole(v: ArrayLike<number>, map: Uint32Array): Float32Array[] {
-  const N = jobNodes, m = map.length, out: Float32Array[] = [];
+  const N = state.jobNodes, m = map.length, out: Float32Array[] = [];
   // (a view with no route nodes, as after its cluster's last line goes, carries nothing; its
   // zero stride would loop until the worker's heap ran out, T-2071)
   if (m === 0) return out;
@@ -290,17 +281,17 @@ function toWhole(v: ArrayLike<number>, map: Uint32Array): Float32Array[] {
 
 // T-1735: a market population's loads in `window_loads`' blocks: every pair's, the commutes', each everyday purpose's
 function marketBlocks(r: RunState, c: JobCluster, a: IntercityApi, q: number): Float32Array[] {
-  const map = viewOf(c, a).nodeGlobal, all = new Float32Array(3 * jobNodes);
+  const map = viewOf(c, a).nodeGlobal, all = new Float32Array(3 * state.jobNodes);
   r.tools.addOwn(c, a, q, all);
-  return [all, toWhole(a.commute_loads(q), map)[0] ?? new Float32Array(3 * jobNodes), ...toWhole(a.everyday_loads(q), map)];
+  return [all, toWhole(a.commute_loads(q), map)[0] ?? new Float32Array(3 * state.jobNodes), ...toWhole(a.everyday_loads(q), map)];
 }
 
 // T-3373 B stage 6/8: a holder whose populations in period q are all frozen sends its frozen loads and riders
 // coming for those periods to the holders solving period q locally
 function sendFrozen(r: RunState, c: JobCluster, hl: HeldLocal) {
   const { job, sp, solvesQ, keptOf, tools: { comeRaw } } = r;
-  const N = jobNodes, keep = keptOf(c);
-  for (const q of mine) {
+  const N = state.jobNodes, keep = keptOf(c);
+  for (const q of state.mine) {
     if (keep & (1 << q)) continue;
     if (!hl.holdersQ(q).includes(sp!.me) || hl.localsQ(q).includes(sp!.me)) continue;
     const to = hl.localsQ(q).filter((w) => w !== sp!.me);
@@ -333,7 +324,7 @@ function heldLocal(r: RunState, c: JobCluster, tag: "local" | "refine"): HeldLoc
     if (hasWin && mSolver) hs.add(mSolver[q]);
     return [...hs].sort((x, y) => x - y);
   };
-  return { idx: jobClusters.indexOf(c), me: sp!.me, market: sp!.market, marketAt: (q) => mSolver?.[q] ?? null, locals: l.locals, localsQ, holders: a.holders, holdersQ: (q) => solversOf(c, q), solvesQ, window: hasWin, tag };
+  return { idx: state.jobClusters.indexOf(c), me: sp!.me, market: sp!.market, marketAt: (q) => mSolver?.[q] ?? null, locals: l.locals, localsQ, holders: a.holders, holdersQ: (q) => solversOf(c, q), solvesQ, window: hasWin, tag };
 }
 
 // T-3373 B: a holder's part of cluster c's period-q result, which the page adds to the other holders' (none where
@@ -351,7 +342,7 @@ function heldPart(r: RunState, c: JobCluster, q: number) {
 function sendShown(r: RunState, cs: JobCluster[], again: boolean): boolean {
   const { job, jobLocal, zones } = r;
   const t0 = performance.now(), s = snapPops(cs), mz = !again && !s.over && zones ? zones.slice() : null;
-  const snap: Snapshot = { pops: s.pops, periods: mine.slice(), bytes: s.bytes, ms: 0, ...(s.over ? { over: true } : {}), ...(again ? { again } : {
+  const snap: Snapshot = { pops: s.pops, periods: state.mine.slice(), bytes: s.bytes, ms: 0, ...(s.over ? { over: true } : {}), ...(again ? { again } : {
     zones: jobLocal.map(([id, a]) => ({ id, box: boxes.get(id) ?? null, level: a.level(), day: everyday.has(id) })), marketZones: mz, flags: { whole: !!job.whole, oneMarket: !!job.oneMarket, wide: !!job.wide },
   }) };
   snap.ms = performance.now() - t0;
@@ -388,7 +379,7 @@ async function runEditLocal(r: RunState) {
     // in, `wholeEarly`), and the set-up below puts the touched populations on this network: what they hold of the
     // figures on screen is copied first. With one solving worker it is always shown
     let before: (typeof befores)[number] | undefined;
-    if (job.snap && mine.length < PERIODS.length) befores.push(before = { fresh: e.fresh, part: prevPart ? null : newPart, win: newPart && !prevPart ? windowShown.get(newPart) : undefined, snap: snapPops([{ ...c, pops: e.fresh }]), ms: performance.now() - t0 });
+    if (job.snap && state.mine.length < PERIODS.length) befores.push(before = { fresh: e.fresh, part: prevPart ? null : newPart, win: newPart && !prevPart ? windowShown.get(newPart) : undefined, snap: snapPops([{ ...c, pops: e.fresh }]), ms: performance.now() - t0 });
     // T-4640: after a recompose, temporarily swap `c.part`/`c.pops` to the solved old-composition part so frozen
     // trails, loads and figures read it while the T-1735 window (`sub`) runs on the new composition (`newPart`).
     const swapPop = (from: IntercityApi, to: IntercityApi) => {
@@ -458,7 +449,7 @@ async function runEditLocal(r: RunState) {
       const less = isFinal ? lessOf.get(q) : undefined;
       const delta = sub && less ? marketBlocks(r, c, sub, q).map((v, i) => { const t = v.slice(), l = less[i]; if (l) for (let k = 0; k < t.length; k++) t[k] -= l[k]; return t; }) : undefined;
       if (isFinal) deltas[q] = delta;
-      if (import.meta.env.DEV && delta) { let a = 0, b = 0; for (let k = jobNodes; k < 2 * jobNodes; k++) { a += less![0][k]; b += delta[0][k] + less![0][k]; } console.info(`T1735 v${job.version} period ${q}: the window's pairs board ${Math.round(b)} on the new network, ${Math.round(a)} on the old`); }
+      if (import.meta.env.DEV && delta) { let a = 0, b = 0; for (let k = state.jobNodes; k < 2 * state.jobNodes; k++) { a += less![0][k]; b += delta[0][k] + less![0][k]; } console.info(`T1735 v${job.version} period ${q}: the window's pairs board ${Math.round(b)} on the new network, ${Math.round(a)} on the old`); }
       const { msg, transfer } = figures(q, round, 0, [c], heldPart(r, c, q), sharedOf(c, q, shared), delta);
       sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
     };
@@ -469,11 +460,11 @@ async function runEditLocal(r: RunState) {
       // (T-3373 B: for any period where this worker's populations are all frozen, send frozen loads and its part)
       if (hl) {
         sendFrozen(r, c, hl);
-        for (const q of mine) if (hl.holdersQ(q).includes(sp!.me) && !hl.localsQ(q).includes(sp!.me)) { if (hasEarly) send(q, EARLY_ROUND); send(q); }
-        if (!mine.some((q) => hl.localsQ(q).includes(sp!.me))) continue;
+        for (const q of state.mine) if (hl.holdersQ(q).includes(sp!.me) && !hl.localsQ(q).includes(sp!.me)) { if (hasEarly) send(q, EARLY_ROUND); send(q); }
+        if (!state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) continue;
       }
       if (hasEarly) {
-        for (const q of mine) if ((keep & (1 << q)) && (!hl || hl.localsQ(q).includes(sp!.me))) send(q, EARLY_ROUND);
+        for (const q of state.mine) if ((keep & (1 << q)) && (!hl || hl.localsQ(q).includes(sp!.me))) send(q, EARLY_ROUND);
       }
       // T-2624: each period's result as it ends, but the last, which goes after the zones' bubbles below
       // T-2879: two crowding rounds first as an early result, then refined to three
@@ -489,10 +480,10 @@ async function runEditLocal(r: RunState) {
       // T-2532: the touched zones' bubbles from this result, ahead of it, as a round's go ahead of
       // its last result; the whole solve's of the same round replace them
       for (const id of own) keepSums(job.version, [job.rounds], id, cities.get(id)!, undefined, true);
-      for (const q of mine) if ((!hl || hl.localsQ(q).includes(sp!.me)) && !sent.has(q)) send(q);
+      for (const q of state.mine) if ((!hl || hl.localsQ(q).includes(sp!.me)) && !sent.has(q)) send(q);
       // T-4220: the touched populations' figures are the ones on screen now, the market's with this window or none
       // (unless `whole` came first: another worker went straight to the whole solve, so this result is never shown)
-      if (wholeGo < job.version) {
+      if (state.wholeGo < job.version) {
         for (const p of e.fresh) shownIntact.set(p, inOf(c));
         if (before) before.shown = true;
         if (part && !prevPart) { if (deltas.some(Boolean)) windowShown.set(part, { ids: lastNet!, delta: deltas }); else windowShown.delete(part); }
@@ -514,9 +505,8 @@ async function runEditLocal(r: RunState) {
   // result is in, and a moment has passed for the next edit (stations built, then the line)
   if (editN && !r.stale) {
     const until = performance.now() + WHOLE_WAIT_MS;
-    while (!pending && wholeGo < job.version && !(ends && endLocalGo >= job.version) && performance.now() < until) await new Promise<void>((res) => { putWake(res); setTimeout(res, until - performance.now()); });
-    putWake(null);
-    if (pending) r.stale = true;
+    while (!state.pending && state.wholeGo < job.version && !(ends && state.endLocalGo >= job.version) && performance.now() < until) await waitWake(until - performance.now());
+    if (state.pending) r.stale = true;
   }
   // T-4220 stage 8: `whole` came as the plans came in (a worker solves nothing locally, T-1733), so no local result of
   // this solve is shown, though one here may have ended before it came: the touched populations are not the figures on
@@ -524,12 +514,12 @@ async function runEditLocal(r: RunState) {
   // cluster whose local result was never shown (stopped for a `whole` that came after the first cluster's result, or
   // ended after it). A newer edit already waiting (`stale`): nothing is sent, but what was marked as shown is not
   for (const b of befores) {
-    const never = wholeEarly >= job.version || (!b.shown && wholeGo >= job.version);
+    const never = state.wholeEarly >= job.version || (!b.shown && state.wholeGo >= job.version);
     if (!never) continue;
     for (const p of b.fresh) shownIntact.delete(p);
     if (r.stale) continue;
     if (b.part) { if (b.win) windowShown.set(b.part, b.win); else windowShown.delete(b.part); }
-    const s = b.snap, snap: Snapshot = { pops: s.pops, periods: mine.slice(), bytes: s.bytes, ms: b.ms, again: true, ...(s.over ? { over: true } : {}) };
+    const s = b.snap, snap: Snapshot = { pops: s.pops, periods: state.mine.slice(), bytes: s.bytes, ms: b.ms, again: true, ...(s.over ? { over: true } : {}) };
     if (s.pops.length || s.over) sendMessage({ kind: "shown", version: job.version, snap }, s.transfer);
   }
   // (the copies, sent or not, are not held through the whole solve)
@@ -541,13 +531,13 @@ async function runEditLocal(r: RunState) {
   // part is read through the route nodes it was solved on, carried to this network (`marketOn`), as the local
   // solve read it. The lie: until a whole solve, the untouched cities and the market keep the loads they last
   // solved, so they do not answer the edit's crowding, and the market keeps its routes (DECISIONS)
-  r.endHere = ends && !r.stale && wholeGo < job.version && endLocalGo >= job.version;
+  r.endHere = ends && !r.stale && state.wholeGo < job.version && state.endLocalGo >= job.version;
   if (r.endHere) for (const [c, e] of editOf) {
     const keep = localKeep.get(c) ?? 0;
     for (const p of c.pops) {
       held.set(p, c.sig);
       const h = heldQ.get(p) ?? [];
-      for (const q of mine) if (solvesQ(p, q) && !(keep & (1 << q))) h[q] = c.psig[q] + LOCAL;
+      for (const q of state.mine) if (solvesQ(p, q) && !(keep & (1 << q))) h[q] = c.psig[q] + LOCAL;
       heldQ.set(p, h);
     }
     const ratio = e.sig === undefined ? undefined : capRatio.get(e.sig);
@@ -557,13 +547,13 @@ async function runEditLocal(r: RunState) {
   else if (ends && !r.stale) {
     // (T-2188: `whole` came instead, as when another worker solves nothing locally)
     keptSums.clear();
-    if (work) { for (const c of early) if (editOf.has(c)) planWhole(c); work.send(false); }
+    if (state.work) { for (const c of early) if (editOf.has(c)) planWhole(c); state.work.send(false); }
   }
   // T-4640: free any solved old-composition market parts before the whole solve allocates its own periods/skims
   if (!r.stale) dropSpareParts();
   // (with nothing dirty here too: the refresh solves again only the clusters holding a local period, which are by worker,
   // so another worker may set up whole what this one holds as shown, and a side job needs every period)
-  r.snapping = !!job.snap && !r.stale && mine.length > 0 && (!early.length || early.some((c) => !localOf.has(c) && !(r.endHere && editOf.has(c)))) && sendShown(r, jobClusters, false);
+  r.snapping = !!job.snap && !r.stale && state.mine.length > 0 && (!early.length || early.some((c) => !localOf.has(c) && !(r.endHere && editOf.has(c)))) && sendShown(r, state.jobClusters, false);
 }
 
 async function runEarly(r: RunState) {
@@ -578,7 +568,7 @@ async function runEarly(r: RunState) {
     if (fresh) {
       const t0 = performance.now(), shared = c.part ? sharedMkt.get(c.part) : undefined, hl = heldLocal(r, c, "refine");
       if (hl) sendFrozen(r, c, hl);
-      if ((!hl || mine.some((q) => hl.localsQ(q).includes(sp!.me))) && fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { r.stale = true; break; }
+      if ((!hl || state.mine.some((q) => hl.localsQ(q).includes(sp!.me))) && fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { r.stale = true; break; }
       if (c.part) windowShown.delete(c.part); // (T-4220: its result shown with no window)
       for (const p of c.pops) {
         held.set(p, c.sig);
@@ -587,13 +577,13 @@ async function runEarly(r: RunState) {
         shownIntact.set(p, inOf(c));
         holdNet(p);
         const h = heldQ.get(p)!;
-        for (const q of mine) if (solvesQ(p, q)) h[q] = c.psig[q] + LOCAL;
+        for (const q of state.mine) if (solvesQ(p, q)) h[q] = c.psig[q] + LOCAL;
       }
       if (import.meta.env.DEV) console.info(`T1609 local refine of ${freshCities(c).join(",")} in a cluster of ${c.cities.length} zones: ${Math.round(performance.now() - t0)} ms`);
       if (c === early[early.length - 1]) break;
       // (a period whose market is the other worker's: its loads added, the market's own figures
       // left as shown)
-      for (const q of mine) {
+      for (const q of state.mine) {
         if (sp && !solversOf(c, q).includes(sp.me)) continue;
         const extra = sharedOf(c, q, shared);
         const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q), extra);
@@ -604,23 +594,23 @@ async function runEarly(r: RunState) {
     }
     setUp(r, c);
     if (!(await agreeKeep(r, [c]))) { r.stale = true; break; }
-    if (work) for (const q of mine) if (c.reuse & (1 << q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); work.plan(1, -1, x === null ? null : -x, inView(c, 1), q, roundSize(c, round)); }
+    if (state.work) for (const q of state.mine) if (c.reuse & (1 << q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); state.work.plan(1, -1, x === null ? null : -x, inView(c, 1), q, roundSize(c, round)); }
     // T-1533: the zone in view's cluster's free-flow figures at once, for the lines new since
     // the shown result (T-324), rather than at the cluster's last round
     // (T-1733: none after its local result)
     const preview = job.rounds > 0 && c === early[0] && !!job.first && c.cities.includes(job.first) && !editOf.has(c) && !job.noPreview;
     const sendPreview = () => {
-      for (const q of mine) {
+      for (const q of state.mine) {
         const { msg, transfer } = figures(q, 0, 0, [c]);
         sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice() } }, transfer);
       }
     };
     // T-2624: the zone in view's cluster after an edit goes period after period, each period's final sent as it
     // lands (periods share no rider, so its figures are the same as round after round)
-    const ahead = mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
+    const ahead = state.mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
     const byPeriod = !job.roundFirst && c === early[0] && job.rounds > 0 && ahead.length > 1;
     // T-2879: show two crowding rounds early on an edit's whole solve when no local result already showed it
-    const earlyRound = job.rounds > EARLY_ROUND && !job.refresh && (!editOf.has(c) || wholeEarly >= job.version) ? EARLY_ROUND : -1;
+    const earlyRound = job.rounds > EARLY_ROUND && !job.refresh && (!editOf.has(c) || state.wholeEarly >= job.version) ? EARLY_ROUND : -1;
     const sendEarly = (qs: number[]) => {
       for (const q of qs) {
         if (sp && !solversOf(c, q).includes(sp.me)) continue;
@@ -633,11 +623,11 @@ async function runEarly(r: RunState) {
       const done = new Map<number, Set<Population>>();
       let previewed = false, parted = false;
       if (preview) {
-        const timed = !!work && previews(c);
-        if (timed) work!.begin(1, splitExp(c), inView(c, 1), -1, splitSize(c));
+        const timed = !!state.work && previews(c);
+        if (timed) state.work!.begin(1, splitExp(c), inView(c, 1), -1, splitSize(c));
         const res = await splitRound(r, [c], c, [], done);
         if (res === false) r.stale = true;
-        if (timed) work!.end(res !== null);
+        if (timed) state.work!.end(res !== null);
         previewed = parted = !!res;
       }
       // (a period's own free flow, as `sendPreview` sends every period's after the round: the page takes it
@@ -653,9 +643,9 @@ async function runEarly(r: RunState) {
         const q = ahead[i];
         for (let round = 0; round <= runTo; round++) {
           await yieldNow();
-          work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
-          if (pending || !(await step(r, c, round, q, round === 0 ? done.get(q) : undefined))) { r.stale = true; break; }
-          work?.end();
+          state.work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
+          if (state.pending || !(await step(r, c, round, q, round === 0 ? done.get(q) : undefined))) { r.stale = true; break; }
+          state.work?.end();
           release_skims();
           if (round > 0 || !preview) continue;
           // T-1538: the other periods estimated from the first one's free flow, as round after round
@@ -663,11 +653,11 @@ async function runEarly(r: RunState) {
             const rest = ahead.slice(1);
             if (rest.every((rd) => { const d = new Set<Population>(); done.set(rd, d); return estimate(c, q, rd, d); })) { sendPreview(); previewed = true; continue; }
           }
-          if (parted || !previewed) sendOwn(i === 0 ? [q, ...mine.filter((k) => !ahead.includes(k))] : [q]);
+          if (parted || !previewed) sendOwn(i === 0 ? [q, ...state.mine.filter((k) => !ahead.includes(k))] : [q]);
         }
         if (r.stale) break;
         if (earlyRound >= 0) {
-          sendEarly(i === 0 ? [q, ...mine.filter((k) => !ahead.includes(k))] : [q]);
+          sendEarly(i === 0 ? [q, ...state.mine.filter((k) => !ahead.includes(k))] : [q]);
           continue;
         }
         // (the last goes with the cluster's other figures below, or with the solve's)
@@ -681,9 +671,9 @@ async function runEarly(r: RunState) {
           const q = ahead[i];
           for (let round = earlyRound + 1; round <= job.rounds; round++) {
             await yieldNow();
-            work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
-            if (pending || !(await step(r, c, round, q))) { r.stale = true; break; }
-            work?.end();
+            state.work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
+            if (state.pending || !(await step(r, c, round, q))) { r.stale = true; break; }
+            state.work?.end();
             release_skims();
           }
           if (r.stale) break;
@@ -698,19 +688,19 @@ async function runEarly(r: RunState) {
       let previewed = false, parted = false;
       const done = new Map<number, Set<Population>>();
       if (preview && round === 0) {
-        const timed = !!work && previews(c);
-        if (timed) work!.begin(1, splitExp(c), inView(c, 1), -1, splitSize(c));
+        const timed = !!state.work && previews(c);
+        if (timed) state.work!.begin(1, splitExp(c), inView(c, 1), -1, splitSize(c));
         const res = await splitRound(r, [c], c, [], done);
         if (res === false) { r.stale = true; break; }
-        if (timed) work!.end(res !== null);
+        if (timed) state.work!.end(res !== null);
         previewed = parted = !!res;
       }
-      const todo = mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
+      const todo = state.mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
       for (const q of todo) {
         await yieldNow();
-        work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
-        if (pending || !(await step(r, c, round, q, done.get(q)))) { r.stale = true; break; }
-        work?.end();
+        state.work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
+        if (state.pending || !(await step(r, c, round, q, done.get(q)))) { r.stale = true; break; }
+        state.work?.end();
         release_skims();
         // T-1538: the other periods estimated from the first one's free flow, so the preview
         // goes now; they are solved after it, replacing the estimates
@@ -722,13 +712,13 @@ async function runEarly(r: RunState) {
       // (after the parts, this worker's own periods too: the page takes them for any period whose
       // parts did not all come, as when another worker kept a period and sent no part)
       if (!r.stale && round === 0 && preview && (!previewed || parted)) sendPreview();
-      if (!r.stale && round === earlyRound) sendEarly(mine);
+      if (!r.stale && round === earlyRound) sendEarly(state.mine);
     }
     if (r.stale) break;
     solved(r, c);
     // the last one's figures go with the solve's results, below
     if (c === early[early.length - 1]) break;
-    for (const q of mine) {
+    for (const q of state.mine) {
       if (sentQ.has(q) || (sp && !solversOf(c, q).includes(sp.me))) continue;
       const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q));
       sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice() } }, transfer);
@@ -739,24 +729,24 @@ async function runEarly(r: RunState) {
     // Every cluster is solved to its last round, so the solve's result for every round is its
     // final figures, worked out once: after an edit only the final is shown, and a line new
     // since the shown result takes these at round 0 (T-324).
-    putStageRound(job.rounds);
-    for (const q of mine) roundsHeld[q] = job.rounds;
+    state.stageRound = job.rounds;
+    for (const q of state.mine) roundsHeld[q] = job.rounds;
     // T-4051: the zones on screen's bubble sums go ahead of the results, the others after them, so the final
     // does not wait for zones nobody is looking at (a big save's took a worker seconds; a query meanwhile is
     // answered once they are kept, from the same state)
     const rounds = Array.from({ length: job.rounds + 1 }, (_, rd) => rd);
-    const offScreen = mine.length ? jobLocal.filter(([id]) => !viewZones.has(id)) : [];
-    if (mine.length) {
-      for (const [id, a] of jobLocal) if (viewZones.has(id)) keepSums(job.version, rounds, id, a, keptSums.get(id));
+    const offScreen = state.mine.length ? jobLocal.filter(([id]) => !state.viewZones.has(id)) : [];
+    if (state.mine.length) {
+      for (const [id, a] of jobLocal) if (state.viewZones.has(id)) keepSums(job.version, rounds, id, a, keptSums.get(id));
     }
     answerWaiting();
     // (T-3373 B: under the split each worker solving period q sends its part, the page adds them)
-    for (const q of sp && !sp.active.includes(sp.me) ? [] : [...mine, ...mq]) {
+    for (const q of sp && !sp.active.includes(sp.me) ? [] : [...state.mine, ...mq]) {
       if (sp && !activeQ(q).includes(sp.me)) continue;
       const t0 = performance.now();
       // (T-1733: a period kept split, as the barrier's solve sent it, T-1607)
-      const split = spPart(q) ?? (cq.includes(q) || mq.includes(q) ? { at: (mine.includes(q) ? [0, 2] : [1, 2]) as [number, number], noMarket: mine.includes(q), side: (mine.includes(q) ? "cities" : "market") as Side } : undefined);
-      const { msg } = figures(q, job.rounds, 0, jobClusters, split);
+      const split = spPart(q) ?? (cq.includes(q) || mq.includes(q) ? { at: (state.mine.includes(q) ? [0, 2] : [1, 2]) as [number, number], noMarket: state.mine.includes(q), side: (state.mine.includes(q) ? "cities" : "market") as Side } : undefined);
+      const { msg } = figures(q, job.rounds, 0, state.jobClusters, split);
       msg.ms = msg.summary[4] = performance.now() - t0;
       for (let rd = 0; rd <= job.rounds; rd++) {
         const lean = msg.parts.lean?.slice();
@@ -777,32 +767,29 @@ async function runBarrier(r: RunState) {
     // solve's, with the groups before it held at their last round
     const alone = g < groups.length - 1 ? late[0] : null;
     const sumsFor = jobLocal.filter(([id]) => alone ? alone.cities.includes(id) : !groups.slice(0, g).some((cs) => cs.some((c) => c.cities.includes(id))));
-    putStageGroup(g);
-    putStageRound(-1);
+    state.stageGroup = g;
+    state.stageRound = -1;
     roundsHeld.fill(-1);
     for (const c of late) setUp(r, c);
     if (!(await agreeKeep(r, late))) { r.stale = true; break; }
-    if (work) for (const c of late) for (const q of units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); work.plan(1, -1, x === null ? null : -x, groupView(g), q, sizeB(c, round), round > 0); }
+    if (state.work) for (const c of late) for (const q of state.units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let round = 0; round <= job.rounds; round++) { const x = roundExp(c, q, round); state.work.plan(1, -1, x === null ? null : -x, groupView(g), q, sizeB(c, round), round > 0); }
     for (let round = 0; round <= job.rounds && !r.stale; round++) {
       // T-327: a worker ahead holds its last round until every worker has finished it
-      while (round > 0 && units.length && !pending && !goAllows(job.version, g, round)) {
-        await new Promise<void>((res) => putWake(res));
-        putWake(null);
-      }
-      if (pending) { r.stale = true; break; }
+      while (round > 0 && state.units.length && !state.pending && !goAllows(job.version, g, round)) await waitWake();
+      if (state.pending) { r.stale = true; break; }
       // T-1543: a rough solve's free flow in parts first; the opens waiting go on once it is out,
       // and this worker's own round 0 follows (its results only stand in for missing parts)
       let parted = false;
       if (round === 0 && only) {
-        const res = await splitRound(r, late, alone, sumsFor, undefined, alone ? [alone] : jobClusters);
+        const res = await splitRound(r, late, alone, sumsFor, undefined, alone ? [alone] : state.jobClusters);
         if (res === false) { r.stale = true; break; }
         parted = !!res;
         if (parted) setRough(false);
       }
-      putStageRound(round);
-      for (const q of units) {
+      state.stageRound = round;
+      for (const q of state.units) {
         await yieldNow();
-        if (pending) { r.stale = true; break; }
+        if (state.pending) { r.stale = true; break; }
         const t0 = performance.now();
         // The period is part way between rounds until every population has had it; a query in
         // between (the yields below) must not read it.
@@ -810,40 +797,40 @@ async function runBarrier(r: RunState) {
         sendMessage({ kind: "unit", version: job.version, round, period: q });
         // T-1538: a rough solve's free flow is the worker's first period alone, its others
         // estimated from it
-        const from = mine.find((rd) => !(late.some((c) => c.reuse & (1 << rd))));
+        const from = state.mine.find((rd) => !(late.some((c) => c.reuse & (1 << rd))));
         const est = round === 0 && !!only && !job.exact0 && from !== undefined && from !== q;
         for (const c of late) {
           if (c.reuse & (1 << q) || !sideOf(c, q)) continue;
-          if (est && estimate(c, from, q, new Set())) { r.estimated = true; work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); work?.end(false); continue; }
-          work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0);
+          if (est && estimate(c, from, q, new Set())) { r.estimated = true; state.work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); state.work?.end(false); continue; }
+          state.work?.begin(1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0);
           if (!(await step(r, c, round, q))) { r.stale = true; break; }
-          work?.end();
+          state.work?.end();
         }
         release_skims();
         if (r.stale) break;
         roundsHeld[q] = round;
         // (after the parts, round 0's sums are theirs: every worker's must be of the same kind)
         let offScreen: typeof sumsFor = [];
-        if (q === mine[mine.length - 1] && !parted) {
+        if (q === state.mine[state.mine.length - 1] && !parted) {
           // sent unasked, ahead of this round's last result: the client holds every worker's by
           // the time it publishes the round, and the bubbles need no query to a worker that is
           // busy with the next round
           // T-2596: before the last round only the zones on screen (82 zones' took a worker 4 s a round)
           // T-4051: at the last round, when no unit of it follows, the zones off screen go after the result
-          const after = round === job.rounds && q === units[units.length - 1] && !(sp && !sp.active.includes(sp.me));
-          const kept = round < job.rounds || after ? sumsFor.filter(([id]) => viewZones.has(id)) : sumsFor;
+          const after = round === job.rounds && q === state.units[state.units.length - 1] && !(sp && !sp.active.includes(sp.me));
+          const kept = round < job.rounds || after ? sumsFor.filter(([id]) => state.viewZones.has(id)) : sumsFor;
           // (T-3493: a zone off screen's are kept here for a question, not sent: the page asks for them when it shows the zone)
-          if (after) offScreen = sumsFor.filter(([id]) => !viewZones.has(id));
-          for (const [id, a] of kept) keepSums(job.version, [round], id, a, undefined, undefined, viewZones.has(id) ? undefined : true);
+          if (after) offScreen = sumsFor.filter(([id]) => !state.viewZones.has(id));
+          for (const [id, a] of kept) keepSums(job.version, [round], id, a, undefined, undefined, state.viewZones.has(id) ? undefined : true);
         }
         // (T-3373 B: under the split each worker solving period q sends its part, the page adds them)
         const spSend = !sp || (sp.active.includes(sp.me) && (alone ? solversOf(alone, q).includes(sp.me) : activeQ(q).includes(sp.me)));
-        if (!spSend) { if (q === units[units.length - 1]) answerWaiting(); continue; }
+        if (!spSend) { if (q === state.units[state.units.length - 1]) answerWaiting(); continue; }
         const partQ = alone ? heldPart(r, alone, q) : spPart(q);
-        const { msg, transfer } = figures(q, round, performance.now() - t0, alone ? [alone] : jobClusters, partQ ?? (sharing && shared(q) ? { at: mine.includes(q) ? [0, 2] : [1, 2], noMarket: mine.includes(q), side: mine.includes(q) ? "cities" : "market" } : undefined));
+        const { msg, transfer } = figures(q, round, performance.now() - t0, alone ? [alone] : state.jobClusters, partQ ?? (sharing && shared(q) ? { at: state.mine.includes(q) ? [0, 2] : [1, 2], noMarket: state.mine.includes(q), side: state.mine.includes(q) ? "cities" : "market" } : undefined));
         // T-327: ahead of the result, so the client holds every worker's answer for a round by
         // the time it publishes that round
-        if (q === units[units.length - 1]) answerWaiting();
+        if (q === state.units[state.units.length - 1]) answerWaiting();
         if (alone) sendMessage({ kind: "result", ...msg, cluster: { cities: alone.cities, market: alone.market, lines: alone.lines.slice() } }, transfer);
         else {
           sendMessage({ kind: "result", ...msg, ...onlyLines() }, transfer);
@@ -862,11 +849,11 @@ async function runBarrier(r: RunState) {
 
 function finishJob(r: RunState) {
   const { job, sp, ctx, only, allP, mSolver, jobLocal, regional, sharing, solvesQ, localHeld, dirty, shared, freshCities, refined } = r;
-  for (const c of jobClusters) if (c.part) windowShown.delete(c.part); // (T-4220: the final shows no window)
+  for (const c of state.jobClusters) if (c.part) windowShown.delete(c.part); // (T-4220: the final shows no window)
   // T-1733: a shared period's market loads from the other side, for a local solve after an edit
-  if (sharing) jobClusters.forEach((c, i) => {
+  if (sharing) state.jobClusters.forEach((c, i) => {
     if (!c.part || !dirty.includes(c)) return;
-    for (const q of mine) {
+    for (const q of state.mine) {
       const t = shared(q) ? inbox.get(`${job.version}:${i}:${q}:${job.rounds}`) : undefined;
       if (!t) continue;
       const list = sharedMkt.get(c.part) ?? [];
@@ -879,8 +866,8 @@ function finishJob(r: RunState) {
       sharedTrail.set(c.part, trails);
     }
   });
-  if (work && import.meta.env.DEV) console.info(`T2729 v${job.version} units ${work.done.join("+")} of ${work.of.join("+")}, ${unitMsLast.map((v) => Math.round(v)).join(" and ")} ms each`); // i18n-ignore
-  putWork(null);
+  if (state.work && import.meta.env.DEV) console.info(`T2729 v${job.version} units ${state.work.done.join("+")} of ${state.work.of.join("+")}, ${unitMsLast.map((v) => Math.round(v)).join(" and ")} ms each`); // i18n-ignore
+  state.work = null;
   let unitMs: Record<string, number[]> | undefined;
   if (sp && !only) {
     unitMs = {};
@@ -893,27 +880,27 @@ function finishJob(r: RunState) {
       const row = allP.map((q) => {
         if (mSolver[q] !== sp.me) return -1;
         let s = 0;
-        for (const c of jobClusters) if (c.part) s += passMs.get(c.part)?.[q] ?? 0;
+        for (const c of state.jobClusters) if (c.part) s += passMs.get(c.part)?.[q] ?? 0;
         return s;
       });
       if (row.some((v) => v >= 0)) unitMs[MARKET_POP] = row;
     }
   }
-  sendMessage({ kind: "done", version: job.version, memBytes: wasm_memory_bytes(), heap: heap(), clusters: [jobClusters.length - dirty.length, dirty.length], periods: [r.periodsKept, ctx.periodsSolved], ...(dirty.some(refined) ? { local: dirty.filter(refined).flatMap(freshCities) } : {}), ...(jobClusters.some(localHeld) ? { localHeld: true } : {}), ...(unitMs ? { unitMs } : {}) });
+  sendMessage({ kind: "done", version: job.version, memBytes: wasm_memory_bytes(), heap: heap(), clusters: [state.jobClusters.length - dirty.length, dirty.length], periods: [r.periodsKept, ctx.periodsSolved], ...(dirty.some(refined) ? { local: dirty.filter(refined).flatMap(freshCities) } : {}), ...(state.jobClusters.some(localHeld) ? { localHeld: true } : {}), ...(unitMs ? { unitMs } : {}) });
 }
 
 export async function run() {
-  putBusy(true);
+  state.busy = true;
   try {
-    while (pending && started && !dead) {
+    while (state.pending && state.started && !dead) {
       // T-1533: a rough solve waits until its zones are open here (`startRough`)
-      if (pending.only && !roughReady(pending)) break;
-      setRough(!!pending.only);
+      if (state.pending.only && !roughReady(state.pending)) break;
+      setRough(!!state.pending.only);
       closeDeferred();
-      if (dealt) deal();
+      if (state.dealt) deal();
       wasm_heap_peak(true);
-      const job = pending;
-      putPending(null);
+      const job = state.pending;
+      state.pending = null;
       // T-4220 stage 4: a side job solves none of this worker's own clusters (`sideJob`); none of what follows is its
       const side = job.aside;
       if (side) {
@@ -933,7 +920,7 @@ export async function run() {
   } catch (err) {
     failed(err);
   }
-  putBusy(false);
+  state.busy = false;
   setRough(false);
   if (!dead) closeDeferred();
 }

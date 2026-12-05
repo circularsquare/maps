@@ -2,12 +2,12 @@
 
 import { DemandApi, EverydayApi, MarketPacks, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, lonLatToCity, marketWorld, widenBox, zoneBox, type CityId } from "../game/cities";
-import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
+import type { AttractionPoints } from "../game/attractions";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { BareFigures, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
 import { disturbed } from "./demandWorkerNet";
-import { aux, bare, bareToo, bordersHeld, bordersWanted, boxes, boxesOf, busy, cities, composedOf, dead, everyday, failed, heap, held, heldQ, inHand, intercity, isPanic, jobClusters, MARKET_OF, marketPacks, marketParts, marketRows, putBordersHeld, putBordersWanted, putIntercity, putMarketPacks, putMarketRows, putMarketZones, sendMessage, spareParts, squares, started, versions, type Population, type SolveJob } from "./demandWorkerState";
+import { bare, boxes, boxesOf, cities, composedOf, dead, everyday, failed, heap, held, heldQ, inHand, isPanic, MARKET_OF, marketParts, sendMessage, spareParts, squares, state, versions, type Population, type SolveJob } from "./demandWorkerState";
 
 let warmed = false;
 /** T-279: the routed drives that came with them, and (T-4199) the corridor file */
@@ -29,7 +29,7 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
         if (!bare.has(pack.id)) bare.set(pack.id, openBare(pack));
         continue;
       }
-      const level = aux ? 0 : pack.level ?? 0;
+      const level = state.aux ? 0 : pack.level ?? 0;
       if (cities.has(pack.id)) {
         // (T-301: reopened before its close took effect: it stays)
         if (cities.get(pack.id)!.level() === level) { closeLater.ids.delete(pack.id); reopenLater.delete(pack.id); continue; }
@@ -43,33 +43,33 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
       reject(pack.id, false, err);
     }
   }
-  if (market?.length && !aux) {
-    if (!marketPacks) {
-      if (!marketRows) {
+  if (market?.length && !state.aux) {
+    if (!state.marketPacks) {
+      if (!state.marketRows) {
         for (const m of market) reject(m.id, true, "the market's rows have not arrived"); // i18n-ignore
         return opened(packs, isBare, rejected);
       }
-      putMarketPacks(new MarketPacks(marketWorld(typeof marketRows === "string" ? marketRows : new TextDecoder().decode(marketRows))));
+      state.marketPacks = new MarketPacks(marketWorld(typeof state.marketRows === "string" ? state.marketRows : new TextDecoder().decode(state.marketRows)));
       try {
-        if (marketDrives) marketPacks!.set_drives(marketDrives);
+        if (marketDrives) state.marketPacks.set_drives(marketDrives);
       } catch (err) {
         if (isPanic(err)) throw err;
         console.warn("market drives:", err); // the rule's drives everywhere
       }
-      if (corridorFile) marketPacks!.set_corridors(corridorFile);
-      if (bordersWanted) marketPacks!.set_borders(bordersWanted);
-      putBordersHeld(bordersWanted);
-      putMarketRows(null);
+      if (corridorFile) state.marketPacks.set_corridors(corridorFile);
+      if (state.bordersWanted) state.marketPacks.set_borders(state.bordersWanted);
+      state.bordersHeld = state.bordersWanted;
+      state.marketRows = null;
       marketDrives = corridorFile = null;
     }
-    const have = new Set(marketPacks!.places());
+    const have = new Set(state.marketPacks.places());
     const added: CityId[] = [];
     for (const m of market) {
       closeLater.markets.delete(m.id);
       if (have.has(MARKET_OF[m.id])) continue;
       try {
         // T-180: the page sends the pack's bytes; decoding here keeps it off the main thread
-        marketPacks!.add(typeof m.pack === "string" ? m.pack : new TextDecoder().decode(m.pack));
+        state.marketPacks.add(typeof m.pack === "string" ? m.pack : new TextDecoder().decode(m.pack));
         added.push(m.id);
         sendMessage({ kind: "packOpened", id: m.id, market: true }); // T-1195
       } catch (err) {
@@ -84,7 +84,7 @@ export function openPacks(packs: { id: CityId; header: string; bin: ArrayBuffer;
         if (isPanic(err)) throw err;
         // composing checks each pack against the registry's row for its zone (the zone count) and
         // names no pack: the ones just added are taken out again, the market stays as it was
-        for (const id of added) { marketPacks!.remove(MARKET_OF[id]); reject(id, true, err); }
+        for (const id of added) { state.marketPacks.remove(MARKET_OF[id]); reject(id, true, err); }
         recompose();
       }
     }
@@ -99,7 +99,7 @@ function openCity(pack: { id: CityId; header: string; bin: ArrayBuffer }, level:
   // T-399: the everyday layer shares the commutes' cells, zones, gravity and routes
   let e: EverydayApi | null = null;
   try {
-    if (!aux && hasEveryday(pack.header)) e = EverydayApi.beside_with(a, pack.header, bin, attractionsIn(pack.id));
+    if (!state.aux && hasEveryday(pack.header)) e = EverydayApi.beside_with(a, pack.header, bin, attractionsIn(pack.id));
   } catch (err) {
     a.free();
     throw err;
@@ -131,9 +131,6 @@ function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected
   })) as Record<CityId, number[]>;
 }
 
-/** T-263: the world's attractions, loaded with the WASM */
-let attractions: AttractionPoints = EMPTY_ATTRACTIONS;
-export function putAttractions(v: AttractionPoints) { attractions = v; }
 /** T-4696: the page's list, when it comes (`init`'s `attractionsFollow`) */
 export let attractionsArrive: (rows: AttractionPoints) => void = () => {};
 export const attractionsSent = new Promise<AttractionPoints>((r) => { attractionsArrive = r; });
@@ -142,7 +139,7 @@ export const attractionsSent = new Promise<AttractionPoints>((r) => { attraction
 function attractionsIn(id: CityId): Float32Array {
   const [w, s, e, n] = widenBox(zoneBox(cityById(id)), 1000);
   const out: number[] = [];
-  const { n: total, lng, lat, visitors } = attractions;
+  const { n: total, lng, lat, visitors } = state.attractions;
   for (let i = 0; i < total; i++) {
     const alng = lng[i], alat = lat[i];
     if (alng < w || alng > e || alat < s || alat > n) continue;
@@ -211,17 +208,17 @@ const closeLater = { ids: new Set<CityId>(), markets: new Set<CityId>() };
  * new one rather than the worker's memory growing by a second; and a part composed of the same packs
  * (a selected zone's market opened, then closed) serves again, composing nothing. */
 export function recompose() {
-  const old = intercity;
-  putMarketZones(null);
+  const old = state.intercity;
+  state.marketZones = null;
   // (T-4632: a part composed under another border table is another market)
-  const places = marketPacks?.places().join(",") ?? "";
-  const key = places && (bordersHeld ? `${places}|${bordersHeld}` : places);
-  if (old && ![...marketParts.values()].includes(old) && ![...spareParts.values()].includes(old)) { putIntercity(null); forget([old]); }
+  const places = state.marketPacks?.places().join(",") ?? "";
+  const key = places && (state.bordersHeld ? `${places}|${state.bordersHeld}` : places);
+  if (old && ![...marketParts.values()].includes(old) && ![...spareParts.values()].includes(old)) { state.intercity = null; forget([old]); }
   const same = key ? [...marketParts.values()].find((p) => composedOf.get(p) === key) : undefined;
-  putIntercity(same ?? (key ? marketPacks!.market() : null));
-  if (intercity && !same) composedOf.set(intercity, key);
+  state.intercity = same ?? (key ? state.marketPacks!.market() : null);
+  if (state.intercity && !same) composedOf.set(state.intercity, key);
   // T-4199: a corridor file that was given and not used: the corridors were worked out here, slower
-  const cs = marketPacks?.corridors_state() ?? 0;
+  const cs = state.marketPacks?.corridors_state() ?? 0;
   // (T-4632: not while a border table is set, `FILE_BORDERS`: the file is the world's without one)
   if (cs > 1 && cs !== FILE_BORDERS && !corridorsWarned) {
     corridorsWarned = true;
@@ -235,7 +232,7 @@ const FILE_BORDERS = 6;
 /** T-4640: free any solved old-composition market parts held past a recompose for a local stage. */
 export function dropSpareParts() {
   if (!spareParts.size) return;
-  const live = new Set([...marketParts.values(), ...(intercity ? [intercity] : [])]);
+  const live = new Set([...marketParts.values(), ...(state.intercity ? [state.intercity] : [])]);
   const gone = [...new Set(spareParts.values())].filter((p) => !live.has(p));
   spareParts.clear();
   if (gone.length) forget(gone);
@@ -244,7 +241,7 @@ export function dropSpareParts() {
 /** T-301: take populations out of every kept network's clusters, then free them. */
 export function forget(pops: Population[]) {
   const gone = new Set(pops);
-  for (const cs of [jobClusters, ...[...versions.values()].map((v) => v.clusters)]) for (const c of cs) {
+  for (const cs of [state.jobClusters, ...[...versions.values()].map((v) => v.clusters)]) for (const c of cs) {
     if (c.part && gone.has(c.part)) c.part = null;
     c.pops = c.pops.filter((p) => !gone.has(p));
     c.solveOrder = c.solveOrder.filter((p) => !gone.has(p));
@@ -265,16 +262,16 @@ function dropCity(id: CityId) {
 
 /** T-377: close zones' market packs; with none left, the market and all its parts go. */
 function dropMarkets(ids: CityId[]) {
-  if (!marketPacks) return;
+  if (!state.marketPacks) return;
   let changed = false;
-  for (const id of ids) changed = marketPacks.remove(MARKET_OF[id]) || changed;
+  for (const id of ids) changed = state.marketPacks.remove(MARKET_OF[id]) || changed;
   if (!changed) return;
-  if (marketPacks.places().length) return recompose();
-  const parts = [...new Set([...(intercity ? [intercity] : []), ...marketParts.values(), ...spareParts.values()])];
+  if (state.marketPacks.places().length) return recompose();
+  const parts = [...new Set([...(state.intercity ? [state.intercity] : []), ...marketParts.values(), ...spareParts.values()])];
   marketParts.clear();
   spareParts.clear();
-  putIntercity(null);
-  putMarketZones(null);
+  state.intercity = null;
+  state.marketZones = null;
   forget(parts);
 }
 
@@ -290,7 +287,7 @@ export function closePacks(msg: Extract<ToDemand, { kind: "close" }>) {
     }
   } else {
     for (const id of msg.ids) { reopenLater.delete(id); if (inHand(id)) closeLater.ids.add(id); else dropCity(id); }
-    if (msg.markets?.length) { if (busy) for (const id of msg.markets) closeLater.markets.add(id); else dropMarkets(msg.markets); }
+    if (msg.markets?.length) { if (state.busy) for (const id of msg.markets) closeLater.markets.add(id); else dropMarkets(msg.markets); }
   }
   sendMessage({ kind: "closed", memBytes: wasm_memory_bytes(), heap: heap() });
 }
@@ -328,21 +325,21 @@ export function openQueued(epoch: number, onDone: () => void): Promise<void> {
     if (!first || first.epoch !== epoch) return;
     // T-1533: city packs before market packs: a rough solve needs no market, and composing a big
     // game's market (hundreds of packs) holds the worker up for a minute
-    if (!first.msg.packs.length && !aux) {
+    if (!first.msg.packs.length && !state.aux) {
       let j = openQueue.findIndex((q) => q.epoch === epoch && q.msg.packs.length > 0 && !!q.msg.first);
       if (j < 0) j = openQueue.findIndex((q) => q.epoch === epoch && q.msg.packs.length > 0);
       if (j > 0) { openQueue.unshift(...openQueue.splice(j, 1)); first = openQueue[0]; }
     }
-    const isBare = !!first.msg.bare && (aux || bareToo);
+    const isBare = !!first.msg.bare && (state.aux || state.bareToo);
     // T-1533: only market packs open together (one composition for them all); a city pack opens on
     // its own, so the zone in view's, moved ahead (`first`), waits for one pack at most
     let n = 1;
-    while (!aux && !first.msg.packs.length && n < openQueue.length && openQueue[n].epoch === epoch && !openQueue[n].msg.packs.length) n++;
+    while (!state.aux && !first.msg.packs.length && n < openQueue.length && openQueue[n].epoch === epoch && !openQueue[n].msg.packs.length) n++;
     const batch = openQueue.splice(0, n).map((q) => q.msg);
-    if (!started || dead) return;
+    if (!state.started || dead) return;
     try {
       const t0 = performance.now();
-      for (const m of batch) if (m.rows && !marketPacks) { putMarketRows(m.rows); marketDrives = m.drives ?? null; corridorFile = m.corridors ?? null; putBordersWanted(m.borders ?? bordersWanted); }
+      for (const m of batch) if (m.rows && !state.marketPacks) { state.marketRows = m.rows; marketDrives = m.drives ?? null; corridorFile = m.corridors ?? null; state.bordersWanted = m.borders ?? state.bordersWanted; }
       const packs = batch.flatMap((m) => m.packs), market = batch.flatMap((m) => m.intercity ?? []);
       const rejected: OpenRejected[] = [];
       const cityInfo = openPacks(packs, market, isBare, rejected);
@@ -350,7 +347,7 @@ export function openQueued(epoch: number, onDone: () => void): Promise<void> {
       const warmMs = warmUp();
       const figures = isBare ? Object.fromEntries(packs.filter(({ id }) => bare.has(id)).map(({ id }) => [id, bare.get(id)!.figures])) : undefined;
       const markets = market.map((m) => m.id).filter((id) => !rejected.some((r) => r.market && r.id === id));
-      sendMessage({ kind: "opened", cityInfo, ...(isBare || aux ? {} : boxesOf(cityInfo)), markets, openMs, warmMs, memBytes: wasm_memory_bytes(), heap: heap(), ...(figures ? { bare: figures } : {}), ...(rejected.length ? { rejected } : {}) });
+      sendMessage({ kind: "opened", cityInfo, ...(isBare || state.aux ? {} : boxesOf(cityInfo)), markets, openMs, warmMs, memBytes: wasm_memory_bytes(), heap: heap(), ...(figures ? { bare: figures } : {}), ...(rejected.length ? { rejected } : {}) });
     } catch (err) {
       failed(err);
     }

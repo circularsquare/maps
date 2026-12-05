@@ -104,9 +104,7 @@ import {
   coresPicked,
   forgetPoolCap,
   forgetPoolCapAtLeave,
-  GROW_ROOM,
   keyOf,
-  solveRate,
   marketsOfWorkers,
   MEM_BASE,
   MEM_OTHER,
@@ -154,53 +152,54 @@ export {
   type Solve,
 };
 
-class DemandClient {
+export class DemandClient {
   /** The pool's workers that solve periods, then one more with none (`aux`, demand.worker.ts), except on a phone. */
-  private workers: Worker[] = [];
-  private computeN = 0;
+  workers: Worker[] = [];
+  computeN = 0;
   /** T-3932: the Cores slider's pick when the pool started (`coresPicked`): what this pool goes by until the next load,
    * whatever the slider says meanwhile */
   readonly picked = coresPicked();
+  readonly newGame = NEW_GAME;
   /** T-4103: a phone's pool of one solving worker has no aux worker: worker 0 holds the zones open bare and answers
    * the aux worker's questions between its populations (65-80 MB less; never with `?split=1`) */
-  private auxShared = false;
+  auxShared = false;
   /** the worker that holds the zones open bare and answers the aux worker's questions */
-  private get auxAt(): number { return this.auxShared ? 0 : this.computeN; }
-  private periodsOf: number[][] = [];
+  get auxAt(): number { return this.auxShared ? 0 : this.computeN; }
+  periodsOf: number[][] = [];
   /** T-1607: the periods whose market each solving worker solves in a solve with the barrier */
-  private marketsOf: number[][] = [];
-  private marketsMsg(i: number) { const m = this.marketsOf[i] ?? []; return { markets: m, share: this.marketsOf.some((qs, j) => qs.join() !== this.periodsOf[j]?.join()) }; }
+  marketsOf: number[][] = [];
+  marketsMsg(i: number) { const m = this.marketsOf[i] ?? []; return { markets: m, share: this.marketsOf.some((qs, j) => qs.join() !== this.periodsOf[j]?.join()) }; }
   /** each worker's periods for `n` solving workers (the aux worker none). T-3373 B (`?split=1`): every solving
    * worker solves every period of what it holds, the market with its cities (no T-1607 sharing) */
-  private dealPeriods(n: number) {
+  dealPeriods(n: number) {
     const all = PERIODS.map((_, q) => q);
     this.periodsOf = [...Array.from({ length: n }, (_, i) => (this.holding ? all : periodsOfWorker(i, n))), []];
     this.marketsOf = this.holding ? this.periodsOf.slice(0, n) : marketsOfWorkers(n);
   }
   /** the aux worker's groups: each solving worker's periods (T-325); under the split one group of all */
-  private auxGroups(): number[][] {
+  auxGroups(): number[][] {
     return this.holding ? [PERIODS.map((_, q) => q)] : this.periodsOf.slice(0, this.computeN);
   }
 
   // --- T-3373 B stage 3/8: who holds what (`?split=1`; `?split=all` and off: every worker) ---
   /** each unit's solving holders and per-period solvers under `?split=1`; null otherwise */
-  private holding: Holding | null = SPLIT === "plan" ? new Holding(1) : null;
+  holding: Holding | null = SPLIT === "plan" ? new Holding(1) : null;
   /** T-3373 B stage 8: accumulated market open ms and WASM delta on one worker during a load */
-  private mktOpenMs = 0;
-  private mktMem = 0;
+  mktOpenMs = 0;
+  mktMem = 0;
   /** each city pack's cells' box (from a worker's `opened`), which workers not holding it join clusters by */
-  private boxes = new Map<CityId, Box>();
+  boxes = new Map<CityId, Box>();
   /** each city pack's everyday purposes (from a solving worker's `opened`; the aux worker opens none) */
-  private kinds = new Map<CityId, number>();
+  kinds = new Map<CityId, number>();
   /** estimated WASM bytes for `unit` before its open is measured */
-  private estUnitMem(unit: string): number {
+  estUnitMem(unit: string): number {
     if (unit === MARKET_UNIT) return 0.29 * 2 ** 30;
     const trips = cityById(unit as CityId)?.localTrips ?? 1;
     const scale = this.levels.levelFor(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
     return GB_PER_MTRIPS * (trips / 1e6) * scale * 2 ** 30;
   }
   /** per-worker and total-pool WASM room for `planHolding` on `n` solving workers */
-  private planRoom(n: number): { room: number; totalRoom: number } {
+  planRoom(n: number): { room: number; totalRoom: number } {
     const room = 3.5 * 2 ** 30 - MEM_BASE;
     const budget = memBudget();
     const totalRoom = shareCapped(this.picked)
@@ -209,121 +208,121 @@ class DemandClient {
     return { room, totalRoom };
   }
   /** the solving workers holding `item` (a zone, or "market:<id>"), placing it if it has no holder yet */
-  private solvingHolders(item: string): number[] {
+  solvingHolders(item: string): number[] {
     if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
     const unit = isMarket(item) ? MARKET_UNIT : item;
     return this.holding.holders(unit, isMarket(item) ? 1 : cityById(item as CityId)?.localTrips ?? 1, this.estUnitMem(unit));
   }
   /** the workers an item is posted to and must be acknowledged by: its solving holders and the aux worker (a
    * market pack's as empty bytes) */
-  private holdersOf(item: string): number[] {
+  holdersOf(item: string): number[] {
     return [...new Set([...this.solvingHolders(item), this.auxAt])];
   }
-  private holds(i: number, item: string): boolean {
+  holds(i: number, item: string): boolean {
     return i === this.auxAt || this.solvingHolders(item).includes(i);
   }
 
   /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; and
    * (T-4265) each zone's of the final it shows, until a newer final of it (`keepShownSums`) */
-  private pushed = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }[]>();
-  private ready = 0;
+  pushed = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }[]>();
+  ready = 0;
   /** demand_periods() from the first worker: PERIOD_STRIDE numbers per period */
-  private periodTable: number[] = [];
-  private version = 0;
-  private cur: Solve | null = null;
+  periodTable: number[] = [];
+  version = 0;
+  cur: Solve | null = null;
   /** T-392: zones whose shown figures come from a cluster published ahead of a newer solve's final
    * (the version they came from); questions about them go to that solve */
-  private cityVersion = new Map<CityId, number>();
+  cityVersion = new Map<CityId, number>();
   /** a service waiting for the pool to start */
-  private waiting: { svc: Service; arrivedAt: number } | null = null;
-  private lastKey = "";
+  waiting: { svc: Service; arrivedAt: number } | null = null;
+  lastKey = "";
   /** T-2409: the edits' networks no final has covered yet, oldest first, with the game minute each came */
-  private uncovered: { svc: Service; minute: number }[] = [];
+  uncovered: { svc: Service; minute: number }[] = [];
   readonly log: Solve[] = [];
-  private nextQuery = 1;
-  private pendingQueries = new Map<number, { left: number; replies: Reply[]; done: (r: Reply[]) => void; focus?: boolean }>();
+  nextQuery = 1;
+  pendingQueries = new Map<number, { left: number; replies: Reply[]; done: (r: Reply[]) => void; focus?: boolean }>();
   /** T-285: the last queries' timings (epoch ms): sent, and per reply its worker, when the worker
    * took it up, how long it took, when it landed here (window.twDemand.client.qlog, ?debug=1) */
   qlog: { id: number; kind: string; sent: number; replies: { w: number; start: number; ms: number; at: number }[] }[] = [];
 
-  private focusEpoch = 0;
-  private focusCity = activeCity.peek();
+  focusEpoch = 0;
+  focusCity = activeCity.peek();
   private focusFrame = worldFrameEpoch.peek();
   /** T-260 `day_factors()` from the first worker: load factor per kind of day, purpose and
    * period, then each day's trip rate per purpose (sim/src/demand/days.rs) */
-  private dayTable: number[] = [];
-  /** `airport_visitors()` from the first worker, for the questions (`QueriesHost`) */
-  private airportVisitors = 0;
+  dayTable: number[] = [];
+  /** `airport_visitors()` from the first worker, for the questions */
+  airportVisitors = 0;
   readonly start: { packMs?: number; postMs?: number; workers: { wasmMs: number; openMs: number; warmMs: number; memBytes: number; maxMemBytes?: number }[]; loads: LoadLog[] } = { workers: [], loads: [] };
   status = "loading";
-  private get failed() { return this.status.startsWith("failed"); }
+  get failed() { return this.status.startsWith("failed"); }
 
   // --- what is loaded (T-149) ---
   /** city packs and the market ("market") being fetched or fetched */
-  private fetching = new Set<string>();
-  private downloads = new Map<string, Download>();
+  fetching = new Set<string>();
+  downloads = new Map<string, Download>();
   /** workers that have opened each item, and the items every worker has opened */
-  private acks = new Map<string, number>();
+  acks = new Map<string, number>();
   /** T-1174: the items each worker has acknowledged (`acks` counts each worker once, since a
    * replacement reopens what its worker held) and the workers that have reported `ready` */
-  private ackedBy: Set<string>[] = [];
+  ackedBy: Set<string>[] = [];
   /** T-3373 B stage 8: closes from a between-solve re-deal held until a newer solve's final is on screen,
    * so questions about the solve on screen still reach its old holders (value = version of the solve before the re-deal) */
-  private pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
-  private isReady = new Set<number>();
+  pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
+  isReady = new Set<number>();
   /** T-1195: workers that have opened each item inside a batch still opening (`packOpened`) */
-  private packAcks = new Map<string, number>();
-  private opened = new Set<string>();
+  packAcks = new Map<string, number>();
+  opened = new Set<string>();
   /** T-325: cities fetched to open bare (the aux worker only), and those open so, with their figures */
-  private fetchingBare = new Set<CityId>();
+  fetchingBare = new Set<CityId>();
   /** T-351: cities fetched before the reach was known, decided (bare or every worker) once downloaded */
-  private fetchingUndecided = new Set<CityId>();
-  private bareOpen = new Map<CityId, BareFigures>();
+  fetchingUndecided = new Set<CityId>();
+  bareOpen = new Map<CityId, BareFigures>();
   /** T-301: the figures of zones open bare and closed since, still shown (no station reaches them) */
-  private bareKept = new Map<CityId, BareFigures>();
+  bareKept = new Map<CityId, BareFigures>();
   /** T-4625: per zone, the solve whose figures shown could not be drawn (the zone's stations changed under a whole
    * solve running: no worker holds that layout); the zone's bubbles come from a bare copy until the solve shown changes */
-  private unreadable = new Map<CityId, number>();
+  unreadable = new Map<CityId, number>();
   /** bytes of each item, the weight of its opening in the percentage */
-  private bytes = new Map<string, number>();
-  private onOpen: { item: string; f: (ok: boolean) => void }[] = [];
+  bytes = new Map<string, number>();
+  onOpen: { item: string; f: (ok: boolean) => void }[] = [];
   /** the load the percentage describes (LoadJob) */
-  private job: LoadJob | null = null;
+  job: LoadJob | null = null;
   /** a loaded game's clock hold: released when this version has its first estimate */
-  private hold: { version?: number } | null = null;
+  hold: { version?: number } | null = null;
   /** T-2560: the network of a cached result whose hold went at the cache, until its solve's final or a newer
    * network: that solve keeps the hold's barrier, and the levels of detail wait for it */
-  private cacheSolve: Service | null = null;
+  cacheSolve: Service | null = null;
   /** T-421: a game load's zones still without their final after its card went at the view's */
-  private unsettled: Set<CityId> | null = null;
+  unsettled: Set<CityId> | null = null;
   /** T-2658: the world version each network was last given at */
-  private netWorld = new WeakMap<Service, number>();
+  netWorld = new WeakMap<Service, number>();
   /** a network's place in the order networks came in (`submitNetwork`), for "the side job's network or a newer one" */
-  private netSeq = new WeakMap<Service, number>();
+  netSeq = new WeakMap<Service, number>();
   private netCount = 0;
   /** T-2188: when the player's last edit reached the pool (`submitNetwork`), performance.now() */
-  private editAt = 0;
+  editAt = 0;
   /** solving workers that have sent `done` for the solve in hand */
-  private doneBy = new Set<number>();
+  doneBy = new Set<number>();
   /** a solve after a worker change has not published its final yet: questions wait
    * for it, since the new worker holds no earlier result (`target`) */
-  private refreshing = false;
+  refreshing = false;
   /** T-3313: the last worker panic or replacement, for a feedback report */
   lastTrouble = "";
   /** T-3781: each worker's last message (when, its kind), and the barrier solve period it started and has not
    * sent the result of; the status a failure replaced */
-  private heard: ({ at: number; kind: string } | undefined)[] = [];
-  private inUnit: ({ version: number; round: number; period: number; at: number } | null | undefined)[] = [];
+  heard: ({ at: number; kind: string } | undefined)[] = [];
+  inUnit: ({ version: number; round: number; period: number; at: number } | null | undefined)[] = [];
   /** T-4343: the longest period any worker has solved on this page, start to result, ms, and the solve the last one
    * to end was of */
-  private unitMsMax = 0;
-  private unitTimedIn = -1;
+  unitMsMax = 0;
+  unitTimedIn = -1;
   private statusBefore = "";
   /** T-4220: the figures on screen as the solving workers hold them (`shown`), until a final replaces them */
   readonly shownSnap = new ShownStore();
 
   // --- Sub-controllers ---
-  private readonly levels = new DemandLod({
+  readonly levels = new DemandLod({
     knownReach: () => this.packs.knownReach(),
     withoutBroken: (ids) => this.packs.withoutBroken(ids),
     viewedSet: () => this.packs.viewedSet(),
@@ -344,443 +343,14 @@ class DemandClient {
     refineAside: () => this.asides.refineAside(),
   });
 
-  private readonly bars: DemandProgress = ((me: DemandClient) => new DemandProgress({
-    get cur() { return me.cur; },
-    get failed() { return me.failed; },
-    get computeN() { return me.computeN; },
-    solveRate: solveRate,
-    get job() { return me.job; },
-    set job(j) { me.job = j; },
-    get hold() { return me.hold; },
-    get fetching() { return me.fetching; },
-    get fetchingBare() { return me.fetchingBare; },
-    get fetchingUndecided() { return me.fetchingUndecided; },
-    get opened() { return me.opened; },
-    get downloads() { return me.downloads; },
-    get bytes() { return me.bytes; },
-    get start() { return me.start; },
-    get packAcks() { return me.packAcks; },
-    get broken() { return me.packs.broken; },
-    get marketWanted() { return me.packs.marketWanted; },
-    get cachedCities() { return me.cache.cachedCities; },
-    get marketOpenMs() { return me.packs.marketOpenMs; },
-    get unsettled() { return me.unsettled; },
-    get releveling() { return me.levels.releveling; },
-    latest: () => me.latest(),
-    aheadSize: () => me.packs.aheadSize(),
-    solveNeed: (svc) => me.packs.solveNeed(svc),
-    needed: (svc) => me.packs.needed(svc),
-    isOpen: (item) => me.packs.isOpen(item),
-    solvingHolders: (item) => me.solvingHolders(item),
-    endJob: () => me.endJob(),
-    viewedSet: () => me.packs.viewedSet(),
-    cacheShown: () => me.cache.cacheShown(),
-    newJob: (atStartup) => me.newJob(atStartup),
-    jobNeedsSolve: (job) => me.jobNeedsSolve(job),
-    viewHasFinal: (s) => me.viewHasFinal(s),
-    selectedAhead: (s) => me.selectedAhead(s),
-  }))(this);
-
-  readonly queries: DemandQueries = ((me: DemandClient) => new DemandQueries({
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    get auxShared() { return me.auxShared; },
-    get auxAt() { return me.auxAt; },
-    get status() { return me.status; },
-    get cur() { return me.cur; },
-    get log() { return me.log; },
-    get holding() { return me.holding; },
-    get opened() { return me.opened; },
-    get fetching() { return me.fetching; },
-    get levels() { return me.levels; },
-    get refreshing() { return me.refreshing; },
-    get cachedModes() { return me.cache.cachedModes; },
-    get airportVisitors() { return me.airportVisitors; },
-    get cityVersion() { return me.cityVersion; },
-    get pushed() { return me.pushed; },
-    get fpool() { return me.asides.fpool; },
-    get fshown() { return me.asides.fshown; },
-    get fpushed() { return me.asides.fpushed; },
-    get fversions() { return me.asides.fversions; },
-    get focusEpoch() { return me.focusEpoch; },
-    get fsent() { return me.asides.fsent; },
-    get respawnWaits() { return me.memCtrl.respawnWaits; },
-    get pendingQueries() { return me.pendingQueries; },
-    get qlog() { return me.qlog; },
-    newQueryId: () => me.nextQuery++,
-    syncFocus: () => me.syncFocus(),
-    focusAsked: (zone) => me.asides.focusAsked(zone),
-    focusComing: () => me.asides.focusComing(),
-    unsettledZone: (zone) => me.pub.unsettledZone(zone),
-    reopening: () => me.memCtrl.reopening(),
-    whenOpen: (item) => me.packs.whenOpen(item),
-    isBare: (id) => me.packs.isBare(id),
-    isOpen: (item) => me.packs.isOpen(item),
-    markUnreadable: (id, version) => me.packs.markUnreadable(id, version),
-    gone: (id, version) => me.pub.gone(id, version),
-  }))(this);
-
-  readonly asides: DemandAside = ((me: DemandClient) => new DemandAside({
-    get cur() { return me.cur; },
-    get hold() { return me.hold; },
-    get waiting() { return me.waiting; },
-    get computeN() { return me.computeN; },
-    get holding() { return me.holding; },
-    get failed() { return me.failed; },
-    get editAt() { return me.editAt; },
-    get opened() { return me.opened; },
-    get shownSnap() { return me.shownSnap; },
-    get log() { return me.log; },
-    get levels() { return me.levels; },
-    get netSeq() { return me.netSeq; },
-    get netWorld() { return me.netWorld; },
-    get lastTrouble() { return me.lastTrouble; },
-    set lastTrouble(v) { me.lastTrouble = v; },
-    get bytes() { return me.bytes; },
-    get periodsOf() { return me.periodsOf; },
-    get dayTable() { return me.dayTable; },
-    get periodTable() { return me.periodTable; },
-    get pendingQueries() { return me.pendingQueries; },
-    get ahead() { return me.packs.ahead; },
-    get cityVersion() { return me.cityVersion; },
-    get mainDays() { return me.mainDays; },
-    get days() { return me.days; },
-    set days(d) { me.days = d; },
-    memWorker: MEM_WORKER,
-    memBase: MEM_BASE,
-    memFits: (add) => me.memCtrl.memHeld() + add <= GROW_ROOM * memBudget(),
-    nextVersion: () => ++me.version,
-    progress: () => me.bars.progress(),
-    firm: () => me.solver.firm(),
-    quickHold: (s) => me.solver.quickHold(s),
-    solveNeed: (svc) => me.packs.solveNeed(svc),
-    reachedSet: (svc) => me.packs.reachedSet(svc),
-    latest: () => me.latest(),
-    inOrder: (work) => me.pub.inOrder(work),
-    daysOf: (s, layout, round, final, res, noCorridors) => me.pub.daysOf(s, layout, round, final, res, noCorridors),
-    viewMsg: () => me.viewMsg(),
-    downloadPack: (id) => me.packs.downloadPack(id),
-    cacheShown: () => me.cache.cacheShown(),
-    selectedZone: () => me.packs.selectedZone(),
-    selectedAhead: (s) => me.selectedAhead(s),
-    lengthsAhead: () => me.pub.lengthsAhead(),
-    reply: (i, msg): msg is Reply => me.solver.reply(i, msg),
-    askTurn: () => me.pub.askTurn(),
-    checkHold: () => me.checkHold(),
-  }))(this);
-
-  private readonly cache: DemandClientCache = ((me: DemandClient) => new DemandClientCache({
-    get poolN() { return me.memCtrl.poolN; },
-    get job() { return me.job; },
-    get cur() { return me.cur; },
-    get failed() { return me.failed; },
-    get log() { return me.log; },
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    get levels() { return me.levels; },
-    get asides() { return me.asides; },
-    get queries() { return me.queries; },
-    get bars() { return me.bars; },
-    get unknownReach() { return me.packs.unknownReach; },
-    get focusCity() { return me.focusCity; },
-    get days() { return me.days; },
-    set days(d) { me.days = d; },
-    nextVersion: () => ++me.version,
-    latest: () => me.latest(),
-    nearOf: (svc) => me.packs.nearOf(svc),
-    solveNeed: (svc) => me.packs.solveNeed(svc),
-    reachedSet: (svc) => me.packs.reachedSet(svc),
-    viewedSet: () => me.packs.viewedSet(),
-    oldGameZones: (reached) => me.packs.oldGameZones(reached),
-    wantsMarket: (svc) => me.packs.wantsMarket(svc),
-    addBareViews: () => me.pub.addBareViews(),
-    checkHold: () => me.checkHold(),
-    noteCachedLocal: () => me.pub.noteCachedLocal(),
-    holdAhead: () => me.packs.holdAhead(),
-    releaseAhead: () => me.packs.aheadHold.release(),
-  }))(this);
-
-  private readonly memCtrl: DemandClientMemory = ((me: DemandClient) => new DemandClientMemory({
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    set computeN(n) { me.computeN = n; },
-    get picked() { return me.picked; },
-    get auxShared() { return me.auxShared; },
-    get auxAt() { return me.auxAt; },
-    get periodsOf() { return me.periodsOf; },
-    get holding() { return me.holding; },
-    get ready() { return me.ready; },
-    set ready(n) { me.ready = n; },
-    get status() { return me.status; },
-    set status(s) { me.status = s; },
-    get failed() { return me.failed; },
-    get cur() { return me.cur; },
-    get refreshing() { return me.refreshing; },
-    set refreshing(v) { me.refreshing = v; },
-    get waiting() { return me.waiting; },
-    set waiting(w) { me.waiting = w; },
-    get job() { return me.job; },
-    get hold() { return me.hold; },
-    get fetching() { return me.fetching; },
-    get fetchingBare() { return me.fetchingBare; },
-    get fetchingUndecided() { return me.fetchingUndecided; },
-    get opened() { return me.opened; },
-    get bareOpen() { return me.bareOpen; },
-    get broken() { return me.packs.broken; },
-    get acks() { return me.acks; },
-    get ackedBy() { return me.ackedBy; },
-    get pendingCloses() { return me.pendingCloses; },
-    get isReady() { return me.isReady; },
-    set isReady(s) { me.isReady = s; },
-    get packAcks() { return me.packAcks; },
-    get pendingQueries() { return me.pendingQueries; },
-    get start() { return me.start; },
-    get doneBy() { return me.doneBy; },
-    get levels() { return me.levels; },
-    get asides() { return me.asides; },
-    get heard() { return me.heard; },
-    get inUnit() { return me.inUnit; },
-    get lastTrouble() { return me.lastTrouble; },
-    set lastTrouble(v) { me.lastTrouble = v; },
-    get corridorFile() { return me.packs.corridorFile; },
-    resetMarketRows: () => me.packs.resetMarketRows(),
-    spawn: (i, warmEveryday) => me.spawn(i, warmEveryday),
-    fail: (why, updated) => me.fail(why, updated),
-    endQueries: () => me.endQueries(),
-    dealPeriods: (n) => me.dealPeriods(n),
-    marketsMsg: (i) => me.marketsMsg(i),
-    auxGroups: () => me.auxGroups(),
-    planRoom: (n) => me.planRoom(n),
-    holdersOf: (item) => me.holdersOf(item),
-    holds: (i, item) => me.holds(i, item),
-    download: (file, high) => me.packs.download(file, high),
-    downloadPack: (id) => me.packs.downloadPack(id),
-    fetchCity: (id, mode) => me.packs.fetchCity(id, mode),
-    fetchMarket: (id) => me.packs.fetchMarket(id),
-    openEverywhere: (item) => me.packs.openEverywhere(item),
-    settleWaiters: () => me.packs.settleWaiters(),
-    flush: (force) => me.solver.flush(force),
-    dispatch: (svc, arrivedAt, refresh) => me.solver.dispatch(svc, arrivedAt, refresh),
-    diagnosis: () => me.diagnosis(),
-    cacheShown: () => me.cache.cacheShown(),
-    latest: () => me.latest(),
-  }))(this);
-
-  private readonly packs: DemandClientPacks = ((me: DemandClient) => new DemandClientPacks({
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    get auxShared() { return me.auxShared; },
-    get auxAt() { return me.auxAt; },
-    get holding() { return me.holding; },
-    get ready() { return me.ready; },
-    get failed() { return me.failed; },
-    get hold() { return me.hold; },
-    get lastKey() { return me.lastKey; },
-    get newGame() { return NEW_GAME; },
-    get log() { return me.log; },
-    get fetching() { return me.fetching; },
-    get fetchingBare() { return me.fetchingBare; },
-    get fetchingUndecided() { return me.fetchingUndecided; },
-    get downloads() { return me.downloads; },
-    get acks() { return me.acks; },
-    get ackedBy() { return me.ackedBy; },
-    get pendingCloses() { return me.pendingCloses; },
-    get packAcks() { return me.packAcks; },
-    get opened() { return me.opened; },
-    get bareOpen() { return me.bareOpen; },
-    get bareKept() { return me.bareKept; },
-    get unreadable() { return me.unreadable; },
-    get cityVersion() { return me.cityVersion; },
-    get bytes() { return me.bytes; },
-    get onOpen() { return me.onOpen; },
-    set onOpen(v) { me.onOpen = v; },
-    get start() { return me.start; },
-    get levels() { return me.levels; },
-    get asides() { return me.asides; },
-    get bars() { return me.bars; },
-    get queries() { return me.queries; },
-    get mktOpenMs() { return me.mktOpenMs; },
-    set mktOpenMs(v) { me.mktOpenMs = v; },
-    get mktMem() { return me.mktMem; },
-    set mktMem(v) { me.mktMem = v; },
-    get cacheOn() { return me.cache.cacheOn; },
-    estUnitMem: (unit) => me.estUnitMem(unit),
-    planRoom: (n) => me.planRoom(n),
-    solvingHolders: (item) => me.solvingHolders(item),
-    holdersOf: (item) => me.holdersOf(item),
-    holds: (i, item) => me.holds(i, item),
-    fail: (why, updated) => me.fail(why, updated),
-    capAhead: (perWorker, auxWasm) => me.memCtrl.capAhead(perWorker, auxWasm),
-    applyRedeal: (changes, respawning, deferAfter) => me.memCtrl.applyRedeal(changes, respawning, deferAfter),
-    latest: () => me.latest(),
-    idle: () => me.idle(),
-    flush: (force) => me.solver.flush(force),
-    checkHold: () => me.checkHold(),
-    shownOf: (id) => me.pub.shownOf(id),
-    gone: (id, version) => me.pub.gone(id, version),
-    addBareViews: () => me.pub.addBareViews(),
-    hashPack: (id, parts) => me.cache.hashPack(id, parts),
-    packHashOf: (id) => me.cache.packHashOf(id),
-  }, SAVED_GAME))(this);
-
-  private readonly pub: DemandClientPublish = ((me: DemandClient) => new DemandClientPublish({
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    get holding() { return me.holding; },
-    get cur() { return me.cur; },
-    get waiting() { return me.waiting; },
-    set waiting(w) { me.waiting = w; },
-    get failed() { return me.failed; },
-    get hold() { return me.hold; },
-    get cacheSolve() { return me.cacheSolve; },
-    set cacheSolve(s) { me.cacheSolve = s; },
-    get log() { return me.log; },
-    get cityVersion() { return me.cityVersion; },
-    get pushed() { return me.pushed; },
-    get dayTable() { return me.dayTable; },
-    get periodTable() { return me.periodTable; },
-    get bareOpen() { return me.bareOpen; },
-    get bareKept() { return me.bareKept; },
-    get netWorld() { return me.netWorld; },
-    get uncovered() { return me.uncovered; },
-    get unsettled() { return me.unsettled; },
-    set unsettled(u) { me.unsettled = u; },
-    get editAt() { return me.editAt; },
-    set editAt(t) { me.editAt = t; },
-    get editTimed() { return me.memCtrl.editTimed; },
-    set editTimed(v) { me.memCtrl.editTimed = v; },
-    get cachedLocal() { return me.cache.cachedLocal; },
-    get respawn() { return me.memCtrl.respawn; },
-    get levels() { return me.levels; },
-    get asides() { return me.asides; },
-    get bars() { return me.bars; },
-    get queries() { return me.queries; },
-    get shownSnap() { return me.shownSnap; },
-    get days() { return me.days; },
-    set days(d) { me.days = d; },
-    planRoom: (n) => me.planRoom(n),
-    applyRedeal: (changes, respawning, deferAfter) => me.memCtrl.applyRedeal(changes, respawning, deferAfter),
-    flushPendingCloses: (beforeVersion, skip) => me.memCtrl.flushPendingCloses(beforeVersion, skip),
-    solving: () => me.memCtrl.solving(),
-    viewedSet: () => me.packs.viewedSet(),
-    selectedZone: () => me.packs.selectedZone(),
-    solvedShown: (id) => me.packs.solvedShown(id),
-    solveNeed: (svc) => me.packs.solveNeed(svc),
-    covers: (s, need) => me.solver.covers(s, need),
-    cacheShown: () => me.cache.cacheShown(),
-    writeCache: (s) => me.cache.writeCache(s),
-    flush: (force) => me.solver.flush(force),
-    dispatch: (svc, arrivedAt, refresh) => me.solver.dispatch(svc, arrivedAt, refresh),
-    checkHold: () => me.checkHold(),
-    bareForBubbles: () => me.packs.bareForBubbles(),
-    sweep: () => me.packs.sweep(),
-  }))(this);
-
-  private readonly solver: DemandClientSolve = ((me: DemandClient) => new DemandClientSolve({
-    get workers() { return me.workers; },
-    get computeN() { return me.computeN; },
-    get auxShared() { return me.auxShared; },
-    get periodsOf() { return me.periodsOf; },
-    get marketsOf() { return me.marketsOf; },
-    get holding() { return me.holding; },
-    get boxes() { return me.boxes; },
-    get kinds() { return me.kinds; },
-    get pushed() { return me.pushed; },
-    get ready() { return me.ready; },
-    set ready(n) { me.ready = n; },
-    get periodTable() { return me.periodTable; },
-    set periodTable(v) { me.periodTable = v; },
-    get dayTable() { return me.dayTable; },
-    set dayTable(v) { me.dayTable = v; },
-    get airportVisitors() { return me.airportVisitors; },
-    set airportVisitors(v) { me.airportVisitors = v; },
-    get cur() { return me.cur; },
-    set cur(s) { me.cur = s; },
-    get waiting() { return me.waiting; },
-    set waiting(w) { me.waiting = w; },
-    get log() { return me.log; },
-    get pendingQueries() { return me.pendingQueries; },
-    get qlog() { return me.qlog; },
-    get start() { return me.start; },
-    get status() { return me.status; },
-    set status(s) { me.status = s; },
-    get failed() { return me.failed; },
-    get fetching() { return me.fetching; },
-    get opened() { return me.opened; },
-    get packAcks() { return me.packAcks; },
-    get isReady() { return me.isReady; },
-    get job() { return me.job; },
-    get hold() { return me.hold; },
-    get cacheSolve() { return me.cacheSolve; },
-    get doneBy() { return me.doneBy; },
-    get refreshing() { return me.refreshing; },
-    set refreshing(v) { me.refreshing = v; },
-    get respawn() { return me.memCtrl.respawn; },
-    get mem() { return me.memCtrl.mem; },
-    get restarted() { return me.memCtrl.restarted; },
-    get lastStir() { return me.memCtrl.lastStir; },
-    set lastStir(v) { me.memCtrl.lastStir = v; },
-    get mktOpenMs() { return me.mktOpenMs; },
-    set mktOpenMs(v) { me.mktOpenMs = v; },
-    get mktMem() { return me.mktMem; },
-    set mktMem(v) { me.mktMem = v; },
-    get marketWanted() { return me.packs.marketWanted; },
-    get heard() { return me.heard; },
-    get inUnit() { return me.inUnit; },
-    get unitMsMax() { return me.unitMsMax; },
-    set unitMsMax(v) { me.unitMsMax = v; },
-    get unitTimedIn() { return me.unitTimedIn; },
-    set unitTimedIn(v) { me.unitTimedIn = v; },
-    get corridorBooks() { return me.pub.corridorBooks; },
-    get tableAsked() { return me.pub.tableAsked; },
-    get levels() { return me.levels; },
-    get asides() { return me.asides; },
-    get bars() { return me.bars; },
-    get queries() { return me.queries; },
-    get shownSnap() { return me.shownSnap; },
-    nextVersion: () => ++me.version,
-    idle: () => me.idle(),
-    settleIdle: () => me.settleIdle(),
-    closeStrays: () => me.packs.closeStrays(),
-    solveNeed: (svc) => me.packs.solveNeed(svc),
-    allOpen: (need) => me.packs.allOpen(need),
-    viewedSet: () => me.packs.viewedSet(),
-    firstZones: () => me.packs.firstZones(),
-    solvingHolders: (item) => me.solvingHolders(item),
-    holds: (i, item) => me.holds(i, item),
-    jobNeedsSolve: (job) => me.jobNeedsSolve(job),
-    keepShownSums: (running) => me.pub.keepShownSums(running),
-    shownOf: (id) => me.pub.shownOf(id),
-    cacheShown: () => me.cache.cacheShown(),
-    viewMsg: () => me.viewMsg(),
-    workerDied: (i, why, planned, download) => me.memCtrl.workerDied(i, why, planned, download),
-    fail: (why, updated) => me.fail(why, updated),
-    noteMem: (i, wasm, heap, solved, closed) => me.memCtrl.noteMem(i, wasm, heap, solved, closed),
-    needOf: (i) => me.memCtrl.needOf(i),
-    memShort: () => me.memCtrl.memShort(),
-    memSoon: (ms) => me.memCtrl.memSoon(ms),
-    capPool: () => me.memCtrl.capPool(),
-    solving: () => me.memCtrl.solving(),
-    measurePage: () => me.memCtrl.measurePage(),
-    releaseWorker0: () => { me.packs.worker0Ready = true; me.packs.releaseHeld(); },
-    reopen: (i) => me.memCtrl.reopen(i),
-    reopened: (i) => me.memCtrl.reopened(i),
-    releaseRespawnWaits: () => me.memCtrl.releaseRespawnWaits(),
-    openRejected: (r, bare) => me.packs.openRejected(r, bare),
-    bareOpened: (figures) => me.packs.bareOpened(figures),
-    openedBy: (item, i) => me.packs.openedBy(item, i),
-    closeCovered: (s) => me.packs.closeCovered(s),
-    checkHold: () => me.checkHold(),
-    askTurn: () => me.pub.askTurn(),
-    showRefresh: (s) => me.pub.showRefresh(s),
-    clearRefreshTimer: () => me.pub.clearRefreshTimer(),
-    solveDone: (s) => me.pub.solveDone(s),
-    wholeGo: (s, early) => me.pub.wholeGo(s, early),
-    endLocal: (s) => me.pub.endLocal(s),
-    publish: (s, round) => me.pub.publish(s, round),
-    publishStep: (s, e, res, c, round) => me.pub.publishStep(s, e, res, c, round),
-    publishCluster: (s, res, c, round) => me.pub.publishCluster(s, res, c, round),
-  }))(this);
+  readonly bars = new DemandProgress(this);
+  readonly queries = new DemandQueries(this);
+  readonly asides = new DemandAside(this);
+  readonly cache = new DemandClientCache(this);
+  readonly memCtrl = new DemandClientMemory(this);
+  readonly packs = new DemandClientPacks(this, SAVED_GAME);
+  readonly pub = new DemandClientPublish(this);
+  readonly solver = new DemandClientSolve(this);
 
   // --- Forwarding properties and methods read by checks / debug / trace ---
   get asideLog() { return this.asides.asideLog; }
@@ -829,7 +399,7 @@ class DemandClient {
   legsKey(zone: CityId = activeCity.peek()) { return this.pub.legsKey(zone); }
   oldestDownload() { return this.packs.oldestDownload(); }
 
-  private endJob() {
+  endJob() {
     this.job = null;
     this.bars.stopTick();
   }
@@ -931,7 +501,7 @@ class DemandClient {
   private figSeq = -1;
   private figDays: unknown = null;
   /** T-1904: the `view` message for the day and zones on screen now (read in an effect) */
-  private viewMsg(): ToDemand {
+  viewMsg(): ToDemand {
     // (none with the bubbles off: Tokyo's take a worker about 0.3 s a round)
     return { kind: "view", day: shownDay.value, zones: display.value.commuters ? [activeCity.value, ...nearbyZones.value] : [] };
   }
@@ -939,7 +509,7 @@ class DemandClient {
   /** Worker `i`, its WASM started at once; packs follow as they arrive (T-149). Messages from a
    * worker replaced (T-1174) or retired (T-1205) since are dropped; the aux worker's index moves
    * when the pool shrinks. */
-  private spawn(i: number, warmEveryday: boolean): Worker {
+  spawn(i: number, warmEveryday: boolean): Worker {
     const n = this.computeN;
     const w = new Worker(new URL("./demand.worker.ts", import.meta.url), { type: "module" });
     const at = () => this.workers.indexOf(w);
@@ -975,12 +545,12 @@ class DemandClient {
    * load or solve. The clock's hold goes, and no card or status says "Loading data". A waiting
    * network with stations is still solved, with no pack (T-845): its lines carry nobody, and
    * without that solve they never get figures. */
-  private idle(): boolean {
+  idle(): boolean {
     const svc = this.latest();
     return !!svc && this.packs.needed(svc)?.size === 0 && !this.waiting?.svc.stations.length;
   }
 
-  private settleIdle() {
+  settleIdle() {
     demandUpdating.value = false; // a waiting network stays: it is solved when the view or a station needs a pack
     marketComing.value = false;
     finalWorld.value = networkWorld.peek(); // (T-2658: nothing in it to solve)
@@ -1048,7 +618,7 @@ class DemandClient {
 
   /** T-325: whether a load needs a solve to finish: at startup, in a game load's hold, or when a
    * city of it must be covered by the solves (not a zone opened bare) and has no figures on the map yet. */
-  private jobNeedsSolve(job: LoadJob): boolean {
+  jobNeedsSolve(job: LoadJob): boolean {
     // (T-2552: and a game load whose network has not arrived: the network in hand is the last game's)
     if (job.startup || this.hold || (job.wait !== null && gameLoadArmed())) return true;
     const need = this.packs.solveNeed(this.latest());
@@ -1059,7 +629,7 @@ class DemandClient {
     return !need || job.cities.some((id) => need.has(id) && !shown.has(id));
   }
 
-  private newJob(atStartup: boolean): LoadJob {
+  newJob(atStartup: boolean): LoadJob {
     const now = performance.now(), w = gameWait();
     const held = !!this.hold || gameLoadArmed();
     return { items: [], cities: [], startup: atStartup, best: 0, since: held && w.since > 0 ? Math.min(w.since, now) : now, wait: held ? w.seq : null };
@@ -1079,7 +649,7 @@ class DemandClient {
   }
 
   /** T-421: the zone in view has its final: the solve's, or its cluster's solved ahead (T-402). */
-  private viewHasFinal(s: Solve): boolean {
+  viewHasFinal(s: Solve): boolean {
     if (s.rough) return false;
     if (s.published >= HOLD_ROUND) return true;
     const a = s.ahead, c = a && s.clusterRes?.get(a.key);
@@ -1090,7 +660,7 @@ class DemandClient {
   }
 
   /** T-2459: `s` solves the city view's zone's cluster ahead of the zone in view's */
-  private selectedAhead(s: Solve): boolean {
+  selectedAhead(s: Solve): boolean {
     const a = s.ahead, v = [...this.packs.viewedSet()];
     return !!s.focused && !!a && v.length > 0 && v.some((id) => !a.cities.includes(id));
   }
@@ -1110,7 +680,7 @@ class DemandClient {
 
   /** A held game's network has its final result (T-347), or its zone in view has (T-421), or it shows
    * its network's cached result (T-2560): the clock runs. */
-  private checkHold() {
+  checkHold() {
     if (this.hold && this.idle()) return this.settleIdle(); // T-318
     const done = this.holdDone(), cached = !done ? this.cacheDone() : null;
     if (done || cached) {
@@ -1157,7 +727,7 @@ class DemandClient {
    * that reacts to the same change could otherwise read the old city's cached cells (T-118: the
    * commuter bubbles showed New York's cells for a Philadelphia selection).
    */
-  private syncFocus() {
+  syncFocus() {
     const c = activeCity.peek();
     const frame = worldFrameEpoch.peek();
     if (c === this.focusCity && frame === this.focusFrame) return;
@@ -1212,7 +782,7 @@ class DemandClient {
   }
 
   /** Questions waiting on a worker's answer end empty, as at a failure; the views ask again. */
-  private endQueries() {
+  endQueries() {
     for (const q of this.pendingQueries.values()) q.done([]);
     this.pendingQueries.clear();
     this.queries.endRows();
@@ -1224,11 +794,11 @@ class DemandClient {
   /** T-4220 (notes/T-4220.md, "Stage 7"): the figures every publish merges into and writes, the main pool's (with T-2045's
    * and T-2605's put in). What is shown is these with a side job's over them (`sideOver`), so a side job's figures never
    * become the main pool's and go the moment they stop being wanted. */
-  private mainDays: DayDemand[] = demandByDay.peek();
-  private get days(): DayDemand[] {
+  mainDays: DayDemand[] = demandByDay.peek();
+  get days(): DayDemand[] {
     return this.mainDays;
   }
-  private set days(days: DayDemand[]) {
+  set days(days: DayDemand[]) {
     this.mainDays = days;
     // (T-4307: what is kept, money, points, achievements, stars and the boarding account, reads the main pool's alone)
     batch(() => {

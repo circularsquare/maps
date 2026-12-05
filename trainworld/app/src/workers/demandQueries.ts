@@ -1,26 +1,25 @@
 // The demand pool's questions from the views (T-078, T-4650): what a panel or the map asks of the workers about the figures shown, and the
-// sums worker that works them out. The pool is read through `QueriesHost`.
+// sums worker that works them out.
 
 import { ownModesFrom } from "../game/corridorFigures";
 import { activeCity, CITIES, getWorldFrame, MARKET_FRAME, worldFrameEpoch, worldToCity, worldToMarket, cityToMarket, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
 import type { DemandDay } from "../game/days";
 import { shownDay } from "../game/ui";
-import { type DayDemand, demandUpdating, demandView, type CellModes, type CellRiders, type CityCells, type ComplexTransfers, type TransferPair, type Flows, type IntercitySelection, type IntercityStation, INTERCITY_PLACES, type StationRiders, type ZoneRiders, type CorridorBook, type CorridorRows, NO_CORRIDORS, rowsNow } from "../game/demand";
-import { FocusPool } from "./demandFocus";
+import { demandUpdating, demandView, type CellModes, type CellRiders, type CityCells, type ComplexTransfers, type TransferPair, type Flows, type IntercitySelection, type IntercityStation, INTERCITY_PLACES, type StationRiders, type ZoneRiders, type CorridorBook, type CorridorRows, NO_CORRIDORS, rowsNow } from "../game/demand";
 import { PERIODS } from "../game/periods";
 import { EVERYDAY_KEYS, membersOf, type PurposeFilter } from "../game/purposes";
 import { perfOff } from "../perfFlags";
 import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, ZONE_QUERIES, type Answer, type SelSquares, type FromDemand, type QueryKind, type ToDemand } from "./demandProtocol";
 import { flowsBody, selectionFlows, signature, stationFlows, sumParts, type FlowsAnswer, type FromSums, type PurposePart, type SumsAsk, type SumsCtx, type ToSums } from "./demandSums";
 import { SUM_FLAGS } from "./exactSum";
-import { Holding, MARKET_UNIT } from "./demandPlan";
+import { MARKET_UNIT } from "./demandPlan";
 import { primeDealt } from "../game/farChunks";
 import { tripLengthsOf, type TripLengths } from "../game/tripLengths";
 import { readMarketPeriod, readTripPeriod, tripKey, type MarketPeriod, type RouteNodes, type Trip } from "../game/trip";
-import { CACHE_VERSION, type StoredDemand } from "./demandCache";
+import { CACHE_VERSION } from "./demandCache";
 import { ROUNDS } from "./demandLoadModel";
-import type { Reply, Solve } from "./demandClient";
+import type { DemandClient, Reply, Solve } from "./demandClient";
 
 const FLOWS_FIRST_MS = 1000;
 /** T-2746: the same wait with no solve running, a guard only: the far end's `flows` is posted within ~100 ms */
@@ -200,55 +199,13 @@ function routeNodes(layout: Solve["layout"]): RouteNodes {
 /** `members`' indices in the solve's station list, those it has */
 const stationIndices = (solve: Solve, members: string[]) => members.map((m) => solve.svc.stations.findIndex((s) => s.id === m)).filter((i) => i >= 0);
 
-/** What the questions read of the pool (focus pool, solve in hand, what is open) and the pool's side of a question in flight. */
-export interface QueriesHost {
-  readonly workers: Worker[];
-  readonly computeN: number;
-  readonly auxShared: boolean;
-  readonly auxAt: number;
-  readonly status: string;
-  readonly cur: Solve | null;
-  readonly log: Solve[];
-  readonly holding: Holding | null;
-  readonly opened: Set<string>;
-  readonly fetching: Set<string>;
-  readonly levels: { readonly releveling: Set<CityId> };
-  readonly refreshing: boolean;
-  readonly cachedModes: StoredDemand["modes"] | null;
-  /** the visitors' share of an airport's trip ends, from the workers' WASM (0 until the first is ready) */
-  readonly airportVisitors: number;
-  readonly cityVersion: Map<CityId, number>;
-  readonly pushed: Map<string, SumsParts[]>;
-  readonly fpool: FocusPool | null;
-  readonly fshown: Map<CityId, { s: Solve; ests: DayDemand[]; round: number }>;
-  readonly fpushed: Map<string, SumsParts[]>;
-  readonly fversions: Set<number>;
-  readonly focusEpoch: number;
-  /** woken when a focus solve is sent or the focus pool ends */
-  readonly fsent: (() => void)[];
-  /** woken when the solve that follows a replacement is sent */
-  readonly respawnWaits: (() => void)[];
-  readonly pendingQueries: Map<number, { left: number; replies: Reply[]; done: (r: Reply[]) => void; focus?: boolean }>;
-  readonly qlog: { id: number; kind: string; sent: number; replies: { w: number; start: number; ms: number; at: number }[] }[];
-  newQueryId(): number;
-  syncFocus(): void;
-  focusAsked(zone: CityId): Solve | null;
-  focusComing(): boolean;
-  unsettledZone(zone: CityId): boolean;
-  reopening(): boolean;
-  whenOpen(item: string): Promise<boolean>;
-  isBare(id: CityId): boolean;
-  isOpen(item: string): boolean;
-  markUnreadable(id: CityId, version: number): void;
-  gone(id: CityId, version: number): boolean;
-}
 /** one worker's bubble sums of a round: its periods' mask, the sums, the everyday purposes' */
 export type SumsParts = { mask: number; sums: Float32Array; everyday: Float32Array | null };
 
 /** The views' questions (T-078): each asked of the workers holding the figures, of the solve and round the view shows
- * (`target`, `viaRound`), and the sums worker that works out what comes back. The pool is read through `QueriesHost`. */
+ * (`target`, `viaRound`), and the sums worker that works out what comes back. */
 export class DemandQueries {
-  constructor(private h: QueriesHost) {}
+  constructor(private h: DemandClient) {}
 
   /** T-378: the corridor book last sent, whose rows hold the shares of the longer trips not by rail
    * by plane and by car (`ownModes`) */
@@ -285,14 +242,14 @@ export class DemandQueries {
   private ask(make: (id: number) => Query, only?: number[], transfer: Transferable[] = [], zone?: CityId, t?: Target, toFocus = false): Promise<Reply[]> {
     let which = only ?? this.h.workers.slice(0, this.h.computeN).map((_, i) => i);
     this.h.syncFocus();
-    const id = this.h.newQueryId();
+    const id = this.h.nextQuery++;
     // `zone`: a nearby zone's question (T-276), about that zone whatever the focus does meanwhile
     const city = zone ?? activeCity.peek(), epoch = this.h.focusEpoch;
     const q = make(id);
     // T-2045: a question about a focus solve goes to the focus pool, the same worker index (the aux's
     // to its aux, any other to its solving workers)
-    const fp = this.h.fpool, version = (q as { version?: number }).version;
-    const pool = fp?.alive && (toFocus || (version !== undefined && this.h.fversions.has(version))) ? fp : null;
+    const fp = this.h.asides.fpool, version = (q as { version?: number }).version;
+    const pool = fp?.alive && (toFocus || (version !== undefined && this.h.asides.fversions.has(version))) ? fp : null;
     // (one solving worker asked by name stays one: `flows`, its sums transferred, went to both of two focus
     // workers, the second post threw on the detached buffer and the far end never came, T-2531)
     if (pool) which = which.includes(this.h.computeN) ? [pool.auxAt] : only?.length === 1 ? [Math.min(only[0], pool.n - 1)] : pool.workers.slice(0, pool.n).map((_, i) => i);
@@ -348,14 +305,14 @@ export class DemandQueries {
   private target(zone: CityId = activeCity.peek(), anyShown = false): Target | null {
     const dv = demandView.peek();
     // T-2045: a zone shown from the focus pool is asked about there, as a solve stepping through rounds
-    const f = this.h.fpool?.alive ? this.h.fshown.get(zone) : undefined;
+    const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(zone) : undefined;
     if (f) {
       const view = dv?.version ?? f.s.version;
       return f.round >= ROUNDS ? { version: f.s.version, round: ROUNDS, view, wait: false, solve: f.s } : { version: f.s.version, round: f.round + 1, view, wait: true, solve: f.s, shown: f.round };
     }
     // T-2533: with a cached result shown, the zone in view solved alone in the focus pool, which holds its round 0
     // (or the round it was in when the cache showed: no further `go`)
-    const fa = this.h.focusAsked(zone);
+    const fa = this.h.asides.focusAsked(zone);
     if (fa) return { version: fa.version, round: Math.max(0, fa.published), view: dv?.version ?? CACHE_VERSION, wait: true, solve: fa, shown: fa.published };
     const s = this.h.cur;
     // T-402: the zone in view's cluster solved ahead counts its own rounds (the workers tell which
@@ -372,7 +329,7 @@ export class DemandQueries {
     // T-2453 (`anyShown`): or a solve with the barrier, for a zone it covers that shows no settled
     // figures, whatever the view is of (during a game load, the game before's final with the load's
     // estimates and the focus pool's figures put in)
-    const unsettled = anyShown && !perfOff("selected") && !!s?.barrier && !s.rough && s.cities.includes(zone) && this.h.unsettledZone(zone);
+    const unsettled = anyShown && !perfOff("selected") && !!s?.barrier && !s.rough && s.cities.includes(zone) && this.h.pub.unsettledZone(zone);
     if (s && published < ROUNDS && (dv.version === s.version || cached || unsettled)) {
       // no worker starts a round before every worker has the one before (`go`), so every worker
       // has the round after the published one, or will
@@ -386,7 +343,7 @@ export class DemandQueries {
   /** The answer asked for at `t` still goes with what is shown. */
   private still(t: Target): boolean {
     const v = demandView.peek()?.version;
-    if (this.h.fversions.has(t.version)) return (this.h.fshown.get(activeCity.peek())?.s ?? this.h.focusAsked(activeCity.peek()))?.version === t.version;
+    if (this.h.asides.fversions.has(t.version)) return (this.h.asides.fshown.get(activeCity.peek())?.s ?? this.h.asides.focusAsked(activeCity.peek()))?.version === t.version;
     return t.wait ? this.h.cur?.version === t.version && (v === undefined || v === t.view || v === t.version) : v === t.view;
   }
 
@@ -399,11 +356,11 @@ export class DemandQueries {
    */
   private viaRound<T>(key: string, run: (t: Target) => Promise<T | null>, tries = 2): Promise<T | null> {
     // T-2533: the zone in view of a cached result, which the focus pool is about to solve: asked of that solve
-    if (this.h.focusComing()) return new Promise<void>((r) => this.h.fsent.push(r)).then(() => this.viaRound(key, run, tries));
+    if (this.h.asides.focusComing()) return new Promise<void>((r) => this.h.asides.fsent.push(r)).then(() => this.viaRound(key, run, tries));
     const t = this.target();
     // T-3492: a worker being replaced holds nothing yet: asked once the pool's solve again is out (`target` then
     // waits for its final); not a question for the focus pool, whose workers were not replaced
-    if (this.h.reopening() && !(t && this.h.fversions.has(t.version))) return new Promise<void>((r) => this.h.respawnWaits.push(r)).then(() => this.viaRound(key, run, tries));
+    if (this.h.memCtrl.reopening() && !(t && this.h.asides.fversions.has(t.version))) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.viaRound(key, run, tries));
     if (!t) return Promise.resolve(null);
     if (!t.wait) return run(t);
     const dv = demandView.peek();
@@ -434,11 +391,11 @@ export class DemandQueries {
     this.h.syncFocus();
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     // T-2045: a zone the focus pool holds and the main pool has not opened yet: its cells from there
-    const viaFocus = (id: CityId) => !this.h.opened.has(id) && !!this.h.fpool?.open.includes(id);
+    const viaFocus = (id: CityId) => !this.h.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
     // (T-4265: a zone opening again at another level is held by the aux worker as before meanwhile, which a solving worker's
     // solve in hand may hold up for minutes)
     const held = (id: CityId) => viaFocus(id) || (this.h.levels.releveling.has(id) && !this.h.auxShared);
-    const load = (id: CityId) => (held(id) ? Promise.resolve(true) : this.h.whenOpen(id)).then(async (ok): Promise<CityCells | null> => {
+    const load = (id: CityId) => (held(id) ? Promise.resolve(true) : this.h.packs.whenOpen(id)).then(async (ok): Promise<CityCells | null> => {
       if (!ok) return null;
       const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q, frame: frameOf() }), other) : await this.ask((q) => ({ kind: "cells", id: q, frame: frameOf() }), [this.h.auxAt], [], other);
       if (r?.kind !== "cells" || r.xy.length === 0) return null;
@@ -496,7 +453,7 @@ export class DemandQueries {
     const src = this.h.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
     const at = src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
-    const city = other ?? activeCity.peek(), bare = this.h.isBare(city);
+    const city = other ?? activeCity.peek(), bare = this.h.packs.isBare(city);
     const key = `${version}:${round}:${day}:${purpose}:${src ?? ''}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
     const cached = other === undefined ? this.purposeP.get(key) : undefined;
     if (cached) return cached;
@@ -522,7 +479,7 @@ export class DemandQueries {
           let mask = 0;
           for (const r of byMask(await this.ask((id) => ({ kind: "purposeModes", id, version: at.version, purpose: kind, ...terminals }), undefined, [], other, other === undefined ? this.liveAt(at) : at))) {
             if (r.kind !== "purposeModes" || !r.modes) {
-              this.h.markUnreadable(city, at.version);
+              this.h.packs.markUnreadable(city, at.version);
               return null;
             }
             mask |= r.mask;
@@ -634,7 +591,7 @@ export class DemandQueries {
         return r?.kind === "zoneSquares" && r.xy && r.sq && r.share ? { xy: r.xy, sq: r.sq, share: r.share } : null;
       };
       // (`auxFirst`, T-4265: the aux worker, never busy, while the solving workers solve the zone again)
-      const aux = this.h.isBare(city) || auxFirst;
+      const aux = this.h.packs.isBare(city) || auxFirst;
       const q: Promise<ZoneSq | null> = (async () => (await ask(aux ? this.h.auxAt : 0)) ?? (await ask(aux ? 0 : this.h.auxAt)))();
       this.zsq.set(city, (p = q));
       q.then((v) => { if (!v && this.zsq.get(city) === q) this.zsq.delete(city); });
@@ -721,7 +678,7 @@ export class DemandQueries {
    * round and day; null while not known. */
   tripLengths(zone?: CityId, ahead?: Target): Promise<TripLengths | null> {
     this.h.syncFocus();
-    if (!ahead && this.h.reopening()) return new Promise<void>((r) => this.h.respawnWaits.push(r)).then(() => this.tripLengths(zone)); // (T-3492, as `viaRound`)
+    if (!ahead && this.h.memCtrl.reopening()) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.tripLengths(zone)); // (T-3492, as `viaRound`)
     const dv = demandView.peek();
     if (!dv && !ahead) return Promise.resolve(null);
     const city = zone ?? activeCity.peek(), day = shownDay.peek(), version = dv?.version ?? ahead!.version, round = dv?.round ?? -1;
@@ -735,7 +692,7 @@ export class DemandQueries {
     // as the solve was sent came a round late, 9-20 s)
     // (T-2453: a zone open bare whose figures shown are of no solve, while a solve with it runs: that solve's; T-4501: keyed
     // by it, as the bare copy can open while the first ask waits on a busy worker)
-    const bare = this.h.isBare(city) && !at.solve?.cities.includes(city), b = bare ? "b" : "";
+    const bare = this.h.packs.isBare(city) && !at.solve?.cities.includes(city), b = bare ? "b" : "";
     const keyAt = (r: number, wait: boolean) => (wait && !perfOff("lengths0") ? `${city}:${day}:${at.version}:${r}:w${b}` : `${city}:${version}:${round}:${day}:${at.version}:${r}:${wait ? "w" : ""}${b}`);
     const key = keyAt(at.round, at.wait);
     const had = this.lengthsP.get(key);
@@ -792,7 +749,7 @@ export class DemandQueries {
    * about before): `gone`, or (T-4501) a zone open in every worker answered from its bare copy, which the next solve
    * covers: the workers' answer is of the network before the line that reached it, and waits behind their pass */
   private lastLegs(id: CityId, version: number): boolean {
-    return this.h.gone(id, version) || (this.h.isBare(id) && this.h.fetching.has(id));
+    return this.h.pub.gone(id, version) || (this.h.packs.isBare(id) && this.h.fetching.has(id));
   }
 
 
@@ -805,16 +762,16 @@ export class DemandQueries {
     // cached per solve and crowding round (T-084: the dot map asks again for the refined result)
     const day = shownDay.peek();
     // T-2045: a zone shown from the focus pool is asked about there, at the round shown
-    const f = this.h.fpool?.alive ? this.h.fshown.get(other ?? activeCity.peek()) : undefined;
+    const f = this.h.asides.fpool?.alive ? this.h.asides.fshown.get(other ?? activeCity.peek()) : undefined;
     const round = f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
     const src = f ? f.s.version : this.h.cityVersion.get(other ?? activeCity.peek());
     const at = f ? shownTarget(f.s.version, f.round, version) : src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
-    const bare = this.h.isBare(other ?? activeCity.peek());
+    const bare = this.h.packs.isBare(other ?? activeCity.peek());
     if (everydayToo && other === undefined && this.modesP?.version === version && this.modesP.round === round && this.modesP.day === day && this.modesP.src === src && this.modesP.bare === bare) return this.modesP.p;
     // T-328: the cached result's bubbles, when it kept this zone's for this day
-    const kept = this.h.cachedModes;
+    const kept = this.h.cache.cachedModes;
     if (version === CACHE_VERSION && everydayToo && other === undefined && day === (kept?.day ?? 0) && kept?.city === activeCity.peek()) {
       return Promise.resolve(cellModesOf(version, day, kept.data, true));
     }
@@ -831,7 +788,7 @@ export class DemandQueries {
       // (T-2532: an edit's local result's, until its whole solve's are all in)
       // (T-3373 B: under the split, the zone's solving holders alone send theirs)
       // (T-4265: whole when they hold every period once: a final's kept since may be of a pool of another size)
-      const full = (k: string) => { const l = (f ? this.h.fpushed : this.h.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
+      const full = (k: string) => { const l = (f ? this.h.asides.fpushed : this.h.pushed).get(k); return l && everyPeriodOnce(l) ? l : undefined; };
       const sent = full(`${at.version}:${at.round}:${city}:${day}`) ?? full(`${at.version}:${at.round}:${city}:${day}:local`);
       const parts: { mask: number; sums: Float32Array | null; everyday: Float32Array | null }[] = sent ? sent : (await this.ask((id) => ({ kind: "subSums", id, version: at.version }), undefined, [], other, other === undefined ? this.liveAt(at) : at)).map((r) => (r.kind === "subSums" ? r : { mask: 0, sums: null, everyday: null }));
       // (T-3493: a zone's final asked for is kept for the next whole solve, whose figures it shows until its own final: the
@@ -852,7 +809,7 @@ export class DemandQueries {
       if (!sums || mask !== ALL_PERIODS) return null;
       const [r] = await this.ask((id) => ({ kind: "cellModes", id, version: at.version, sums: sums! }), [this.h.auxAt], [sums.buffer], other, at);
       if (r?.kind !== "cellModes" || !r.modes) {
-        if (r?.kind === "cellModes") this.h.markUnreadable(city, at.version);
+        if (r?.kind === "cellModes") this.h.packs.markUnreadable(city, at.version);
         return null;
       }
       // (T-1533: a later round of the same solve published meanwhile still takes these: its bubbles ask
@@ -1047,8 +1004,8 @@ export class DemandQueries {
     // T-979: a zone still opening is waited for (a bare one would otherwise be asked of workers
     // that never hold it); a zone open bare has no rounds, and only the aux worker holds it
     const city = activeCity.peek();
-    if (!this.h.isOpen(city)) return this.h.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose) : null));
-    if (this.h.isBare(city)) {
+    if (!this.h.isOpen(city)) return this.h.packs.whenOpen(city).then((ok) => (ok && activeCity.peek() === city ? this.trip(from, to, purpose) : null));
+    if (this.h.packs.isBare(city)) {
       const dv = demandView.peek();
       return dv ? this.tripAt(shownTarget(dv.version, dv.round), from, to, purpose, true) : Promise.resolve(null);
     }
@@ -1143,7 +1100,7 @@ export class DemandQueries {
   flows(end: "home" | "work", cells: Uint32Array): Promise<Flows | null> {
     if (cells.length === 0) return Promise.resolve(null);
     // a zone open bare has no rounds (T-325)
-    if (this.h.isBare(activeCity.peek())) {
+    if (this.h.packs.isBare(activeCity.peek())) {
       const dv = demandView.peek();
       return dv ? this.flowsAt(shownTarget(dv.version, dv.round), end, cells) : Promise.resolve(null);
     }
@@ -1166,7 +1123,7 @@ export class DemandQueries {
     // the commutes' far end, packed as `flows` answers, and each worker's `purposes` answer
     let p: Float32Array;
     let purposeParts: PurposePart[];
-    if (this.h.isBare(city)) {
+    if (this.h.packs.isBare(city)) {
       // T-336: a zone open bare: the aux worker's no-rail pass, one part per solving worker's periods
       const [r] = await this.ask((id) => ({ kind: "bareFlows", id, version, end: e, cells }), [this.h.auxAt]);
       if (r?.kind !== "bareFlows" || !r.packed) return null;
@@ -1315,8 +1272,8 @@ export class DemandQueries {
    * bare's from the aux worker; T-3373 B: under the split, from the zone's solving holder at `t`'s round (the
    * market's holder may not hold the zone); undefined: the worker asked holds the zone, null: none */
   private async selSquares(t: Target, end: number, cells: Uint32Array): Promise<SelSquares | null | undefined> {
-    if (this.h.isBare(activeCity.peek())) return this.bareSquares(t.view, end, cells);
-    if (!this.h.holding || this.h.fversions.has(t.version)) return undefined;
+    if (this.h.packs.isBare(activeCity.peek())) return this.bareSquares(t.view, end, cells);
+    if (!this.h.holding || this.h.asides.fversions.has(t.version)) return undefined;
     const [r] = await this.ask((id) => ({ kind: "bareSquares", id, version: t.version, end, cells }), undefined, [], undefined, t);
     return r?.kind === "bareSquares" && r.xy && r.share ? { xy: r.xy, share: r.share, ...(r.air ? { air: r.air } : {}) } : null;
   }

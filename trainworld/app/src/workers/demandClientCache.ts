@@ -3,15 +3,13 @@
 import { activeCity, cityById, type CityId } from "../game/cities";
 import { DEMAND_DAYS } from "../game/days";
 import { marketOff } from "../game/ui";
-import { demandUpdating, heldRows, INTERCITY_PLACES, seedRows, type CorridorBook, type Corridors, type DayDemand } from "../game/demand";
+import { demandUpdating, heldRows, INTERCITY_PLACES, seedRows, type CorridorBook, type Corridors } from "../game/demand";
 import { gameLoadArmed } from "../game/loading";
 import { perfOff } from "../perfFlags";
 import { loadFootprints } from "./cityReach";
 import { LOD_COARSE } from "./demandLod";
-import type { DemandLod } from "./demandLodState";
-import type { DemandAside } from "./demandAside";
-import type { DemandProgress, LoadJob } from "./demandProgress";
-import { concat, type DemandQueries } from "./demandQueries";
+import { concat } from "./demandQueries";
+import type { DemandClient } from "./demandClient";
 import { mobileDevice } from "./deviceMemory";
 import { packService } from "./demandPack";
 import { isMarket, marketItem, marketZone, ROUNDS } from "./demandLoadModel";
@@ -42,7 +40,7 @@ import {
   type Ids,
   type StoredDemand,
 } from "./demandCache";
-import { CACHED_ROWS, keyOf, serviceFromSnapshot, type Near, type Service, type Solve } from "./demandClientCores";
+import { CACHED_ROWS, keyOf, serviceFromSnapshot, type Service, type Solve } from "./demandClientCores";
 
 export interface CacheLog {
   at: number;
@@ -60,37 +58,6 @@ export interface CacheLog {
 /** T-5453: a provisional result is kept this long after the last edit's network, and at most this often */
 const STAND_IN_AFTER_MS = 20_000;
 const STAND_IN_GAP_MS = 60_000;
-
-export interface CacheHost {
-  readonly poolN: number;
-  readonly job: LoadJob | null;
-  readonly cur: Solve | null;
-  readonly failed: boolean;
-  readonly log: Solve[];
-  readonly workers: Worker[];
-  readonly computeN: number;
-  readonly levels: DemandLod;
-  readonly asides: DemandAside;
-  readonly queries: DemandQueries;
-  readonly bars: DemandProgress;
-  readonly unknownReach: Set<CityId>;
-  readonly focusCity: CityId;
-  days: DayDemand[];
-  nextVersion(): number;
-  latest(): Service | null;
-  nearOf(svc: Service): Near;
-  solveNeed(svc: Service | null): Set<CityId> | null;
-  reachedSet(svc: Service | null): Set<CityId> | null;
-  viewedSet(): Set<CityId>;
-  oldGameZones(reached: Set<CityId>): CityId[];
-  wantsMarket(svc: Service | null): CityId[];
-  addBareViews(): void;
-  checkHold(): void;
-  noteCachedLocal(): void;
-  /** T-5453: worker 0's packs wait for the first state too (`OpenHold`), and go now */
-  holdAhead(): void;
-  releaseAhead(): void;
-}
 
 export class DemandClientCache {
   /** T-2794: not on a small device, which has no memory for the copies a write makes or a worker to write them;
@@ -133,7 +100,7 @@ export class DemandClientCache {
   /** the network's arrival after a cached result found ahead of it: when, and whether it was the same */
   aheadLog: { at: number; same: boolean; shown: boolean } | null = null;
 
-  constructor(private readonly h: CacheHost) {
+  constructor(private readonly h: DemandClient) {
     this.cacheOn = cacheAvailable() && !mobileDevice() && !marketOff();
     // T-5453: not at `pagehide`, which ends the tab before a write this size commits
     if (this.cacheOn) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void this.writeStandIn(); });
@@ -165,7 +132,7 @@ export class DemandClientCache {
     return { ...this.keyBase(), packs: Object.fromEntries(ids.map((id, i) => [id, c.has(id) ? `${hashes[i]}:coarse` : hashes[i]])) };
   }
   private keyBase(): Omit<CacheKey, "packs"> {
-    return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.poolN, flags: new URLSearchParams(location.search).get("perfOff") ?? "" };
+    return { format: CACHE_FORMAT, demand: DEMAND_KEY, workers: this.h.memCtrl.poolN, flags: new URLSearchParams(location.search).get("perfOff") ?? "" };
   }
 
   /** T-2574: a game load's cached result is expected (`log` found it, its packs still to check): the card's bar
@@ -200,15 +167,15 @@ export class DemandClientCache {
         return;
       }
       // the zones this solve will cover
-      await loadFootprints(this.h.nearOf(svc).near);
+      await loadFootprints(this.h.packs.nearOf(svc).near);
       const need = this.h.solveNeed(svc);
       // T-2588: ahead of the network, a zone opened before the reach was known that this network neither
       // reaches nor views is not counted: closeStrays closes it before the load's solve
       if (ahead && need) {
-        const reached = this.h.reachedSet(svc), viewed = this.h.viewedSet();
+        const reached = this.h.packs.reachedSet(svc), viewed = this.h.packs.viewedSet();
         if (reached) {
-          for (const id of this.h.unknownReach) if (!reached.has(id) && !viewed.has(id)) need.delete(id);
-          for (const id of this.h.oldGameZones(reached)) need.delete(id);
+          for (const id of this.h.packs.unknownReach) if (!reached.has(id) && !viewed.has(id)) need.delete(id);
+          for (const id of this.h.packs.oldGameZones(reached)) need.delete(id);
         }
       }
       const kept = Object.keys(stored.packs ?? {}).filter((k) => !isMarket(k));
@@ -217,7 +184,7 @@ export class DemandClientCache {
       const stand = !perfOff("standIn");
       if (!need || (!stand && (need.size !== kept.length || kept.some((id) => !need.has(id))))) return void (log.miss = "zones");
       const cities = kept.filter((id) => need.has(id));
-      const markets = this.h.wantsMarket(svc);
+      const markets = this.h.packs.wantsMarket(svc);
       // (T-2574: what can be checked before the packs are in)
       const had = Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone);
       if (!stand && (had.length !== markets.length || markets.some((id) => !had.includes(id)))) return void (log.miss = "markets");
@@ -265,7 +232,7 @@ export class DemandClientCache {
     for (const d of days) for (const id of d.cities.keys()) if (!own.has(id)) d.cities.delete(id);
     const now = performance.now();
     // (a market this session never downloads has no pack hash to key a later write by)
-    const wanted = this.h.wantsMarket(svc);
+    const wanted = this.h.packs.wantsMarket(svc);
     // a solve entry for it, so its layout and zones are known as a shown solve's are (T-324, T-325);
     // first in the log, so the newest solve stays last
     this.h.log.unshift({ version: CACHE_VERSION, svc, layout: packService(svc).layout, results: [], byRound: [], published: stored.round, arrivedAt: now, sentAt: now, periodMs: [], setupMs: [], memBytes: [], cities, markets: Object.keys(stored.packs ?? {}).filter(isMarket).map(marketZone).filter((id) => wanted.includes(id)), showEstimates: false });
@@ -276,14 +243,14 @@ export class DemandClientCache {
     this.cachedAhead = stored.ahead?.save ?? null;
     this.cachedStandIn = standIn;
     this.cachedLocal = !!stored.local;
-    if (stored.local) this.h.noteCachedLocal();
+    if (stored.local) this.h.pub.noteCachedLocal();
     if (this.h.cur?.svc === svc) this.h.cur.showEstimates = false;
     // T-2045: every zone has its final figures; T-2533: the focus pool stays for the zone in view's questions
     this.h.asides.hideFocus();
     // T-1533: a rough solve under way gives way, so the packs it holds back open at once (a rough
     // solve of no zone, without the barrier, ends the worker's at its next look)
     if (this.h.cur?.rough) {
-      const version = this.h.nextVersion();
+      const version = ++this.h.version;
       for (const w of this.h.workers) w.postMessage({ kind: "solve", version, ...(({ net, ids }) => ({ net, ids }))(packService(this.h.cur.svc)), rounds: ROUNDS, only: [] } satisfies ToDemand);
     }
     demandUpdating.value = true;
@@ -291,7 +258,7 @@ export class DemandClientCache {
     // T-5453: the levels its figures were solved at, which a stand-in's may not be this solve's
     this.cachedCoarse = coarseOf(stored.packs ?? {}).filter((id) => own.has(id));
     this.h.levels.lodShown(cities, this.cachedCoarse);
-    this.h.addBareViews();
+    this.h.pub.addBareViews();
     // T-2560: the card and the held clock go now, once the network is in (`cacheDone`)
     this.h.bars.progress();
     this.h.checkHold();
@@ -451,8 +418,8 @@ export class DemandClientCache {
       const svc = serviceFromSnapshot(stored.ahead.snapshot);
       const early: { svc: Service; key: string; shown?: boolean } = { svc, key: keyOf(svc) };
       this.early = early;
-      if (holdsAhead(stored, key)) this.h.holdAhead();
-      try { await this.tryCache(svc, stored); } finally { if (!early.shown) this.h.releaseAhead(); }
+      if (holdsAhead(stored, key)) this.h.packs.holdAhead();
+      try { await this.tryCache(svc, stored); } finally { if (!early.shown) this.h.packs.aheadHold.release(); }
     })();
   }
 
@@ -474,7 +441,7 @@ export class DemandClientCache {
 
   /** The network arrived and is not the one the cached result shown ahead of it was for. */
   dropEarly(svc: Service) {
-    this.h.releaseAhead();
+    this.h.packs.aheadHold.release();
     const i = this.h.log.findIndex((s) => s.version === CACHE_VERSION && s.svc === svc);
     if (i >= 0) this.h.log.splice(i, 1);
     this.expectCache(null, false);

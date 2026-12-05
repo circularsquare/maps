@@ -9,7 +9,7 @@ import { cityReach, clusterView, reachView, splitClusters, type PopView } from "
 import { ASIDE_MAX_ZONES, SNAP_MAX_BYTES, ShownPop, type AsideAnswer, type AsideRefusal, type AsideShown, type SnapIds, type SnapOn, type SnapPeriod, type SnapPop } from "./demandShown";
 import { disturbed, editedStations, fareOf, faresMoved, lastNet, nodeMap, NONE, RUN_SHIFT_MIN, WINDOW_EDIT_MIN } from "./demandWorkerNet";
 import { jobTools, type JobCtx } from "./demandWorkerTools";
-import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, popScales, putAsideCities, sendMessage, shownIntact, sumsDays, sumsNow, trail, viewOf, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
+import { boards, boardsOf, cities, CITY_ORDER, cityOn, everyday, held, heldQ, keptIn, marketFare, marketOn, passByRound, passPrior, popScales, sendMessage, shownIntact, state, sumsDays, sumsNow, trail, viewOf, windowShown, type FareOf, type JobCluster, type NetIds, type Population, type Reader, type SolveJob } from "./demandWorkerState";
 
 /**
  * T-4220: copies of what this worker holds of the populations of `cs` whose figures are on screen, each period it holds,
@@ -250,7 +250,7 @@ export async function sideJob(job: SolveJob & { aside: NonNullable<SolveJob["asi
   const { figures, localSolve } = jobTools(ctx);
   const ids: NetIds = { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times };
   const maps = new Map<SnapIds, Int32Array>(), sums: CityId[] = [];
-  putAsideCities(new Set(level.keys()));
+  state.asideCities = new Set(level.keys());
   try {
     for (const a of clusters) {
       // (each fresh stand-in swapped in place for this worker's population: the figures add up in `pops`' order)
@@ -275,7 +275,7 @@ export async function sideJob(job: SolveJob & { aside: NonNullable<SolveJob["asi
       }
     }
   } finally {
-    putAsideCities(new Set());
+    state.asideCities = new Set();
     // (solved against stand-ins: never a period a later set-up keeps, nor a cluster a question reads)
     for (const p of real.values()) { held.delete(p); heldQ.delete(p); disturbed(p); }
   }

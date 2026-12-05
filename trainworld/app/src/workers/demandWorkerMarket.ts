@@ -8,7 +8,7 @@ import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { Cluster } from "./demandClusters";
 import { ShownPop } from "./demandShown";
 import { dropSpareParts, forget } from "./demandWorkerPacks";
-import { cities, composedOf, everyday, inOrder, intercity, isEveryday, kindOf, marketOn, marketParts, mkt, newSum, planKinds, spareParts, termOf, viewOf, type JobCluster, type PartSum, type Reader } from "./demandWorkerState";
+import { cities, composedOf, everyday, inOrder, isEveryday, kindOf, marketOn, marketParts, newSum, spareParts, state, termOf, viewOf, type JobCluster, type PartSum, type Reader } from "./demandWorkerState";
 
 /**
  * T-1008, T-2136: the market's corridor table (the pairs with longer trips or commutes, which depend on
@@ -33,7 +33,7 @@ export function askCorridorsAgain() {
   sentTables.clear();
   tableAsked = true;
 }
-const sendsTable = (q: number) => tableAsked || (q === 0 && mkt.includes(0));
+const sendsTable = (q: number) => tableAsked || (q === 0 && state.mkt.includes(0));
 function corridorBook(p: IntercityApi): Book {
   const id = p.corridors_id(), comp = composedOf.get(p);
   if (madeBook?.id === id && madeBook.comp === comp) return madeBook;
@@ -56,7 +56,7 @@ const railMemo = new Map<number, [number, number, number] | null>();
 export function rowsFor(key: string, place: number): CorridorRows | null {
   const b = madeBook;
   if (b?.key !== key) return null;
-  const p = [intercity, ...marketParts.values()].find((x) => x && x.corridors_id() === b.id && composedOf.get(x) === b.comp);
+  const p = [state.intercity, ...marketParts.values()].find((x) => x && x.corridors_id() === b.id && composedOf.get(x) === b.comp);
   if (!p) return null;
   const v = p.place_rows(Uint32Array.of(place)), n = v.length / 7;
   const r: CorridorRows = { key, n, at: new Uint32Array(n), from: new Uint32Array(n), to: new Uint32Array(n), longer: new Float32Array(n), commute: new Float64Array(n), air: new Uint16Array(n), car: new Uint16Array(n) };
@@ -110,12 +110,12 @@ function marketCorridors(parts: IntercityApi[], q: number) {
  * answering as on no network (`bare`: no rail of its own, solved or not).
  */
 function newestFirst(parts: IntercityApi[]): { parts: IntercityApi[]; bare: IntercityApi | null } {
-  const comp = intercity && composedOf.get(intercity);
+  const comp = state.intercity && composedOf.get(state.intercity);
   if (!parts.length || !comp) return { parts, bare: null };
   const k = parts.findIndex((p) => composedOf.get(p) === comp);
   if (k === 0) return { parts, bare: null };
   if (k > 0) return { parts: [parts[k], ...parts.slice(0, k), ...parts.slice(k + 1)], bare: null };
-  return { parts: [intercity!, ...parts], bare: intercity };
+  return { parts: [state.intercity!, ...parts], bare: state.intercity };
 }
 /**
  * T-409: the market's figures in period q over its parts (`jobClusters` order). Each part's rail
@@ -227,7 +227,7 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
   const days = clusters.flatMap((c) => c.pops.filter(isEveryday));
   // (T-3373 B: under the split, the purposes of the clusters' zones other workers hold too, so every part has the
   // blocks one worker holding them all would, and the market's outings go to them the same way)
-  const elsewhere = clusters.flatMap((c) => c.cities.map((id) => planKinds.get(id) ?? 0));
+  const elsewhere = clusters.flatMap((c) => c.cities.map((id) => state.planKinds.get(id) ?? 0));
   const kinds = Math.min(EVERYDAY_KEYS.length, Math.max(0, ...days.map((e) => e.purpose_count()), ...elsewhere));
   const keys: string[] = ["work", ...EVERYDAY_KEYS.slice(0, kinds)];
   if (regional) keys.push("longer");

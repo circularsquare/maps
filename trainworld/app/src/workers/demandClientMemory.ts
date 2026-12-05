@@ -13,11 +13,9 @@ import { lastWait, sameSize } from "../game/loadBar";
 import { PERIODS } from "../game/periods";
 import { perfOff } from "../perfFlags";
 import { LOD_FINE } from "./demandLod";
-import type { DemandLod } from "./demandLodState";
-import type { DemandAside } from "./demandAside";
-import type { LoadJob } from "./demandProgress";
 import type { Heap, ToDemand } from "./demandProtocol";
-import { Holding, MARKET_UNIT, type RedealChange } from "./demandPlan";
+import { MARKET_UNIT, type RedealChange } from "./demandPlan";
+import type { DemandClient } from "./demandClient";
 import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { periodsOfWorker } from "./demandPack";
@@ -54,68 +52,7 @@ import {
   workersAsked,
   workersFor,
   type CoresEstimate,
-  type Service,
-  type Solve,
 } from "./demandClientCores";
-
-export interface MemoryHost {
-  readonly workers: Worker[];
-  computeN: number;
-  readonly picked: number | null;
-  readonly auxShared: boolean;
-  readonly auxAt: number;
-  readonly periodsOf: number[][];
-  readonly holding: Holding | null;
-  ready: number;
-  status: string;
-  readonly failed: boolean;
-  readonly cur: Solve | null;
-  refreshing: boolean;
-  waiting: { svc: Service; arrivedAt: number } | null;
-  readonly job: LoadJob | null;
-  readonly hold: { version?: number } | null;
-  readonly fetching: Set<string>;
-  readonly fetchingBare: Set<CityId>;
-  readonly fetchingUndecided: Set<CityId>;
-  readonly opened: Set<string>;
-  readonly bareOpen: Map<CityId, unknown>;
-  readonly broken: Map<string, unknown>;
-  readonly acks: Map<string, number>;
-  readonly ackedBy: Set<string>[];
-  readonly pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[];
-  isReady: Set<number>;
-  readonly packAcks: Map<string, number>;
-  readonly pendingQueries: Map<number, unknown>;
-  readonly start: { workers: unknown[] };
-  readonly doneBy: Set<number>;
-  readonly levels: DemandLod;
-  readonly asides: DemandAside;
-  readonly heard: ({ at: number; kind: string } | undefined)[];
-  readonly inUnit: ({ version: number; round: number; period: number; at: number } | null | undefined)[];
-  lastTrouble: string;
-  readonly corridorFile: Uint8Array | null;
-  resetMarketRows(): void;
-  spawn(i: number, warmEveryday: boolean): Worker;
-  fail(why: string, updated?: boolean): void;
-  endQueries(): void;
-  dealPeriods(n: number): void;
-  marketsMsg(i: number): { markets: number[]; share: boolean };
-  auxGroups(): number[][];
-  planRoom(n: number): { room: number; totalRoom: number };
-  holdersOf(item: string): number[];
-  holds(i: number, item: string): boolean;
-  download(file: string, high?: boolean): Promise<Uint8Array>;
-  downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]>;
-  fetchCity(id: CityId, mode: "full" | "bare" | "undecided"): void;
-  fetchMarket(id: CityId): void;
-  openEverywhere(item: string): void;
-  settleWaiters(): void;
-  flush(force?: boolean): void;
-  dispatch(svc: Service, arrivedAt: number, refresh?: boolean): void;
-  diagnosis(): string;
-  cacheShown(): boolean;
-  latest(): Service | null;
-}
 
 export class DemandClientMemory {
   /** The workers being replaced: `left`, the items a replacement has still to reopen (null before
@@ -157,7 +94,7 @@ export class DemandClientMemory {
   /** the last edit's wait to its final, ms, and the solving workers it ran on */
   editTimed: { ms: number; workers: number } | null = null;
 
-  constructor(private readonly h: MemoryHost) {}
+  constructor(private readonly h: DemandClient) {}
 
   /** a replacement whose solve waits for a game load's network (`held`) is no sign that a fresh worker fails */
   respawnTrusted(r: { held?: boolean }) { return !!r.held && gameLoadArmed(); }
@@ -263,7 +200,7 @@ export class DemandClientMemory {
     // workers, ran the browser out of connections: ERR_INSUFFICIENT_RESOURCES, and the replacements never opened)
     const stale = () => this.respawn.get(i) !== r || this.h.failed;
     const city = (id: CityId) => this.reopenSlot(stale, async () => {
-      const [header, bin] = await this.h.downloadPack(id);
+      const [header, bin] = await this.h.packs.downloadPack(id);
       return { id, header: new TextDecoder().decode(header), bin: bin.slice().buffer as ArrayBuffer, level: this.h.levels.levelPosted.get(id) ?? LOD_FINE };
     });
     try {
@@ -271,8 +208,8 @@ export class DemandClientMemory {
       const [packs, barePacks, intercity, rows, drives] = await Promise.all([
         Promise.all(items.filter((x) => !isMarket(x)).map((id) => city(id as CityId))),
         Promise.all(bare.map(city)),
-        Promise.all(markets.map((id) => this.reopenSlot(stale, async () => ({ id, pack: await this.h.download(`${id}.market.json`) })))),
-        markets.length ? this.h.download(MARKET_ROWS) : Promise.resolve(undefined),
+        Promise.all(markets.map((id) => this.reopenSlot(stale, async () => ({ id, pack: await this.h.packs.download(`${id}.market.json`) })))),
+        markets.length ? this.h.packs.download(MARKET_ROWS) : Promise.resolve(undefined),
         markets.length ? fetchMarketDrives().then((d) => d ?? undefined) : Promise.resolve(undefined),
       ]);
       if (this.respawn.get(i) !== r || this.h.failed) return;
@@ -281,7 +218,7 @@ export class DemandClientMemory {
       const bares = barePacks.filter((p) => this.h.fetchingBare.has(p.id));
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.h.workers[i];
-      const corridors = mk.length && this.h.corridorFile ? this.h.corridorFile.slice() : undefined;
+      const corridors = mk.length && this.h.packs.corridorFile ? this.h.packs.corridorFile.slice() : undefined;
       if (full.length || mk.length) w.postMessage({ kind: "open", packs: full, ...(mk.length ? { intercity: mk, rows, borders: bordersJson(), ...(drives ? { drives } : {}), ...(corridors ? { corridors } : {}) } : {}) } satisfies ToDemand, [...full.map((p) => p.bin), ...mk.map((m) => m.pack.buffer as ArrayBuffer), ...(mk.length && rows ? [rows.buffer as ArrayBuffer] : []), ...(mk.length && drives ? [drives.buffer as ArrayBuffer] : []), ...(corridors ? [corridors.buffer as ArrayBuffer] : [])]);
       if (bares.length) w.postMessage({ kind: "open", packs: bares, bare: true } satisfies ToDemand, bares.map((p) => p.bin));
       if (!r.left.size) this.reopened(i);
@@ -305,14 +242,14 @@ export class DemandClientMemory {
   solveAgain() {
     if (this.h.ready < this.h.workers.length) return;
     this.h.status = "ready";
-    this.h.settleWaiters();
+    this.h.packs.settleWaiters();
     this.h.refreshing = true;
     if (this.h.waiting) this.h.flush(true);
     // (T-4199: a game load's network on its way is solved when it comes, as `flush` sends nothing until then)
     else if (gameLoadArmed()) { for (const r of this.respawn.values()) r.held = true; this.releaseRespawnWaits(); }
     // (T-3373 B: a shrink moves packs, which open again before the solve can cover them)
     else if (this.h.cur && this.h.holding) { this.h.waiting = { svc: this.h.cur.svc, arrivedAt: performance.now() }; this.h.flush(true); }
-    else if (this.h.cur) this.h.dispatch(this.h.cur.svc, performance.now());
+    else if (this.h.cur) this.h.solver.dispatch(this.h.cur.svc, performance.now());
     else { this.respawn.clear(); this.releaseRespawnWaits(); }
   }
 
@@ -661,12 +598,12 @@ export class DemandClientMemory {
     }
     if (deferAfter === undefined) this.flushPendingCloses(Infinity, respawning);
     this.recountAcks();
-    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.broken.has(item)) this.h.openEverywhere(item);
+    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     for (const unit of fetchUnits) {
-      if (unit !== MARKET_UNIT) { this.h.fetchCity(unit as CityId, "full"); continue; }
+      if (unit !== MARKET_UNIT) { this.h.packs.fetchCity(unit as CityId, "full"); continue; }
       const items = [...this.h.fetching].filter(isMarket);
-      this.h.resetMarketRows();
-      for (const item of items) { this.h.fetching.delete(item); this.h.fetchMarket(marketZone(item)); }
+      this.h.packs.resetMarketRows();
+      for (const item of items) { this.h.fetching.delete(item); this.h.packs.fetchMarket(marketZone(item)); }
     }
   }
 
@@ -702,7 +639,7 @@ export class DemandClientMemory {
     this.h.computeN = n;
     this.recountAcks();
     // (T-2867: in a load, what only the stopped workers were still opening is now open everywhere)
-    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.broken.has(item)) this.h.openEverywhere(item);
+    for (const [item, count] of this.h.acks) if (count >= this.h.holdersOf(item).length && !this.h.opened.has(item) && !this.h.packs.broken.has(item)) this.h.packs.openEverywhere(item);
     this.h.dealPeriods(n);
     setSolveWaves(Math.ceil(PERIODS.length / n));
     this.h.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.h.marketsMsg(i) : {}), ...(i === n ? { groups: this.h.auxGroups() } : {}) } satisfies ToDemand));
@@ -711,7 +648,7 @@ export class DemandClientMemory {
     // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
     if (this.h.holding) this.applyRedeal(this.h.holding.shrinkPlan(n), respawning);
     // T-3868: only a game already solved is solved again; a load's cut (`capAhead` on every big save) frees nothing
-    if (!this.h.hold && !gameLoadArmed() && !this.h.cacheShown() && demandView.peek()?.final) memoryResolve.value = true;
+    if (!this.h.hold && !gameLoadArmed() && !this.h.cache.cacheShown() && demandView.peek()?.final) memoryResolve.value = true;
   }
 
   /** T-1205: the page's memory outside the workers' WASM, where the browser can say (a cross-origin
