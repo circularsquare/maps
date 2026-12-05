@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { lowerWord, t, tNumber, tSeries, type MessageKey } from "../i18n";
 import { inkOn, levelColour } from "../game/palette";
-import type { Level, TrackEdge } from "../game/types";
+import type { Level } from "../game/types";
 import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, perDistance, speed, unitShort, upkeepText } from "../game/format";
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
-import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, oneWayPicked, oneWayPieces, reversePicked, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, pickedTracks, oneWayTracks, reverseTracks, tracksOneWay, removePicked, switchPicked, tracksPicked, setTracks, autoTracks } from "../game/blueprintPick";
+import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
 import { TrackPicture, useAddTrack } from "./TrackPicture";
 import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
@@ -13,9 +13,6 @@ import { modeShown } from "../game/modes";
 import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
-import { setOneWays } from "../game/oneWay";
-import { purposeLines, purposeTracks, setTrackPurpose, sharedPurpose } from "../game/trackPurpose";
-import { mapBearing } from "../map/live";
 import { tipGrid } from "./tip";
 import { heldPlatformVersion, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
@@ -216,90 +213,6 @@ export function BlueprintPick() {
   );
 }
 
-/** The way a one-way piece runs, as an arrow turned to where its direction points on screen (its a-to-b bearing minus the map's). */
-function WayArrow({ e }: { e: TrackEdge }) {
-  const nodes = world.value?.nodes, a = nodes?.get(e.a), b = nodes?.get(e.b);
-  if (!a || !b) return null;
-  const [from, to] = e.oneWay === 2 ? [b, a] : [a, b];
-  const north = (to.lat - from.lat), east = (to.lng - from.lng) * Math.cos((from.lat * Math.PI) / 180);
-  const deg = (Math.atan2(east, north) * 180) / Math.PI - mapBearing.value;
-  return <span class="way-arrow" aria-hidden="true" style={{ transform: `rotate(${deg}deg)` }}><Icon.arrowUp /></span>;
-}
-
-/** T-3101: the one-way switch and Reverse for the picked single-track pieces; T-3746: for one piece too, with
- * its way as an arrow, and Use automatic way (T-3137) for the pieces pinned against the way their run gives. */
-function PickOneWay() {
-  const p = bpPicked.value, w = world.value;
-  const pieces = withShown(useMemo(() => oneWayPieces(p), [p, w]));
-  // T-4038: one track of double track (or a traced one) picked: the switch and Reverse act on that track
-  const tracks = pickedTracks(p);
-  if (tracks) {
-    const { all, some } = tracksOneWay(tracks);
-    // T-4775: tracks of 3+ whose way the player set take theirs from what they connect to again
-    const set = setTracks(tracks);
-    return (
-      <div class="group">
-        <button class={"btn text" + (all ? " on" : "")} aria-pressed={all} onClick={() => void oneWayTracks(tracks)}>{t("trackInspector.oneWay")}</button>
-        {some && <button class="btn text" onClick={() => void reverseTracks(tracks)}>{t("trackInspector.reverse")}</button>}
-        {set.length > 0 && <button class="btn text" onClick={() => void autoTracks(set)}>{t("trackInspector.autoWay")}</button>}
-      </div>
-    );
-  }
-  if (!pieces.length) return null;
-  const all = pieces.every((e) => e.oneWay), some = pieces.some((e) => e.oneWay);
-  const pinned = pieces.filter((e) => !!e.setWay && (e.setWay === 3 ? 0 : e.setWay) !== (e.autoWay ?? 0));
-  const auto = all && pieces.every((e) => !e.setWay);
-  return (
-    <div class="group">
-      <button class={"btn text" + (all ? " on" : "")} data-tip={auto ? t("trackInspector.oneWayAutoTip") : undefined} onClick={() => void oneWayPicked(pieces)}>{t("trackInspector.oneWay")}</button>
-      {pieces.length === 1 && pieces[0].oneWay ? <WayArrow e={pieces[0]} /> : null}
-      {some && <button class="btn text" onClick={() => void reversePicked(pieces)}>{t("trackInspector.reverse")}</button>}
-      {pinned.length > 0 && <button class="btn text" onClick={() => void setOneWays(pinned.map((e) => ({ edge: e.id, dir: 0 })))}>{t("trackInspector.autoWay")}</button>}
-    </div>
-  );
-}
-
-/** T-3973: the picked tracks open only to some lines: a switch, and the game's rail lines to tick, those running there now
- * first. Switching on keeps the lines there now, so it moves none; switching off opens the tracks to any line. */
-function PickPurpose() {
-  const p = bpPicked.value, w = world.value;
-  const [forced, setForced] = useState(false);
-  const tracks = useMemo(() => purposeTracks(), [p, w]);
-  const lines = useMemo(() => purposeLines(tracks), [tracks]);
-  useEffect(() => setForced(false), [p]);
-  if (!tracks.length || !lines.length) return null;
-  const shared = sharedPurpose(tracks);
-  const on = forced || shared !== null;
-  const ticked = new Set(shared ?? []);
-  const flip = () => {
-    if (on) {
-      setForced(false);
-      return void setTrackPurpose(tracks, [], true);
-    }
-    const here = lines.filter((l) => l.here).map((l) => l.num);
-    if (!here.length) return setForced(true);
-    void setTrackPurpose(tracks, here, false);
-  };
-  const tick = (num: number) => {
-    const now = ticked.has(num) ? [...ticked].filter((x) => x !== num) : [...ticked, num];
-    void setTrackPurpose(tracks, now, now.length === 0);
-  };
-  return (
-    <>
-      <div class="group">
-        <button class={"btn text" + (on ? " on" : "")} aria-pressed={on} onClick={flip}>{t("trackPurpose.toggle")}</button>
-      </div>
-      {on && (
-        <div class="group purpose-lines">
-          {lines.map((l) => (
-            <button key={l.num} class={"btn text" + (ticked.has(l.num) ? " on" : "")} aria-pressed={ticked.has(l.num)} onClick={() => tick(l.num)}>{l.name}</button>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
 /** T-3746, T-4864: Add point for a pick of one piece (blueprint or built), plus Construct for a blueprint piece. */
 function PickOnePiece() {
   const p = bpPicked.value, w = world.value;
@@ -417,8 +330,6 @@ export function BlueprintBar() {
           <button class="btn text" data-tip={t("blueprint.enableTip", { keyed: keys, key: switchKey })} disabled={!s.off} onClick={() => void switchPicked(false)}><Icon.switchOn /><span class="bp-label">{t("blueprint.enable")}</span></button>
         </div>
       )}
-      <PickOneWay />
-      <PickPurpose />
       <PickLimit />
       <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copy /><span class="bp-label">{t("blueprint.copy")}</span></button>
       <button class="btn text" data-tip={t("blueprint.removeTip", { keyed: true })} data-tip-muted={t("common.shiftSkip")} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>

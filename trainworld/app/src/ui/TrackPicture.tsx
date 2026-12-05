@@ -2,10 +2,11 @@
 // track of the place picked, red where trains head east (north on north-south track), blue the other way, grey both
 // ways, the picked ones bold, each with a small arrowhead at the end its trains head to (both ends two way, T-4848). A
 // click on a stroke picks that one track; on the one picked, the whole place again.
+// T-5457: on one track a click, and with Shift on any, makes it one way or two way; a right-click turns a one-way one around.
 // T-4024: with the whole place picked, a + above and below adds a track on that side (Add a track).
 
 import { t } from "../i18n";
-import { addTrackPicked, bpPicked, onlyOneKind, pickedTracks, pickPlace, selectPicked } from "../game/blueprintPick";
+import { addTrackPicked, bpPicked, oneWayPicked, oneWayPieces, oneWayTracks, onlyOneKind, pickedTracks, pickPlace, reversePicked, reverseTracks, selectPicked } from "../game/blueprintPick";
 import { boundOf, isPicked, placeTracks, type PlaceTrack } from "../game/oneTrack";
 import type { TrackEdge } from "../game/types";
 import { tool } from "../game/ui";
@@ -52,7 +53,7 @@ export function TrackPicture() {
   const top = whole ? row(tracks[0].edge) : null, bottom = whole ? row(tracks[tracks.length - 1].edge) : null;
   const up = useAddTrack(top ? [top.id] : [], top && leftUp(top) ? 1 : -1);
   const down = useAddTrack(bottom ? [bottom.id] : [], bottom && leftUp(bottom) ? -1 : 1);
-  if (!w || !place || tracks.length < 2) return null;
+  if (!w || !place || tracks.length < 1) return null;
   // where a track's trains head in the picture, whose right is east (north on north-south track): 1 right, -1 left, 0 both
   const heading = (tr: PlaceTrack): -1 | 0 | 1 => {
     if (tr.dir === null) return 0;
@@ -66,6 +67,17 @@ export function TrackPicture() {
     bpPicked.value = onlyOneKind(again ? { edges: place, stations: [] } : { edges: [tr.edge], stations: [], ...(tr.slot !== null ? { tracks: [{ edge: tr.edge, slot: tr.slot }] } : {}) });
     if (tool.peek() === "select") selectPicked();
   };
+  // T-5457: Shift-click flips a track one way / two way and right-click turns a one-way track around. They act on the
+  // picked tracks when this one is among them (a traced stretch, a picked run of pieces), else on this track alone.
+  const direct = (tr: PlaceTrack, turn: boolean) => {
+    if (tr.slot === null) {
+      const pieces = oneWayPieces(p), mine = pieces.some((e) => e.id === tr.edge) ? pieces : [row(tr.edge)];
+      return void (turn ? reversePicked(mine) : oneWayPicked(mine));
+    }
+    const ones = picked && isPicked(tr, picked, []) ? picked : [{ edge: tr.edge, slot: tr.slot }];
+    return void (turn ? reverseTracks(ones) : oneWayTracks(ones));
+  };
+  const tip = (tr: PlaceTrack, i: number) => [label(tr, i), ...(tr.dir === null ? [t("trackPicture.makeOneWay")] : [t("trackPicture.reverse"), t("trackPicture.makeTwoWay")])].join("\n");
   const h = PAD * 2 + STEP * (tracks.length - 1);
   const plus = (a: ReturnType<typeof useAddTrack>, e: TrackEdge, side: -1 | 1) => (
     <button class="btn icon tp-add" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
@@ -83,7 +95,9 @@ export function TrackPicture() {
           // the stroke runs into the head, its round end inside it
           const head = (to: 1 | -1) => { const tip = to > 0 ? W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
           return (
-            <g key={`${tr.edge}:${tr.slot}`} class="tp-track" onClick={() => pickTrack(tr)} role="button" aria-label={label(tr, i)} data-tip={label(tr, i)} aria-pressed={on}>
+            <g key={`${tr.edge}:${tr.slot}`} class="tp-track" role="button" aria-label={label(tr, i)} data-tip={tip(tr, i)} aria-pressed={on}
+              onClick={(e) => (e.shiftKey || tracks.length < 2 ? direct(tr, false) : pickTrack(tr))}
+              onContextMenu={(e) => { e.preventDefault(); if (tr.dir !== null) direct(tr, true); }}>
               <rect x={0} y={y - STEP / 2} width={W} height={STEP} fill="transparent" stroke="none" />
               <g opacity={on ? 1 : 0.55}>
                 <line x1={h <= 0 ? 1 + len : 2} x2={h >= 0 ? W - 1 - len : W - 2} y1={y} y2={y} stroke={c} stroke-width={on ? 4 : 2} stroke-linecap="round" />
