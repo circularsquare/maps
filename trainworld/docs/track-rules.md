@@ -106,6 +106,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
 | D1 | When plain search finds no cycle, a separate proposer lays the crossovers the cheapest cycle needs. | divergence | `wasm/turns.rs` `lay_turn`; `(target: T-5486)` proposer | `wasm/turns_tests.rs`; walk.mjs |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
+| E7 | A Terminal's scissors stub pools line capacity across both platforms so Terminals keep 30 tph while plain ends stay 15 tph. | exception to R27 | `(target: T-5414)` `capacity.rs` | `capacity/tests.rs` |
 
 ### Track edits under lines
 
@@ -132,7 +133,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | Kind | Target table | Cap (provisional) |
 |---|---|---|
 | rules | 40 | 40 |
-| exceptions | 6 | 20 |
+| exceptions | 7 | 20 |
 | divergences | 2 | 5 |
 
 The caps are provisional. They are reset from the first honest count after T-5484 lands, plus a little room.
