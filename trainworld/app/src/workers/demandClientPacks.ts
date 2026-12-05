@@ -157,6 +157,7 @@ export class DemandClientPacks {
   oldGameSwept = false;
   /** T-2756: when each pack download in flight started (before its headers came), for the status tag's slow-connection line */
   private downloadsOpen = new Map<object, number>();
+  private packsInFlight = new Map<CityId, Promise<[Uint8Array, Uint8Array]>>();
   /** T-173: worker 0 opens a small synthetic everyday layer before it is ready, and the other
    * solving workers get no city pack until then. With five workers opening New York's everyday
    * layer at once from the browser's baseline WebAssembly code, the optimised code came seconds
@@ -714,9 +715,21 @@ export class DemandClientPacks {
     }
   }
 
+  /** Callers asking for a pack at once (the load, the focus and side pools) share its download, each with
+   * its own .bin, since each hands it to a worker. The first caller's bytes too come a step after the download, so
+   * every copy is made before any caller runs (and transfers its own). */
+  downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+    const shared = this.packsInFlight.get(id);
+    if (shared) return shared.then(([header, bin]) => [header, bin.slice()]);
+    const p = this.fetchPack(id);
+    this.packsInFlight.set(id, p);
+    p.finally(() => this.packsInFlight.delete(id)).catch(() => {});
+    return p.then((got) => got);
+  }
+
   /** A city pack's header and .bin from the same build of it: the header is read again after the
    * .bin and they are fetched again if it changed meanwhile (T-484: a pack rewritten mid-load). */
-  async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+  private async fetchPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
     for (let attempt = 0; ; attempt++) {
       // T-1533: the zone in view's pack ahead of the other downloads waiting for a connection
       const high = id === activeCity.peek();

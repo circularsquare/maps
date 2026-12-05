@@ -13,8 +13,7 @@ import { EARTH_R, makeFrame } from "./frame";
 import type { StationInput } from "./types";
 import { zoneAt } from "./zones";
 import { dataUrl } from "./dataBase";
-import { fetchRange } from "../workers/rangeFetch";
-import { patientFetch } from "../workers/patientFetch";
+import { fetchRange, packHeader } from "../workers/rangeFetch";
 
 // A step onto water, or a diagonal past a water corner, costs WATER_COST land steps (T-1164).
 const ORTH = 70, DIAG = 99, INF = 0x7fffffff, WATER_COST = 3, RING = 512;
@@ -42,10 +41,11 @@ function loadGrid(id: CityId) {
   if (loading.has(id)) return;
   const p = (async () => {
     const base = dataUrl(id);
-    const head = await (await patientFetch(base + ".json")).json();
-    const wb = head.routes?.walk;
-    const row = head.arrays?.find((a: { name: string }) => a.name === "walk_row");
-    const xs = head.arrays?.find((a: { name: string }) => a.name === "walk_x");
+    // the header fetchRange reads for the .bin, one download
+    const head = await packHeader(base);
+    const wb = head?.routes?.walk;
+    const row = head?.arrays?.find((a: { name: string }) => a.name === "walk_row");
+    const xs = head?.arrays?.find((a: { name: string }) => a.name === "walk_x");
     if (!wb || !row || !xs) return void grids.set(id, null);
     const buf = await fetchRange(base + ".bin", row.offset as number, xs.offset + xs.count * 2);
     grids.set(id, {
