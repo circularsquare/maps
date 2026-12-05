@@ -24,7 +24,7 @@ import { useRef, useState } from "preact/hooks";
  * 2 boarding only, 3 disembarking only, as Construct will leave them; `held` (T-4829): the edge above (bit 0) and below (bit 1)
  * that a constructed station lays or takes away only at Construct; `edgePrice` (T-4998): US$M Construct will add if the missing edge is added */
 interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
-/** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track (shown only), 1 or 2
+/** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track, 1 or 2
  * where a station would go (on node `id`, on piece `id`); `moves` (T-5444): its platforms may move between its tracks,
  * as the sim's `move_platform` takes them; `price` US$M a constructed station pays for its second platform */
 interface Group { station: number; kind: number; moves: boolean; id: number; price: number; rows: Row[] }
@@ -219,6 +219,8 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   };
   const remove = (sl: Slot) => {
     const g = sl.group;
+    // T-5445: a by-track node station's platform (no edges) goes as an anchor's does, both its edges taken away
+    if (g.kind === 3 && platforms(g) > 1) return void change({ op: "platformEdges", node: g.station, platform: sl.row.platform, right: p.right, up: 0, down: 0 });
     if (platforms(g) > 1) {
       if (looped(g)) return void change({ op: "stationTracks", node: g.station, one: true });
       const keep = g.rows.find((r) => r !== sl.row && r.platform >= 0 && r.way !== 3);
@@ -287,7 +289,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const joined = (i: number) => !!(slots[i][1]?.on && slots[i + 1]?.[0]?.on);
     const slotEl = (sl: Slot | null, key: string, row: number, below: boolean, sep?: boolean) => {
       const edged = sl?.edge !== undefined;
-      const clickable = !fixed || edged;
+      const clickable = !fixed || edged || (!!sl?.on && g.station >= 0 && !looped(g));
       const gap = gapKey(g.station, below ? row + 1 : row);
       const targets = targetsOf[row][below ? 1 : 0];
       const draggable = targets.size > 0;

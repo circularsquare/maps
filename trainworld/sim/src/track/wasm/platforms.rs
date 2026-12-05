@@ -90,36 +90,11 @@ fn buffer_side(net: &Network, s: u32) -> Option<u8> {
     (p.n == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
-/// T-5140: resolve `(edge, slot, want_way_bit)` for platform `place` of `by_track` station `s` on arrival `side` (0 or 1).
-fn track_at_place(net: &Network, s: u32, side: u8, place: u8) -> Option<(u32, usize, u8)> {
-    if side >= 2 || !net.node_ok(s) || !net.by_track(s) {
-        return None;
-    }
-    if let Some((e, _)) = net.anchor_of(s).filter(|a| net.edge_ok(a.0)) {
-        let slot = net.edge_recs[e as usize].slot_of(place)? as usize;
-        let bit = if side == 0 { WAY_AB } else { WAY_BA };
-        return Some((e, slot, bit));
-    }
-    let p = &net.node_ports[s as usize];
-    let k = (0..p.n as usize).find(|&k| p.side[k] == side && net.edge_ok(p.end[k] >> 1))?;
-    let c = p.end[k];
-    let e = c >> 1;
-    let w = c & 1;
-    let n = net.edge_recs[e as usize].recs().len();
-    let as_is = (p.side[k] == 1) == (w == 0);
-    let slot = if as_is { place as usize } else { n.checked_sub(1 + place as usize)? };
-    if slot >= n {
-        return None;
-    }
-    let bit = if w == 0 { WAY_BA } else { WAY_AB };
-    Some((e, slot, bit))
-}
-
 /// T-5140: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) for `open_line` in Exact stops
 /// mode: either its track already carries `side`, or it is a flexible multi-track slot not purpose-barred and not
 /// manually locked one-way (`TrackRec::set` on 3+ tracks).
 fn place_flexible(net: &Network, s: u32, side: u8, place: u8, open_line: Option<u32>) -> bool {
-    let Some((e, slot, bit)) = track_at_place(net, s, side, place) else { return false };
+    let Some((e, slot, bit)) = net.place_track(s, side, place) else { return false };
     let recs = net.edge_recs[e as usize].recs();
     let Some(rec) = recs.get(slot) else { return false };
     if !net.key_open_to(e, rec.key, open_line) {
@@ -569,7 +544,7 @@ impl TrackApi {
         if !place_flexible(net, station, side, place, open) {
             return vec![];
         }
-        let Some((edge, slot, want_bit)) = track_at_place(net, station, side, place) else { return vec![] };
+        let Some((edge, slot, want_bit)) = net.place_track(station, side, place) else { return vec![] };
         if net.slot_ways(edge).get(slot).copied().unwrap_or(0) & want_bit != 0 {
             return vec![];
         }
@@ -1280,7 +1255,7 @@ fn station_platforms(net: &Network, line: u32, d: &LineData, s: u32, out: &mut V
         let places = if side < 2 { net.side_places(s, side) } else { vec![] };
         // T-3973: no button for a platform on a track closed to the line
         let all = places.len();
-        let places: Vec<_> = places.into_iter().filter(|&p| net.anchor_of(s).map_or(true, |(e, _)| net.key_open_to(e, p, open))).collect();
+        let places: Vec<_> = places.into_iter().filter(|&p| net.place_open_to(s, side, p, open)).collect();
         if all > 0 && places.is_empty() {
             continue;
         }

@@ -463,10 +463,38 @@ impl Network {
 
     /// Whether the station platform `(station, side, place)` itself still exists, serves `side`, and is open to `open`.
     pub fn exact_plat_exists(&self, (st, side, place): (u32, u8, u8), open: Option<u32>) -> bool {
-        self.node_ok(st)
-            && self.is_station(st)
-            && self.side_places(st, side).contains(&place)
-            && self.anchor_of(st).map_or(true, |(e, _)| self.key_open_to(e, place, open))
+        self.node_ok(st) && self.is_station(st) && self.side_places(st, side).contains(&place) && self.place_open_to(st, side, place, open)
+    }
+
+    /// T-3973, T-5445: whether platform `place` of station `n`, reached from `side`, is on a track open to `open`
+    /// (`key_open_to`): an anchor's key on its piece, a by-track node station's slot on the piece trains arrive by.
+    /// Open where the track can't be found.
+    pub fn place_open_to(&self, n: u32, side: u8, place: u8, open: Option<u32>) -> bool {
+        if let Some((e, _)) = self.anchor_of(n) {
+            return self.key_open_to(e, place, open);
+        }
+        let Some((e, slot, _)) = self.place_track(n, side, place) else { return true };
+        self.edge_recs[e as usize].recs().get(slot).map_or(true, |r| self.key_open_to(e, r.key, open))
+    }
+
+    /// T-5140: the track of platform `place` of by-track station `s` that trains arriving from `side` (0 or 1) stop on,
+    /// as (piece, slot, the way bit they arrive on there).
+    pub fn place_track(&self, s: u32, side: u8, place: u8) -> Option<(u32, usize, u8)> {
+        if side >= 2 || !self.node_ok(s) || !self.by_track(s) {
+            return None;
+        }
+        if let Some((e, _)) = self.anchor_of(s).filter(|a| self.edge_ok(a.0)) {
+            let slot = self.edge_recs[e as usize].slot_of(place)? as usize;
+            return Some((e, slot, if side == 0 { WAY_AB } else { WAY_BA }));
+        }
+        let p = &self.node_ports[s as usize];
+        let k = (0..p.n as usize).find(|&k| p.side[k] == side && self.edge_ok(p.end[k] >> 1))?;
+        let c = p.end[k];
+        let e = c >> 1;
+        let n = self.edge_recs[e as usize].recs().len();
+        let as_is = (p.side[k] == 1) == (c & 1 == 0);
+        let slot = if as_is { place as usize } else { n.checked_sub(1 + place as usize)? };
+        (slot < n).then_some((e, slot, if c & 1 == 0 { WAY_BA } else { WAY_AB }))
     }
 
     /// T-4897, T-5202: whether an exact line's stored stop point `(station, side, place)` holds: the platform still

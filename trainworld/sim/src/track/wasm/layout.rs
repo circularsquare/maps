@@ -22,6 +22,8 @@ impl TrackApi {
         // (a platform naming no track beside those that do is the second one a one-platform station on 3 or more tracks is given: left out)
         // every platform on a live piece's track: piece, key, its faces as that piece's own left and right, and the first one's place
         let (mut plats, mut first, mut by_node) = (vec![], None, 0usize);
+        // T-5445: a by-track node station's tracks with a platform (node, axis slot)
+        let mut slots: Vec<(u32, u8)> = vec![];
         for &m in &nodes {
             for (_, p) in net.node_platforms(m) {
                 match p.at() {
@@ -29,11 +31,17 @@ impl TrackApi {
                         first = first.or(Some((piece, mid)));
                         plats.push((piece, key, net.face_on_piece(piece, mid, face_planned(face))));
                     }
+                    Some(PlatformAt::Slot(s)) if !slots.contains(&(m, s)) => slots.push((m, s)),
+                    Some(PlatformAt::Slot(_)) => {}
                     _ => by_node += 1,
                 }
             }
         }
         let Some((e, mid)) = first else {
+            if !slots.is_empty() {
+                // (slot platforms have no faces, so as a station from before faces: Side, or Single on one track)
+                return Some(if slots.len() < 2 { (TEMPLATE_SINGLE, 1) } else { (TEMPLATE_SIDE, slots.len().clamp(2, MAX_TRACKS) as u8) });
+            }
             // a station by its node's axis: one platform, or one each way
             return Some(if by_node <= 1 { (TEMPLATE_SINGLE, 1) } else { (TEMPLATE_SIDE, 2) });
         };

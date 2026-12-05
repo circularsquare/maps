@@ -1159,8 +1159,8 @@ impl TrackApi {
             }
             net.node_platforms(node).any(|(_, p)| match p.at() {
                 Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
+                Some(PlatformAt::Slot(s)) => net.axis_slot(node, t) == Some(s),
                 None => true,
-                _ => false,
             })
         };
         if let Some((e, _)) = net.anchor_of(node) {
