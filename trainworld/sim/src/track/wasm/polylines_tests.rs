@@ -325,16 +325,17 @@ fn lead_runs_onto_the_track_it_reaches() {
     let len = n.edge_len[e as usize];
     let at = |i: usize| [pts[i * PT_STRIDE], pts[i * PT_STRIDE + 1]];
     let near = |p: [f64; 2], r: [f64; 3]| (p[0] - r[0]).hypot(p[1] - r[1]);
-    let rail = |t| RailAt::new(n, &spreads, t, [n.track(t).off; 2]);
+    let rail = |t| RailAt::new(n, &spreads, t);
     assert!(near(at(0), rail(p).point(len)) < 1e-6, "starts on the joined track at the node");
     assert!(near(at(count - 1), rail(q).point(len - TAPER_M)) < 1e-6, "ends on the track it reaches");
     // the line's view: track q's b end moves onto p where the piece across b is the lead's single
-    let ends = [to; 2];
-    assert_eq!(lead_ends(&[lead], e, to, ends, [None, Some(99)]), ([to, from], 2));
-    assert_eq!(lead_ends(&[lead], e, to, ends, [None, Some(98)]), (ends, 0), "not over the lead");
-    assert_eq!(lead_ends(&[lead], e, from, [from; 2], [None, Some(99)]), ([from; 2], 0), "already the joined track");
-    let moved = RailAt::new(n, &spreads, q, [to, from]);
+    let (moved, bits) = lead_ends(&[lead], rail(q), [None, Some(99)]);
+    assert_eq!(bits, 2);
     assert!(near(at(0), moved.point(len)) < 1e-6, "the moved track meets the lead at the node");
+    let m0 = moved.point(0.0);
+    assert!(near([m0[0], m0[1]], rail(q).point(0.0)) < 1e-6, "its other end stays");
+    assert_eq!(lead_ends(&[lead], rail(q), [None, Some(98)]).1, 0, "not over the lead");
+    assert_eq!(lead_ends(&[lead], rail(p), [None, Some(99)]).1, 0, "already the joined track");
 }
 
 /// Emitting everything for a multi-station double + quad network with crossovers is quick (the map asks after every

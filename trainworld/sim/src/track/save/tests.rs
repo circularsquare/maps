@@ -1129,11 +1129,13 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
     let old_bytes = legacy.0;
     assert!(old_bytes.windows(4).any(|w| w == b"LPF1") && !old_bytes.windows(4).any(|w| w == b"LPF2"));
 
+    // (the blocks after LPF2, cut off above: the turnback crossovers' stored ends, T-5474, and the runs)
+    let upgraded = new_bytes.windows(4).rposition(|w| w == b"LTE2").map_or_else(|| strip_lrs1(&new_bytes), |p| new_bytes[..p].to_vec());
     for lv in [67, LEVEL] {
         let (back, unread) = decode_read_at(&old_bytes, lv).unwrap();
         assert_eq!(unread, 0, "legacy LPF1 unread at level {lv}");
         assert_eq!(back.line_plats(l), &want[..], "legacy LPF1 picks restored at level {lv}");
-        assert_eq!(encode(&back), strip_lrs1(&new_bytes), "re-encodes to LPF2 identically at level {lv}");
+        assert_eq!(encode(&back), upgraded, "re-encodes to LPF2 identically at level {lv}");
     }
 }
 
@@ -1855,4 +1857,67 @@ fn t5418_lte1_lte2_roundtrip_frame_and_validity() {
     let (r_slot, u_slot) = decode_read(&ok(0, 99)).unwrap();
     assert_eq!(u_slot, 0, "stale slot ref repaired quietly");
     assert!(r_slot.edge_recs[0].eases().is_empty());
+}
+
+/// T-5474: a save from before stored ends (below `ENDS_LEVEL`) has every track's ends stored once on load (all its
+/// track counts as laid, so an unjoined single's double closes onto it, as such saves were drawn); every end then meets
+/// a rail, it saves at `LEVEL` and loads back unchanged, and a save at `LEVEL` is loaded as stored (the migration does
+/// not run again over records the player set).
+#[test]
+fn t5474_pre_ends_save_stores_ends_once_on_load() {
+    use crate::track::lateral::TrackEase;
+    use crate::track::wasm::TrackApi;
+    use crate::track::world::TrackWorld;
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    let mut api = TrackApi::new(-74.0, 40.7, true);
+    api.set_cash(1e9);
+    // a double with a single off its loose end: joined to the double's north track at y 0, not joined at y 5000
+    for (y, joined) in [(0.0, true), (5000.0, false)] {
+        let r: Vec<f64> = free(0.0, y).into_iter().chain(free(3000.0, y)).collect();
+        assert_eq!(api.add_route(&r, &[], 2, false), 0, "{}", api.issue_kinds());
+        let net = &api.w.net;
+        let d = |k: u32| (net.node_x[k as usize] - 3000.0).hypot(net.node_y[k as usize] - y);
+        let n = (0..net.node_count() as u32).filter(|&k| net.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap();
+        if joined {
+            api.set_route_join(&[3000.0, 2.0, f64::NAN, f64::NAN]);
+        }
+        let r: Vec<f64> = [1.0, n as f64, 3000.0, y, 0.0].into_iter().chain(free(4500.0, y)).collect();
+        assert_eq!(api.add_route(&r, &[], 1, false), 0, "{}", api.issue_kinds());
+    }
+    let recs = |net: &Network| -> Vec<Vec<TrackEase>> { net.edge_recs.iter().map(|t| t.eases().to_vec()).collect() };
+    let laid = recs(&api.w.net);
+    assert!(laid.iter().any(|v| !v.is_empty()), "the unjoined single's end is stored eased onto the double: {laid:?}");
+    let bytes = encode(&api.w.net);
+
+    let (mut old, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    old.edge_recs.iter_mut().for_each(|t| t.set_eases(vec![]));
+    let old_bytes = encode(&old);
+    let (old, unread) = decode_read_at(&old_bytes, ENDS_LEVEL - 1).unwrap();
+    assert_eq!(unread, 0);
+    assert!(!old.ends_known, "a save below ENDS_LEVEL has no stored ends");
+    let w = TrackWorld::loaded(old, false);
+    assert!(w.net.ends_known);
+    let stored = recs(&w.net);
+    let dbl = (0..w.net.edge_count()).find(|&e| w.net.edge_ok(e as u32) && w.net.edge_tracks[e] == 2 && w.net.node_y[w.net.edge_a[e] as usize] > 1.0).unwrap();
+    assert_eq!(stored[dbl].len(), 2, "the unjoined single's double closes onto it: {stored:?}");
+    let all: Vec<u32> = (0..w.net.edge_count() as u32).collect();
+    assert!(w.net.end_eases(&all).is_empty(), "every end meets a rail across its node once stored");
+    let migrated = encode(&w.net);
+    let (back, unread) = decode_read_at(&migrated, LEVEL).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.ends_known);
+    let w = TrackWorld::loaded(back, false);
+    assert_eq!(recs(&w.net), stored, "loaded at LEVEL as stored");
+    assert_eq!(encode(&w.net), migrated, "round trip at LEVEL");
+
+    let (mut now, unread) = decode_read_at(&bytes, LEVEL).unwrap();
+    assert_eq!(unread, 0);
+    assert!(now.ends_known);
+    now.edge_recs.iter_mut().for_each(|t| t.set_eases(vec![]));
+    let flat = encode(&now);
+    let (now, _) = decode_read(&flat).unwrap();
+    let w = TrackWorld::loaded(now, false);
+    assert!(recs(&w.net).iter().all(|v| v.is_empty()), "a save at LEVEL keeps its records as saved");
+    assert_eq!(encode(&w.net), flat, "round trip at LEVEL");
 }

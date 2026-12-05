@@ -37,6 +37,10 @@ fn single_near(a: &TrackApi, x: f64, y: f64) -> u32 {
 fn track_of(a: &TrackApi, e: u32) -> TrackId {
     a.w.net.piece_tracks(e).next().unwrap()
 }
+/// Per track id, its stored offsets at its piece's a and b (`Network::track_end_offs`).
+pub(super) fn stored_ends(net: &Network) -> Vec<[f32; 2]> {
+    (0..net.track_id_count() as u32).map(|t| net.track_end_offs(TrackId(t)).map(|v| v as f32)).collect()
+}
 /// Piece `e` is straight, with no speed limit under its kind's top, and its track is drawn at `off` all along.
 fn straight_at(a: &TrackApi, e: u32, off: f32, case: &str) {
     let net = &a.w.net;
@@ -45,8 +49,7 @@ fn straight_at(a: &TrackApi, e: u32, off: f32, case: &str) {
     assert!(net.edge_limits(e, cap).iter().all(|l| l.v >= cap - 1e-9), "{case}: no limit under the top speed");
     let t = track_of(a, e);
     assert_eq!(net.track(t).off, off, "{case}: its own offset");
-    let (drawn, _) = net.drawn_tracks();
-    assert_eq!(drawn[t.0 as usize], [off; 2], "{case}: drawn there at both ends, no ease");
+    assert_eq!(stored_ends(net)[t.0 as usize], [off; 2], "{case}: drawn there at both ends, no ease");
 }
 /// Node `m`'s moves between piece `s` and the others, as (other piece's slot) for each, sorted and deduplicated.
 fn slots_met(a: &TrackApi, m: u32, s: u32) -> Vec<(u32, usize)> {
@@ -131,7 +134,7 @@ fn t4727_ends_on_different_lines_keep_the_centre_line() {
     let net = &a.w.net;
     let s2 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_a[e as usize] == f).unwrap();
     assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, None, "on its centre line");
-    let (drawn, _) = net.drawn_tracks();
+    let drawn = stored_ends(net);
     assert_eq!(drawn[track_of(&a, s1).0 as usize], [2.0, 2.0], "existing rail stays immutable at 2 m");
     assert_eq!(drawn[track_of(&a, s2).0 as usize], [2.0, 0.0], "new piece anchors on clicked loose end and eases to 0 m");
 }
@@ -202,7 +205,7 @@ fn t4865_track_spacing() {
     a.set_track_spacing(4.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let q4 = a.route_pieces[0];
-    let (drawn, _) = a.w.net.drawn_tracks();
+    let drawn = stored_ends(&a.w.net);
     let mut q6_end: Vec<f32> = a.w.net.piece_tracks(q6).map(|t| drawn[t.0 as usize][1]).collect();
     q6_end.sort_by(|x, y| y.total_cmp(x));
     assert_eq!(q6_end, vec![9.0, 3.0, -3.0, -9.0], "existing 6 m quad stays fixed");
@@ -269,7 +272,7 @@ fn t5091_extend_adjacent_tracks_from_wider_bundle() {
         let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
         let offs: Vec<Option<i16>> = a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect();
         assert_eq!(offs, want_cm, "{label}: stored offsets");
-        let (drawn, _) = a.w.net.drawn_tracks();
+        let drawn = stored_ends(&a.w.net);
         let mut got_drawn: Vec<[f32; 2]> = a.w.net.piece_tracks(d).map(|t| drawn[t.0 as usize]).collect();
         got_drawn.sort_by(|x, y| y[0].total_cmp(&x[0]));
         let want_f: Vec<[f32; 2]> = want_cm.iter().map(|c| [c.unwrap() as f32 / 100.0; 2]).collect();
@@ -311,7 +314,7 @@ fn t5091_extend_adjacent_tracks_from_wider_bundle() {
         assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, mid)), &[], k, false), 0, "6->{k}@{aim}: {}", a.issues());
         assert!(a.route_arc().is_empty(), "6->{k}@{aim}: straight");
         let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == k).unwrap();
-        let (drawn, _) = a.w.net.drawn_tracks();
+        let drawn = stored_ends(&a.w.net);
         let mut got: Vec<[f32; 2]> = a.w.net.piece_tracks(e).map(|t| drawn[t.0 as usize]).collect();
         got.sort_by(|x, y| y[0].total_cmp(&x[0]));
         let want: Vec<[f32; 2]> = want_f.iter().map(|&v| [v; 2]).collect();
@@ -377,8 +380,8 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     assert_eq!(b.w.net.edge_recs[s as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want2);
 }
 
-/// T-5128: `drawn_tracks_for` matches full `drawn_tracks` for the requested pieces, and extending a double off a quad
-/// side or from a shifted double produces clean geometry without O(world) preview work or refused-preview double sketches.
+/// T-5128: extending a double off a quad side or from a shifted double produces clean geometry without O(world) preview
+/// work or refused-preview double sketches.
 #[test]
 fn t5128_quad_side_and_shifted_double_preview() {
     let mut a = api();
@@ -405,15 +408,9 @@ fn t5128_quad_side_and_shifted_double_preview() {
     let rp0 = 5 + 4 * rnv;
     assert!((ref_pv[rp0 + 1] - 4.0).abs() < 0.1, "refused ghost starts on y=+4: {:?}", &ref_pv[rp0..rp0 + 3]);
 
-    // 2. Build shifted double and verify `drawn_tracks_for` equals `drawn_tracks` on the piece
+    // 2. Build a shifted double
     a.set_route_join(&[1000.0, 4.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, q_end), free(1400.0, 4.0)), &[], 2, true), 0, "shift: {}", a.issues());
-    let shift_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
-    let (all_drawn, _) = a.w.net.drawn_tracks();
-    let local_drawn = a.w.net.drawn_tracks_for(&[shift_edge]);
-    for t in a.w.net.piece_tracks(shift_edge) {
-        assert_eq!(local_drawn.get(&t).copied(), Some(all_drawn[t.0 as usize]), "drawn_tracks_for matches drawn_tracks");
-    }
 
     // 3. Extending from the shifted double across angles and distances produces clean geometry
     let shift_end = node_near(&a, 1400.0, 0.0);
@@ -571,27 +568,32 @@ fn t5147_t5171_unified_preview_matches_built_track() {
 }
 
 /// T-5171 (Slice 2): golden-vector contract for shared rail-drawing constants (`draw_params`) and evaluator
-/// (`eased_off_at`, `is_full_s`, `push_at`, `held_for` excluding crossovers) matching `network.ts`.
+/// (a stored end record as `ends.rs` lays it, `push_at`) matching `network.ts`.
 #[test]
 fn t5171_draw_params_and_golden_vectors() {
-    use crate::track::drawn::{eased_off_at, is_full_s};
+    use crate::track::lateral::{ease_value, taper_lens, Shape};
     use crate::track::net::{push_at, Push};
     assert_eq!(TrackApi::draw_params(), vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]);
+    // a track of a piece of `n` with base `own` laid to meet `ea` and `eb`, at `s` on a piece `len` m long
+    let eased = |n: usize, own: f64, ea: f64, eb: f64, s: f64, len: f64| {
+        let d = [ea - own, eb - own];
+        own + ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s)
+    };
     // 1. Single track easing from +2 m at a to own 0 over EASE_M = 80 m (len = 400 m)
-    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
-    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 20.0, 400.0) - 1.6875).abs() < 1e-12);
-    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
-    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
+    assert!((eased(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
+    assert!((eased(1, 0.0, 2.0, 0.0, 20.0, 400.0) - 1.6875).abs() < 1e-12);
+    assert!((eased(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
+    assert!((eased(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
     // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
-    assert!(is_full_s(1, 1.0, 4.0, -2.0));
-    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
-    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
-    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
-    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 100.0, 100.0) - (-2.0)).abs() < 1e-12);
+    assert_eq!(taper_lens(1, [3.0, -3.0], 100.0), [100.0, 100.0]);
+    assert!((eased(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
+    assert!((eased(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
+    assert!((eased(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
+    assert!((eased(1, 1.0, 4.0, -2.0, 100.0, 100.0) - (-2.0)).abs() < 1e-12);
     // 3. Multi-track linear taper over TAPER_M = 40 m (len = 200 m)
-    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 0.0, 200.0) - 0.0).abs() < 1e-12);
-    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.5).abs() < 1e-12);
-    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 2.0).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 0.0, 200.0) - 0.0).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.5).abs() < 1e-12);
+    assert!((eased(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 2.0).abs() < 1e-12);
     // 4. Station spread S-curve (`push_at`: platform [400..600], d = +3.0, l = [100, 100])
     let p = Push { piece: 0, key: 0, s: [400.0, 600.0], d: 3.0, l: [100.0, 100.0], v: [44.44, 44.44] };
     assert!((push_at(&p, 300.0, 1000.0) - 0.0).abs() < 1e-12);
@@ -599,7 +601,7 @@ fn t5171_draw_params_and_golden_vectors() {
     assert!((push_at(&p, 400.0, 1000.0) - 3.0).abs() < 1e-12);
     assert!((push_at(&p, 650.0, 1000.0) - 1.5).abs() < 1e-12);
     assert!((push_at(&p, 700.0, 1000.0) - 0.0).abs() < 1e-12);
-    // 5. Crossover in both directions (N->S and S->N) is never warped by `held_for`
+    // 5. A crossover in both directions (N->S and S->N) is stored as one full-length S
     for (y0, y1) in [(2.0, -2.0), (-2.0, 2.0)] {
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -608,14 +610,13 @@ fn t5171_draw_params_and_golden_vectors() {
         a.set_route_join(&[300.0, y0 * k, 500.0, y1 * k]);
         assert_eq!(a.add_route(&ends([2.0, e as f64, 300.0, 0.0, 0.0], [2.0, e as f64, 500.0, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
         let xo = a.route_pieces[0];
-        let (drawn, _) = a.w.net.drawn_tracks();
         let t = a.w.net.piece_tracks(xo).next().unwrap();
-        let tr = a.w.net.track(t);
-        assert!(a.w.net.held_for(xo, tr.off as f64, drawn[t.0 as usize]).is_none(), "crossover ({y0}->{y1}) must not be held");
-        // Quarter-point must match symmetric smoothstep (not flattened by a hold)
+        let (tr, drawn) = (a.w.net.track(t), a.w.net.track_end_offs(t));
+        assert!((drawn[0] - y0).abs() < 1e-3 && (drawn[1] - y1).abs() < 1e-3, "crossover ({y0}->{y1}) meets both tracks: {drawn:?}");
+        // Quarter-point must match symmetric smoothstep
         let len = a.w.net.edge_len[xo as usize];
         let q = a.w.net.track_off_at(xo, tr.key, len * 0.25);
-        let want = eased_off_at(1, tr.off as f64, drawn[t.0 as usize][0] as f64, drawn[t.0 as usize][1] as f64, len * 0.25, len);
+        let want = eased(1, tr.off as f64, drawn[0], drawn[1], len * 0.25, len);
         assert!((q - want).abs() < 1e-6, "crossover ({y0}->{y1}) quarter off {q} vs {want}");
     }
 }
@@ -675,7 +676,7 @@ fn t5172_set_route_pick_identity_and_standard_double_link() {
     assert!(loaded.load(&bytes), "legacy Left/Right save loads");
     assert_eq!(loaded.w.net.end_join(br << 1), Join::Left);
     assert_ne!(loaded.w.net.edge_way(br), 0, "legacy Left/Right still infers one-way");
-    let (drawn, _) = loaded.w.net.drawn_tracks();
+    let drawn = stored_ends(&loaded.w.net);
     let t = loaded.w.net.piece_tracks(br).next().unwrap();
     assert!((drawn[t.0 as usize][0] - 2.0).abs() < 1e-3, "legacy Left/Right still draws at +2 m");
 }
@@ -715,28 +716,6 @@ fn t5207_shifted_single_connecting_curve_has_no_kink() {
     let conn2 = a.route_pieces[0];
     let min_kmh2 = a.w.net.edge_limits(conn2, a.w.net.v_cap(conn2)).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
     assert!(min_kmh2 > 40.0, "connecting curve must be smooth: min_kmh2={min_kmh2:.1}");
-}
-
-/// T-5219 (G2): held-offset lateral clearance alongside a 4-track piece uses the 4-track outer rail offset
-/// (`(tracks - 1) * half_gap - g = 6.0 - g`), not single-track clearance (`2.0 - g / 2.0`).
-#[test]
-fn t5219_held_clearance_uses_outer_track_span_for_3plus_bundles() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
-    let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    let k = a.w.net.k_at(0.0);
-    // Shallow single-track branch leaving the outer north rail (+6 m) at ~3 deg north of east
-    a.set_route_pick(&[main as f64, 0.0, 1500.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-    assert_eq!(a.add_route(&ends([2.0, main as f64, 1500.0, 0.0, 0.0], free(2500.0, 50.0)), &[], 1, false), 0, "{}", a.issues());
-    let br = a.route_pieces[0];
-    // Unshifted single (`own = 0.0`) whose start end meets the 4-track outer north rail (`+6.0 m`).
-    let ends = [6.0f32, 0.0f32];
-    let held = a.w.net.held_for(br, 0.0, ends).expect("branch beside 4-track main must be held");
-    // At s = 40 m, branch centreline is ~2 m north of main centreline (still 4 m inside the +6 m outer rail).
-    // With 4-track clearance (6 - g ~ 4 m), hold_off is ~4 m; the old single-track fallback gave only ~1 m.
-    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(br), 40.0);
-    let ho = crate::track::drawn::hold_off(&held, 40.0, x, y, k);
-    assert!(ho.abs() > 3.0, "expected 4-track outer-rail clearance (>3 m) at s=40 m, got {ho:.2} m");
 }
 
 /// T-5230: extending a spread 4-track station end auto-matches the spread track positions (and continues matching on
@@ -911,14 +890,11 @@ fn t5261_single_track_tail_merge_without_teleporting_blueprint() {
         assert!(!crate::track::capacity::junction_crosses(&a.w.net, n1), "reverse={reverse}: no false crossing at N1");
         let merge_tr = track_of(&a, merge_e);
         let merge_own = a.w.net.track(merge_tr).off as f64;
-        let merge_ends = a.w.net.drawn_tracks_for(&[merge_e])[&merge_tr];
-        assert!(
-            crate::track::drawn::is_full_s(1, merge_own, merge_ends[0] as f64, merge_ends[1] as f64),
-            "reverse={reverse}: full S: own={merge_own}, ends={merge_ends:?}"
-        );
+        let merge_ends = a.w.net.track_end_offs(merge_tr);
+        assert!((merge_ends[0] - merge_own) * (merge_ends[1] - merge_own) < -1e-6, "reverse={reverse}: full S: own={merge_own}, ends={merge_ends:?}");
         let (want_a, want_b) = if !reverse { (left_off, right_off) } else { (-right_off, -left_off) };
-        assert!((merge_ends[0] as f64 - want_a).abs() < 0.05, "reverse={reverse}: end_a {} vs {want_a}", merge_ends[0]);
-        assert!((merge_ends[1] as f64 - want_b).abs() < 0.05, "reverse={reverse}: end_b {} vs {want_b}", merge_ends[1]);
+        assert!((merge_ends[0] - want_a).abs() < 0.05, "reverse={reverse}: end_a {} vs {want_a}", merge_ends[0]);
+        assert!((merge_ends[1] - want_b).abs() < 0.05, "reverse={reverse}: end_b {} vs {want_b}", merge_ends[1]);
 
         // 7. Save/load and undo round-trip cleanly.
         let bytes = a.save();
@@ -1927,8 +1903,8 @@ fn t5399_spread_double_to_spread_double_invariant() {
 }
 
 /// T-5418b: a network for the split properties: 0 a 12 m double tapering to 4 m (stored linear records), 1 a single
-/// easing off the end of a double (`drawn_at` alone, nothing stored), 2 a shallow ~400 m single held off a double
-/// beside it, 3 a 4-track piece under a spread station, 4 a single easing off the end of a double into a 150 m curve.
+/// easing off the end of a double (its join's end stored when set), 2 a shallow ~400 m single branching off a double,
+/// 3 a 4-track piece under a spread station, 4 a single easing off the end of a double into a 150 m curve.
 /// Returns the piece the case is about.
 fn t5418_scene(kind: usize) -> (TrackApi, u32) {
     let mut a = api();
@@ -1954,7 +1930,7 @@ fn t5418_scene(kind: usize) -> (TrackApi, u32) {
         }
         2 => {
             // a single leaving the middle of a double, its end joined to the south track (right, looking out along it as it
-            // heads south-east), held off the main beside it
+            // heads south-east)
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
             let main = a.route_pieces[0];
             assert_eq!(t5418_split(&mut a, main, 500.0), 0, "{}", a.issues());
@@ -1975,12 +1951,11 @@ fn t5418_scene(kind: usize) -> (TrackApi, u32) {
 }
 
 /// Single `e` on its centre line, its end at node `n` joined to the `side` track of the double across (`Join::Left` /
-/// `Join::Right`), so `drawn_at` draws that end off its line with nothing stored.
+/// `Join::Right`), set as an edit, which stores that end where it meets the double.
 fn t5418_side_joined(a: &mut TrackApi, e: u32, n: u32, side: crate::track::tracks::Join) {
     let mut d = a.w.net.edge_data(e).unwrap();
     d.tracks.recs_mut()[0].off = None;
     d.tracks.set_join(if d.a == n { 0 } else { 1 }, side);
-    d.tracks.clear_eases();
     a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
 }
 
@@ -1994,7 +1969,7 @@ fn t5418_records(a: &TrackApi) -> Vec<(u32, Vec<crate::track::tracks::TrackEase>
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).map(|e| (e, a.w.net.edge_recs[e as usize].eases().to_vec())).collect()
 }
 
-/// T-5418b property (notes/T-5418.md §4 b1, b2): on tapered doubles, eased singles, a held single and a spread 4-track
+/// T-5418b property (notes/T-5418.md §4 b1, b2): on tapered doubles, eased singles, a branch single and a spread 4-track
 /// piece, any sequence of splits at random chainage moves no rail by more than 1 mm; the halves' records joined back
 /// (`lateral::concat`) give the drawn profile before the split with no more records; undo restores every record bitwise.
 #[test]
@@ -2021,7 +1996,7 @@ fn t5418_split_join_never_moves_rails() {
             let e = if step % 2 == 0 && a.w.net.edge_ok(focus) { focus } else { live[(rnd() * live.len() as f64) as usize % live.len()] };
             let len = a.w.net.edge_len[e as usize];
             let s = 2.0 + rnd() * (len - 4.0);
-            let (before, eff) = (snapshot_rails(&a.w.net, 2.0), a.w.net.effective_eases(e, len));
+            let (before, eff) = (snapshot_rails(&a.w.net, 2.0), a.w.net.edge_recs[e as usize].eases().to_vec());
             let was: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).collect();
             if t5418_split(&mut a, e, s) != 0 {
                 continue;
@@ -2086,7 +2061,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
         let kind = case % 5;
         let (mut a, focus) = t5418_scene(kind);
         let (pieces, snap) = (live(&a).len(), snapshot_rails(&a.w.net, 2.0));
-        let drawn: usize = live(&a).iter().map(|&e| a.w.net.effective_eases(e, a.w.net.edge_len[e as usize]).len()).sum();
+        let drawn: usize = live(&a).iter().map(|&e| a.w.net.edge_recs[e as usize].eases().len()).sum();
         let (nodes0, edges0) = ((0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect::<Vec<u32>>(), live(&a));
         for step in 0..1 + (rnd() * 3.0) as usize {
             let long: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_len[e as usize] > 6.0).collect();
@@ -2186,16 +2161,16 @@ fn t5427_overfull_joint_is_not_joinable() {
     }
 }
 
-/// T-5418b (§2.3): `drawn_at`'s ramp on top of a track's stored records is captured on a split (`effective_eases`), so a
-/// single eased half by a stored record and half by its drawn end keeps its rail wherever it is split.
+/// T-5474 (R7): an edit that sets a piece's records itself (here half its end's ease) stores them as given, nothing laid
+/// on top (`laid_by`), and the single keeps its rail wherever it is split.
 #[test]
-fn t5418_extra_survives_split() {
+fn t5474_set_records_are_stored_as_given() {
     use crate::track::lateral::{Shape, TrackEase};
     let (mut a, sgl) = t5418_scene(1);
     let t = a.w.net.piece_tracks(sgl).next().unwrap();
-    let (own, ends) = (a.w.net.track(t).off as f64, a.w.net.drawn_tracks_for(&[sgl])[&t]);
+    let (own, ends) = (a.w.net.track(t).off as f64, a.w.net.track_end_offs(t));
     let near_a = a.w.net.edge_a[sgl as usize] == node_near(&a, 300.0, 0.0);
-    let d0 = ends[if near_a { 0 } else { 1 }] as f64 - own;
+    let d0 = ends[if near_a { 0 } else { 1 }] - own;
     assert!(d0.abs() > 0.5, "the single's end is drawn onto the double's track: {ends:?} off {own}");
     let mut d = a.w.net.edge_data(sgl).unwrap();
     let len = a.w.net.edge_len[sgl as usize];
@@ -2208,7 +2183,8 @@ fn t5418_extra_survives_split() {
     a.w.apply(Op::Edge { id: sgl, data: Some(d) }).unwrap();
     let net = &a.w.net;
     let len = net.edge_len[sgl as usize];
-    assert_eq!(net.effective_eases(sgl, len).len(), 2, "drawn_at still meets the double's track, on top of the stored half");
+    assert_eq!(net.edge_recs[sgl as usize].eases(), &[half][..], "stored as given");
+    assert!((net.track_end_offs(t)[if near_a { 0 } else { 1 }] - own - d0 / 2.0).abs() < 1e-3, "half way to the double's track");
     let snap = snapshot_rails(&a.w.net, 2.0);
     for s in [10.0, 30.0, 60.0] {
         assert_eq!(t5418_split(&mut a, sgl, if near_a { s } else { len - s }), 0, "{}", a.issues());
@@ -2217,32 +2193,49 @@ fn t5418_extra_survives_split() {
     }
 }
 
-/// T-5418b (§2.3): a hold belongs to the run, so a ~400 m held single split at 100 m or 350 m draws as it did, each half
-/// held as the whole was (measured along the run).
+/// T-5474 (R3, R12): a double drawn on from the loose end of a one-way single leaves the single where it was; only the
+/// double is eased to meet it.
 #[test]
-fn t5418_hold_split_invariant() {
+fn t5474_double_from_a_one_way_single_keeps_the_single() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let s = single_near(&a, 0.0, 0.0);
+    assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
+    let t = track_of(&a, s);
+    let (recs, offs) = (a.w.net.edge_recs[s as usize].eases().to_vec(), a.w.net.track_end_offs(t));
+    let snap: Vec<_> = snapshot_rails(&a.w.net, 2.0).into_iter().filter(|r| r.0 == s).collect();
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(s), "the single is still its piece");
+    assert_eq!(a.w.net.edge_recs[s as usize].eases(), &recs[..], "no record laid on the single");
+    assert_eq!(a.w.net.track_end_offs(t), offs, "the single's ends stay");
+    assert_rails_kept("double from a one-way single", &a.w.net, &snap, 1.0);
+    let (net, d) = (&a.w.net, a.route_pieces[0]);
+    let at_j = |e: u32| if net.edge_a[e as usize] == j { 0 } else { 1 };
+    let near: Vec<f64> = net.piece_tracks(d).map(|u| net.track_end_offs(u)[at_j(d)]).collect();
+    assert!(near.iter().any(|v| (v.abs() - offs[at_j(s)].abs()).abs() < 1e-3), "a track of the double meets the single: {near:?} vs {offs:?}");
+}
+
+/// T-5418b (§2.3): a ~400 m branch single split at 100 m or 350 m draws as it did, each half's drawn polyline on its
+/// stored rail.
+#[test]
+fn t5418_branch_split_invariant() {
     let (mut a, br) = t5418_scene(2);
-    let t = a.w.net.piece_tracks(br).next().unwrap();
-    let ends = a.w.net.drawn_tracks_for(&[br])[&t];
-    assert!(a.w.net.held_for(br, a.w.net.track(t).off as f64, ends).is_some(), "the branch is held off the main");
     let snap = snapshot_rails(&a.w.net, 2.0);
     for s in [100.0, 350.0] {
         assert_eq!(t5418_split(&mut a, br, s), 0, "{}", a.issues());
-        assert_rails_kept(&format!("held single split at {s}"), &a.w.net, &snap, 1.0);
+        assert_rails_kept(&format!("branch single split at {s}"), &a.w.net, &snap, 1.0);
         let halves: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
         assert_eq!(halves.len(), 2);
         let rails = snapshot_rails(&a.w.net, 2.0);
         for &h in &halves {
-            let run = a.w.net.corridor_run(h);
-            assert!(run.len > 390.0 && run.ends[0].0 != run.ends[1].0, "half {h} runs on across the split: {run:?}");
-            // the drawn polyline (`preview_route_pieces`) follows the held rail on a half that only holds, as on one that moves
             let (pts, ..) = super::draw::preview_route_pieces(&a.w.net, &[h]);
             let line: Vec<[f64; 2]> = pts.chunks(3).map(|p| [p[0], p[1]]).collect();
             let worst = rails.iter().filter(|r| r.0 == h).flat_map(|r| r.2.iter()).map(|&[x, y]| point_to_polyline_dist(&line, x, y) / a.w.net.k_at(y)).fold(0.0, f64::max);
-            assert!(worst < 0.05, "split at {s}: half {h} (run from {:.1}) drawn {worst:.3} m off its held rail", run.start);
+            assert!(worst < 0.05, "split at {s}: half {h} drawn {worst:.3} m off its rail");
         }
         assert_eq!(a.undo(), 0, "{}", a.issues());
-        assert_rails_kept(&format!("held single split at {s} undone"), &a.w.net, &snap, 1.0);
+        assert_rails_kept(&format!("branch single split at {s} undone"), &a.w.net, &snap, 1.0);
     }
 }
 
@@ -2272,7 +2265,7 @@ fn t5418_stub_extend_shifts_and_extends_eases() {
     let (a, e) = t5418_scene(0);
     let net = &a.w.net;
     let (len, cut, on) = (net.edge_len[e as usize], 30.0, 7.5);
-    let eff = net.effective_eases(e, len);
+    let eff = net.edge_recs[e as usize].eases().to_vec();
     assert!(!eff.is_empty());
     let keys: Vec<u8> = net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
     let ([first, _], _) = net.slice_lateral(e, [u32::MAX - 1, e], cut, len, [on, 0.0]);

@@ -80,7 +80,7 @@ pub(super) struct PlannedManualCrossover {
 }
 
 /// Build the crossover single-track `EdgeData`, centred at the midpoint of `off_a` and `off_b` (m, left looking a->b)
-/// so long or off-centre crossovers render as a monotonic full-length smooth S (`drawn.rs::is_full_s`).
+/// so its linked ends, stored when it is laid (`ends.rs`), make one monotonic full-length smooth S.
 pub(super) fn crossover_single_data(
     a: u32,
     b: u32,

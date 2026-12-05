@@ -118,18 +118,16 @@ impl TrackApi {
     /// a, 3 both), offset from the piece's centre line (m, left looking from a to b), partner's track id (-1 none), and
     /// the offset it is drawn at where it meets the node at the piece's end a and end b; then the single-lead links to
     /// draw, 6 numbers each: node, the piece it runs along, its end there (0 a, 1 b), the offsets (m, as the tracks')
-    /// of the track it leaves at the node and the one it reaches, and the single track's piece (`Network::drawn_tracks`).
+    /// of the track it leaves at the node and the one it reaches, and the single track's piece (`Network::leads_at`).
     pub fn track_rows(&self) -> Vec<f32> {
         let n = &self.w.net;
-        let (at, leads) = n.drawn_tracks();
+        let live: Vec<u32> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect();
+        let leads = n.leads_at(&live);
         let mut out = vec![0.0];
-        for e in 0..n.edge_count() as u32 {
-            if !n.edge_ok(e) {
-                continue;
-            }
+        for &e in &live {
             for t in n.piece_tracks(e) {
                 let tr = n.track(t);
-                let d = at[t.0 as usize];
+                let d = n.track_end_offs(t).map(|v| v as f32);
                 out.extend([t.0 as f32, e as f32, tr.way as f32, tr.off, tr.partner.map_or(-1.0, |p| p.0 as f32), d[0], d[1]]);
             }
         }
@@ -533,7 +531,7 @@ fn entry_tracks(n: &Network, path: &[PathEntry]) -> Vec<u8> {
 
 #[cfg(test)]
 mod drawn_tests {
-    //! T-3955: where each track is drawn at its ends (`Network::drawn_tracks`), both running sides.
+    //! T-3955: where each track is drawn at its ends (`track_rows`, stored when laid: `ends.rs`), both running sides.
     use super::*;
 
     fn api(right_hand: bool) -> TrackApi {
@@ -608,18 +606,19 @@ mod drawn_tests {
                     // T-5121: no automatic single-lead crossover when drawing single off double
                     assert!(leads.is_empty(), "no auto-crossover lead: {leads:?}");
                 } else {
-                    assert_eq!((r.1, r.2), (0.0, 0.0));
-                    assert_eq!(at_d, vec![0.0, 0.0], "the double's tracks meet the single");
+                    // T-5474 (R3): the double stays; the single meets its nearer track
+                    assert_eq!((if k == 0 { r.1 } else { r.2 }).abs(), 2.0, "the single meets a track of the double");
+                    assert!(at_d.iter().all(|&v| v.abs() == 2.0), "the double's tracks stay apart: {at_d:?}");
                     assert!(leads.is_empty());
                 }
             }
         }
     }
 
-    /// One-way legs at a flyover's junction, laid without joins (before T-3137): each meets the main's track its
-    /// trains run on, on either running side.
+    /// One-way legs at a flyover's junction, laid without joins (before T-3137): each meets a track of the main, and
+    /// setting its way leaves it there (T-5474, R12), on either running side.
     #[test]
-    fn t3955_one_way_legs_meet_their_track() {
+    fn t3955_one_way_legs_keep_their_track() {
         for right_hand in [true, false] {
             let mut a = api(right_hand);
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
@@ -631,19 +630,17 @@ mod drawn_tests {
                     a.w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks: d.tracks.cleared_at(0).cleared_at(1), ..d }) }).unwrap();
                 }
             }
+            let j = node_near(&a, 3000.0, 0.0);
+            let k = end_at(&a, s, j);
+            let at_j = |a: &TrackApi| {
+                let r = rows(a, s)[0];
+                if k == 0 { r.1 } else { r.2 }
+            };
+            let laid = at_j(&a);
+            assert_eq!(laid.abs(), 2.0, "drawn on a track of the main");
             for way in [1u8, 2] {
                 assert_eq!(a.set_edge_oneway(s, way), 0, "{}", a.issues());
-                let j = node_near(&a, 3000.0, 0.0);
-                let k = end_at(&a, s, j);
-                let r = rows(&a, s)[0];
-                let drawn = if k == 0 { r.1 } else { r.2 };
-                assert_eq!(drawn.abs(), 2.0, "drawn on a track of the main");
-                // the leg leaves the junction north-east: trains come in from the west (way 1, away from j at a) on the
-                // main's eastbound track, south with right-hand running; north is left looking out along the leg
-                let eastbound_north = !right_hand;
-                let into_leg = (way == 1) == (k == 0);
-                let north = (if k == 0 { drawn } else { -drawn }) > 0.0;
-                assert_eq!(north, if into_leg { eastbound_north } else { !eastbound_north }, "right_hand {right_hand} way {way}");
+                assert_eq!(at_j(&a), laid,"right_hand {right_hand} way {way}: the leg stays where it was laid");
             }
         }
     }

@@ -62,6 +62,9 @@ impl TrackWorld {
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();
         }
+        if !self.net.ends_known {
+            self.net.store_all_ends();
+        }
         // T-4986: make/update derived share slots on load/reload
         self.sync_shares_on_load();
         self.svc.update_all(&self.net);

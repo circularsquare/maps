@@ -1617,16 +1617,9 @@ fn t5062_all_two_of_five_windows_with_spread() {
     assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 6.0 * k), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let m = station(&a);
-    let drawn_at = |a: &TrackApi, s: f64| -> Vec<f64> {
-        a.w.net.edge_recs[e as usize]
-            .recs()
-            .iter()
-            .map(|r| a.w.net.track_off_at(e, r.key, s))
-            .collect()
-    };
 
     // 1. Within 12% (x = 2000): states mark existing [0, 1] as 2.0 and newly covered tracks of [w, w+1] as 1.0.
-    let cur0 = drawn_at(&a, 2000.0);
+    let cur0 = a.w.net.slot_offs_at(e, 2000.0);
     assert!((cur0[0] - cur0[1] - 10.0).abs() < 0.05, "island gap widened to 10 m: {cur0:?}");
     for w in 0..4usize {
         let hover_y = (cur0[w] + cur0[w + 1]) * 0.5 * k;
@@ -1641,7 +1634,7 @@ fn t5062_all_two_of_five_windows_with_spread() {
 
     // 2. Past 12% (x = 2030, still inside the existing spread span): every 2-of-5 window [0,1]..[3,4] is picked cleanly.
     let x_out = 2030.0 * k;
-    let cur1 = drawn_at(&a, 2030.0);
+    let cur1 = a.w.net.slot_offs_at(e, 2030.0);
     for w in 0..4usize {
         let hover_y = (cur1[w] + cur1[w + 1]) * 0.5 * k;
         let pick = a.station_pick(e, x_out, 0.0, 200, TEMPLATE_SIDE, 2, x_out, hover_y);

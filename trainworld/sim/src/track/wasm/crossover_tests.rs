@@ -304,7 +304,7 @@ fn t5121_off_centre_manual_crossover_sets_midpoint_offset() {
         let single = singles(&a)[0];
         let rec = a.w.net.edge_recs[single as usize].recs()[0];
         assert_eq!(rec.off, want_cm, "{from:?} -> {to:?}: midpoint offset");
-        let (drawn, _) = a.w.net.drawn_tracks();
+        let drawn = super::offset_tests::stored_ends(&a.w.net);
         let tid = a.w.net.piece_tracks(single).next().unwrap();
         let own = a.w.net.track(tid).off;
         let [ea, eb] = drawn[tid.0 as usize];
@@ -487,7 +487,7 @@ fn t5121_single_off_double_has_no_auto_crossover() {
         let sid = a.w.net.edge_recs[s as usize].recs()[0].end[sw];
         let mates: Vec<u32> = a.w.net.conns_at(j).iter().filter_map(|&(p, q)| (p == sid).then_some(q).or((q == sid).then_some(p))).collect();
         assert_eq!(mates.len(), 1, "mid_piece={mid_piece}: paired with picked track only: {mates:?}");
-        let (_, leads) = a.w.net.drawn_tracks();
+        let leads = a.w.net.leads_at(&(0..a.w.net.edge_count() as u32).collect::<Vec<_>>());
         assert!(leads.is_empty(), "mid_piece={mid_piece}: no single-lead auto-crossover: {leads:?}");
         assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "mid_piece={mid_piece}: no crossing at junction");
     }
@@ -1102,7 +1102,7 @@ fn t5121_non_adjacent_manual_crossovers_and_curvature_limit() {
         assert!(a.w.net.is_crossover_single(xo), "{s_from}->{s_to}: is_crossover_single");
         assert_eq!(a.w.net.edge_recs[xo as usize].recs()[0].off, want_cm, "{s_from}->{s_to}: midpoint off");
         assert_eq!(overlap_count(&a), 0, "{s_from}->{s_to}: zero overlaps");
-        let (drawn, _) = a.w.net.drawn_tracks();
+        let drawn = super::offset_tests::stored_ends(&a.w.net);
         let tid = a.w.net.piece_tracks(xo).next().unwrap();
         let own = a.w.net.track(tid).off;
         let [ea, eb] = drawn[tid.0 as usize];

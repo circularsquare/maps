@@ -1,11 +1,12 @@
 //! T-5473 stage 5a: the map's track geometry, finished by the sim (`notes/T-5473-s5a.md` has the buffers' layout).
-//! Every track's rail as a polyline with its ends' eases, holds and station spreads laid in (`drawn.rs`), each
+//! Every track's rail as a polyline with its stored profile and station spreads laid in (`drawn.rs`), each
 //! single-lead link, each rail line's runs along the rails its trains run on, and where its trains stand at each stop.
 //! Points are the sim's plane (as `edge_render`): x, y and height, m; offsets scaled by `k_at` as `track_pos_at` does.
 
 use super::*;
 use crate::track::compile::TrackId;
-use crate::track::drawn::{Held, Lead};
+use crate::track::drawn::Lead;
+use crate::track::lateral::{ease_value, taper_lens, Shape};
 use crate::track::net::{push_at, PathEntry, Spreads};
 use crate::track::service::LineSvc;
 
@@ -24,54 +25,64 @@ const SAME_S: f64 = 1e-3;
 /// Along a rail from a stand point, m, to read its tangent.
 const TANGENT_M: f64 = 1.0;
 
-/// One track's drawn lateral offset along its piece: `track_off_with_held`, with its hold and its station pushes looked
-/// up once.
+/// One track's drawn lateral offset along its piece (`track_off_at`), with its station pushes looked up once.
 pub(super) struct RailAt<'a> {
     net: &'a Network,
     spreads: &'a Spreads,
     pub(super) e: u32,
     pub(super) key: u8,
     own: f64,
-    ends: [f32; 2],
-    held: Option<Held>,
+    /// Where it is drawn at its piece's a and b instead of its own profile's ends (a lead's moved end, `lead_ends`).
+    ends: [Option<f64>; 2],
     pushes: Vec<usize>,
-    /// Drawn at `own` all along: nothing eases, holds or pushes it.
+    /// Drawn at `own` all along: nothing eases or pushes it.
     plain: bool,
 }
 
 impl<'a> RailAt<'a> {
-    /// Track `t`, drawn to meet `ends` (`drawn_tracks`' offsets at its piece's a and b).
-    pub(super) fn new(net: &'a Network, spreads: &'a Spreads, t: TrackId, ends: [f32; 2]) -> Self {
+    /// Track `t`, as stored.
+    pub(super) fn new(net: &'a Network, spreads: &'a Spreads, t: TrackId) -> Self {
         let tr = net.track(t);
         let (e, own) = (tr.piece, tr.off as f64);
-        let held = net.held_for(e, own, ends);
         let pushes = if spreads.pieces.contains(&e) { (0..spreads.pushes.len()).filter(|&i| spreads.pushes[i].1.piece == e && spreads.pushes[i].1.key == tr.key).collect() } else { vec![] };
-        let eased = net.edge_recs[e as usize].eases().iter().any(|r| r.key == tr.key);
-        let at_own = ends.iter().all(|&v| !v.is_finite() || (v as f64 - own).abs() <= SAME_M);
-        let plain = held.is_none() && pushes.is_empty() && !eased && at_own;
-        RailAt { net, spreads, e, key: tr.key, own, ends, held, pushes, plain }
+        let plain = pushes.is_empty() && !net.edge_recs[e as usize].has_ease(tr.key);
+        RailAt { net, spreads, e, key: tr.key, own, ends: [None; 2], pushes, plain }
+    }
+
+    /// Drawn to meet `v` (m, as drawn: its pushes included) at its piece's end `k` instead, ramped in as the piece's
+    /// tracks taper.
+    fn moved_to(mut self, k: usize, v: f64) -> Self {
+        self.ends[k] = Some(v);
+        self.plain = false;
+        self
     }
 
     fn len(&self) -> f64 {
         self.net.edge_len[self.e as usize]
     }
 
-    /// Offset at chainage `s` (clamped), m left looking a to b; `at` its centre-line point, read only for a hold.
-    fn off(&self, s: f64, at: (f64, f64)) -> f64 {
+    fn pushed_at(&self, s: f64) -> f64 {
+        self.pushes.iter().map(|&i| push_at(&self.spreads.pushes[i].1, s, self.len())).sum()
+    }
+
+    /// Offset at chainage `s` before `ends` move it, m left looking a to b.
+    fn stored_off_at(&self, s: f64) -> f64 {
+        self.net.track_ease_off(self.e, self.key, self.own, s) + self.pushed_at(s)
+    }
+
+    /// Offset at chainage `s` (clamped), m left looking a to b.
+    fn off_at(&self, s: f64) -> f64 {
         if self.plain {
             return self.own;
         }
-        let len = self.len();
-        let pushed: f64 = self.pushes.iter().map(|&i| push_at(&self.spreads.pushes[i].1, s, len)).sum();
-        self.net.held_ease_off(self.e, self.key, self.own, self.ends, self.held.as_ref(), s, at) + pushed
-    }
-
-    fn off_at(&self, s: f64) -> f64 {
-        let at = self.held.as_ref().map_or((0.0, 0.0), |_| {
-            let (x, y, _) = geom::pos_at(self.net.edge_pieces(self.e), s);
-            (x, y)
-        });
-        self.off(s, at)
+        let (len, net) = (self.len(), self.net);
+        let mut o = self.stored_off_at(s);
+        if self.ends.iter().any(Option::is_some) {
+            let d = [0, 1].map(|k| self.ends[k].map_or(0.0, |v| v - self.stored_off_at(k as f64 * len)));
+            let n = net.edge_tracks[self.e as usize] as usize;
+            o += ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s);
+        }
+        o
     }
 
     /// The rail's point at chainage `s`: x, y, height.
@@ -79,7 +90,7 @@ impl<'a> RailAt<'a> {
         let n = self.net;
         let s = s.clamp(0.0, self.len());
         let (x, y, th) = geom::pos_at(n.edge_pieces(self.e), s);
-        let o = self.off(s, (x, y)) * n.k_at(y);
+        let o = self.off_at(s) * n.k_at(y);
         [x - th.sin() * o, y + th.cos() * o, geom::height_at(n.edge_vert(self.e), s)]
     }
 
@@ -179,14 +190,14 @@ fn packed(rows: Vec<f64>, stride: usize, pts: Vec<f64>) -> Vec<f64> {
 /// Every track and lead of live `pieces` as `rail_polylines` sends them.
 pub(super) fn rail_polylines_in(net: &Network, pieces: &[u32]) -> Vec<f64> {
     let pieces = live_unique(pieces, |e| net.edge_ok(e));
-    let (ends, leads) = net.drawn_for(&pieces);
+    let leads = net.leads_at(&pieces);
     let spreads = net.spread_all();
     let (mut rows, mut pts) = (vec![], vec![]);
     for &e in &pieces {
         let (n, built, kind) = (net.edge_tracks[e as usize] as f64, net.edge_built[e as usize] as u8 as f64, net.edge_kind[e as usize] as u8 as f64);
         for t in net.piece_tracks(e) {
             let tr = net.track(t);
-            let rail = RailAt::new(net, &spreads, t, ends.get(&t).copied().unwrap_or([tr.off; 2]));
+            let rail = RailAt::new(net, &spreads, t);
             let slot = net.edge_recs[e as usize].slot_of(tr.key).map_or(-1.0, |s| s as f64);
             let first = (pts.len() / PT_STRIDE) as f64;
             let count = rail.sample(0.0, net.edge_len[e as usize], &mut pts);
@@ -227,21 +238,22 @@ impl EntryAt<'_> {
 
 /// T-4750: where the piece across end `k` of a double's track is a single-lead's single
 /// and the track is the one the lead reaches, the line's trains run over the lead: that end moves onto the joined track.
-fn lead_ends(leads: &[Lead], e: u32, own: f32, mut ends: [f32; 2], across: [Option<u32>; 2]) -> ([f32; 2], u8) {
+fn lead_ends<'a>(leads: &[Lead], mut rail: RailAt<'a>, across: [Option<u32>; 2]) -> (RailAt<'a>, u8) {
     let mut moved = 0;
+    let len = rail.len();
     for k in 0..2 {
         let Some(nb) = across[k] else { continue };
-        let at = ends[k];
-        if let Some(l) = leads.iter().find(|l| l.piece == e && l.end as usize == k && l.single == nb && ((l.to - at).abs() < 0.5 || (l.to - own).abs() < 0.5)) {
-            ends[k] = l.from;
+        let at = rail.stored_off_at(k as f64 * len) as f32;
+        if let Some(l) = leads.iter().find(|l| l.piece == rail.e && l.end as usize == k && l.single == nb && ((l.to - at).abs() < 0.5 || (l.to - rail.own as f32).abs() < 0.5)) {
+            rail = rail.moved_to(k, l.from as f64);
             moved |= 1 << k;
         }
     }
-    (ends, moved)
+    (rail, moved)
 }
 
 /// The entries of line `ls`'s live runs as drawn (none for a run with no track entries).
-pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &LineSvc, ends: &HashMap<TrackId, [f32; 2]>, leads: &[Lead]) -> [Vec<EntryAt<'a>>; 2] {
+pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &LineSvc, leads: &[Lead]) -> [Vec<EntryAt<'a>>; 2] {
     let live = ls.live_runs();
     let segs = |r: usize| if r < live { &ls.runs[r].segs[..] } else { &[] };
     let pieces: [Vec<u32>; 2] = [0, 1].map(|r| segs(r).iter().map(|x| net.d_piece(x.edge())).collect());
@@ -255,14 +267,12 @@ pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &Line
             .enumerate()
             .map(|(k, &x)| {
                 let t = net.entry_track(net.d_path_entry(x)).unwrap_or_else(|| net.d_track(x.edge()));
-                let tr = net.track(t);
                 let prev = if k > 0 { Some(mine[k - 1]) } else { wrap_prev };
                 let next = mine.get(k + 1).copied().or(wrap_next);
                 let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
-                let drawn = ends.get(&t).copied().unwrap_or([tr.off; 2]);
-                let (drawn, moved) = lead_ends(leads, tr.piece, tr.off, drawn, across);
+                let (rail, moved) = lead_ends(leads, RailAt::new(net, spreads, t), across);
                 let (a, b, _) = net.d_window(x.edge());
-                EntryAt { rail: RailAt::new(net, spreads, t, drawn), window: [a, b], dir: x.dir(), moved }
+                EntryAt { rail, window: [a, b], dir: x.dir(), moved }
             })
             .collect()
     })
@@ -283,11 +293,11 @@ fn drawn_lines<'a>(api: &'a TrackApi, ids: &[u32]) -> (Vec<(u32, &'a LineSvc)>, 
 pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let net = &api.w.net;
     let (lines, pieces) = drawn_lines(api, ids);
-    let (ends, leads) = net.drawn_for(&pieces);
+    let leads = net.leads_at(&pieces);
     let spreads = net.spread_all();
     let (mut rows, mut pts) = (vec![], vec![]);
     for (l, ls) in lines {
-        for (r, run) in line_entries(net, &spreads, ls, &ends, &leads).iter().enumerate() {
+        for (r, run) in line_entries(net, &spreads, ls, &leads).iter().enumerate() {
             for (k, x) in run.iter().enumerate() {
                 let first = (pts.len() / PT_STRIDE) as f64;
                 let count = x.rail.sample(x.start(), x.end(), &mut pts);
@@ -302,11 +312,11 @@ pub(super) fn line_polylines_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
 pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     let net = &api.w.net;
     let (lines, pieces) = drawn_lines(api, ids);
-    let (ends, leads) = net.drawn_for(&pieces);
+    let leads = net.leads_at(&pieces);
     let spreads = net.spread_all();
     let mut rows = vec![];
     for (l, ls) in lines {
-        let entries = line_entries(net, &spreads, ls, &ends, &leads);
+        let entries = line_entries(net, &spreads, ls, &leads);
         let paths: [Vec<PathEntry>; 2] = [0, 1].map(|r| if r < ls.live_runs() { ls.runs[r].piece_path(net) } else { vec![] });
         let stored = net.line_runs(l);
         let ins = crate::track::runs::run_ins(stored, [&paths[0], &paths[1]]);

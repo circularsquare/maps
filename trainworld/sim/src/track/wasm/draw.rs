@@ -717,11 +717,10 @@ pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 /// takes instead, with the station's position when the route branches off (so it leaves away
 /// T-4994 / T-5168 / T-5171: the ghost polylines, per-segment km/h, `Strokes.lane` values, and `F_MEMBER` flag of
 /// the pieces `pieces` laid by a route plan, read from the trial network `net` via the unified rail position evaluator
-/// (`track_off_with_held`: base + end easing/hold + station spread), as `rail_polylines` draws it. Consecutive
+/// (`track_off_at`: base + stored profile + station spread), as `rail_polylines` draws it. Consecutive
 /// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
 /// separated by a `-1.0` speed entry.
 pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {
-    let drawn = net.drawn_tracks_for(pieces);
     let spreads = net.spread_all();
     let scaled = net.frame().scaled();
     let mut pts: Vec<f64> = vec![];
@@ -743,12 +742,12 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         let n = net.edge_tracks[ei];
         let kind = net.edge_kind[ei];
         let busway = kind.is_busway();
-        let trs: Vec<(crate::track::compile::TrackId, f64, [f32; 2])> = net
+        // each track: its key, base offset and stored offsets at the piece's a and b
+        let trs: Vec<(u8, f64, [f64; 2])> = net
             .piece_tracks(e)
             .map(|t| {
-                let own = net.track(t).off as f64;
-                let end = drawn.get(&t).copied().unwrap_or([own as f32; 2]);
-                (t, own, end)
+                let tr = net.track(t);
+                (tr.key, tr.off as f64, net.track_end_offs(t))
             })
             .collect();
         if trs.is_empty() {
@@ -757,34 +756,14 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         let has_spread = !busway && spreads.pieces.contains(&e);
         let eases = if busway { &[][..] } else { net.edge_recs[ei].eases() };
         let has_ease = !eases.is_empty();
-        let moves = !busway
-            && (has_ease
-                || trs.iter().any(|&(_, o, end)| {
-                    let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-                    let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-                    (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
-                }));
-        let full_s = !busway
-            && n == 1
-            && {
-                let (_, o, end) = trs[0];
-                let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-                let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-                crate::track::drawn::is_full_s(1, o, ea, eb)
-            };
-        let held = if !busway && n == 1 { net.held_for(e, trs[0].1, trs[0].2) } else { None };
+        let moves = !busway && has_ease;
         let reach = if n == 1 {
-            if full_s {
-                len
-            } else {
-                EASE_M.min(len)
-            }
+            let (_, o, end) = trs[0];
+            if (end[0] - o) * (end[1] - o) < -1e-6 { len } else { EASE_M.min(len) }
         } else {
             trs.iter()
                 .fold(0.0f64, |acc, &(_, o, end)| {
-                    let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-                    let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-                    let rl = crate::track::lateral::taper_lens(n as usize, [ea - o, eb - o], len);
+                    let rl = crate::track::lateral::taper_lens(n as usize, [end[0] - o, end[1] - o], len);
                     acc.max(rl[0]).max(rl[1])
                 })
                 .max(1.0)
@@ -819,11 +798,11 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
                     .any(|&(_, p)| p.piece == e && ((s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1]))))
                 || ease_spans.iter().any(|&(a, b)| s > a && s < b)
         };
-        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || held.as_ref().is_some_and(|h| h.reaches(s)) || ((has_spread || has_ease) && in_s(s));
+        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || ((has_spread || has_ease) && in_s(s));
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
-        let off_at = |t: usize, s: f64| net.track_off_with_held(e, trs[t].0, trs[t].2, if t == 0 { held.as_ref() } else { None }, s);
+        let off_at = |t: usize, s: f64| net.track_off_at(e, trs[t].0, s);
         let mut ss = render_chainages(pcs, vert);
-        if (moves || has_spread || held.is_some()) && len > 0.0 {
+        if (moves || has_spread) && len > 0.0 {
             let mut extra = vec![];
             for w in ss.windows(2) {
                 let (s0, s1) = (w[0], w[1]);
@@ -857,13 +836,8 @@ pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, 
         let lims = geom::limits(pcs, vert, old, cap);
         let wide_double = n == 2
             && trs.len() >= 2
-            && ((trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3
-                || (0..2).any(|w| {
-                    let a = if trs[0].2[w].is_finite() { trs[0].2[w] as f64 } else { trs[0].1 };
-                    let b = if trs[1].2[w].is_finite() { trs[1].2[w] as f64 } else { trs[1].1 };
-                    (a - b).abs() > TRACK_PITCH_M + 1e-3
-                }));
-        let apart = !busway && (has_spread || (n == 2 && has_ease) || wide_double);
+            && ((trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3 || (0..2).any(|w| (trs[0].2[w] - trs[1].2[w]).abs() > TRACK_PITCH_M + 1e-3));
+        let apart = !busway && (has_spread || wide_double);
         if !busway && (n > 2 || apart) {
             member = true;
         }

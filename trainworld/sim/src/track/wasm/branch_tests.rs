@@ -1,4 +1,5 @@
 use super::draw::PLAT_TURNOUT_CLEAR;
+use super::offset_tests::stored_ends;
 use super::*;
 
 fn api() -> TrackApi {
@@ -443,7 +444,7 @@ fn t5145_single_branch_off_shifted_curved_double_keeps_double_continuous() {
         assert_eq!(linked[0].1, slot, "slot {slot}: linked to picked slot");
         // Both halves of the shifted double keep (+6, +2) and carry through slot-to-slot
         let h0 = linked[0].0 >> 1;
-        let (drawn, _) = net.drawn_tracks();
+        let drawn = stored_ends(net);
         for e in [dbl, (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && e != dbl && net.edge_tracks[e as usize] == 2).unwrap()] {
             let mut offs: Vec<[f32; 2]> = net.piece_tracks(e).map(|t| drawn[t.0 as usize]).collect();
             offs.sort_by(|x, y| y[0].total_cmp(&x[0]));
@@ -493,7 +494,7 @@ fn t5145_dual_split_siding_reverse_order_keeps_double_continuous() {
             a.issues()
         );
         let net = &a.w.net;
-        let (drawn, _) = net.drawn_tracks();
+        let drawn = stored_ends(net);
         // Every double-track piece stays at +-2 m at both ends (no taper/stagger)
         let doubles: Vec<u32> = (0..net.edge_count() as u32)
             .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 2)
@@ -565,8 +566,8 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
     assert!(a.w.net.station_spread(st).is_ok(), "spread stays intact across turnout in S-curve");
     let branch = a.route_pieces[0];
     let split_n = a.w.net.edge_a[branch as usize];
-    let (drawn, _) = a.w.net.drawn_tracks();
-    let t_branch = a.w.net.piece_tracks(branch).next().unwrap();
+    let drawn = stored_ends(&a.w.net);
+    let t_branch =a.w.net.piece_tracks(branch).next().unwrap();
     let post_off = a.w.net.track_off_at(e, key0, a.w.net.edge_len[e as usize]);
     assert!((post_off - off_mid_s).abs() < 1e-2, "spread at split node unchanged: {post_off} vs {off_mid_s}");
     assert!((drawn[t_branch.0 as usize][0] as f64 - post_off).abs() < 1e-4, "built end {} == track_off_at {post_off}", drawn[t_branch.0 as usize][0]);
@@ -579,7 +580,7 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
     a.set_route_join(&[j1x, j1y, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(node(split_n), free(2200.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
     let branch2 = a.route_pieces[0];
-    let (drawn2, _) = a.w.net.drawn_tracks();
+    let drawn2 = stored_ends(&a.w.net);
     let t_branch2 = a.w.net.piece_tracks(branch2).next().unwrap();
     assert!((drawn2[t_branch2.0 as usize][0] as f64 - off_s1).abs() < 1e-4, "existing-node branch end {} == {off_s1}", drawn2[t_branch2.0 as usize][0]);
 
@@ -599,7 +600,7 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
         .0;
     let want_w = a.w.net.track_off_at(e_east_of_w, key0, 0.0);
     assert!(want_w > 4.5, "branch_end landed deep inside spread S: {want_w}");
-    let (drawn_w, _) = a.w.net.drawn_tracks();
+    let drawn_w = stored_ends(&a.w.net);
     let t_bw = a.w.net.piece_tracks(branch_w).next().unwrap();
     // branch_w leaves west (against e_east_of_w's east heading), so north track is right (-want_w) of branch_w
     assert!((drawn_w[t_bw.0 as usize][0] as f64 + want_w).abs() < 1e-4, "west branch end {} == -{}", drawn_w[t_bw.0 as usize][0], want_w);
@@ -617,7 +618,7 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
     b.set_route_join(&[s_gap, 5.0 * k, f64::NAN, f64::NAN]);
     assert_eq!(b.add_route(&ends([2.0, eb as f64, s_gap, 0.0, 0.0], free(1700.0, 400.0)), &[], 1, false), 0, "{}", b.issues());
     let br_gap = b.route_pieces[0];
-    let (drawn_g, _) = b.w.net.drawn_tracks();
+    let drawn_g = stored_ends(&b.w.net);
     let t_bg = b.w.net.piece_tracks(br_gap).next().unwrap();
     assert!((drawn_g[t_bg.0 as usize][0] as f64 - 5.0).abs() < 1e-4, "open-spread branch end {} == 5.0", drawn_g[t_bg.0 as usize][0]);
 
@@ -633,13 +634,13 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
     c.set_route_join(&[qjx, qjy, f64::NAN, f64::NAN]);
     assert_eq!(c.add_route(&ends([2.0, ec as f64, 1650.0, 0.0, 0.0], free(2200.0, 400.0)), &[], 1, false), 0, "{}", c.issues());
     let br_q = c.route_pieces[0];
-    let (drawn_q, _) = c.w.net.drawn_tracks();
+    let drawn_q = stored_ends(&c.w.net);
     let t_bq = c.w.net.piece_tracks(br_q).next().unwrap();
     assert!((drawn_q[t_bq.0 as usize][0] as f64 - off_q0).abs() < 1e-2, "quad outer branch end {} == {off_q0}", drawn_q[t_bq.0 as usize][0]);
 }
 
 /// T-5168 (Anita 2026-12-01): manual crossovers are allowed inside a station's spread S-curve at exact spread positions
-/// (matching `track_off_at` in both preview and built track, centered so `is_full_s` holds), while platform clearance
+/// (matching `track_off_at` in both preview and built track, centered so it is one full-length S), while platform clearance
 /// and spread-aware min-radius limits are still enforced.
 #[test]
 fn t5168_manual_crossover_in_spread_s_matches_track_off_at() {
@@ -688,13 +689,12 @@ fn t5168_manual_crossover_in_spread_s_matches_track_off_at() {
     assert_eq!(a.add_route(&ends([2.0, e as f64, s0, 0.0, 0.0], [2.0, e as f64, s1, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
     assert!(a.w.net.station_spread(st).is_ok(), "station spread stays intact across crossover");
     let xo = a.route_pieces[0];
-    let (drawn, _) = a.w.net.drawn_tracks();
     let t_xo = a.w.net.piece_tracks(xo).next().unwrap();
-    let ends_xo = drawn[t_xo.0 as usize];
-    assert!((ends_xo[0] as f64 - off0).abs() < 1e-2, "xo end a {} vs {off0}", ends_xo[0]);
-    assert!((ends_xo[1] as f64 - off1).abs() < 1e-2, "xo end b {} vs {off1}", ends_xo[1]);
+    let ends_xo = a.w.net.track_end_offs(t_xo);
+    assert!((ends_xo[0] - off0).abs() < 1e-2, "xo end a {} vs {off0}", ends_xo[0]);
+    assert!((ends_xo[1] - off1).abs() < 1e-2, "xo end b {} vs {off1}", ends_xo[1]);
     let own = a.w.net.track(t_xo).off as f64;
-    assert!(crate::track::drawn::is_full_s(1, own, ends_xo[0] as f64, ends_xo[1] as f64), "xo renders as full monotonic S: own={own}, ends={ends_xo:?}");
+    assert!((ends_xo[0] - own) * (ends_xo[1] - own) < -1e-6, "xo renders as full monotonic S: own={own}, ends={ends_xo:?}");
 }
 
 /// T-5173: turnouts are banned only inside a track's own platform + 5 m (`PLAT_TURNOUT_CLEAR`).

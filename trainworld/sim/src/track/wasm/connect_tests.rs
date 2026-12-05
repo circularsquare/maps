@@ -177,7 +177,7 @@ fn t4067_four_tracks_connected_by_singles() {
             (connect(&mut a, y, ow, 7100.0, n, 6600.0, 150.0), y, my, west),
         ];
         // each single runs the way of the track it is linked to, and is drawn meeting it at the junction
-        let (drawn, _) = a.w.net.drawn_tracks();
+        let drawn = super::offset_tests::stored_ends(&a.w.net);
         for &(sp, j, p, key) in &singles {
             let net = &a.w.net;
             let end = if net.edge_a[sp as usize] == j { 0 } else { 1 };

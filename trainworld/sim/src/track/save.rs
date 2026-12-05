@@ -314,6 +314,9 @@ const fn parse_level(s: &str) -> u32 {
     }
     n
 }
+/// T-5474: the first level whose tracks' `LTE2` records hold where their ends meet the rails across their nodes; a save
+/// below it has them stored once on load (`Network::store_all_ends`).
+pub const ENDS_LEVEL: u32 = 73;
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;

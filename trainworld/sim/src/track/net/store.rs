@@ -211,6 +211,7 @@ impl Network {
             busways_planned: Default::default(),
             spread_index: Default::default(),
             spreads_known: true,
+            ends_known: true,
             move_plan: MovePlan::default(),
         }
     }

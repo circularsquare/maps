@@ -678,7 +678,7 @@ impl TrackApi {
 
     /// T-5261: single track drawn with no corners from a 2+ track bundle end (e.g. an island station's other rail)
     /// to merge onto a single tail track leaving that node on another rail: laid as one smooth full-length S-curve
-    /// (`is_full_s`) alongside the tail without moving or redrawing the existing tail track.
+    /// (its ends stored as it is laid, `ends.rs`) alongside the tail without moving or redrawing the existing tail track.
     fn drawn_tail_merge(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Option<Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>> {
         if tracks != 1 || !pis.is_empty() {
             return None;
@@ -2539,8 +2539,8 @@ impl TrackApi {
         let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
         let refuse = || Issue::StrokeTooShort { node };
         // each run's S: from the drawn tracks' places to the picked tracks', at the route's speed
-        let drawn_at = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * self.route_pitch;
-        let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - drawn_at(i)).sum::<f64>() / (i1 - i0) as f64).abs();
+        let place_of = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * self.route_pitch;
+        let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - place_of(i)).sum::<f64>() / (i1 - i0) as f64).abs();
         let v = self.route_kind_of(k as u8).v_cap().min(geom::curve_speed(self.route_cap));
         let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
         let least = runs.iter().map(|r| geom::s_len(shift(r), 40.0 / 3.6)).fold(0.0, f64::max);

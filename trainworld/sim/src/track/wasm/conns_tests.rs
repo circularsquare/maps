@@ -476,7 +476,7 @@ fn t4674_the_pointer_picks_the_tracks() {
     let d = piece_to(&a, end, 5000.0, 0.0);
     assert_eq!((mates(&a, d, 0, end), mates(&a, d, 1, end)), (vec![id_of(&a, q, 0, end)], vec![id_of(&a, q, 1, end)]));
     let net = &a.w.net;
-    let (drawn, _) = net.drawn_tracks();
+    let drawn = super::offset_tests::stored_ends(net);
     let mut at: Vec<f32> = net.piece_tracks(d).map(|t| drawn[t.0 as usize][0]).collect();
     at.sort_by(f32::total_cmp);
     assert_eq!(at, vec![2.0, 6.0], "drawn onto the two north tracks");

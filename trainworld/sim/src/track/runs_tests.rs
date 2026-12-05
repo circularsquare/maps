@@ -245,8 +245,8 @@ fn t5416_exact_off_all_auto_and_lrs1_roundtrip() {
     assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issue_text());
     assert!(t.w.net.line_runs(l)[0].iter().all(RunStop::is_pinned));
 
-    // LRS1 round-trip at LEVEL 72.
-    assert_eq!(LEVEL, 72);
+    // LRS1 round-trip at LEVEL 72 or later.
+    assert!(LEVEL >= 72);
     let bytes = encode(&t.w.net);
     let (net2, unread) = decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);

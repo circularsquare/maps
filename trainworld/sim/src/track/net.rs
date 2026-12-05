@@ -1448,6 +1448,9 @@ pub struct Network {
     /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
     /// older saves until `init_legacy_spreads` computes them once on load).
     pub spreads_known: bool,
+    /// T-5474: whether every track's ends are stored on it (false for a save below `save::ENDS_LEVEL` until
+    /// `store_all_ends` stores them once on load).
+    pub ends_known: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }

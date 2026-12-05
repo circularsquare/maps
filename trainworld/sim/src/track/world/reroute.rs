@@ -85,7 +85,19 @@ impl TrackWorld {
             let info = impact::op_info(&self.net, &op);
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
+        let laid = rerouted.then(|| laid_by(&self.net, &op));
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, !trial)?;
+        // T-5474 (R4): the ends of the track the edit laid are stored where they meet the rails across, in the same edit;
+        // undo and redo put back the records as they were
+        if let Some(laid) = laid {
+            let ops = self.end_ops(&laid);
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), !trial) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+        }
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
         // chainage; its node goes to where that is now, in the same edit
         let ops = if rerouted { self.anchor_follow_ops(&der, false) } else { vec![] };
@@ -374,6 +386,49 @@ impl TrackWorld {
         }
         issues
     }
+}
+
+impl TrackWorld {
+    /// T-5474: `Op::Edge`s storing the ends of `laid` (`Network::end_eases`), each piece otherwise as it is.
+    pub(crate) fn end_ops(&self, laid: &[u32]) -> Vec<Op> {
+        let net = &self.net;
+        net.end_eases(laid)
+            .into_iter()
+            .filter_map(|(e, recs)| {
+                let mut data = net.edge_data(e)?;
+                data.tracks.set_eases(recs);
+                Some(Op::Edge { id: e, data: Some(data) })
+            })
+            .collect()
+    }
+}
+
+/// T-5474 (R3, R12): the pieces `op` lays: new ones, and live ones it rebuilds (ends, curve or tracks). Records it sets
+/// itself are stored as given, and a piece it only reconnects, rejoins or turns one-way keeps its rails.
+fn laid_by(net: &super::net::Network, op: &Op) -> Vec<u32> {
+    fn rebuilt(net: &super::net::Network, id: u32, d: &super::net::EdgeData) -> bool {
+        let Some(old) = net.edge_data(id) else { return true };
+        let (new, was) = (&d.tracks, &old.tracks);
+        let given = new.eases() != was.eases() && !new.eases().is_empty();
+        let laid_again = (d.a, d.b) != (old.a, old.b)
+            || d.pis != old.pis
+            || d.thru != old.thru
+            || new.n() != was.n()
+            || (0..new.recs().len()).any(|s| new.recs()[s].key != was.recs()[s].key || new.slot_off_m(s) != was.slot_off_m(s));
+        laid_again && !given
+    }
+    fn walk(net: &super::net::Network, op: &Op, out: &mut Vec<u32>) {
+        match op {
+            Op::Edge { id, data: Some(d) } if if net.edge_ok(*id) { rebuilt(net, *id, d) } else { d.tracks.eases().is_empty() } => out.push(*id),
+            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, out)),
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    walk(net, op, &mut out);
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.

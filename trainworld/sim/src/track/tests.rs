@@ -1123,7 +1123,7 @@ fn set_fleet(w: &mut TrackWorld, id: u32, n: u32, now: f64) {
 }
 
 /// Trains drawn at `t`: (run, departure).
-fn drawn_at(w: &TrackWorld, t: f64) -> Vec<(u8, f64)> {
+fn trains_drawn(w: &TrackWorld, t: f64) -> Vec<(u8, f64)> {
     let mut v: Vec<(u8, f64)> = w.svc.trips(&w.net, t, t + 1e-3).iter().filter(|x| x.draw <= t && x.end >= t).map(|x| (x.run, x.dep)).collect();
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v
@@ -1139,7 +1139,7 @@ fn a_steady_fleet_is_handed_over_without_standing() {
         assert!(t.end - ready < 1.5, "a train stood {} s longer at a terminal mid-period", t.end - ready);
     }
     for k in 0..20 {
-        assert_eq!(drawn_at(&w, t0 + 600.0 + k as f64 * 131.0).len(), 7);
+        assert_eq!(trains_drawn(&w, t0 + 600.0 + k as f64 * 131.0).len(), 7);
     }
 }
 
@@ -1179,7 +1179,7 @@ fn changing_the_fleet_moves_no_train() {
     for (from, to) in [(6u32, 9u32), (9, 6), (6, 7), (7, 6)] {
         let (mut w, id) = fleet_line(from);
         let now = 2.0 * 86400.0 + 11.0 * 3600.0 + 417.0;
-        let before = drawn_at(&w, now);
+        let before = trains_drawn(&w, now);
         // where each train is drawn at `t`, by (run, departure)
         let place = |w: &TrackWorld, t: f64| -> Vec<((u8, f64), (f64, f64))> {
             let ls = &w.svc.lines[id as usize];
@@ -1191,7 +1191,7 @@ fn changing_the_fleet_moves_no_train() {
         let positions = place(&w, now);
         set_fleet(&mut w, id, to, now);
         // every train running a moment before the change is still there, where it was
-        let after = drawn_at(&w, now + 1e-3);
+        let after = trains_drawn(&w, now + 1e-3);
         let moved = place(&w, now + 1e-3);
         for (b, p0) in &positions {
             assert!(after.contains(b), "{from}->{to}: train {b:?} vanished at the change");
@@ -1208,12 +1208,12 @@ fn changing_the_fleet_moves_no_train() {
         let (lo, hi) = (from.min(to) as usize, from.max(to) as usize);
         let mut t = now;
         while t < now + 1.5 * rt {
-            let n = drawn_at(&w, t).len();
+            let n = trains_drawn(&w, t).len();
             assert!(n + 1 >= lo && n <= hi + 1, "{from}->{to}: {n} trains at +{:.0} s", t - now);
             t += 37.0;
         }
         let settled = now + 3.0 * rt + 300.0;
-        assert_eq!(drawn_at(&w, settled).len(), to as usize, "{from}->{to} settled");
+        assert_eq!(trains_drawn(&w, settled).len(), to as usize, "{from}->{to} settled");
         // and the change is forgotten once its trains are gone, leaving the plain pattern
         let trips = w.svc.trips(&w.net, settled, settled + 3600.0);
         w.svc.prune_eras(&w.net, settled + 4.0 * 3600.0);

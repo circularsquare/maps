@@ -51,10 +51,10 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R1 | Every track is its own unit; a piece only groups side-by-side tracks for saving and drawing. | rule | `compile.rs` `compile_piece` | `wasm/quad_piece_tests.rs` |
 | R2 | A piece holds any number of tracks from one up to the track limit. | rule | `tracks.rs` `MAX_TRACKS` | none yet |
 | R3 | A placed rail never moves when other track is laid, split, joined or branched beside it. | rule | `drawn.rs` `track_pos_at` | I3; `wasm/offset_tests.rs` `assert_rails_kept` |
-| R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `(target: T-5474)`; today `drawn.rs` `drawn_at` | I3, I5 |
+| R4 | A rail's drawn path depends only on the offset profile stored on its own track record. | rule | `drawn.rs` `track_off_at`, `ends.rs` `end_eases` | I3, I5 |
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
 | R6 | Between its two ends, a new track tapers, then shifts sideways, and is refused when neither fits. | rule | `(target: T-5474)` | `wasm/offset_tests.rs` |
-| R7 | Splitting a track cuts its stored offset profile at the cut, and joining two tracks concatenates their profiles. | rule | `drawn.rs` `effective_eases` | I3 |
+| R7 | Splitting a track cuts its stored offset profile at the cut, and joining two tracks concatenates their profiles. | rule | `lateral.rs` `slice_lateral` | I3 |
 | R8 | Station spread is worked out only when platforms are placed or edited, and undo restores the stored spread. | rule | `net/stations.rs` `set_station_spread` | `wasm/spread_tests.rs` |
 | E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | E2 | The move tool moves the track the player picked. | exception to R3 | `wasm/move_plan.rs` | `wasm/move_plan_tests.rs` |
