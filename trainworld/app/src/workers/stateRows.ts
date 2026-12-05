@@ -946,8 +946,10 @@ export class StateRows {
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
       const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, pairs, shareOf, ...auto, weekend.length, ...weekend, ...restTph, ...totals,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(rows ? [rows.figs.length, ...rows.figs, rows.set.length, ...rows.set, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend] : [])];
+      const broken = li[i + 4] === 1;
+      const issue = (broken && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(id)) || undefined;
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
-      if (!fresh && prev && prev.row.bus === r.busRow && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
+      if (!fresh && prev && prev.row.bus === r.busRow && prev.row.issue === issue && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
         out[i / LINE_INFO_STRIDE] = prev.row;
         continue;
       }
@@ -956,7 +958,7 @@ export class StateRows {
       const whole = (k: number, from: number) => (totals.length === 6 ? [totals[k], totals[k + 1], totals[k + 2]] as [number, number, number] : t3(from));
       const row: ClockLine = {
         upkeep,
-        id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken: li[i + 4] === 1, tph: whole(3, 5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
+        id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: whole(3, 5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
         lengthM: li[i + 9], roundTrip: t3(10), trains: whole(0, 13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),

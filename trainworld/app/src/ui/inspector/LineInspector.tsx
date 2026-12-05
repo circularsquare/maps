@@ -9,7 +9,7 @@ import { demandAt, lineSeconds } from "../../game/clock";
 import { count, distance, duration, forecast, length, money, runCostLineFactor, speed, trainCostLine, trainKind } from "../../game/format";
 import { useLineQuote } from "../../game/quotes";
 import { lineRunFactor } from "../../game/regionMoney";
-import { t as tr, tList, tNumber, tSeries } from "../../i18n";
+import { t as tr, tList, tNumber, tSeries, type MessageKey } from "../../i18n";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
@@ -24,7 +24,14 @@ import { liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
-import { brokenReason } from "../../game/oneWay";
+import { brokenReason, type BrokenReason } from "../../game/oneWay";
+
+const BROKEN_TEXT: Record<BrokenReason, MessageKey> = {
+  trackGone: "lineInspector.broken",
+  otherWay: "lineInspector.brokenOtherWay",
+  noRoute: "lineInspector.brokenNoRoute",
+  noTurn: "lineInspector.brokenNoTurn",
+};
 import { gameStamp, queryClock } from "../../workers/clockClient";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
@@ -1038,7 +1045,7 @@ function RailLineInspector({ id }: { id: string }) {
         </div>
       )}
       {st.status === "broken" && (
-        <ul class="alerts"><Alert>{tr(brokenReason(w, st.path) === "otherWay" ? "lineInspector.brokenOtherWay" : brokenReason(w, st.path) === "noRoute" ? "lineInspector.brokenNoRoute" : "lineInspector.broken")}</Alert></ul>
+        <ul class="alerts"><Alert>{tr(BROKEN_TEXT[brokenReason(w, st.path, st.issue)])}</Alert></ul>
       )}
 
       {st.status !== "broken" && repeatedEdge(st) !== null && (

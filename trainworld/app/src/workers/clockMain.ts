@@ -756,8 +756,11 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   send({ kind: "diagramCities", cities: diagramCities });
   send({ kind: "newHeadway", seconds: newLineHeadway });
   // T-5325: a network viewed from Community (`intoView` loads into no slot, "") is offered the redraw once saved and opened again
-  const skipLegacy = legacyAsked || saves.loadingInto === "";
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}) });
+  const isView = saves.loadingInto === "";
+  const skipLegacy = legacyAsked || isView;
+  // T-5414: optional getter until the Rust branch lands; empty on current-level saves, Community views and rebuilt models
+  const stoppedTurnback = reason === "rebuilt" || isView ? [] : [...((api as TrackApi & { load_stopped?: () => Iterable<number> }).load_stopped?.() ?? [])];
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   convertedOnLoad = false;

@@ -278,6 +278,8 @@ export interface LineVia { edge: number; slot: number; at: number; index: number
 
 export interface LineStats {
   status: LineStatus;
+  /** T-5414: sim `check_line` failure variant name (e.g. `"NoWayBack"`) when broken, absent otherwise */
+  issue?: string;
   km: number;
   /** time from the start of the line to each stop, s, dwells included (the first is 0), at the
    * demand level now in force */

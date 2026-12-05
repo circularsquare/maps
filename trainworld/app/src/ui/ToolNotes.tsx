@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, legacyPromptPending, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
+import { ask, exactRowAdd, legacyPromptPending, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, turnbackNoticePending, viaTap, VIDEO } from "../game/ui";
 import { edit, linesByNum, notice, say, stationNames, stationsById, world } from "../game/world";
 import { choosing, startup } from "../game/loading";
 import { savesOpen } from "./SavesPanel";
@@ -71,9 +71,11 @@ function Ask() {
             {q.alt.label}
           </button>
         )}
-        <button class={"btn text" + (q.safe ? "" : " danger")} onClick={() => { ask.value = null; q.run(); }}>
-          {q.yes}
-        </button>
+        {q.yes && (
+          <button class={"btn text" + (q.safe ? "" : " danger")} onClick={() => { ask.value = null; q.run(); }}>
+            {q.yes}
+          </button>
+        )}
       </div>
     </dialog>
   );
@@ -198,10 +200,19 @@ function Notice() {
 
 export function ToolNotes() {
   const pending = legacyPromptPending.value;
+  const stopped = turnbackNoticePending.value;
   const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
   const w = world.value;
   useEffect(() => {
-    if (VIDEO || !pending || !ready || !w) return;
+    if (VIDEO || !ready || !w) return;
+    if (stopped.length) {
+      turnbackNoticePending.value = [];
+      const byNum = linesByNum(w);
+      const lines = stopped.map((id) => byNum.get(id)).filter((l): l is NonNullable<typeof l> => !!l).map((l) => ({ line: l.num, text: l.name }));
+      if (lines.length) ask.value = { text: t("toolNotes.turnbackLoadNotice"), no: t("modal.close"), plain: true, lines };
+      return;
+    }
+    if (!pending) return;
     legacyPromptPending.value = false;
     const count = w.save.stations.filter((s) => s.legacy).length;
     if (count === 0) return;
@@ -223,7 +234,7 @@ export function ToolNotes() {
         });
       },
     };
-  }, [pending, ready, w]);
+  }, [pending, stopped, ready, w]);
   return (
     <div id="tools">
       <AchievementToasts />

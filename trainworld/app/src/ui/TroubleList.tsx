@@ -16,7 +16,7 @@ import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { selection, tool } from "../game/ui";
-import { brokenReason } from "../game/oneWay";
+import { brokenReason, type BrokenReason } from "../game/oneWay";
 import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
@@ -26,7 +26,14 @@ import { locateLine, locateStation } from "./locate";
 import { vehicleOf } from "./inspector/schedule";
 import { crowdingShown } from "./inspector/CrowdingPanel";
 import { Chip, Icon } from "./widgets";
-import { t, tNumber } from "../i18n";
+import { t, tNumber, type MessageKey } from "../i18n";
+
+const BROKEN_TIP: Record<BrokenReason, MessageKey> = {
+  trackGone: "troubleList.broken",
+  otherWay: "troubleList.brokenOtherWay",
+  noRoute: "troubleList.brokenNoRoute",
+  noTurn: "troubleList.brokenNoTurn",
+};
 
 const STORE = "anitabuilder-trouble-open";
 
@@ -71,9 +78,10 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
     const st = w.lineStats[l.id];
     if (!st) continue;
     if (st.status === "broken") {
-      const why = brokenReason(w, st.path);
+      const why = brokenReason(w, st.path, st.issue);
+      const tip = why === "noTurn" ? t(BROKEN_TIP[why]) : t(BROKEN_TIP[why]) + "\n" + t("troubleList.fixBroken");
       out.push({ key: "b" + l.id, tier: 0, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
-        value: <span class="crowd-bad"><Icon.alert /></span>, tip: t(why === "otherWay" ? "troubleList.brokenOtherWay" : why === "noRoute" ? "troubleList.brokenNoRoute" : "troubleList.broken") + "\n" + t("troubleList.fixBroken"), go: goLine(l) });
+        value: <span class="crowd-bad"><Icon.alert /></span>, tip, go: goLine(l) });
       continue;
     }
     const d = st.status === "running" ? day.get(l.id) : undefined;

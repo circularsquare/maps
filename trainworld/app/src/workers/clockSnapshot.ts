@@ -540,6 +540,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
   function statsOf(l: ClockLine): LineStats {
     return {
       status: l.running ? "running" : l.ok || (!l.broken && l.stops.length < 2) ? "planned" : "broken",
+      issue: l.issue,
       km: l.lengthM / 1000,
       fromStartS: l.fromStart[0] ?? [],
       fromStartByLevel: l.fromStart,
