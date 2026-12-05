@@ -4,6 +4,7 @@
 
 import { bandShiftAt } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
+import { TAIL_N, tailAt, tailBase } from "./lineTails";
 import { SPEED_LEVEL, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { META_PER_LINE, profileLine, profileRun } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
@@ -245,12 +246,18 @@ export function bendAt(n: Pick<NetworkBuffers, "sampleBend" | "bends">, si: numb
   return [ax + (cx - ax) * g, ay + (cy - ay) * g];
 }
 
-/** `lineAt`, carried on straight past either end (the train shader's `lineAtX`, T-2980). */
-function lineAtX(n: NetworkBuffers, line: number, d: number): [number, number] {
+/** `lineAt` of row `line`, carried on past either end along the track beyond it (T-5459, `lineTail`), else straight on
+ * (the train shader's `lineAtX`, T-2980). */
+export function lineAtX(n: NetworkBuffers, line: number, d: number): [number, number] {
   const len = n.lineTable[line * 4 + 2], k = Math.min(20, len);
   if (k > 1e-3 && (d > len || d < 0)) {
-    const at = d > len ? len : 0, [ax, ay] = lineAt(n, line, at), [bx, by] = lineAt(n, line, d > len ? len - k : k);
-    const f = (d > len ? d - len : -d) / k;
+    const past = d > len, [ax, ay] = lineAt(n, line, past ? len : 0), e = past ? d - len : -d;
+    const t = n.lineTail, o = tailBase(line, past ? 1 : 0);
+    if (t && (o + TAIL_N + 1) * 2 <= t.length && t[o * 2] > 0.5) {
+      const [tx, ty] = tailAt(t, o, e);
+      return [ax + tx, ay + ty];
+    }
+    const [bx, by] = lineAt(n, line, past ? len - k : k), f = e / k;
     return [ax + (ax - bx) * f, ay + (ay - by) * f];
   }
   return lineAt(n, line, d);

@@ -405,6 +405,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     lineTable: r.lineTable,
     ...(r.sampleBend ? { sampleBend: r.sampleBend, bends: r.bends } : {}),
     lineCars: lb.lineCars,
+    lineTail: lb.lineTail,
     stationShape: sb.stationShape,
     stationLine: sb.stationLine,
     stationPlatforms: sb.stationPlatforms,

@@ -10,6 +10,7 @@ import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, t
 import { StrokeCache } from "./strokeCache";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf } from "./networkEval";
+import { TAIL_ROW } from "./lineTails";
 import type { NetworkBuffers } from "./networkTypes";
 import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./bandConstants";
 import { profileLine } from "./profiles";
@@ -1041,6 +1042,11 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.track);
     gl.uniform1i(rnd.trainU.u_track_tex, 15);
+    // T-5459: the track past each row's ends. Unit 11 is the one TRAIN_VS leaves free; vertex samplers must stay below 16.
+    gl.activeTexture(gl.TEXTURE11);
+    gl.bindTexture(gl.TEXTURE_2D, rnd.tex.tail);
+    gl.uniform1i(rnd.trainU.u_tail, 11);
+    gl.uniform1i(rnd.trainU.u_tail_rows, Math.floor((rnd.net?.lineTail?.length ?? 0) / (2 * TAIL_ROW)));
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)
     gl.uniform2f(rnd.trainU.u_sel_trip, sel ? sel.profile : -1, sel ? sel.dep - rnd.tripEpoch : 0);

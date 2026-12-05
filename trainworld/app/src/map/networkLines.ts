@@ -41,6 +41,7 @@ import {
   type LineStrokes,
   type TrackStrokes,
 } from "./networkTypes";
+import { rowTails, TAIL_ROW, type TailLook } from "./lineTails";
 import { ROW_SLOT, profileOf } from "./profiles";
 import { ROW, backPathOf, uncoveredSpans } from "./runRows";
 import { fault } from "./selfTest";
@@ -941,6 +942,8 @@ export interface LinesBuildResult {
   shareSlots?: Map<number, number[]>;
   lineColours: Uint8Array;
   lineCars: Float32Array;
+  /** T-5459: per line table row, the track it carries on along past either end (lineTails.ts) */
+  lineTail: Float32Array;
   lineParts: LineEntry[];
   lineCount: number;
   linesSeen: Map<number, LineEntry>;
@@ -1028,6 +1031,7 @@ export function buildLines(
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
   for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
+  const lineTail = new Float32Array(r.lineTable.length / 4 * TAIL_ROW * 2);
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
   const linesSeen = new Map<number, LineEntry>();
@@ -1259,6 +1263,7 @@ export function buildLines(
     }
     return pick;
   };
+  const tailLook: TailLook = { pts: (id) => edgePts.get(id), ends: (id) => edgeEnds.get(id), onward: continuingEdge };
   interface TermExt { extLo: number; extHi: number; stubEdge: number; stubLo: number; stubHi: number; stubRev: boolean; stubNode: number; fromEdge: number }
   const termEndFor = (nodeId: number, entry: number, winLo: number, winHi: number, isStart: boolean): TermExt | null => {
     const node = stationById.get(nodeId);
@@ -1770,9 +1775,15 @@ export function buildLines(
     const t0s = lr ? rowTracks(l.path, lr.entries, runStart) : null;
     const trkOf = (t0s: readonly number[] | null): TrackRun | null => (t0s ? { t0s, t1s: null, piece: (e) => edgesSeen.get(e), len: drawnLen } : null);
     const ts0 = performance.now();
-    runSamples(l.id, l.id * 2, l.path, l.planPath ? c.firstStroke.slice(runStart, runEnd) : c.firstStroke, false, trkOf(t0s), windows.length ? windows.slice(runStart * 2, runEnd * 2) : NO_WINDOWS);
+    const runWins = windows.length ? windows.slice(runStart * 2, runEnd * 2) : NO_WINDOWS;
+    runSamples(l.id, l.id * 2, l.path, l.planPath ? c.firstStroke.slice(runStart, runEnd) : c.firstStroke, false, trkOf(t0s), runWins);
+    if (!l.bus && l.path.length) rowTails(lineTail, l.id, l.path, runWins, tailLook);
     const slot = backSlotOf(r.lineTable, r.meta, l.id);
-    if (slot >= 0 && backPath.length) runSamples(slot, l.id * 2 + 1, backPath, c.backStroke ?? [], true, trkOf(lr ? rowTracks(backPath, lr.back, 0) : null), rr && lr!.back.some((e) => e.lo > 0 || e.hi < 1) ? lr!.back.flatMap((e) => [e.lo, e.hi]) : NO_WINDOWS);
+    if (slot >= 0 && backPath.length) {
+      const backWins = rr && lr!.back.some((e) => e.lo > 0 || e.hi < 1) ? lr!.back.flatMap((e) => [e.lo, e.hi]) : NO_WINDOWS;
+      runSamples(slot, l.id * 2 + 1, backPath, c.backStroke ?? [], true, trkOf(lr ? rowTracks(backPath, lr.back, 0) : null), backWins);
+      if (!l.bus) rowTails(lineTail, slot, backPath, backWins, tailLook);
+    }
     netLaps["lines.samples"] = (netLaps["lines.samples"] ?? 0) + performance.now() - ts0;
   }
   // (T-4153 stage 10: a slot written at the last build and not now holds the fill values, as a whole build's tables do)
@@ -1784,7 +1795,7 @@ export function buildLines(
     putRange(sampleBand, w.first * 2, w.count * 2, null, 0, true);
   }
   return {
-    allLines, maxLine, shareParentOf, shareParent, shareIndex, shareSlots, lineColours, lineCars,
+    allLines, maxLine, shareParentOf, shareParent, shareIndex, shareSlots, lineColours, lineCars, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleStretch, sampleStrokeBase,
     slotsSeen, sampleTrack, lrByLine, changed, corridor: bands.corridor,
