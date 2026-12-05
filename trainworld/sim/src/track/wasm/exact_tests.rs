@@ -19,7 +19,7 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     }
     let tram = net.stops_tram(&d.stops) || net.stops_tram(back_stops) || net.path_tram(&d.path);
     let Ok(path) = net.route_hops_t(back_stops, d.rules(id).for_run(1), tram) else { return 1 };
-    d.runs[1] = net.derive_run_exact_stops(back_stops, &path, d.rules(id).for_run(1), crate::track::runs::Pin::Pinned, &[]);
+    d.runs[1] = net.derive_run_exact_stops(back_stops, &path, d.rules(id).for_run(1), crate::track::runs::Pin::Pinned, &[], d.path.last().copied());
     let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path });
     t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
 }
@@ -35,8 +35,8 @@ fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u3
     let rules = d.rules(id);
     let Ok(fwd_path) = net.route_hops_t(fwd_stops, rules.for_run(0), tram) else { return 1 };
     let Ok(back_path) = net.route_hops_t(back_stops, rules.for_run(1), tram) else { return 1 };
-    let r0 = net.derive_run_exact_stops(fwd_stops, &fwd_path, rules.for_run(0), crate::track::runs::Pin::Pinned, &[]);
-    let mut r1 = net.derive_run_exact_stops(back_stops, &back_path, rules.for_run(1), crate::track::runs::Pin::Pinned, &[]);
+    let r0 = net.derive_run_exact_stops(fwd_stops, &fwd_path, rules.for_run(0), crate::track::runs::Pin::Pinned, &[], back_path.last().copied());
+    let mut r1 = net.derive_run_exact_stops(back_stops, &back_path, rules.for_run(1), crate::track::runs::Pin::Pinned, &[], fwd_path.last().copied());
     if r1.len() != back_stops.len() {
         r1 = back_stops.iter().map(|&s| crate::track::runs::RunStop::pinned(s, crate::track::runs::EXACT_ONLY, None)).collect();
     }
@@ -1333,7 +1333,7 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
         .net
         .route_exact_hops(&orig[0], conflict_rules, false, Arrived::None)
         .expect("route_exact_hops ignores conflicting ones/plats");
-    let derived = t.w.net.derive_run_exact_stops(&[a, b, c], &routed, StopRules::NONE, crate::track::runs::Pin::Pinned, &[]);
+    let derived = t.w.net.derive_run_exact_stops(&[a, b, c], &routed, StopRules::NONE, crate::track::runs::Pin::Pinned, &[], None);
     assert_eq!(derived[1].place, Some(used_b), "followed exact_stops[0], not conflicting plats");
 
     // Op::Line undo/redo carries exact_stops for free, and plat_ops never rewrites an exact line's plats.
@@ -1821,8 +1821,9 @@ fn t5393_exact_end_side_invariant_both_ends_and_extend() {
     let d0 = t.w.net.line_data(l).unwrap();
     let a_lit = d0.runs[0][0].side;
     let b_lit = d0.runs[0][1].side;
-    assert_eq!(a_lit, t.w.net.run_end_side(&d0.path, false).unwrap());
-    assert_eq!(b_lit, t.w.net.run_end_side(&d0.path, true).unwrap());
+    let back_in = t.w.net.back_run(l).and_then(|b| b.1.last().copied());
+    assert_eq!(a_lit, t.w.net.start_stand(back_in, &d0.path).unwrap().0);
+    assert_eq!(b_lit, t.w.net.arrive_side(*d0.path.last().unwrap()).unwrap());
     assert_eq!(a_lit, d0.runs[0][0].side, "exact_end_side(0) matches derived first stop side");
     assert_eq!(b_lit, d0.runs[0][1].side, "exact_end_side(last) matches derived last stop side");
     assert_eq!(on_sides(&t, l, a_n), vec![a_lit], "first stop lights exact_end_side(0)");
@@ -1864,7 +1865,8 @@ fn t5393_exact_end_side_invariant_both_ends_and_extend() {
     assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_unlit], "first stop now lights clicked opposite platform");
     let d1 = t2.w.net.line_data(l2).unwrap();
     assert_eq!(d1.runs[0][0].side, a2_unlit);
-    assert_eq!(t2.w.net.run_end_side(&d1.path, false), Some(a2_unlit));
+    let back_in2 = t2.w.net.back_run(l2).and_then(|b| b.1.last().copied());
+    assert_eq!(t2.w.net.start_stand(back_in2, &d1.path).map(|x| x.0), Some(a2_unlit));
 
     // Even with Terminal upgrade on A, clicking A's now-unlit original side moves it back rather than removing A.
     assert_eq!(t2.set_station_upgrade(&[a_n2], crate::track::upgrades::TERMINAL, true), 0, "{}", t2.issues());
@@ -2324,47 +2326,26 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
         (t, l, nodes)
     };
 
-    // 1. Tallinn Line 4 shape: 3 stations with Terminal far end -> 2 platforms at far end, 5 displayed stops.
+    // 1. Tallinn Line 4 shape: 3 stations with a far crossover past C. The train stands at C where it arrives and runs
+    //    on to turn (T-5467), so C is one shared end stop of both runs, never a second stop on the other track.
     {
         let (mut t, l, nodes) = build_line(&[500.0, 1500.0, 2500.0], true);
         let ex_before = t.w.net.line_runs(l).clone();
-        assert_eq!(ex_before[0].len(), 3, "run 0 has [A, B, C_0]");
-        assert_eq!(ex_before[1].len(), 3, "run 1 has [C_1, B_1, A]");
+        assert_eq!(ex_before[0].len(), 3, "run 0 has [A, B, C]");
+        assert_eq!(ex_before[1].len(), 3, "run 1 has [C, B, A]");
         let c0 = ex_before[0][2];
         let c1 = ex_before[1][0];
         assert_eq!(c0.node, nodes[2]);
-        assert_eq!(c1.node, nodes[2]);
-        assert_ne!(c0.side, c1.side, "far Terminal serves both platform sides");
+        assert!(c0.same_plat(&c1), "shared end C is one stop: {c0:?} vs {c1:?}");
 
-        // Remove stop 3 (C_0) by clicking its lit platform circle.
+        // Removing C by its lit platform drops both copies and the line turns at B.
         let c0_pl = c0.place.map_or(255, |p| p as u32);
         assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "removal never refuses: {}", t.issues());
-        assert!(t.line_broken(l), "removing C_0 leaves line broken (no turnaround from B to C_1)");
-        assert!(t.w.net.line_path(l).is_empty(), "broken-by-edit exact line has empty path (not missing track)");
-        assert_eq!(t.w.net.line_runs(l)[0].len(), 2, "run 0 keeps [A, B]");
-        assert_eq!(t.w.net.line_runs(l)[1].len(), 3, "run 1 keeps [C_1, B_1, A]");
+        assert!(t.w.net.line_runs(l).iter().flatten().all(|s| s.node != nodes[2]), "C gone from both runs: {:?}", t.w.net.line_runs(l));
 
-        // Undo immediately restores running 5-stop line cleanly.
         assert_eq!(t.undo(), 0, "undo after removal: {}", t.issues());
         assert!(!t.line_broken(l), "undo restores running line");
         assert_eq!(t.w.net.line_runs(l), &ex_before);
-
-        // Remove stop 3 again, then recover by clicking the now-unlit C_0 platform circle.
-        assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "{}", t.issues());
-        assert!(t.line_broken(l));
-        let reach_c = t.platform_reach(l, c0.node);
-        let c0_row = reach_c
-            .chunks_exact(5)
-            .find(|r| r[0] as u8 == c0.side && (c0.place.is_none() || r[1] as u8 == c0.place.unwrap()))
-            .expect("C_0 row in platform_reach");
-        assert_eq!(c0_row[2], 1.0, "platform_reach must report Ok for recovering C_0, got {c0_row:?}");
-
-        assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "clicking unlit C_0 must recover: {}", t.issues());
-        assert!(!t.line_broken(l), "line runs again after clicking unlit C_0");
-        assert_eq!(t.w.net.line_runs(l)[0].len(), 3, "run 0 restored to 3 stops");
-        assert_eq!(t.w.net.line_runs(l)[1].len(), 3, "run 1 preserved all 3 stops (B_1 not dropped)");
-        assert!(t.w.net.line_runs(l)[0].contains(&c0), "C_0 restored in run 0");
-        assert!(t.w.net.line_runs(l)[1].contains(&c1), "C_1 preserved in run 1");
     }
 
     // 2. General property sweep across shapes: for every removable stop that breaks an exact line,

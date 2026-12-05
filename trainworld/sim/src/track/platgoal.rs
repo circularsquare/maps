@@ -308,14 +308,14 @@ impl Network {
 
     /// Where a run over `stops` (its own order) and `path` stops at stations with two or more platforms serving the way
     /// it arrives (`run_places`, at those).
-    pub fn run_plats(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u8, u8)> {
-        self.run_places(stops, path, rules).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect()
+    pub fn run_plats(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, came_in: Option<PathEntry>) -> Vec<(u32, u8, u8)> {
+        self.run_places(stops, path, rules, came_in).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect()
     }
 
     /// Where a run over `stops` (its own order) and `path` stops at stations whose platforms name their tracks:
     /// station, port side and platform key, the first for each station and side. A run's first stop is where it stands
-    /// first, having turned there (`first_stop_point`, its side the one it leaves by).
-    pub fn run_places(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u8, u8)> {
+    /// first (`start_stand`, `came_in` the hop it came in on there).
+    pub fn run_places(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, came_in: Option<PathEntry>) -> Vec<(u32, u8, u8)> {
         let mut out: Vec<(u32, u8, u8)> = vec![];
         if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
             return out;
@@ -328,7 +328,7 @@ impl Network {
             }
             let k = at[j];
             let got = if k == 0 {
-                self.leave_side(path[0]).and_then(|side| Some((side, self.platform_place(s, self.first_stop_point(s, path[0])?.platform)?)))
+                self.start_stand(came_in, path).and_then(|(side, place)| Some((side, place?)))
             } else {
                 let pin = sn.arr[k - 1];
                 self.arrive_side(pin).and_then(|side| Some((side, self.arrive_place(s, side, self.entry_track(pin)?)?)))
@@ -350,9 +350,9 @@ impl Network {
             return None;
         }
         let (fwd, back_stops) = self.way_stops(stops, path, rules, picks)?;
-        let mut plats = self.run_plats(&fwd, path, rules);
+        let mut plats = self.run_plats(&fwd, path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
         if let Some((own, b)) = back {
-            plats.extend(self.run_plats(&own, &b, rules).into_iter().map(|(s, side, p)| (s, side + 2, p)));
+            plats.extend(self.run_plats(&own, &b, rules, path.last().copied()).into_iter().map(|(s, side, p)| (s, side + 2, p)));
         }
         Some(StopsAt { fwd, back: back_stops, plats })
     }
@@ -405,7 +405,7 @@ impl Network {
     /// side (a pick no platform serving that way names counting as none).
     pub fn run_at_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> bool {
         rules.plats.is_empty()
-            || self.run_plats(stops, path, rules).iter().all(|&(s, side, place)| picks_at(rules, s)[side as usize].map_or(true, |p| p == place || !self.side_places(s, side).contains(&p)))
+            || self.run_plats(stops, path, rules, None).iter().all(|&(s, side, place)| picks_at(rules, s)[side as usize].map_or(true, |p| p == place || !self.side_places(s, side).contains(&p)))
     }
 
     /// Line `l`'s platform picks as its path and its return run stop now (`run_plats`), run 0's first: what the
@@ -448,13 +448,12 @@ impl Network {
             return vec![];
         }
         let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-        let mut out = self.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules);
-        if !self.runs_once(l, stops, path) {
-            if let Some((own, back)) = self.back_run(l) {
-                for x in self.run_places(&own, &back, rules) {
-                    if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
-                        out.push(x);
-                    }
+        let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
+        let mut out = self.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
+        if let Some((own, back)) = back {
+            for x in self.run_places(&own, &back, rules, path.last().copied()) {
+                if !out.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
+                    out.push(x);
                 }
             }
         }

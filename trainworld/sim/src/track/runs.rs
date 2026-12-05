@@ -440,27 +440,32 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
     [r0, r1]
 }
 
+/// The hop each run's train comes in on at its first stop (`Network::start_stand`): the other run's last, none on a
+/// loop's lap (whose first stop keeps the side it leaves by, `exact_closed`).
+pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2]) -> [Option<PathEntry>; 2] {
+    [0, 1].map(|r| if exact_closed(&runs[r]) { None } else { paths[1 - r].last().copied() })
+}
+
 /// Settle every `Pin::Auto` stop in `runs` to the `(node, side, place)` its routed cycle `cy_runs`
 /// actually stopped at ("the path wins"). `Pin::Pinned` stops are never rewritten.
 pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]) {
+    let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]]);
+    let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     for r in 0..2 {
         let path = &cy_runs[r];
         let run = &mut runs[r];
         if run.len() < 2 || path.is_empty() {
             continue;
         }
-        // Stop 0: leaves on `path[0]`.
-        if !run[0].is_pinned() {
-            let p0 = path[0];
-            let n0 = net.path_nodes(p0).0;
+        // (with the other run unrouted, no way back, where the train stands first is unknown: a settled stop stays)
+        let in_unknown = ins[r].is_none() && !exact_closed(run) && has_other[r] && run[0].side < 2;
+        if !run[0].is_pinned() && !in_unknown {
+            let n0 = net.path_nodes(path[0]).0;
             if n0 == run[0].node || n0 == run[0].serves {
+                let (side, place) = net.start_stand(ins[r], path).unwrap_or((EXACT_ONLY, None));
                 run[0].node = n0;
-                run[0].side = net.run_end_side(path, false).unwrap_or(EXACT_ONLY);
-                run[0].place = if net.by_track(n0) {
-                    net.first_stop_point(n0, p0).and_then(|sp| net.platform_place(n0, sp.platform))
-                } else {
-                    None
-                };
+                run[0].side = side;
+                run[0].place = if net.by_track(n0) { place } else { None };
             }
         }
         let m = run.len();
@@ -500,7 +505,7 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
                 if !s.is_pinned() {
                     let side = net.arrive_side(p).unwrap_or(EXACT_ONLY);
                     let place = if net.by_track(arr) && side < 2 {
-                        net.track_of(p).and_then(|t| net.arrive_place(arr, side, t))
+                        net.entry_track(p).and_then(|t| net.arrive_place(arr, side, t))
                     } else {
                         None
                     };

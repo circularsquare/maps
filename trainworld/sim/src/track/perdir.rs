@@ -1115,7 +1115,7 @@ impl Network {
                     return None;
                 }
                 if has_pin {
-                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l));
+                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l), path.last().copied());
                     if derived.len() == ex1.len() && derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                         return None;
                     }
@@ -1179,7 +1179,7 @@ impl Network {
                     return Some((own, back));
                 }
                 if has_pin {
-                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l));
+                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l), path.last().copied());
                     if derived.len() == ex1.len() && derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
                         return Some((own, back));
                     }

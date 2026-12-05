@@ -852,11 +852,10 @@ fn exact_line_affected(net: &Network, s: &ExactStopSnap, t: &super::net::Touch, 
 fn exact_run_places(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
     let (stops, path, rules, picks) = (net.line_stops(l), net.line_path(l), net.line_rules(l), net.line_picks(l));
     let fwd_stops = (!picks.is_empty()).then(|| net.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-    let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules);
-    if !net.line_runs_once(l) {
-        if let Some((own, bp)) = net.back_run(l) {
-            out.extend(net.run_places(&own, &bp, rules));
-        }
+    let back = (!net.line_runs_once(l)).then(|| net.back_run(l)).flatten();
+    let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules, back.as_ref().and_then(|b| b.1.last().copied()));
+    if let Some((own, bp)) = back {
+        out.extend(net.run_places(&own, &bp, rules, path.last().copied()));
     }
     out
 }

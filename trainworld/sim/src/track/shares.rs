@@ -210,8 +210,10 @@ impl Network {
     fn share_stops_at(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, once: bool) -> Result<Vec<(u32, u8, u8)>, usize> {
         let back = if once { None } else { self.back_run_of(stops, path, rules) };
         let mut out: Vec<(u32, u8, u8)> = vec![];
-        for (st, p) in std::iter::once((stops, path)).chain(back.as_ref().map(|b| (&b.0[..], &b.1[..]))) {
-            for (s, side, place) in self.run_places(st, p, rules) {
+        let back_in = back.as_ref().and_then(|b| b.1.last().copied());
+        let runs = std::iter::once((stops, path, back_in)).chain(back.as_ref().map(|b| (&b.0[..], &b.1[..], path.last().copied())));
+        for (st, p, came_in) in runs {
+            for (s, side, place) in self.run_places(st, p, rules, came_in) {
                 if picks_at(rules, s)[side as usize].is_some_and(|w| w != place) {
                     return Err(stops.iter().position(|&x| x == s).unwrap_or(0));
                 }

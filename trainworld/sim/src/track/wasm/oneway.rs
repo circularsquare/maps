@@ -781,11 +781,10 @@ impl TrackApi {
                     let now_places = new.as_ref().map(|np| {
                         let picks = net.line_picks(l);
                         let fwd_stops = (!picks.is_empty()).then(|| net.way_stops(&stops, np, rules, picks).map(|(fwd, _)| fwd)).flatten();
-                        let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(&stops), np, rules);
-                        if !(once || net.runs_once(l, &stops, np)) {
-                            if let Some((own, bp)) = back_after(np) {
-                                out.extend(net.run_places(&own, &bp, rules));
-                            }
+                        let back = (!(once || net.runs_once(l, &stops, np))).then(|| back_after(np)).flatten();
+                        let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(&stops), np, rules, back.as_ref().and_then(|b| b.1.last().copied()));
+                        if let Some((own, bp)) = back {
+                            out.extend(net.run_places(&own, &bp, rules, np.last().copied()));
                         }
                         out
                     });

@@ -462,9 +462,10 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Opt
 /// with it: run 1 kept as routed where the line's runs are its own (exact, a Pinned return stop, asymmetric), else
 /// left to `run_line_turnbacks` to find, dropping any return run the line had.
 fn settle_routed(net: &Network, id: u32, d: &mut LineData, [r0, r1]: [Vec<PathEntry>; 2]) -> Option<Op> {
-    net.fill_first_exact_stop(&mut d.runs[0], &r0);
+    let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&r0, &r1]);
+    net.fill_first_exact_stop(&mut d.runs[0], in0, &r0);
     if !r1.is_empty() {
-        net.fill_first_exact_stop(&mut d.runs[1], &r1);
+        net.fill_first_exact_stop(&mut d.runs[1], in1, &r1);
     }
     settle_auto(net, &mut d.runs, &[r0.clone(), r1.clone()]);
     d.path = r0;

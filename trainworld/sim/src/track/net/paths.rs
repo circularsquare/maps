@@ -1028,15 +1028,30 @@ impl Network {
         self.route_hops_from(stops, rules, tram, Arrived::None)
     }
 
-    /// Platform side (0 or 1) used at an open run's end stop: at the first stop (`!is_last`), the side
-    /// `leave_side(path[0])` that a train arriving from the return run to turn into `path[0]` stands at;
-    /// at the last stop (`is_last`), `arrive_side(*path.last())`.
-    pub fn run_end_side(&self, path: &[PathEntry], is_last: bool) -> Option<u8> {
-        if is_last {
-            path.last().and_then(|&p| self.arrive_side(p))
-        } else {
-            path.first().and_then(|&p| self.leave_side(p))
+    /// Where a run leaving on `path` stands at its first stop, as every stop's `(side, place)` reads: the side it
+    /// arrived from and, where platforms name their tracks, the platform on the track it arrived on. `prev_last` is
+    /// the hop the train came in on (the other run's last; None on a loop or with no such run). Where that hop
+    /// stops at `path`'s first node, the train stands there as it arrived, whether it then turns at the platform or
+    /// runs on past it to turn (T-5467); else it turned at the platform, so it stands on the side it leaves by, on the
+    /// track a train turning into `path[0]` arrives on (`first_stop_point`).
+    pub fn start_stand(&self, prev_last: Option<PathEntry>, path: &[PathEntry]) -> Option<(u8, Option<u8>)> {
+        let &p0 = path.first()?;
+        let n = self.path_nodes(p0).0;
+        if let Some(arrived) = self.arrive_stand(prev_last, n) {
+            return Some(arrived);
         }
+        let side = self.leave_side(p0)?;
+        let by_track = self.node_ok(n) && self.by_track(n);
+        let place = if by_track { self.first_stop_point(n, p0).and_then(|sp| self.platform_place(n, sp.platform)) } else { None };
+        Some((side, place))
+    }
+
+    /// `start_stand` at stop `n` where the hop `prev_last` stops there as it arrives, else None.
+    pub(crate) fn arrive_stand(&self, prev_last: Option<PathEntry>, n: u32) -> Option<(u8, Option<u8>)> {
+        let p = prev_last.filter(|&p| self.path_nodes(p).1 == n)?;
+        let (side, t) = (self.arrive_side(p)?, self.entry_track(p)?);
+        self.stop_point(n, side, t)?;
+        Some((side, if self.node_ok(n) && self.by_track(n) { self.arrive_place(n, side, t) } else { None }))
     }
 
     /// Leaving side required by `rules.ones` at the first stop (`k == 0`) of an open line (`!closes`, `run == 0`),
@@ -1154,7 +1169,9 @@ impl Network {
                 find(want, ends).ok_or(k)?.0
             };
             if path.is_empty() && first_arrived == Arrived::None && !p.is_empty() && a.is_pinned() && a.side < 2 {
-                if self.run_end_side(&p, false).is_some_and(|sd| sd != a.side) {
+                // (routed from no arrival, it turns at the platform: `start_stand` with no hop in)
+                let stand = self.start_stand(None, &p);
+                if stand.is_some_and(|(sd, _)| sd != a.side) {
                     return Err(0);
                 }
                 if let Some(want_pl) = a.place.filter(|_| self.by_track(a.node)) {
@@ -1164,8 +1181,7 @@ impl Network {
                     };
                     let p0_track = self.track_of(p[0]);
                     let mate = self.partner_entry(p[0]).and_then(|q| self.track_of(q));
-                    let got_pl = self.first_stop_point(a.node, p[0])
-                        .and_then(|sp| self.platform_place(a.node, sp.platform));
+                    let got_pl = stand.and_then(|x| x.1);
                     let ok = if got_pl == Some(want_pl) {
                         true
                     } else if p0_track.is_some() && mate == p0_track {
@@ -1214,16 +1230,17 @@ impl Network {
         Ok(path)
     }
 
-    /// Fill in a re-closed loop's cleared first stop (`side == EXACT_ONLY`) from its routed `path[0]`.
-    pub fn fill_first_exact_stop(&self, run: &mut [RunStop], path: &[PathEntry]) {
-        let (Some(first), Some(&p0)) = (run.first_mut(), path.first()) else { return };
+    /// Fill in a re-closed loop's cleared first stop (`side == EXACT_ONLY`) from where its routed `path` stands first
+    /// (`start_stand`, `prev_last` the hop it came in on).
+    pub fn fill_first_exact_stop(&self, run: &mut [RunStop], prev_last: Option<PathEntry>, path: &[PathEntry]) {
+        let Some(first) = run.first_mut() else { return };
         if first.side != EXACT_ONLY {
             return;
         }
-        let Some(side) = self.run_end_side(path, false) else { return };
+        let Some((side, place)) = self.start_stand(prev_last, path) else { return };
         first.side = side;
         if self.by_track(first.node) {
-            first.place = self.first_stop_point(first.node, p0).and_then(|sp| self.platform_place(first.node, sp.platform));
+            first.place = place;
         }
     }
 

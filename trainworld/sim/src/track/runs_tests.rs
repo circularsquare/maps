@@ -385,3 +385,78 @@ fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
     assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issue_text());
     assert!(rows(&t).iter().all(|r| r.2 == 0), "Exact off: every row Auto: {:?}", rows(&t));
 }
+
+/// T-5467: exact line `A - B - C` on double track ending `tail` m past C, with a crossover at `xo` (m along the
+/// corridor). Checks its end C, run 1's first stop: one stop with run 0's last, standing where run 0 arrives, the only
+/// platform of C lit. `one_y`: C has one platform, on the track nearer that y. Returns run 1's path and C's stop.
+fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
+    let mut t = api();
+    t.set_auto_crossovers(true);
+    let xs = [500.0, 1500.0, 2500.0];
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, xs[2] + tail, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    let mut st = vec![];
+    for (i, &x) in xs.iter().enumerate() {
+        let name = format!("S{i}");
+        let (count, py) = if i == 2 { one_y.map_or((2, 0.0), |y| (1, y)) } else { (2, 0.0) };
+        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.clone(), TEMPLATE_SIDE, count, x, py), 0, "{}", t.issue_text());
+        st.push((0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == name).unwrap());
+    }
+    t.lay_test_crossover(e, xo);
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    let (net, c) = (&t.w.net, st[2]);
+    let runs = net.line_runs(l).clone();
+    let end = runs[1][0];
+    assert_eq!(end.node, c);
+    assert!(end.same_plat(runs[0].last().unwrap()), "shared end C is one stop: {runs:?}");
+    let came_in = *net.line_path(l).last().unwrap();
+    assert_eq!(net.arrive_side(came_in), Some(end.side), "C stands where run 0 arrives");
+    let lit: Vec<(u8, u8)> = t.line_platforms(l).chunks(6).filter(|x| x[0] as u32 == c && x[3] == 1.0).map(|x| (x[1] as u8, x[4] as u8)).collect();
+    assert_eq!(lit, vec![(end.side, end.place.expect("C names its tracks"))], "only the platform the train stands at is lit");
+    let visits: Vec<(f64, f64)> = t.line_visits(l).chunks(7).filter(|x| x[2] as u32 == c).map(|x| (x[4], x[5])).collect();
+    assert_eq!(visits.len(), 2, "C ends both runs: {visits:?}");
+    assert_eq!(visits[0], visits[1], "both copies of C name one platform: {visits:?}");
+    let back = net.back_path(l).expect("return run");
+    assert_eq!(net.start_stand(Some(came_in), &back), Some((end.side, end.place)));
+    (t, l, st, back, end)
+}
+
+/// T-5467: at an end station whose track runs on past it to a crossover (Tallinn's Vineeri), the train arrives, stands,
+/// and runs on past to turn: the return run's first stop is where it stands as it arrived, never the platform across
+/// that it leaves by. Removing that stop drops both copies and leaves a route that closes.
+#[test]
+fn t5467_run_on_end_stands_where_it_arrives() {
+    let (mut t, l, st, back, end) = end_line(200.0, [2580.0, 2650.0], None);
+    assert_ne!(t.w.net.leave_side(back[0]), Some(end.side), "the train runs on past C to turn");
+    assert_ne!(t.w.net.start_stand(None, &back), Some((end.side, end.place)), "turning at the platform would stand elsewhere");
+
+    assert_eq!(t.remove_exact_stop(l, 1, 0), 0, "{}", t.issue_text());
+    let runs = t.w.net.line_runs(l);
+    assert!(runs.iter().flatten().all(|s| s.node != st[2]), "C gone from both runs: {runs:?}");
+    assert_eq!(runs[0].last().map(|s| s.node), runs[1].first().map(|s| s.node), "the route still closes: {runs:?}");
+    assert!(!t.w.net.line_path(l).is_empty(), "the line still runs: {}", t.issue_text());
+}
+
+/// T-5467: a plain terminus, track ending at its platform with the crossover ahead of it: the train reverses at the
+/// platform, so standing as it arrived is where it leaves from, as before.
+#[test]
+fn t5467_terminus_turning_at_platform_is_unchanged() {
+    let (t, l, _, back, end) = end_line(70.0, [2350.0, 2420.0], None);
+    let came_in = *t.w.net.line_path(l).last().unwrap();
+    assert_eq!(t.w.net.leave_side(back[0]), Some(end.side), "the train turns at the platform");
+    assert_eq!(t.w.net.start_stand(Some(came_in), &back), t.w.net.start_stand(None, &back), "arriving and leaving agree");
+}
+
+/// T-5467: a legacy save (no `LRS1`) migrates the run-on end the same way: the return run keeps its first stop,
+/// standing where the train arrived, though no platform lies on the side it leaves by.
+#[test]
+fn t5467_legacy_run_on_end_keeps_return_first_stop() {
+    let (t, l, _, _, end) = end_line(200.0, [2580.0, 2650.0], Some(10.0));
+    let net = &t.w.net;
+    let (own, b) = net.back_run(l).expect("return run");
+    let came_in = net.line_path(l).last().copied();
+    let r1 = net.derive_run_exact_stops(&own, &b, net.line_rules(l).for_run(1), Pin::Pinned, &[], came_in);
+    assert_eq!(r1.first().map(|s| (s.node, s.side, s.place)), Some((end.node, end.side, end.place)), "{r1:?}");
+}

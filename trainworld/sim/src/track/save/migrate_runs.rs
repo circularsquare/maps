@@ -6,8 +6,8 @@ use crate::track::runs::stops_closed;
 
 impl Network {
     /// Derive stored `RunStop` entries for one run from its routed `stops` and `path`
-    /// (load-only helper moved from `net/paths.rs`).
-    pub(crate) fn derive_run_exact_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, pin: Pin, picks: &[(u32, u32)]) -> Vec<RunStop> {
+    /// (load-only helper moved from `net/paths.rs`); `came_in` the hop its train came in on at its first stop.
+    pub(crate) fn derive_run_exact_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, pin: Pin, picks: &[(u32, u32)], came_in: Option<PathEntry>) -> Vec<RunStop> {
         let serves_of = |node: u32| picks.iter().find(|x| x.1 == node).map_or(node, |x| x.0);
         if stops.is_empty() {
             return vec![];
@@ -51,13 +51,18 @@ impl Network {
                 at[j]
             };
             if k == 0 {
-                let side = self.one_stop_side(rules.ones, s).or_else(|| self.run_end_side(path, false));
+                let stand = self.start_stand(came_in, path);
+                let side = self.one_stop_side(rules.ones, s).or(stand.map(|x| x.0));
+                // (a train that runs on past its end to turn stands where it arrived, though it leaves by the other side)
+                let stands = self.arrive_stand(came_in, s).is_some() || self.first_stop_point(s, path[0]).is_some();
                 if self.by_track(s) {
-                    let Some(sp) = self.first_stop_point(s, path[0]) else { continue };
-                    let place = self.platform_place(s, sp.platform);
+                    if !stands {
+                        continue;
+                    }
+                    let place = stand.and_then(|x| x.1);
                     out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place, pin, serves });
                 } else {
-                    if self.first_stop_point(s, path[0]).is_none() && self.one_side(s).is_some() {
+                    if !stands && self.one_side(s).is_some() {
                         continue;
                     }
                     out.push(RunStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None, pin, serves });
@@ -104,7 +109,7 @@ impl Network {
     fn derive_legacy_runs_raw(&self, l: u32, pin: Pin) -> Runs {
         let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
         if path.is_empty() {
-            let mut r0 = self.derive_run_exact_stops(stops, path, rules.for_run(0), pin, picks);
+            let mut r0 = self.derive_run_exact_stops(stops, path, rules.for_run(0), pin, picks, None);
             let once = self.line_one_way[l as usize] || stops_closed(stops) || stops.len() < 2;
             let mut r1 = if once {
                 vec![]
@@ -147,13 +152,11 @@ impl Network {
             return [r0, r1];
         }
         let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
-        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0), pin, picks);
-        let run1 = if self.runs_once(l, stops, path) {
-            vec![]
-        } else if let Some((own, back)) = self.back_run(l) {
-            self.derive_run_exact_stops(&own, &back, rules.for_run(1), pin, picks)
-        } else {
-            vec![]
+        let back = (!self.runs_once(l, stops, path)).then(|| self.back_run(l)).flatten();
+        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0), pin, picks, back.as_ref().and_then(|b| b.1.last().copied()));
+        let run1 = match back {
+            Some((own, b)) => self.derive_run_exact_stops(&own, &b, rules.for_run(1), pin, picks, path.last().copied()),
+            None => vec![],
         };
         [run0, run1]
     }
