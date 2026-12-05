@@ -12,7 +12,7 @@ Rule: **prefer script-enforced gates over prose-only rules**; retire any prose o
 | Any `sim/` constant or formula referenced by wiki | Rebuild `wiki/html` and verify figures match | `wiki_build` in `finish` |
 | Any `sim/` code changed | Full Rust suite passed on exact `sim/` tree (`tw-sim-tested`) + `cargo check` + main-tree WASM rebuilt | `agent_cargo.py tested/check`, `finish` |
 | Any `app/src/(map\|ui)` or `main.ts` changed | TypeScript 0 errors + headless WebGL `boot-smoke` | `tsc --noEmit`, `checks/boot-smoke.mjs` |
-| Any track/routing/platform behavior changed *(activates after `T-5484`)* | Update `docs/track-rules.md` (<= 30 words, single-clause row, live `Code`/`Check` links); `>= cap` files one non-blocking 10%-hysteresis review task | `checks/track-rules.mjs` *(post-`T-5484`)* |
+| Any track/routing/platform behavior changed *(report-only now; enforces after `T-5484`)* | Update `docs/track-rules.md` (<= 30 words, single-clause row, live `Code`/`Check` links); `>= cap` files one non-blocking 10%-hysteresis review task | `checks/track-rules.mjs` (`T-5492`, `--enforce` post-`T-5484`) |
 
 ## 2. Orchestrator-run on landings / `8800` waves
 | Trigger | What must happen | How |

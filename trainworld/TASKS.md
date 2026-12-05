@@ -145,6 +145,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
+- T-5493 [P2] {L:loading} Deduplicate concurrent pack fetches caught by load-invariants on load
+  - Context: Per-worker packHeader() dedup landed; remaining duplicates in load-invariants are bare-to-full downloadPack re-downloads and T-484 header consistency double-reads under static-serve no-store (notes/T-5493.md).
+  - Goal: Find why save load fetches the same pack JSON/bin 3-7 times (and the 2 page errors), fix without adding bloat, and pass load-invariants.mjs with 0 duplicate fetches.
 - T-4053 [P3] {L:borders} Border factors where crossing is easy
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
@@ -206,12 +209,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5436 [P2] {L:checks} Add coalesced load-invariant check for workers and load changes
-  - Context: Check script (checks/load-invariants.mjs), shared static-serve, and guarded snap8800.py hook landed on master (Sonnet review fixes verified). Remaining: run one live ode trainworld/checks/load-invariants.mjs run once 8800 rebuilds.
-  - Goal: A lightweight converted nyc+tokyo check asserts solves==1, 0 aborted load solves, 0 duplicate pack fetches, and 0 404 packs, coalesced at most once per 4h when workers/load/demand changed.
-- T-5477 [P1] {L:checks} Runtime track/line invariants (I0-I5) loud on 8800 with idle sweep (taking, 2026-12-05, agent runtime-invariants)
-  - Context: Fable 2026-12-05 runtime invariants approved by Anita; compiled into 8800, off in published builds.
-  - Goal: Check I0-I5 on touched lines (<1 ms/line) plus 5 lines/s idle sweep and load sweep; red pill with copy button on 8800.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -634,8 +631,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8)
   - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
   - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
-- T-5473 [P1] {L:track-rework} Sim emits rail polylines and stand points (Stage 5) (taking, 2026-12-05, agent sim-rail-polylines)
-  - Context: Fable 2026-12-05 Option A (two landings: export + first consumer, then remaining consumers + TS offset/ease/lane deletions + I5 drawn-equals-routed check). Stage 5a running on sim-rail-polylines.
+- T-5473 [P1] {L:track-rework} Sim emits rail polylines and stand points (Stage 5)
+  - Context: Stage 5a landed (sim/src/track/wasm/polylines.rs + I5 tests + notes/T-5473-s5a.md); Stage 5b next to wire TS map onto sim polylines, add runtime I5, and delete duplicated TS rail geometry (notes/T-5473.md).
   - Goal: Delete TS easeValue/taperLens/easeSum/easedAlong/spreadAt/holdAt/heldAt/sideLane/trackLane/leadLane, shader width mixing, and edge_eases/edge_runs exports; pass I5 (<=0.5m polyline, <=2m stand); net -1,500 to -2,000 TS lines.
 - T-5474 [P1] {L:track-rework} {after:T-5473} Store rail offsets when placed; delete drawn.rs hold_off (Stage 6)
   - Context: Fable 2026-12-05 roadmap Stage 6 (one save level bump).
@@ -691,9 +688,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5470 [P1] {L:cleanup} Prepare v0.4.7.2 hotfix off v0.4.7.1
   - Context: Anita 12-05: while v0.5 focuses on deletion/simplification, prep a v0.4.7.2 hotfix off 6692949a3 with crash/lost-work fixes (Group 1), low-risk app fixes (Group 2), T-4501 linked city-bubble set (pending perf_bench), missing translations (e.g. busway), and removing the BRT lane limit; leave out track rework and figure-moving demand fixes.
   - Goal: Clean hotfix branch off 6692949a3 with all approved fixes, full locale translations, BRT lane limit removed, smoke + 3-save perf_bench clean, ready for Anita's publish word.
-- T-5488 [P2] {L:workflow} Track net decision and case-comment totals in twboard plot
-  - Context: Fable 2026-12-05 branch-delta --totals spec: track decisions and T-xxxx case-log comment totals per section alongside line counts.
-  - Goal: Add branch-delta.mjs --totals mode and show decisions/case-comments trend beside lines in twboard.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
