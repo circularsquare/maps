@@ -333,13 +333,12 @@ export function edgeSets(a: TrackApi) {
 
 /** The track rework's records an edge row reads (T-3955, T-4038, T-4085), each read whole: each piece's bundle and slot,
  * each track's offset and where it is drawn at the piece's ends, the ways of pieces whose tracks run ways of their own,
- * the tracks still in the blueprint on constructed pieces, and the single-lead links */
+ * and the tracks still in the blueprint on constructed pieces */
 export function trackSets(a: TrackApi) {
   const bn = a.edge_bundles(), bundles = new Map<number, [number, number]>();
   for (let k = 0; k + 2 < bn.length; k += 3) bundles.set(bn[k], [bn[k + 1], bn[k + 2]]);
   // T-3955: each track's offset and where it is drawn at the piece's ends, per piece in track id order
   const tr = a.track_rows(), offsets = new Map<number, number[]>(), rowsEnd = 1 + 7 * tr[0];
-  const leads = tr.slice(rowsEnd);
   // (only pieces not drawn as `offsetsOf` draws them without: single track on its centre line, double 2 m either side)
   for (let k = 1; k + 6 < rowsEnd; k += 7) {
     const e = tr[k + 1], o = tr[k + 3];
@@ -370,16 +369,6 @@ export function trackSets(a: TrackApi) {
     if (!v) spread.set(sp[k + 1], (v = []));
     v.push(sp[k + 2], sp[k + 3], sp[k + 4], sp[k + 5], sp[k + 6], sp[k + 7]);
   }
-  // T-5401, T-5418b: stored lateral records (`TrackApi::edge_eases`, 11 numbers each), per piece as `ClockEdge.eases`
-  // (the piece's id dropped); and a single's run (`TrackApi::edge_runs`, 7 numbers) as `ClockEdge.run`
-  const ea = a.edge_eases(), eases = new Map<number, number[]>();
-  for (let k = 0; k + 10 < ea.length; k += 11) {
-    let v = eases.get(ea[k]);
-    if (!v) eases.set(ea[k], (v = []));
-    v.push(...ea.subarray(k + 1, k + 11));
-  }
-  const rn = a.edge_runs(), runs = new Map<number, number[]>();
-  for (let k = 0; k + 6 < rn.length; k += 7) runs.set(rn[k], Array.from(rn.subarray(k + 1, k + 7)));
   // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
   const lt = a.loose_track_ends(), loose = new Map<number, number[]>();
   for (let k = 0; k + 2 < lt.length; k += 3) {
@@ -402,7 +391,7 @@ export function trackSets(a: TrackApi) {
     if (!v) setSlots.set(st[k], (v = []));
     v.push(st[k + 1]);
   }
-  return { bundles, offsets, ways, planned, leads, loose, purpose, setSlots, spread, eases, runs };
+  return { bundles, offsets, ways, planned, loose, purpose, setSlots, spread };
 }
 
 /** the model's sets a node row reads, each read whole */
@@ -437,8 +426,6 @@ export function tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
   cmp(was.bundles, now.bundles, (m, k) => m.get(k) ?? NO_OFFSETS);
   cmp(was.offsets, now.offsets, (m, k) => m.get(k) ?? NO_OFFSETS);
   cmp(was.spread, now.spread, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.eases, now.eases, (m, k) => m.get(k) ?? NO_OFFSETS);
-  cmp(was.runs, now.runs, (m, k) => m.get(k) ?? NO_OFFSETS);
   cmp(was.ways, now.ways, (m, k) => m.get(k) ?? NO_OFFSETS);
   cmp(was.planned, now.planned, pairs);
   cmp(was.loose, now.loose, (m, k) => m.get(k) ?? NO_OFFSETS);
@@ -448,10 +435,10 @@ export function tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
 
 /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
 export function edgeRow(id: number, ei: ArrayLike<number>, i: number, s: EdgeSets, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
-  const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id), ea = tk.eases.get(id), rn = tk.runs.get(id);
+  const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id);
   return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3], built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
     lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ea ? { eases: ea } : {}), ...(rn ? { run: rn } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+    bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
 }
 
 /** an edge's own calls: its kind, and on single track its way as set and as worked out */
@@ -466,7 +453,7 @@ export function edgeSame(r: ClockEdge, ei: ArrayLike<number>, i: number, s: Edge
   const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
   return r.a === ei[i + 1] && r.b === ei[i + 2] && r.tracks === ei[i + 3] && r.built === (ei[i + 4] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
     && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
-    && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.eases ?? NO_OFFSETS, tk.eases.get(id) ?? NO_OFFSETS) && sameNumbers(r.run ?? NO_OFFSETS, tk.runs.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
+    && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
     && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS) && sameNumbers(r.purpose ?? NO_OFFSETS, tk.purpose.get(id) ?? NO_OFFSETS)
     && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)

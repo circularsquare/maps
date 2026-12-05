@@ -96,8 +96,6 @@ export class StateRows {
   private owner: TrackApi | null = null;
   private frameKey: unknown = null;
   private edgeRows = new Map<number, ClockEdge>();
-  /** T-3955: the single-lead links `edges` read last (`ClockState.leads`) */
-  leads = new Float32Array(0);
   /** T-4774: whether that read had a piece of 3 or more tracks, or pieces side by side in a bundle (`ClockState.wide`) */
   wide = false;
   private nodeRows = new Map<number, ClockNode>();
@@ -458,7 +456,6 @@ export class StateRows {
     // T-3444 (a stage of the track rework): the track records are read whole each read, and the pieces whose records moved
     // join the scope, as the sets' do; the model does not yet name them
     const tk = trackSets(a);
-    this.leads = tk.leads;
     // (a piece of 3 or more has its offsets, 3 numbers a track; T-4827: or pieces side by side, the slots of a bundle)
     const slotsIn = new Map<number, Set<number>>();
     for (const [b, s] of tk.bundles.values()) if (b) slotsIn.set(b, (slotsIn.get(b) ?? new Set()).add(s));

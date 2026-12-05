@@ -26,7 +26,7 @@ use super::net::{push_at, Network};
 use super::params::{LEG_REACH_M, TRACK_PITCH_M};
 
 /// T-5121 / T-5168: whether a single-track piece eases as one full-length smooth S (crossover or parting S):
-/// both ends sit on opposite sides of its base offset `own` (`network.ts::isFullS`).
+/// both ends sit on opposite sides of its base offset `own`.
 #[inline]
 pub fn is_full_s(n_tracks: usize, own: f64, end_a: f64, end_b: f64) -> bool {
     n_tracks == 1 && (end_a - own) * (end_b - own) < -1e-6
@@ -34,7 +34,7 @@ pub fn is_full_s(n_tracks: usize, own: f64, end_a: f64, end_b: f64) -> bool {
 
 /// T-5168: a track's eased offset (without station spreads) at chainage `s` on a piece `len` m long
 /// with `n_tracks` tracks, base offset `own` and drawn end offsets `end_a`, `end_b` (ground m, left a->b),
-/// matching `network.ts::easedAlong` with no stored records.
+/// with no stored records.
 pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, len: f64) -> f64 {
     let (da, db) = (end_a - own, end_b - own);
     if da.abs() <= 1e-9 && db.abs() <= 1e-9 {
@@ -54,7 +54,7 @@ fn extra_ramp(n: usize, own: f64, ends: [f32; 2], at_ends: [f64; 2], len: f64) -
 }
 
 /// T-3120 / T-5171: neighbouring piece geometry holding a single track's shifted end off its centre line near a
-/// shallow junction (`LEG_REACH_M`), matching `network.ts::heldAt`.
+/// shallow junction (`LEG_REACH_M`).
 #[derive(Clone, Debug)]
 pub(crate) struct HeldNear {
     pts: Vec<[f64; 2]>,
@@ -75,7 +75,7 @@ pub(crate) struct Held {
 #[cfg(feature = "track-api")]
 impl Held {
     /// Whether chainage `s` of the piece lies within LEG_REACH_M of its run's ends (`hold_off` may be non-zero there),
-    /// as `trackStrokes.ts::trackPoints` subdivides: a split half may hold without moving itself.
+    /// where `rail_polylines` samples it: a split half may hold without moving itself.
     pub(crate) fn reaches(&self, s: f64) -> bool {
         self.start + s < LEG_REACH_M || self.len - self.start - s < LEG_REACH_M
     }
@@ -94,7 +94,7 @@ fn dist_to_xy(pts: &[[f64; 2]], x: f64, y: f64) -> f64 {
 }
 
 /// T-3120 / T-5171: how far a single track's shifted end is held off its base offset at `(x, y)`, chainage `s` along its
-/// piece (`k = net.k_at(y)`), distances measured along the run (T-5418b), matching `trackStrokes.ts::holdAt`.
+/// piece (`k = net.k_at(y)`), distances measured along the run (T-5418b).
 pub(crate) fn hold_off(held: &Held, s: f64, x: f64, y: f64, k: f64) -> f64 {
     let half_gap = TRACK_PITCH_M / 2.0;
     let (s, len) = (held.start + s, held.len);
@@ -132,7 +132,7 @@ pub struct Lead {
 
 impl Network {
     /// T-3120 / T-5171: neighbouring tracks leaving the same node within 60° on the side a single track's shifted end
-    /// eases toward (`networkEdges.ts::heldAt`), skipped for full-S crossovers/partings and strictly excluding collinear
+    /// eases toward, skipped for full-S crossovers/partings and strictly excluding collinear
     /// edges. T-5418b: the ends are those of `e`'s run (`corridor_run`), each shifted as its end piece is drawn there (`e`'s
     /// own `ends` where it is `e`), so the halves of a split single hold as the whole did.
     pub(crate) fn held_for(&self, e: u32, own: f64, ends: [f32; 2]) -> Option<Held> {
@@ -271,7 +271,7 @@ impl Network {
 
     /// T-5168 / T-5171: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
     /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends` and optional shallow-junction
-    /// `held`: base + end easing (or hold) + station spread, matching `network.ts::offsetAlong` / `trackPoints`.
+    /// `held`: base + end easing (or hold) + station spread, as `rail_polylines` draws it.
     pub(crate) fn track_off_with_held(&self, e: u32, t: TrackId, ends: [f32; 2], held: Option<&Held>, s: f64) -> f64 {
         let tr = self.track(t);
         let len = self.edge_len[e as usize];
@@ -296,7 +296,7 @@ impl Network {
 
     /// T-5168 / T-5171: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
     /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends`: base + end easing (with
-    /// shallow-junction hold) + station spread, matching `network.ts::trackPoints`.
+    /// shallow-junction hold) + station spread, as `rail_polylines` draws it.
     pub fn track_off_with(&self, e: u32, t: TrackId, ends: [f32; 2], s: f64) -> f64 {
         let own = self.track(t).off as f64;
         let held = self.held_for(e, own, ends);
@@ -305,7 +305,7 @@ impl Network {
 
     /// T-5168: the exact visually drawn lateral offset (ground m, left looking a to b) of track `key`
     /// on piece `e` at chainage `s`: base offset + end easing (`drawn_tracks_for`) + station spread (`spread_push_at`),
-    /// matching `network.ts::offsetAlong`.
+    /// as `rail_polylines` draws it.
     pub fn track_off_at(&self, e: u32, key: u8, s: f64) -> f64 {
         if !self.edge_ok(e) {
             return 0.0;

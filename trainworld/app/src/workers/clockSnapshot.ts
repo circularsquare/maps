@@ -215,7 +215,7 @@ function edgesOf(s: ClockState, keep: boolean, step?: ReadonlySet<number> | null
     if (v && sameObjects(v.lines, ls)) return v;
     return {
       id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: e.built, off: e.off, hsr: e.hsr, kind: e.kind || undefined, oneWay: e.oneWay || undefined, join: e.join || undefined, setWay: e.setWay || undefined, autoWay: e.autoWay || undefined, lengthM: e.lengthM, cost: e.cost * 1e6, vminKmh: e.vminKmh, limit: e.limit || undefined, ramp: e.ramp || undefined,
-      bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots, ...(e.spread ? { spread: e.spread } : {}), ...(e.eases ? { eases: e.eases } : {}),
+      bundle: e.bundle || undefined, slot: e.bundle ? e.slot : undefined, ways: e.ways, plannedSlots: e.plannedSlots, ...(e.spread ? { spread: e.spread } : {}),
       ...(e.purpose ? { purpose: e.purpose } : {}), ...(e.loose ? { loose: e.loose } : {}), ...(e.setSlots ? { setSlots: e.setSlots } : {}), ...(e.offsets?.length ? { offsets: e.offsets } : {}),
       levelMin: e.levelMin as any, levelMax: e.levelMax as any, lines: ls === none ? [] : ls,
     };

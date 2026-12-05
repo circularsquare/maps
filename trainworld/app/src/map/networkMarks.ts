@@ -6,7 +6,7 @@ import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import type { EntryRow } from "./lineRows";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
-import { sameArray, sideLane, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
+import { railLane, sameArray, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
@@ -149,7 +149,7 @@ export function buildMarks(
           const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
           if (way !== 1 && way !== 2) continue;
           const t = order[slot];
-          const pts = c.more?.length ? (t === 0 ? c.lpts : c.more[t - 1].pts) : sideLane(c, t).lpts;
+          const pts = railLane(c, t).lpts;
           // Nearest parallel track distance in this bundle (ground metres)
           let sepM = Infinity;
           if (slot > 0) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot - 1] * 3]));

@@ -140,7 +140,7 @@ fn spaced(a: f64, b: f64, mut ss: Vec<f64>) -> Vec<f64> {
     ss
 }
 
-/// A lead's points (`Lead`, as `networkEdges.ts::leadStrokes` lays it): along its piece from the node over
+/// A lead's points (`Lead`): along its piece from the node over
 /// `min(TAPER_M, len / 2)`, its offset moving evenly from `from` to `to`; how many.
 fn lead_into(net: &Network, l: &Lead, out: &mut Vec<f64>) -> usize {
     let e = l.piece;
@@ -225,7 +225,7 @@ impl EntryAt<'_> {
     }
 }
 
-/// T-4750 (`networkLines.ts::leadOffs`): where the piece across end `k` of a double's track is a single-lead's single
+/// T-4750: where the piece across end `k` of a double's track is a single-lead's single
 /// and the track is the one the lead reaches, the line's trains run over the lead: that end moves onto the joined track.
 fn lead_ends(leads: &[Lead], e: u32, own: f32, mut ends: [f32; 2], across: [Option<u32>; 2]) -> ([f32; 2], u8) {
     let mut moved = 0;

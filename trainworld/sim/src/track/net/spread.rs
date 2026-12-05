@@ -60,7 +60,7 @@ pub struct Push {
 }
 
 /// T-5088, T-5089: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s` on a piece
-/// `len` m long, matching `network.ts::spreadAt`. Half-open on a zero-length right S inside the piece (`l[1] == 0 && b < len`)
+/// `len` m long. Half-open on a zero-length right S inside the piece (`l[1] == 0 && b < len`)
 /// so two adjacent stations sharing a spread across a gap meet without double-counting at their seam.
 pub fn push_at(p: &Push, s: f64, len: f64) -> f64 {
     let (a, b, d) = (p.s[0], p.s[1], p.d);

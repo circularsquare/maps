@@ -366,10 +366,10 @@ export function buildStations(
     const p = edgePts.get(id), e = edgeEnds.get(id);
     return !p || !e ? new Float32Array(0) : e.a === node ? p : reversed(p);
   };
-  // T-3955, T-5052: single-lead links (`ClockState.leads`) alone (turnback crossovers are real track);
-  // drawn again each build (they are few), keeping the last build's strokes when the calls match
+  // T-3955, T-5052: single-lead links alone (turnback crossovers are real track); drawn again each build (they are
+  // few), keeping the last build's strokes when the calls match
   const leadLog = new StrokeLog();
-  leadStrokes(leadLog as unknown as StrokeBuilder, s.leads, edgeEnds, way);
+  leadStrokes(leadLog as unknown as StrokeBuilder, s.edges, s.render.edgeRails);
   side.leads = prevSide?.leads && sameCalls(prevSide.leads, leadLog.calls) ? prevSide.leads : leadLog.calls;
   let turnStrokes = cache.turnStrokes;
   if (!turnStrokes || turnStrokes.calls !== side.leads) {

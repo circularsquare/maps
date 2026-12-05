@@ -13,7 +13,8 @@ import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
 import { alignList, StateRows, upgradesOf, type RowEnv } from "./stateRows";
 import { PlatformLines } from "./platformLines";
-import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState } from "./protocol";
+import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeRails } from "./protocol";
+import { railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, keptStops, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
@@ -78,6 +79,13 @@ export const lineDrawn = new Map<number, Float32Array>();
  * changes, so a move re-expresses them without asking the track model */
 export const edgeMerc = new Map<number, Float64Array>();
 const lineMerc = new Map<number, Float64Array>();
+/** T-5473: each piece's rails (`rail_polylines`) in mercator 0..1 (x, y, height each), kept as `edgeMerc` is, and at the
+ * anchor in local units (`railDrawn`); `railStale` the pieces an edit dirtied since they were read (null: all) */
+const railMerc = new Map<number, PlaneRails>();
+const railDrawn = new Map<number, EdgeRails>();
+let railStale: Set<number> | null = null;
+/** the rows the rails were last read beside: a piece whose row changed (its tracks, its stations' spreads) reads again */
+let railRows: readonly ClockEdge[] = [];
 /** T-4075: each line's run 0 bends (`bendsOf`), made with its `lineMerc` */
 const lineBends = new Map<number, Float32Array>();
 /** How far (ground m) a train may be drawn off its track between two samples before the interval is cut (T-4075) */
@@ -128,6 +136,9 @@ export function localOf(m: Float64Array, stride: number): Float32Array {
 }
 export function forget(all = false) {
   if (all) {
+    railMerc.clear();
+    railDrawn.clear();
+    railStale = null;
     edgeDrawn.clear();
     edgeSpeedDrawn.clear();
     lineDrawn.clear();
@@ -150,7 +161,7 @@ export function forget(all = false) {
     return;
   }
   const a = api!, edges = a.dirty_edges();
-  for (const e of edges) { edgeDrawn.delete(e); edgeSpeedDrawn.delete(e); edgeMerc.delete(e); platformLines.forgetEdge(e); }
+  for (const e of edges) { edgeDrawn.delete(e); edgeSpeedDrawn.delete(e); edgeMerc.delete(e); platformLines.forgetEdge(e); railStale?.add(e); }
   // T-4149: a line's runs are sampled again only where they lie anywhere new on the track; the other lines whose profiles
   // were worked out again (a settle's timing: most of a big network's lines on shared track) or that were rebuilt onto the
   // same track run where they ran. A bus or ferry line's runs follow its route and keep the older rule.
@@ -274,7 +285,7 @@ export let pathsAllMoved = false;
 export let drawnAllMoved = false;
 export function pathsPosted() { pathsMoved.clear(); pathsAllMoved = false; drawnAllMoved = false; dropped.clear(); droppedBack.clear(); }
 /** The view's anchor moved (T-307): every drawn position again, relative to the new anchor */
-export function forgetDrawn() { edgeDrawn.clear(); lineDrawn.clear(); drawnAllMoved = true; }
+export function forgetDrawn() { edgeDrawn.clear(); lineDrawn.clear(); railDrawn.clear(); drawnAllMoved = true; }
 
 /** `?patch=check` (T-4149): every line's kept run samples and bends against the model's now. A line whose runs moved and
  * whose samples were kept anyway draws its trains off its track. */
@@ -450,6 +461,58 @@ function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): { drawn: Float32A
   return out;
 }
 
+/** mercator points (x, y, height each) of the sim's plane points */
+function mercOf(p: Float64Array): Float64Array {
+  const m = new Float64Array(p.length);
+  for (let k = 0; k + 2 < p.length; k += 3) {
+    const [x, y] = toMerc01(...packLngLat(p[k], p[k + 1]));
+    m[k] = x;
+    m[k + 1] = y;
+    m[k + 2] = p[k + 2];
+  }
+  return m;
+}
+const putRails = (piece: number, r: PlaneRails) => {
+  railMerc.set(piece, { tracks: r.tracks.map(mercOf), leads: r.leads.map(mercOf), leadBuilt: r.leadBuilt });
+  railDrawn.delete(piece);
+};
+
+/** T-5473: each edge's rails as the sim draws them, beside the edges' list: read whole at a load, else only for the pieces an
+ * edit dirtied or whose rows changed, with every piece their drawn ends or holds reach (`railReach`) */
+function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undefined)[] {
+  if (!railStale) {
+    railMerc.clear();
+    railDrawn.clear();
+    for (const [piece, r] of railsByPiece(a.rail_polylines())) putRails(piece, r);
+    railStale = new Set();
+  } else {
+    // (a piece gone still reaches its old neighbours, by its old row)
+    let gone: ClockEdge[] = [];
+    if (railRows !== edges) {
+      const was = new Map(railRows.map((e) => [e.id, e]));
+      for (const e of edges) {
+        if (was.get(e.id) !== e) railStale.add(e.id);
+        was.delete(e.id);
+      }
+      gone = [...was.values()];
+      for (const e of gone) railStale.add(e.id);
+    }
+    if (railStale.size) {
+      const want = railReach(railStale, gone.length ? [...edges, ...gone] : edges), got = railsByPiece(a.rail_polylines_of(Uint32Array.from(want)));
+      for (const id of want) if (!got.has(id)) { railMerc.delete(id); railDrawn.delete(id); }
+      for (const [piece, r] of got) putRails(piece, r);
+      railStale.clear();
+    }
+  }
+  railRows = edges;
+  return edges.map((e) => {
+    let d = railDrawn.get(e.id);
+    const m = d ? undefined : railMerc.get(e.id);
+    if (m) railDrawn.set(e.id, (d = { tracks: m.tracks.map((p) => localOf(p, 3)), leads: m.leads.map((p) => localOf(p, 3)), leadBuilt: m.leadBuilt }));
+    return d;
+  });
+}
+
 /** T-4113: the view's bounds, west, south, east, north, from the page's "view"; a rows state reads the regions there
  * first */
 let view: [number, number, number, number] | undefined;
@@ -484,6 +547,7 @@ function buildState(rowsOnly = false): ClockState {
   }
   const edges = stateRows.edges(a);
   const { drawn, speeds: speedParts } = rowsOnly ? { drawn: [], speeds: [] } : drawnLists(a, edges);
+  const rails = rowsOnly ? [] : railLists(a, edges);
   const tq1 = performance.now(); timing.sEdges = tq1 - tq0;
   platformLines.sync(edges, stateRows.changes(0), (id) => stateRows.edgeNow(id));
   if (patchMode === "check") { const bad = platformLines.differs(edges); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} laid from changes differ from a whole sync`); }
@@ -612,7 +676,6 @@ function buildState(rowsOnly = false): ClockState {
     crossings,
     conflicts,
     singles,
-    leads: stateRows.leads,
     wide: stateRows.wide,
     rightHand: a.right_hand(),
     cash: a.cash(),
@@ -632,6 +695,7 @@ function buildState(rowsOnly = false): ClockState {
     render: {
       edgeParts: drawn,
       edgeSpeedParts: speedParts,
+      edgeRails: rails,
       phases,
       ...(rowsOnly ? {} : { tables: new Map(stateRows.phaseTablesLaid) }),
       meta,
@@ -803,7 +867,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const shifted = !!shiftFrom;
   const pieces = !shifted && !!posted.net;
   if (shiftFrom) {
-    shiftNetCache(netCache, shiftWas, edgeDrawn, ...anchorShift(shiftFrom, anchor()));
+    shiftNetCache(netCache, shiftWas, edgeDrawn, railDrawn, ...anchorShift(shiftFrom, anchor()));
     shiftFrom = null;
     shiftWas = new Map();
   }

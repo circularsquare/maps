@@ -10,6 +10,7 @@ import { META_PER_LINE, profileLine, profileRun } from "./profiles";
 import { PLATFORM_POINTS, type PlatformShape } from "./stationGeometry";
 import { planStrokes } from "./strokePost";
 import { acrossAt, endClear } from "./terminalBays";
+import { putShownNet } from "./trackStrokes";
 
 export { SPEED_LEVEL };
 
@@ -92,6 +93,7 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
 /** T-4401: network `n` is drawn from now on, its strokes written into the arrays it shares with the last (`mergeNet`) */
 export function netIn(n: NetworkBuffers) {
   n.unwritten?.();
+  putShownNet(n);
 }
 
 /** `?patch=check`: the strokes as merged against those the worker made whole beside them (T-1381). */

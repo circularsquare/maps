@@ -194,14 +194,6 @@ export interface ClockEdge {
    * its index in `offsets`' order, from and to (shares of the piece from a: the platforms, where it is moved all the
    * way), how far it moves (m, left looking a to b) and each S's length (a share of the piece). Absent: none */
   spread?: number[];
-  /** T-5401, T-5418b: stored lateral records (`TrackApi::edge_eases`), 10 numbers each, several per track:
-   * `[track_idx, d0, pos0, len0, d1, pos1, len1, w0, w1, shape]` (ground m; the window an open bound as -/+1e9; shape 0
-   * smooth, 1 linear). Absent: none */
-  eases?: number[];
-  /** T-5418b: on single track that runs on across plain joints (`TrackApi::edge_runs`), its run: `[start, len, a_piece,
-   * a_end, b_piece, b_end]` (where its a end lies along the run and the run's length, m; the run's end pieces by id and
-   * their ends there), for what holds it (`heldAt`). Absent: the run is the piece */
-  run?: number[];
   /** T-4038: on a piece of two or more tracks running ways of their own (`TrackApi::own_way_pieces`), each slot's way
    * from the left looking a to b: 1 a to b, 2 b to a, 3 both. Such a piece is drawn track by track. Absent: by the
    * running side */
@@ -511,6 +503,10 @@ export interface FerryRow {
   boat: 0 | 1 | 2;
 }
 
+/** T-5473: a piece's rails (`rail_polylines`, local units, x, y, height each, a to b): per track in id order (`offsets`'
+ * order) its points, and its single-lead links' */
+export interface EdgeRails { tracks: Float32Array[]; leads: Float32Array[]; leadBuilt: boolean[] }
+
 /** Everything drawn, in local units (map/geo.ts). */
 export interface ClockRender {
   /** T-1029: each edge's points (x, y, height m triples) on its own, in `ClockState.edges` order (in
@@ -518,6 +514,9 @@ export interface ClockRender {
   edgeParts?: Float32Array[];
   /** each edge's geometry speed limit km/h per segment, indexed as its vertices */
   edgeSpeedParts?: (Float32Array | undefined)[];
+  /** T-5473: each edge's tracks as the sim draws them (`TrackApi.rail_polylines`), in `ClockState.edges` order (clock
+   * worker only; the same object while the piece's rails are); absent: drawn on its centre line by `offsets` */
+  edgeRails?: (EdgeRails | undefined)[];
   /** keyframes (notes/T-040.md): phases (t, s, v, a), per profile (first, count, trip s, length
    * m), run 0 of each line resampled (x, y, local units), per line id (first sample, count,
    * length m, step m) */
@@ -638,10 +637,6 @@ export interface ClockState {
   /** T-3202: the two-way single-track stretches trains of opposite directions keep off together on
    * screen (`TrackApi.guard_singles`) */
   singles?: Float64Array;
-  /** T-3955: the single-lead links drawn close in (`TrackApi.track_rows`), 6 numbers each: node, the piece it runs
-   * along, its end there (0 a, 1 b), the offsets (m, left of a to b) of the track it leaves at the node and the one
-   * it reaches, the single track's piece */
-  leads?: Float32Array;
   /** T-3297: the running side, false where trains keep left (`TrackApi.right_hand`); absent: right */
   rightHand?: boolean;
   /** T-4774: the game has a piece of 3 or more tracks, so the station bar shows its track count; absent: as last posted */

@@ -7,6 +7,7 @@ import { api, messages, midLoad, putMessages, send } from "./clockState";
 import { game } from "./clockMain";
 import { followUp } from "./clockFollowUp";
 import { isPanic, modelDown, MODEL_RESTORED, recover } from "./clockPanic";
+import { i5Breaks } from "./railPolylines";
 
 const TICK_MS = 200;
 /** lines a tick: 5 a second idle; the sweep after a game opens goes through them all within a few seconds */
@@ -30,9 +31,17 @@ function post(json: string) {
   if (breaks.length) send({ kind: "invariants", breaks });
 }
 
-/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4) */
+/** T-5473 I5 (drawn equals routed) over every line's drawn polylines and stand points */
+function checkDrawn(model: NonNullable<typeof api>) {
+  const breaks = i5Breaks(model.line_polylines(), model.stop_stand_points());
+  if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, name: model.line_name(b.line) })) });
+}
+
+/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4), and I5 */
 export function checkEditInvariants() {
-  if (on && api) post(api.check_invariants_edit());
+  if (!on || !api) return;
+  post(api.check_invariants_edit());
+  checkDrawn(api);
 }
 
 function tick() {
@@ -49,13 +58,16 @@ async function sweepSome() {
     // (a model rebuilt after a panic starts its switch off again)
     model.set_invariants(true);
     const lines = () => Array.from(model.invariant_lines()).reverse();
+    // (I5 reads every line at once, so once a lap)
     if (sweptGame !== game) {
       sweptGame = game;
       queue = lines();
       opening = true;
+      checkDrawn(model);
     } else if (!queue.length) {
       queue = lines();
       opening = false;
+      checkDrawn(model);
     }
     const ids = queue.splice(Math.max(0, queue.length - (opening ? OPEN_LINES : IDLE_LINES)));
     post(model.check_invariants_lines(Uint32Array.from(ids)));

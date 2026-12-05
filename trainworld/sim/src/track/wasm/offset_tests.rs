@@ -612,7 +612,7 @@ fn t5171_draw_params_and_golden_vectors() {
         let t = a.w.net.piece_tracks(xo).next().unwrap();
         let tr = a.w.net.track(t);
         assert!(a.w.net.held_for(xo, tr.off as f64, drawn[t.0 as usize]).is_none(), "crossover ({y0}->{y1}) must not be held");
-        // Quarter-point must match symmetric smoothstep (not flattened by holdAt)
+        // Quarter-point must match symmetric smoothstep (not flattened by a hold)
         let len = a.w.net.edge_len[xo as usize];
         let q = a.w.net.track_off_at(xo, tr.key, len * 0.25);
         let want = eased_off_at(1, tr.off as f64, drawn[t.0 as usize][0] as f64, drawn[t.0 as usize][1] as f64, len * 0.25, len);

@@ -60,7 +60,7 @@ impl Shape {
     }
 }
 
-/// T-5168: smoothstep on [0, 1], matching `trackStrokes.ts::smoothUnit`.
+/// T-5168: smoothstep on [0, 1].
 #[inline]
 pub(crate) fn smooth_unit(x: f64) -> f64 {
     let t = x.clamp(0.0, 1.0);
@@ -68,7 +68,7 @@ pub(crate) fn smooth_unit(x: f64) -> f64 {
 }
 
 /// T-5401: an end ramp pair at chainage `s`: `d[0]` before `pos[0]` fading to 0 over `rlen[0]`, and the mirror at end
-/// b (all ground m), matching `trackStrokes.ts::easeValue`.
+/// b (all ground m).
 #[inline]
 pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f64) -> f64 {
     let ramp = |u: f64| if shape == Shape::Smooth { 1.0 - smooth_unit(u) } else { (1.0 - u).clamp(0.0, 1.0) };
@@ -84,7 +84,7 @@ pub fn ease_value(shape: Shape, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f
 
 /// End ramp lengths `[len_a, len_b]` for end deltas `d` on a piece `len` m long of `n_tracks` (single track: over
 /// `EASE_M`, or the whole piece for an S whose ends lie either side; more: `TAPER_M` each end, the whole piece where both
-/// taper on one shorter than two of them). Mirrors `trackStrokes.ts::taperLens`.
+/// taper on one shorter than two of them).
 #[inline]
 pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
     let (has_a, has_b) = (d[0].abs() > 1e-6, d[1].abs() > 1e-6);

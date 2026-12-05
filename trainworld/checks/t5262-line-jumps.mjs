@@ -99,7 +99,6 @@ function buildNet(api) {
     edges: read.edges,
     nodes: read.nodes,
     lines: read.lines,
-    leads: rows.leads,
     buildings: [],
     facilities: [],
     zones: [],
@@ -717,7 +716,7 @@ const scenarios = [
     name: 'T9-sidelane-oneway-loop-on-tapered-double-alone',
     build() {
       const api = newApi();
-      // Tapered double 0..800 with NO mid-edge station (so apart=false -> sideLane is used!)
+      // Tapered double 0..800 with NO mid-edge station (so apart=false -> one rail is drawn with `railLane`)
       addRoute(api, freeEnd(0, 0), freeEnd(800, 0), 2);
       const nMid = nearestNode(api, 800, 0);
       addRoute(api, nodeEnd(nMid, 800, 0), freeEnd(1600, 0), 1);

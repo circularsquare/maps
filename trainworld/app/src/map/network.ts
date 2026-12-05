@@ -3,7 +3,7 @@
 // `trackStrokes.ts`, and `networkEval.ts`, never pulling worker-only modules (`lineBands`,
 // `corridors`, `facilityPlace`, `buildingNet`, `terminalBays`) into the UI bundle.
 
-import type { ClockState } from "../workers/protocol";
+import type { ClockState, EdgeRails } from "../workers/protocol";
 import { newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { newFacilityCache, type FacilityCache } from "./facilityPlace";
 import { anchor } from "./geo";
@@ -143,7 +143,7 @@ export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map()
  * shapes are measured from their node. An edge whose piece was not made from `was`'s points (the
  * clock worker's at the old anchor) is left out and built anew.
  */
-export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, dx: number, dy: number) {
+export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, rails: ReadonlyMap<number, EdgeRails>, dx: number, dy: number) {
   cache.oneWay = null;
   cache.termExtra = null;
   const moved = new Map<TrackStrokes, TrackStrokes>();
@@ -158,23 +158,26 @@ export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32A
     return t;
   };
   const movedPts = new Map<Float32Array, Float32Array>();
+  const shift = (p: Float32Array) => {
+    const q = new Float32Array(p.length);
+    for (let k = 0; k + 2 < q.length; k += 3) { q[k] = p[k] + dx; q[k + 1] = p[k + 1] + dy; q[k + 2] = p[k + 2]; }
+    return q;
+  };
   for (const [id, c] of cache.edges) {
-    const g = given.get(id);
-    if (!g || g.length !== c.pts.length || c.given !== was.get(id)) { cache.edges.delete(id); continue; }
+    const g = given.get(id), rg = rails.get(id);
+    if (!g || g.length !== c.pts.length || c.given !== was.get(id) || !c.railsGiven !== !rg) { cache.edges.delete(id); continue; }
     const pts = g;
     movedPts.set(c.pts, pts);
-    let lpts = pts;
-    if (c.lpts !== c.pts) {
-      lpts = new Float32Array(c.lpts.length);
-      for (let k = 0; k + 2 < lpts.length; k += 3) { lpts[k] = c.lpts[k] + dx; lpts[k + 1] = c.lpts[k + 1] + dy; lpts[k + 2] = c.lpts[k + 2]; }
-    }
+    const lpts = c.lpts !== c.pts ? shift(c.lpts) : pts;
+    // T-5473: the sim's rails as read at the new anchor where they are the ones the piece was made from
+    const railsNow = rg && rg.tracks.length === c.rails.length ? rg.tracks : c.rails.map((p) => (p === c.pts ? pts : shift(p)));
     const ramps = c.ramps.length ? c.ramps.slice() : NO_RAMPS;
     for (let k = 0; k + 1 < ramps.length; k += MARK_STRIDE) { ramps[k] = Math.fround(ramps[k] + dx); ramps[k + 1] = Math.fround(ramps[k + 1] + dy); }
     // (its speeds out of the old strokes' buffer, `keepTrack`, so that is let go)
     const speed = c.speed.buffer === c.strokes.seg.buffer ? c.speed.slice() : c.speed;
     // T-4034: a piece drawn track by track has its other tracks' points moved too (a line's ribbon is laid along them)
-    const more = c.more?.map((m) => { const q = new Float32Array(m.pts.length); for (let k = 0; k + 2 < q.length; k += 3) { q[k] = m.pts[k] + dx; q[k + 1] = m.pts[k + 1] + dy; q[k + 2] = m.pts[k + 2]; } return { ...m, pts: q }; });
-    cache.edges.set(id, { ...c, given: g, pts, lpts, ...(more ? { more } : {}), strokes: strokes(c.strokes), ramps, speed });
+    const more = c.more?.map((m) => ({ ...m, pts: shift(m.pts) }));
+    cache.edges.set(id, { ...c, given: g, pts, lpts, ...(more ? { more } : {}), railsGiven: rg, rails: railsNow, sides: undefined, strokes: strokes(c.strokes), ramps, speed });
   }
   const lines = new Map<LineEntry, LineEntry>();
   for (const [id, c] of cache.lines) {
@@ -235,7 +238,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // T-4153: the edges compared with the last build's by identity (rows are kept while unchanged, workers/stateRows.ts;
   // an edit's own edges' points are read again, into new arrays), and what they alone give patched where they changed
   const prevSide = cache.side, kept0 = cache.loop;
-  const diff = prevSide && kept0?.side === prevSide ? edgeDiff(prevSide, s.edges, parts, speedParts) : null;
+  const diff = prevSide && kept0?.side === prevSide ? edgeDiff(prevSide, s.edges, parts, speedParts, r.edgeRails) : null;
   const side = !diff ? edgeSide(s.edges) : diff.rows.length || diff.removed.length ? patchSide(prevSide!, s.edges, diff) : prevSide!;
   /** no edge's row or points changed */
   const edgesSame = side === prevSide;
@@ -244,24 +247,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // (T-4153: the nodes whose rows changed, came or went since the last finished build; null with none)
   const nodesNow = nodeChanges(cache.nodes?.rows, cache.nodes?.idx, s.nodes, cache.nodeSlots), nodeDiff = nodesNow.changed;
   const nodesSame = !!nodeDiff && !nodeDiff.size;
-  // T-3120: the piece ends at a node, for what holds a single track's end shifted off its line there (`heldAt`); read only
-  // at such an end, in edge order
-  let idxAll: Int32Array | null = null;
-  const indexOf = (id: number) => (diff ? diff.idx : (idxAll ??= edgeIndex(s.edges)))[id];
-  const endsAt = {
-    get: (n: number) => {
-      const a = nodeEnds.get(n);
-      if (!a) return undefined;
-      const out: { i: number; fromA: boolean }[] = [];
-      for (const id of new Set(a.ids)) {
-        const i = indexOf(id), e = s.edges[i];
-        if (e.a === n) out.push({ i, fromA: true });
-        if (e.b === n) out.push({ i, fromA: false });
-      }
-      return out;
-    },
-    index: (id: number): number | undefined => { const i = indexOf(id); return i >= 0 ? i : undefined; },
-  };
   // T-3212: single track splits into two through a station; where it does, double track meets two
   // (T-4153: worked out again only for the stations whose walks read a node or edge that changed)
   const endsAtRows = (node: number) => nodeEnds.get(node)?.ids.map((id) => edgeEnds.get(id)!) ?? [];
@@ -281,7 +266,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   yield;
   lapT = performance.now();
 
-  const eb = buildEdges(s, parts, speedParts, cache.edges, kept0, diff, side, splits, endsAt);
+  const eb = buildEdges(s, parts, speedParts, cache.edges, kept0, diff, side, splits);
   lap("edges.loop");
   yield;
   lapT = performance.now();
@@ -314,7 +299,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.stations = sb.stationsSeen;
   cache.lineRows = lb.lineRows;
   cache.side = side;
-  side.input = { rows: s.edges, parts, speedParts, idx: diff?.idx ?? edgeIndex(s.edges) };
+  side.input = { rows: s.edges, parts, speedParts, rails: r.edgeRails, idx: diff?.idx ?? edgeIndex(s.edges) };
   cache.nodes = { rows: s.nodes, idx: nodesNow.idx, st: sb.st, jn: mb.jn, stationIds: sb.stationIds };
   cache.nodeSlots = nodesNow.slots;
   // (a patched split state is kept even when no piece changed: its read lists are of the walks as just made)

@@ -138,38 +138,6 @@ impl TrackApi {
         out
     }
 
-    /// T-5401, T-5418b: every stored lateral record (`TrackEase`), 11 numbers each: `[edge, track_index, d0, pos0, len0,
-    /// d1, pos1, len1, w0, w1, shape]` (ground m, an open window bound `∓lateral::OPEN_M`; `track_index` in `track_rows`
-    /// order; shape 0 smooth, 1 linear).
-    pub fn edge_eases(&self) -> Vec<f64> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)) {
-            let eases = n.edge_recs[e as usize].eases();
-            for (i, t) in n.piece_tracks(e).enumerate() {
-                for te in eases.iter().filter(|x| x.key == n.track(t).key) {
-                    let (d, p, l, w) = (te.d_m(), te.pos_m(), te.len_m(), te.win_m());
-                    out.extend([e as f64, i as f64, d[0], p[0], l[0], d[1], p[1], l[1], w[0], w[1], te.shape.code() as f64]);
-                }
-            }
-        }
-        out
-    }
-
-    /// T-5418b: single-track pieces whose run (`Network::corridor_run`) is longer than the piece, 7 numbers each: `[edge,
-    /// run_start, run_len, a_piece, a_end, b_piece, b_end]` (where the piece's a end lies along the run and its length, m;
-    /// the run's end pieces and their ends there), so the app holds a split single along its run as the sim does.
-    pub fn edge_runs(&self) -> Vec<f64> {
-        let n = &self.w.net;
-        let mut out = vec![];
-        for e in (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1) {
-            let r = n.corridor_run(e);
-            if r.ends != [(e, 0), (e, 1)] {
-                out.extend([e as f64, r.start, r.len, r.ends[0].0 as f64, r.ends[0].1 as f64, r.ends[1].0 as f64, r.ends[1].1 as f64]);
-            }
-        }
-        out
-    }
     /// T-4067: the track ends that connect to nothing across their node (`Join::Loose`, or a link no end across holds,
     /// `Join::Link`), which the track tool connects a single to: 3 numbers each, the piece, the track's index in id
     /// order (`track_rows`' order) and its end (0 a, 1 b).

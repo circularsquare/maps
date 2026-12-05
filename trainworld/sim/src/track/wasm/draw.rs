@@ -717,7 +717,7 @@ pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 /// takes instead, with the station's position when the route branches off (so it leaves away
 /// T-4994 / T-5168 / T-5171: the ghost polylines, per-segment km/h, `Strokes.lane` values, and `F_MEMBER` flag of
 /// the pieces `pieces` laid by a route plan, read from the trial network `net` via the unified rail position evaluator
-/// (`track_off_with_held`: base + end easing/hold + station spread), matching `network.ts::trackPoints`. Consecutive
+/// (`track_off_with_held`: base + end easing/hold + station spread), as `rail_polylines` draws it. Consecutive
 /// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
 /// separated by a `-1.0` speed entry.
 pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {

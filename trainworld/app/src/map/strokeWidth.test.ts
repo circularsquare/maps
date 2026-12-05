@@ -4,8 +4,8 @@
 import { STROKE_VS } from "./rendererShaders";
 import { F_MEMBER } from "./strokeSlots";
 import { kAtY } from "./geo";
-import { linePoints, trackShift } from "./networkLines";
-import { HALF_GAP_M, NO_TRACKS, offsetsOf, trackLane, trackPoints } from "./trackStrokes";
+import { linePoints } from "./networkLines";
+import { HALF_GAP_M, offsetsOf, shifted } from "./trackStrokes";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -53,22 +53,22 @@ console.log(`strokeWidth: ${n} built shape/view/zoom cases share single track's 
 // stroke on any one track of any piece must be moved back onto that line by its metres to it (`linePoints`), banded or
 // not, or a bundle or crossover section draws as wide as its tracks' spacing plus a stroke.
 const L = 200, k0 = kAtY(0), centre = Float32Array.from({ length: 9 }, (_, i) => (i % 3 === 0 ? (i / 3) * L * k0 / 2 : 0));
-const piece = (offs: number[], apart = false) => ({ ec: { pts: centre, offs, spread: NO_TRACKS, eases: NO_TRACKS, held: "" }, tp: trackPoints(centre, offs, undefined, apart) });
-// [shape, piece, own track (undefined: the piece's one track or its middle)]
-const tracks: [string, ReturnType<typeof piece>, number | undefined][] = [];
+// a piece's tracks as the sim lays them (`rail_polylines`): track t at offs[3t + i] m at centre point i
+const piece = (offs: number[]) => Array.from({ length: offs.length / 3 }, (_, t) => shifted(centre, (i) => offs[t * 3 + i]));
+const tracks: [string, Float32Array, number][] = [];
 const bundle = piece(offsetsOf({ tracks: 4 }));
 const narrowing = piece([-6, -6, -2, -2, -2, -2, 2, 2, 2, 6, 6, 2]);
-const rails = piece([-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M], true);
-const wide = piece([-3, -3, -3, 3, 3, 3], true);
-for (let t = 0; t < 4; t++) tracks.push(["4-track bundle", bundle, t], ["4-track narrowing to 2", narrowing, t]);
-for (let t = 0; t < 2; t++) tracks.push(["one rail of a double", rails, t], ["wide double", wide, t]);
-tracks.push(["crossover section's left track", piece([2, 2, 2]), undefined], ["crossover section's right track", piece([-2, -2, -2]), undefined], ["crossover's S", piece([0, 2, -2]), undefined]);
+const rails = piece([-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]);
+const wide = piece([-3, -3, -3, 3, 3, 3]);
+for (let t = 0; t < 4; t++) tracks.push(["4-track bundle", bundle[t], t], ["4-track narrowing to 2", narrowing[t], t]);
+for (let t = 0; t < 2; t++) tracks.push(["one rail of a double", rails[t], t], ["wide double", wide[t], t]);
+tracks.push(["crossover section's left track", piece([2, 2, 2])[0], 0], ["crossover section's right track", piece([-2, -2, -2])[0], 0], ["crossover's S", piece([0, 2, -2])[0], 0]);
 let m = 0;
-for (const [shape, { ec, tp }, t] of tracks) {
-  const dr = t === undefined ? tp : trackLane(tp, t)!;
-  assert(dr && dr.lpts !== centre, `${shape} ${t}: not drawn off its centre line, so not a case`);
+for (const [shape, lpts, t] of tracks) {
+  const dr = { lpts, lane: 0, src: null };
+  assert(lpts !== centre, `${shape} ${t}: not drawn off its centre line, so not a case`);
   for (const reverse of [false, true]) {
-    const lp = linePoints(dr, reverse, null, 0, trackShift(ec, L, t !== undefined, t));
+    const lp = linePoints(dr, reverse, null, 0, { centre, len: L });
     assert(lp, `${shape} ${t}: a line with no band keeps its own track's offset, ${HALF_GAP_M * 2} m or more of extra width at zoom 16`);
     let off = 0;
     for (let q = 0; q < lp.pts.length / 3; q++) {

@@ -18,6 +18,7 @@ import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
 import { setNetCheck } from "../map/network";
 import { setDrawParams } from "../map/trackStrokes";
+import { checkStrides } from "./railPolylines";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
@@ -246,6 +247,7 @@ async function processMessage(msg: ToClock) {
       putPrices(pricesOf(model.money_params()));
       const drawParams = Array.from(TrackApi.draw_params());
       setDrawParams(drawParams);
+      checkStrides(TrackApi.polyline_strides());
       void viewMasks(); // the view sent before the track model was up
       void worldWaterIntoModel();
       void terrainIndexIntoModel();
