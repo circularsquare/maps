@@ -520,7 +520,6 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `gemini_agent.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, chained jobs, locks, scratch sweep, quiet tests
 - `mcp_server.mjs`: local stdio MCP server for `window.trainsworld.bridge`
-- `restructure_tasks.py`, `split_track.py`: finished one-off migrations
 
 ### Benches, deploy and tables
 

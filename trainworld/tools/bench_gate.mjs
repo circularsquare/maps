@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url));
+export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const TREE = resolve(HERE, '../..');
 export const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');
 export const TREE_NAME = TREE === MAPS ? null : basename(TREE);
@@ -61,3 +61,22 @@ export function noiseWatch(own) {
     stamp() { if (process.env.TW_CORE_HOLD) return null; /* cores held (bench_hold.ps1): other claims no longer share them */ const m = Math.max(0, ...seen); return m > NOISY_OTHERS ? m : null; },
   };
 }
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const r1 = (x, d = 1) => (typeof x === 'number' ? Math.round(x * 10 ** d) / 10 ** d : x);
+export const median = (a) => {
+  const s = a.filter((x) => typeof x === 'number' && !Number.isNaN(x)).sort((x, y) => x - y);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Claim cores from the root ledger (cores.py); TW_CORE_HOLD bypasses when bench_hold.ps1 already claimed them. */
+export function claim(want, name, what, min = want) {
+  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);
+  const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS, stdio: ['ignore', 'pipe', 'inherit'] });
+  const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
+  return r.status === 0 && n >= 1 ? n : null;
+}
+
+export const release = (name) => spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });

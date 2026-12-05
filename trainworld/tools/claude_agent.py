@@ -18,11 +18,8 @@ default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + pl
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
 `reports.py add` (kind "claude"). Stdlib only.
 """
-import argparse
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
 import time
@@ -341,7 +338,7 @@ def _summary(tree, minutes, num_turns=None, cost_usd=None):
 
 
 def _dry_run(a, tree):
-    claude_bin = shutil.which("claude") or shutil.which("claude.exe") or "claude"
+    claude_bin = claude_audit.find_claude("claude")
     brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
     game_text = gemini_agent.GAME_TEXT.format(what=a.game, port=6100) if a.game else gemini_agent.GAME_NONE
     prompt = PROMPT.format(
@@ -374,9 +371,7 @@ def run(a):
     if a.dry_run:
         return _dry_run(a, tree)
 
-    claude_bin = shutil.which("claude") or shutil.which("claude.exe")
-    if not claude_bin:
-        raise SystemExit("claude CLI not found on PATH")
+    claude_bin = claude_audit.find_claude()
 
     win_pin.pin_self()
     run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
@@ -406,34 +401,7 @@ def run(a):
     log_path = run_dir / "claude.json"
 
     try:
-        if a.new_tree:
-            code, out = gemini_agent.sh(["node", str(TW / "checks" / "agent-tree.mjs"), "new", a.tree])
-            say("agent-tree new: exit %d\n%s" % (code, out))
-            if code != 0:
-                raise RuntimeError("agent-tree.mjs new %s failed: %s" % (a.tree, out.strip()[-300:]))
-        if not (tree / ".git").exists():
-            raise RuntimeError("no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree)
-        if a.task:
-            code, out = gemini_agent.sh(
-                [str(PY), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
-                 "--model", a.model, "--tree", a.tree]
-            )
-            say("tasks.py start: exit %d %s" % (code, out.strip()))
-
-        brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
-        claude_audit.write_utf8(run_dir / "brief.md", brief)
-
-        game_text = gemini_agent.GAME_NONE
-        if a.game:
-            try:
-                game = gemini_agent.open_game(tree, a.game, a.timeout, run_dir, say)
-                state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"]}
-                gemini_agent.save_json(state_path, state)
-                game_text = gemini_agent.GAME_TEXT.format(what=a.game, port=game["port"])
-            except Exception as ex:
-                say("game: %s: %s" % (type(ex).__name__, ex))
-                game_text = gemini_agent.GAME_FAILED.format(err=str(ex)[-400:])
-
+        brief, game_text = gemini_agent.prepare_run(a, tree, run_dir, state, state_path, say)
         prompt = PROMPT.format(
             name=a.name,
             tree=tree,
@@ -550,12 +518,7 @@ def run(a):
 
 
 def runs():
-    out = []
-    for p in sorted(RUNS.glob("*/state.json")):
-        st = gemini_agent.load_json(p, {})
-        st["dir"] = str(p.parent)
-        out.append(st)
-    return out
+    return gemini_agent.runs_in(RUNS)
 
 
 def start(a):
@@ -585,13 +548,7 @@ def start(a):
         args.append("--new-tree")
     if a.game:
         args += ["--game", a.game]
-    out = open(run_dir / "runner-console.txt", "w", encoding="utf-8")
-    flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
-    kw = dict(cwd=str(MAPS), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
-    try:
-        subprocess.Popen(args, creationflags=flags, **kw)
-    except OSError:
-        subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
+    gemini_agent.spawn_detached(run_dir, args)
     print(
         "started Claude agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
         "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir)
@@ -600,71 +557,24 @@ def start(a):
 
 
 def stop(a):
-    live = [r for r in runs() if r.get("name") == a.name and r.get("status") == "running"]
-    if not live:
-        print("no running Claude agent named %s" % a.name)
-        return 1
-    for r in live:
-        if gemini_agent.alive(r["pid"]):
-            gemini_agent.sh(["taskkill", "/F", "/PID", str(r["pid"])], timeout=60)
-        gemini_agent.close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))
-        text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / "claude.json")
-        rec = reports.Box(str(TW)).add(
-            a.name,
-            text,
-            task=r.get("task"),
-            kind="claude",
-            session="claude",
-            model=r.get("model"),
-            agent_id="claude-%s-%s" % (a.name, Path(r["dir"]).name),
-        )
-        r.update(status="stopped", ended=gemini_agent.now(), report=rec["id"])
-        d = r.pop("dir")
-        gemini_agent.save_json(Path(d) / "state.json", r)
-        print("stopped %s (pid %s), report %s" % (a.name, r["pid"], rec["id"]))
-    return 0
+    return gemini_agent.stop_runs(RUNS, a.name, "claude", "claude.json", "Claude", session="claude")
+
+
+def _add_claude_args(s):
+    s.add_argument("--account", type=int, choices=(1, 2), default=2,
+                   help="Claude login account (1: ~/.claude, 2: ~/.claude-2, default 2)")
+    s.add_argument("--dry-run", action="store_true", help="print command and prompt info without running claude")
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    for cmd in ("start", "run"):
-        s = sub.add_parser(cmd)
-        s.add_argument("name")
-        s.add_argument("--brief", required=True)
-        s.add_argument("--task")
-        s.add_argument("--tree")
-        s.add_argument("--new-tree", action="store_true")
-        s.add_argument("--model", default="opus", choices=("opus", "sonnet"))
-        s.add_argument("--account", type=int, choices=(1, 2), default=2,
-                       help="Claude login account (1: ~/.claude, 2: ~/.claude-2, default 2)")
-        s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
-                       help="reasoning effort (omitted unless passed)")
-        s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
-        s.add_argument("--timeout", type=int, default=90, help="minutes")
-        s.add_argument("--dry-run", action="store_true", help="print command and prompt info without running claude")
-        s.add_argument("--run-dir", help=argparse.SUPPRESS)
-    sub.add_parser("list")
-    t = sub.add_parser("stop")
-    t.add_argument("name")
-    a = ap.parse_args()
+    a = gemini_agent.parse_agent_cli(
+        __doc__, default_model="opus", model_choices=("opus", "sonnet"), add_extra=_add_claude_args,
+    )
     if a.cmd in ("start", "run"):
-        a.tree = a.tree or a.name
-        if not re.fullmatch(r"[\w.-]+", a.name) or not re.fullmatch(r"[\w.-]+", a.tree):
-            ap.error("name and tree: letters, digits, . _ - only")
-        if not Path(a.brief).is_file():
-            ap.error("no brief file at %s" % a.brief)
-        if a.timeout <= 0:
-            ap.error("--timeout must be positive")
         return start(a) if a.cmd == "start" else run(a)
     if a.cmd == "stop":
         return stop(a)
-    for r in runs():
-        print(
-            "%-14s %-8s %s  tree %s  %s  %s"
-            % (r.get("name"), r.get("status"), r.get("started", ""), r.get("tree"), r.get("task") or "", r.get("report") or "")
-        )
+    gemini_agent.list_runs(RUNS)
     return 0
 
 

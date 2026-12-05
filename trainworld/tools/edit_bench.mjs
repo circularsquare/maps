@@ -47,12 +47,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { TREE_NAME, refuse, gateRun, noiseWatch } from './bench_gate.mjs';
+import { TREE, MAPS, TREE_NAME, refuse, gateRun, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url));
-const TREE = resolve(HERE, '../..');
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'edit-ledger.jsonl');
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'editbench');
 const LOCK = join(HOME, 'bench.lock');
@@ -65,22 +61,12 @@ const SAVES = {
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[i + 1]); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const r1 = (x, d = 0) => (typeof x === 'number' ? Math.round(x * 10 ** d) / 10 ** d : x);
 const pct = (a, p) => { const s = a.filter((x) => typeof x === 'number' && !Number.isNaN(x)).sort((x, y) => x - y); if (!s.length) return null; return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]; };
-const median = (a) => { const s = a.filter((x) => typeof x === 'number' && !Number.isNaN(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const git = (...a) => spawnSync('git', ['-C', TREE, ...a], { encoding: 'utf8', windowsHide: true }).stdout?.trim() ?? '';
 const log = (...a) => console.log(...a);
 
 // ------------------------------------------------------------------------------------------ cores, lock, load
 
-function claim(want, name, what, min) {
-  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);  // tools/ops/bench_hold.ps1 holds the cores and claimed them
-  const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS, stdio: ['ignore', 'pipe', 'inherit'] });
-  const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
-  return r.status === 0 && n >= 1 ? n : null;
-}
-const release = (name) => spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 /** one bench at a time: waits (up to 40 minutes) for a live holder, takes over a dead one's lock */

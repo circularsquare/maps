@@ -10,6 +10,8 @@ Invokes the official unmodified `claude` CLI in print mode (-p) with strict read
 Outputs PASS/FAIL verdict lines compatible with `trainworld/tools/verdict.py`.
 Logs go to `artifacts/trainworld/claude-reviews/`. Stdlib only.
 """
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -197,6 +199,95 @@ def clean_env(account: int) -> dict:
     return env
 
 
+def find_claude(fallback: str | None = None) -> str:
+    bin_path = shutil.which("claude") or shutil.which("claude.exe") or fallback
+    if not bin_path:
+        raise SystemExit("claude CLI not found on PATH")
+    return bin_path
+
+
+def run_claude_cli(
+    cmd: list[str],
+    full_prompt: str,
+    cwd: Path,
+    account: int,
+    timeout: float,
+    log_path: Path,
+    label: str,
+    *,
+    out_path: str | None = None,
+    as_json: bool = False,
+    cleanup_paths: tuple[Path, ...] = (),
+) -> int:
+    t0 = time.time()
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=full_prompt,
+            cwd=str(cwd),
+            env=clean_env(account),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except subprocess.TimeoutExpired:
+        sys.stderr.write(f"{label} timed out after {timeout:.0f}s\n")
+        return 124
+    finally:
+        for tmp_path in cleanup_paths:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    elapsed = time.time() - t0
+    write_utf8(log_path, proc.stdout or proc.stderr)
+
+    if proc.returncode != 0:
+        sys.stderr.write(f"claude exited {proc.returncode} ({elapsed:.1f}s); log: {log_path}\n")
+        if proc.stderr.strip():
+            sys.stderr.write(proc.stderr.strip()[-1000:] + "\n")
+        return proc.returncode
+
+    session_id = ""
+    cost = None
+    text = proc.stdout
+    try:
+        payload = json.loads(proc.stdout)
+        session_id = payload.get("session_id") or ""
+        cost = payload.get("total_cost_usd")
+        text = payload.get("result") or ""
+    except json.JSONDecodeError:
+        pass
+
+    meta = f"session {session_id or 'unknown'}, {elapsed:.1f}s"
+    if cost is not None:
+        meta += f", ${cost:.4f}"
+    meta += f", log {log_path}"
+    sys.stderr.write(meta + "\n")
+
+    if not text.strip():
+        sys.stderr.write("claude returned an empty result\n")
+        return 1
+
+    if as_json:
+        print(proc.stdout)
+    elif out_path:
+        dest = Path(out_path)
+        write_utf8(dest, text.rstrip() + "\n")
+        verdicts = [line for line in text.splitlines() if re.search(r"\b(PASS|FAIL)\b", line)]
+        print(f"wrote {dest} ({len(text.splitlines())} lines; {len(verdicts)} verdict lines)")
+        for v in verdicts:
+            print("  " + v)
+    else:
+        print(text.rstrip())
+
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -217,9 +308,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="Print command and prompt info without running claude")
     a = ap.parse_args()
 
-    claude_bin = shutil.which("claude") or shutil.which("claude.exe")
-    if not claude_bin:
-        raise SystemExit("claude CLI not found on PATH")
+    claude_bin = find_claude()
 
     LOGS.mkdir(parents=True, exist_ok=True)
 
@@ -278,68 +367,11 @@ def main() -> int:
         print("PROMPT:\n" + full_prompt)
         return 0
 
-    t0 = time.time()
     log_path = LOGS / f"review-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}.json"
-    try:
-        proc = subprocess.run(
-            cmd,
-            input=full_prompt,
-            cwd=str(cwd),
-            env=clean_env(a.account),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=a.timeout,
-            creationflags=CREATE_NO_WINDOW,
-        )
-    except subprocess.TimeoutExpired:
-        sys.stderr.write(f"claude_audit timed out after {a.timeout:.0f}s\n")
-        return 124
-
-    elapsed = time.time() - t0
-    write_utf8(log_path, proc.stdout or proc.stderr)
-
-    if proc.returncode != 0:
-        sys.stderr.write(f"claude exited {proc.returncode} ({elapsed:.1f}s); log: {log_path}\n")
-        if proc.stderr.strip():
-            sys.stderr.write(proc.stderr.strip()[-1000:] + "\n")
-        return proc.returncode
-
-    session_id = ""
-    cost = None
-    text = proc.stdout
-    try:
-        payload = json.loads(proc.stdout)
-        session_id = payload.get("session_id") or ""
-        cost = payload.get("total_cost_usd")
-        text = payload.get("result") or ""
-    except json.JSONDecodeError:
-        pass
-
-    meta = f"session {session_id or 'unknown'}, {elapsed:.1f}s"
-    if cost is not None:
-        meta += f", ${cost:.4f}"
-    meta += f", log {log_path}"
-    sys.stderr.write(meta + "\n")
-
-    if not text.strip():
-        sys.stderr.write("claude returned an empty result\n")
-        return 1
-
-    if a.json:
-        print(proc.stdout)
-    elif a.out:
-        out_path = Path(a.out)
-        write_utf8(out_path, text.rstrip() + "\n")
-        verdicts = [l for l in text.splitlines() if re.search(r"\b(PASS|FAIL)\b", l)]
-        print(f"wrote {out_path} ({len(text.splitlines())} lines; {len(verdicts)} verdict lines)")
-        for v in verdicts:
-            print("  " + v)
-    else:
-        print(text.rstrip())
-
-    return 0
+    return run_claude_cli(
+        cmd, full_prompt, cwd, a.account, a.timeout, log_path, "claude_audit",
+        out_path=a.out, as_json=a.json,
+    )
 
 
 if __name__ == "__main__":

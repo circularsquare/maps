@@ -36,14 +36,10 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { TREE_NAME, refuse, gateRun, noiseWatch } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, refuse, gateRun, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
 import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url));
-const TREE = resolve(HERE, '../..');                                    // the tree this file is in
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');          // the main tree: data, builds
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'perfbench');
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'perf-ledger.jsonl');
 const BASELINE = join(HOME, 'baseline.json');                            // master's numbers: { save: ledger line }
@@ -74,24 +70,12 @@ const SAVES = {
     what: 'Belgrade (real world, traced, detailed), a Community save: 256 lines, mostly buses, 9 zones', timeoutS: 4800 },
 };
 
-const median = (a) => { const s = a.filter((x) => typeof x === 'number' && !Number.isNaN(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const r1 = (x, d = 1) => (typeof x === 'number' ? Math.round(x * 10 ** d) / 10 ** d : x);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const git = (dir, ...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true }).stdout?.trim() ?? '';
 
 // ---------------------------------------------------------------------------------------------- cores
 
-/** cores from the ledger: `want`, or fewer once at least `min` are free; cores.py waits (never past the cap) up to
- * 30 minutes. Null when it gave up: the caller measures nothing rather than run on one core. */
-function claim(want, name, what, min = want) {
-  if (process.env.TW_CORE_HOLD) return Number(process.env.TW_CORE_HOLD);  // tools/ops/bench_hold.ps1 holds the cores and claimed them
-  const r = spawnSync('python', [join(MAPS, 'cores.py'), 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', '1800', what], { encoding: 'utf8', windowsHide: true, cwd: MAPS });
-  const n = Number((r.stdout ?? '').trim().split('\n').at(-1));
-  return r.status === 0 && n >= 1 ? n : null;
-}
 /** cores.py total: false when the ledger is over the cap now, or was at any point since `since` (epoch s) */
 const withinCap = (since) => spawnSync('python', [join(MAPS, 'cores.py'), 'total', ...(since ? ['--since', String(since)] : [])], { stdio: 'ignore', windowsHide: true, cwd: MAPS }).status === 0;
-const release = (name) => spawnSync('python', [join(MAPS, 'cores.py'), 'release', name], { stdio: 'ignore', windowsHide: true, cwd: MAPS });
 const cpuSnap = () => cpus().map((c) => c.times);
 function busyPct(a, b) {
   let busy = 0, all = 0;
@@ -817,7 +801,7 @@ async function main() {
     }
     return;
   }
-  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).join('\n'));
+  console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).join('\n'));
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

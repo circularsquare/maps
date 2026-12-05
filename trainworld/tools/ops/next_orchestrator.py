@@ -15,9 +15,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-MAPS = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(MAPS))
+TOOLS = Path(__file__).resolve().parents[1]
+MAPS = TOOLS.parents[1]
+for _p in (str(MAPS), str(TOOLS)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 import claude2  # noqa: E402
+import claude_audit  # noqa: E402
 
 
 def own_account():
@@ -69,10 +73,7 @@ def main():
     if not a.dry_run:
         # wt hands its caller's environment to the new tab; launched from inside a Claude session that carries
         # CLAUDECODE and friends, the new session counts itself a child and never registers as a messageable peer.
-        env = {k: v for k, v in os.environ.items()
-               if not (k.upper().startswith("CLAUDE") or k.upper() == "AI_AGENT")}
-        if a.account == 2:  # after the filter, which also drops CLAUDE_CONFIG_DIR: account 1 gets the default folder
-            env["CLAUDE_CONFIG_DIR"] = claude2.ACCOUNTS[1]
+        env = claude_audit.clean_env(a.account)
         env["CLAUDE_CODE_FORCE_SESSION_PERSISTENCE"] = "1"  # Anita 2026-11-16: keep transcripts
         if not a.no_code_mode:  # the filter above drops it with the rest; it is read at startup, terminal tabs only
             env["CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"] = "1"

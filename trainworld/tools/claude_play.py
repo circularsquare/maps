@@ -21,7 +21,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -238,9 +237,7 @@ def main() -> int:
     if not MCP_SERVER.is_file():
         raise SystemExit(f"MCP server not found: {MCP_SERVER}")
 
-    claude_bin = shutil.which("claude") or shutil.which("claude.exe") or ("claude" if a.dry_run else None)
-    if not claude_bin:
-        raise SystemExit("claude CLI not found on PATH")
+    claude_bin = claude_audit.find_claude("claude" if a.dry_run else None)
     node_bin = shutil.which("node") or shutil.which("node.exe") or ("node" if a.dry_run else None)
     if not node_bin:
         raise SystemExit("node not found on PATH")
@@ -284,74 +281,11 @@ def main() -> int:
     claude_audit.write_utf8(mcp_cfg_path, mcp_cfg_json)
     claude_audit.write_utf8(settings_path, settings_json)
 
-    t0 = time.time()
     log_path = LOGS / f"play-{stamp}.json"
-    try:
-        proc = subprocess.run(
-            cmd,
-            input=full_prompt,
-            cwd=str(cwd),
-            env=claude_audit.clean_env(a.account),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=a.timeout,
-            creationflags=claude_audit.CREATE_NO_WINDOW,
-        )
-    except subprocess.TimeoutExpired:
-        sys.stderr.write(f"claude_play timed out after {a.timeout:.0f}s\n")
-        return 124
-    finally:
-        for tmp_path in (mcp_cfg_path, settings_path):
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-
-    elapsed = time.time() - t0
-    claude_audit.write_utf8(log_path, proc.stdout or proc.stderr)
-
-    if proc.returncode != 0:
-        sys.stderr.write(f"claude exited {proc.returncode} ({elapsed:.1f}s); log: {log_path}\n")
-        if proc.stderr.strip():
-            sys.stderr.write(proc.stderr.strip()[-1000:] + "\n")
-        return proc.returncode
-
-    session_id = ""
-    cost = None
-    text = proc.stdout
-    try:
-        payload = json.loads(proc.stdout)
-        session_id = payload.get("session_id") or ""
-        cost = payload.get("total_cost_usd")
-        text = payload.get("result") or ""
-    except json.JSONDecodeError:
-        pass
-
-    meta = f"session {session_id or 'unknown'}, {elapsed:.1f}s"
-    if cost is not None:
-        meta += f", ${cost:.4f}"
-    meta += f", log {log_path}"
-    sys.stderr.write(meta + "\n")
-
-    if not text.strip():
-        sys.stderr.write("claude returned an empty result\n")
-        return 1
-
-    if a.json:
-        print(proc.stdout)
-    elif a.out:
-        out_path = Path(a.out)
-        claude_audit.write_utf8(out_path, text.rstrip() + "\n")
-        verdicts = [line for line in text.splitlines() if re.search(r"\b(PASS|FAIL)\b", line)]
-        print(f"wrote {out_path} ({len(text.splitlines())} lines; {len(verdicts)} verdict lines)")
-        for v in verdicts:
-            print("  " + v)
-    else:
-        print(text.rstrip())
-
-    return 0
+    return claude_audit.run_claude_cli(
+        cmd, full_prompt, cwd, a.account, a.timeout, log_path, "claude_play",
+        out_path=a.out, as_json=a.json, cleanup_paths=(mcp_cfg_path, settings_path),
+    )
 
 
 if __name__ == "__main__":

@@ -338,6 +338,34 @@ def close_game(tree, game, say):
         say("vite stop failed: %s" % ex)
 
 
+def prepare_run(a, tree, run_dir, state, state_path, say):
+    """Create/check tree, mark task on the board, copy brief, and open --game if requested."""
+    if a.new_tree:
+        code, out = sh(["node", str(TW / "checks" / "agent-tree.mjs"), "new", a.tree])
+        say("agent-tree new: exit %d\n%s" % (code, out))
+        if code != 0:
+            raise RuntimeError("agent-tree.mjs new %s failed: %s" % (a.tree, out.strip()[-300:]))
+    if not (tree / ".git").exists():
+        raise RuntimeError("no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree)
+    if a.task:
+        code, out = sh([str(PY), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
+                        "--model", a.model, "--tree", a.tree])
+        say("tasks.py start: exit %d %s" % (code, out.strip()))
+    brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
+    (run_dir / "brief.md").write_text(brief, encoding="utf-8")
+    game_text = GAME_NONE
+    if a.game:
+        try:
+            game = open_game(tree, a.game, a.timeout, run_dir, say)
+            state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"]}
+            save_json(state_path, state)
+            game_text = GAME_TEXT.format(what=a.game, port=game["port"])
+        except Exception as ex:   # the run goes on without a game, and the agent is told
+            say("game: %s: %s" % (type(ex).__name__, ex))
+            game_text = GAME_FAILED.format(err=str(ex)[-400:])
+    return brief, game_text
+
+
 def run(a):
     win_pin.pin_self()
     run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
@@ -356,29 +384,7 @@ def run(a):
     t0 = time.time()
     sess, text, status = None, "", "failed"
     try:
-        if a.new_tree:
-            code, out = sh(["node", str(TW / "checks" / "agent-tree.mjs"), "new", a.tree])
-            say("agent-tree new: exit %d\n%s" % (code, out))
-            if code != 0:
-                raise RuntimeError("agent-tree.mjs new %s failed: %s" % (a.tree, out.strip()[-300:]))
-        if not (tree / ".git").exists():
-            raise RuntimeError("no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree)
-        if a.task:
-            code, out = sh([str(PY), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
-                            "--model", a.model, "--tree", a.tree])
-            say("tasks.py start: exit %d %s" % (code, out.strip()))
-        brief = Path(a.brief).read_text(encoding="utf-8")
-        game_text = GAME_NONE
-        if a.game:
-            try:
-                game = open_game(tree, a.game, a.timeout, run_dir, say)
-                state["game"] = {"port": game["port"], "vite_pid": game["vite_pid"]}
-                save_json(state_path, state)
-                game_text = GAME_TEXT.format(what=a.game, port=game["port"])
-            except Exception as ex:   # the run goes on without a game, and the agent is told
-                say("game: %s: %s" % (type(ex).__name__, ex))
-                game_text = GAME_FAILED.format(err=str(ex)[-400:])
-        (run_dir / "brief.md").write_text(brief, encoding="utf-8")
+        brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
         settings_path = run_dir / "settings.json"
         save_json(settings_path, settings())
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
@@ -439,18 +445,40 @@ def run(a):
         runner_log.close()
 
 
-def runs():
+def runs_in(runs_dir):
     out = []
-    for p in sorted(RUNS.glob("*/state.json")):
+    for p in sorted(Path(runs_dir).glob("*/state.json")):
         st = load_json(p, {})
         st["dir"] = str(p.parent)
         out.append(st)
     return out
 
 
+def runs():
+    return runs_in(RUNS)
+
+
+def list_runs(runs_dir):
+    for r in runs_in(runs_dir):
+        print("%-14s %-8s %s  tree %s  %s  %s" % (r.get("name"), r.get("status"), r.get("started", ""),
+                                                  r.get("tree"), r.get("task") or "", r.get("report") or ""))
+
+
 def alive(pid):
     code, out = sh(["tasklist", "/FI", "PID eq %d" % int(pid), "/NH"], timeout=30)
     return str(pid) in out
+
+
+def spawn_detached(run_dir, args):
+    out = open(run_dir / "runner-console.txt", "w", encoding="utf-8")
+    # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached process has no console, so the venv's python.exe redirector and
+    # every console program the run starts would each open a window on her screen; a hidden console is inherited.
+    flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
+    kw = dict(cwd=str(MAPS), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
+    try:
+        subprocess.Popen(args, creationflags=flags, **kw)
+    except OSError:                       # a job that forbids breakaway: still detached from this console
+        subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
 
 
 def start(a):
@@ -470,41 +498,38 @@ def start(a):
         args.append("--trial")
     if a.game:
         args += ["--game", a.game]
-    out = open(run_dir / "runner-console.txt", "w", encoding="utf-8")
-    # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached process has no console, so the venv's python.exe redirector and
-    # every console program the run starts would each open a window on her screen; a hidden console is inherited.
-    flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
-    kw = dict(cwd=str(MAPS), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
-    try:
-        subprocess.Popen(args, creationflags=flags, **kw)
-    except OSError:                       # a job that forbids breakaway: still detached from this console
-        subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
+    spawn_detached(run_dir, args)
     print("started Gemini agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
           "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir))
 
 
-def stop(a):
-    live = [r for r in runs() if r.get("name") == a.name and r.get("status") == "running"]
+def stop_runs(runs_dir, name, kind, log_name, label, session=None):
+    live = [r for r in runs_in(runs_dir) if r.get("name") == name and r.get("status") == "running"]
     if not live:
-        print("no running Gemini agent named %s" % a.name)
+        print("no running %s agent named %s" % (label, name))
         return 1
     for r in live:
         if alive(r["pid"]):
-            sh(["taskkill", "/F", "/PID", str(r["pid"])], timeout=60)   # its job object takes agy and its children
-        close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))   # the runner died before its own finally
-        text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / "agy.log")
-        rec = reports.Box(str(TW)).add(a.name, text, task=r.get("task"), kind="gemini", model=r.get("model"),
-                                       agent_id="gemini-%s-%s" % (a.name, Path(r["dir"]).name))
+            sh(["taskkill", "/F", "/PID", str(r["pid"])], timeout=60)
+        close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))
+        text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
+        extra = {"session": session} if session else {}
+        rec = reports.Box(str(TW)).add(name, text, task=r.get("task"), kind=kind, model=r.get("model"),
+                                       agent_id="%s-%s-%s" % (kind, name, Path(r["dir"]).name), **extra)
         r.update(status="stopped", ended=now(), report=rec["id"])
         d = r.pop("dir")
         save_json(Path(d) / "state.json", r)
-        print("stopped %s (pid %s), report %s" % (a.name, r["pid"], rec["id"]))
+        print("stopped %s (pid %s), report %s" % (name, r["pid"], rec["id"]))
     return 0
 
 
-def main():
+def stop(a):
+    return stop_runs(RUNS, a.name, "gemini", "agy.log", "Gemini")
+
+
+def parse_agent_cli(description, default_model, model_choices=None, add_extra=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for cmd in ("start", "run"):
         s = sub.add_parser(cmd)
@@ -514,11 +539,13 @@ def main():
         s.add_argument("--tree")
         s.add_argument("--new-tree", action="store_true")
         s.add_argument("--timeout", type=int, default=90, help="minutes")
-        s.add_argument("--model", default="gemini-4-neon-medium")
+        mk = {"choices": model_choices} if model_choices else {}
+        s.add_argument("--model", default=default_model, **mk)
         s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
                        help="reasoning effort (omitted unless passed)")
-        s.add_argument("--trial", action="store_true", help="a test run: not counted as a round")
         s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
+        if add_extra:
+            add_extra(s)
         s.add_argument("--run-dir", help=argparse.SUPPRESS)
     sub.add_parser("list")
     t = sub.add_parser("stop")
@@ -530,12 +557,22 @@ def main():
             ap.error("name and tree: letters, digits, . _ - only")
         if not Path(a.brief).is_file():
             ap.error("no brief file at %s" % a.brief)
+        if a.timeout <= 0:
+            ap.error("--timeout must be positive")
+    return a
+
+
+def main():
+    a = parse_agent_cli(
+        __doc__,
+        default_model="gemini-4-neon-medium",
+        add_extra=lambda s: s.add_argument("--trial", action="store_true", help="a test run: not counted as a round"),
+    )
+    if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
     if a.cmd == "stop":
         return stop(a)
-    for r in runs():
-        print("%-14s %-8s %s  tree %s  %s  %s" % (r.get("name"), r.get("status"), r.get("started", ""),
-                                                  r.get("tree"), r.get("task") or "", r.get("report") or ""))
+    list_runs(RUNS)
     return 0
 
 
