@@ -17,6 +17,22 @@ async function loadLineCounts() {
   } catch (e) { LC = null; }
 }
 
+const LC_OVERRIDES_SHOWN = 20;
+function lcOverrides() {
+  const list = (LC && LC.overrides) || [];
+  if (!list.length) return el('div', { class: 'hmeta' }, 'Branch overrides: 0');
+  const sg = (n) => `${n > 0 ? '+' : ''}${n}`;
+  const items = list.slice(0, LC_OVERRIDES_SHOWN).map((o) => {
+    const d = o.delta || {};
+    return el('li', {},
+      el('span', { class: 'hmeta' }, `${String(o.t || '').slice(0, 10)} ${o.tree || ''} ${o.task || ''}`.trim()),
+      el('span', { class: 'hmeta' }, `decisions ${sg(d.decisions || 0)}, flags ${sg(d.flags || 0)}, cases ${sg(d.cases || 0)}`),
+      el('span', {}, o.why || ''));
+  });
+  const more = list.length > items.length ? ` (newest ${items.length} shown)` : '';
+  return el('details', { class: 'lcover' }, el('summary', {}, `Branch overrides (${list.length})${more}`), el('ul', {}, items));
+}
+
 function renderLineCounts() {
   const box = $('#linecounts');
   box.replaceChildren();
@@ -40,7 +56,7 @@ function renderLineCounts() {
     } }, 'Track + map only'),
     el('button', { type: 'button', onclick: () => { LC_OPEN = !LC_OPEN; save('twb-lcopen', LC_OPEN); renderLineCounts(); } }, LC_OPEN ? 'Hide' : 'Show'),
     tip));
-  if (!LC_OPEN) return;
+  if (!LC_OPEN) { box.append(lcOverrides()); return; }
 
   const W = 720, H = 130, L = 40, R = 34, T = 8, B = 16;
   const t0 = Date.parse(first.t), t1 = Date.parse(last.t);
@@ -86,5 +102,5 @@ function renderLineCounts() {
   s.addEventListener('mouseleave', () => { hov.setAttribute('visibility', 'hidden'); tip.textContent = ''; });
   const keyRows = series.slice().reverse().map((sr) => el('span', {},
     el('i', { style: `background: ${sr.colour}` }), sr.name, el('em', {}, lcFmt(last.sec[sr.key] || 0))));
-  box.append(el('div', { class: 'hbody' }, s, el('div', { class: 'hkey' }, keyRows)));
+  box.append(el('div', { class: 'hbody' }, s, el('div', { class: 'hkey' }, keyRows)), lcOverrides());
 }

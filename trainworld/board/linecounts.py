@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 REPO = TW.parent
 ROWS = TW / "notes" / "line-counts.jsonl"
+OVERRIDES = TW / "notes" / "branch-overrides.jsonl"
 OUT = HERE / "line-counts.json"
 BRANCH = "master"
 MILESTONES = [("6692949a3", "v0.4.7.1")]
@@ -75,12 +76,26 @@ def read_rows():
     return [json.loads(l) for l in ROWS.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
+def read_overrides():
+    """notes/branch-overrides.jsonl (agent-tree.mjs finish --branches-why) -> entries, newest first; [] before the first one."""
+    if not OVERRIDES.exists():
+        return []
+    out = []
+    for l in OVERRIDES.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(l))
+        except ValueError:
+            pass
+    return out[::-1]
+
+
 def write_rows(rows):
     tmp = ROWS.with_name(ROWS.name + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="\n") as f:
         f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
     os.replace(tmp, ROWS)
-    out = {"sections": [{"slug": s, "name": n} for s, n in SECTIONS], "milestones": dict((c, n) for c, n in MILESTONES), "rows": rows}
+    out = {"sections": [{"slug": s, "name": n} for s, n in SECTIONS], "milestones": dict((c, n) for c, n in MILESTONES), "rows": rows,
+           "overrides": read_overrides()}
     tmp = OUT.with_name(OUT.name + ".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, OUT)
