@@ -307,5 +307,82 @@ class TreeFlagTests(unittest.TestCase):
             agent_cargo.TREE, agent_cargo.MAPS_CORES, agent_cargo.SIM, agent_cargo.APP = orig
 
 
+class Lnk1120RetryTests(unittest.TestCase):
+    def _run(self, outputs, make_incremental=True):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            rc, out = outputs[min(len(calls), len(outputs)) - 1]
+            return subprocess.CompletedProcess(cmd, rc, stdout=out)
+
+        with tempfile.TemporaryDirectory() as d:
+            inc = Path(d, "target", "agent", "incremental")
+            if make_incremental:
+                inc.mkdir(parents=True)
+            with mock.patch.object(agent_cargo, "SIM", d), mock.patch.object(agent_cargo.subprocess, "run", fake_run):
+                proc = agent_cargo.run_cargo_captured(["cargo", "test"], {}, False)
+            return proc, calls, inc.exists()
+
+    def test_retries_once_and_clears_incremental(self):
+        proc, calls, inc_exists = self._run([(1, "fatal error LNK1120: 3 unresolved externals"), (0, "ok")])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(proc.returncode, 0)
+        self.assertFalse(inc_exists)
+
+    def test_never_retries_twice(self):
+        proc, calls, _ = self._run([(1, "LNK1120"), (1, "LNK1120")])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(proc.returncode, 1)
+
+    def test_no_retry_without_incremental_dir_or_other_failure(self):
+        self.assertEqual(len(self._run([(1, "LNK1120")], make_incremental=False)[1]), 1)
+        self.assertEqual(len(self._run([(101, "test failed")])[1]), 1)
+
+    def test_lld_undefined_symbol_retries_once(self):
+        for msg in ("lld-link: error: undefined symbol: foo", "rust-lld: error: undefined symbol: foo"):
+            proc, calls, inc_exists = self._run([(1, msg), (1, msg)])
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(proc.returncode, 1)
+            self.assertFalse(inc_exists)
+
+
+LINKER_VAR = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
+
+
+class LldLinkTests(unittest.TestCase):
+    def test_finds_rustup_lld_preferring_stable(self):
+        with tempfile.TemporaryDirectory() as d:
+            tail = Path("lib", "rustlib", "x86_64-pc-windows-msvc", "bin", "rust-lld.exe")
+            for tc in ("nightly-x86_64-pc-windows-msvc", "stable-x86_64-pc-windows-msvc"):
+                p = Path(d, "toolchains", tc, tail)
+                p.parent.mkdir(parents=True)
+                p.write_bytes(b"")
+            with mock.patch.object(agent_cargo.os, "name", "nt"), mock.patch.dict(os.environ, {"RUSTUP_HOME": d}):
+                found = agent_cargo._find_lld_link()
+            self.assertEqual(Path(found), Path(d, "toolchains", "stable-x86_64-pc-windows-msvc", tail))
+
+    def test_none_without_toolchains(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(agent_cargo.os, "name", "nt"), \
+                mock.patch.dict(os.environ, {"RUSTUP_HOME": d}):
+            self.assertIsNone(agent_cargo._find_lld_link())
+
+    def _env(self, environ):
+        with mock.patch.object(agent_cargo, "_find_lld_link", return_value="C:/lld-link.exe"), \
+                mock.patch.dict(os.environ, environ):
+            for k in ("TW_NO_LLD", LINKER_VAR):
+                if k not in environ:
+                    os.environ.pop(k, None)
+            return agent_cargo._cargo_env(2)
+
+    def test_cargo_env_sets_linker(self):
+        env = self._env({})
+        self.assertEqual(env[LINKER_VAR], "C:/lld-link.exe")
+
+    def test_cargo_env_respects_opt_out_and_preset(self):
+        self.assertNotIn(LINKER_VAR, self._env({"TW_NO_LLD": "1"}))
+        self.assertEqual(self._env({LINKER_VAR: "link.exe"})[LINKER_VAR], "link.exe")
+
+
 if __name__ == "__main__":
     unittest.main()

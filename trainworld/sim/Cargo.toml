@@ -137,6 +137,9 @@ inherits = "release"
 lto = false
 incremental = true
 codegen-units = 16
+# T-5463: opt-level 1 compiles several times faster than 3; debug = 0 keeps the PDB small.
+opt-level = 1
+debug = 0
 
 # T-051: the app's two wasm modules (app/package.json). One codegen unit: 2-5% smaller.
 [profile.wasm]

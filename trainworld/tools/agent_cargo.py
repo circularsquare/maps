@@ -459,6 +459,25 @@ def claim(name):
         return 1
 
 
+def _find_lld_link():
+    # rustup ships lld with every msvc toolchain; it links the test binary much faster than link.exe. Point cargo
+    # at rust-lld.exe itself: rustc passes "-flavor link" to any lld, which gcc-ld/lld-link.exe and LLVM's
+    # lld-link treat as an input file.
+    if os.name != "nt":
+        return None
+    tail = os.path.join("lib", "rustlib", "x86_64-pc-windows-msvc", "bin", "rust-lld.exe")
+    home = os.environ.get("RUSTUP_HOME") or os.path.join(os.path.expanduser("~"), ".rustup")
+    try:
+        names = sorted(os.listdir(os.path.join(home, "toolchains")), key=lambda n: (not n.startswith("stable-"), n))
+    except OSError:
+        return None
+    for name in names:
+        path = os.path.join(home, "toolchains", name, tail)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
 def _cargo_env(jobs, target_dir=None):
     # wasm-pack's wasm-opt, rayon pools and Rust test binaries otherwise take every core, outside the claim.
     # Avoid RUSTFLAGS/-C codegen-units here: changing RUSTFLAGS alters Cargo fingerprints and invalidates
@@ -470,7 +489,33 @@ def _cargo_env(jobs, target_dir=None):
     env["PATH"] = cargo_bin + os.pathsep + env.get("PATH", "")
     if target_dir:
         env["CARGO_TARGET_DIR"] = target_dir
+    # Host target only, so wasm builds and RUSTFLAGS (the seed's fingerprints) are untouched. TW_NO_LLD=1 opts out.
+    linker_var = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
+    if os.environ.get("TW_NO_LLD") != "1" and not env.get(linker_var):
+        lld = _find_lld_link()
+        if lld:
+            env[linker_var] = lld
     return env
+
+
+# T-5463: a worker killed mid-link leaves target/agent/incremental half-written and the next link dies with LNK1120
+# (link.exe) or "error: undefined symbol:" (rust-lld / lld-link). Clearing just that folder fixes it; one retry, so a real unresolved
+# external still fails.
+def run_cargo_captured(cmd, env, sh):
+    def once():
+        return subprocess.run(cmd, cwd=SIM, env=env, shell=sh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, encoding="utf-8", errors="replace")
+    proc = once()
+    inc = os.path.join(SIM, "target", "agent", "incremental")
+    out = proc.stdout or ""
+    unresolved = "LNK1120" in out or "error: undefined symbol:" in out
+    if proc.returncode and unresolved and os.path.isdir(inc):
+        print("unresolved symbols (corrupt incremental cache): removed target/agent/incremental, retrying once")
+        shutil.rmtree(inc, ignore_errors=True)
+        again = once()
+        again.stdout = out + "\n" + (again.stdout or "")
+        return again
+    return proc
 
 
 # T-5423: tests live only in the lib; the src/bin tests need `demand`, which the demand suite runs with --lib anyway, so
@@ -975,17 +1020,7 @@ def main(argv=None):
             else:
                 chunks = []
                 for extra in suites:
-                    proc = subprocess.run(
-                        _test_cmd(extra, jobs, cargo_args, harness),
-                        cwd=SIM,
-                        env=env,
-                        shell=sh,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        text=True,
-                        encoding="utf-8",
-                        errors="replace",
-                    )
+                    proc = run_cargo_captured(_test_cmd(extra, jobs, cargo_args, harness), env, sh)
                     chunks.append(proc.stdout or "")
                     rc = proc.returncode
                     if rc:
