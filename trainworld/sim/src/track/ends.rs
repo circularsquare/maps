@@ -177,8 +177,12 @@ impl Network {
         self.ends_known = true;
     }
 
-    /// The single-lead links at the end nodes of `pieces`: a two-way single joined onto a double meets one of its
-    /// tracks; each other track its moves reach there gets a lead along the double from it.
+    /// The lead links at the end nodes of `pieces` (R9, I5: every stored move is drawn). A move between track ends
+    /// that do not meet across a node gets one lead from the one track's end along the other's piece:
+    /// - a two-way single joined onto a double meets one of its tracks; each other track its moves reach on the
+    ///   straightest double gets a lead along that double from it;
+    /// - between two tracks of multi-track pieces (an old save's junction), the lead runs along the piece of the end
+    ///   more tracks reach (fan-in; the higher piece end on a tie), so each move is drawn once.
     pub fn leads_at(&self, pieces: &[u32]) -> Vec<Lead> {
         let mut nodes: Vec<u32> = pieces.iter().filter(|&&e| self.edge_ok(e)).flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]).collect();
         nodes.sort_unstable();
@@ -187,19 +191,28 @@ impl Network {
         let mut out = vec![];
         for n in nodes.into_iter().filter(|&n| self.node_ok(n)) {
             let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
+            let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
             for (x, te) in nt.ends.iter().enumerate() {
                 let (j, t) = (te.port as usize, te.track);
                 let (c, tr) = (p.end[j], self.track(t));
-                if self.edge_tracks[(c >> 1) as usize] != 1 || tr.way != WAY_AB | WAY_BA || !self.side_join_applies(c) {
-                    continue;
-                }
-                let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && self.edge_tracks[(p.end[q] >> 1) as usize] >= 2);
-                let Some(q) = self.straightest(n, j, doubles) else { continue };
-                let from = (self.port_sign(n, q) * self.port_sign(n, j) * self.end_off(t, (c & 1) as usize, &none)) as f32;
-                for (_, u) in self.reached(n, x).into_iter().filter(|v| v.0 == q) {
+                let reached = self.reached(n, x);
+                let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
+                    if tr.way != WAY_AB | WAY_BA || !self.side_join_applies(c) {
+                        continue;
+                    }
+                    let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && count(q) >= 2);
+                    let Some(q) = self.straightest(n, j, doubles) else { continue };
+                    reached.into_iter().filter(|v| v.0 == q).collect()
+                } else {
+                    let fan = |q: usize, u: TrackId| nt.ends.iter().position(|e| e.port as usize == q && e.track == u).map_or(0, |y| self.reached(n, y).len());
+                    let mine = (reached.len(), c);
+                    reached.iter().copied().filter(|&(q, u)| count(q) >= 2 && (fan(q, u), p.end[q]) > mine).collect()
+                };
+                for (q, u) in onto {
+                    let from = (self.port_sign(n, q) * self.port_sign(n, j) * self.end_off(t, (c & 1) as usize, &none)) as f32;
                     let to = self.end_off(u, (p.end[q] & 1) as usize, &none) as f32;
                     if (to - from).abs() as f64 > LEAD_M {
-                        out.push(Lead { node: n, piece: p.end[q] >> 1, single: c >> 1, end: (p.end[q] & 1) as u8, from, to });
+                        out.push(Lead { node: n, piece: p.end[q] >> 1, single: c >> 1, track: t, end: (p.end[q] & 1) as u8, from, to });
                     }
                 }
             }

@@ -133,6 +133,11 @@ impl Network {
             && !self.line_path(l).is_empty()
     }
 
+    /// Whether some stored stop of line `l` stands nowhere its path or return run stops (an I2 break).
+    pub fn stops_off_path(&self, l: u32) -> bool {
+        self.line_breaks(l).iter().any(|b| b.inv == "I2")
+    }
+
     /// Line `l`'s I1 and I2 breaks (none for a line `invariant_line` leaves out).
     pub fn line_breaks(&self, l: u32) -> Vec<Break> {
         let mut out = vec![];

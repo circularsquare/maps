@@ -236,15 +236,15 @@ impl EntryAt<'_> {
     }
 }
 
-/// T-4750: where the piece across end `k` of a double's track is a single-lead's single
-/// and the track is the one the lead reaches, the line's trains run over the lead: that end moves onto the joined track.
-fn lead_ends<'a>(leads: &[Lead], mut rail: RailAt<'a>, across: [Option<u32>; 2]) -> (RailAt<'a>, u8) {
+/// T-4750: where the track the line runs on across end `k` of a track is a lead's track and this track is the one the
+/// lead reaches, the line's trains run over the lead: that end moves onto the track it leaves from.
+fn lead_ends<'a>(leads: &[Lead], mut rail: RailAt<'a>, across: [Option<TrackId>; 2]) -> (RailAt<'a>, u8) {
     let mut moved = 0;
     let len = rail.len();
     for k in 0..2 {
         let Some(nb) = across[k] else { continue };
         let at = rail.stored_off_at(k as f64 * len) as f32;
-        if let Some(l) = leads.iter().find(|l| l.piece == rail.e && l.end as usize == k && l.single == nb && ((l.to - at).abs() < 0.5 || (l.to - rail.own as f32).abs() < 0.5)) {
+        if let Some(l) = leads.iter().find(|l| l.piece == rail.e && l.end as usize == k && l.track == nb && ((l.to - at).abs() < 0.5 || (l.to - rail.own as f32).abs() < 0.5)) {
             rail = rail.moved_to(k, l.from as f64);
             moved |= 1 << k;
         }
@@ -256,17 +256,17 @@ fn lead_ends<'a>(leads: &[Lead], mut rail: RailAt<'a>, across: [Option<u32>; 2])
 pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &LineSvc, leads: &[Lead]) -> [Vec<EntryAt<'a>>; 2] {
     let live = ls.live_runs();
     let segs = |r: usize| if r < live { &ls.runs[r].segs[..] } else { &[] };
-    let pieces: [Vec<u32>; 2] = [0, 1].map(|r| segs(r).iter().map(|x| net.d_piece(x.edge())).collect());
+    let tracks: [Vec<TrackId>; 2] = [0, 1].map(|r| segs(r).iter().map(|&x| net.entry_track(net.d_path_entry(x)).unwrap_or_else(|| net.d_track(x.edge()))).collect());
     [0, 1].map(|r| {
-        let mine = &pieces[r];
+        let mine = &tracks[r];
         // (across a run's first and last entries: the other run's, or on a run alone its own, round)
-        let wrap = if live == 2 && !pieces[1 - r].is_empty() { &pieces[1 - r] } else { mine };
+        let wrap = if live == 2 && !tracks[1 - r].is_empty() { &tracks[1 - r] } else { mine };
         let (wrap_prev, wrap_next) = (wrap.last().copied(), wrap.first().copied());
         segs(r)
             .iter()
             .enumerate()
             .map(|(k, &x)| {
-                let t = net.entry_track(net.d_path_entry(x)).unwrap_or_else(|| net.d_track(x.edge()));
+                let t = mine[k];
                 let prev = if k > 0 { Some(mine[k - 1]) } else { wrap_prev };
                 let next = mine.get(k + 1).copied().or(wrap_next);
                 let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
@@ -398,4 +398,4 @@ impl TrackApi {
 
 #[cfg(test)]
 #[path = "polylines_tests.rs"]
-mod polylines_tests;
+pub(super) mod polylines_tests;

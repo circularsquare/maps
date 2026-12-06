@@ -1,6 +1,7 @@
 //! T-5473 stage 5a: the sim's finished rail and line polylines and stand points (invariant I5: drawn equals routed).
 
 use super::*;
+use crate::track::net::conns::NodeEnd;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
 
 /// Furthest apart, m, a line's polyline may be across one entry to the next.
@@ -130,10 +131,33 @@ fn row_pts<'a>(row: &[f64], pts: &'a [[f64; 2]]) -> &'a [[f64; 2]] {
     &pts[first..first + count]
 }
 
+/// I5's join half over every line of `a`: the entries checked, and each pair of consecutive entries of a run whose
+/// polylines are more than `JOIN_M` apart, as text.
+pub(crate) fn join_gaps(a: &TrackApi) -> (usize, Vec<String>) {
+    let lv = a.line_polylines();
+    let (rows, pts) = unpack(&lv, LINE_STRIDE);
+    let (mut joins, mut gaps) = (0, vec![]);
+    for w in rows.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        assert!(row_pts(p, &pts).len() >= 2, "entry {p:?}");
+        if p[0] != q[0] || p[1] != q[1] {
+            continue;
+        }
+        assert_eq!(q[2], p[2] + 1.0, "entries in order");
+        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
+        let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
+        if gap > JOIN_M {
+            gaps.push(format!("line {} run {} entry {} -> {} (pieces {} -> {}): {gap:.2} m apart", p[0], p[1], p[2], q[2], p[3], q[3]));
+        }
+        joins += 1;
+    }
+    (joins, gaps)
+}
+
 /// I5 over every line of `a`: each run's polyline joins within `JOIN_M` across every entry; every stop of every run
 /// has a stand point within `STAND_M` of its line's polyline and on a rail (`rail_polylines`); each track's rail passes
 /// through `track_pos_at`. Returns the entries joined and the stand points checked.
-fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
+pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
     let net = &a.w.net;
     let rv = a.rail_polylines();
     let (rails, rpts) = unpack(&rv, RAIL_STRIDE);
@@ -150,21 +174,10 @@ fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
             assert!(d < 0.1, "{label}: piece {e} key {key} at {f}: {d} m off track_pos_at");
         }
     }
+    let (joins, gaps) = join_gaps(a);
+    assert!(gaps.is_empty(), "{label}: {gaps:?}");
     let lv = a.line_polylines();
     let (rows, pts) = unpack(&lv, LINE_STRIDE);
-    let mut joins = 0;
-    for w in rows.windows(2) {
-        let (p, q) = (w[0], w[1]);
-        assert!(row_pts(p, &pts).len() >= 2, "{label}: entry {p:?}");
-        if p[0] != q[0] || p[1] != q[1] {
-            continue;
-        }
-        assert_eq!(q[2], p[2] + 1.0, "{label}: entries in order");
-        let (end, start) = (*row_pts(p, &pts).last().unwrap(), row_pts(q, &pts)[0]);
-        let gap = (end[0] - start[0]).hypot(end[1] - start[1]);
-        assert!(gap <= JOIN_M, "{label}: line {} run {} entry {} -> {}: {gap} m apart ({p:?} {q:?})", p[0], p[1], p[2], q[2]);
-        joins += 1;
-    }
     let sv = a.stop_stand_points();
     let stands: Vec<&[f64]> = sv.chunks(STAND_STRIDE).collect();
     let all_rails: Vec<&[[f64; 2]]> = rails.iter().map(|r| row_pts(r, &rpts)).collect();
@@ -318,7 +331,8 @@ fn lead_runs_onto_the_track_it_reaches() {
     let spreads = n.spread_all();
     let [p, q] = [0, 1].map(|i| n.piece_tracks(e).nth(i).unwrap());
     let (from, to) = (n.track(p).off, n.track(q).off);
-    let lead = Lead { node: n.edge_b[e as usize], piece: e, single: 99, end: 1, from, to };
+    let (single, other) = (TrackId(99), TrackId(98));
+    let lead = Lead { node: n.edge_b[e as usize], piece: e, single: 99, track: single, end: 1, from, to };
     let mut pts = vec![];
     let count = lead_into(n, &lead, &mut pts);
     assert!(count >= 3, "{count}");
@@ -329,13 +343,72 @@ fn lead_runs_onto_the_track_it_reaches() {
     assert!(near(at(0), rail(p).point(len)) < 1e-6, "starts on the joined track at the node");
     assert!(near(at(count - 1), rail(q).point(len - TAPER_M)) < 1e-6, "ends on the track it reaches");
     // the line's view: track q's b end moves onto p where the piece across b is the lead's single
-    let (moved, bits) = lead_ends(&[lead], rail(q), [None, Some(99)]);
+    let (moved, bits) = lead_ends(&[lead], rail(q), [None, Some(single)]);
     assert_eq!(bits, 2);
     assert!(near(at(0), moved.point(len)) < 1e-6, "the moved track meets the lead at the node");
     let m0 = moved.point(0.0);
     assert!(near([m0[0], m0[1]], rail(q).point(0.0)) < 1e-6, "its other end stays");
-    assert_eq!(lead_ends(&[lead], rail(q), [None, Some(98)]).1, 0, "not over the lead");
-    assert_eq!(lead_ends(&[lead], rail(p), [None, Some(99)]).1, 0, "already the joined track");
+    assert_eq!(lead_ends(&[lead], rail(q), [None, Some(other)]).1, 0, "not over the lead");
+    assert_eq!(lead_ends(&[lead], rail(p), [None, Some(single)]).1, 0, "already the joined track");
+}
+
+/// T-5531 (R9, I5): at a node where two pieces of three tracks meet end to end, each pair of their tracks that a stored
+/// move joins but whose ends do not meet (an old save's junction) is drawn by exactly one lead, and a train taking that
+/// move runs over it: its entries join. Every such pair is tried in turn.
+#[test]
+fn a_move_between_tracks_of_multi_track_pieces_is_drawn_once() {
+    let mut a = api();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 3, false), 0, "{}", a.issues());
+    let e0 = first_edge(&a);
+    let n = if a.w.net.node_x[a.w.net.edge_a[e0 as usize] as usize] > 1000.0 { a.w.net.edge_a[e0 as usize] } else { a.w.net.edge_b[e0 as usize] };
+    assert_eq!(a.add_route(&[[1.0, n as f64, 2000.0, 0.0, 0.0], free(4000.0, 0.0)].concat(), &[], 3, false), 0, "{}", a.issues());
+    let e1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e0).unwrap();
+    // (two-way, so every pair of tracks a stored pair joins is a move)
+    assert_eq!(a.set_tracks_way(&[e0, e0, e0, e1, e1, e1], &[0, 1, 2, 0, 1, 2], &[3; 6]), 0, "{}", a.issues());
+    if a.w.net.node_ends(n).iter().any(|x| x.at.id == 0) {
+        assert!(super::super::tests::conns_tests::convert(&mut a, n));
+    }
+    let ends = a.w.net.node_ends(n);
+    assert!(ends.len() == 6 && ends.iter().all(|x| x.at.id != 0), "{ends:?}");
+    let base = a.w.net.conns_at(n).to_vec();
+    fn track(net: &Network, e: &NodeEnd) -> TrackId {
+        net.piece_tracks(e.edge).find(|&t| net.edge_recs[e.edge as usize].slot_of(net.track(t).key) == Some(e.slot as u8)).unwrap()
+    }
+    fn at_node(net: &Network, e: &NodeEnd) -> [f64; 3] {
+        RailAt::new(net, &net.spread_all(), track(net, e)).point(e.w as f64 * net.edge_len[e.edge as usize])
+    }
+    let mut tried = 0;
+    for x in ends.iter().filter(|x| x.edge == e0) {
+        for y in ends.iter().filter(|y| y.edge == e1) {
+            let (p, q) = (at_node(&a.w.net, x), at_node(&a.w.net, y));
+            if (p[0] - q[0]).hypot(p[1] - q[1]) <= JOIN_M {
+                continue;
+            }
+            let mut pairs = base.clone();
+            pairs.push((x.at.id, y.at.id));
+            a.w.net.set_conns(n, pairs);
+            a.w.reload();
+            let net = &a.w.net;
+            let spreads = net.spread_all();
+            let (tx, ty) = (track(net, x), track(net, y));
+            let leads: Vec<Lead> = net.leads_at(&[e0, e1]).into_iter().filter(|l| l.node == n).collect();
+            assert_eq!(leads.len(), 1, "{x:?} {y:?}: one lead: {leads:?}");
+            let l = leads[0];
+            let (host, from) = if l.track == tx { (ty, x) } else { (tx, y) };
+            assert_eq!(net.track(host).piece, l.piece, "along the other piece");
+            let mut across = [None; 2];
+            across[l.end as usize] = Some(l.track);
+            let (moved, bits) = lead_ends(&leads, RailAt::new(net, &spreads, host), across);
+            assert_ne!(bits, 0, "{x:?} {y:?}: the train runs over the lead");
+            let m = moved.point(l.end as f64 * net.edge_len[l.piece as usize]);
+            let f = at_node(net, from);
+            assert!((m[0] - f[0]).hypot(m[1] - f[1]) <= JOIN_M, "{x:?} {y:?}: joins {m:?} {f:?}");
+            a.w.net.set_conns(n, base.clone());
+            a.w.reload();
+            tried += 1;
+        }
+    }
+    assert!(tried >= 4, "the outer tracks' pairs at least: {tried}");
 }
 
 /// Emitting everything for a multi-station double + quad network with crossovers is quick (the map asks after every

@@ -102,7 +102,7 @@ mod station_join_tests;
 #[path = "layout_tests.rs"]
 mod layout_tests;
 #[path = "conns_tests.rs"]
-mod conns_tests;
+pub(super) mod conns_tests;
 #[path = "offset_tests.rs"]
 mod offset_tests;
 #[path = "bundle_ways_tests.rs"]

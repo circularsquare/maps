@@ -74,11 +74,67 @@ fn t5414_old_save_mends_failing_only() {
     assert_eq!(b.w.net.line_runs(1), made.w.net.line_runs(1));
     assert_eq!(b.w.net.line_trains[1], made.w.net.line_trains[1]);
     assert!(!b.w.can_undo(), "no undo");
+    // (T-5531, R4/I5: the crossovers the mend keeps store their ends as an edit's do, so every line is drawn joined)
+    let i5 = super::polylines::polylines_tests::check_i5;
+    assert!(new.iter().all(|&e| !b.w.net.edge_recs[e as usize].eases().is_empty()), "ends stored on {new:?}");
+    i5(&b, "mended");
     // (Invariant 4: saved again, it loads at today's level as it stands)
     let mut c = api();
     assert!(c.load(&b.save()));
     assert!(c.mend.mended.is_empty() && !c.line_broken(0));
     assert_eq!(c.w.net.line_path(0), b.w.net.line_path(0));
+    i5(&c, "mended, saved and loaded");
+}
+
+/// T-5533 (R23, I2): whatever side and platform a running line's Auto stops were stored with, a load (`reload`) stands
+/// each where its path and return run stop; each stop in turn, flipped on both side and place.
+#[test]
+fn t5533_auto_stops_settle_on_load() {
+    let (_, mut a) = old_save();
+    let runs = a.w.net.line_runs(1).clone();
+    assert!(runs.iter().flatten().all(|s| !s.is_pinned()) && a.w.net.line_breaks(1).is_empty(), "{runs:?}");
+    for r in 0..2 {
+        for k in 0..runs[r].len() {
+            let s = &mut a.w.net.line_runs[1][r][k];
+            s.side = 1 - s.side.min(1);
+            s.place = Some(s.place.map_or(1, |p| 1 - p.min(1)));
+            a.w.reload();
+            assert!(a.w.net.line_breaks(1).is_empty(), "run {r} stop {k}: {:?}", a.w.net.line_breaks(1));
+            assert!(a.w.net.line_runs(1).iter().flatten().all(|s| !s.is_pinned()), "still Auto");
+        }
+    }
+}
+
+/// T-5533 (R22, I2): on a legacy load (`OLD_CYCLES` -> `cycle_lenient`), an exact line with an off-path stop is
+/// re-derived to 0 I2 breaks with stale `line_ones` cleared; on a current load (`LEVEL`), pinned stops stay untouched.
+#[test]
+fn t5533_migrate_runs_exact_off_path() {
+    let (_, mut a) = old_save();
+    a.w.net.line_exact[1] = true;
+    for s in a.w.net.line_runs[1].iter_mut().flatten() {
+        s.pin = crate::track::runs::Pin::Pinned;
+    }
+    let bad = &mut a.w.net.line_runs[1][0][0];
+    bad.side = 1 - bad.side.min(1);
+    bad.place = Some(bad.place.map_or(1, |p| 1 - p.min(1)));
+    let st = a.w.net.line_stops(1)[0];
+    a.w.net.line_ones[1] = vec![(st, 0)];
+    assert!(a.w.net.stops_off_path(1), "setup has an I2 break");
+    let broken_runs = a.w.net.line_runs(1).clone();
+    let bytes = a.save();
+
+    let mut legacy = api();
+    legacy.set_load_level(OLD_CYCLES);
+    assert!(legacy.load(&bytes));
+    assert!(!legacy.w.net.stops_off_path(1) && legacy.w.net.line_breaks(1).is_empty(), "{:?}", legacy.w.net.line_breaks(1));
+    assert!(legacy.w.net.line_ones(1).is_empty(), "stale line_ones cleared: {:?}", legacy.w.net.line_ones(1));
+    assert!(legacy.w.net.line_runs(1).iter().flatten().all(|s| s.is_pinned()), "re-derived stops stay Pinned");
+
+    let mut current = api();
+    current.set_load_level(LEVEL);
+    assert!(current.load(&bytes));
+    assert_eq!(current.w.net.line_runs(1), &broken_runs, "R22: current load leaves pinned stops untouched");
+    assert!(current.w.net.stops_off_path(1));
 }
 
 /// Test 4: the same bytes at today's level are not mended: the line stays broken and nothing is laid.
@@ -263,6 +319,55 @@ fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
     Some((level, b[8 + n..].to_vec()))
 }
 
+/// A game save at `path` loaded at its header level as the game loads it, None where there is no such file.
+fn load_real(path: &str) -> Option<TrackApi> {
+    let (level, raw) = save_net(path)?;
+    let c = TrackApi::convert_save_frame(&raw, 2);
+    let bytes = if c.is_empty() { raw } else { c };
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_load_level(level);
+    assert!(a.load(&bytes), "{path} loads");
+    Some(a)
+}
+
+/// Every I1, I2 and I5-join break of a loaded network, as text.
+fn load_breaks(a: &TrackApi) -> Vec<String> {
+    let mut out: Vec<String> = a.invariant_lines().into_iter().flat_map(|l| a.w.net.line_breaks(l)).map(|b| format!("{} line {} node {}: {}", b.inv, b.line, b.node, b.detail)).collect();
+    out.extend(super::polylines::polylines_tests::join_gaps(a).1.into_iter().map(|g| format!("I5 {g}")));
+    out
+}
+
+/// T-5531 / T-5533: the real NYC and Tallinn saves load with no I1, I2 or I5 break, and again after a round trip (the
+/// lines the mend could not give a cycle, which stop, are listed).
+/// `T5531_TALLINN` names the Tallinn save (default: the main tree's `artifacts/trainworld/tallinn-repro-day77.save`).
+/// `python trainworld/tools/agent_cargo.py test t5531_real_saves_hold_invariants -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t5531_real_saves_hold_invariants() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let tallinn = std::env::var("T5531_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro-day77.save"));
+    let mut bad = vec![];
+    for (name, path) in [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)] {
+        let Some(a) = load_real(&path) else {
+            eprintln!("T5531 {name}: no save at {path}");
+            continue;
+        };
+        let breaks = load_breaks(&a);
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&a.save()));
+        let again = load_breaks(&b);
+        let running = a.rail_lines().filter(|&l| !a.w.net.line_broken[l as usize]).count();
+        eprintln!("T5531 {name}: {} breaks on load, {} after a round trip; {running} running, mended {}, stopped {:?}", breaks.len(), again.len(), a.mend.mended.len(), a.mend.stopped);
+        for x in breaks.iter().take(40) {
+            eprintln!("  {x}");
+        }
+        if !breaks.is_empty() || !again.is_empty() {
+            bad.push(name);
+        }
+    }
+    assert!(bad.is_empty(), "breaks on {bad:?}");
+}
+
 /// T-5414 section 4.1-4.2: NYC and Tallinn under Option A, each at its own header level: how many lines ran but close
 /// no full cycle (M), how many the load mended, which stop and why, and the load time. `T5414_TALLINN` names the Tallinn
 /// save (default: the main tree's `artifacts/trainworld/tallinn-repro.save`).
@@ -273,17 +378,13 @@ fn t5414_option_a_real_saves() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     let tallinn = std::env::var("T5414_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro.save"));
     for (name, path) in [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)] {
-        let Some((level, raw)) = save_net(&path) else {
+        let t = std::time::Instant::now();
+        let Some(a) = load_real(&path) else {
             eprintln!("T5414 {name}: no save at {path}");
             continue;
         };
-        let c = TrackApi::convert_save_frame(&raw, 2);
-        let bytes = if c.is_empty() { raw } else { c };
-        let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_load_level(level);
-        let t = std::time::Instant::now();
-        assert!(a.load(&bytes), "{name} loads");
         let secs = t.elapsed().as_secs_f64();
+        let level = save_net(&path).unwrap().0;
         let net = &a.w.net;
         let rail: Vec<u32> = a.rail_lines().collect();
         let running = rail.iter().filter(|&&l| !net.line_broken[l as usize]).count();

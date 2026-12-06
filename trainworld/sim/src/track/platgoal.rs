@@ -577,6 +577,16 @@ impl Network {
                     }
                 }
             }
+            // T-5533 (I2): the picks reach only a side's stops where it has two platforms or more; a line some of whose
+            // stops still stand nowhere its path or return run stops has every Auto stop stood where they stop
+            if self.stops_off_path(l) {
+                let mut runs = self.line_runs[i].clone();
+                crate::track::runs::settle_auto(self, &mut runs, &[self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()]);
+                if runs != self.line_runs[i] {
+                    self.line_runs[i] = runs;
+                    any = true;
+                }
+            }
             if !self.line_exact.get(i).copied().unwrap_or(false) && self.line_plats.get(i).is_some_and(|v| *v != now) {
                 self.line_plats[i] = now;
                 any = true;

@@ -8,13 +8,15 @@ use super::geom;
 use super::lateral::ease_sum;
 use super::net::{push_at, Network};
 
-/// A drawn single-lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
-/// at the node to the one at `to` (metres, `Track::off`); `single` the single track's piece it serves.
+/// A drawn lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
+/// at the node to the one at `to` (metres, `Track::off`); `single` the piece across it serves (a single, or one of a
+/// multi-track junction's pieces), `track` that piece's track it leaves from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lead {
     pub node: u32,
     pub piece: u32,
     pub single: u32,
+    pub track: TrackId,
     pub end: u8,
     pub from: f32,
     pub to: f32,

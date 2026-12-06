@@ -165,17 +165,23 @@ impl Network {
     /// - Exact with `LXS2`: already populated by `decode.rs` with `Pin::Pinned`, skipped here.
     /// - Exact with only `LXS1`: derived and marked `Pin::Pinned`.
     /// - Simple: derived and marked `Pin::Auto`, preserving saved `plats` and `picks` (`serves`).
+    ///
+    /// T-5533: a save from before full cycles (`cycle_lenient`) holds the runs its own build derived; where an exact
+    /// line's stops no longer stand where its path stops (I2: a run-on end stored as the side it leaves by, before
+    /// T-5467), they are derived again as above. Auto stops follow the path in `keep_plats`.
     pub fn migrate_runs(&mut self) {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
-            if !self.line_ok(l)
-                || self.is_bus(l)
-                || self.is_ferry(l)
-                || !self.line_runs[i][0].is_empty()
-                || !self.line_runs[i][1].is_empty()
-                || self.line_stops(l).is_empty()
-            {
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.line_stops(l).is_empty() {
                 continue;
+            }
+            let stored = !self.line_runs[i][0].is_empty() || !self.line_runs[i][1].is_empty();
+            if stored && !(self.cycle_lenient && self.line_exact[i] && self.stops_off_path(l)) {
+                continue;
+            }
+            // (an exact line's one-way stops are a view of its runs, `refresh_line_views`: the stale runs' go with them)
+            if stored {
+                self.line_ones[i].clear();
             }
             let pin = if self.line_exact[i] { Pin::Pinned } else { Pin::Auto };
             self.line_runs[i] = self.derive_legacy_runs(l, pin);

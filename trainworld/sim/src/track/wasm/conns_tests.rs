@@ -20,7 +20,7 @@ fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
 }
 
 /// Node `n` converted by an edit of its own: ids for every end, the pairs `Auto` connects.
-fn convert(a: &mut TrackApi, n: u32) -> bool {
+pub(in crate::track::wasm) fn convert(a: &mut TrackApi, n: u32) -> bool {
     let mut next = a.w.net.next_end;
     let Some(cv) = a.w.net.convert_node(n, &mut next) else { return false };
     let mut ops: Vec<Op> = cv.edges.into_iter().map(|(e, t)| Op::Edge { id: e, data: Some(EdgeData { tracks: t, ..a.w.net.edge_data(e).unwrap() }) }).collect();
