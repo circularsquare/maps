@@ -118,7 +118,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: T-4267 stages A2-A5. On your Asia save these wait for the whole state (11-25): a delete that breaks a line 2.2-2.6 s, Delete line 526-703 ms, removing a passageway 661, New line 226-242 (three edits now). Construct splits its cost by region from the whole state.
   - Goal: On your Asia save a delete that breaks a line done in under 0.1 s, as are Delete line, New line, Construct and passageways; Construct still refused short of cash.
   - Other: Folds in T-4452, T-4453, T-4454. notes/T-4267.md section 4 (A2-A5)
-- T-4463 [P2] {L:edit-speed} Stop-click and track-run waits taken out, checked whole
+- T-4463 [P2] {L:edit-speed} Stop-click and track-run waits taken out, checked whole (taking, 2026-12-05, agent t4463-stopwait)
   - Context: Removed 500 ms stop-click and 220 ms track-run holds with whole-build checks landed, confirm NYC edit_bench on master (check t2766-stopwait.mjs:189).
   - Goal: Stop clicks redraw the line 0.5 s sooner (about 65% off on New York), a track piece built about 0.2 s sooner, drawn the same as a whole build.
   - Other: Folds T-4462 (its two old delays go once the speed stages land). notes/T-4267.md
@@ -551,8 +551,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
-- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory (taking, 2026-12-05, agent aux-span-followup)
-  - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux worker holds near-screen zones only, -37 MB NA pan, Opus R2 PASS) landed. Next: fix out-of-order span stretch follow-up (demandWorkerState.ts:126,130), verify NYC GPU pan drop, and Stages 3-5 opt-in ghosting.
+- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
+  - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, t5382-aux-invariants ok) landed. Next: verify NYC GPU pan drop, then Stages 3-5 opt-in ghosting.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
   - Other: notes/T-5382-plan.md
 - T-3523 [P3] {L:open-source} {after:0.5 publish and post-0.5 bug-fixing wave} Make the public repo the real one
@@ -609,14 +609,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App UI slice landed (noTurn inspector/trouble copy + one-time load notice, Anita's wording); Pass 8 running in strict-cycle-option-a (E7 Terminal pooling done; remaining: burn down failures + expose line_issue/load_stopped filtered to NoWayBack).
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests (taking, 2026-12-05, agent t5423-checks-wave3)
-  - Context: Tools dedup (-612L, -134 dec) + checks waves 1-2 (-26.5kL, 190 files) landed; wave 3 running + Rust Batches 2-3 after T-5414.
+- T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
+  - Context: Tools dedup (-612L, -134 dec) + checks waves 1-3 (-33.8kL, 246 files) landed; Rust Batches 2-3 after T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5425 [P1] {L:track-rework} Live claude_play recreation of full London Piccadilly Line (taking, 2026-12-05, agent piccadilly-playtest)
-  - Context: Playtest blueprint (a68f86c4d) and MCP safe screenshot PNG + export_save tools landed (Neon PASS). Run full London Piccadilly Line live playtest after T-5422 lands.
-  - Goal: Complete Piccadilly Line topology built and running in live browser via claude_play.py with .save, screenshots, and bug list.
-  - Other: notes/handoff.md
 - T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
   - Context: Anita 12-04: recover most of the edit-speed regression from live, lower priority than track rework. constructAll re-runs apply_rerouted_checked, derive, validate, and synchronous services_after on already-checked blueprints; deleteTracks runs plan_removal twice, trial_check, and synchronous run() instead of run_answered().
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
@@ -652,6 +648,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5490 [P1] {L:track-rework} {after:T-5414} Consolidate duplicated Rust test helpers into wasm test_util (Batch 3)
   - Context: T-5423 audit Batch 3 after T-5414 lands (removes set_auto_crossovers opt-out across 60 test files).
   - Goal: Deduplicate 152 copies of api/free/ends/node_near/at_node/edge_at into wasm/test_util.rs and delete whole_line_count_edit_timing probe; net -1,200 test lines.
+- T-5497 [P2] {L:track-rework} Fix Track-only select and Delete tool picking lines over 4-track (taking, 2026-12-05, agent t5497-track-only-pick)
+  - Context: Piccadilly playtest (T-5425 P14): clicking 4-track in Track-only select mode or with the Delete tool opens the line under it instead of picking track (switching overlay to Level picked track).
+  - Goal: Track-only select mode and the Delete tool pick track pieces over drawn lines regardless of map overlay (app/src/map/pick.ts, blueprintBox.ts, toolDelete.ts).
+  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
+- T-5496 [P1] {L:track-rework} {after:T-5414} Warn and keep routes when deleting track used by lines
+  - Context: Piccadilly playtest (T-5425 P16): removing a 0.02 km Arnos Grove crossover used by 4 lines showed no line warning in the confirm dialog and cut every Piccadilly line to 0.00 km (No route / Track this line ran on is gone).
+  - Goal: Removal confirm lists affected lines (app/src/game/remove.ts) and removing track never silently orphans lines (sim/src/track/wasm/{links,oneway}.rs).
+  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
+- T-5499 [P3] {L:track-rework} {after:T-5414} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
+  - Context: Piccadilly playtest (T-5425 P2-P4, P8, P18, P21-22): 4-track inner/outer pairs crossed at Acton Town split, District routed via Arnos Grove, two-way track reported OneWayReach, and inspector/Level overlay showed stale state after undo/delete.
+  - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
+  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
+- T-5498 [P2] {L:track-rework} Keep broken line stops editable and fix insert order (taking, 2026-12-05, agent t5498-broken-stops)
+  - Context: Piccadilly playtest (T-5425 P5, P17): a broken No-route line shows zero stops and no Remove-stop buttons in ExactStops/LineInspector, and clicking a branch station mis-inserts it on the return leg.
+  - Goal: Broken No-route lines still show and allow removing stops, and station clicks insert at the intended leg.
+  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

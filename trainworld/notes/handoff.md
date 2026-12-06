@@ -1,13 +1,14 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 23939a83-4c29-4e2a-89ba-2e5025d3afcf, name gemini-orch, active since 2026-12-06 00:09 UTC
-Updated: 2026-12-06 01:09 UTC. Master at `1a55d995e` (`LEVEL 72` `LRS1`); `8800` at `1254c48e6` (rebuild pending for `T-5382` Stage 1); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 3, TARGET_AGENTS = 5`, model split, `8800` policy): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Updated: 2026-12-06 01:21 UTC. Master at `e840930c4` (`LEVEL 72` `LRS1`); `8800` at `7932ff7ca` (rebuilding for `04c0301b6` + `e840930c4`); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 3, TARGET_AGENTS = 5`, model split, `8800` policy): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
 
 ## Next
 1. **Immediate in-flight items:**
-   - **Rebuild `8800`** at new master commit (`snap8800.py <hash> 20261130-031151 --broken-packs`) for `1a55d995e` (`T-5382` Stage 1 aux near-screen).
-   - **`T-5414` (`strict-cycle-option-a-p10`, Neon running):** Pass 9 reached 1,471/101 + 44 more edits; Pass 10 restoring `T-2972` in `spacing.rs` and burning down remaining fails. At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, run Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
-   - **Active non-colliding lanes:** `aux-span-followup` (`T-5382`, Opus, App/workers R2 follow-ups A/B/C + `t5382-aux-invariants.mjs`); `t5423-checks-wave3` (`T-5423`, Neon, `checks/` Wave 3 prune); `piccadilly-playtest` (`T-5425`, Opus `claude_play.py` on `:6115`).
+   - **Rebuild `8800`** at latest commit (`snap8800.py <hash> 20261130-031151 --broken-packs`) for `04c0301b6` (`T-5382` follow-ups) + `e840930c4` (`T-5423` Wave 3: 56 stale checks removed).
+   - **`T-5414` (`strict-cycle-option-a-p10`, Neon running):** Down to `1,546 passed / 26 failed` (`agent-test.log`), working through remaining tests. At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, run Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
+   - **Active non-colliding lanes:** `t4463-stopwait` (`T-4463`, Neon, `checks/t2766-stopwait.mjs`); `t5497-track-only-pick` (`T-5497`, Opus, `app/src/map/pick.ts` / `toolDelete.ts`); `t5498-broken-stops` (`T-5498`, Opus, `ExactStops.tsx` / `LineInspector.tsx`).
+   - **`T-5425` Piccadilly playtest archived** (`artifacts/trainworld/claude-play/t5425-piccadilly.md`, no `.save` exported): filed `T-5496` [P1] (`{after:T-5414}` line-cut/confirm warning on crossover delete), `T-5497` [P2], `T-5498` [P2], `T-5499` [P3] (`{after:T-5414}`). Also check with Anita whether `setTrackPurpose` (`trackPurpose.ts`, orphaned since `T-5457`) should be retired or wired.
    - **Benchmarks (`T-5270`, `T-3373`, `T-4463`):** Run via orchestrator `bench_hold.ps1` once heavy trees finish (`10 *-converted.save` ready in `artifacts/trainworld/perfbench/saves/`).
 2. **Core deletion wave immediately after `T-5414` lands (~40k v0.5 target, `notes/bloat-ceiling-audit-2026-12-05.md`):**
    - **`T-5476`** (Stage 8 twin-line deletion, `notes/T-5476.md`, ~-3.4k) + **`T-5490`** (`notes/T-5490-plan.md`, test helper dedup across 84 files, ~-1.25k; check file overlap / run `T-5476` first).
