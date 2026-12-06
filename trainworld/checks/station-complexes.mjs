@@ -1,4 +1,4 @@
-// Run from maps: node trainworld/checks/t146-check.mjs
+// Run from maps: node trainworld/checks/station-complexes.mjs
 // Station complexes (T-146): grouping by platform gap and the demand-merge rule.
 import assert from 'node:assert/strict';
 import {loadApp} from './lib.mjs';
@@ -69,4 +69,4 @@ assert.deepEqual(groups(buildComplexes(site,buildingLinks(box,site))),['1,2,3,5'
 assert.deepEqual(groups(buildComplexes(site,[['4','6'],...buildingLinks(box,site)])),['1,2,3,5','4,6'],'with the player\'s links');
 assert.deepEqual(buildingMembers(hall(1000,-50, 1100,-50, 1100,50, 1000,50),site),[[]],'an empty building');
 
-console.log('t146 ok');
+console.log('station-complexes ok');

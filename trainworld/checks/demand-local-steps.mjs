@@ -3,7 +3,7 @@
 // proportion at their level and every other line keeps its shown figures for the unsolved periods; steps start
 // from the views shown before the first, so they never compound; the view's version, final flag, zones and
 // purposes stay as shown (a step is never shown as final).
-//   node trainworld/checks/t2624-local-steps.mjs
+//   node --experimental-strip-types trainworld/checks/demand-local-steps.mjs
 import assert from 'node:assert/strict';
 import { localStep } from '../app/src/workers/demandSteps.ts';
 
@@ -100,4 +100,4 @@ assert.ok(st2.view.stations.get('x').boardings > 0);
 // a line the fares rule holds keeps its shown figures
 const held = localStep(shown, shown, est, [true, false, false, false, false], levels, ['L', 'M'], layout, layout, (id) => id !== 'L');
 assert.equal(held.view.lines.get('L'), was.L);
-console.log('t2624 local steps: ok');
+console.log('demand-local-steps: ok');

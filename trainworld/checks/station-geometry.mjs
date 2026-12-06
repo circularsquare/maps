@@ -1,6 +1,6 @@
 // Station geometry (T-144, redone for T-189): platforms along their track at true length, curved
 // as the track is, dots zoomed out, no growth when selected; picking on the drawn shape.
-// Run from maps: node trainworld/checks/t144-check.mjs
+// Run from maps: node trainworld/checks/station-geometry.mjs
 import assert from 'node:assert/strict';
 import {loadApp} from './lib.mjs';
 // game/ui.ts touches the DOM when it loads; the check itself uses none

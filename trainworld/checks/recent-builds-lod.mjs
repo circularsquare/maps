@@ -3,7 +3,7 @@
 // and the last to go when the budget forces zones coarse, the latest build's last of all; and they
 // survive a reload (the save's `demandBuilt`). The second half plays sessions minute by minute
 // under T-2005's rule and this one: the cases where T-2005 dropped them, and every other zone alike.
-//   node trainworld/checks/t2005-recent-builds.mjs      (from the maps root; no browser, about 5 s)
+//   node trainworld/checks/recent-builds-lod.mjs      (from the maps root; no browser, about 5 s)
 // Prints PASS or FAIL lines and exits 1 on failure.
 import { loadApp } from './lib.mjs';
 

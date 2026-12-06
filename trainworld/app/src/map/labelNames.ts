@@ -8,7 +8,7 @@
 // same order, and after an edit works out again only the names a changed station is in or joins:
 // `plan` finds what changed without touching the index, `apply` brings the list up to date and says
 // which names left it and entered it, at which places, for the labels and the shadow layer to follow
-// (map/stationLabels.ts). No DOM here: checks/t1380-labels.mjs runs it in node.
+// (map/stationLabels.ts). No DOM here: checks/incremental-labels.mjs runs it in node.
 
 import type { Complexes } from "../game/complexes";
 import type { LineId, LineInput, StationId, StationInput } from "../game/types";

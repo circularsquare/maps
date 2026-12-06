@@ -4,7 +4,7 @@
 // and undone, pairs kept apart and let go (T-4048), a second builder for the same list with no links,
 // a change of frame. Every step must give the same numbering, not only the same grouping. T-4300: a third builder is told
 // only the stations that changed (`patch`), as the clock worker and the page tell theirs.
-//   node trainworld/checks/t1380-complexes.mjs [seeds]      (from the maps root)
+//   node trainworld/checks/incremental-complexes.mjs [seeds]      (from the maps root)
 import { loadApp } from './lib.mjs';
 
 const { ComplexBuilder, buildComplexes } = await loadApp(
@@ -100,5 +100,5 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     if (fails > 10) break;
   }
 }
-console.log(`${fails ? 'FAIL' : 'PASS'}  t1380-complexes: ${steps} steps over ${SEEDS} seeds, ${fails} differ; patched steps changed ${workedN ? (worked / workedN).toFixed(1) : 0} stations on average`);
+console.log(`${fails ? 'FAIL' : 'PASS'}  incremental-complexes: ${steps} steps over ${SEEDS} seeds, ${fails} differ; patched steps changed ${workedN ? (worked / workedN).toFixed(1) : 0} stations on average`);
 process.exit(fails ? 1 : 0);

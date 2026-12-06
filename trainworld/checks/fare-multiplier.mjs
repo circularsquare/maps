@@ -3,7 +3,7 @@
 // and shows as 1.30, in a game from T-1906 on (multiples of the default stored) and in an older save (the scale
 // itself stored), with the US or Japan as the reference. A save without a reference country rounds its scales to
 // 0.01x of the default as it loads (`tidyOwn`). A country with none set shows its default multiple of the reference.
-//   node trainworld/checks/t2021-fare-multiple.mjs      (from the maps root; no browser, about 5 s)
+//   node trainworld/checks/fare-multiplier.mjs      (from the maps root; no browser, about 5 s)
 // Prints PASS or FAIL lines and exits 1 on failure.
 import { loadApp } from './lib.mjs';
 

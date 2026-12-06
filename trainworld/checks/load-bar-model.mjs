@@ -3,7 +3,7 @@
 // quick converged period included, and a zone's own bar moves through its opening and the solve that covers it.
 // T-4264 (Anita, 11-25): a bar on a guess never shows past half; on a bounded share it runs from its place to the top,
 // never back.
-//   node --experimental-strip-types trainworld/checks/t2552-load-bar.mjs
+//   node --experimental-strip-types trainworld/checks/load-bar-model.mjs
 import { barPlace, solveStage, zoneShare, FEW_MS, nextLeft, guessShown, GUESS_TOP, BAR_TOP } from '../app/src/game/loadBarCore.ts';
 import { editLeftOf } from '../app/src/game/editLeft.ts';
 
@@ -127,5 +127,5 @@ for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['model
   report('a guess never past half', guessShown(0.999) <= GUESS_TOP && guessShown(5) <= GUESS_TOP, guessShown(0.999).toFixed(3));
 }
 
-console.log(results.every(Boolean) ? 'T-2552 PASSED' : 'T-2552 FAILED');
+console.log(results.every(Boolean) ? 'load-bar-model PASSED' : 'load-bar-model FAILED');
 process.exit(results.every(Boolean) ? 0 : 1);

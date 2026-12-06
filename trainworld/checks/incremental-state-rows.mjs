@@ -8,7 +8,7 @@
 // each time, so one model read twice is not the same twice); one is read with rows kept from the steps
 // before, the other whole with a new `StateRows()`, and after each edit, applied or refused, the two must
 // be equal field for field.
-//   node trainworld/checks/t1382-rows.mjs [seeds] [steps] [nyc|japan|tokyo|asia] (from the maps root; 4 seeds of 30 steps, about 30 s; 60 of 60 for a long run;
+//   node trainworld/checks/incremental-state-rows.mjs [seeds] [steps] [nyc|japan|tokyo|asia] (from the maps root; 4 seeds of 30 steps, about 30 s; 60 of 60 for a long run;
 //     tokyo: lines timed train by train, T-3896, 12 seeds of 10 steps; asia: the 2,647-station Asia save, T-4113)
 // T-4113: the incremental read is the bounded one (workers/regions.ts): only records in the regions an edit dirtied,
 // the records it touched and those whose bulk numbers moved are read again, with the worker's platform lines and
@@ -17,7 +17,7 @@
 // ones a fresh build from the same nodes and edges makes. CAP=n sets the regions' station cap, BUDGET=n the focus
 // budget (low here, so focus reads defer); the work line reports the records read again against the whole.
 //   --self-test-touched holds back the model's touched records: the check must fail.
-//   node trainworld/checks/t1382-rows.mjs --self-test                      the check must fail with the
+//   node trainworld/checks/incremental-state-rows.mjs --self-test                      the check must fail with the
 //     model's list of changed lines held back, and --self-test-names with its list of changed names
 //     (they prove the check can tell); --self-test-phases holds the same list back and compares only the
 //     phase tables (T-1540), --self-test-trials the list of lines changed since the last take, which the
@@ -29,7 +29,7 @@
 // is, with its path kept, so only the line's no longer counting moves the junction's row; `crossDone`), and the random
 // edits break lines too (breakLine). New York's save has no built junction with a crossing, so the case runs on Asia's.
 // T-4137: a hand-made regions case first (an edit that removes as many records as it adds, so the counts hold); FROM=n
-// starts at seed n (FROM=9 node trainworld/checks/t1382-rows.mjs 9 40 asia: the batch check's seed 9, which found it).
+// starts at seed n (FROM=9 node trainworld/checks/incremental-state-rows.mjs 9 40 asia: the batch check's seed 9, which found it).
 // T-4149: on odd steps every line's phase tables as the worker's terminal bays read them (`StateRows.phaseTablesNow`, the kept
 // tables brought up to date) must equal the model's `line_phases`: after the edit before its read, after a focus read, and
 // after the read and the construct-all quote's trials. --self-test-tables skips bringing them up to date: the check must fail.
@@ -433,12 +433,12 @@ function crossDone(seed, rows, A, B, eA, eB, before) {
 const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 console.log(`${reads} reads over ${SEEDS} seeds; edits applied ${total(applied)} (${Object.entries(applied).map(([k, v]) => `${k} ${v}`).join(', ')}); refused ${total(refused)}`);
 if (SELF) {
-  console.log(`${failures ? 'PASS' : 'FAIL'}  t1382 rows self-test (${SELF}): ${failures ? 'the check fails when the list of changes is held back' : 'the check did not notice the held-back list'}`);
+  console.log(`${failures ? 'PASS' : 'FAIL'}  incremental-state-rows self-test (${SELF}): ${failures ? 'the check fails when the list of changes is held back' : 'the check did not notice the held-back list'}`);
   process.exit(failures ? 0 : 1);
 }
 const keptShare = rowsKept / Math.max(1, rowsTotal);
 // (the crossing case must have happened where the save has a built junction with a crossing: Asia's has, New York's none)
 const bad = failures || keptShare < 0.9 || phasesSame === 0 || (crossJunctions > 0 && crossCleared === 0);
 console.log(`T-4113 work: ${workDone} records read again of ${workWhole} (${(100 * workDone / Math.max(1, workWhole)).toFixed(1)}%), regions of at most ${StateRows.regionCap} stations (${leavesEnd} at the end, ${(leavesTaken / Math.max(1, reads)).toFixed(1)} read again per read); a bounded read ${(msBounded / Math.max(1, reads)).toFixed(1)} ms against a fresh full one's ${(msFull / Math.max(1, reads)).toFixed(1)} ms (the check's env); ${focusReads} focus reads, ${focusDeferred} of them left regions for the next read`);
-console.log(`${bad ? 'FAIL' : 'PASS'}  t1382 rows (${SETUP}): ${reads} incremental reads equal a full read; ${crossCleared} of ${SEEDS} seeds cleared a junction's crossing from far away${crossJunctions ? '' : ' (the save has no built junction with a crossing)'}; ${(100 * keptShare).toFixed(1)}% of the rows were the kept ones (the cache is used); the phase tables equal the whole ones and were the kept array in ${phasesSame} of ${reads}; ${tableChecks} kept line tables equal the model's; ${nearChecks} nearest nodes from the page's grids equal a scan's`);
+console.log(`${bad ? 'FAIL' : 'PASS'}  incremental-state-rows (${SETUP}): ${reads} incremental reads equal a full read; ${crossCleared} of ${SEEDS} seeds cleared a junction's crossing from far away${crossJunctions ? '' : ' (the save has no built junction with a crossing)'}; ${(100 * keptShare).toFixed(1)}% of the rows were the kept ones (the cache is used); the phase tables equal the whole ones and were the kept array in ${phasesSame} of ${reads}; ${tableChecks} kept line tables equal the model's; ${nearChecks} nearest nodes from the page's grids equal a scan's`);
 process.exit(bad ? 1 : 0);

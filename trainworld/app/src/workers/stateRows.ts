@@ -21,7 +21,7 @@
 // visit every one); each read's changes go in a numbered log (workers/rowLog.ts) that the post and the
 // worker's derived tables patch by, and the lists are patched by id.
 // The result is the same as `new StateRows().read(...)` on the same model, rows field for field
-// (checks/t1382-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
+// (checks/incremental-state-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";

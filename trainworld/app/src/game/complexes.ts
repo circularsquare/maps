@@ -20,7 +20,7 @@
 // Stations are taken in node order (their ids are node numbers) and a complex is numbered by its first station's node
 // number (T-4300), so a complex keeps its number while no change touches it.
 //
-// Pure geometry, no signals (checks/t146-check.mjs runs it in node); the world's complexes and the
+// Pure geometry, no signals (checks/station-complexes.mjs runs it in node); the world's complexes and the
 // complex view are in game/complexView.ts. `buildComplexes` builds from nothing and is the reference;
 // the world and the clock worker keep the same result up to date with game/complexBuilder.ts (T-1380).
 

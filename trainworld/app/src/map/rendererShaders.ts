@@ -43,7 +43,7 @@ export const SEL_STRIDE = 3 + Math.ceil(PLATFORM_POINTS / 2);
 // A platform's centre line (T-254) in the outline's shader: PLATFORM_POINTS points packed two to a
 // texel; generated so the point count is set in one place. The station program's fragment shader
 // reads it from u_stline itself: as varyings it took 7 of the 8 vectors Firefox allows with
-// fingerprinting resistance on (T-3192; checks/t3192-varyings.mjs).
+// fingerprinting resistance on (T-3192; checks/shader-varyings.mjs).
 const QV = Math.ceil(PLATFORM_POINTS / 2);
 // filled element by element: PowerVR's compiler (Pixel 10) rejects an array constructor in a
 // fragment shader, "no default precision defined for variable 'vec2[13]'" (T-952)

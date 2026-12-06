@@ -3,7 +3,7 @@
 // fingerprinting resistance (privacy.resistFingerprinting: LibreWolf, Mullvad, Tor; also
 // webgl.min_capability_mode) reports MAX_VARYING_VECTORS 8 for WebGL2 too, and refuses a program that
 // needs more: a player's game stopped at startup there. Prints one row per program; exits 1 if any is over.
-//   node trainworld/checks/t3192-varyings.mjs [--budget N]
+//   node trainworld/checks/shader-varyings.mjs [--budget N]
 // The programs are the app's `compile(gl, VS, FS)` calls; their sources are the real strings, the
 // shader modules bundled by Vite with their top-level shader consts exported.
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ const { build } = await import(pathToFileURL(join(APP, 'node_modules/vite/dist/n
 const bundle = await build({
   configFile: false, logLevel: 'silent', root: APP,
   plugins: [{
-    name: 't3192',
+    name: 'shader-varyings',
     resolveId(id) { if (id.endsWith('glsl-entry')) return '\0glsl-entry'; },
     load(id) { if (id === '\0glsl-entry') return entry; },
     transform(code, id) {
@@ -71,7 +71,7 @@ const out = (Array.isArray(bundle) ? bundle[0] : bundle).output;
 // what the kept code's top level reads (the page's query flags)
 const stub = { getItem: () => null, setItem() {}, removeItem() {} };
 for (const [k, v] of Object.entries({ location: new URL('http://localhost/'), localStorage: stub, sessionStorage: stub })) if (!(k in globalThis)) globalThis[k] = v;
-const dir = mkdtempSync(join(tmpdir(), `tw-t3192-${process.pid}-`));
+const dir = mkdtempSync(join(tmpdir(), `tw-varyings-${process.pid}-`));
 let mod;
 try {
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
@@ -190,5 +190,5 @@ for (const pr of programs) {
 }
 const w = Math.max(...rows.map((r) => r[0].length));
 for (const [name, n, count] of rows.sort((a, b) => b[1] - a[1])) console.log(`${n > BUDGET ? 'OVER' : '    '}  ${name.padEnd(w)}  ${String(n).padStart(2)} vectors  (${count} varyings)`);
-console.log(`${bad ? 'FAIL' : 'PASS'}  t3192 varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors`);
+console.log(`${bad ? 'FAIL' : 'PASS'}  shader-varyings: ${programs.length} programs, ${bad} over ${BUDGET} vectors`);
 process.exit(bad ? 1 : 0);

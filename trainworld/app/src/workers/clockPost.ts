@@ -404,7 +404,7 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
 /** `?patch=check`: the rows just read against a fresh read of the whole model (T-1382). The fresh
  * read leaves the kept rows alone and its bus rows are the same ones. Pricing a planned line (an ok
  * line not running) runs a trial that moves headway lines a little, so with one the lines are not
- * compared here; checks/t1382-rows.mjs compares them with two models. */
+ * compared here; checks/incremental-state-rows.mjs compares them with two models. */
 export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: ClockLine[] }, a: TrackApi, ups: Map<number, number>) {
   const fresh = new StateRows(), full = fresh.read(a, rowEnv, cs.frame, ups);
   const planned = got.lines.some((l) => l.ok && !l.running);

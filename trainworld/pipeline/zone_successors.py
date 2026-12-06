@@ -12,7 +12,7 @@ one); an id that comes back is the registry's again, since the app looks there f
     python pipeline/zone_successors.py --set wnd=nlc   a hand choice (`wnd=` for none)
     python pipeline/zone_successors.py --dry           print, write nothing
 
-Smoke's t1053-zone-ids check fails while a removed id has no entry.
+Smoke's removed-zone-ids check fails while a removed id has no entry.
 """
 import argparse
 import json

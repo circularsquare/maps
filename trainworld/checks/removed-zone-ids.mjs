@@ -1,4 +1,4 @@
-// Run from maps: node trainworld/checks/t1053-zone-ids.mjs
+// Run from maps: node trainworld/checks/removed-zone-ids.mjs
 // Saves naming removed zones (T-1053): every zone id HEAD's registry has and the working one lacks
 // has an entry in game/zone-successors.json (else: python trainworld/pipeline/zone_successors.py),
 // every successor is registered or itself in the table, and saveFile's `zoneNow` and
@@ -61,4 +61,4 @@ const world = JSON.parse(readFileSync(REG, 'utf8')).world;
 assert.ok(isThisWorld({ ...h, region: undefined, cities: undefined }));
 assert.ok(isThisWorld({ ...h, region: world }));
 assert.ok(!isThisWorld({ ...h, region: world + '-other' }));
-console.log(`t1053 zone ids: PASS (${Object.keys(table).length} successors, ${head.size - [...head].filter((z) => have.has(z)).length} ids removed since HEAD)`);
+console.log(`removed-zone-ids: PASS (${Object.keys(table).length} successors, ${head.size - [...head].filter((z) => have.has(z)).length} ids removed since HEAD)`);

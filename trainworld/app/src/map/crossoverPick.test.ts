@@ -9,7 +9,7 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-// (what `pick` imports touches the page when loaded, as t133-picking-check.mjs stands it in)
+// (what `pick` imports touches the page when loaded, as picking-stacking.mjs stands it in)
 const g = globalThis as Record<string, unknown>;
 g.location ??= { search: "" };
 g.document ??= { visibilityState: "visible", documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, addEventListener() {}, fonts: { ready: Promise.resolve() } };

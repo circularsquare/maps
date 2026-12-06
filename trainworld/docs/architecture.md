@@ -115,7 +115,7 @@ Web first, so it can be shared as a link.
   canvas compile again and upload what they last drew, and the camera layer is added back to
   MapLibre's restored style (T-953). Shaders are written to WebGL2's guaranteed limits and highp
   floats in every fragment shader that measures px (notes/T-953.md), and each program's varyings to
-  8 vectors, what Firefox with fingerprinting resistance allows (`checks/t3192-varyings.mjs`). A
+  8 vectors, what Firefox with fingerprinting resistance allows (`checks/shader-varyings.mjs`). A
   decorative layer's program the browser refuses is logged and the layer left out (`compileOptional`
   in map/gl.ts); a view wider than the context's largest renderbuffer draws its strokes every frame
   without the stroke cache (T-3192).
@@ -845,7 +845,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   positions and need nothing. The table is written by `pipeline/zone_successors.py` whenever zone
   ids leave the registry: the successor is the zone whose outline holds the removed zone's old
   centre, else the zone with an outline point nearest it within 30 km, else none; `--set id=succ`
-  is a hand choice. Smoke's Node check `t1053-zone-ids.mjs` fails while an id in HEAD's registry is
+  is a hand choice. Smoke's Node check `removed-zone-ids.mjs` fails while an id in HEAD's registry is
   in neither the working registry nor the table; `checks/t1053-load-check.mjs` loads saves naming
   three removed zones through a scratch registry.
 - **Sandbox** [T-728]: the track model's `set_unlimited` makes every money check pass (the edit

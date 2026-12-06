@@ -1,5 +1,5 @@
 // Picking follows visible instance/layer stacking, including smaller bubbles drawn over large
-// ones. Run from maps: node trainworld/checks/t133-picking-check.mjs
+// ones. Run from maps: node trainworld/checks/picking-stacking.mjs
 import assert from 'node:assert/strict';
 import { loadApp } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';

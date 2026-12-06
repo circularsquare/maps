@@ -9,7 +9,7 @@
 // A complex is numbered by its first station's node number, so one no change touched keeps its number. The maps handed
 // out are the builder's own, patched in place, with a new handle for each change: a reader compares handles and asks
 // `complexChanges` which stations moved. A member list is replaced, never changed. `?patch=check` and
-// checks/t1380-complexes.mjs compare it with a whole build.
+// checks/incremental-complexes.mjs compare it with a whole build.
 
 import { DEMAND_MERGE_M, NO_PAIRS, PLATFORM_GAP_M, buildComplexes, nearEnough, offsetsReach, pairKey, platformOffsets, straightOffsets, type Complexes } from "./complexes";
 import { buildingShape, touchesShape, withBuildingLinks, type BuildingShape } from "./buildings";

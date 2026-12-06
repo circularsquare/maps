@@ -11,8 +11,8 @@
 // (no menu) loads; in another ?new=1 game a line over dead space and one in Tokyo reach a final (T-845); the real save (T-007-real-nyc.save) imported into it has 109 lines,
 // 1,756 stations and about 4,510.3 km of track; demand reaches a final result; Homes draws local
 // bubbles in the bare new game and on the real save (T-994); a click on a station
-// and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: t133, t144, t145, t146, t1053 (every zone removed since HEAD has a successor), and the others in the list
-// below; t2022-loan-schedule runs with --experimental-strip-types (it imports app .ts).
+// and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: picking-stacking, station-geometry, preview-strokes, station-complexes, removed-zone-ids (every zone removed since HEAD has a successor), and the others in the list
+// below; loan-schedule runs with --experimental-strip-types (it imports app .ts).
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -317,8 +317,8 @@ try {
   const only = process.env.SMOKE_ONLY === 'phone';
   const served = only || /:8800\b/.test(given ?? '');
   if (served && !only) console.log('      Node checks skipped: they read the working tree, not the build on 8800');
-  for (const f of served ? [] : ['t133-picking-check.mjs', 't144-check.mjs', 't145-check.mjs', 't146-check.mjs', 't1053-zone-ids.mjs', ['t1380-complexes.mjs', 'args:5'], 't1380-labels.mjs', 't1381-strokes.mjs', 't1382-rows.mjs', 't2005-recent-builds.mjs', 't2021-fare-multiple.mjs', ['t2022-loan-schedule.mjs', '--experimental-strip-types'], ['t2552-load-bar.mjs', '--experimental-strip-types'], ['t2624-local-steps.mjs', '--experimental-strip-types'], ['i18n.mjs', '--experimental-strip-types'], 't3192-varyings.mjs']) {
-    // 'args:x' entries go after the file (t1380-complexes gets 5 seeds here; its default is 30)
+  for (const f of served ? [] : ['picking-stacking.mjs', 'station-geometry.mjs', 'preview-strokes.mjs', 'station-complexes.mjs', 'removed-zone-ids.mjs', ['incremental-complexes.mjs', 'args:5'], 'incremental-labels.mjs', 'incremental-strokes.mjs', 'incremental-state-rows.mjs', 'recent-builds-lod.mjs', 'fare-multiplier.mjs', ['loan-schedule.mjs', '--experimental-strip-types'], ['load-bar-model.mjs', '--experimental-strip-types'], ['demand-local-steps.mjs', '--experimental-strip-types'], ['i18n.mjs', '--experimental-strip-types'], 'shader-varyings.mjs']) {
+    // 'args:x' entries go after the file (incremental-complexes gets 5 seeds here; its default is 30)
     const [file, ...rest] = [f].flat();
     const r = await runNode(file, rest.filter((x) => !x.startsWith('args:')), rest.filter((x) => x.startsWith('args:')).map((x) => x.slice(5)));
     report(file.replace('.mjs', ''), r.code === 0, r.code === 0 ? '' : tail(r.out));

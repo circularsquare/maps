@@ -2,7 +2,7 @@
 // drained in uneven slices as the clock worker settles: each whole day pays the same, the total is
 // the term times the payment, nothing is left or paid after the last day, a payment goes whatever the
 // cash, a save round trip keeps the schedule, and a pre-T-2022 save's loan starts a full term.
-//   node --experimental-strip-types trainworld/checks/t2022-loan-schedule.mjs
+//   node --experimental-strip-types trainworld/checks/loan-schedule.mjs
 import { LOAN_AMOUNTS, LOAN_RATE, LOAN_TERM, loanBalance, loanDrain, loanFromSave, loanPayment, loanToSave, newLoan, loanAllowed } from '../app/src/game/loan.ts';
 
 const results = [];
@@ -76,5 +76,5 @@ for (const amount of LOAN_AMOUNTS) {
   report('profit rule on the payment: $40M a day allows $1B, refuses $5B', loanAllowed(1000, p) && !loanAllowed(5000, p) && loanAllowed(1000, null) && !loanAllowed(5000, null), LOAN_AMOUNTS.map((a) => `${a}: ${loanPayment(a).toFixed(2)}`).join(', '));
 }
 
-console.log(results.every(Boolean) ? 'T-2022 PASSED' : 'T-2022 FAILED');
+console.log(results.every(Boolean) ? 'loan-schedule PASSED' : 'loan-schedule FAILED');
 process.exit(results.every(Boolean) ? 0 : 1);

@@ -6,7 +6,7 @@
 // whole). Each post goes through a real structured clone with its buffers transferred, and the
 // segments of every earlier network that the posts since did not write over must still be intact. T-4401:
 // `mergeNet` leaves the drawn network's arrays as they are until the merged one is drawn (`netIn`).
-//   node trainworld/checks/t1381-strokes.mjs [seeds]      (from the maps root)
+//   node trainworld/checks/incremental-strokes.mjs [seeds]      (from the maps root)
 import { loadApp } from './lib.mjs';
 
 const { StrokeSender, mergeStrokes, planStrokes, strokesOfPieces, strokeRuns, mergeNet, netIn } = await loadApp(
@@ -185,5 +185,5 @@ for (const kind of ['track', 'lines']) {
   const s = seen[kind];
   if (!s.whole || !s.same || !s.patch) { fails++; console.log(`FAIL ${kind}: not every kind of post came up`, JSON.stringify(s)); }
 }
-console.log(`${fails ? 'FAIL' : 'PASS'}  t1381 strokes: ${steps} steps, track ${JSON.stringify(seen.track)}, lines ${JSON.stringify(seen.lines)}`);
+console.log(`${fails ? 'FAIL' : 'PASS'}  incremental-strokes: ${steps} steps, track ${JSON.stringify(seen.track)}, lines ${JSON.stringify(seen.lines)}`);
 process.exit(fails ? 1 : 0);

@@ -127,7 +127,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   id in HEAD's registry and not the working one's gets its successor in
   `app/src/game/zone-successors.json`, the zone now under its old centre, so saves naming it load
   ([architecture.md](architecture.md) 11). `--set wnd=nlc` picks one by hand, `--set wnd=` none;
-  `--dry` prints only. Smoke's `t1053-zone-ids` check fails until it has run. A zone taken out by
+  `--dry` prints only. Smoke's `removed-zone-ids` check fails until it has run. A zone taken out by
   hand leaves commutes to its place in its group's other market packs, which `market_pack` refuses
   ("invalid commute between zones"): `market_zones.py <the group's other ids>` rewrites them without
   it (T-1113). The old units' joint and everyday files stay in data/work, read by nothing; once the

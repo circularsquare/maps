@@ -4,7 +4,7 @@
 // their stops changed, lines removed, links, and lists given again with
 // the same objects (as the client does) or with new equal ones. Every step: same names in the same
 // order with the same fields, and the removes and inserts it reports turn the last list into this one.
-//   node trainworld/checks/t1380-labels.mjs [seeds]      (from the maps root)
+//   node trainworld/checks/incremental-labels.mjs [seeds]      (from the maps root)
 import { loadApp } from './lib.mjs';
 
 const { NameIndex, labelGroups, linesAt, ComplexBuilder, buildComplexes } = await loadApp(
@@ -92,5 +92,5 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   }
   if (fails > 8) break;
 }
-console.log(`${fails ? 'FAIL' : 'PASS'}  t1380-labels: ${steps} steps over ${SEEDS} seeds, ${fails} differ; ${patched} patched (${(opsTotal / Math.max(1, patched)).toFixed(1)} ops on average), ${fulls} built whole`);
+console.log(`${fails ? 'FAIL' : 'PASS'}  incremental-labels: ${steps} steps over ${SEEDS} seeds, ${fails} differ; ${patched} patched (${(opsTotal / Math.max(1, patched)).toFixed(1)} ops on average), ${fulls} built whole`);
 process.exit(fails ? 1 : 0);

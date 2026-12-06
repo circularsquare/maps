@@ -1,4 +1,4 @@
-// Run from maps: node trainworld/checks/t145-check.mjs
+// Run from maps: node trainworld/checks/preview-strokes.mjs
 import assert from 'node:assert/strict';
 import {loadApp} from './lib.mjs';
 const {strokesFromPreview,F_BLUEPRINT,F_BAD,F_PLACEMENT}=await loadApp("export { strokesFromPreview } from '@app/src/map/trackStrokes.ts'; export { F_BLUEPRINT, F_BAD, F_PLACEMENT } from '@app/src/map/networkTypes.ts';");
