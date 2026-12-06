@@ -6,6 +6,8 @@ Full design, numbers and sources: `notes/T-008.md`.
 
 ### 6.1 Track and stations
 
+Track, station, turnback and line-routing rules: `docs/track-rules.md` wins where this file disagrees.
+
 #### Geometry and drawing
 
 - **One track type**, anywhere: over roads at normal cost, over water and rough ground dearer
@@ -71,16 +73,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   back on itself": the circle grows without bound), and anything the edit refuses (water, crossing
   other track at its level, a ramp shorter than the floor, "Levels" below). The preview gives the arc's
   circle (centre and radius, `TrackApi::route_arc`) and an edit the segment's end node (`route_end`)
-  to chain from. Segment ends are plain joints. **Quad drawn through points** (T-423; two pairs, "Quad track" below): a segment
-  ending on open ground leaves each pair its own loose end, the express pair's 8 m to its side; a
-  segment from a loose quad end (a loose end of the other slot of its bundle within 15 m at the same level, the
-  nearest, T-3949) carries both pairs on with no swing-out or junction (T-3261: a route through corners
-  from the real-network or road snap too, each corner concentric, and ending apart on open ground): the drawn pair from the
-  end clicked is the tangent arc, the other pair from the end beside it, on whichever side that
-  is, concentric (so a curve on the inside needs 58 m on the drawn pair). A first segment from a
-  free point is two straights side by side. From other track or a node the express pair swings
-  out as below, which needs a straight, so that segment keeps the lead-in shape (curve then
-  straight); one ending on track or a node has both pairs meet there.
+  to chain from. Segment ends are plain joints. **Multi-track drawn through points** (`docs/track-rules.md` R1-R2):
+  a quad or wider piece is drawn as one piece of parallel single tracks about its centre line (legacy pre-bundle
+  two-pair quads in older saves keep their separate edges when loaded).
 
 #### Pieces, reshaping and moving
 
@@ -422,57 +417,25 @@ Full design, numbers and sources: `notes/T-008.md`.
   on it has a platform on the tracks its template and count pick (ui-building.md); one on open ground, on every track.
   A line's return run on it is the lookup of 6.3 where that stops on a platform wherever one serves its way, else routed
   to the platforms (`platform_misses`; a track's partner need not be beside a platform where the track is).
-  **Two pairs**: an older save's quad is two doubles, and the 4 button drawn from or to a loose end of one
-  (`bundle_end_beside` finds the other pair's end beside it) lays two pairs again, so both carry on. The stroke draws
-  the double track as usual and an express double track beside it, 8 m to the left of the drawn direction (centre to centre, so
-  4 m between every pair of neighbouring tracks), from the same start node to the same end node:
-  it leaves each end along the node's heading like a turnout and swings out over 150 m (less on a
-  short leg), and between them runs parallel, each corner concentric with the drawn one (radius
-  8 m smaller on the inside of the turn, 8 m larger outside; where that inside radius would be
-  under 25 m on a drawn curve of 25-33 m it is 25 m instead if that brings the curve's middle
-  at most `QUAD_EASE_TOL` (0.5 m) nearer the drawn track, a slight turn, and is otherwise too
-  tight for quad, T-1678; a corner whose concentric radius would overrun its legs, as the capped curve of a
-  nearly straight segment can once the millimetre grid tilts its metre-long legs, takes the auto radius
-  instead, within millimetres of concentric, T-708). Lines change pairs at the ends of the quad stretch, where the two pairs meet as
-  a junction (a fork with nothing behind it if the end is new track), and wherever the player has
-  joined the pairs (crossing track drawn between them, or a crossover a save holds). Both pairs are
-  ordinary double-track edges, cut into pieces per corner (T-244), priced, deleted and drawn like
-  any track: quad costs two double tracks, plus junctions at ends on existing track. Drawn through
-  points, the pairs end apart instead (above). A station placed on quad track (on track or on a
-  node) goes on the pair clicked only (T-1687); a second click on the other pair adds its station
-  there. **The two pairs are one bundle** (T-3949, `EdgeData::bundle`: an id and a slot per piece, the drawn
-  pair in one slot and the express pair in the other; a split keeps it on both halves, a joined piece takes its
-  first part's; saved in `LBN1`): drawing quad puts every piece of the stroke in one, carrying on the bundle of
-  the loose quad end it starts or ends at (doubling up did the same with a run and its new pair until Add a track replaced it, T-4024). The
-  pair beside a point of quad track is the nearest piece of the bundle's other slot within 15 m of it
-  (`TrackApi::pair_beside`), never found by geometry alone. Track drawn beside track (12 m, below) shares a
-  bundle with the pieces of the run it lies along, in the other slot (the bundle they are in, else a new one). A save
-  from before bundles finds them once on load by the rule they replaced (`legacy::find_bundles`):
-  a piece and the nearest other piece parallel to it (sine of the angle at most 0.03) 4-15 m off at its middle
-  are one bundle in other slots, and such pieces meeting at a joint or station are one in the same slot; crossovers
-  are in none. A real network's start built by `realsave` takes the pairs and platform tracks its pipeline laid side
-  by side instead of that guess, joined by the same rule at joints and stations (T-3958). A station placed level with one on the pair beside (`pair_beside`; its node within half that
-  platform of the spot beside) takes that station's name, so the two are one complex with one label.
+  Legacy older saves may still hold two-pair quads as two side-by-side double-track edges in one `EdgeData::bundle`
+  (`LBN1`, found on pre-bundle loads by `legacy::find_bundles`); new quad track is always one 4-track piece (`docs/track-rules.md` R1-R2).
   A station's name the player typed is flagged (`StationData::named`, bit 8 of its node flags in the save,
-  set by `set_station_props` when the name changes; the twin copies it): load's tidying of capitals
+  set by `set_station_props` when the name changes): load's tidying of capitals
   skips it [T-2683].
   A station is bound to its complex's name, or unbound with a name of its own (`StationData::own`, empty while
   bound; the `LSN1` block in the save, level 27) [T-3759]. Its stored `name` is its part in the complex's name
   either way: the complex's name is its oldest typed name, else its oldest station's (T-3288, T-3750, ui-map.md
   "Station complexes"). A new station starts unbound with its placed name when the game's setting is off
-  (`set_bind_new`; the quad twin copies the station beside it); unbinding (`set_station_bound`) gives it its
+  (`set_bind_new`); unbinding (`set_station_bound`) gives it its
   stored name to show. Saves of level 26 and older load all bound, then the app unbinds each typed station whose
   name was not its complex's (it showed its own then; `take_old_names`, `adopt_old_names`, off the undo history).
   A station building keeps only a name the player gave it (empty for none:
   it then shows its complex's name, worked out in the app); saves of level 23 and older stored a copy of a
   station's name in every building, so they load with none (T-3750).
-- **No automatic crossovers** (T-1688): nothing the player does adds a crossover by itself, not
-  drawing (quad included), placing stations or doubling up. The player draws crossing track between
-  the pairs where lines should change over. A line whose stops lie on two pairs with no way between
-  them is refused like any stops no track joins in order (`LinePath`: "No track joins these
-  stations in this order."), unless a longer way around exists, which it then takes. Crossovers in
-  saves stay and work.
-- **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is two high-speed doubles 8 m apart, priced twice the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
+- **Crossovers** (`docs/track-rules.md` R13, R30, D1, D2): manual crossovers are ordinary single tracks laid wherever
+  they fit. Automatic crossovers are laid only by the turnback proposer when no cycle exists on existing track (D1)
+  and as arrival-side scissors for Terminal stations (D2).
+- **High-speed track** (T-817, design notes/T-817.md): the third setting, single, double or quad (T-3352: single high-speed is 0.6 x 1.5 of double, one way or two; T-3126; 4 m apart, quad is one 4-track high-speed piece, priced twice the double), a flyover's legs are one-way single high-speed (T-3170, "Flyovers" below), and a flying junction can be built by hand of the same.
   An edge flag (`EdgeData::hsr`, `TrackApi::set_route_hsr`), so a station placed on open ground
   with it set lays high-speed track too. It costs `HSR_COST` (1.5x) double track's price at the
   same level (6.4); stations, junctions and flyovers on it cost as on double track. It meets
@@ -485,7 +448,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   trains use; ordinary trains run on it at 160. The track inspector shows the limit.
 - **Tram track** (T-2921, T-2926; design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
-  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is two tram doubles 8 m apart, off-street, so priced 0.5x at ground twice over), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
+  Single, double or quad (T-3352: single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (T-3563: trams path as trains in every way); T-3166: quad is one 4-track tram piece, off-street, priced twice the double), curves down to 18 m (`TRAM_MIN_RADIUS`, T-2997), 75 km/h cap, priced by level at 0.1x (on streets,
   T-2927), 0.5x (off street) of the 75M a km, viaducts and tunnels 0.4 under rail's, plus a quarter of what hills
   and mountains add (`TRAM_TERRAIN`, T-3004), and it pays no road crossings. The track bar's
   Tram type (`TrackApi::set_route_kind(3)`, also the Build tab's Tram button) lays it at ground level; the ramp
@@ -958,7 +921,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   tracks pays the difference (the dashed box's hover says "Costs $X"), to one track is free with nothing back; a blueprint one switches free and
   undoes; a built station's switch plays the upgrade sound. A one-track station has no terminal and no passing tracks (they go when it switches). Single
   track rebuilt double makes it an ordinary station; double rebuilt single keeps it one-track (no
-  passing). Its twin on the other pair of quad (6.3) must serve the same way. Demand: a pass boards,
+  passing). Demand: a pass boards,
   alights and changes nobody (`span` -1 for that route node, demand-kernel.md 4.3). A station of the
   same complex, or within 300 m, on the other way's track makes the pass a stop there instead (6.3
   "Per-direction stops").
@@ -1197,7 +1160,7 @@ every edit with its ports, say which track ends a train arriving on each track m
 on the other side running the way the move needs. Routing, a line's check, the badge, junction
 capacity and the train guard all read them. Each track has a **partner**, the track a return run
 uses: on double track the edge's other track, on two-way single track itself, on one-way single
-track none (stage 3a2; quad's two pairs each keep their own). Apart from the moves, the compile
+track none (stage 3a2). Apart from the moves, the compile
 makes the node's **turn moves**: at a station, from every track bringing trains in to every track
 taking them out on the same side; at a bare track end, from each track to its partner. A line's
 path turns back (arrives and leaves on the same side) only by a turn move, and only at a station it stops
@@ -1263,7 +1226,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   (`capacity::turn_places`, `upgrades::pooled_turn_s`). A one-track station has one place. Without a terminal that is one platform track
   of each pair: 15 an hour at the default 3 minutes. With a **terminal** it is every platform track:
   30 an hour a pair at 3 minutes and at 2 (never counted quicker than 240 s, so no turnaround
-  setting beats 30). A quad station has two pairs, so it takes twice as many. The turn holds no platform resource of its
+  setting beats 30). Each platform track on a multi-track station adds its own place (see `docs/track-rules.md` E7 for Terminal scissors pooling). The turn holds no platform resource of its
   own and crosses no other track: through trains' platform holds and junction moves are unchanged. **Through trains share
   the places** (T-5228, Fulton in the 12-02 playtest): a through train's platform hold (stopping or passing) on a platform
   track a turn there can stand on also fills the pool, its hold over the places as a turn's is. With a terminal that is
@@ -1315,7 +1278,7 @@ slower one stops at a station where it can be passed inside the stretch (below).
 lines take one after the other (same edge, same direction), cut where either turns back or they part (a parting onto
 another track of the same piece, part and way carries the stretch on only where the slower run stops there and comes
 back onto the faster run's track, T-3972).
-Quad track is two edges, so lines on its two pairs share nothing and an express on its own pair keeps
+Lines on different tracks of a multi-track piece share no track section, so an express on its own track keeps
 its speed. Over the stretch the slower line takes `D` longer than the faster one from their free
 profiles (leaving the entry; the faster one reaching the exit, the slower one leaving it, or reaching
 it where either run ends there), with headway `H` and the spacing a train behind it keeps `s` (the
@@ -1760,8 +1723,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   onto express track); an end stop's removal cuts the path back to the new end. `end_line_at(line,
   i)` drops the stops past `i` toward the nearer end (the later end when level) the same way.
   `stop_passed(line, station)` makes a station the path passes a stop, path untouched. Each is
-  one ordinary service edit and one undo. `drop_stop` and `end_line_at` are refused where a train
-  turns back at the stop, at a loop's ends, below two stops, and for a bus line (a bus or ferry loop is 6.7).
+  one ordinary service edit and one undo. Per `docs/track-rules.md` R35, `drop_stop` never refuses for a
+  rail line even if a train turned back there or the line stops running (`drop_stop` and `end_line_at` do
+  not apply to bus or ferry lines; `end_line_at` requires an interior stop on a 3+ stop rail line).
   A line with one stop or none is inactive: no route, no trains, nothing refused (T-1242).
   **Reversing partway** (T-797, notes/T-797.md): a line's path may turn back at a stop or at a
   track end (a node with one edge end, such as a headshunt; or one with one constructed edge end and
@@ -1773,10 +1737,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
   side, and stops are matched to the path so every reversal not at a track end falls on one. The
   route search may reverse at a hop's first stop for the line's dwell and `TURN_MIN_S` (60 s), or at
-  a track end on the way for `TURN_MIN_S` (T-5415: what the reversal really costs a train, no fixed
-  penalty; a hop given only the side it arrived by never reverses there), and the stop insertion counts each reversal as twice the
-  route's length, at least 5 km (`order_cost`, `REVERSAL_INSERT_M`, T-1899), so a route without one
-  wins unless it is over three times as long. A reversing train
+  a track end on the way for `TURN_MIN_S` (T-5415, `docs/track-rules.md` R21/R28: effective seconds only,
+  no fixed reversal penalty; a hop given only the side it arrived by never reverses there); stop-insertion
+  ordering separately counts each reversal as twice the route's length, at least 5 km (`order_cost`,
+  `REVERSAL_INSERT_M`, T-1899), so a straighter stop order wins unless over three times as long. A reversing train
   stands the line's turnaround there, not its dwell; its middle stands d short of the node on
   arrival and leaves from d past it in the run's unfolded offsets (`Run::jump`, the same place on
   the ground; d is half the train at a through station, half the platform at a dead end, half the

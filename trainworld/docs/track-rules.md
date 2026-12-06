@@ -8,7 +8,7 @@ become true when that stage lands; every other row names code that exists today.
 **Core principle (Anita, 2026-12-05).** Follow standard rail sims (NIMBY Rails, Transport Fever 2) and physical
 reality closely. Every place we differ is a planned divergence with its own row; there are no unplanned ones.
 
-**Rule precedence** (`notes/track-rule-precedence.md`). When two rules disagree, the higher one wins:
+**Rule precedence.** When two rules disagree, the higher one wins:
 
 1. An explicit player act: a clicked end or track, a picked platform, a bought Terminal, a removal.
 2. Existing things staying put: placed rails, crossovers, other lines' routes.
@@ -37,7 +37,7 @@ editor convenience that writes run 1 as run 0 reversed; it is not a second model
 touched are routed again, or marked broken and not running when no cycle exists. Edits never ask for confirmation; they
 report the affected lines. A train turns back only where real track lets it: at a track end, through a crossover, or by a
 stub move. When no cycle exists on existing track, a separate proposer runs after the plain search and lays the
-crossovers the cheapest cycle needs. That proposer and Terminal scissors are the only planned divergences.
+crossovers the cheapest cycle needs. Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only planned divergences.
 
 ## Part B: The rules table
 

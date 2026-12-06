@@ -1,3 +1,5 @@
+History, 2026-12-03 audit. Current rules: docs/track-rules.md.
+
 **Rule precedence hierarchy for v0.5 (track, turnbacks, exact stops, line drawing)**
 
 Read-only consult on master. I had no write tool in this session, so there is no plan file: this message is the deliverable. Paths are under `trainworld/`. The four area verdicts are on the current code, read but not run.
