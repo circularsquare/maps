@@ -1899,6 +1899,7 @@
   "remove.someStation": "Stands in for a station with no name in remove.lineEffect's list.",
   "remove.lineEffect": "A row under the remove question, one per line affected. effect: lose (loses stops), stop (its route breaks) or both; line: the line's name, \"Line 4\"; count: how many stops it loses; stations: their names as a list, \"Canal St and Spring St\".",
   "remove.lineViaEffect": "A row under the remove question when removing track drops one or more waypoints of a rail line without breaking its route. line: the line's name, \"Line 4\"; count: how many waypoints it loses.",
+  "remove.checkFailed": "A row under the remove question when the game could not check which lines the removal affects.",
   "remove.done": "The notice after a removal. what: a remove.* phrase such as \"the flyover\".",
   "remove.failed": "The notice when a removal failed with no reason given.",
   "renameStops.box": "Screen-reader label of one box in a line view's Rename stations list. name: the station's name now, \"Times Sq\".",

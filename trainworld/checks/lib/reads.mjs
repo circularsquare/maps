@@ -235,6 +235,7 @@ export const SEE = {
     const ask = dlg ? {
       title: txt(dlg.querySelector('#confirmation-title')),
       text: txt(dlg.querySelector('#confirmation-text')),
+      lines: [...dlg.querySelectorAll('.confirmation-lines li')].map((li) => txt(li).replace(/\s+/g, ' ')).filter(Boolean),
       buttons: [...dlg.querySelectorAll('button')].map(txt).filter(Boolean),
     } : null;
     const ringEl = document.querySelector('.snap-ring');

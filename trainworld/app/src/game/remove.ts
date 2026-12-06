@@ -128,18 +128,32 @@ export function isPossibleCrossover(w: WorldView, edge: number): boolean {
   return w.edges.some((q) => q.id !== e.id && q.tracks >= 2 && ((q.a === e.a && q.b === e.b) || (q.a === e.b && q.b === e.a)));
 }
 
+export type LineEffects = { ok: true; lines: { line: number; text: string }[] } | { ok: false; lines: [] };
+
+/** Ask before removing when built, big, any line is affected, or the line check could not answer (fail closed). */
+export async function confirmRemove(what: string, built: boolean, big: boolean, checked: LineEffects, go: () => Promise<void>) {
+  if (!built && !big && checked.ok && !checked.lines.length) return go();
+  const lines = checked.ok ? checked.lines : [{ line: -1, text: t("remove.checkFailed") }];
+  ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
+}
+
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
  * that loses a stop, stops running, loses a waypoint, reroutes off the removed track, or needs a removed crossover;
  * with `slots`, `at` is the station the tracks go through (T-5430). */
-export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[], at?: number): Promise<{ line: number; text: string }[]> {
+export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[], at?: number): Promise<LineEffects> {
   const op = slots?.length
     ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}), ...(at !== undefined ? { at } : {}) }
     : parts?.length && typeof parts[0] === "number"
       ? { edges, parts: parts as number[] }
       : partsOp(edges, parts as PickPart[] | undefined);
-  const d = await queryClock({ what: "removal", ...op, stations });
+  let d: Float64Array | null;
+  try {
+    d = await queryClock({ what: "removal", ...op, stations });
+  } catch {
+    return { ok: false, lines: [] };
+  }
   const w = clickWorld();
-  if (!d || !w) return [];
+  if (!d || !w) return { ok: false, lines: [] };
   const gone = new Set(stations);
   const byNum = stationsByNum(w), lineOf = linesByNum(w);
   const out: { line: number; text: string }[] = [];
@@ -147,20 +161,22 @@ export async function lineEffects(edges: number[], stations: number[], parts?: P
     const l = lineOf.get(d[k]);
     if (!l) continue;
     const lost = [...new Set(planStopsOf(l).map(Number).filter((s) => gone.has(s)))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
-    const loses = !!d[k + 1] && lost.length > 0, breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, needsCrossover = d[k + 2] === 3, lostVias = d[k + 3] | 0;
+    const loses = !!d[k + 1], breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, needsCrossover = d[k + 2] === 3, lostVias = d[k + 3] | 0;
     if (!loses && !breaks && !reroutes && !needsCrossover && !lostVias) continue;
     if (needsCrossover) {
       out.push({ line: l.num, text: t("issues.crossoverInUse", { line: l.name }) });
     } else if (loses || breaks) {
+      // Rust reports lost stops on track and twin-station removals without station IDs; fall back so the row is never dropped.
+      const names = lost.length ? lost : [stations.length === 1 ? byNum.get(stations[0])?.name ?? t("remove.someStation") : t("remove.someStation")];
       const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
-      out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: lost.length, stations: tList(lost) }) });
+      out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: names.length, stations: tList(names) }) });
     } else if (lostVias) {
       out.push({ line: l.num, text: t("remove.lineViaEffect", { line: l.name, count: lostVias }) });
     } else {
       out.push({ line: l.num, text: t("oneWay.reroutes", { line: l.name }) });
     }
   }
-  return out;
+  return { ok: true, lines: out };
 }
 
 function opOf(r: Removable): EditOp {
@@ -216,7 +232,6 @@ export async function removeThing(r: Removable, now = false, goneM?: number) {
   const big = !!e && isBigDelete(goes);
   // nothing a line or a station hangs on: no side effects to ask the worker about
   if (r.kind === "track" && e && cw && !d.built && !big && !touches && hider && !hider.onLine(r.edge) && !isPossibleCrossover(cw, r.edge)) return go();
-  const lines = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? [] : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);
-  if (!d.built && !lines.length && !big) return go();
-  ask.value = { ...removeQuestion(big ? t("remove.track", { length: bigDistance(goes), built: d.built }) : d.what, d.built, big), run: () => void go(), lines };
+  const checked: LineEffects = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? { ok: true, lines: [] } : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);
+  return confirmRemove(big ? t("remove.track", { length: bigDistance(goes), built: d.built }) : d.what, d.built, big, checked, go);
 }

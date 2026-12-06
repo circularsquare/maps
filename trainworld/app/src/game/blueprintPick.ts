@@ -8,7 +8,7 @@ import { bigDistance, distance, levelLabel } from "./format";
 import { describeIssues } from "./issues";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import { setOneWays, setTrackWays } from "./oneWay";
-import { isBigDelete, lineEffects, removeQuestion } from "./remove";
+import { confirmRemove, isBigDelete, lineEffects } from "./remove";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
 import { ask, buildLevel, selection, selectMode, setTrackType, tool } from "./ui";
@@ -612,9 +612,8 @@ export async function removePieces(edges: number[], stations: number[], built: b
     }
   };
   if (now) return void go();
-  const lines = await lineEffects(edges, stations, parts);
-  if (!built && !lines.length && !big) return void go();
-  ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
+  const checked = await lineEffects(edges, stations, parts);
+  return confirmRemove(what, built, big, checked, go);
 }
 
 /** T-3956, T-3957, T-4797, T-5123, T-5164: the picked tracks removed (one, or a traced track's, in one edit), of any
@@ -671,9 +670,8 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
   };
   if (now) return void go();
   const big = isBigDelete(lengthM);
-  const lines = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at);
-  if (!built && !lines.length && !big) return void go();
-  ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
+  const checked = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at);
+  return confirmRemove(what, built, big, checked, go);
 }
 
 // Pieces removed, or no longer of the pick's kind (blueprint constructed), drop out of the pick. T-3746: a piece

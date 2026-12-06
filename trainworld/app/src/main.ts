@@ -65,7 +65,7 @@ import { carryGrids, pick } from "./map/pick";
 import { floorAt } from "./map/buildingFloors";
 import { carryEdgeGrid } from "./map/snapIndex";
 import { timed } from "./game/stepTimes";
-import { clickNetIn, clickPatched, clickWorld, patchClickNet } from "./map/clickMap";
+import { clickNetIn, clickPatched, patchClickNet } from "./map/clickMap";
 import { NetworkRenderer } from "./map/renderer";
 import { followTrain } from "./map/trainFollow";
 import { rebaseFollow, startFollow } from "./map/cameraFollow";
@@ -304,11 +304,13 @@ mountGuide(map.getContainer()); // T-1822: the Getting started card under the da
 mountKeepDot(); // T-1832: counts the hour of play before the yellow dot by the search glass shows
 const renderer = new NetworkRenderer();
 renderer.checkPatch = params.get("patch") === "check"; // T-1029
-// T-2763: whether a line is drawn over track the player removes
+// T-2763: whether a line is drawn over track the player removes; fail closed when renderer.net.lines may miss an edge
+// (patched edges, broken lines with waypoints, or partly-built lines with unbuilt return paths).
 setTrackHider({
   onLine: (edge) => {
-    // T-4214: track patched in since the network drawn (no line moved under a patch: the world's rows say it)
-    if (clickPatched(edge)) return !!clickWorld()?.edges.find((e) => e.id === edge)?.lines.length;
+    if (clickPatched(edge)) return true;
+    const w = world.peek();
+    if (!w || w.save.lines.some((l) => { const st = w.lineStats[l.id]; return !st?.bus && (st?.status === "broken" || !!l.planStops); })) return true;
     const l = renderer.net?.lines;
     if (!l) return true;
     for (let i = 0; i < l.count; i++) if (l.edge[i] === edge) return true;

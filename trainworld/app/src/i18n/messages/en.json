@@ -1911,6 +1911,7 @@
   "remove.someStation": "a station",
   "remove.lineEffect": "{effect, select, lose {{line} will lose its {count, plural, one {stop} other {stops}} at {stations}.} stop {{line} will stop running until you fix its route.} other {{line} will lose its {count, plural, one {stop} other {stops}} at {stations} and stop running until you fix its route.}}",
   "remove.lineViaEffect": "{line} will lose {count, plural, one {a waypoint} other {# waypoints}}.",
+  "remove.checkFailed": "Could not check which lines this affects.",
   "remove.done": "Removed {what}.",
   "remove.failed": "Could not remove that. Try again.",
   "renameStops.box": "New name for {name}",
