@@ -516,6 +516,7 @@ def run(a):
             num_turns=num_turns,
         )
         gemini_agent.save_json(state_path, state)
+        gemini_agent.release_from_board(a.name, TW)
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
 

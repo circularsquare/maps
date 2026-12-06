@@ -453,6 +453,19 @@ def cmd_start(r, a):
     return take(r, a.ids, a.agent, a.model, a.what, a.tree)
 
 
+def retire_stale_on_tree(r, tree, exclude=None):
+    """Release prior board rows on tree whose runner state.json is non-'running' or whose PID is dead."""
+    b = r.board()
+    others = [x for x in (b.get("agents") or []) if (x.get("tree") or x.get("name")) == tree and x.get("name") != exclude]
+    stale = run_history.stale_runner_agents(r.root, others)
+    if not stale:
+        return []
+    gone = release(r, stale, match_tree=False)
+    if gone:
+        print(f"board: retired stale on tree {tree}: {', '.join(gone)}")
+    return gone
+
+
 def cmd_launch(r, a):
     """The orchestrator's one call when it starts an agent: the board entry and, with --task, the taking marks."""
     ids = [t.strip() for t in (a.task or "").split(",") if t.strip()]
@@ -465,6 +478,8 @@ def cmd_launch(r, a):
             return 2
     code = 0
     for name in a.names:
+        if a.tree:
+            retire_stale_on_tree(r, a.tree, exclude=name)
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
@@ -509,11 +524,11 @@ def release_marks(text, names):
     return "\n".join(out)
 
 
-def release(r, keys):
-    """Take agents off the board and clear their taking marks (keys: board names or trees). Call it inside the lock.
-    Returns the names released."""
+def release(r, keys, match_tree=True):
+    """Take agents off the board and clear their taking marks (keys: board names, plus trees when match_tree=True).
+    Call it inside the lock. Returns the names released."""
     b = r.board()
-    names = {x["name"] for x in b["agents"] if x["name"] in keys or x.get("tree") in keys}
+    names = {x["name"] for x in b["agents"] if x["name"] in keys or (match_tree and x.get("tree") in keys)}
     names |= {k for k in keys if k in r.taken_by(read(r.tasks)[0])}
     if not names:
         return []
@@ -524,6 +539,27 @@ def release(r, keys):
     b["agents"] = [x for x in b["agents"] if x["name"] not in names]
     r.save_board(b)
     return sorted(names)
+
+
+def refresh_board(root):
+    """Fire-and-forget board/build.py refresh for the main tree; skips test roots."""
+    if os.path.normcase(os.path.abspath(root)) != os.path.normcase(os.path.abspath(main_root())):
+        return False
+    script = os.path.join(os.path.abspath(root), "board", "build.py")
+    if not os.path.exists(script):
+        return False
+    try:
+        subprocess.Popen(
+            [sys.executable, script],
+            cwd=os.path.dirname(os.path.abspath(root)),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return True
+    except OSError:
+        return False
 
 
 def cmd_release(r, a):
@@ -1222,6 +1258,8 @@ def main():
     if writes:
         with r.locked():
             code = cmds[a.cmd]()
+        if code == 0:
+            refresh_board(r.root)
     else:
         code = cmds[a.cmd]()
     sys.exit(code)

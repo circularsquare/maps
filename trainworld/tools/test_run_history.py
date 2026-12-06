@@ -5,6 +5,7 @@ Run from the maps root:
 """
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -40,17 +41,21 @@ class Fixture(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def runner(self, kind, name, task, tree, minutes, status="done", launch=False):
+    def runner(self, kind, name, task, tree, minutes, status="done", launch=False, review=False, pid=None):
         d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
         d.mkdir(parents=True)
         t0 = time.time() - minutes * 60 - 60
         st = {"name": name, "task": task, "tree": tree, "status": status, "started": time.strftime(LOCAL, time.localtime(t0))}
+        if pid is not None:
+            st["pid"] = pid
         if status != "running":
             st["ended"] = time.strftime(LOCAL, time.localtime(t0 + minutes * 60))
         (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
         if launch:
             row = {"t": datetime.fromtimestamp(t0 - 5, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                    "name": name, "tasks": [task] if task else [], "tree": tree or name}
+            if review:
+                row["review"] = True
             run_history.append(str(self.root / run_history.LAUNCHES), row)
 
     def tokens(self, task, name, minutes):
@@ -88,6 +93,17 @@ class History(Fixture):
         self.assertEqual(h["runs"], 3)
         self.assertEqual(h["launches"], 1)
         self.assertAlmostEqual(h["hours"], 1.0, delta=0.05)
+
+    def test_review_launch_excludes_runner_state_json(self):
+        # Review prep run's state.json omits review: true; launches.jsonl carries it.
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 30, status="done", launch=True, review=True)
+        self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="done", launch=True, review=False)
+        runs = run_history.runner_runs(str(self.root))
+        self.assertEqual(len(runs), 1)
+        h = run_history.history(str(self.root), ["T-1"], "fix-a")
+        self.assertEqual(h["runs"], 1)
+        self.assertEqual(h["launches"], 1)
+        self.assertAlmostEqual(h["hours"], 0.25, delta=0.05)
 
 
 class RetryGate(Fixture):
@@ -276,6 +292,41 @@ class RetryGate(Fixture):
         code, out = self.launch(task="T-2", name="fix-b")
         self.assertEqual(code, 2)
         self.assertIn("retry circuit-breaker", out)
+
+    def test_launch_auto_retires_stale_same_tree_rows_only(self):
+        # Prior finished + crashed rows on tree fix-a should retire; live runner + Claude subagent stay.
+        self.runner("gemini", "done-old", "T-1", "fix-a", 20, status="done")
+        self.runner("claude", "dead-old", "T-2", "fix-a", 20, status="running", pid=99999999)
+        self.runner("claude", "live-now", "", "fix-a", 5, status="running", pid=os.getpid())
+        self.r.save_board({
+            "agents": [
+                {"name": "done-old", "tree": "fix-a", "task": "T-1"},
+                {"name": "dead-old", "tree": "fix-a", "task": "T-2"},
+                {"name": "live-now", "tree": "fix-a", "task": ""},
+                {"name": "subagent", "tree": "fix-a", "task": ""},
+            ],
+            "upnext": [],
+        })
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-1 [P2] {L:x} First task. (taking, 2026-12-06, agent done-old)\n"
+            "- T-2 [P2] {L:x} Second task. (taking, 2026-12-06, agent dead-old)\n",
+            encoding="utf-8",
+        )
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.cmd_launch(
+                self.r,
+                SimpleNamespace(names=["fix-a-2"], task="T-1", tree="fix-a", model=None, what=None,
+                                diagnosis=self.WHY, anita_ok=None),
+            )
+        self.assertEqual(code, 0)
+        names = {a["name"] for a in self.r.board()["agents"]}
+        self.assertEqual(names, {"live-now", "subagent", "fix-a-2"})
+        tasks_text = (self.root / "TASKS.md").read_text(encoding="utf-8")
+        self.assertIn("agent fix-a-2)", tasks_text)
+        self.assertNotIn("agent done-old)", tasks_text)
+        self.assertNotIn("agent dead-old)", tasks_text)
 
 
 class TreeHealth(Fixture):

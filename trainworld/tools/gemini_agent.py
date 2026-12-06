@@ -446,8 +446,17 @@ def run(a):
                                                                                      " (trial)" if a.trial else ""))
         state.update(status=status, ended=now(), report=rec["id"], conversation=sess.conversation if sess else None)
         save_json(state_path, state)
+        release_from_board(a.name)
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
+
+
+def release_from_board(name, tw=None):
+    """Best-effort board release once a worker exits or is stopped; never breaks exit or reporting."""
+    try:
+        reports.Box(str(tw or TW)).release_from_board([name])
+    except Exception:
+        pass
 
 
 def runs_in(runs_dir):
@@ -564,6 +573,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
         r.update(status="stopped", ended=now(), report=rec["id"])
         d = r.pop("dir")
         save_json(Path(d) / "state.json", r)
+        release_from_board(name)
         print("stopped %s (pid %s), report %s" % (name, r["pid"], rec["id"]))
     return 0
 

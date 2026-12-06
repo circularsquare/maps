@@ -1,0 +1,156 @@
+"""Unit tests for twboard self-healing: board/build.py live derivation, worker auto-release, and refresh_board.
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/board/test_build_live.py
+"""
+import io
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+BOARD = Path(__file__).resolve().parent
+TOOLS = BOARD.parent / "tools"
+for p in (str(BOARD), str(TOOLS)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import build  # noqa: E402
+import gemini_agent  # noqa: E402
+import reports  # noqa: E402
+import tasks  # noqa: E402
+
+LOCAL = "%Y-%m-%d %H:%M:%S"
+
+
+class BoardSelfHealTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.maps = Path(self.tmp.name)
+        self.root = self.maps / "trainworld"
+        (self.root / "notes").mkdir(parents=True)
+        (self.root / "TASKS.md").write_text(
+            "# Tasks\n\n"
+            "- T-1 [P2] {L:x} First task. (taking, 2026-12-06, agent alpha)\n"
+            "- T-2 [P2] {L:x} Second task. (taking, 2026-12-06, agent alpha-audit)\n",
+            encoding="utf-8",
+        )
+        (self.root / "LINES.md").write_text("## Ops {area:ops}\n- x | X | about\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_state(self, kind, name, status, pid=None, offset_s=0):
+        d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
+        d.mkdir(parents=True)
+        t0 = time.time() + offset_s
+        st = {"name": name, "tree": name, "status": status, "started": time.strftime(LOCAL, time.localtime(t0))}
+        if pid is not None:
+            st["pid"] = pid
+        if status != "running":
+            st["ended"] = time.strftime(LOCAL, time.localtime(t0 + 60))
+        (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
+        return d
+
+    def test_release_from_board_only_releases_named_agent(self):
+        r = tasks.Root(str(self.root))
+        r.save_board({
+            "agents": [
+                {"name": "alpha", "tree": "alpha", "task": "T-1"},
+                {"name": "alpha-audit", "tree": "alpha", "task": "T-2"},
+            ],
+            "upnext": [],
+        })
+        gone = reports.Box(str(self.root)).release_from_board(["alpha"])
+        self.assertEqual(gone, ["alpha"])
+        remaining = [a["name"] for a in r.board()["agents"]]
+        self.assertEqual(remaining, ["alpha-audit"])
+        txt = (self.root / "TASKS.md").read_text(encoding="utf-8")
+        self.assertNotIn("agent alpha)", txt)
+        self.assertIn("agent alpha-audit)", txt)
+
+    def test_gemini_release_from_board_swallows_errors(self):
+        with mock.patch.object(reports.Box, "release_from_board", side_effect=RuntimeError("lock held")):
+            gemini_agent.release_from_board("alpha", self.root)
+
+    def test_stop_runs_releases_stopped_agent_from_board(self):
+        r = tasks.Root(str(self.root))
+        r.save_board({"agents": [{"name": "alpha", "tree": "alpha", "task": "T-1"}], "upnext": []})
+        runs_dir = self.maps / "artifacts" / "trainworld" / "gemini" / "agents"
+        self._write_state("gemini", "alpha", "running", pid=99999999)
+        with mock.patch.object(gemini_agent, "TW", self.root), \
+                mock.patch.object(gemini_agent, "TREES", self.maps / ".tw-trees"), \
+                mock.patch.object(gemini_agent, "alive", return_value=False), \
+                mock.patch.object(gemini_agent, "close_game"), \
+                redirect_stdout(io.StringIO()):
+            rc = gemini_agent.stop_runs(runs_dir, "alpha", "gemini", "agy.log", "Gemini")
+        self.assertEqual(rc, 0)
+        self.assertEqual(r.board()["agents"], [])
+
+    def test_filter_live_agents_drops_finished_and_dead_keeps_live_and_subagents(self):
+        self._write_state("gemini", "done-w", "done", pid=os.getpid())
+        self._write_state("claude", "dead-w", "running", pid=99999999)
+        self._write_state("claude", "live-w", "running", pid=os.getpid())
+        self._write_state("gemini", "reused-w", "done", pid=99999999, offset_s=-7200)
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        agents = [
+            {"name": "done-w", "task": "T-1"},
+            {"name": "dead-w", "task": "T-2"},
+            {"name": "live-w", "task": ""},
+            {"name": "reused-w", "task": "", "started": now_iso},
+            {"name": "claude-sub", "task": ""},
+        ]
+        kept = build.filter_live_agents(agents, root=self.root, alive_fn=lambda pid: pid == os.getpid())
+        self.assertEqual([a["name"] for a in kept], ["live-w", "reused-w", "claude-sub"])
+
+    def test_main_derives_master_head_and_filters_stale_agents(self):
+        self._write_state("gemini", "stale-w", "done")
+        live_path = self.root / "notes" / "board-live.json"
+        live_path.write_text(json.dumps({
+            "builds": {"master": "old0000", "8800": "live8800"},
+            "agents": [
+                {"name": "stale-w", "task": "T-1"},
+                {"name": "sub-1", "task": "T-2"},
+            ],
+            "upnext": [],
+        }), encoding="utf-8")
+        out_path = self.root / "data.json"
+        argv = [
+            "build.py",
+            "--tasks", str(self.root / "TASKS.md"),
+            "--lines", str(self.root / "LINES.md"),
+            "--live", str(live_path),
+            "--asks", str(self.root / "notes" / "asks.json"),
+            "--out", str(out_path),
+        ]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(build, "git_head", return_value="abc1234"), \
+                mock.patch.object(build, "cores", return_value=None), \
+                mock.patch.object(build, "rebuild_queue", return_value=None), \
+                mock.patch.object(build, "worktrees", return_value=[]), \
+                mock.patch.object(build, "index_notes", return_value={}), \
+                mock.patch.object(build, "archive_entries", return_value={}), \
+                mock.patch.object(build, "requests_data", return_value={"groups": []}), \
+                redirect_stdout(io.StringIO()):
+            build.main()
+        data = json.loads(out_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["head"], "abc1234")
+        self.assertEqual(data["live"]["builds"]["master"], "abc1234")
+        self.assertEqual(data["live"]["builds"]["8800"], "live8800")
+        self.assertEqual([a["name"] for a in data["live"]["agents"]], ["sub-1"])
+
+    def test_refresh_board_skips_non_main_root(self):
+        with mock.patch.object(tasks, "main_root", return_value=str(self.root.parent / "real-main")), \
+                mock.patch.object(tasks.subprocess, "Popen") as popen:
+            self.assertFalse(tasks.refresh_board(str(self.root)))
+            popen.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

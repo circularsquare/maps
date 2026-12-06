@@ -180,14 +180,19 @@ class Box:
         """Take agents off the board and clear their taking marks (tasks.py release) once their report has landed."""
         if not names:
             return []
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
         import tasks
         from filelock import FileLock
         r = tasks.Root(self.root)
         try:
             with FileLock(r.lock):
-                return tasks.release(r, set(names))
-        except (OSError, ValueError, KeyError):
+                gone = tasks.release(r, set(names), match_tree=False)
+        except (OSError, ValueError, KeyError, RuntimeError):
             return []
+        if gone:
+            tasks.refresh_board(self.root)
+        return gone
 
     def board_agents(self, task, desc, prompt):
         """Names of the board agents a report belongs to: the name its description starts with ("<name>: T-1 ...",

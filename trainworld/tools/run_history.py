@@ -16,6 +16,7 @@ asked for. runs = the larger of the launches and the finished-or-running runs (e
 import glob
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -54,7 +55,7 @@ def iso_epoch(s):
         return None
 
 
-def runner_runs(root):
+def _all_runner_runs(root):
     maps = os.path.dirname(os.path.abspath(root))
     out = []
     for kind in ("claude", "gemini"):
@@ -65,6 +66,86 @@ def runner_runs(root):
             except (OSError, ValueError):
                 continue
     return out
+
+
+def _launch_run_dist(launch, r):
+    """Seconds between launch and state.json run r when they match (name, tree, tasks, time window), else None."""
+    tl = iso_epoch(launch.get("t"))
+    t0 = local_epoch(r.get("started"))
+    if tl is None or t0 is None:
+        return None
+    t1 = local_epoch(r.get("ended"))
+    if not (t0 - 3600 <= tl <= max(t1 if t1 is not None else t0 + 5, t0 + 5)):
+        return None
+    if (launch.get("name") or "").lower() != (r.get("name") or "").lower():
+        return None
+    tree, l_tree = (r.get("tree") or "").lower(), (launch.get("tree") or "").lower()
+    if tree and l_tree and l_tree != tree:
+        return None
+    r_tasks = {t.strip() for t in str(r.get("task") or "").split(",") if t.strip()}
+    l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
+    if r_tasks and l_tasks and not (r_tasks & l_tasks):
+        return None
+    return abs(tl - t0)
+
+
+def runner_runs(root):
+    runs = _all_runner_runs(root)
+    reviews = [l for l in jsonl(os.path.join(root, LAUNCHES)) if l.get("review")]
+    if not runs or not reviews:
+        return runs
+    excluded = set()
+    for launch in reviews:
+        best = min(
+            ((d, i) for i, r in enumerate(runs) if i not in excluded and (d := _launch_run_dist(launch, r)) is not None),
+            default=None,
+        )
+        if best is not None:
+            excluded.add(best[1])
+    return [r for i, r in enumerate(runs) if i not in excluded]
+
+
+def _pid_alive(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    maps = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if maps not in sys.path:
+        sys.path.append(maps)
+    import cores
+    return cores.alive(pid)
+
+
+def stale_runner_agents(root, agents, alive_fn=None):
+    """Board agent names whose matching runner state.json is non-'running' or whose PID is dead.
+    Agents with no matching runner state.json (e.g. Claude subagents or freshly-launched rows) are never stale."""
+    if not agents:
+        return set()
+    by_name = {}
+    for r in _all_runner_runs(root):
+        name = r.get("name")
+        if name:
+            by_name.setdefault(name, []).append(r)
+    if not by_name:
+        return set()
+    check_alive = alive_fn or _pid_alive
+    stale = set()
+    for a in agents:
+        name = a.get("name")
+        recs = by_name.get(name)
+        if not recs:
+            continue
+        board_t = iso_epoch(a.get("started")) if a.get("started") else None
+        matched = [r for r in recs if board_t is None or (t := local_epoch(r.get("started"))) is None or t >= board_t - 300]
+        if not matched:
+            continue
+        latest = max(matched, key=lambda r: local_epoch(r.get("started")) or 0)
+        if latest.get("status") != "running" or not check_alive(latest.get("pid")):
+            stale.add(name)
+    return stale
 
 
 def _landing_tasks(row):
@@ -84,35 +165,13 @@ def _drop_stopped_launches(launches, stopped):
     if not stopped or not launches:
         return launches
     used = set()
-    for r, t0 in stopped:
-        if t0 is None:
-            continue
-        t1 = local_epoch(r.get("ended"))
-        hi = max(t1 if t1 is not None else t0 + 5, t0 + 5)
-        lo = t0 - 3600
-        name = (r.get("name") or "").lower()
-        tree = (r.get("tree") or "").lower()
-        r_tasks = {t.strip() for t in str(r.get("task") or "").split(",") if t.strip()}
-        best_i, best_d = None, None
-        for i, launch in enumerate(launches):
-            if i in used:
-                continue
-            tl = iso_epoch(launch.get("t"))
-            if tl is None or not (lo <= tl <= hi):
-                continue
-            if (launch.get("name") or "").lower() != name:
-                continue
-            l_tree = (launch.get("tree") or "").lower()
-            if tree and l_tree and l_tree != tree:
-                continue
-            l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
-            if r_tasks and l_tasks and not (r_tasks & l_tasks):
-                continue
-            d = abs(tl - t0)
-            if best_d is None or d < best_d:
-                best_i, best_d = i, d
-        if best_i is not None:
-            used.add(best_i)
+    for r, _ in stopped:
+        best = min(
+            ((d, i) for i, l in enumerate(launches) if i not in used and (d := _launch_run_dist(l, r)) is not None),
+            default=None,
+        )
+        if best is not None:
+            used.add(best[1])
     return [launch for i, launch in enumerate(launches) if i not in used]
 
 

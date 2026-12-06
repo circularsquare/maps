@@ -179,11 +179,14 @@ def task_status(t, busy):
     return "ready"
 
 
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 def cores():
     """The ledger as `cores.py list` prints it: claims, claimed, cap, machine."""
     try:
         out = subprocess.run([sys.executable, str(MAPS / "cores.py"), "list"], cwd=MAPS,
-                             capture_output=True, text=True, timeout=10).stdout
+                             capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     res = {"claims": [], "claimed": None, "cap": None, "machine": None}
@@ -204,7 +207,8 @@ def rebuild_queue():
     """The rebuild queue as `rebuildq.py status --json` gives it (running, queued, waits, last), or None."""
     try:
         out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=MAPS,
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                             creationflags=_NO_WINDOW).stdout
         return json.loads(out)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -212,18 +216,30 @@ def rebuild_queue():
 
 def git_head():
     try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=MAPS,
-                             capture_output=True, text=True, timeout=10)
-        return out.stdout.strip() or None
+        out = subprocess.run(["git", "rev-parse", "--short", "master"], cwd=MAPS,
+                             capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW)
+        return out.stdout.strip() or None if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def filter_live_agents(agents, root=TW, alive_fn=None):
+    """Drop board agents whose matching runner state.json is non-'running' or whose PID is dead."""
+    if not agents:
+        return []
+    tools = str(TW / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import run_history
+    stale = run_history.stale_runner_agents(str(root), agents, alive_fn=alive_fn)
+    return [a for a in agents if a.get("name") not in stale]
 
 
 def worktrees():
     """git worktrees: [{name (folder), branch, date (last commit, ISO), main}]; [] if git fails."""
     try:
         out = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=MAPS,
-                             capture_output=True, text=True, timeout=10).stdout
+                             capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     res = []
@@ -240,7 +256,7 @@ def worktrees():
             continue
         try:
             date = subprocess.run(["git", "-C", path, "log", "-1", "--format=%cI"], capture_output=True,
-                                  text=True, timeout=10).stdout.strip()
+                                  text=True, timeout=10, creationflags=_NO_WINDOW).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             date = ""
         res.append({"name": Path(path).name, "branch": branch or "", "date": date, "main": not res})
@@ -271,7 +287,9 @@ def main():
     except ValueError:
         live = {}
         warnings.append("board-live.json does not parse")
-    agents = live.get("agents") or []
+    live_path = Path(args.live).resolve()
+    live_root = live_path.parents[1] if live_path.parent.name == "notes" else live_path.parent
+    agents = filter_live_agents(live.get("agents") or [], root=live_root)
     busy = {}
     for a in agents:
         for tid in re.findall(r"T-\d+", str(a.get("task", ""))):
@@ -325,9 +343,13 @@ def main():
         ln["status"] = status          # None: an old done line, or one with no tasks; not shown
         out_lines.append(ln)
 
+    head = git_head()
+    builds = dict(live.get("builds") or {})
+    if head:
+        builds["master"] = head
     data = {
         "built": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "head": git_head(),
+        "head": head,
         "areas": [{"slug": s, "name": n} for s, n in AREAS],
         "columns": [{"key": k, "name": n} for k, n in COLUMNS],
         "updates": [{"key": k, "name": n} for k, n in UPDATES.items()],
@@ -335,7 +357,7 @@ def main():
         "tasks": task_out,
         "upnext": [i for i in (live.get("upnext") or []) if i in task_out],
         "live": {"updated": live.get("updated"), "orchestrator": live.get("orchestrator"),
-                 "builds": live.get("builds") or {}, "agents": agents, "runs": live.get("runs") or []},
+                 "builds": builds, "agents": agents, "runs": live.get("runs") or []},
         "cores": cores(),
         "rebuildq": rebuild_queue(),
         "worktrees": worktrees(),

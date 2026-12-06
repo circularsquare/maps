@@ -32,7 +32,7 @@
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
 // remove and finish name the processes that may hold a tree (never kill them) and refuse when this shell's cwd is inside it.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1199,6 +1199,16 @@ function releaseBoard(name) {
   if (r.status !== 0) warn(`tasks.py release ${name} failed (exit ${r.status}): ${out}`);
   else if (out) { if (LOG) fs.appendFileSync(LOG, `${out}\n`); else console.log(out); }
 }
+function refreshBoard() {
+  if (process.env.TW_NO_BOARD) return;
+  const script = path.join(maps, 'trainworld', 'board', 'build.py');
+  if (!fs.existsSync(script)) return;
+  try {
+    const child = spawn(pythonExe(), [script], { cwd: maps, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    child.unref();
+  } catch { /* best effort */ }
+}
 const readJsonText = (text) => { try { return JSON.parse(text); } catch (e) { throw new Error(`${CHANGELOG} is not valid JSON: ${e.message}`); } };
 
 // New items in the tree's next.json (ids the tree's base does not have) and whether anything else in it differs.
@@ -1497,6 +1507,7 @@ function finishRound(specs) {
       }
     } catch (e) { if (!failed) failAt(s, step, e); break; }
   }
+  if (!dry && specs.some((s) => s.state.landed)) refreshBoard();
   if (!failed) {
     if (!dry && wasmTodo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
@@ -1609,6 +1620,7 @@ if (cmd === 'new') {
     }
     maybeWarmSeed();
   }
+  refreshBoard();
 } else if (cmd === 'rebase') {
   const { dir } = treeOf(name);
   let dry = false;
