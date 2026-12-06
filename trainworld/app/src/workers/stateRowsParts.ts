@@ -275,6 +275,63 @@ export const NO_TABLE = new Float32Array(0);
 export const NO_OWN: Omit<LineOwn, "busRow"> = { auto: new Float64Array(0), fast: false, tram: false, loopKind: 0, oneWay: false, oneWayByTrack: false, limit: 0, fareDist: false, weekend: [], restTph: [], shift: 0,
   tphP: [], periods: 0, periodsOwn: 0, hours: [], hoursOwn: false, rows: undefined };
 
+/** a deep line's own calls, `w` its `weekendsOf` entry */
+export function lineOwnOf(a: TrackApi, id: number, w: [Float64Array, Float64Array]): Omit<LineOwn, "busRow"> {
+  return {
+    auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), oneWay: a.line_one_way(id), oneWayByTrack: a.line_one_way_by_track(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], shift: a.line_shift(id),
+    ...periodsOf(a, id, w[1]),
+  };
+}
+
+/** why the line at `lines_info` entry `i` is broken, undefined when it is not */
+export function lineIssue(a: TrackApi, li: ArrayLike<number>, i: number): string | undefined {
+  return (li[i + 4] === 1 && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(li[i])) || undefined;
+}
+
+/** a line's row from its `lines_info` entry at `i` and what was read of it (the state read's, and a patch's line new to the page) */
+export function lineRowOf(li: ArrayLike<number>, i: number, r: Omit<LineRead, "i" | "bus" | "prev" | "fresh">, issue: string | undefined): ClockLine {
+  const { id, ok, running, heavy, upkeep, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, tphP, periods, periodsOwn, hours, hoursOwn, rows, busRow } = r;
+  const broken = li[i + 4] === 1;
+  const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
+  return {
+    upkeep,
+    id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
+    lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
+    stops: heavy.stops, path: heavy.path,
+    ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
+    ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
+    ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
+    fromStart: heavy.fromStart,
+    stopS: heavy.stopS,
+    fast,
+    tram,
+    stretchSpeeds: heavy.stretchSpeeds,
+    waterM: heavy.waterM,
+    shift,
+    passed: heavy.passed,
+    reversals: heavy.reversals,
+    endTurns: heavy.endTurns,
+    ways: heavy.ways,
+    oneStops: heavy.oneStops,
+    ...(heavy.vias.length ? { vias: heavy.vias } : {}),
+    ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
+    ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
+    hand: heavy.hand,
+    ...(heavy.exact ? { exact: true as const } : {}),
+    ...(heavy.visits.length ? { visits: heavy.visits } : {}),
+    loopKind,
+    oneWay,
+    oneWayByTrack,
+    limit,
+    ...(fareDist ? { fareDist: true as const } : {}),
+    ...(weekend.length ? { weekend } : {}),
+    restTph,
+    tphP, periods, periodsOwn, hours, hoursOwn,
+    ...(rows ? { rows } : {}),
+    ...(busRow ? { bus: busRow } : {}),
+  };
+}
+
 export const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
 
 /** `TrackApi.line_auto`: a headway in seconds per level, or null for a line with counts by hand */

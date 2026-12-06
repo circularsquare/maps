@@ -34,15 +34,16 @@ import { Regions, type Focus, type Taken } from "./regions";
 import { RowLog } from "./rowLog";
 import {
   ALL,
-  autoOf,
   edgeOwn,
   edgeRow,
   edgeSame,
   edgeSets,
   edgeSetsOf,
   FOCUS_BUDGET,
-  hex,
   isStation,
+  lineIssue,
+  lineOwnOf,
+  lineRowOf,
   NO_OWN,
   nodeOwnOf,
   nodeRow,
@@ -53,7 +54,6 @@ import {
   patchEdgeSets,
   patchList,
   patchNodeSets,
-  periodsOf,
   readHeavy,
   REGION_CAP,
   rowGeo,
@@ -63,13 +63,11 @@ import {
   trackSets,
   tracksMoved,
   upgradesOf,
-  weekendOf,
   weekendsOf,
   type BusKept,
   type EdgeSets,
   type Heavy,
   type LineKept,
-  type LineOwn,
   type LineRead,
   type NodeFields,
   type NodeOwn,
@@ -931,66 +929,23 @@ export class StateRows {
     const weekends = weekendsOf(a, deepIds);
     for (const r of read) {
       const w = weekends.get(r.id);
-      if (!w) continue;
-      const id = r.id;
-      Object.assign(r, {
-        auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), oneWay: a.line_one_way(id), oneWayByTrack: a.line_one_way_by_track(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], shift: a.line_shift(id),
-        ...periodsOf(a, id, w[1]),
-      } satisfies Omit<LineOwn, "busRow">);
+      if (w) Object.assign(r, lineOwnOf(a, r.id, w));
     }
     if (this.busKept.size) for (const id of this.busKept.keys()) if (!seen.has(id) || !busOf.get(id)) this.busKept.delete(id);
     const chg = this.chg[2];
     for (const r of read) {
-      const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
+      const { i, id, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
       const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(rows ? [rows.figs.length, ...rows.figs, rows.set.length, ...rows.set, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend] : [])];
-      const broken = li[i + 4] === 1;
-      const issue = (broken && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(id)) || undefined;
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
+      const issue = lineIssue(a, li, i);
       if (!fresh && prev && prev.row.bus === r.busRow && prev.row.issue === issue && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
         out[i / LINE_INFO_STRIDE] = prev.row;
         continue;
       }
-      const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
-      const row: ClockLine = {
-        upkeep,
-        id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
-        lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
-        stops: heavy.stops, path: heavy.path,
-        ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
-        ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
-        ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
-        fromStart: heavy.fromStart,
-        stopS: heavy.stopS,
-        fast,
-        tram,
-        stretchSpeeds: heavy.stretchSpeeds,
-        waterM: heavy.waterM,
-        shift,
-        passed: heavy.passed,
-        reversals: heavy.reversals,
-        endTurns: heavy.endTurns,
-        ways: heavy.ways,
-        oneStops: heavy.oneStops,
-        ...(heavy.vias.length ? { vias: heavy.vias } : {}),
-        ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
-        ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
-        hand: heavy.hand,
-        ...(heavy.exact ? { exact: true as const } : {}),
-        ...(heavy.visits.length ? { visits: heavy.visits } : {}),
-        loopKind,
-        oneWay,
-        oneWayByTrack,
-        limit,
-        ...(fareDist ? { fareDist: true as const } : {}),
-        ...(weekend.length ? { weekend } : {}),
-        restTph,
-        tphP, periods, periodsOwn, hours, hoursOwn,
-        ...(rows ? { rows } : {}),
-        ...(r.busRow ? { bus: r.busRow } : {}),
-      };
+      const row = lineRowOf(li, i, r, issue);
       kept.set(id, { row, raw, heavy, extra, own });
       chg.add(id);
       if (!prev) this.ord[2] = true;
@@ -1003,6 +958,17 @@ export class StateRows {
     if (nodes) this.putBusTail(li, nodes);
     this.commit();
     return out;
+  }
+
+  /** the row the next read makes for rail line `id` at `lines_info` entry `i` (`li`), read alone with nothing
+   * kept, for a patch's new line. */
+  newLineRow(a: TrackApi, env: RowEnv, li: ArrayLike<number>, i: number): ClockLine {
+    const id = li[i], ok = li[i + 2] === 1;
+    const lu = a.line_upkeep_periods(env.periodHours);
+    let upkeep = 0;
+    for (let k = 0; k + 1 < lu.length; k += 2) if (lu[k] === id) upkeep = lu[k + 1];
+    const own = lineOwnOf(a, id, weekendsOf(a, [id]).get(id)!);
+    return lineRowOf(li, i, { id, ok, running: li[i + 3] === 1, heavy: readHeavy(a, id, ok), upkeep, ...own, busRow: undefined }, lineIssue(a, li, i));
   }
 
   /** A bus line's stops that are no station join the nodes once each, after the model's (T-1464), in line order; T-4291:

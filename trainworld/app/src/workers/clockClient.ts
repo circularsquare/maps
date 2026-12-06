@@ -34,7 +34,7 @@ import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { ClockLine, ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLinePatch } from "./clockPatchLines";
 import { ChargeShareTracker } from "./clockShares";
@@ -766,7 +766,7 @@ export class ClockClient {
     const st = this.taken;
     if (!st || !world.peek() || p.anchor !== anchor().version) return false;
     // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
-    if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0))) return true;
+    if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0) + (p.newLines?.length ?? 0))) return true;
     // (a station's name alone moves no edge: the drawn network's points stand)
     if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(new Map(p.edges.map((e, i) => [e.id, p.pts[i]])), p.goneEdges, order, p.anchor))) return false;
     this.patchLog.push({ order, p });
@@ -777,7 +777,7 @@ export class ClockClient {
   private layPatch(p: MapPatch) {
     const st = this.taken!, base = this.patched ?? { edges: st.edges, nodes: st.nodes, lines: st.lines, n: 0 };
     // (a line's paths in place of its row's, which say what runs on the touched track: its other figures wait for the state)
-    const lines = applyLinePatch(base.lines, p.lines, p.goneLines);
+    const lines = applyLinePatch(base.lines, p.lines, p.goneLines, p.newLines);
     this.patched = timed("patch.rows", () => ({ edges: patchRows(base.edges, p.edges, p.goneEdges), nodes: patchRows(base.nodes, p.nodes, p.goneNodes), lines, n: base.n + 1 }));
     // (a version of its own: the tools' caches keyed on it are read again; the next state's is the next whole number)
     // T-4284: the rows it may differ by from the state's world (the patches laid since), for its views, the readers' diffs
@@ -802,7 +802,12 @@ export class ClockClient {
     const before = this.patchLog.filter((x) => x.order < order);
     if (before.length && before.every((x) => x.p)) {
       const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; planPath?: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
+      // (a line new to the page came whole: all its fields are checked)
+      const rows = new Map<number, ClockLine>();
       for (const { p } of before) {
+        for (const l of p!.newLines ?? []) { rows.set(l.id, l); pr.lines.delete(l.id); }
+        for (const l of p!.lines ?? []) rows.delete(l.id);
+        for (const id of p!.goneLines ?? []) rows.delete(id);
         for (const l of p!.lines ?? []) pr.lines.set(l.id, {
           path: l.path,
           planPath: l.planPath,
@@ -816,9 +821,9 @@ export class ClockClient {
         for (const id of p!.goneNodes) pr.nodes.set(id, null);
       }
       const bad: string[] = [];
-      for (const k of ["edges", "nodes"] as const) {
+      for (const k of ["edges", "nodes", "lines"] as const) {
         const now = new Map<number, object>((st[k] as { id: number }[]).map((r) => [r.id, r]));
-        for (const [id, r] of pr[k]) {
+        for (const [id, r] of k === "lines" ? rows : pr[k]) {
           const s = now.get(id);
           if (!r || !s) { if (!r !== !s) bad.push(`${k} ${id} ${r ? "patched in, not in the state" : "patched out, in the state"}`); continue; } // i18n-ignore: diagnostics, not shown to players
           const x = r as unknown as Record<string, unknown>, y = s as Record<string, unknown>;

@@ -3,9 +3,9 @@
 // state, so the page patches the map its tools click on at once (map/clickMap.ts), with any station whose shown name they
 // moved though none touched it (a complex joined or split, stateRows.ts `patchNames`). A line whose path the edits moved (a
 // station on its track splits an edge, track it runs over goes) has its paths in it, which say what runs on the touched
-// track; its other figures wait for the state. None when the page could not take them exactly: a line new, gone or
-// starting or stopping to run, more records than PATCH_MAX, everything touched (a load), or the page's network or draw
-// anchor not settled. notes/T-4214.md "Stage C" and "Stage A".
+// track; its other figures wait for the state. A rail line new to the page has its whole row in it. None when
+// the page could not take them exactly (clockPatchLines.ts `movedPaths`), more records than PATCH_MAX, everything
+// touched (a load), or the page's network or draw anchor not settled. notes/T-4214.md "Stage C" and "Stage A".
 
 import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
@@ -39,8 +39,9 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   if (t.length - 1 + extra.length > PATCH_MAX) return void (patchMiss = `${t.length - 1 + extra.length} records`);
   const held = laid();
   // (a line's other figures, a timetable a settle moved, stay the last state's in the page until its state, as before)
-  let moved = movedPaths(api, posted.lines, patchedLines);
-  if (moved === NEED_SETTLE && settle) { settle(); moved = movedPaths(api, posted.lines, patchedLines); }
+  const newRow = (li: Float64Array, i: number) => stateRows.newLineRow(api, rowEnv, li, i);
+  let moved = movedPaths(api, posted.lines, patchedLines, newRow);
+  if (moved === NEED_SETTLE && settle) { settle(); moved = movedPaths(api, posted.lines, patchedLines, newRow); }
   if (typeof moved === "string") return void (patchMiss = moved);
   const touchedE = t.subarray(1, 1 + ne), nodeIds = t.subarray(1 + ne);
   const edgeIds = extra.length ? Uint32Array.from(new Set([...touchedE, ...extra])).sort() : touchedE;
@@ -51,6 +52,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
   for (const id of goneEdges) held.delete(id);
   for (const l of moved.lines) patchedLines.add(l.id);
   for (const id of moved.goneLines) patchedLines.add(id);
+  for (const l of moved.newLines) patchedLines.add(l.id);
   built++;
   return {
     edges, nodes,
@@ -60,6 +62,7 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: 
     anchor: anchor().version,
     ...(moved.lines.length ? { lines: moved.lines } : {}),
     ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),
+    ...(moved.newLines.length ? { newLines: moved.newLines } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 // Pure line-patch helpers shared by the worker (`clockPatch.ts`) and page (`clockClient.ts`):
-// decides which noted lines can be patched (moved paths, newly broken, or gone) and applies those patches.
+// decides which noted lines can be patched (moved paths, newly broken, gone, or new) and applies those patches.
 
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf, runRowsOf } from "../map/runRows";
@@ -14,30 +14,42 @@ export const NEED_SETTLE = "services owed";
 export interface MovedLines {
   lines: PatchLine[];
   goneLines: number[];
+  newLines: ClockLine[];
 }
 
 /** The paths of the lines noted since the last state read (`peek_changed_lines`) that differ from those the page holds
- * (`postedLines`), plus deleted line ids (`goneLines`) and lines newly broken by a delete (`broken: true`). Returns a
- * miss reason string when the page cannot take the patch (or `NEED_SETTLE` when settling owed services first can clear it),
- * including when a noted line was already mutated by an earlier patch since the last full state (`patchedLines`). */
-export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, ClockLine>, patchedLines?: ReadonlySet<number>): MovedLines | string {
+ * (`postedLines`), plus deleted line ids (`goneLines`), lines newly broken by a delete (`broken: true`) and the whole rows
+ * of lines the page does not hold (`newLines`, made by `newRow` from the line's `lines_info` entry as the next state read
+ * makes them). Returns a miss reason string when the page cannot take the patch (or `NEED_SETTLE` when settling owed
+ * services first can clear it), including when a noted line was already mutated by an earlier patch since the last full
+ * state (`patchedLines`). */
+export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, ClockLine>, patchedLines?: ReadonlySet<number>, newRow?: (li: Float64Array, i: number) => ClockLine): MovedLines | string {
   const noted = api.peek_changed_lines();
   if (noted[0] === ALL) return "every line noted";
-  if (!noted.length) return { lines: [], goneLines: [] };
+  if (!noted.length) return { lines: [], goneLines: [], newLines: [] };
   const lines: PatchLine[] = [];
   const goneLines: number[] = [];
-  const info = new Map<number, [number, number]>();
+  const newLines: ClockLine[] = [];
+  const index = new Map<number, number>();
   const li = api.lines_info();
-  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) info.set(li[i], [li[i + 2], li[i + 3]]);
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) index.set(li[i], i);
   // While answered edits owe their services, what those say of a line (ok and running, a partly built line's run,
   // its return run's stops) is from before the edits; what the track says (its path, stops and broken flag) is now.
   const owed = api.owes();
   for (const id of noted) {
     if (patchedLines?.has(id)) return `line ${id} already patched`;
-    const row = postedLines.get(id);
-    if (!row) return `line ${id} new`;
-    const now = info.get(id);
-    if (!now) { goneLines.push(id); continue; }
+    const row = postedLines.get(id), i = index.get(id);
+    if (!row) {
+      // (one that came and went since the page's state: the page never held it)
+      if (i === undefined) continue;
+      // (a bus or ferry line's row brings its stops as nodes, which only a state read adds)
+      if (!newRow || api.is_bus(id) || api.is_ferry(id)) return `line ${id} new`;
+      if (owed) return NEED_SETTLE;
+      newLines.push(newRow(li, i));
+      continue;
+    }
+    if (i === undefined) { goneLines.push(id); continue; }
+    const now = [li[i + 2], li[i + 3]];
     const broken = api.line_broken(id);
     if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
     if (owed && (row.bus || broken !== row.broken || row.planPath || row.backStops?.length)) return NEED_SETTLE;
@@ -65,14 +77,15 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
       ...(back.length ? { back: [...back] } : {}),
     });
   }
-  return { lines, goneLines };
+  return { lines, goneLines, newLines };
 }
 
-/** Applies a `MapPatch`'s `lines` and `goneLines` onto `baseLines` for the page's click world. */
-export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] = [], goneLines?: number[]): ClockLine[] {
+/** Applies a `MapPatch`'s `lines`, `goneLines` and `newLines` (after the rest, in the model's order) onto `baseLines` for
+ * the page's click world. */
+export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] = [], goneLines?: number[], newLines: ClockLine[] = []): ClockLine[] {
   const gone = new Set(goneLines);
   const paths = new Map(patchLines.map((l) => [l.id, l]));
-  if (!(gone.size + paths.size)) return baseLines;
+  if (!(gone.size + paths.size + newLines.length)) return baseLines;
   const out: ClockLine[] = [];
   for (const l of baseLines) {
     if (gone.has(l.id)) continue;
@@ -84,6 +97,7 @@ export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] =
     const plan = q.clearPlan ? { planPath: undefined, planStops: undefined, stopStart: undefined, stops: l.planStops ?? l.stops } : { planPath: q.planPath ?? l.planPath };
     out.push({ ...l, path: q.path, ...plan, ...(runRows ? { runRows } : {}), ok: q.ok ?? l.ok, running: q.running ?? l.running });
   }
+  out.push(...newLines);
   return out;
 }
 

@@ -10,7 +10,7 @@ import { LINE_INFO_STRIDE } from "./infoRows";
 
 /** An edit whose panel and list entries are all in the rows (the world and its money): they go before the full state,
  * which the drawn network follows with, and the answer goes with them. A line's name alone is rows-only already
- * (`nameOnly`), a new line with no stops too. */
+ * (`nameOnly`), a new line with no stops too; one with stops is rows first, its network to come. */
 export function rowsFirst(op: EditOp): boolean {
   return !!TRAITS[op.op].rowsFirst;
 }

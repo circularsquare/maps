@@ -110,7 +110,8 @@ export const TRAITS: Record<OpName, Traits> = {
   blueprintOff: {},
   constructLine: { ...BUILD, snapshot: "paid" },
   // lines
-  addLine: { nameOnly: "when" },
+  // (one with stops answers with its rows too: the line tool it opens reads the line from the world, not the patch)
+  addLine: { nameOnly: "when", ...LINE_ROWS },
   copyLine: { ...LINE_ROWS, buys: "trains" },
   setStops: TRAINS,
   insertStop: { ...TRAINS, replayable: true },

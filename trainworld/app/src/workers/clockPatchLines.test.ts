@@ -23,6 +23,7 @@ interface FakeLine {
   runStops?: number[];
   runRows?: number[];
   backPath?: number[];
+  bus?: boolean;
 }
 
 function makeLineRow(id: number, overrides: Partial<ClockLine> = {}): ClockLine {
@@ -85,6 +86,8 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   return {
     peek_changed_lines: () => Uint32Array.from(opts.noted),
     owes: () => opts.owes,
+    is_bus: (id: number) => !!byId.get(id)?.bus,
+    is_ferry: () => false,
     lines_info: () => {
       const out = new Float64Array(opts.live.length * LINE_INFO_STRIDE);
       opts.live.forEach((l, idx) => {
@@ -224,7 +227,8 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
 // 6. Still-refused cases: new line, ALL noted, bus/BRT line update, blueprint -> partly-built
 {
   const l1 = makeLineRow(1);
-  assert(movedPaths(makeFakeApi({ noted: [99], owes: false, live: [] }), new Map([[1, l1]])) === "line 99 new", "new line refused");
+  const cameWent = movedPaths(makeFakeApi({ noted: [99], owes: false, live: [] }), new Map([[1, l1]]));
+  assert(typeof cameWent !== "string" && !cameWent.lines.length && !cameWent.goneLines.length && !cameWent.newLines.length, "a line that came and went patches nothing");
   assert(movedPaths(makeFakeApi({ noted: [0xffffffff], owes: false, live: [] }), new Map([[1, l1]])) === "every line noted", "ALL noted refused");
   const busLine = makeLineRow(5, { ok: true, running: false, bus: { built: false, ferry: false, brt: false, brtBp: false } as unknown as ClockLine["bus"] });
   const busConstructed = makeFakeApi({ noted: [5], owes: false, live: [{ id: 5, ok: true, running: true, broken: false, path: [], stops: [] }] });
@@ -374,6 +378,31 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
 
   const changedBus = makeFakeApi({ noted: [12], owes: false, live: [{ id: 12, ok: true, running: false, broken: false, path: [], stops: [] }] });
   assert(movedPaths(changedBus, new Map([[12, busLine]])) === "line 12 bus", "changed bus line still falls back to full state");
+}
+
+// 13. TS-3 A5 New line: a rail line new to the page comes whole (`newLines`, from `newRow`), once per posted state;
+// without `newRow`, or a bus line, or while owed, it is refused or settles first
+{
+  const l1 = makeLineRow(1);
+  const posted = new Map([[1, l1]]);
+  const live = [{ id: 1, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2] }, { id: 7, ok: true, running: true, broken: false, path: [20, 22], stops: [3, 4] }];
+  const rowOf = (li: Float64Array, i: number) => makeLineRow(li[i], { path: [20, 22], stops: [3, 4] });
+  const addApi = makeFakeApi({ noted: [7], owes: false, live });
+  const patchedLines = new Set<number>();
+  const res = movedPaths(addApi, posted, patchedLines, rowOf);
+  assert(typeof res !== "string" && res.newLines.length === 1 && res.newLines[0].id === 7 && !res.lines.length, `new line row: ${JSON.stringify(res)}`);
+  for (const l of res.newLines) patchedLines.add(l.id);
+  const patched = applyLinePatch([l1], res.lines, res.goneLines, res.newLines);
+  assert(patched.length === 2 && patched[1].id === 7 && JSON.stringify(patched[1].path) === "[20,22]", "applyLinePatch appends the new line");
+
+  // an undo before the state posts: refused cleanly, not settled
+  const undoRes = movedPaths(makeFakeApi({ noted: [7], owes: false, live: [live[0]] }), posted, patchedLines, rowOf);
+  assert(typeof undoRes === "string" && undoRes !== NEED_SETTLE, `undo after a new line's patch must refuse, got ${JSON.stringify(undoRes)}`);
+
+  assert(movedPaths(addApi, posted) === "line 7 new", "no row maker: refused");
+  assert(movedPaths(makeFakeApi({ noted: [7], owes: true, live }), posted, undefined, rowOf) === NEED_SETTLE, "owed: settle first");
+  const busApi = makeFakeApi({ noted: [7], owes: false, live: [live[0], { ...live[1], bus: true }] });
+  assert(movedPaths(busApi, posted, undefined, rowOf) === "line 7 new", "a new bus line waits for the state");
 }
 
 console.log("clockPatchLines.test.ts: all assertions passed");
