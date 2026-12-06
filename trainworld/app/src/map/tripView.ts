@@ -12,8 +12,8 @@ import { escapeHtml } from "./hoverHtml";
 import { computed, effect } from "@preact/signals";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { clock } from "../game/clock";
-import { CITIES } from "../game/cities";
-import { lngLatToPack, packToLngLat } from "../game/coords";
+import { activeCity, CITIES } from "../game/cities";
+import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
 import { askZoneNear, cityCells, demandView, flows, intercitySelection, viewFinal, viewUpdating } from "../game/demand";
 import { dealFlows } from "../game/farChunks";
 import { distance, minutesText, roughDistance } from "../game/format";
@@ -26,7 +26,8 @@ import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsT
 import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/walks";
 import { stationNames, stopsById, world } from "../game/world";
-import { placeAt } from "../game/zones";
+import { placeAt, zoneAt } from "../game/zones";
+import { heldLegs } from "./cellLegs";
 import { addFinder } from "./demandHover";
 import { toLngLat, toLocal, unitPerPxAt } from "./geo";
 import { fitSparse } from "./gl";
@@ -45,6 +46,27 @@ const RETRY_MS = 3000;
 const RETRIES = 3;
 /** Opacity of the land-coloured veil over the map under a trip's routes. */
 const VEIL = 0.6;
+/** Ground-metre radius of one H3 res 9 cell (~174 m circumradius): clicks farther than this landed in an empty gap. */
+const CELL_HIT_M = 200;
+/** Ground-metre radius within which a click on a zero-demand cell or empty gap snaps to the nearest non-zero-demand cell. */
+const SNAP_RADIUS_M = 1000;
+
+/** Snap a non-station click in the viewed zone to the nearest non-zero-demand cell within
+ * `SNAP_RADIUS_M` when the clicked spot has no non-zero-demand cell within `CELL_HIT_M`; clicks in
+ * other zones, on a populated cell, or with no populated cell in range stay at the clicked point. */
+function snapToDemandCell(pt: [number, number], lng: number, lat: number, scale: number): [number, number] {
+  const L = heldLegs();
+  if (!L || zoneAt(lng, lat) !== activeCity.peek()) return pt;
+  const [px, py] = pt;
+  let near = -1, nearD2 = (CELL_HIT_M * scale) ** 2;
+  let best = -1, bestD2 = (SNAP_RADIUS_M * scale) ** 2;
+  for (let c = 0; c < L.legs.length; c++) {
+    const d2 = (L.xy[2 * c] - px) ** 2 + (L.xy[2 * c + 1] - py) ** 2;
+    if (d2 < nearD2) (nearD2 = d2), (near = c);
+    if (L.legs[c] > 0 && d2 < bestD2) (bestD2 = d2), (best = c);
+  }
+  return best >= 0 && best !== near ? [L.xy[2 * best], L.xy[2 * best + 1]] : pt;
+}
 
 interface Drawn {
   /** screen-independent polylines in local units (map/geo.ts), with what the hover says; a ride
@@ -328,12 +350,12 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     },
     clickAt(x, y) {
       // a click on a station picks the station (T-221): the end is at its position (game/trip.ts
-      // stationPoint says why), else the point clicked
+      // stationPoint says why), else the point clicked (snapped off zero-demand cells)
       const hit = pick(overlay, x, y, false);
       const station = hit?.kind === "station" ? hit.station : undefined;
       const ll = map.unproject([x, y]);
       const p = lngLatToPack(ll.lng, ll.lat);
-      const at: [number, number] = (station && stationPoint(station)) || [p.x, p.y];
+      const at: [number, number] = (station && stationPoint(station)) || snapToDemandCell([p.x, p.y], ll.lng, ll.lat, groundScale(p.y));
       const sel = selection.peek();
       selection.value = sel?.kind === "trip" && !sel.to
         ? { kind: "trip", from: sel.from, to: at, fromStation: sel.fromStation, toStation: station }

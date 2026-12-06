@@ -1163,7 +1163,9 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
 
 - **Starting it**: the T key from any tab [T-444] (the Settings button was removed, T-1843; tapping two demand bubbles also opens it), turns on the trip
   tool (a crosshair; a second press or Esc leaves it). Clicks alternate between start and end, a
-  third starting a new trip; the hint at the bottom left says which is next.
+  third starting a new trip; the hint at the bottom left says which is next. A non-station click in
+  the viewed zone on an empty or zero-demand spot snaps to the nearest non-zero-demand cell within
+  1 km [T-5514].
 - **Stations as ends** [T-221]: a click on a station (a hand cursor over one) takes the station's
   own cell as that end (the title's hover then says a station end stands for the homes or places
   right around it). Its own cell, because the model's subzones group cells by nearest station, so

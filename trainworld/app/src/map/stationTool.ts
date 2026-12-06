@@ -6,8 +6,8 @@ import { EARTH_R } from "../game/frame";
 import { packToLngLat } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
-import { activeCity, getWorldFrame, worldFrameEpoch } from "../game/cities";
-import { cellModes, cityCells, demandView } from "../game/demand";
+import { getWorldFrame } from "../game/cities";
+import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
 import { metresBetween } from "../game/walks";
 import { stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
 import { compass, trackDir } from "../game/oneTrack";
@@ -288,42 +288,12 @@ export function nameLater(tk: Tools, look: () => Promise<string>): Naming {
   return { ticket, name: named, placed };
 }
 
-/** Ask for the legs of the demand shown, unless held or asked already (T-412). T-2430: an answer
- * for a demand shown before is kept while nothing newer is held (a big zone's answer can take
- * longer than a solve's round, and dropping it left the tag without trips until the solve ended),
- * and one that fails is asked again 2 s later while the station tool is in hand. */
-export function askLegs(tk: Tools) {
-  const dv = demandView.peek();
-  if (!dv) return;
-  const city = activeCity.peek(), key = `${dv.version}:${dv.round}:${dv.day}:${city}:${worldFrameEpoch.peek()}`;
-  if (tk.legs?.key === key || tk.legsAsked === key) return;
-  tk.legsAsked = key;
-  const seq = ++tk.legsSeq;
-  void Promise.all([cityCells(), cellModes("all")]).then(([cells, m]) => {
-    if (!cells || !m) {
-      setTimeout(() => {
-        if (tk.legsAsked !== key) return;
-        tk.legsAsked = "";
-        if (tool.peek() === "station") askLegs(tk);
-      }, 2000);
-      return;
-    }
-    // a newer answer is held already, or the zone or frame has changed (its cells are another set)
-    if ((tk.legs && tk.legs.seq > seq) || activeCity.peek() !== city || !key.endsWith(`:${worldFrameEpoch.peek()}`)) return;
-    const legs = new Float32Array(cells.n);
-    for (const a of [m.homeRail, m.homeWalk, m.homeDrive, m.workRail, m.workWalk, m.workDrive, m.homeNone, m.workNone])
-      if (a.length === cells.n) for (let i = 0; i < cells.n; i++) legs[i] += a[i];
-    tk.legs = { key, xy: cells.xy, legs, seq };
-    if (tool.peek() === "station") tk.place();
-  });
-}
-
 /** "12k trips within 1km" of the spot (T-412, T-1058; 1 mile in US units; a BRT station counts within the bus corridor, T-4135), from the cells behind
  * the Homes and Destinations bubbles; null until they are in. A trip with both ends inside counts
  * twice, and a spot near a zone's edge counts the viewed zone's cells only. */
 export function tripsNear(tk: Tools, lng: number, lat: number): { text: string; legs: number } | null {
-  askLegs(tk);
-  const L = tk.legs;
+  askLegs();
+  const L = heldLegs();
   if (!L) return null;
   // the same answer until the pointer, the unit or the legs change: tk runs on every place()
   const bus = stationKind.peek() === "bus", r = bus ? CORRIDOR_M : unitMetres(), kept = tk.nearKept;
@@ -333,7 +303,7 @@ export function tripsNear(tk: Tools, lng: number, lat: number): { text: string; 
   return out;
 }
 
-export function sumTripsNear(_tk: Tools, L: NonNullable<Tools["legs"]>, lng: number, lat: number, r: number, bus = false): { text: string; legs: number } | null {
+export function sumTripsNear(_tk: Tools, L: CellLegs, lng: number, lat: number, r: number, bus = false): { text: string; legs: number } | null {
   // the radius in world metres each way, so any frame's scale is right here
   const f = getWorldFrame();
   const [x, y] = f.fromLonLat(lng, lat);

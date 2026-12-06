@@ -61,7 +61,8 @@ import { perfOff } from "../perfFlags";
 import { type LngLatish, type Snap, type Spot, type Verdict, type Placed } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
-import { checkGhost, nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
+import { checkGhost, nameAhead, stationClick, placePending, layout } from "./stationTool";
+import { askLegs, onLegsReady } from "./cellLegs";
 import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
@@ -210,8 +211,9 @@ export class Tools {
     // and the real stations of the view's region, which name a station on one (T-3571)
     effect(() => { if (tool.value === "station") { const c = this.map.getCenter(); void loadPlacesAt(c.lng, c.lat); void loadRealStationsAt(c.lng, c.lat); warmStreetNames(this.map); } });
     // T-2430: the trips near are asked for when the tool is picked and when the demand shown changes,
-    // so the figure is in hand when the pointer gets to the track
-    effect(() => { demandView.value; activeCity.value; worldFrameEpoch.value; if (tool.value === "station") askLegs(this); });
+    // so the figure is in hand when the pointer gets to the track (and for trip-tool snapping)
+    onLegsReady(() => { if (tool.peek() === "station") this.place(); });
+    effect(() => { demandView.value; activeCity.value; worldFrameEpoch.value; tool.value; askLegs(); });
     map.on("idle", () => {
       if (tool.peek() !== "station") return;
       warmStreetNames(map);
@@ -724,11 +726,6 @@ export class Tools {
    * were, so it is the name the click would have found. */
   named: { key: string; name: Promise<string> } | null = null;
   namedTimer = 0;
-  /** Local trip legs a day per cell, homes and destinations together (T-412), for the demand shown. */
-  legs: { key: string; xy: Float32Array; legs: Float32Array; seq: number } | null = null;
-  legsAsked = "";
-  legsSeq = 0;
-
   nearKept: { legs: object; lng: number; lat: number; r: number; out: { text: string; legs: number } | null } | null = null;
 
   // ---------------------------------------------------------------- delete (T-096)
