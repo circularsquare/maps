@@ -179,7 +179,7 @@ function ops(api, rnd) {
     trains: (m) => { const l = pick(m.lines); return api.set_train_counts(l.id, 1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 8), 1 + Math.floor(rnd() * 4)); },
     construct: (m) => { const es = m.edges.filter((e) => !e.built).slice(0, 4); return es.length ? api.construct(Uint32Array.from(es.map((x) => x.id)), new Uint32Array()) : -1; },
     constructLine: (m) => { const l = pick(m.rail); return l ? api.construct_line(l.id) : -1; },
-    doubleUp: (m) => api.double_up(pick(m.edges).id),
+    doubleUp: (m) => { const es = m.edges.filter((e) => !e.built && e.tracks === 1); return es.length ? api.set_edges_tracks(Uint32Array.from([pick(es).id]), 2) : -1; },
     deleteEdge: (m) => { const es = m.edges.filter((e) => !e.built); return api.delete_edge(pick(es.length ? es : m.edges).id); },
     breakLine: (m) => { const l = pick(m.rail); if (!l) return -1; const p = api.line_path(l.id); return p.length ? api.delete_edge(p[Math.floor(rnd() * p.length)] >> 1) : -1; },
     moveNode: (m) => { const n = pick(m.nodes); return api.move_node(n.id, n.x + (rnd() - 0.5) * 120, n.y + (rnd() - 0.5) * 120); },
@@ -232,7 +232,7 @@ function ops(api, rnd) {
         if (hop) { node = at.get(e.a === node.id ? e.b : e.a) ?? node; continue; }
         const a = at.get(e.a), b = at.get(e.b), far = e.a === node.id ? b : a, what = pick(['station', 'station', 'delete', 'double', 'oneway', 'node']);
         if (what === 'delete') return api.delete_edge(e.id);
-        if (what === 'double') return api.double_up(e.id);
+        if (what === 'double') return api.set_edges_tracks(Uint32Array.from([e.id]), 2);
         if (what === 'oneway') return e.tracks === 1 ? api.set_edge_oneway(e.id, pick([0, 1, 2, 3])) : -1;
         if (what === 'node') return far && far.ports === 2 && !far.platform ? api.add_station(1, far.id, 0, 0, pick([120, 200, 300]), 'Ash') : -1;
         return a && b ? api.add_station(2, e.id, (a.x + b.x) / 2, (a.y + b.y) / 2, 160, 'Oak') : -1;
