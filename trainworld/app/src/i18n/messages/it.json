@@ -493,6 +493,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Rallenta i tram di {wait} nell'ora di punta mattutina} midday {Rallenta i tram di {wait} a mezzogiorno} afternoon {Rallenta i tram di {wait} nell'ora di punta serale} evening {Rallenta i tram di {wait} di sera} other {Rallenta i tram di {wait} di notte}}} other {{period, select, morning {Rallenta i treni di {wait} nell'ora di punta mattutina} midday {Rallenta i treni di {wait} a mezzogiorno} afternoon {Rallenta i treni di {wait} nell'ora di punta serale} evening {Rallenta i treni di {wait} di sera} other {Rallenta i treni di {wait} di notte}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {con questa domanda, rallenta i tram di {wait}} other {con questa domanda, rallenta i treni di {wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} tram all'ora} other {{now}/{max} treni all'ora}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} tram all'ora (tram in eccesso fermi)} other {{now}/{max} treni all'ora (treni in eccesso fermi)}}",
   "capacityMarkers.use": "{kind} al {load} della capacità",
   "cities.all": "Tutte le città",
   "cities.allCountries": "Tutti i paesi",

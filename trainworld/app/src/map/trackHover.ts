@@ -110,7 +110,7 @@ function lineTip(n: NetworkBuffers, w: WorldView | null, dv: DemandView | null, 
   if (atCap) {
     out.push(Object.assign(document.createElement("div"), { textContent: t("trackHover.atCapacityIn", { period: PERIOD_CODE[p] }), style: "color: var(--bad)" }));
     // T-4794: its trains an hour against the most it takes, as its capacity dot says them
-    const use = tphRow(atCap.rho, atCap.tph, st?.tram ? "tram" : "train");
+    const use = tphRow(atCap, st?.tram ? "tram" : "train");
     if (use) out.push(use);
   }
   // T-2236: the crowding mark's load (the boarding account's busiest hour), on its crowding colour

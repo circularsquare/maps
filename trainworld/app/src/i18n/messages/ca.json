@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Retarda els tramvies {wait} a l’hora punta del matí} midday {Retarda els tramvies {wait} al migdia} afternoon {Retarda els tramvies {wait} a l’hora punta de la tarda} evening {Retarda els tramvies {wait} al vespre} other {Retarda els tramvies {wait} a la nit}}} other {{period, select, morning {Retarda els trens {wait} a l’hora punta del matí} midday {Retarda els trens {wait} al migdia} afternoon {Retarda els trens {wait} a l’hora punta de la tarda} evening {Retarda els trens {wait} al vespre} other {Retarda els trens {wait} a la nit}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {amb aquesta demanda, retarda els tramvies {wait}} other {amb aquesta demanda, retarda els trens {wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} tramvies per hora} other {{now}/{max} trens per hora}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} tramvies per hora (tramvies extra retinguts)} other {{now}/{max} trens per hora (trens extra retinguts)}}",
   "capacityMarkers.use": "{kind}: {load} de la capacitat",
   "cities.all": "Totes les ciutats",
   "cities.allCountries": "Tots els països",

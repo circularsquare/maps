@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {朝ラッシュ時はトラムが{wait}遅れる} midday {日中はトラムが{wait}遅れる} afternoon {夕ラッシュ時はトラムが{wait}遅れる} evening {夜はトラムが{wait}遅れる} other {深夜はトラムが{wait}遅れる}}} other {{period, select, morning {朝ラッシュ時は列車が{wait}遅れる} midday {日中は列車が{wait}遅れる} afternoon {夕ラッシュ時は列車が{wait}遅れる} evening {夜は列車が{wait}遅れる} other {深夜は列車が{wait}遅れる}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {この需要ではトラムが{wait}遅れる} other {この需要では列車が{wait}遅れる}}",
   "capacityMarkers.tph": "{vehicle, select, tram {毎時{now}/{max}本} other {毎時{now}/{max}本}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {毎時{now}/{max}本（超過分のトラムは待機）} other {毎時{now}/{max}本（超過分の列車は待機）}}",
   "capacityMarkers.use": "{kind}：容量の{load}",
   "cities.all": "全都市",
   "cities.allCountries": "すべての国",

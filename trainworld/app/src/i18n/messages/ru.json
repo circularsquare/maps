@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Трамваи замедляются на {wait} в утренний час пик} midday {Трамваи замедляются на {wait} днём} afternoon {Трамваи замедляются на {wait} в вечерний час пик} evening {Трамваи замедляются на {wait} вечером} other {Трамваи замедляются на {wait} ночью}}} other {{period, select, morning {Поезда замедляются на {wait} в утренний час пик} midday {Поезда замедляются на {wait} днём} afternoon {Поезда замедляются на {wait} в вечерний час пик} evening {Поезда замедляются на {wait} вечером} other {Поезда замедляются на {wait} ночью}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {при таком спросе трамваи замедляются на {wait}} other {при таком спросе поезда замедляются на {wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} трамваев в час} other {{now}/{max} поездов в час}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} трамваев в час (лишние трамваи простаивают)} other {{now}/{max} поездов в час (лишние поезда простаивают)}}",
   "capacityMarkers.use": "{kind}: занято {load} вместимости",
   "cities.all": "Все города",
   "cities.allCountries": "Все страны",

@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {출근 시간대에 트램 {wait} 지연} midday {낮에 트램 {wait} 지연} afternoon {퇴근 시간대에 트램 {wait} 지연} evening {저녁에 트램 {wait} 지연} other {심야에 트램 {wait} 지연}}} other {{period, select, morning {출근 시간대에 열차 {wait} 지연} midday {낮에 열차 {wait} 지연} afternoon {퇴근 시간대에 열차 {wait} 지연} evening {저녁에 열차 {wait} 지연} other {심야에 열차 {wait} 지연}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {이 수요에서 트램 {wait} 지연} other {이 수요에서 열차 {wait} 지연}}",
   "capacityMarkers.tph": "{vehicle, select, tram {시간당 트램 {now}/{max}대} other {시간당 열차 {now}/{max}대}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {시간당 트램 {now}/{max}대 (초과 트램 대기)} other {시간당 열차 {now}/{max}대 (초과 열차 대기)}}",
   "capacityMarkers.use": "{kind}: 수송력 {load} 사용",
   "cities.all": "모든 도시",
   "cities.allCountries": "모든 나라",

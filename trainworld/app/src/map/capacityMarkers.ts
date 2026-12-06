@@ -59,21 +59,31 @@ export function capacityDot(rho: number, over: boolean): string {
     + `<path d="M0 0L${x} ${y}" stroke="${HAND_INK}" stroke-width="1.5" stroke-linecap="round"/><circle r="1.1" fill="${HAND_INK}"/></svg>`;
 }
 
+/** Threshold above which a resource is shown as >100% of capacity, matching `Math.round(rho * 100) > 100`. */
+const OVER_RHO = 1.005;
+
+export type LoadSpot = { rho: number; tph: number; held?: boolean };
+
 /** The dot's hover: what it is at what utilisation, its trains an hour against the most it takes,
  * and each train's wait in the period in force (`period`, an index into `PERIODS`; T-3542). */
-export function capacityTip(kind: number, rho: number, tph: number, waitS: number, period: number, vehicle: Vehicle = "train"): string[] {
-  const k = capacityKind(kind, vehicle);
-  const tip = [t("capacityMarkers.use", { kind: k.short, load: rho > 1.005 ? ">100%" : `${tNumber(Math.round(rho * 100))}%` })];
-  const use = tphRow(rho, tph, vehicle);
+export function capacityTip(m: Pick<Spot, "kind" | "rho" | "tph" | "delayS" | "held">, period: number, vehicle: Vehicle = "train"): string[] {
+  const k = capacityKind(m.kind, vehicle);
+  const tip = [t("capacityMarkers.use", { kind: k.short, load: m.rho > OVER_RHO ? ">100%" : `${tNumber(Math.round(m.rho * 100))}%` })];
+  const use = tphRow(m, vehicle);
   if (use) tip.push(use);
-  if (Math.round(waitS) >= 2) tip.push(PERIOD_CODE[period] ? t("capacityMarkers.slowsIn", { period: PERIOD_CODE[period], wait: duration(waitS), vehicle }) : t("capacityMarkers.slowsThis", { wait: duration(waitS), vehicle }));
+  if (Math.round(m.delayS) >= 2) tip.push(PERIOD_CODE[period] ? t("capacityMarkers.slowsIn", { period: PERIOD_CODE[period], wait: duration(m.delayS), vehicle }) : t("capacityMarkers.slowsThis", { wait: duration(m.delayS), vehicle }));
   return tip;
 }
 
 /** A spot's trains an hour against the most it takes ("12/30 trains per hour"), the dot's hover's and the track hovers' (T-4794);
- * none where no train runs. */
-export function tphRow(rho: number, tph: number, vehicle: Vehicle = "train"): string | null {
-  return rho > 0 ? t("capacityMarkers.tph", { now: tNumber(Math.round(tph)), max: tNumber(Math.round(tph / rho)), vehicle }) : null;
+ * none where no train runs. Floors the unrounded ceiling and caps `now` at `max` unless trains are held over capacity so
+ * independent rounding never invents an overload. */
+export function tphRow(spot: LoadSpot, vehicle: Vehicle = "train"): string | null {
+  if (!(spot.rho > 0)) return null;
+  const max = Math.max(1, Math.floor(spot.tph / spot.rho + 1e-9));
+  const rawNow = Math.round(spot.tph);
+  const now = spot.held && spot.rho > OVER_RHO ? rawNow : Math.min(rawNow, max);
+  return t(spot.held ? "capacityMarkers.tphHeld" : "capacityMarkers.tph", { now: tNumber(now), max: tNumber(max), vehicle });
 }
 
 type Spot = WorldView["capacity"][number][number];
@@ -88,7 +98,7 @@ export function flatLoadRow(w: WorldView, period: number, x: number, y: number, 
   const near = SAME_SPOT_M * kAtY(y);
   let best: Spot | null = null;
   for (const s of w.flatLoads[period] ?? []) if (s.kind === kind && Math.abs(s.x - x) <= near && Math.abs(s.y - y) <= near && (!best || worstFirst(s, best) < 0)) best = s;
-  return best && tphRow(best.rho, best.tph, tramSpot(w, best.x, best.y) ? "tram" : "train");
+  return best && tphRow(best, tramSpot(w, best.x, best.y) ? "tram" : "train");
 }
 
 export class CapacityMarkers {
@@ -152,7 +162,7 @@ export class CapacityMarkers {
       el.className = "cap-mark";
       el.innerHTML = capacityDot(m.rho, !!m.held);
       const node = nearestNode(w, m.x, m.y, "track");
-      const tip = capacityTip(m.kind, m.rho, m.tph, m.delayS, level, node && (node.kind === 2 || node.kind === 3) ? "tram" : "train");
+      const tip = capacityTip(m, level, node && (node.kind === 2 || node.kind === 3) ? "tram" : "train");
       const junction = m.kind === 4 ? junctions[i] : null;
       if (junction !== null) el.classList.add("link");
       const point = (e: MouseEvent) => {

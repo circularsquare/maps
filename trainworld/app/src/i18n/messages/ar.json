@@ -493,6 +493,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {يبطّئ الترام بمقدار {wait} في ذروة الصباح} midday {يبطّئ الترام بمقدار {wait} في منتصف النهار} afternoon {يبطّئ الترام بمقدار {wait} في ذروة المساء} evening {يبطّئ الترام بمقدار {wait} في المساء} other {يبطّئ الترام بمقدار {wait} في الليل}}} other {{period, select, morning {يبطّئ القطارات بمقدار {wait} في ذروة الصباح} midday {يبطّئ القطارات بمقدار {wait} في منتصف النهار} afternoon {يبطّئ القطارات بمقدار {wait} في ذروة المساء} evening {يبطّئ القطارات بمقدار {wait} في المساء} other {يبطّئ القطارات بمقدار {wait} في الليل}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {عند هذا الطلب، يبطّئ الترام بمقدار {wait}} other {عند هذا الطلب، يبطّئ القطارات بمقدار {wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} ترام في الساعة} other {{now}/{max} قطار في الساعة}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} ترام في الساعة (الترام الإضافي متوقف)} other {{now}/{max} قطار في الساعة (القطارات الإضافية متوقفة)}}",
   "capacityMarkers.use": "{kind} بنسبة {load} من السعة",
   "cities.all": "جميع المدن",
   "cities.allCountries": "جميع الدول",

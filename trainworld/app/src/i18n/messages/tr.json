@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Sabah yoğunluğunda tramvayları {wait} yavaşlatır} midday {Öğle saatlerinde tramvayları {wait} yavaşlatır} afternoon {Akşam yoğunluğunda tramvayları {wait} yavaşlatır} evening {Akşam saatlerinde tramvayları {wait} yavaşlatır} other {Gece tramvayları {wait} yavaşlatır}}} other {{period, select, morning {Sabah yoğunluğunda trenleri {wait} yavaşlatır} midday {Öğle saatlerinde trenleri {wait} yavaşlatır} afternoon {Akşam yoğunluğunda trenleri {wait} yavaşlatır} evening {Akşam saatlerinde trenleri {wait} yavaşlatır} other {Gece trenleri {wait} yavaşlatır}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {bu talepte tramvayları {wait} yavaşlatır} other {bu talepte trenleri {wait} yavaşlatır}}",
   "capacityMarkers.tph": "{vehicle, select, tram {Saatte {now}/{max} tramvay} other {Saatte {now}/{max} tren}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {Saatte {now}/{max} tramvay (fazla tramvaylar bekletiliyor)} other {Saatte {now}/{max} tren (fazla trenler bekletiliyor)}}",
   "capacityMarkers.use": "{kind}: kapasite {load}",
   "cities.all": "Tüm şehirler",
   "cities.allCountries": "Tüm ülkeler",

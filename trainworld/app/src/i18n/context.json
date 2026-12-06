@@ -502,6 +502,7 @@
   "capacityKinds.heldTip": "Hover on the held-trains alert, after its figure. vehicle: train or tram.",
   "capacityMarkers.use": "Hover tag over a capacity dot on the map, first row. kind: the bottleneck's short name, \"Platform\" or \"Single track\"; load: \"85%\" or \">100%\".",
   "capacityMarkers.tph": "Hover tag over a capacity dot, second row. now: trains per hour running, \"12\"; max: the most the spot takes, \"15\". vehicle: train or tram (a tram's track and stops have their own words).",
+  "capacityMarkers.tphHeld": "Hover tag over a capacity dot or flat junction/crossing, second row, when extra trains are held out of service because the spot is full. now: trains per hour scheduled, \"12\"; max: the most the spot takes, \"11\". vehicle: train or tram.",
   "capacityMarkers.slows": "Hover tag over a capacity dot, third row. demand: the demand level in force, \"high\"; wait: each train's wait, \"2 min\". vehicle: train or tram (a tram's track and stops have their own words).",
   "capacityMarkers.slowsIn": "Hover tag over a capacity dot, third row: each train's delay there in the period now. wait: \"2 min\". period: morning (06:00-10:00), midday (10:00-16:00), afternoon (16:00-20:00, the evening peak), evening (20:00-24:00) or night. vehicle: train or tram (a tram's track and stops have their own words).",
   "capacityMarkers.slowsThis":"Hover tag over a capacity dot, third row, when the demand level is not known. wait: \"2 min\". vehicle: train or tram (a tram's track and stops have their own words).",

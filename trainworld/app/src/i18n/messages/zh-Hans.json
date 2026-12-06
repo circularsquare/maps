@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {早高峰时，每辆有轨电车延误{wait}} midday {日间，每辆有轨电车延误{wait}} afternoon {晚高峰时，每辆有轨电车延误{wait}} evening {晚间，每辆有轨电车延误{wait}} other {深夜，每辆有轨电车延误{wait}}}} other {{period, select, morning {早高峰时，每趟列车延误{wait}} midday {日间，每趟列车延误{wait}} afternoon {晚高峰时，每趟列车延误{wait}} evening {晚间，每趟列车延误{wait}} other {深夜，每趟列车延误{wait}}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {在当前需求下，每辆有轨电车延误{wait}} other {在当前需求下，每趟列车延误{wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {每小时{now}/{max}班} other {每小时{now}/{max}班}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {每小时{now}/{max}班（超出有轨电车待命）} other {每小时{now}/{max}班（超出列车待命）}}",
   "capacityMarkers.use": "{kind}运力已用{load}",
   "cities.all": "所有城市",
   "cities.allCountries": "所有国家",

@@ -501,6 +501,7 @@
   "capacityKinds.heldTip": "{vehicle, select, tram {Some trams wait at the ends of the line because the track is full.} other {Some trains wait at the ends of the line because the track is full.}}",
   "capacityMarkers.use": "{kind} at {load} of capacity",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} trams per hour} other {{now}/{max} trains per hour}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} trams per hour (extra trams held)} other {{now}/{max} trains per hour (extra trains held)}}",
   "capacityMarkers.slows": "{vehicle, select, tram {at {demand} demand, slows trams by {wait}} other {at {demand} demand, slows trains by {wait}}}",
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Slows trams by {wait} in the morning peak} midday {Slows trams by {wait} at midday} afternoon {Slows trams by {wait} in the evening peak} evening {Slows trams by {wait} in the evening} other {Slows trams by {wait} at night}}} other {{period, select, morning {Slows trains by {wait} in the morning peak} midday {Slows trains by {wait} at midday} afternoon {Slows trains by {wait} in the evening peak} evening {Slows trains by {wait} in the evening} other {Slows trains by {wait} at night}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {at this demand, slows trams by {wait}} other {at this demand, slows trains by {wait}}}",

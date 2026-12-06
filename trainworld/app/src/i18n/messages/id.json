@@ -473,6 +473,7 @@
   "capacityMarkers.slowsIn": "{vehicle, select, tram {{period, select, morning {Trem tertahan {wait} saat puncak pagi} midday {Trem tertahan {wait} saat siang} afternoon {Trem tertahan {wait} saat puncak sore} evening {Trem tertahan {wait} saat malam} other {Trem tertahan {wait} saat dini hari}}} other {{period, select, morning {Kereta tertahan {wait} saat puncak pagi} midday {Kereta tertahan {wait} saat siang} afternoon {Kereta tertahan {wait} saat puncak sore} evening {Kereta tertahan {wait} saat malam} other {Kereta tertahan {wait} saat dini hari}}}}",
   "capacityMarkers.slowsThis": "{vehicle, select, tram {pada permintaan ini, trem tertahan {wait}} other {pada permintaan ini, kereta tertahan {wait}}}",
   "capacityMarkers.tph": "{vehicle, select, tram {{now}/{max} trem per jam} other {{now}/{max} kereta per jam}}",
+  "capacityMarkers.tphHeld": "{vehicle, select, tram {{now}/{max} trem per jam (trem berlebih tertahan)} other {{now}/{max} kereta per jam (kereta berlebih tertahan)}}",
   "capacityMarkers.use": "{kind}: {load} kapasitas",
   "cities.all": "Semua kota",
   "cities.allCountries": "Semua negara",
