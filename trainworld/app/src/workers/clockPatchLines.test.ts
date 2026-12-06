@@ -221,17 +221,20 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   assert(typeof res !== "string" && res.lines.length === 1 && !res.lines[0].broken, `still-broken line path update: ${JSON.stringify(res)}`);
 }
 
-// 6. Still-refused cases: new line, ALL noted, unbroken ok/running flip
+// 6. Still-refused cases: new line, ALL noted, bus/BRT line update, blueprint -> partly-built
 {
   const l1 = makeLineRow(1);
   assert(movedPaths(makeFakeApi({ noted: [99], owes: false, live: [] }), new Map([[1, l1]])) === "line 99 new", "new line refused");
   assert(movedPaths(makeFakeApi({ noted: [0xffffffff], owes: false, live: [] }), new Map([[1, l1]])) === "every line noted", "ALL noted refused");
-  const flipped = makeFakeApi({
-    noted: [1],
-    owes: false,
-    live: [{ id: 1, ok: false, running: false, broken: false, path: [10], stops: [1, 2] }],
-  });
-  assert(movedPaths(flipped, new Map([[1, l1]])) === "line 1 starts or stops running", "ok/running flip refused when not broken");
+  const busLine = makeLineRow(5, { ok: true, running: false, bus: { built: false, ferry: false, brt: false, brtBp: false } as unknown as ClockLine["bus"] });
+  const busConstructed = makeFakeApi({ noted: [5], owes: false, live: [{ id: 5, ok: true, running: true, broken: false, path: [], stops: [] }] });
+  assert(movedPaths(busConstructed, new Map([[5, busLine]])) === "line 5 bus", "live bus/BRT construct falls back to full state");
+  const busDeleted = makeFakeApi({ noted: [5], owes: true, live: [] });
+  const busDelRes = movedPaths(busDeleted, new Map([[5, busLine]]));
+  assert(typeof busDelRes !== "string" && JSON.stringify(busDelRes.goneLines) === "[5]", "deleted bus line still patches via goneLines");
+  const bpLine = makeLineRow(6, { ok: true, running: false, path: [10, 12, 14], stops: [1, 2, 3] });
+  const nowPart = makeFakeApi({ noted: [6], owes: false, live: [{ id: 6, ok: true, running: true, broken: false, path: [10, 12, 14], runPath: [10, 12], part: [0, 2, 0, 2], stops: [1, 2, 3], runStops: [1, 2] }] });
+  assert(movedPaths(nowPart, new Map([[6, bpLine]])) === "line 6's stops", "blueprint -> partly-built refuses patch");
 }
 
 // 7. Sequential patches: break line 1, then delete line 1 -> absent from result
@@ -299,6 +302,78 @@ function makeFakeApi(opts: { noted: number[]; owes: boolean; live: FakeLine[] })
   patchedLines.clear();
   const nextBreak = movedPaths(breakApi, posted, patchedLines);
   assert(typeof nextBreak !== "string" && nextBreak.lines.length === 1 && nextBreak.lines[0].broken === true, "fast breaking delete works again after patchedLines cleared");
+}
+
+// 10. TS-2 A4 Construct: blueprint rail line starts running (same path) + patchedLines undo guard
+{
+  const bp = makeLineRow(10, { ok: true, running: false, path: [10, 12], stops: [1, 2] });
+  const posted = new Map([[10, bp]]);
+  const patchedLines = new Set<number>();
+
+  const constructApi = makeFakeApi({
+    noted: [10],
+    owes: false,
+    live: [{ id: 10, ok: true, running: true, broken: false, path: [10, 12], stops: [1, 2] }],
+  });
+  const res = movedPaths(constructApi, posted, patchedLines);
+  assert(typeof res !== "string" && res.lines.length === 1, `expected blueprint->running patch, got ${JSON.stringify(res)}`);
+  assert(res.lines[0].ok === true && res.lines[0].running === true && !res.lines[0].clearPlan, `unexpected patch fields: ${JSON.stringify(res.lines[0])}`);
+  for (const l of res.lines) patchedLines.add(l.id);
+
+  const patched = applyLinePatch([bp], res.lines, res.goneLines);
+  assert(patched.length === 1 && patched[0].ok === true && patched[0].running === true, "applyLinePatch marks constructed line running");
+
+  // Immediate undo before full state posts: patchedLines refuses incremental patch cleanly
+  const undoApi = makeFakeApi({
+    noted: [10],
+    owes: false,
+    live: [{ id: 10, ok: true, running: false, broken: false, path: [10, 12], stops: [1, 2] }],
+  });
+  const undoRes = movedPaths(undoApi, posted, patchedLines);
+  assert(typeof undoRes === "string" && undoRes !== NEED_SETTLE, `undo after fast Construct must refuse patch without NEED_SETTLE, got ${JSON.stringify(undoRes)}`);
+
+  patchedLines.clear();
+  const again = movedPaths(constructApi, posted, patchedLines);
+  assert(typeof again !== "string" && again.lines.length === 1 && again.lines[0].running === true, "fast Construct works again after patchedLines cleared");
+}
+
+// 11. TS-2 A4 Construct: partly-built rail line finishes its planPath -> clearPlan
+{
+  const partLine = makeLineRow(11, {
+    ok: true,
+    running: true,
+    path: [10, 12],
+    planPath: [10, 12, 14],
+    stops: [1, 2],
+    planStops: [1, 2, 3],
+    stopStart: 0,
+  });
+  const finishedApi = makeFakeApi({
+    noted: [11],
+    owes: false,
+    live: [{ id: 11, ok: true, running: true, broken: false, path: [10, 12, 14], stops: [1, 2, 3] }],
+  });
+  const res = movedPaths(finishedApi, new Map([[11, partLine]]));
+  assert(typeof res !== "string" && res.lines.length === 1, `expected clearPlan patch, got ${JSON.stringify(res)}`);
+  assert(res.lines[0].clearPlan === true && JSON.stringify(res.lines[0].path) === "[10,12,14]", `clearPlan patch: ${JSON.stringify(res.lines[0])}`);
+
+  const patched = applyLinePatch([partLine], res.lines, res.goneLines);
+  assert(patched[0].planPath === undefined && patched[0].planStops === undefined && patched[0].stopStart === undefined, "plan fields cleared");
+  assert(JSON.stringify(patched[0].path) === "[10,12,14]" && JSON.stringify(patched[0].stops) === "[1,2,3]", "full path and stops applied");
+}
+
+// 12. Finding 3: unchanged noted bus/ferry line keeps fast patch; owed bus settles first; changed bus falls back
+{
+  const busLine = makeLineRow(12, { ok: true, running: true, path: [], stops: [], bus: { built: true, ferry: false, brt: false, brtBp: false } as unknown as ClockLine["bus"] });
+  const unchangedSettled = makeFakeApi({ noted: [12], owes: false, live: [{ id: 12, ok: true, running: true, broken: false, path: [], stops: [] }] });
+  const res = movedPaths(unchangedSettled, new Map([[12, busLine]]));
+  assert(typeof res !== "string" && res.lines.length === 0 && res.goneLines.length === 0, `unchanged bus line should keep fast patch, got ${JSON.stringify(res)}`);
+
+  const unchangedOwed = makeFakeApi({ noted: [12], owes: true, live: [{ id: 12, ok: true, running: true, broken: false, path: [], stops: [] }] });
+  assert(movedPaths(unchangedOwed, new Map([[12, busLine]])) === NEED_SETTLE, "noted bus line while owed settles before deciding");
+
+  const changedBus = makeFakeApi({ noted: [12], owes: false, live: [{ id: 12, ok: true, running: false, broken: false, path: [], stops: [] }] });
+  assert(movedPaths(changedBus, new Map([[12, busLine]])) === "line 12 bus", "changed bus line still falls back to full state");
 }
 
 console.log("clockPatchLines.test.ts: all assertions passed");

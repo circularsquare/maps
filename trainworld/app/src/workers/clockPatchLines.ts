@@ -40,7 +40,7 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
     if (!now) { goneLines.push(id); continue; }
     const broken = api.line_broken(id);
     if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
-    if (owed && (broken !== row.broken || row.planPath || row.backStops?.length)) return NEED_SETTLE;
+    if (owed && (row.bus || broken !== row.broken || row.planPath || row.backStops?.length)) return NEED_SETTLE;
     const plan = api.line_path(id), at = api.line_part(id), part = at.length === 4;
     // When services are owed, `line_run_rows` still holds pre-edit edge ids, while `line_back_path` reads the updated
     // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `plan`).
@@ -51,12 +51,19 @@ export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, Clock
         return bp.length ? bp : row.runRows?.back.length ? Array.from(plan, (p) => p ^ 1).reverse() : [];
       })();
     const run = part ? api.line_run_path(id) : plan;
-    if (part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
-    if ((now[0] === 1) !== row.ok || (now[1] === 1) !== row.running) return `line ${id} starts or stops running`;
-    if (part !== !!row.planPath) return `line ${id}'s plan`;
+    const ok = now[0] === 1, running = now[1] === 1;
+    if (ok === row.ok && running === row.running && part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
+    if (row.bus) return `line ${id} bus`;
     if (!same(api.line_stops(id), row.planStops ?? row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
     if (part && (!same(api.line_run_stops(id), row.stops) || at[0] !== row.stopStart)) return `line ${id}'s stops`;
-    lines.push({ id, path: [...run], ...(part ? { planPath: [...plan] } : {}), ...(back.length ? { back: [...back] } : {}) });
+    lines.push({
+      id,
+      path: [...run],
+      ok,
+      running,
+      ...(part ? { planPath: [...plan] } : row.planPath ? { clearPlan: true as const } : {}),
+      ...(back.length ? { back: [...back] } : {}),
+    });
   }
   return { lines, goneLines };
 }
@@ -74,7 +81,8 @@ export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] =
     if (q.broken) { out.push({ ...l, broken: true, ok: false, running: false, path: q.path, planPath: undefined, runRows: undefined }); continue; }
     const back = (q.back ?? []).flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]);
     const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back, faded: [] } : undefined;
-    out.push({ ...l, path: q.path, ...(q.planPath ? { planPath: q.planPath } : {}), ...(runRows ? { runRows } : {}) });
+    const plan = q.clearPlan ? { planPath: undefined, planStops: undefined, stopStart: undefined, stops: l.planStops ?? l.stops } : { planPath: q.planPath ?? l.planPath };
+    out.push({ ...l, path: q.path, ...plan, ...(runRows ? { runRows } : {}), ok: q.ok ?? l.ok, running: q.running ?? l.running });
   }
   return out;
 }

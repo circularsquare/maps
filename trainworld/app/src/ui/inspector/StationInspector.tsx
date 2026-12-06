@@ -271,7 +271,7 @@ export function StationInspector({ id }: { id: string }) {
     }
   };
   const construct = async () => {
-    const a = await edit({ op: "construct", edges: [], stations: [s.num] });
+    const a = await edit({ op: "construct", edges: [], stations: [s.num] }, false, false, "click");
     if (a.ok) {
       for (const n of nodeNums) live.overlay?.renderer.setHeldStation(n, null);
       live.overlay?.invalidate();

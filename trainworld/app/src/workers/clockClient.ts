@@ -34,9 +34,10 @@ import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
-import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { applyLinePatch } from "./clockPatchLines";
+import { ChargeShareTracker } from "./clockShares";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
 import type { NetworkBuffers } from "../map/networkTypes";
@@ -57,7 +58,7 @@ import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "
 import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "../game/terrain";
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, pendingAnswer, pendingClear, pendingPatchIn, pendingSent, pendingTaken, pendingWord } from "../game/pending";
-import { clickNetClear, setClickWorld } from "../map/clickMap";
+import { clickNetClear, clickWorld, setClickWorld } from "../map/clickMap";
 import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
   downloadSave, gameStamp, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost, toStartMenu,
@@ -800,9 +801,14 @@ export class ClockClient {
   private checkPatched(st: ClockState, order: number) {
     const before = this.patchLog.filter((x) => x.order < order);
     if (before.length && before.every((x) => x.p)) {
-      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; planPath?: number[]; back: number[]; broken?: true; ok?: false; running?: false } | null>() };
+      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; planPath?: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
       for (const { p } of before) {
-        for (const l of p!.lines ?? []) pr.lines.set(l.id, { path: l.path, planPath: l.planPath, back: l.back ?? [], ...(l.broken ? { broken: true as const, ok: false as const, running: false as const } : {}) });
+        for (const l of p!.lines ?? []) pr.lines.set(l.id, {
+          path: l.path,
+          planPath: l.planPath,
+          back: l.back ?? [],
+          ...(l.broken ? { broken: true as const, ok: false, running: false } : { ok: l.ok, running: l.running }),
+        });
         for (const id of p!.goneLines ?? []) pr.lines.set(id, null);
         for (const r of p!.edges) pr.edges.set(r.id, r);
         for (const id of p!.goneEdges) pr.edges.set(id, null);
@@ -824,7 +830,10 @@ export class ClockClient {
         const s = st.lines.find((x) => x.id === id);
         if (!s) continue;
         if (!l) bad.push(`line ${id} patched out, in the state`); // i18n-ignore: diagnostics, not shown to players
-        else if (JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: backPathOf(s.runRows), ...(l.broken ? { broken: s.broken, ok: s.ok, running: s.running } : {}) })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
+        else {
+          const snap = { path: s.path, planPath: s.planPath, back: backPathOf(s.runRows), broken: s.broken, ok: s.ok, running: s.running };
+          if (Object.entries(l).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(snap[k as keyof typeof snap]))) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
+        }
       }
       if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
     }
@@ -914,8 +923,8 @@ export class ClockClient {
     return !world.peek() ? "load" : st.anchor && this.anchorOf(st.anchor) !== anchor() ? "redraw" : st.net ? "network" : "state";
   }
 
-  /** T-1407: a paying edit answered ahead of its state, whose money's split is read off that state */
-  private earlyShares: { seq: number; line?: number; paid?: PaidFor } | null = null;
+  /** before/after worlds for paid edits answered ahead of `state` (via `MapPatch` or `early`) */
+  private shares = new ChargeShareTracker<WorldView>();
 
   private takeState(msg: Extract<FromClock, { kind: "state" }>) {
     const st = msg.state, sb = this.stateBusy;
@@ -960,9 +969,9 @@ export class ClockClient {
       pendingTaken(order, { rows: true, money: true });
     });
     if (world.value && !msg.state.rows) noteLoad("network in the page", { stations: world.value.save.stations.length, lines: world.value.save.lines.length }); // i18n-ignore: diagnostics, not shown to players
-    const es = this.earlyShares;
-    this.earlyShares = null;
-    if (es && world.value) this.post({ kind: "chargeShares", seq: es.seq, ...chargeShares(this.worldBefore, world.value, es.line, es.paid) });
+    for (const s of this.shares.onState(this.orderOf(msg), this.worldBefore, world.value!)) {
+      this.post({ kind: "chargeShares", seq: s.seq, ...chargeShares(s.before, s.after, s.line, s.paid) });
+    }
     // T-2766: rows alone leave the renderer's network as it is until the full state
     if (!msg.state.rows) this.onState(msg.state);
     if (!msg.state.rows && this.lastLoad) networkInWithoutTrips(); // T-3851: with trips off, the loaded network is the whole load
@@ -1012,6 +1021,7 @@ export class ClockClient {
         clickNetClear();
         this.patched = null;
         this.patchLog = [];
+        this.shares.clear();
         clockWorkerStatus.value = `ready in ${msg.initMs.toFixed(0)} ms`; // i18n-ignore
         this.wasmReady = true;
         noteClockStep("track model ready"); // i18n-ignore
@@ -1265,10 +1275,12 @@ export class ClockClient {
       case "applied": {
         // T-4214: the map the tools click on holds the edit now, so the clicks waiting for it go; laid before the word is
         // read, which may draw from that map (stage E, game/pending.ts `atWord`)
-        const laid = !!msg.patch && this.takePatch(msg.patch, this.orderOf(msg));
-        pendingWord(msg.seq, msg.word, this.orderOf(msg), !!msg.noNet, laid);
+        const prevClick = clickWorld(), order = this.orderOf(msg);
+        const laid = !!msg.patch && this.takePatch(msg.patch, order);
+        if (msg.patch) this.shares.noteApplied(msg.seq, order, prevClick, clickWorld());
+        pendingWord(msg.seq, msg.word, order, !!msg.noNet, laid);
         if (laid) pendingPatchIn(msg.seq);
-        else if (!msg.noNet) this.patchLog.push({ order: this.orderOf(msg), p: null });
+        else if (!msg.noNet) this.patchLog.push({ order, p: null });
         break;
       }
       case "edited": {
@@ -1279,10 +1291,9 @@ export class ClockClient {
         this.sent.delete(msg.seq);
         this.editLog.push({ worker: msg.ms, stateMs: this.lastStateMs });
         if (this.editLog.length > 40) this.editLog.shift();
-        // T-531: the world before and after this edit's state say where its money went
-        // (an early answer's world comes with its state, T-1407)
-        if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
-        else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
+        // the world before and after this edit (patched click world or full state) say where its money went
+        const sh = this.shares.onEdited(msg, this.orderOf(msg), this.worldBefore, world.value);
+        if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
         f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
         break;
       }

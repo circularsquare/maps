@@ -10,7 +10,7 @@ import { Actions } from "../widgets";
 export function MovePlanActions({ root }: { root: number }) {
   const cost = useMovePlanGroupCost(root);
   const construct = async () => {
-    const a = await edit({ op: "constructMoveGroup", root });
+    const a = await edit({ op: "constructMoveGroup", root }, false, false, "click");
     if (a.ok) say(t("movePlan.constructed", { price: money(a.charge * 1e6) }));
   };
   const discard = async () => {

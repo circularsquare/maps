@@ -740,11 +740,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4147: and a line edit's list and panel entries (`rowsFirst`), its network still to come
   const renamed = (named || rowsFirst(op)) && !early && !service && !msg.rows && sendRows();
   if (renamed) answer();
-  // T-4214: a map click's patched edit that cost nothing (`click`: a station, a delete) is answered now: the map the tools
-  // pick on holds it, so the tool waiting on the answer (a station's tries, a delete) lets the next click go. Any other
-  // edit is answered once `world` holds it, as before; a paid one waits for its state, whose world its money's split is
-  // read off (`chargeShares`).
-  const patched = !!patch && !!msg.click && !(charge > 0) && !early && !renamed && !stops;
+  // A map click's patched edit (`click`: a station, a delete, a Construct) is answered now: the map the tools pick on
+  // holds it, and paid edits require a non-empty rail patch so `chargeShares` reads an exact patched click-world pair
+  // (empty patches and bus/BRT/building edits wait cleanly for their own full state).
+  const patched = !!patch && !!msg.click && (charge <= 0 || patch.edges.length + patch.nodes.length > 0) && !early && !renamed && !stops;
   if (patched) answer();
   // T-1407: the state, the trips and the boarding hour (and the answer, so the world is up to
   // date when it arrives) after the previews asked meanwhile

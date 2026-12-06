@@ -212,7 +212,7 @@ export async function constructBlueprints() {
   const hadFree = freeStarted();
   const op = { op: "constructAll" } as const;
   // Pass quiet=true so NothingToConstruct stays silent; any other refusal still shows.
-  const a = await edit(op, true);
+  const a = await edit(op, true, false, "click");
   if (a.ok) {
     if (hadFree) live.tools?.cancelFreeStation();
     live.overlay?.renderer.clearHeldStations();

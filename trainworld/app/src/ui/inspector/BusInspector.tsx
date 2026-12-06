@@ -356,7 +356,7 @@ function BrtRow({ l, bus }: { l: LineInput; bus: ClockBus }) {
     });
   };
   const build = async () => {
-    const a = await edit({ op: "constructLine", line: l.num });
+    const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
     if (a.ok) say(t("busInspector.brtBuilt", { name: l.name, price: money(a.charge * 1e6) }));
   };
   return (
@@ -397,7 +397,7 @@ export function BusInspector({ id }: { id: string }) {
   const editingStops = tool.value === "line" && lineDraft.value.line === l.num;
 
   const build = async () => {
-    const a = await edit({ op: "constructLine", line: l.num });
+    const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
     if (a.ok) say(t("busInspector.constructed", { name: l.name, price: money(a.charge * 1e6), ferry }));
   };
   const removeNow = () => void edit({ op: "removeLine", line: l.num }, false, false, "click").then((a) => {

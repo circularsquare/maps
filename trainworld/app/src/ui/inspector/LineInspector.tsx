@@ -609,7 +609,7 @@ function RailLineInspector({ id }: { id: string }) {
   const canAuto = l.stops.length >= 2 && st.status !== "broken";
 
   const build = async () => {
-    const a = await edit({ op: "constructLine", line: l.num });
+    const a = await edit({ op: "constructLine", line: l.num }, false, false, "click");
     if (a.ok) say(tr("lineInspector.constructed", { name: l.name, price: money(a.charge * 1e6), vehicle: vehicleOf(st) }));
   };
   // T-3474: while its trains serve only part of its plan, the rows offer no edits by their own positions (the

@@ -220,7 +220,7 @@ function PickOnePiece() {
   if (!w || !e) return null;
   const cost = e.cost;
   const construct = async () => {
-    const a = await edit({ op: "construct", edges: [e.id], stations: [] });
+    const a = await edit({ op: "construct", edges: [e.id], stations: [] }, false, false, "click");
     if (a.ok) say(t("trackInspector.constructed", { price: money(a.charge * 1e6) }));
   };
   return (
