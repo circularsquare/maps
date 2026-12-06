@@ -224,6 +224,22 @@ function partsJoined(p: BpPicked, added: readonly number[]): BpPicked {
   return out;
 }
 
+/** T-5499: the pieces and stations a confirmed removal takes leave the pick, and a panel showing one of them (or, with
+ * `selected`, whatever else the removal takes) closes, at the confirm, as they leave the map: on a busy game the world
+ * holding the removal comes seconds later. The function returned brings both back when the removal is refused. */
+export function leaveAtConfirm(edges: readonly number[], stations: readonly number[], selected = false): () => void {
+  const was = bpPicked.peek(), sel = selection.peek();
+  const pick = was.edges.some((e) => edges.includes(e)) || was.stations.some((s) => stations.includes(s)) ? withoutPicked(was, { edges: [...edges], stations: [...stations] }) : was;
+  const close = selected || (sel?.kind === "track" && edges.includes(sel.edge)) || (sel?.kind === "station" && stations.includes(Number(sel.station)));
+  if (pick !== was) bpPicked.value = pick;
+  if (close) selection.value = null;
+  // (the pick first: a panel of track opened over a pick without its piece picks that piece's place again)
+  return () => {
+    if (pick !== was && bpPicked.peek() === pick) bpPicked.value = was;
+    if (close && selection.peek() === null) selection.value = sel;
+  };
+}
+
 /** `p` less the pieces in `out` (a Shift+click on a picked piece). */
 export function withoutPicked(p: BpPicked, out: BpPicked): BpPicked {
   const edges = p.edges.filter((v) => !out.edges.includes(v));
@@ -586,14 +602,14 @@ export async function removePieces(edges: number[], stations: number[], built: b
   const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", stations.length ? t("blueprintPick.stationsPicked", { n: stations.length, built }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
+    // (a piece a part was taken out of stays, as the track either side, and leaves the pick all the same)
+    const back = leaveAtConfirm(edges, stations);
     const a = await edit({ op: "removePieces", ...opParts, stations });
-    // T-3746: the panel of a removed piece clicked while plain selecting closes with it
-    const sel = selection.peek();
-    if (a.ok && sel?.kind === "track" && edges.includes(sel.edge)) selection.value = null;
-    // (a piece a part was taken out of stays, as the track either side)
-    if (a.ok && pickParts?.length) bpPicked.value = withoutPicked(bpPicked.peek(), { edges: pickParts.map((x) => x.edge), stations: [] });
     if (a.ok) say(t("remove.done", { what }));
-    else if (!a.issues.length) say(t("remove.failed"), true);
+    else {
+      back();
+      if (!a.issues.length) say(t("remove.failed"), true);
+    }
   };
   if (now) return void go();
   const lines = await lineEffects(edges, stations, parts);
@@ -665,6 +681,10 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
 effect(() => {
   const w = world.value;
   const p = bpPicked.peek();
+  // T-5499: the panel of a piece gone from the network closes (an undo of laying it, the last of its tracks removed); a
+  // piece the tools' map holds is kept, as the world may come before the edit that laid it
+  const shown = selection.peek(), cw = clickWorld();
+  if (w && shown?.kind === "track" && !edgeOf(w, shown.edge) && !(cw && edgeOf(cw, shown.edge))) selection.value = null;
   if (!w || (!p.edges.length && !p.stations.length)) return;
   const edges = new Set(w.edges.filter((e) => e.built === !!p.built).map((e) => e.id));
   const stations = new Set(w.save.stations.filter((s) => s.built === !!p.built).map((s) => s.num));

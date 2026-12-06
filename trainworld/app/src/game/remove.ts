@@ -16,6 +16,7 @@ import { clickWorld } from "../map/clickMap";
 import { planStopsOf, type WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
 import { partsOp, type PickPart } from "./pickParts";
+import { leaveAtConfirm } from "./blueprintPick";
 
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
@@ -170,11 +171,9 @@ function opOf(r: Removable): EditOp {
   return { op: "flying", node: r.node, flying: false };
 }
 
-/** The selection is the thing removed. */
+/** The selection is the thing removed, where that is no track or station (`leaveAtConfirm` tells those). */
 function selected(r: Removable): boolean {
   const s = selection.peek();
-  if (r.kind === "track") return s?.kind === "track" && s.edge === r.edge;
-  if (r.kind === "station") return s?.kind === "station" && s.station === String(r.node);
   if (r.kind === "bus") return (s?.kind === "line" || s?.kind === "train") && linesByNum(clickWorld()!).get(r.line)?.id === s.line;
   if (r.kind === "building") return s?.kind === "building" && s.id === r.id;
   return false;
@@ -200,13 +199,12 @@ export async function removeThing(r: Removable, now = false, goneM?: number) {
   if (!d) return;
   const go = async () => {
     ask.value = null;
-    const was = selected(r) ? selection.peek() : null;
     const row = deleteRun();
-    if (was) selection.value = null;
+    const back = leaveAtConfirm(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : [], selected(r));
     // T-4146: track and stations gone at the click, the lines over them as the page can tell (map/stationAhead.ts)
     const a = await edit(opOf(r), false, false, "click");
     if (!a.ok) {
-      if (was && selection.peek() === null) selection.value = was;
+      back();
       if (!a.issues.length) say(t("remove.failed"), true);
       return;
     }
