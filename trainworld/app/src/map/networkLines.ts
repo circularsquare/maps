@@ -6,7 +6,7 @@ import { rgb } from "../game/palette";
 import type { ClockLine, ClockState } from "../workers/protocol";
 import { KNOT, bandKnots, profileInto, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
-import { lineBands, type BandState } from "./lineBands";
+import { lineBands, type BandLine, type BandState } from "./lineBands";
 import { entryCover, lineRows as rowsOfLine, strokesAlong, type Cover, type EntryRow, type LineRows } from "./lineRows";
 import {
   NO_TRAIN,
@@ -105,6 +105,15 @@ export function lineChanges(was: readonly LineRow[], now: readonly LineRow[]): [
 
 /** each line row's stops, once each, its return run's own too */
 const stopsOfRow = new WeakMap<object, number[]>();
+/** each line row's matched `LineRows`, pure function of `LineRow` (immutable by reference when unchanged) */
+const lineRowsOfRow = new WeakMap<LineRow, LineRows | null>();
+const cachedLineRows = (l: LineRow): LineRows | null => {
+  if (lineRowsOfRow.has(l)) return lineRowsOfRow.get(l)!;
+  const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0;
+  const lr = rowsOfLine(l.runRows, planPath, runStart, runStart + l.path.length, backPathOf(l.runRows));
+  lineRowsOfRow.set(l, lr);
+  return lr;
+};
 const rowStops = (l: LineRow) => {
   let v = stopsOfRow.get(l);
   if (!v) stopsOfRow.set(l, (v = [...new Set([...l.stops, ...(l.backStops ?? [])])]));
@@ -878,6 +887,7 @@ export interface LinesCacheView {
   lines: Map<number, LineEntry>;
   samples: Map<number, LineSamples>;
   lineRows: Map<number, ClockState["lines"][number]>;
+  bandIn: Map<number, BandLine>;
   counts: LineCounts | null;
   tables: SampleTables | null;
   edgeLines: Map<number, Set<number>>;
@@ -900,6 +910,7 @@ export interface LinesBuildResult {
   lineIds: string[];
   touched: Set<number>;
   lineRows: Map<number, ClockState["lines"][number]>;
+  bandInSeen: Map<number, BandLine>;
   countsWas: Map<number, number> | undefined;
   counted: LineCounts & { edges: Set<number> | null; stops: Set<number> | null };
   laid: boolean;
@@ -1013,25 +1024,25 @@ export function buildLines(
   // T-4814: match each line's rows once before `lineBands`, so both `lineBands` (tracks and return-run legs) and the line
   // loop read the same `LineRows` and `backPath`
   const lrByLine = new Map<number, LineRows | null>();
-  for (const l of allLines) {
-    if (!l.ok) continue;
-    const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0;
-    lrByLine.set(l.id, rowsOfLine(l.runRows, planPath, runStart, runStart + l.path.length, backPathOf(l.runRows)));
-  }
+  for (const l of allLines) if (l.ok) lrByLine.set(l.id, cachedLineRows(l));
   lap("lines.arrays");
   // lines sharing track side by side (T-1799); T-4034: on different tracks of a piece drawn track by track, in their
   // tracks' order; T-4814: return-run legs included
   // (T-4153: the edges whose row or points may differ from the last finished build's, which the bands' last call most
   // likely had, so the bands look at those alone)
   const changed = dirty && kept0 && prevSide ? { pts: kept0.edgePts, ends: prevSide.edgeEnds, edges: diff!.removed.length ? new Set([...dirty, ...diff!.removed.map((e) => e.id)]) : dirty } : undefined;
+  const bandInSeen = new Map<number, BandLine>();
   const bandIn = allLines.map((l) => {
     if (!l.ok || l.bus) return l;
+    const kept = diff && cache.lineRows.get(l.id) === l && !touched.has(l.id) ? cache.bandIn.get(l.id) : undefined;
+    if (kept) { bandInSeen.set(l.id, kept); return kept; }
     const lr = lrByLine.get(l.id) ?? null, back = backPathOf(l.runRows);
     const twoWay = !l.oneWay && !l.oneWayByTrack, mirror = !!l.runRows?.mirror;
     const tracks = lr ? rowOffsets(l.path, lr.entries, l.pathStart ?? 0, lr, twoWay, mirror) : undefined;
     const backTracks = lr && back.length ? rowOffsets(back, lr.back, 0, lr, twoWay, mirror) : undefined;
-    if (!tracks && !back.length) return l;
-    return { ...l, ...(tracks ? { tracks } : {}), ...(back.length ? { back } : {}), ...(backTracks ? { backTracks } : {}) };
+    const row: BandLine = !tracks && !back.length ? l : { ...l, ...(tracks ? { tracks } : {}), ...(back.length ? { back } : {}), ...(backTracks ? { backTracks } : {}) };
+    bandInSeen.set(l.id, row);
+    return row;
   });
   lap("lines.bandRows");
   const bands = lineBands(bandIn, s.edges, edgePts, { state: cache.bands, ends: edgeEnds, changed });
@@ -1149,7 +1160,8 @@ export function buildLines(
     // rows (a bus, a ferry) or that they do not follow is drawn on whole pieces
     const lr = lrByLine.get(l.id) ?? null;
     const windows = lr?.windows ?? NO_WINDOWS;
-    const sides = rowSides(l, lr, planPath, runStart, runEnd, backPath);
+    const sameRow = cache.lineRows.get(l.id) === l;
+    const sides = c && diff && sameRow && !touched.has(l.id) ? c.sides : rowSides(l, lr, planPath, runStart, runEnd, backPath);
     // (where run 1 is no mirror of run 0, the stretches it takes that run 0's strokes do not cover are drawn as well)
     const rr = lr && l.runRows && !l.runRows.mirror && l.runRows.back.length ? l.runRows : null;
     const rowsKey = lr?.key ?? (l.runRows ? [...l.runRows.own, -1, ...l.runRows.back, -1, ...l.runRows.faded, -1, l.runRows.mirror ? 1 : 0] : NO_TRACKS);
@@ -1161,7 +1173,6 @@ export function buildLines(
     const termKey: readonly number[] = te0 || te1 ? [te0?.extLo ?? 0, te0?.extHi ?? 0, te0?.stubEdge ?? -1, te0?.stubLo ?? 0, te0?.stubHi ?? 0, te1?.extLo ?? 0, te1?.extHi ?? 0, te1?.stubEdge ?? -1, te1?.stubLo ?? 0, te1?.stubHi ?? 0] : NO_TRACKS;
     const stubsKept = (!te0 || te0.stubEdge < 0 || keptEdge(te0.stubEdge)) && (!te1 || te1.stubEdge < 0 || keptEdge(te1.stubEdge));
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
-    const sameRow = cache.lineRows.get(l.id) === l;
     const bandMoved = (oldB: Float32Array | null, oldOwn: Float32Array | undefined, curB: Float32Array | null, curOwn: Float32Array | undefined) => oldB === null ? curB !== null : curB === null || (oldB !== curB && oldOwn !== curOwn && !sameBand(oldB, curB));
     if (!c || c.colour !== drawId || !sameNumbers(c.sides, sides) || !sameNumbers(c.termExt, termKey) || !stubsKept || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameNumbers(c.path, planPath) || !sameNumbers(c.stops, planStops) || !sameNumbers(c.rowsKey, rowsKey))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !backPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
       netWork.lines++;
@@ -1605,7 +1616,7 @@ export function buildLines(
   }
   return {
     allLines, maxLine, lineColours, lineCars, lineTail,
-    lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows,
+    lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows, bandInSeen,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleStretch, sampleStrokeBase,
     slotsSeen, sampleTrack, lrByLine, changed, corridor: bands.corridor,
   };

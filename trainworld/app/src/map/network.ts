@@ -7,7 +7,7 @@ import type { ClockState, EdgeRails } from "../workers/protocol";
 import { newEdgeBoxes, type EdgeBoxes } from "./buildingNet";
 import { newFacilityCache, type FacilityCache } from "./facilityPlace";
 import { anchor } from "./geo";
-import { bandWork, newBandState, shiftKept, type BandState } from "./lineBands";
+import { bandWork, newBandState, shiftKept, type BandLine, type BandState } from "./lineBands";
 import { MARK_STRIDE } from "./markData";
 import {
   NO_RAMPS,
@@ -96,6 +96,7 @@ export interface NetCache {
   side: EdgeSide | null;
   /** the line rows the pieces in `lines` stand for */
   lineRows: Map<number, ClockState["lines"][number]>;
+  bandIn: Map<number, BandLine>;
   counts: LineCounts | null;
   /** each node's edges in the order stations take them (`waysAt`), and the edges and counts of lines that order is from */
   ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
@@ -130,7 +131,7 @@ export interface NetCache {
   last: { serial: number; track: EdgeEntry[]; lines: { strokes: Strokes | LineStrokes }[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), termExtra: null, serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), bandIn: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), termExtra: null, serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -144,6 +145,7 @@ export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map()
 export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, rails: ReadonlyMap<number, EdgeRails>, dx: number, dy: number) {
   cache.oneWay = null;
   cache.termExtra = null;
+  cache.bandIn.clear();
   const moved = new Map<TrackStrokes, TrackStrokes>();
   // (T-4187: packed again, so the moved segments do not leave the old ones held in the piece's buffer)
   const strokes = <S extends TrackStrokes>(s: S): S => {
@@ -296,6 +298,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   for (const [e, t] of spb.trainNew) if (t) cache.trains.set(e, t); else cache.trains.delete(e);
   cache.stations = sb.stationsSeen;
   cache.lineRows = lb.lineRows;
+  cache.bandIn = lb.bandInSeen;
   cache.side = side;
   side.input = { rows: s.edges, parts, speedParts, rails: r.edgeRails, idx: diff?.idx ?? edgeIndex(s.edges) };
   cache.nodes = { rows: s.nodes, idx: nodesNow.idx, st: sb.st, jn: mb.jn, stationIds: sb.stationIds };

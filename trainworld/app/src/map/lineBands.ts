@@ -96,7 +96,7 @@ export function setBandMode(m: string): void {
 /** `tracks` (T-4034): per path entry, the offset (m, left looking a to b) of the track it runs on where its piece is
  * drawn track by track, else NaN; absent for none. `back` / `backTracks` (T-4814): the return run's path and track
  * offsets where it uses edges `path` does not. */
-interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number>; back?: number[]; backTracks?: ArrayLike<number> }
+export interface BandLine { id: number; ok: boolean; path: number[]; bus?: unknown; tracks?: ArrayLike<number>; back?: number[]; backTracks?: ArrayLike<number> }
 /** T-4814: one run inside `lineBands`: `key` is `id` for run 0 and `BACK_KEY + id` for a return run with its own legs,
  * while `id` is always the real line id (so `order`, ribbons, and Traffic records stay keyed by the real line). */
 const BACK_KEY = 1_000_000_000;
