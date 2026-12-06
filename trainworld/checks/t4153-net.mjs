@@ -44,7 +44,7 @@ globalThis.postMessage = (m, o) => {
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, putEpoch, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf } from '@app/src/map/networkEval.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { cs, syncFrame } from '@app/src/workers/clockState.ts'; export { postCfg, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { trafficBands } from '@app/src/map/trafficBands.ts'; export { netWork, netSelfTest, stationSelfTest } from '@app/src/map/network.ts'; export { mergeNet, netIn, strokeSpans, backBaseOf } from '@app/src/map/networkEval.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -56,7 +56,7 @@ const raw = gunzipSync(readFileSync(SAVE === 'asia' ? ARTIFACTS + 't3600-asianit
 const saveBytes = raw.subarray(8 + raw.readUInt32LE(4));
 const errors = [];
 console.error = (...a) => errors.push(a.join(' '));
-app.putPatchMode('check');
+app.postCfg.patchMode = 'check';
 app.setBandCheck(true);
 if (SELF === 'orders') app.bandSelfTest(true);
 if (SELF === 'strokes') app.netSelfTest(true);
@@ -77,14 +77,14 @@ function load() {
   const api = (cur = new app.TrackApi(SAVE === 'asia' ? 139.7 : -73.985, SAVE === 'asia' ? 35.7 : 40.758, true));
   if (!api.load(saveBytes)) throw new Error('save did not load');
   api.set_unlimited(true);
-  app.putApi(api);
-  app.putEpoch(8 * 3600);
+  app.cs.api = api;
+  app.cs.epoch = 8 * 3600;
   app.syncFrame();
   app.forget(true);
   const ni = api.nodes_info(), xs = [], ys = [];
   for (let i = 0; i < ni.length; i += 10) { xs.push(ni[i + 1]); ys.push(ni[i + 2]); }
   xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
-  const [lng, lat] = app.frame.toLonLat(xs[xs.length >> 1], ys[ys.length >> 1]);
+  const [lng, lat] = app.cs.frame.toLonLat(xs[xs.length >> 1], ys[ys.length >> 1]);
   app.setAnchor(app.makeAnchor(Math.round(lng), Math.round(lat), app.anchor().version + 1));
   return api;
 }
@@ -92,8 +92,8 @@ function load() {
 function moveAnchor(dLng, dLat) {
   const a = app.anchor();
   app.setAnchor(app.makeAnchor(a.lng + dLng, a.lat + dLat, a.version + 1));
-  app.putShiftFrom(null);
-  app.putShiftWas(new Map());
+  app.mainState.shiftFrom = null;
+  app.mainState.shiftWas = new Map();
   app.edgeDrawn.clear();
   app.lineDrawn.clear();
   app.posted.net = null;

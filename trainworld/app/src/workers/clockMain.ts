@@ -17,14 +17,14 @@ import type { CapacityMarker, ClockEdge, ClockLine, ClockNode, ClockState, EdgeR
 import { railReach, railsByPiece, type PlaneRails } from "./railPolylines";
 import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
-import { buildSnapshot, busRow, complexInputs, complexOfNodes, forgetKeeps, groundK, loadsLater, keptStops, putXferSet, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
+import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
-import { checkRows, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
+import { checkRows, DiagramIn, keepPosted, netForPost, NO_PHASES, postCfg, postDiagram, posted, postState, postWhole, SAME_FIELDS } from "./clockPost";
 import { sameBytes } from "../same";
-import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, legacyAsked, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
+import { anchorSpec, applyRunFactors, cs, frameSpec, freezeCheckpoint, hourShape, packLngLat, packLocal, pinDayShift, placeLineCountries, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { lowerOverCap } from "../game/capLoad";
 
@@ -152,16 +152,16 @@ export function forget(all = false) {
     droppedBack.clear();
     pathsAllMoved = true;
     // (the model's list of lines that moved starts again with this: every line is sampled anew anyway)
-    api?.take_moved_lines();
-    api?.take_moved_spans();
+    cs.api?.take_moved_lines();
+    cs.api?.take_moved_spans();
     drift.clear();
-    shiftFrom = null;
+    mainState.shiftFrom = null;
     stateRows.reset();
     platformLines.clear();
     postWhole();
     return;
   }
-  const a = api!, edges = a.dirty_edges();
+  const a = cs.api!, edges = a.dirty_edges();
   for (const e of edges) { edgeDrawn.delete(e); edgeSpeedDrawn.delete(e); edgeMerc.delete(e); platformLines.forgetEdge(e); railStale?.add(e); }
   // T-4149: a line's runs are sampled again only where they lie anywhere new on the track; the other lines whose profiles
   // were worked out again (a settle's timing: most of a big network's lines on shared track) or that were rebuilt onto the
@@ -456,7 +456,7 @@ function drawnLists(a: TrackApi, edges: readonly ClockEdge[]): { drawn: Float32A
   listedFresh.all = false;
   listedFresh.keys.clear();
   listed = { read, edges, ...out };
-  if (patchMode === "check" && edges.some((e, k) => out.drawn[k] !== edgeDrawn.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
+  if (postCfg.patchMode === "check" && edges.some((e, k) => out.drawn[k] !== edgeDrawn.get(e.id) || out.speeds[k] !== edgeSpeedDrawn.get(e.id))) console.error("T-4291 check: the edges' points kept beside their list differ from those drawn");
   return out;
 }
 
@@ -512,13 +512,18 @@ function railLists(a: TrackApi, edges: readonly ClockEdge[]): (EdgeRails | undef
   });
 }
 
-/** T-4113: the view's bounds, west, south, east, north, from the page's "view"; a rows state reads the regions there
- * first */
-let view: [number, number, number, number] | undefined;
-export function putView(w: number, s: number, e: number, n: number) { view = [w, s, e, n]; }
+/** owned clockMain state: view bounds (T-4113), frame-conversion flag (T-308), and draw-anchor shift state (T-1170) */
+export const mainState = {
+  view: undefined as [number, number, number, number] | undefined,
+  convertedOnLoad: false,
+  shiftFrom: null as Anchor | null,
+  shiftWas: new Map<number, Float32Array>(),
+  anchorMoves: 0,
+};
 function viewRect(): [number, number, number, number] | undefined {
-  if (!view) return undefined;
-  const [x0, y0] = frame.fromLonLat(view[0], view[1]), [x1, y1] = frame.fromLonLat(view[2], view[3]);
+  const v = mainState.view;
+  if (!v) return undefined;
+  const [x0, y0] = cs.frame.fromLonLat(v[0], v[1]), [x1, y1] = cs.frame.fromLonLat(v[2], v[3]);
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
 
@@ -526,25 +531,25 @@ function viewRect(): [number, number, number, number] | undefined {
  * regions in view and the edit's own first when many are dirty (T-4113) */
 function buildState(rowsOnly = false): ClockState {
   const tq0 = performance.now();
-  const a = api!;
+  const a = cs.api!;
   // T-4272: the runs and rows of what answered edits still owe are their old ones until the follow-up's first step
-  if (patchMode === "check" && a.owes()) console.error("T-4272 check: a state was built while answered edits still owe their services");
-  stateRows.bind(a, frame);
-  StateRows.alternate = patchMode === "check";
+  if (postCfg.patchMode === "check" && a.owes()) console.error("T-4272 check: a state was built while answered edits still owe their services");
+  stateRows.bind(a, cs.frame);
+  StateRows.alternate = postCfg.patchMode === "check";
   // T-4534: ground that re-priced patched track with no patch since (a road tile mid-burst) is patched again first;
   // T-4363: any laid since the last state posted, a read dropped since included
   patchOutside(a, true);
   stateRows.begin(a, rowsOnly ? { rect: viewRect() } : undefined);
-  if (patchMode === "check") {
+  if (postCfg.patchMode === "check") {
     const [n, e] = stateRows.regions.counts(), ni = a.nodes_info().length / NODE_INFO_STRIDE, ei = a.edges_info().length / EDGE_INFO_STRIDE;
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
   }
   const edges = stateRows.edges(a);
   const { drawn, speeds: speedParts } = rowsOnly ? { drawn: [], speeds: [] } : drawnLists(a, edges);
   const rails = rowsOnly ? [] : railLists(a, edges);
-  const tq1 = performance.now(); timing.sEdges = tq1 - tq0;
+  const tq1 = performance.now(); cs.timing.sEdges = tq1 - tq0;
   platformLines.sync(edges, stateRows.changes(0), (id) => stateRows.edgeNow(id));
-  if (patchMode === "check") { const bad = platformLines.differs(edges); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} laid from changes differ from a whole sync`); }
+  if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} laid from changes differ from a whole sync`); }
   let nodes = stateRows.nodes(a, rowEnv);
   // T-3759: an older save's typed stations that showed their own names keep them, unbound (once a load,
   // not on undo)
@@ -556,36 +561,36 @@ function buildState(rowsOnly = false): ClockState {
     }
   }
   const stationCount = nodes.length;
-  const tq2 = performance.now(); timing.sNodes = tq2 - tq1;
+  const tq2 = performance.now(); cs.timing.sNodes = tq2 - tq1;
   const lines = stateRows.lines(a, rowEnv, nodes);
   platformLines.setLines(lines, stateRows.changes(2), (id) => stateRows.lineNow(id));
-  if (patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
-  const tq3 = performance.now(); timing.sLines = tq3 - tq2;
+  if (postCfg.patchMode === "check") { const bad = platformLines.differs(edges, lines); if (bad.length) console.error(`T-4291 check: the platforms' ${bad.join(", ")} from changes differ from whole ones`); }
+  const tq3 = performance.now(); cs.timing.sLines = tq3 - tq2;
   const w = stateRows.work;
-  timing.sFold = w.foldMs;
-  timing.nEdges = w.edges; timing.nNodes = w.nodes; timing.nLines = w.lines; timing.nBuses = w.buses; timing.nRegions = w.leaves; timing.nLeft = w.left;
-  if (patchMode === "check") checkRows({ edges, nodes, lines }, a, upgradesOf(a));
+  cs.timing.sFold = w.foldMs;
+  cs.timing.nEdges = w.edges; cs.timing.nNodes = w.nodes; cs.timing.nLines = w.lines; cs.timing.nBuses = w.buses; cs.timing.nRegions = w.leaves; cs.timing.nLeft = w.left;
+  if (postCfg.patchMode === "check") checkRows({ edges, nodes, lines }, a, upgradesOf(a));
   // a bus line's stops that are no station were added to the nodes by its row
   const busNodes = new Map(nodes.slice(stationCount).map((n) => [n.id, n]));
-  putLineFirstStops(new Map(lines.map((l) => {
+  cs.lineFirstStops = new Map(lines.map((l) => {
     const n = stateRows.nodeRow(l.stops[0]) ?? busNodes.get(l.stops[0]);
     return [l.id, n ? [n.lng, n.lat] : null];
-  })));
+  }));
   const tq3a = performance.now();
   placeLineCountries();
   // T-4291: from the rows by id, not a pass over every edge and node
   termEnds = terminalEnds(edges, nodes, lines, { edgeOf: { get: (id) => stateRows.edgeNow(id) }, nodeOf: { get: (id) => stateRows.nodeNow(id) }, endCount: { get: (n) => platformLines.endsAt(n) } });
-  if (patchMode === "check" && JSON.stringify([...termEnds]) !== JSON.stringify([...terminalEnds(edges, nodes, lines)])) console.error("T-4291 check: the line ends read by id differ from those of every row");
-  timing.sEnds = performance.now() - tq3a;
+  if (postCfg.patchMode === "check" && JSON.stringify([...termEnds]) !== JSON.stringify([...terminalEnds(edges, nodes, lines)])) console.error("T-4291 check: the line ends read by id differ from those of every row");
+  cs.timing.sEnds = performance.now() - tq3a;
   const tq3b = performance.now();
   let first: ClockNode | null = null;
   for (let k = 0; k < stationCount; k++) if (nodes[k].stationBuilt && (!first || nodes[k].id < first.id)) first = nodes[k];
-  putFirstBuiltAt(first ? [first.lng, first.lat] : null);
+  cs.firstBuiltAt = first ? [first.lng, first.lat] : null;
   pinFareRef();
   pinDayShift();
   syncHolidays();
   applyRunFactors();
-  const tq3c = performance.now(); timing.sSync = tq3c - tq3b;
+  const tq3c = performance.now(); cs.timing.sSync = tq3c - tq3b;
   // Keyframes: phase tables, profile meta, and run 0 of every line resampled; a line whose return run
   // takes its own way back (T-3094) has that run resampled too, in the table's second half (T-3250,
   // network.ts `backSlot`)
@@ -616,11 +621,11 @@ function buildState(rowsOnly = false): ClockState {
     lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
     nSamples += d.length / 2;
   }
-  if (patchMode === "check" && !rowsOnly) checkSamples(a, allRuns);
+  if (postCfg.patchMode === "check" && !rowsOnly) checkSamples(a, allRuns);
   const samples = new Float32Array(nSamples * 2);
   runs.reduce((o, d) => (samples.set(d, o), o + d.length), 0);
   const { sampleBend, bends } = bendTables(nSamples, runBends);
-  const tq3d = performance.now(); timing.sSamples = tq3d - tq3c;
+  const tq3d = performance.now(); cs.timing.sSamples = tq3d - tq3c;
   // T-3542: per period, read once per slot serving periods
   const slots = a.period_slots();
   const perSlot = <T>(read: (p: number) => T): T[] => {
@@ -645,18 +650,18 @@ function buildState(rowsOnly = false): ClockState {
     crossings[j + 2] = 3;
     crossings[j + 3] = packCross(inactive[k + 3], inactive[k + 5]);
   }
-  const tq4 = performance.now(); timing.sRest = tq4 - tq3; timing.sMarks = tq4 - tq3d;
+  const tq4 = performance.now(); cs.timing.sRest = tq4 - tq3; cs.timing.sMarks = tq4 - tq3d;
   const fullTrack = perSlot((p) => a.full_track_in(p));
-  const tq4a = performance.now(); timing.sFull = tq4a - tq4;
+  const tq4a = performance.now(); cs.timing.sFull = tq4a - tq4;
   const [totalCost, builtCost] = a.costs();
   // T-4299: the money kept per record against the same worked out from nothing
-  if (patchMode === "check") { const d = a.kept_check(PERIOD_HOURS); if (d) console.error(`T-4299 check: ${d}`); }
+  if (postCfg.patchMode === "check") { const d = a.kept_check(PERIOD_HOURS); if (d) console.error(`T-4299 check: ${d}`); }
   const blueprintCost = Math.max(totalCost - builtCost, 0);
-  const tq5 = performance.now(); timing.sSums = tq5 - tq4a; timing.sCosts = tq5 - tq4;
+  const tq5 = performance.now(); cs.timing.sSums = tq5 - tq4a; cs.timing.sCosts = tq5 - tq4;
   // (a rows state carries none: the tables changed stay pending for the next full one)
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
-  timing.sPhases = performance.now() - tq5; timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
-  if (patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
+  cs.timing.sPhases = performance.now() - tq5; cs.timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
+  if (postCfg.patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
   const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
   const movePlanSpreads = movePlanRows?.length ? a.move_plan_spreads() : undefined;
   return {
@@ -709,61 +714,58 @@ function buildState(rowsOnly = false): ClockState {
 /** T-4149: `f`'s answer, its time in `timing[k]` (the edit's answer carries them) */
 function timed<T>(k: string, f: () => T): T {
   const t0 = performance.now(), v = f();
-  timing[k] = performance.now() - t0;
+  cs.timing[k] = performance.now() - t0;
   return v;
 }
 
-/** whether the game just loaded was converted from an older frame (T-308), for the "loaded" message */
-export let convertedOnLoad = false;
-
 export function sendOpened() {
-  send({ kind: "opened", zones: opened ? [...opened] : null, start: startZone });
+  send({ kind: "opened", zones: cs.opened ? [...cs.opened] : null, start: startZone });
 }
 export function sendHome() {
-  send({ kind: "home", home: home ?? null });
+  send({ kind: "home", home: cs.home ?? null });
 }
 
 /** After a load or a new game: the clock, fresh state, a new snapshot for demand. */
 export function restart(t: number, from: "autosave" | "file" | "new", reason?: "rebuilt") {
-  putMidLoad(false);
+  cs.midLoad = false;
   forgetKeeps();
-  putClk({ t, rate: clk.rate, at: wallNow() });
+  cs.clk = { t, rate: cs.clk.rate, at: wallNow() };
   game++;
   saves.edited = false;
   // once per load: a rebuilt model (a panic, a side flip) is the game in hand, whose later cap falls stand (T-3165)
-  saves.loadLowered = reason !== "rebuilt" && lowerOverCap(api!);
+  saves.loadLowered = reason !== "rebuilt" && lowerOverCap(cs.api!);
   saves.dirty ||= saves.loadLowered;
   // T-284: the loaded hour counts as paid up to the clock, evenly (its trains' timing is not known yet)
-  putSettledT(t);
-  putPartHour(Math.floor(t / 3600));
-  putPartCost((t - partHour * 3600) / 3600); putPartFare(partCost);
+  cs.settledT = t;
+  cs.partHour = Math.floor(t / 3600);
+  cs.partFare = cs.partCost = (t - cs.partHour * 3600) / 3600;
   hourShape.clear();
-  putIncomePerHour(DAY_KINDS.map(() => PERIODS.map(() => 0))); // the main thread sends the new network's once demand lands
-  putRidesPerHour(DAY_KINDS.map(() => PERIODS.map(() => 0)));
-  putLineIncome(new Map()); // T-715: the old game's per line, which regions' fares were paid from
-  putLineRides(new Map());
-  putLinePoints(new Map());
-  api!.clear_riders(); // and its riders (T-164)
-  putXferSet(null);
+  cs.incomePerHour = DAY_KINDS.map(() => PERIODS.map(() => 0)); // the main thread sends the new network's once demand lands
+  cs.ridesPerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
+  cs.lineIncome = new Map(); // T-715: the old game's per line, which regions' fares were paid from
+  cs.lineRides = new Map();
+  cs.linePoints = new Map();
+  cs.api!.clear_riders(); // and its riders (T-164)
+  demandState.xferSet = null;
   forget(true);
   syncFrame();
   keep();
   sendOpened();
   sendHome();
-  send({ kind: "listOrder", lines: [...api!.list_order(0)], stations: [...api!.list_order(1)] });
-  send({ kind: "lineShapes", shapes: Object.fromEntries(lineShapes) });
-  send({ kind: "hiddenLines", lines: [...hiddenLines] });
-  send({ kind: "diagramCities", cities: diagramCities });
-  send({ kind: "newHeadway", seconds: newLineHeadway });
+  send({ kind: "listOrder", lines: [...cs.api!.list_order(0)], stations: [...cs.api!.list_order(1)] });
+  send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
+  send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
+  send({ kind: "diagramCities", cities: cs.diagramCities });
+  send({ kind: "newHeadway", seconds: cs.newLineHeadway });
   // T-5325: a network viewed from Community (`intoView` loads into no slot, "") is offered the redraw once saved and opened again
   const isView = saves.loadingInto === "";
-  const skipLegacy = legacyAsked || isView;
+  const skipLegacy = cs.legacyAsked || isView;
   // T-5414: optional getter until the Rust branch lands; empty on current-level saves, Community views and rebuilt models
-  const stoppedTurnback = reason === "rebuilt" || isView ? [] : [...((api as TrackApi & { load_stopped?: () => Iterable<number> }).load_stopped?.() ?? [])];
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback });
+  const stoppedTurnback = reason === "rebuilt" || isView ? [] : [...((cs.api as TrackApi & { load_stopped?: () => Iterable<number> }).load_stopped?.() ?? [])];
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: mainState.convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(skipLegacy ? { skipLegacyPrompt: true as const } : {}), stoppedTurnback });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
-  convertedOnLoad = false;
+  mainState.convertedOnLoad = false;
   sendState();
   clearTimeout(snapTimer);
   takeSnapWhy();
@@ -774,11 +776,6 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
 const netCache = newNetCache();
 /** the lines with trains at the last full build */
 let runningLines = "";
-/** T-1170: the anchor the drawn pieces were last laid at, while they are to move to the new one */
-export let shiftFrom: Anchor | null = null;
-/** each edge's points the pieces were laid from, at `shiftFrom` */
-export let shiftWas = new Map<number, Float32Array>();
-export let anchorMoves = 0;
 /** every this many anchor moves the pieces are laid exactly again, so float32 rounding never adds up */
 export const SHIFTS_EXACT = 8;
 /** local units: a move farther than this is laid exactly (float32's step is 0.25 there, so a moved
@@ -789,7 +786,7 @@ export const SHIFT_REACH = 2 ** 22;
  * which a full state brings after it. False, nothing sent, before the first network or while the drawn pieces are to
  * move to a new anchor (that state must be a full one). */
 export function sendRows(built?: ClockState): boolean {
-  if (!posted.net || shiftFrom) return false;
+  if (!posted.net || mainState.shiftFrom) return false;
   const t0 = performance.now();
   // T-3803: rows a follow-up built before an edit came between its pieces, with the money as it is now
   const s: ClockState = built ? { ...built, ...nowMoney(), effectiveAt: undefined, ghostFirst: undefined } : buildState(true);
@@ -797,17 +794,17 @@ export function sendRows(built?: ClockState): boolean {
   s.noTrips = true;
   s.render = { phases: NO_PHASES, meta: NO_PHASES, samples: NO_PHASES, lineTable: NO_PHASES };
   s.ms = [performance.now() - t0, 0];
-  timing.rows = s.ms[0];
+  cs.timing.rows = s.ms[0];
   const t1 = performance.now();
   postState(s, []);
-  timing.rowsPost = performance.now() - t1;
+  cs.timing.rowsPost = performance.now() - t1;
   return true;
 }
 /** T-4114: whether a rows state can go now (`sendRows`'s own test) */
-export const rowsCanGo = () => !!posted.net && !shiftFrom;
+export const rowsCanGo = () => !!posted.net && !mainState.shiftFrom;
 /** the parts of a state that can change between a follow-up's pieces without an edit: the cash and the money record
  * (the money tick, demand's money results) */
-const nowMoney = () => ({ cash: api!.cash(), money: moneyState() });
+const nowMoney = () => ({ cash: cs.api!.cash(), money: moneyState() });
 
 /** `service`: only the service changed (a train count, T-229) or a name (T-3803): the renderer's buffers are not
  * built again, which was about half the edit's time on New York's real network.
@@ -826,9 +823,9 @@ const NET_PIECES = ["network: counts and splits", "network: track", "network: li
  * `rowsBuilt` is told the rows, which go out as a rows state if one does. `boardAt`: a service edit's follow-up, begun
  * then (`loadsLater`, T-3655). */
 export function* stateSteps(service = false, effectiveAt?: number, trips = true, ghostFirst = false, split = false, rowsBuilt?: (s: ClockState) => void, boardAt?: number): Generator<void, void, void> {
-  if (midLoad) return; // (`restart` sends the loaded game's)
+  if (cs.midLoad) return; // (`restart` sends the loaded game's)
   freezeCheckpoint("build-state-start");
-  putPiece("rows");
+  cs.piece = "rows";
   const t0 = performance.now();
   const s = buildState();
   freezeCheckpoint("build-state-end", { ms: performance.now() - t0 });
@@ -836,7 +833,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (effectiveAt !== undefined) s.effectiveAt = effectiveAt;
   if (!trips) s.noTrips = true;
   if (ghostFirst) s.ghostFirst = true;
-  putMoneyLag(runLag(s.lines.filter((l) => l.ok && l.running).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround }))));
+  cs.moneyLag = runLag(s.lines.filter((l) => l.ok && l.running).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround })));
   // a line gaining its first train or losing its last changes the draw order (T-533)
   const running = s.lines.filter((l) => l.ok && runsTrains(l)).map((l) => l.id).join();
   const r = s.render;
@@ -846,14 +843,14 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (service && running === runningLines && posted.net) {
     s.service = true;
     s.ms = [t1 - t0, 0];
-    timing.state = t1 - t0;
+    cs.timing.state = t1 - t0;
     s.render.phases = r.phases.slice();
     posted.arrays.set("phases", r.phases);
     keepPosted("meta", r.meta);
     const later = trips && loadsLater(boardAt);
     if (later) s.loadsFollow = true;
     postState(s, [s.render.phases.buffer, r.meta.buffer, r.samples.buffer, r.lineTable.buffer]);
-    timing.post = performance.now() - t1;
+    cs.timing.post = performance.now() - t1;
     if (trips) sendTrips(split, undefined, !later);
     return;
   }
@@ -861,16 +858,16 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   // the complexes: a waiting room or car park is drawn once for one (T-1528), and members whose boxes
   // do not touch are drawn joined (T-1859)
   const complexOf = timed("cxOf", complexOfNodes);
-  const shifted = !!shiftFrom;
+  const shifted = !!mainState.shiftFrom;
   const pieces = !shifted && !!posted.net;
-  if (shiftFrom) {
-    shiftNetCache(netCache, shiftWas, edgeDrawn, railDrawn, ...anchorShift(shiftFrom, anchor()));
-    shiftFrom = null;
-    shiftWas = new Map();
+  if (mainState.shiftFrom) {
+    shiftNetCache(netCache, mainState.shiftWas, edgeDrawn, railDrawn, ...anchorShift(mainState.shiftFrom, anchor()));
+    mainState.shiftFrom = null;
+    mainState.shiftWas = new Map();
   }
   const tb0 = performance.now();
-  const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : frame.toLonLat(b.corners[i], b.corners[i + 1]))));
-  timing.bldLL = performance.now() - tb0;
+  const buildingLL = s.buildings?.map((b) => b.corners.flatMap((_, i) => (i % 2 ? [] : cs.frame.toLonLat(b.corners[i], b.corners[i + 1]))));
+  cs.timing.bldLL = performance.now() - tb0;
   const steps = networkSteps({ ...s, render: r, complexOf, buildingLL }, netCache, true);
   let n: NetworkBuffers;
   /** the time between pieces, no part of the build's */
@@ -881,7 +878,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
       const ty = performance.now();
       yield;
       between += performance.now() - ty;
-      putPiece(NET_PIECES[k] ?? "network " + k);
+      cs.piece = NET_PIECES[k] ?? "network " + k;
       const x = steps.next();
       if (x.done) { n = x.value; break; }
     }
@@ -890,14 +887,14 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   } else for (;;) { const x = steps.next(); if (x.done) { n = x.value; break; } }
   runningLines = running;
   const t2 = performance.now();
-  const out = (s.net = netForPost(n, patchMode === "check" && !shifted ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
+  const out = (s.net = netForPost(n, postCfg.patchMode === "check" && !shifted ? networkFromState({ ...s, render: r, complexOf, buildingLL }) : undefined));
   s.ms = [t1 - t0, t2 - t1 - between];
-  timing.state = t1 - t0;
-  timing.buffers = t2 - t1 - between;
-  for (const k in netLaps) timing["n." + k] = netLaps[k];
-  for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") timing["w." + k] = v;
-  for (const k in bandLaps) timing["b." + k] = bandLaps[k];
-  for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) timing["bw." + k] = v;
+  cs.timing.state = t1 - t0;
+  cs.timing.buffers = t2 - t1 - between;
+  for (const k in netLaps) cs.timing["n." + k] = netLaps[k];
+  for (const [k, v] of Object.entries(netWork)) if (typeof v === "number") cs.timing["w." + k] = v;
+  for (const k in bandLaps) cs.timing["b." + k] = bandLaps[k];
+  for (const [k, v] of Object.entries(bandWork)) if (typeof v === "number" && v) cs.timing["bw." + k] = v;
   const bufs = new Set<ArrayBufferLike>([r.meta.buffer, r.samples.buffer, r.lineTable.buffer]);
   for (const st of [out.track, out.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
@@ -912,14 +909,10 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   const later = trips && loadsLater(boardAt);
   if (later) s.loadsFollow = true;
   postState(s, [...bufs] as Transferable[]);
-  timing.post = performance.now() - t2;
+  cs.timing.post = performance.now() - t2;
   diagramIn = { lines: s.lines, edges: s.edges, pts: n.edgePts };
-  if (diagramOn) postDiagram();
+  if (postCfg.diagramOn) postDiagram();
   if (trips) sendTrips(split, undefined, !later);
 }
 
 export let diagramIn: DiagramIn | null = null;
-export function putAnchorMoves(v: typeof anchorMoves) { anchorMoves = v; }
-export function putConvertedOnLoad(v: typeof convertedOnLoad) { convertedOnLoad = v; }
-export function putShiftFrom(v: typeof shiftFrom) { shiftFrom = v; }
-export function putShiftWas(v: typeof shiftWas) { shiftWas = v; }

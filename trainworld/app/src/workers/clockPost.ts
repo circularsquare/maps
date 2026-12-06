@@ -19,14 +19,12 @@ import { diffValue } from "./valuePatch";
 import { sameBytes } from "../same";
 import { complexOfNodes } from "./clockDemand";
 import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
-import { api, diagramCities, diagramInside, frame, send, timing } from "./clockState";
+import { cs, send } from "./clockState";
 
 // ---------------------------------------------------------------- the network diagram's graph (T-2159)
 
-/** whether the page shows the diagram, and the last network's lines, edges and polylines */
-export let diagramOn = false;
-/** T-3409: while cities are chosen, post the whole network's graphs too (a share sends the whole network) */
-export let diagramWhole = false;
+/** whether the page shows the diagram, whether whole-network graphs are also posted while cut (T-3409), and `?patch=` mode */
+export const postCfg = { diagramOn: false, diagramWhole: false, patchMode: "1" };
 export type DiagramIn = { lines: ClockLine[]; edges: ClockEdge[]; pts: ReadonlyMap<number, Float32Array> };
 
 /** T-2261: the graph's points are float32 local units, so they are made from the kept float64 mercator points, from an
@@ -76,10 +74,10 @@ export function postDiagram() {
   const t0 = performance.now(), keep: typeof diagramPts = new Map(), ends = new Map(diagramIn.edges.map((e) => [e.id, e]));
   // T-3409: chosen cities: their lines cut to the runs inside them, and the graphs built from those runs and their track
   // alone; none chosen, or none of their stations on a line, the whole network
-  const none = diagramCities.includes(NO_CITIES), cx = complexOfNodes(), on = placedOnPieces(cx, (e) => ends.get(e)?.lengthM, (n) => api!.station_anchor(n));
-  const c = diagramCities.length && !none ? cutLines(diagramIn.lines, ends, diagramIn.pts, cx, diagramInside.stations, diagramInside.stops) : null;
+  const none = cs.diagramCities.includes(NO_CITIES), cx = complexOfNodes(), on = placedOnPieces(cx, (e) => ends.get(e)?.lengthM, (n) => cs.api!.station_anchor(n));
+  const c = cs.diagramCities.length && !none ? cutLines(diagramIn.lines, ends, diagramIn.pts, cx, cs.diagramInside.stations, cs.diagramInside.stops) : null;
   const graphs = none ? [] : diagramGraphs(c ? { ...diagramIn, lines: c.lines, pts: c.pts } : diagramIn, c ? c.complexOf : cx, ends, keep, on);
-  const whole = c && diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
+  const whole = c && postCfg.diagramWhole ? diagramGraphs(diagramIn, cx, ends, keep, on) : undefined;
   diagramPts = keep;
   send({ kind: "diagramGraph", graphs, ms: performance.now() - t0, ...(c || none ? { cut: true } : {}), ...(whole ? { whole } : {}) }, [...graphs, ...(whole ?? [])].flatMap((g) => [g.key.buffer, g.x.buffer, g.y.buffer, g.ea.buffer, g.eb.buffer, g.first.buffer, g.on.buffer]));
 }
@@ -157,9 +155,6 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
 
 // ---------------------------------------------------------------- posting only what changed (T-1029)
 
-/** `?patch=` of the page: "check" also builds each network from scratch and compares (the client compares the merged
- * state too) */
-export let patchMode = "1";
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
 export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
@@ -215,7 +210,7 @@ export function moneyPost(m: MoneyState): { money: MoneyState; moneySerial: numb
   const patch = diffValue(moneyHeld, m);
   if (patch) moneyHeld = heldMoney(m);
   const base = moneySerial;
-  return { money: undefined, moneyPatch: { base, serial: ++moneySerial, patch }, ...(patchMode === "check" ? { checkMoney: m } : {}) };
+  return { money: undefined, moneyPatch: { base, serial: ++moneySerial, patch }, ...(postCfg.patchMode === "check" ? { checkMoney: m } : {}) };
 }
 
 export function keepPosted(k: string, v: ArrayBufferView) {
@@ -258,8 +253,8 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     ranges[kind] = r.ranges;
     moves[kind] = r.moves;
   }
-  timing.strokes = performance.now() - t0;
-  timing.modes = (["whole", "same", "patch"] as const).indexOf(modes.track) * 10 + (["whole", "same", "patch"] as const).indexOf(modes.lines);
+  cs.timing.strokes = performance.now() - t0;
+  cs.timing.modes = (["whole", "same", "patch"] as const).indexOf(modes.track) * 10 + (["whole", "same", "patch"] as const).indexOf(modes.lines);
   if (scratch) {
     const full = { track: strokesOfPieces("track", pieces.track), lines: strokesOfPieces("lines", pieces.lines) };
     checkNet({ ...n, ...full }, scratch);
@@ -315,14 +310,14 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
         if (BY_REFERENCE.has(k)) keepReference(k, v);
       } else keepPostedField(out, k, v);
     }
-    timing.pSame = performance.now() - ts0;
+    cs.timing.pSame = performance.now() - ts0;
     const changed = new Map<number, Float32Array>();
     const was = posted.net!.pts;
     // T-4291: by the ids the builds since the last post set again, else every edge's
     const named = pointsSetSince(pts, was);
     if (named) for (const id of named) { const p = pts.get(id); if (p && was.get(id) !== p) changed.set(id, p.slice()); }
     else for (const [id, p] of pts) if (was.get(id) !== p) changed.set(id, p.slice());
-    if (patchMode === "check" && named) {
+    if (postCfg.patchMode === "check" && named) {
       let bad = 0;
       for (const [id, p] of pts) if (was.get(id) !== p && !changed.has(id)) bad++;
       if (bad) console.error(`T-4291 check: ${bad} edges' points changed that the builds since the last post did not name`);
@@ -357,7 +352,7 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
     out.patch = patch;
   }
   posted.net = { serial: n.serial!, anchor: anchorNow, pts, draw: n.edgeDraw };
-  if (patchMode === "check") checkPosted(n, out);
+  if (postCfg.patchMode === "check") checkPosted(n, out);
   return out;
 }
 
@@ -410,7 +405,7 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
  * line not running) runs a trial that moves headway lines a little, so with one the lines are not
  * compared here; checks/t1382-rows.mjs compares them with two models. */
 export function checkRows(got: { edges: ClockEdge[]; nodes: ClockNode[]; lines: ClockLine[] }, a: TrackApi, ups: Map<number, number>) {
-  const fresh = new StateRows(), full = fresh.read(a, rowEnv, frame, ups);
+  const fresh = new StateRows(), full = fresh.read(a, rowEnv, cs.frame, ups);
   const planned = got.lines.some((l) => l.ok && !l.running);
   const keys: ("edges" | "nodes" | "lines")[] = planned ? ["edges", "nodes"] : ["edges", "nodes", "lines"];
   const bad = keys.filter((k) => !sameValue(got[k], full[k]));
@@ -537,20 +532,17 @@ export function postState(s: ClockState, transfer: Transferable[]) {
     ? [loggedDelta(s.edges, posted.edges, since.ids[0], since.order[0], (id) => stateRows.edgeNow(id)), loggedDelta(s.nodes, posted.nodes, since.ids[1], since.order[1], (id) => stateRows.nodeNow(id)),
       loggedDelta(s.lines, posted.lines, since.ids[2], since.order[2], (id) => stateRows.lineNow(id))]
     : [rowsDelta(s.edges, posted.edges, posted.edgeIds), rowsDelta(s.nodes, posted.nodes, posted.nodeIds), rowsDelta(s.lines, posted.lines, posted.lineIds)];
-  if (patchMode === "check" && since) checkLogged(s, [de, dn, dl]);
+  if (postCfg.patchMode === "check" && since) checkLogged(s, [de, dn, dl]);
   posted.read = read === undefined ? undefined : read + 1;
   if (de.ids) posted.edgeIds = de.ids;
   if (dn.ids) posted.nodeIds = dn.ids;
   if (dl.ids) posted.lineIds = dl.ids;
-  const full = patchMode === "check" ? { edges: s.edges, nodes: s.nodes, lines: s.lines } : undefined;
+  const full = postCfg.patchMode === "check" ? { edges: s.edges, nodes: s.nodes, lines: s.lines } : undefined;
   const touched = touchedOf(s, de, dn, dl);
   const t1 = performance.now(), money = moneyPost(s.money!), t2 = performance.now();
   // T-4149: the post's parts, for the edit's answer
-  timing.pRows = t1 - t0; timing.pMoney = t2 - t1;
+  cs.timing.pRows = t1 - t0; cs.timing.pMoney = t2 - t1;
   const delta = { edges: { ids: de.ids, rows: de.rows }, nodes: { ids: dn.ids, rows: dn.rows }, lines: { ids: dl.ids, rows: dl.rows } };
-  send({ kind: "state", state: { ...s, ...money, edges: [], nodes: [], lines: [], delta, touched, ...(full ? { checkRows: full } : {}) }, ...(import.meta.env.DEV ? { timing: { ...timing } } : {}) }, transfer);
-  timing.pSend = performance.now() - t2;
+  send({ kind: "state", state: { ...s, ...money, edges: [], nodes: [], lines: [], delta, touched, ...(full ? { checkRows: full } : {}) }, ...(import.meta.env.DEV ? { timing: { ...cs.timing } } : {}) }, transfer);
+  cs.timing.pSend = performance.now() - t2;
 }
-export function putDiagramOn(v: typeof diagramOn) { diagramOn = v; }
-export function putDiagramWhole(v: typeof diagramWhole) { diagramWhole = v; }
-export function putPatchMode(v: typeof patchMode) { patchMode = v; }

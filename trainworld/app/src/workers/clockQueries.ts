@@ -7,7 +7,7 @@ import { busQuoteLL, complexOfNodes } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, partsAtAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
 import { fetchWater, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
-import { api, packLngLat, send } from "./clockState";
+import { cs, packLngLat, send } from "./clockState";
 
 type QueryMsg = Extract<ToClock, { kind: "query" }>;
 type SyncQuery = Exclude<QueryMsg["q"], { what: "lineProfile" }>;
@@ -92,13 +92,13 @@ const QUERY_HANDLERS: QueryHandlers = {
 };
 
 export function handleQuery(msg: QueryMsg) {
-  const a = api!;
+  const a = cs.api!;
   const q = msg.q;
   if (q.what === "lineProfile") {
     // T-2734: worked between the other messages, and answered when done
     const seq = msg.seq;
     const masksUnder = async (xy: number[]) => (await Promise.all(zonesOfPoints(xy).map((id) => fetchWater(id).catch(() => null)))).filter((m): m is WaterRaster => !!m);
-    void lineProfile(a, q.line, packLngLat, () => api === a, masksUnder).catch(() => new Float64Array(0))
+    void lineProfile(a, q.line, packLngLat, () => cs.api === a, masksUnder).catch(() => new Float64Array(0))
       .then((data) => send({ kind: "answer", seq, data }, [data.buffer]));
     return;
   }

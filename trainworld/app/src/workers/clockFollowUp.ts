@@ -3,10 +3,10 @@
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
 import { goesAheadRule, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp } from "./clockFollowUpOrder";
-import { forget, game, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
-import { isPanic, MODEL_RESTORED, modelDown, recover } from "./clockPanic";
-import { diagramOn, postDiagram, posted } from "./clockPost";
-import { api, gameNow, lapped, messages, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
+import { forget, game, mainState, sendRows, sendState, stateSteps } from "./clockMain";
+import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
+import { postCfg, postDiagram, posted } from "./clockPost";
+import { cs, gameNow, lapped, send } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
@@ -14,10 +14,11 @@ import { checkEditInvariants } from "./clockInvariants";
 export { isPreview, jumpsAhead, passesFollowUp, waitsFollowUp };
 
 // T-1039: previews the main thread no longer wants (`previewStale`, sent outside the queue) are
-// answered `stale` without being worked out, or while they wait for masks
-export let previewStaleSeq = 0;
+// answered `stale` without being worked out, or while they wait for masks; `serviceEditMs` is
+// wall ms the last train count or headway edit took here.
+export const followUpState = { previewStaleSeq: 0, serviceEditMs: 100 };
 
-export const stale = (seq: number) => seq <= previewStaleSeq;
+export const stale = (seq: number) => seq <= followUpState.previewStaleSeq;
 export function sendStale(seq: number) {
   send({ kind: "preview", seq, stale: true, ok: false, cost: 0, lengthM: 0, mult: 0, issues: [], verts: new Float64Array(0), pts: new Float32Array(0) });
 }
@@ -80,9 +81,9 @@ function joined(a: FollowUp, b: FollowUp): FollowUp {
 const SETTLE_PIECES = ["settle: trains noted", "settle: services", "settle: weekend copy", "settle: rates and departures", "settle: timing"]; // i18n-ignore: diagnostics, not shown to players
 /** the follow-up's state, its trips, and its edits' work after it, a piece per `next` */
 function* followSteps(f: FollowUp): Generator<void, void, void> {
-  putTiming({});
+  cs.timing = {};
   // (from its first edit's apply to its state begun: the queue and the held wait)
-  timing.fromApply = performance.now() - f.ask.at;
+  cs.timing.fromApply = performance.now() - f.ask.at;
   // T-4272: the services stations and deletes answered from what they touch owe, a piece of their own before the state
   // reads them (an edit coming after it goes ahead of the rest), then the boarding account's lines they moved, a few a
   // piece, as an edit's are before its state (`editSteps`), whichever path worked them out (`board`; kept until the
@@ -90,23 +91,23 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
   // T-4442: the owed train work itself in pieces (the trains running noted, the weekdays' services, their weekend copy,
   // the settle and placing, the timing), so a click can come between them: it is owed with the work, which begins again
   // over both
-  const model = api!;
-  putPiece("settle");
+  const model = cs.api!;
+  cs.piece = "settle";
   if (model.owes()) {
     model.set_now(gameNow());
-    while ((putPiece(SETTLE_PIECES[model.owed_piece()] ?? "settle"), model.settle_owed_step())) yield;
+    while ((cs.piece = SETTLE_PIECES[model.owed_piece()] ?? "settle", model.settle_owed_step())) yield;
   }
   if (settleOwed(f)) yield;
-  putPiece("board");
+  cs.piece = "board";
   if (f.ask.board) {
-    if (api!.has_riders()) for (const step = editSteps(false); step();) yield;
+    if (cs.api!.has_riders()) for (const step = editSteps(false); step();) yield;
     f.ask.board = false;
   }
-  const a = f.ask, light = !a.net && !(a.name && shiftFrom);
+  const a = f.ask, light = !a.net && !(a.name && mainState.shiftFrom);
   yield* stateSteps(light, a.effectiveAt, a.trips, a.early, true, (s) => { f.rows = s; }, a.service ? a.at : undefined);
   // the schematic reads its names off the world when a graph comes, so the same graph again
-  if (light && a.name && diagramOn) postDiagram();
-  if (a.service && !loadsOwed()) serviceEditMs = performance.now() - a.at;
+  if (light && a.name && postCfg.diagramOn) postDiagram();
+  if (a.service && !loadsOwed()) followUpState.serviceEditMs = performance.now() - a.at;
   f.after();
   checkEditInvariants();
 }
@@ -116,7 +117,7 @@ function* followSteps(f: FollowUp): Generator<void, void, void> {
  * account's steps before it, where they could move a running line's trains or moved a line for demand. Whether there
  * were any. */
 function settleOwed(f?: FollowUp): boolean {
-  const a = api!;
+  const a = cs.api!;
   if (a.owes()) a.set_now(gameNow());
   const any = a.settle_owed();
   bookTrains(a.take_trains_bought());
@@ -133,7 +134,7 @@ function settleOwed(f?: FollowUp): boolean {
  * quote) taken in, for a save, which then holds no edit without its services and no car off the ledger (autosave waits
  * for them; a game left while an edit waits for its ground does not) */
 export function settleOwedNow() {
-  if (api?.owed_left()) settleOwed(followUp ?? undefined);
+  if (cs.api?.owed_left()) settleOwed(followUp ?? undefined);
 }
 /** a follow-up's steps a task each, then its state a piece a task (T-3803), outside the message queue: a message
  * that reads the model runs what is left of it first, and an edit may come between the pieces (`standAside`) */
@@ -157,7 +158,7 @@ function pump(f: FollowUp) {
   followUp = null;
   let done: boolean | undefined;
   const job = f.job;
-  try { done = lapped(() => piece, () => job.next().done); } catch (err) {
+  try { done = lapped(() => cs.piece, () => job.next().done); } catch (err) {
     // the whole follow-up again in the message queue, which meets a panic again and recovers there
     f.job = undefined;
     if (!followUp) followUp = f;
@@ -173,13 +174,13 @@ function pump(f: FollowUp) {
  * service (a train count's lead is sized to a train count's state, T-1071) when `f` builds the network and its rows can
  * go as a rows state (a network posted, no anchor move pending) */
 export function goesAhead(m: ToClock, f: FollowUp): boolean {
-  return goesAheadRule(m, { net: f.ask.net, hasPostedNet: !!posted.net, hasShift: !!shiftFrom, game, isService: isServiceOp });
+  return goesAheadRule(m, { net: f.ask.net, hasPostedNet: !!posted.net, hasShift: !!mainState.shiftFrom, game, isService: isServiceOp });
 }
 /** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead); an undo or redo
  * does when the step it takes back was one */
 export function isServiceOp(op: EditOp): boolean {
   const t = TRAITS[op.op].service;
-  return t === "step" ? api!.step_is_service(op.op === "redo") : !!t;
+  return t === "step" ? cs.api!.step_is_service(op.op === "redo") : !!t;
 }
 /** T-3803: an edit came before follow-up `f`'s state went: the rows it built (or new ones) go as a rows state when an
  * edit in it waits for a world holding it, that edit's answer after them, and the rest waits for the new edit's
@@ -214,7 +215,7 @@ export function keepUntilState(m: ToClock) { keptMsgs.push({ m, game }); }
 let afterState: (() => void)[] = [];
 export function whenNoneWaits(fn: () => void) { afterState.push(fn); }
 async function guardedAfter(fn: () => void, g: number) {
-  if (g !== game || modelDown) return;
+  if (g !== game || panicState.modelDown) return;
   try { lapped("after state", fn); } catch (err) { // i18n-ignore: diagnostics, not shown to players
     if (isPanic(err)) await recover(err, "trips after an edit's state", MODEL_RESTORED, performance.now()); // i18n-ignore
     else send({ kind: "error", message: String(err) });
@@ -229,7 +230,7 @@ function stateWent() {
     const fs = afterState, g = game;
     afterState = [];
     // (each in the message queue, as the kept messages after them, so an edit queued meanwhile still goes first)
-    for (const fn of fs) putMessages(messages.then(() => guardedAfter(fn, g)).catch((err) => send({ kind: "error", message: String(err) })));
+    for (const fn of fs) cs.messages = cs.messages.then(() => guardedAfter(fn, g)).catch((err) => send({ kind: "error", message: String(err) }));
   }
   if (!keptMsgs.length) return;
   const msgs = keptMsgs;
@@ -264,7 +265,7 @@ export function takeForced(): Record<string, number> {
 /** the follow-up into the message queue; a failure there never leaves the queue rejected, which
  * would skip the next message (and an edit's answer with it) */
 function queueFollowUp() {
-  putMessages(messages.then(() => guardedFollowUp("again")).catch((err) => send({ kind: "error", message: String(err) })));
+  cs.messages = cs.messages.then(() => guardedFollowUp("again")).catch((err) => send({ kind: "error", message: String(err) }));
 }
 export async function guardedFollowUp(why: string) {
   try { runFollowUp(why); } catch (err) {
@@ -293,8 +294,3 @@ export function dropFollowUp() {
   f?.fail();
   stateWent();
 }
-
-/** Wall ms the last train count or headway edit took here, from applying it to its trips sent with their loads. */
-export let serviceEditMs = 100;
-export function putServiceEditMs(v: typeof serviceEditMs) { serviceEditMs = v; }
-export function putPreviewStaleSeq(v: typeof previewStaleSeq) { previewStaleSeq = v; }

@@ -3,10 +3,10 @@
 // (faster once after a game opens), each break posted to the page (ui/InvariantPill.tsx).
 
 import type { InvariantBreak } from "./protocolState";
-import { api, messages, midLoad, putMessages, send } from "./clockState";
+import { cs, send } from "./clockState";
 import { game } from "./clockMain";
 import { followUp } from "./clockFollowUp";
-import { isPanic, modelDown, MODEL_RESTORED, recover } from "./clockPanic";
+import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
 import { i5Breaks } from "./railPolylines";
 
 const TICK_MS = 200;
@@ -21,7 +21,7 @@ let queued = false;
 
 export function startInvariants() {
   on = true;
-  api?.set_invariants(true);
+  cs.api?.set_invariants(true);
   setInterval(tick, TICK_MS);
 }
 
@@ -32,28 +32,28 @@ function post(json: string) {
 }
 
 /** T-5473 I5 (drawn equals routed) over every line's drawn polylines and stand points */
-function checkDrawn(model: NonNullable<typeof api>) {
+function checkDrawn(model: NonNullable<typeof cs.api>) {
   const breaks = i5Breaks(model.line_polylines(), model.stop_stand_points());
   if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, name: model.line_name(b.line) })) });
 }
 
 /** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4), and I5 */
 export function checkEditInvariants() {
-  if (!on || !api) return;
-  post(api.check_invariants_edit());
-  checkDrawn(api);
+  if (!on || !cs.api) return;
+  post(cs.api.check_invariants_edit());
+  checkDrawn(cs.api);
 }
 
 function tick() {
-  if (queued || !api || modelDown || midLoad || followUp) return;
+  if (queued || !cs.api || panicState.modelDown || cs.midLoad || followUp) return;
   queued = true;
   // (in the message queue, so it never reads a model a message is part way through)
-  putMessages(messages.then(sweepSome).catch((err) => send({ kind: "error", message: String(err) })).finally(() => { queued = false; }));
+  cs.messages = cs.messages.then(sweepSome).catch((err) => send({ kind: "error", message: String(err) })).finally(() => { queued = false; });
 }
 
 async function sweepSome() {
-  const model = api;
-  if (!model || modelDown || midLoad || followUp) return;
+  const model = cs.api;
+  if (!model || panicState.modelDown || cs.midLoad || followUp) return;
   try {
     // (a model rebuilt after a panic starts its switch off again)
     model.set_invariants(true);

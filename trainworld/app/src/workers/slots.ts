@@ -10,7 +10,7 @@ import { listSlots, writeSlot, SlotTakenError, renameSlot, leaseSlot, ORIGINAL_S
 import type { FromClock, ToClock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
-import { modelDown } from "./clockPanic";
+import { panicState } from "./clockPanic";
 import { saveDb } from "../game/trackBuild";
 
 /** What this module needs of the clock worker: the game in hand, its model and its message queue. */
@@ -223,7 +223,7 @@ async function flushBeforeSwitch() {
     return;
   }
   // the stopped model cannot be saved; the last autosave is what stays
-  if (modelDown) return;
+  if (panicState.modelDown) return;
   if (!await autosave()) throw new Error("clockWorker.couldNotSaveLeaving" satisfies MessageKey);
 }
 

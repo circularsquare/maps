@@ -18,11 +18,11 @@ import { NO_KEEP, type KeepInput } from "../game/types";
 import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
 import { TRAITS } from "./editTraits";
 import { demandFares, tidyLineFares } from "./clockFares";
-import { followUp, putServiceEditMs, whenNoneWaits } from "./clockFollowUp";
+import { followUp, followUpState, whenNoneWaits } from "./clockFollowUp";
 import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
-import { dayEntry, gameNow, hourEntry, moneyNow, putTodayGen, regionEntries, shapeHour, todayGen } from "./clockMoney";
-import { patchMode } from "./clockPost";
-import { api, city, epoch, fares, frame, frameSpec, heldCharges, lapped, ledgerDay, midLoad, newLineHeadway, newLineWeekendShare, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays, timing, trackVersion } from "./clockState";
+import { dayEntry, gameNow, hourEntry, moneyNow, regionEntries, shapeHour, todayState } from "./clockMoney";
+import { postCfg } from "./clockPost";
+import { city, cs, frameSpec, heldCharges, lapped, ledgerDay, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays } from "./clockState";
 import { LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
 
@@ -33,18 +33,14 @@ export let snapTimer = 0;
 /** Lines of the boarding account worked out per step: a few ms on New York's real network, so an
  * edit or the money tick never waits long behind new riders (T-164, notes/T-164.md). */
 export const BOARDING_STEP_LINES = 3;
-/** the transfers the boarding account holds (T-1810), null after its riders are cleared */
-export let xferSet: Float32Array | null = null;
+/** owned demand/boarding state: transfers held by the boarding account (T-1810) and last preview time (T-2404) */
+export const demandState = { xferSet: null as Float32Array | null, previewAt: -Infinity };
 let boardingTimer = 0;
 /** T-3655: steps a task until this many ms of work: a timer between tasks waits at least 4 ms once nested (the
  * browsers' clamp), as long as a 3-line step's work on London's real save */
 const STEP_SLICE_MS = 8;
 /** time spent stepping since the last hour sent, and its longest task of steps (`?debug=1`) */
 let prep = { ms: 0, max: 0 };
-/** T-2404: when the last track preview was asked; while they come, the boarding account's steps
- * wait (one step of a few lines took 0.25-0.75 s on all of Japan, and a ghost asked meanwhile waits
- * for it), at most BOARD_HOLD_MS, after which it steps to the end */
-export let previewAt = -Infinity;
 const BOARD_REST_MS = 220;
 const BOARD_HOLD_MS = 3000;
 /** since when the steps have waited, 0 while they do not, -1 once they have waited their most */
@@ -54,22 +50,22 @@ export function stepBoarding() {
 }
 function stepBoardingNow() {
   clearTimeout(boardingTimer);
-  if (!api) return;
+  if (!cs.api) return;
   const now = performance.now();
-  if (now - previewAt < BOARD_REST_MS && boardHeldAt >= 0) {
+  if (now - demandState.previewAt < BOARD_REST_MS && boardHeldAt >= 0) {
     if (!boardHeldAt) boardHeldAt = now;
     if (now - boardHeldAt < BOARD_HOLD_MS) {
-      boardingTimer = setTimeout(stepBoarding, BOARD_REST_MS - (now - previewAt) + 1) as unknown as number;
+      boardingTimer = setTimeout(stepBoarding, BOARD_REST_MS - (now - demandState.previewAt) + 1) as unknown as number;
       return;
     }
     boardHeldAt = -1;
   }
-  putTodayGen(todayGen + 1);
+  todayState.todayGen++;
   const t0 = performance.now();
   // T-3550: a service edit's loads first, the hours' kind of day only (the rest of the account after them)
   const loads = boardSince !== null;
   let more: boolean;
-  do more = loads ? stepHours(BOARDING_STEP_LINES) : api.boarding_step(BOARDING_STEP_LINES);
+  do more = loads ? stepHours(BOARDING_STEP_LINES) : cs.api.boarding_step(BOARDING_STEP_LINES);
   while (more && performance.now() - t0 < STEP_SLICE_MS);
   const ms = performance.now() - t0;
   prep = { ms: prep.ms + ms, max: Math.max(prep.max, ms) };
@@ -77,15 +73,15 @@ function stepBoardingNow() {
   sendTrips(true);
   if (loads) {
     // the lead covers the loads too, so the staged count's trains are drawn with them (T-1071)
-    putServiceEditMs(performance.now() - boardSince!);
+    followUpState.serviceEditMs = performance.now() - boardSince!;
     boardSince = null;
     // the rest of the account after, its last step sending the hours again
-    if (api.boarding_step(0)) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
+    if (cs.api.boarding_step(0)) return void (boardingTimer = setTimeout(stepBoarding, 0) as unknown as number);
   }
   boardHeldAt = 0;
 }
 /** T-3550: `boarding_step_hours` for this hour and the next */
-const stepHours = (n: number) => (Number.isFinite(epoch) ? api!.boarding_step_hours(n, epoch) : api!.boarding_step(n));
+const stepHours = (n: number) => (Number.isFinite(cs.epoch) ? cs.api!.boarding_step_hours(n, cs.epoch) : cs.api!.boarding_step(n));
 
 /** T-3655: a service edit's boarding steps before its state. Past them the state and answer go first with the trips
  * without loads, and the steps go on after (`loadsLater`): an edit that moves many lines' service (a count on London's
@@ -100,7 +96,7 @@ let boardSince: number | null = null;
 /** a service edit's loads are still being worked out (its lead is timed when they go) */
 export const loadsOwed = () => boardSince !== null;
 export function loadsLater(boardAt: number | undefined): boolean {
-  if (!api?.has_riders()) return false;
+  if (!cs.api?.has_riders()) return false;
   // T-3550: the steps before the state made the hours' kind of day only: the rest of the account goes on after it
   const owed = boardAt !== undefined && stepHours(0);
   accountStale();
@@ -115,7 +111,7 @@ export function editSteps(budget: boolean): () => boolean {
   let n = 0;
   return () => {
     if (budget && n++ >= BOARD_STEPS_BEFORE_STATE) return false;
-    putTodayGen(todayGen + 1);
+    todayState.todayGen++;
     return stepHours(BOARDING_STEP_LINES);
   };
 }
@@ -134,14 +130,14 @@ function nextHourLater() {
   // (T-4281: as `sendTrips`, after a waiting follow-up's state; an edit between the two tasks starts again here)
   const waits = () => !!followUp;
   if (waits()) return whenNoneWaits(nextHourLater);
-  const e = epoch, h = e + 3600;
-  const due = () => !!api && e === epoch && !sentHours.has(h) && !accountStale();
+  const e = cs.epoch, h = e + 3600;
+  const due = () => !!cs.api && e === cs.epoch && !sentHours.has(h) && !accountStale();
   nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
     if (waits()) return whenNoneWaits(nextHourLater);
     if (!due() || !tripsPrelude()) return;
-    const at = [version, trackVersion], s = sliceTrips(h, rawTrips(), lazyTimes(), api!.trip_versions());
+    const at = [version, cs.trackVersion], s = sliceTrips(h, rawTrips(), lazyTimes(), cs.api!.trip_versions());
     nextHourTimer = setTimeout(() => lapped("next hour's trips", () => { // i18n-ignore: diagnostics, not shown to players
-      if (version !== at[0] || trackVersion !== at[1]) return nextHourLater();
+      if (version !== at[0] || cs.trackVersion !== at[1]) return nextHourLater();
       if (due()) sendSlice(s);
     }), 0) as unknown as number;
   }), 0) as unknown as number;
@@ -151,19 +147,19 @@ function nextHourLater() {
  * through, a line's old pattern from before an edit just forgotten, a calendar change) is never worked out here, which
  * took up to 3 s on a 2,647-station game: its steps go on, edits between them, and the last one sends both hours. */
 export function turnHour() {
-  if (!api || !Number.isFinite(epoch)) return;
-  for (const e of sentHours) if (e < epoch) sentHours.delete(e);
-  api.set_now(gameNow());
-  const changed = syncHolidays(), sent = sentHours.has(epoch);
+  if (!cs.api || !Number.isFinite(cs.epoch)) return;
+  for (const e of sentHours) if (e < cs.epoch) sentHours.delete(e);
+  cs.api.set_now(gameNow());
+  const changed = syncHolidays(), sent = sentHours.has(cs.epoch);
   // (an hour never sent, as after a jump of the clock: its trains now, their loads once the steps end)
-  if (accountStale()) { if (!sent) sendTrips(false, [epoch], false); }
+  if (accountStale()) { if (!sent) sendTrips(false, [cs.epoch], false); }
   else if (changed || !sent) sendTrips(true);
   else nextHourLater();
 }
 /** T-3804: the boarding account is not up to date with the service and the riders; its steps are then set going
  * (their last one sends both hours anew). */
 function accountStale(): boolean {
-  if (!api?.has_riders() || !api.boarding_step(0)) return false;
+  if (!cs.api?.has_riders() || !cs.api.boarding_step(0)) return false;
   clearTimeout(boardingTimer);
   boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
   return true;
@@ -179,8 +175,8 @@ export function sendTrips(split = false, hours?: number[], withBoard = true) {
   if (!tripsPrelude()) return;
   if (!hours) sentHours.clear();
   if (split && !hours) nextHourLater();
-  const rawAt = rawTrips(), times = lazyTimes(), versions = api!.trip_versions();
-  for (const e of hours ?? (split ? [epoch] : [epoch, epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times, versions), withBoard);
+  const rawAt = rawTrips(), times = lazyTimes(), versions = cs.api!.trip_versions();
+  for (const e of hours ?? (split ? [cs.epoch] : [cs.epoch, cs.epoch + 3600])) sendSlice(sliceTrips(e, rawAt, times, versions), withBoard);
 }
 /** when the trips being sent began (DEV timing: `timing.sent` is the ms from then to each slice's post) */
 let sendStart = 0;
@@ -190,17 +186,17 @@ let untimedSeen = "";
 function tripsPrelude(): boolean {
   // (T-2404: a held follow-up's blueprint changes no line's run, so its trips are the same; any other waits, `sendTrips`)
   clearTimeout(nextHourTimer);
-  if (!api || !Number.isFinite(epoch)) return false;
-  putTodayGen(todayGen + 1);
-  api.set_now(gameNow());
+  if (!cs.api || !Number.isFinite(cs.epoch)) return false;
+  todayState.todayGen++;
+  cs.api.set_now(gameNow());
   // (T-4810: a train its timetable cannot place vanishes from the map or jumps; never expected, so an error checks see)
-  const untimed = api.untimed_lines().join(", ");
+  const untimed = cs.api.untimed_lines().join(", ");
   if (untimed && untimed !== untimedSeen) console.error(`T-4810: lines ${untimed} run trains no timetable places on the map`);
   untimedSeen = untimed;
   syncHolidays();
-  timing.trips = 0;
-  timing.board = 0;
-  timing.bays = 0;
+  cs.timing.trips = 0;
+  cs.timing.board = 0;
+  cs.timing.bays = 0;
   sendStart = performance.now();
   return true;
 }
@@ -210,7 +206,7 @@ function rawTrips(): (e: number) => Float32Array {
   const raws = new Map<number, Float32Array>();
   return (e) => {
     let r = raws.get(e);
-    if (!r) raws.set(e, (r = api!.trips(e)));
+    if (!r) raws.set(e, (r = cs.api!.trips(e)));
     return r;
   };
 }
@@ -221,16 +217,16 @@ function lazyTimes(): () => ReturnType<typeof bayTimes> {
 }
 function bayTimes() {
   if (!termEnds.size) return null;
-  const a = api!, t0 = performance.now();
+  const a = cs.api!, t0 = performance.now();
   // T-4149: the phase tables the rows keep, brought up to date (reading every line's anew was 150-400 ms per edit and
   // per hour on a 2,647-station game)
   const tables = stateRows.phaseTablesNow(a);
-  if (patchMode === "check") {
+  if (postCfg.patchMode === "check") {
     const bad = [...termEnds.keys()].filter((l) => !sameNumbers(a.line_phases(l), tables(l)));
     if (bad.length) console.error(`T-4149 check: the kept phase tables of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
   }
   const out = profileTimes(a.profile_meta(), termEnds.keys(), tables);
-  timing.bays = (timing.bays ?? 0) + performance.now() - t0;
+  cs.timing.bays = (cs.timing.bays ?? 0) + performance.now() - t0;
   return out;
 }
 /** an hour's drawn trips: per trip, profile, departure, end and the departure its train takes next, relative to the
@@ -241,14 +237,14 @@ function sliceTrips(e: number, rawAt: (e: number) => Float32Array, times: () => 
   const raw = rawAt(e), n = raw.length / 4;
   // (T-4456: the places by line, redone for the lines an edit moved and the lines they share a platform group with)
   const timesOf = (): ((p: number) => ProfileTimes | undefined) => { const t = times(); return (p) => t?.get(p); };
-  const bays = termEnds.size ? baysKept(api!, e, raw, rawAt(e - BAY_LOOKBACK_S), termEnds, versions, timesOf) : assignBays(raw, e, null, termEnds, timesOf());
-  if (patchMode === "check" && termEnds.size) {
+  const bays = termEnds.size ? baysKept(cs.api!, e, raw, rawAt(e - BAY_LOOKBACK_S), termEnds, versions, timesOf) : assignBays(raw, e, null, termEnds, timesOf());
+  if (postCfg.patchMode === "check" && termEnds.size) {
     const whole = assignBays(raw, e, rawAt(e - BAY_LOOKBACK_S), termEnds, timesOf());
     // (thrown, so a check run's page errors show it)
     if (!sameNumbers(whole, bays)) throw new Error(`T-4456 check: the places kept by line differ from the whole pick (hour ${e})`);
-    if (!sameNumbers(api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
+    if (!sameNumbers(cs.api!.trips_whole(e), raw)) throw new Error(`T-4456 check: the trips kept by line differ from the whole walk (hour ${e})`);
   }
-  timing.trips += performance.now() - tT;
+  cs.timing.trips += performance.now() - tT;
   const trips = new Float32Array(n * 2), ends = new Float32Array(n), nexts = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     trips[i * 2] = raw[i * 4];
@@ -267,22 +263,22 @@ function boardLap(v: ArrayLike<number>, shape: number): Record<string, number> {
 /** An hour's slice to the page, with the boarding account's hour (T-164) once demand's riders are here: each trip's
  * loads and the platforms' crowds. The account is worked out again only for lines whose service or riders changed. */
 function sendSlice(s: TripSlice, withBoard = true) {
-  const a = api!, { e, trips, ends, nexts, bays } = s, riders = a.has_riders();
+  const a = cs.api!, { e, trips, ends, nexts, bays } = s, riders = a.has_riders();
   if (withBoard && riders) {
     const t0 = performance.now();
     // (T-4240: a line out of date for new riders alone with its last loads, so an edit's trips never wait for every
     // line's account; the last of `stepBoarding`'s steps sends the hours again with theirs)
     const board = a.boarding_hour_kept(e);
     // (T-4456: the hour kept by line is the whole walk's, thrown so a check run's page errors show it)
-    if (patchMode === "check" && !sameNumbers(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
+    if (postCfg.patchMode === "check" && !sameNumbers(board, a.boarding_hour_whole(e))) throw new Error(`T-4456 check: the boarding hour kept by line differs from the whole walk (hour ${e})`);
     const t1 = performance.now();
     shapeHour(e, board); // T-284: when this hour's fares land, read before the slice is sent
     const t2 = performance.now();
-    timing.board += t2 - t0;
+    cs.timing.board += t2 - t0;
     const lap = import.meta.env.DEV ? boardLap(a.boarding_lap(), t2 - t1) : {};
-    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart, ...lap } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
+    send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, board, boardMs: performance.now() - t0, redone: a.boarding_redone(), prepMs: prep.ms, prepMax: prep.max, ...(import.meta.env.DEV ? { timing: { trips: cs.timing.trips, bays: cs.timing.bays, board: cs.timing.board, sent: performance.now() - sendStart, ...lap } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer, board.buffer]);
     prep = { ms: 0, max: 0 };
-  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: timing.trips, bays: timing.bays, board: timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
+  } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: cs.timing.trips, bays: cs.timing.bays, board: cs.timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
   if (withBoard || !riders) sentHours.add(e);
 }
 
@@ -305,7 +301,7 @@ export function bookCharge(seq: number, charge: number, trains: number) {
 const nodeComplexes = new ComplexBuilder();
 /** T-3962: `TrackApi::demand_stations`' numbers per row, and its flag for a platform touching a station building */
 const DEMAND_ROW = 7, ROW_IN_BUILDING = 1;
-export const groundK = (y: number) => (frame.kind === "merc" ? mercK(y) : 1);
+export const groundK = (y: number) => (cs.frame.kind === "merc" ? mercK(y) : 1);
 export type { StationGeo };
 function stationGeo(a: TrackApi, ni: ArrayLike<number>, i: number): StationGeo {
   const line = platformLineOf(a, ni[i], ni[i + 1], ni[i + 2], ni[i + 7]);
@@ -391,7 +387,7 @@ export function nameOnly(op: EditOp): boolean {
 function nameOnlyWhen(op: EditOp): boolean {
   switch (op.op) {
     // T-4080: a name for a kept stop that exists moves no stop; making or clearing one can (lines near it are planned again)
-    case "renameBusStop": return !!op.name && op.stops.some((s) => api!.bus_stop_keep(s) !== NO_KEEP);
+    case "renameBusStop": return !!op.name && op.stops.some((s) => cs.api!.bus_stop_keep(s) !== NO_KEEP);
     case "stationProps": return op.platform === stateRows.nodeRow(op.node)?.platform;
     // T-4147: a line with no stops draws nothing and carries no train, so its list entry needs only the rows
     case "addLine": return op.stops.length === 0;
@@ -437,14 +433,14 @@ export function complexInputs(a: TrackApi): ComplexInputs {
   }
   const bi = a.buildings_info();
   if (!sameNumbers(bi, bldFlat)) { bldFlat = bi; bldShapes = buildingsFrom(bi, () => ""); }
-  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: frame.kind };
+  return { links: cxPairs, apart: apartNow(a), buildings: bldShapes, kAt: groundK, frame: cs.frame.kind };
 }
 
 /** The complexes of `geo` (each station once) kept by `builder` from the stations that changed since its last call. */
 function complexesOf(builder: ComplexBuilder, geo: StationGeo[]): Complexes {
-  const c = complexInputs(api!);
+  const c = complexInputs(cs.api!);
   const cx = builder.update(geo, c.links, groundK, c.frame, c.apart, c.buildings);
-  if (patchMode === "check") {
+  if (postCfg.patchMode === "check") {
     const d = complexesDiffer(cx, geo, c.links, groundK, c.apart, c.buildings);
     if (d) console.error(`T-1380 check: the complexes patched from changes differ from a whole build (${d})`);
   }
@@ -452,12 +448,12 @@ function complexesOf(builder: ComplexBuilder, geo: StationGeo[]): Complexes {
 }
 
 export function buildSnapshot(): NetworkSnapshot {
-  const a = api!;
+  const a = cs.api!;
   const ni = a.nodes_info();
   const stations: NetworkSnapshot["stations"] = [];
   const ups = upgradesOf(a);
   // T-3740: the stations' fare zones, where any has one
-  const fz = new Map<number, number>(), zl = fares.zones ? a.station_fares() : [];
+  const fz = new Map<number, number>(), zl = cs.fares.zones ? a.station_fares() : [];
   for (let k = 0; k + 1 < zl.length; k += 2) fz.set(zl[k], zl[k + 1]);
   // T-3962: the rows are the stop nodes of the constructed stations, each with its complex among them (T-161: a
   // blueprint platform carries nobody, so it joins nothing), from the track model's one rule
@@ -468,7 +464,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const street = rows[i + 3] === 0 && a.node_kind(id) === 2;
     // T-2220: a change inside a station building is quicker; the bit is the snapshot's alone, never saved
     const up = (u ?? 0) | (rows[i + 6] & ROW_IN_BUILDING ? IN_BUILDING : 0);
-    stations.push({ id, name: stateRows.nameOf(a, id, frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
+    stations.push({ id, name: stateRows.nameOf(a, id, cs.frame), x: rows[i + 1], y: rows[i + 2], level: rows[i + 3] as any, platform: rows[i + 4], complex: rows[i + 5], ...(up ? { upgrades: up } : {}), ...(z ? { fare: z } : {}), ...(street ? { street: true as const } : {}) });
   }
 
   // T-3378: a wait at a BRT station counts as in a waiting room; this bit too is the snapshot's alone
@@ -533,7 +529,7 @@ export function buildSnapshot(): NetworkSnapshot {
       }
     }
     const hopKm = [0, 1].map((run) => { const s = a.line_stop_s(id, run); return Array.from({ length: s.length - 1 }, (_, k) => (s[k + 1] - s[k]) / 1000); });
-    const passFaresObj = fares.zones && !bus && !ferry ? passFaresOf(a, id) : {};
+    const passFaresObj = cs.fares.zones && !bus && !ferry ? passFaresOf(a, id) : {};
     let spanOut: number[] | undefined = span.some((v) => v !== 1) ? Array.from(span) : undefined;
     let gapsOut: number[] | undefined = gapsRaw ?? undefined;
     let islandsOut: number[] | undefined = islandsRaw ?? undefined;
@@ -575,7 +571,7 @@ export function buildSnapshot(): NetworkSnapshot {
       ...(bus && a.bus_brt(id) ? { brt: true } : {}),
       ...(!bus && !ferry && a.line_tram(id) ? { tram: true } : {}),
       // T-3758: what fare zones read, only while the fares have areas
-      ...(fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
+      ...(cs.fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
       ...passFaresObj,
       turnaroundS: li[i + 20], cars: bus ? BUS_DEMAND_CARS : ferry ? BOATS[boat].cars : li[i + 21],
       ...(bus ? { catches: bus } : {}),
@@ -772,8 +768,8 @@ type Made = { r: number; line: number; charge?: number; trainCharge?: number };
  * headway, as a second edit. */
 export function newLineRows(a: TrackApi, r: number, line: number, kind: keyof NewHeadways, km = 0): Made {
   if (r !== 0) return { r, line };
-  const n = a.line_period_count(line), h = n > 3 ? headwaysFor(kind, newLineHeadway, n, km) : null;
-  const three = headwaysFor(kind, newLineHeadway, 3, km);
+  const n = a.line_period_count(line), h = n > 3 ? headwaysFor(kind, cs.newLineHeadway, n, km) : null;
+  const three = headwaysFor(kind, cs.newLineHeadway, 3, km);
   if (!h || !three || headwaysIn(three, n).every((s, i) => s === h[i])) return { r, line };
   const charge = a.last_charge(), trainCharge = a.last_train_charge();
   if (a.set_line_row_headways(line, Uint32Array.from(h)) !== 0) return { r, line, charge, trainCharge };
@@ -783,9 +779,9 @@ export function newLineRows(a: TrackApi, r: number, line: number, kind: keyof Ne
 /** T-3588, T-3703: a new bus or ferry line at the weekend percent "Apply to all lines" set for new lines, as one
  * more edit, as a rail line's; every edit's charges. */
 export function newLineWeekends(a: TrackApi, made: Made): Made {
-  if (made.r !== 0 || newLineWeekendShare === null || newLineWeekendShare === 100) return made;
+  if (made.r !== 0 || cs.newLineWeekendShare === null || cs.newLineWeekendShare === 100) return made;
   const charge = made.charge ?? a.last_charge(), trainCharge = made.trainCharge ?? a.last_train_charge();
-  if (a.set_line_weekend_share(made.line, newLineWeekendShare) !== 0) return { ...made, charge, trainCharge };
+  if (a.set_line_weekend_share(made.line, cs.newLineWeekendShare) !== 0) return { ...made, charge, trainCharge };
   return { ...made, charge: charge + a.last_charge(), trainCharge: trainCharge + a.last_train_charge() };
 }
 
@@ -842,7 +838,7 @@ function busSnapshot(a: TrackApi, id: number, stations: NetworkSnapshot["station
  * station removed after its line, one built or moved on no line) changes no line's service for
  * demand, yet demand's reach and nearby markets read them. */
 export let snapStations = "";
-export function stationsKey(ni = api!.nodes_info()): string {
+export function stationsKey(ni = cs.api!.nodes_info()): string {
   const out: (number | string)[] = [];
   // T-1805: a station's heading is its axis here; a branch splitting the track beside it can turn
   // the heading round, and a few microradians off (it follows the node's first edge end), which
@@ -851,7 +847,7 @@ export function stationsKey(ni = api!.nodes_info()): string {
   for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0 && ni[i + 8] === 1) out.push(ni[i], ni[i + 1], ni[i + 2], ni[i + 3], ni[i + 7], axis(ni[i + 9]));
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
   // T-4083: and the connections from bus stops (their complexes are the snapshot's)
-  return `${out.join(",")}|${api!.station_upgrades().join(",")}${fares.zones ? `|${api!.station_fares().join(",")}` : ""}|${api!.keep_connections().join(",")}`;
+  return `${out.join(",")}|${cs.api!.station_upgrades().join(",")}${cs.fares.zones ? `|${cs.api!.station_fares().join(",")}` : ""}|${cs.api!.keep_connections().join(",")}`;
 }
 
 /** T-1168, T-4300: each node's station complex for `line_related`, the drawn network and the schematic, over every
@@ -864,7 +860,7 @@ const nodeLive = new Set<number>();
 let nodeArr: { cx: Complexes; of: Uint32Array } | null = null;
 const NO_COMPLEX = 0xffffffff;
 export function complexOfNodes(): Uint32Array {
-  const a = api!, c = complexInputs(a);
+  const a = cs.api!, c = complexInputs(a);
   // T-4299: between an edit and its state the stations it touched are read from the model in their place (review21);
   // after a read that left regions for the next one (a rows state's focus: review25) every station is
   const t = a.peek_touched(), whole = stateRows.behind || t[0] === 0xffffffff;
@@ -896,7 +892,7 @@ export function complexOfNodes(): Uint32Array {
     }
     cx = rows && !changes.length ? rows : nodeComplexes.patch(changes, c.links, c.kAt, c.frame, c.apart, c.buildings);
   }
-  if (patchMode === "check" && !whole) {
+  if (postCfg.patchMode === "check" && !whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
     const d = complexesDiffer(cx, geo, c.links, c.kAt, c.apart, c.buildings);
@@ -922,7 +918,7 @@ function nodeArray(cx: Complexes): Uint32Array {
     of = new Uint32Array(top + 1).fill(NO_COMPLEX);
     for (const [id, k] of cx.of) of[Number(id)] = k;
   }
-  if (patchMode === "check") {
+  if (postCfg.patchMode === "check") {
     const bad = [...cx.of].find(([id, k]) => of[Number(id)] !== k) ?? Array.from(of).findIndex((k, n) => k !== NO_COMPLEX && cx.of.get(String(n)) !== k);
     if (bad !== -1) console.error(`T-4300 check: each node's complex laid from changes differs from the complexes (${bad})`);
   }
@@ -934,9 +930,9 @@ function nodeArray(cx: Complexes): Uint32Array {
 const snapWhy = new Set<string>();
 export function scheduleSnapshot(why = "edit") {
   clearTimeout(snapTimer);
-  if (midLoad) return;
+  if (cs.midLoad) return;
   snapWhy.add(why);
-  snapTimer = setTimeout(() => { if (!midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
+  snapTimer = setTimeout(() => { if (!cs.midLoad) lapped("demand's snapshot", () => send({ kind: "snapshot", snapshot: buildSnapshot(), why: takeSnapWhy() })); }, SNAPSHOT_DEBOUNCE_MS) as unknown as number; // i18n-ignore: diagnostics, not shown to players
 }
 /** what asked for the snapshot since the last one went, and none from then on */
 export function takeSnapWhy(): string {
@@ -944,5 +940,3 @@ export function takeSnapWhy(): string {
   snapWhy.clear();
   return why;
 }
-export function putPreviewAt(v: typeof previewAt) { previewAt = v; }
-export function putXferSet(v: typeof xferSet) { xferSet = v; }

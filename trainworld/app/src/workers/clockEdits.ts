@@ -19,7 +19,7 @@ import { cityFares, goneLineFares, setLineFare } from "./clockFares";
 import { stateRows } from "./clockMain";
 import { settleOwedNow } from "./clockFollowUp";
 import { gameNow, renumberLineDays } from "./clockMoney";
-import { api, fares, freezeCheckpoint, hiddenLines, lineNotes, lineShapes, loanOp, newLineCars, newLineHeadway, newLineWeekendShare, putFares, putHiddenLines, putLineNotes, putLineShapes, putNewLineCars, putNewLineWeekendShare, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
+import { cs, freezeCheckpoint, loanOp, send, TRAM_MAX_CARS, TRAM_NEW_CARS } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- edits
@@ -108,8 +108,8 @@ export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHea
   const { lines, ...rest } = fares;
   const ownFares = lines ? byLoadedId(lines, ids) : {};
   const days = lineDays ? byLoadedId(lineDays, ids) : {};
-  const shapes = byLoadedId(Object.fromEntries(lineShapes), ids);
-  const hidden = ids ? [...hiddenLines].flatMap((id) => ids.get(id) ?? []) : [...hiddenLines];
+  const shapes = byLoadedId(Object.fromEntries(cs.lineShapes), ids);
+  const hidden = ids ? [...cs.hiddenLines].flatMap((id) => ids.get(id) ?? []) : [...cs.hiddenLines];
   return {
     fares: Object.keys(ownFares).length ? { ...rest, lines: ownFares } : rest,
     ...(Object.keys(days).length ? { lineDays: days } : {}),
@@ -124,29 +124,29 @@ export function savedLineRecords(ids: Map<string, string> | null, fares: SaveHea
  * a save would give them: a record of a line the copy lacks goes, so a new line that takes its id starts clean. Always run,
  * also when no id moves, for that. */
 export function renumberLineRecords(ids: Map<string, string>) {
-  const { lines, ...rest } = fares;
+  const { lines, ...rest } = cs.fares;
   // a line deleted since the copy was taken has its multiple in `goneLineFares` (for an undo); the copy has the line again
   const had = { ...lines };
   for (const [id, v] of goneLineFares) if (ids.has(id) && had[id] === undefined) had[id] = v;
   const own = byLoadedId(had, ids);
-  putFares(Object.keys(own).length ? { ...rest, lines: own } : rest);
+  cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
   goneLineFares.clear(); // the rest are of lines the copy lacks; the undo they were kept for ends with the recovery
   renumberLineDays(ids);
-  putLineNotes(new Map(Object.entries(byLoadedId(Object.fromEntries(lineNotes), ids))));
-  putLineShapes(new Map(Object.entries(byLoadedId(Object.fromEntries(lineShapes), ids))));
-  putHiddenLines(new Set([...hiddenLines].flatMap((id) => ids.get(id) ?? [])));
+  cs.lineNotes = new Map(Object.entries(byLoadedId(Object.fromEntries(cs.lineNotes), ids)));
+  cs.lineShapes = new Map(Object.entries(byLoadedId(Object.fromEntries(cs.lineShapes), ids)));
+  cs.hiddenLines = new Set([...cs.hiddenLines].flatMap((id) => ids.get(id) ?? []));
 }
 
 /** T-3319: a new line takes no shape left by a deleted line whose id it reuses; a copy takes its source's. */
 export function newLineShape(op: EditOp, line: number) {
   if (op.op !== "addLine" && op.op !== "addBusLine" && op.op !== "addFerryLine" && op.op !== "copyLine") return;
-  const id = String(line), from = op.op === "copyLine" ? lineShapes.get(String(op.line)) : undefined;
+  const id = String(line), from = op.op === "copyLine" ? cs.lineShapes.get(String(op.line)) : undefined;
   // T-3420: a new line or a copy is shown, whatever a deleted line of its id was
-  if (hiddenLines.delete(id)) send({ kind: "hiddenLines", lines: [...hiddenLines] });
-  if (from === lineShapes.get(id)) return;
-  if (from) lineShapes.set(id, from);
-  else lineShapes.delete(id);
-  send({ kind: "lineShapes", shapes: Object.fromEntries(lineShapes) });
+  if (cs.hiddenLines.delete(id)) send({ kind: "hiddenLines", lines: [...cs.hiddenLines] });
+  if (from === cs.lineShapes.get(id)) return;
+  if (from) cs.lineShapes.set(id, from);
+  else cs.lineShapes.delete(id);
+  send({ kind: "lineShapes", shapes: Object.fromEntries(cs.lineShapes) });
 }
 
 type RailKind = "rail" | "fast" | "tram";
@@ -159,7 +159,7 @@ function railKind(a: TrackApi, id: number): RailKind | null {
  * default when they are still the old kind's default; ones the player set stay. It is part of the edit for
  * undo and redo (`set_line_row_headways_with_edit`). */
 function withKindHeadways(op: EditOp, run: () => Applied): Applied {
-  const a = api!;
+  const a = cs.api!;
   const line = "line" in op && typeof op.line === "number" ? op.line : null;
   const was = line === null ? null : railKind(a, line);
   if (line === null || !was) return run();
@@ -167,7 +167,7 @@ function withKindHeadways(op: EditOp, run: () => Applied): Applied {
   const out = run();
   if (out.r !== 0) return out;
   const now = railKind(a, line), rows = a.line_period_count(line);  if (!now || now === was || rows !== rowsWas || !had.length) return out;
-  const old = headwaysFor(was, newLineHeadway, rows), wanted = headwaysFor(now, newLineHeadway, rows);
+  const old = headwaysFor(was, cs.newLineHeadway, rows), wanted = headwaysFor(now, cs.newLineHeadway, rows);
   if (!old || !wanted || old.length !== had.length || old.some((s, i) => s !== had[i])) return out;
   const charge = out.charge ?? a.last_charge(), trainCharge = out.trainCharge ?? a.last_train_charge();
   if (a.set_line_row_headways_with_edit(line, Uint32Array.from(wanted)) !== 0) return out;
@@ -184,17 +184,17 @@ function joinAfter(a: TrackApi, r: number): number {
 export function apply(op: EditOp): Applied {
   freezeCheckpoint("apply-start", { op: op.op });
   const start = performance.now();
-  const rounds0 = api?.settle_rounds() ?? 0;
+  const rounds0 = cs.api?.settle_rounds() ?? 0;
   try { return withKindHeadways(op, () => applyInner(op)); }
   finally {
-    api?.join_edit(false);
-    const rounds = (api?.settle_rounds() ?? 0) - rounds0;
+    cs.api?.join_edit(false);
+    const rounds = (cs.api?.settle_rounds() ?? 0) - rounds0;
     if (rounds > 0) freezeCheckpoint("settle", { op: op.op, rounds, ms: performance.now() - start }); // T-4194: ms is the whole edit's
     freezeCheckpoint("apply-end", { op: op.op, ms: performance.now() - start });
   }
 }
 function applyInner(op: EditOp): Applied {
-  const a = api!;
+  const a = cs.api!;
   a.set_game_day(Math.floor(gameNow() / 86400)); // T-2871: what this edit constructs is dated today
   switch (op.op) {
     case "route": {
@@ -319,7 +319,7 @@ function applyInner(op: EditOp): Applied {
     case "addBusLine": {
       const id = a.new_line_id();
       const { dwellS, turnaroundS } = NEW_LINE.bus;
-      const [h, m, l] = headwaysFor("bus", newLineHeadway)!;
+      const [h, m, l] = headwaysFor("bus", cs.newLineHeadway)!;
       return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_bus_line(id, Float64Array.from(op.route), h, m, l, dwellS, turnaroundS, colourInt(op.colour), op.name || nextBusName(a))), id, "bus"));
     }
     case "busRoute":
@@ -339,7 +339,7 @@ function applyInner(op: EditOp): Applied {
       const { dwellS, turnaroundS } = NEW_LINE.ferry;
       // T-3892: a long crossing starts at the long ferry's headways (its route's km, as the tool's quote has them)
       const route = Float64Array.from(op.route), km = a.ferry_quote(0xffffffff, ports, route, 0)[0] / 1000;
-      const [h, m, l] = headwaysFor("ferry", newLineHeadway, 3, km)!;
+      const [h, m, l] = headwaysFor("ferry", cs.newLineHeadway, 3, km)!;
       return newLineWeekends(a, newLineRows(a, joinAfter(a, a.set_ferry_line(id, ports, route, h, m, l, dwellS, turnaroundS, colourInt(op.colour), op.name || nextBusName(a, "Ferry "))), id, "ferry", km)); // i18n-ignore: a line's saved name
     }
     case "ferryRoute": {
@@ -354,7 +354,7 @@ function applyInner(op: EditOp): Applied {
       // T-2926: a line on tram track starts with the tram's dwell and turnaround and 2 cars
       const tram = a.stops_tram(new Uint32Array(op.stops)); // T-3889: any tram stop
       const [tramDwell, tramTurn] = tram ? TrackApi.kind_defaults(3) : [dwellS, turnaroundS];
-      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, tramDwell, tramTurn, tram ? TRAM_NEW_CARS : newLineCars, colourInt(op.colour), op.name || a.next_line_name()));
+      const r = joinAfter(a, a.set_line_with_trains(id, new Uint32Array(op.stops), h, m, l, tramDwell, tramTurn, tram ? TRAM_NEW_CARS : cs.newLineCars, colourInt(op.colour), op.name || a.next_line_name()));
       if (r !== 0) return { r, line: id };
       // T-1899: a line started on high-speed track (a track's New line) runs high-speed trains
       let charge = a.last_charge(), trainCharge = a.last_train_charge();
@@ -366,13 +366,13 @@ function applyInner(op: EditOp): Applied {
       }
       // T-3543, T-3588: the headways the player made the default for this kind of line; a refused edit (cash) leaves it on its counts
       // T-3767: one for each of the line's rows
-      const rows = a.line_period_count(id), wanted = headwaysFor(tram ? "tram" : fast ? "fast" : "rail", newLineHeadway, rows);
+      const rows = a.line_period_count(id), wanted = headwaysFor(tram ? "tram" : fast ? "fast" : "rail", cs.newLineHeadway, rows);
       if (wanted && (rows === 3 ? a.set_auto_headway(id, wanted[0], wanted[1], wanted[2]) : a.set_line_row_headways(id, Uint32Array.from(wanted))) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
       // T-3588: the weekend percent "Apply to all lines" set for new lines
-      if (newLineWeekendShare !== null && newLineWeekendShare !== 100 && a.set_line_weekend_share(id, newLineWeekendShare) === 0) {
+      if (cs.newLineWeekendShare !== null && cs.newLineWeekendShare !== 100 && a.set_line_weekend_share(id, cs.newLineWeekendShare) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
@@ -417,12 +417,12 @@ function applyInner(op: EditOp): Applied {
       // T-3834: a copy starts on the new-line default of its kind in every period the line uses, as a new line does
       let charge = 0, trainCharge = 0;
       const kind = a.is_ferry(op.line) ? "ferry" : a.is_bus(op.line) ? "bus" : a.line_tram(op.line) ? "tram" : a.line_fast(op.line) ? "fast" : "rail";
-      const rows = a.line_period_count(id), wanted = headwaysFor(kind, newLineHeadway, rows);
+      const rows = a.line_period_count(id), wanted = headwaysFor(kind, cs.newLineHeadway, rows);
       if (wanted && (rows === 3 ? a.set_auto_headway(id, wanted[0], wanted[1], wanted[2]) : a.set_line_row_headways(id, Uint32Array.from(wanted))) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
-      if (newLineWeekendShare !== null && newLineWeekendShare !== 100 && a.set_line_weekend_share(id, newLineWeekendShare) === 0) {
+      if (cs.newLineWeekendShare !== null && cs.newLineWeekendShare !== 100 && a.set_line_weekend_share(id, cs.newLineWeekendShare) === 0) {
         charge += a.last_charge();
         trainCharge += a.last_train_charge();
       }
@@ -515,7 +515,7 @@ function applyInner(op: EditOp): Applied {
     case "weekendCounts":
       return { r: op.headways ? a.set_line_weekend_headways(op.line, ...op.counts, ...op.headways) : a.set_line_weekend_counts(op.line, ...op.counts) };
     case "weekendShareAll":
-      putNewLineWeekendShare(op.share);
+      cs.newLineWeekendShare = op.share;
       saves.dirty = true;
       return { r: a.set_weekend_share_all(op.share) };
     case "setPeriods":
@@ -570,7 +570,7 @@ function applyInner(op: EditOp): Applied {
       const tram = a.line_tram(op.line);
       const cars = Math.max(0, Math.min(tram ? TRAM_MAX_CARS : 255, Math.round(op.cars)));
       const r = a.set_line_cars(op.line, cars);
-      if (r === 0 && !tram) putNewLineCars(cars);
+      if (r === 0 && !tram) cs.newLineCars = cars;
       return { r };
     }
     case "lineFast":
@@ -598,12 +598,12 @@ function applyInner(op: EditOp): Applied {
     case "groupLook":
       return { r: a.set_line_group_look(op.group, op.symbol.trim(), op.colour === null ? -1 : colourInt(op.colour)) };
     case "fares":
-      putFares(capTransfer({ ...(op.nodes ? faresOf({ nodes: op.nodes }, fares) : faresOf({ base: op.base, perKm: op.perKm }, fares)), scales: fares.scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kindFares(fares), ...(fares.transfer !== undefined ? { transfer: fares.transfer } : {}), ...(fares.ref ? { ref: fares.ref } : {}), ...(fares.lines ? { lines: fares.lines } : {}), ...zonesOf(fares), ...cityFares(fares) }));
+      cs.fares = capTransfer({ ...(op.nodes ? faresOf({ nodes: op.nodes }, cs.fares) : faresOf({ base: op.base, perKm: op.perKm }, cs.fares)), scales: cs.fares.scales, baseline: FARE_BASELINE, basis: "usd", income: FARE_E, ...kindFares(cs.fares), ...(cs.fares.transfer !== undefined ? { transfer: cs.fares.transfer } : {}), ...(cs.fares.ref ? { ref: cs.fares.ref } : {}), ...(cs.fares.lines ? { lines: cs.fares.lines } : {}), ...zonesOf(cs.fares), ...cityFares(cs.fares) });
       return { r: 0 };
     case "fareZones": {
       // T-3740: the fare areas as a whole; an id is never used twice
-      const { zones: _, zoneNext: __, ...rest } = fares;
-      putFares({ ...rest, ...zonesOf({ zones: op.zones, zoneNext: Math.max(fares.zoneNext ?? 1, op.zoneNext ?? 1) }) });
+      const { zones: _, zoneNext: __, ...rest } = cs.fares;
+      cs.fares = { ...rest, ...zonesOf({ zones: op.zones, zoneNext: Math.max(cs.fares.zoneNext ?? 1, op.zoneNext ?? 1) }) };
       return { r: 0 };
     }
     case "stationFares":
@@ -612,45 +612,45 @@ function applyInner(op: EditOp): Applied {
       return { r: Number.isFinite(op.mul) && setLineFare(a, op.line, op.mul) ? 0 : 1 };
     case "fareHsr":
       if (!Number.isFinite(op.mul)) return { r: 1 };
-      putFares({ ...fares, hsr: tidyHsr(op.mul) });
+      cs.fares = { ...cs.fares, hsr: tidyHsr(op.mul) };
       return { r: 0 };
     case "fareFerry":
       if (!Number.isFinite(op.mul)) return { r: 1 };
-      putFares({ ...fares, [FERRY_FARE_KEYS[op.boat ?? MEDIUM] ?? "ferry"]: tidyHsr(op.mul) });
+      cs.fares = { ...cs.fares, [FERRY_FARE_KEYS[op.boat ?? MEDIUM] ?? "ferry"]: tidyHsr(op.mul) };
       return { r: 0 };
     case "fareBus":
       if (!Number.isFinite(op.mul)) return { r: 1 };
-      putFares({ ...fares, [op.brt ? "brt" : "bus"]: tidyHsr(op.mul) });
+      cs.fares = { ...cs.fares, [op.brt ? "brt" : "bus"]: tidyHsr(op.mul) };
       return { r: 0 };
     case "fareTransfer": {
       if (!Number.isFinite(op.usd)) return { r: 1 };
-      const { transfer: _, ...rest } = fares, v = tidyTransfer(op.usd);
-      putFares(capTransfer(v > 0 ? { ...rest, transfer: v } : rest));
+      const { transfer: _, ...rest } = cs.fares, v = tidyTransfer(op.usd);
+      cs.fares = capTransfer(v > 0 ? { ...rest, transfer: v } : rest);
       return { r: 0 };
     }
     case "fareScale": {
-      const scales = { ...fares.scales };
+      const scales = { ...cs.fares.scales };
       if (op.scale === null || !Number.isFinite(op.scale)) delete scales[op.country];
       else scales[op.country] = keepOwn(op.scale);
-      putFares({ ...fares, scales });
+      cs.fares = { ...cs.fares, scales };
       return { r: 0 };
     }
     case "fareCityScale": {
       if (typeof op.city !== "string" || !isCity(op.city)) return { r: 1 };
-      const { cityScales: was, ...rest } = fares, own = { ...was };
+      const { cityScales: was, ...rest } = cs.fares, own = { ...was };
       if (op.scale === null || !Number.isFinite(op.scale)) delete own[op.city];
       else own[op.city] = keepOwn(op.scale);
-      putFares(Object.keys(own).length ? { ...rest, cityScales: own } : rest);
+      cs.fares = Object.keys(own).length ? { ...rest, cityScales: own } : rest;
       return { r: 0 };
     }
     case "fareByCity": {
-      const { byCity: _, ...rest } = fares;
-      putFares(op.on ? { ...rest, byCity: true } : rest);
+      const { byCity: _, ...rest } = cs.fares;
+      cs.fares = op.on ? { ...rest, byCity: true } : rest;
       return { r: 0 };
     }
     case "fareRef":
       if (typeof op.country !== "string" || !op.country) return { r: 1 };
-      putFares({ ...fares, ref: op.country });
+      cs.fares = { ...cs.fares, ref: op.country };
       return { r: 0 };
     case "borrow":
     case "repay":
@@ -754,14 +754,14 @@ export function viaWhy(): string[] {
 }
 
 export function issues(): string[] {
-  return api!.issue_kinds().split("\n").filter(Boolean);
+  return cs.api!.issue_kinds().split("\n").filter(Boolean);
 }
 
 /** T-2218: the "buildingQuote" query's answer: [m², US$M, stations touching, built ones], then the
  * refusal's kinds as character codes, joined by newlines (none: it can be built). */
 export function buildingQuoteAnswer(id: number | null, corners: number[]): Float64Array {
-  const q = api!.building_quote(id ?? 0xffffffff, new Float64Array(corners));
-  const kinds = api!.issue_kinds();
+  const q = cs.api!.building_quote(id ?? 0xffffffff, new Float64Array(corners));
+  const kinds = cs.api!.issue_kinds();
   return new Float64Array([...q, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
@@ -770,10 +770,10 @@ export function buildingQuoteAnswer(id: number | null, corners: number[]): Float
  * and the stretches, then the kinds of why pieces are refused as character codes, joined by newlines, then (T-3060)
  * how the changed edges would look (`rebuild_quote_looks`) and its length as the last number. */
 export function rebuildQuoteAnswer(edges: number[], stations: number[], level: number | null, kind: number, tracks: number, parts: number[] = []): Float64Array {
-  const q = api!.rebuild_parts_quote(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), level ?? 99, kind, tracks);
-  const cuts = parts.length ? api!.last_cuts() : new Float64Array(0);
-  const kinds = api!.issue_kinds();
-  const looks = api!.rebuild_quote_looks();
+  const q = cs.api!.rebuild_parts_quote(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), level ?? 99, kind, tracks);
+  const cuts = parts.length ? cs.api!.last_cuts() : new Float64Array(0);
+  const kinds = cs.api!.issue_kinds();
+  const looks = cs.api!.rebuild_quote_looks();
   const out = new Float64Array(2 + q.length + cuts.length + kinds.length + looks.length + 1);
   out[0] = q.length;
   out.set(q, 1);
@@ -790,8 +790,8 @@ export function rebuildQuoteAnswer(edges: number[], stations: number[], level: n
 export function partsAtAnswer(edges: number[], x: number, y: number): Float64Array {
   const out: number[] = [];
   for (const e of edges) {
-    const marks = api!.part_marks(e);
-    out.push(e, api!.part_at(e, x, y), marks.length, ...marks);
+    const marks = cs.api!.part_marks(e);
+    out.push(e, cs.api!.part_at(e, x, y), marks.length, ...marks);
   }
   return new Float64Array(out);
 }
@@ -799,9 +799,9 @@ export function partsAtAnswer(edges: number[], x: number, y: number): Float64Arr
 /** T-4024: Add a track's preview (`TrackApi::preview_add_track`): price (US$M, -1 refused), segments taking a track,
  * segments picked, then the first refused segment's reason as character codes. */
 export function addTrackAnswer(edges: number[], side: number): Float64Array {
-  const p = api!.preview_add_track(new Uint32Array(edges), side);
+  const p = cs.api!.preview_add_track(new Uint32Array(edges), side);
   const head = [p[0], p[1] ?? 0, p[2] ?? 0];
-  const kinds = p[0] < 0 || p[1] < p[2] ? api!.issue_kinds() : "";
+  const kinds = p[0] < 0 || p[1] < p[2] ? cs.api!.issue_kinds() : "";
   return new Float64Array([...head, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
@@ -810,9 +810,9 @@ export function addTrackAnswer(edges: number[], side: number): Float64Array {
  * station of `stations` is the one clicked at, whose stretch the tracks go through (T-5430). */
 export function removalSpansAnswer(edges: number[], parts: number[], stations: number[], one: boolean, slots?: number[]): Float64Array {
   const s = slots?.length
-    ? api!.station_track_removal_spans(new Uint32Array(edges), new Uint8Array(slots), new Uint32Array(parts), stations[0] ?? 0xffffffff)
-    : api!.removal_spans(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), one);
-  return s.length ? Float64Array.from(s) : new Float64Array([-1, ...Array.from(api!.issue_kinds(), (c) => c.charCodeAt(0))]);
+    ? cs.api!.station_track_removal_spans(new Uint32Array(edges), new Uint8Array(slots), new Uint32Array(parts), stations[0] ?? 0xffffffff)
+    : cs.api!.removal_spans(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), one);
+  return s.length ? Float64Array.from(s) : new Float64Array([-1, ...Array.from(cs.api!.issue_kinds(), (c) => c.charCodeAt(0))]);
 }
 
 /** T-1685: the pieces a route beside track runs along, for `set_route_beside` (none: u32::MAX) */

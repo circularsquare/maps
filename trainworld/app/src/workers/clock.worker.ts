@@ -28,27 +28,27 @@ import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay,
 import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
-import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
+import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, HOLD_MS, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
-import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, putLoadMaskWait, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
+import { EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
-import { anchorMoves, edgeDrawn, forget, forgetDrawn, game, previewMarkRows, putAnchorMoves, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
-import { bookTrains, gameNow, putTodayGen, regionEntries, sendCash, sendMoney, serviceLeadS, settle, todayGen } from "./clockMoney";
-import { afterLoadPanic, downTold, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
+import { edgeDrawn, forget, forgetDrawn, game, mainState, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
+import { bookTrains, gameNow, regionEntries, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
+import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicLater, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
-import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, putDiagramWhole, putPatchMode, sender } from "./clockPost";
-import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, legacyAsked, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLegacyAsked, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
+import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
+import { applyRunFactors, AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, send, setMode, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
-bindSlots({ api: () => api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (putMessages(messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), messages), isPanic, panicLater, openFailed: failInPlace });
+bindSlots({ api: () => cs.api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), isPanic, panicLater, openFailed: failInPlace });
 
 addEventListener("error", (e) => {
   if (!isPanic(e.error)) return;
@@ -66,8 +66,8 @@ addEventListener("unhandledrejection", (e) => {
 let ready: Promise<void> | null = null;
 
 function viewMasks(): Promise<void> {
-  if (api && viewBlocks.size) void ensureBlocks(viewBlocks);
-  return api && viewZones.length ? ensureMasks(viewZones).then(() => {}) : Promise.resolve();
+  if (cs.api && groundState.viewBlocks.size) void ensureBlocks(groundState.viewBlocks);
+  return cs.api && groundState.viewZones.length ? ensureMasks(groundState.viewZones).then(() => {}) : Promise.resolve();
 }
 
 /** T-3196: above 0 while the queue waits on a download with the track model at rest (an edit's or a
@@ -80,8 +80,8 @@ async function parkedOn<T>(p: Promise<T>): Promise<T> {
 }
 /** the new hour's trips, out of the queue's turn */
 function tripsNow(e: number) {
-  if (!api || modelDown || e === epoch) return;
-  putEpoch(e);
+  if (!cs.api || panicState.modelDown || e === cs.epoch) return;
+  cs.epoch = e;
   try { turnHour(); } catch (err) {
     if (isPanic(err)) panicLater(err, "the hour's trips"); // i18n-ignore
     else send({ kind: "error", message: String(err) });
@@ -99,7 +99,7 @@ let refusedLast = -1;
 let rowsGen = 0;
 function rowsSoon() {
   const gen = ++rowsGen;
-  setTimeout(() => putMessages(messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => send({ kind: "error", message: String(err) }))), 0);
+  setTimeout(() => { cs.messages = cs.messages.then(() => { if (gen === rowsGen) rowsOwed(); }).catch((err) => send({ kind: "error", message: String(err) })); }, 0);
 }
 /** T-4442: a station name's patch for the tools' map, a task later through the queue: an edit sent meanwhile (the next
  * click, often right behind the name) goes first instead of waiting for the patch, which reads the model's sets whole; its
@@ -107,16 +107,16 @@ function rowsSoon() {
  * sent, nor when a state read since holds it */
 function namePatchSoon() {
   const g = game, at = patchesBuilt();
-  setTimeout(() => putMessages(messages.then(() => {
-    if (g !== game || !api || modelDown || patchesBuilt() !== at || !touchedSinceRead(api)) return;
-    lapped("name patch", () => { const patch = mapPatch(api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
-  }).catch((err) => send({ kind: "error", message: String(err) }))), 0);
+  setTimeout(() => { cs.messages = cs.messages.then(() => {
+    if (g !== game || !cs.api || panicState.modelDown || patchesBuilt() !== at || !touchedSinceRead(cs.api)) return;
+    lapped("name patch", () => { const patch = mapPatch(cs.api!); send({ kind: "outside", ...(patch ? { patch } : {}) }); }); // i18n-ignore: diagnostics, not shown to players
+  }).catch((err) => send({ kind: "error", message: String(err) })); }, 0);
 }
 /** the rows for the edits of the follow-up still waiting for a world holding them, then their answers (none can go while
  * the drawn pieces are to move: the full state answers them) */
 function rowsOwed() {
   const f = followUp;
-  if (!api || modelDown || !f?.waiting.some((w) => w.owes())) return;
+  if (!cs.api || panicState.modelDown || !f?.waiting.some((w) => w.owes())) return;
   // T-4339: these rows answer edits, so they hold what answered edits owe (as `standAside`'s do)
   settleOwedNow();
   if (!sendRows()) return;
@@ -125,12 +125,12 @@ function rowsOwed() {
 // T-4272: demand's results kept while a follow-up waited go into the queue, in order, once none waits; one from a game no
 // longer in hand is dropped (the message that ran the follow-up may open another, whose restart clears riders)
 // (T-4281: a question kept so is answered empty, as one the model cannot answer is)
-whenStateWent((msgs) => { for (const k of msgs) putMessages(messages.then(() => k.game === game ? lappedAsync(msgLap(k.m), () => processMessage(k.m)) : failAnswer(k.m, [])).then(pumpBlocks).catch((err) => send({ kind: "error", message: String(err) }))); });
+whenStateWent((msgs) => { for (const k of msgs) cs.messages = cs.messages.then(() => k.game === game ? lappedAsync(msgLap(k.m), () => processMessage(k.m)) : failAnswer(k.m, [])).then(pumpBlocks).catch((err) => send({ kind: "error", message: String(err) })); });
 onmessage = (e: MessageEvent<ToClock>) => {
   const msg = e.data;
   if (msg.kind === "freezeTrace") {
-    freezePort?.close(); putFreezePort(msg.port);
-    if (freezeTimer === undefined) putFreezeTimer(setInterval(() => freezeCheckpoint("pulse"), 1000));
+    cs.freezePort?.close(); cs.freezePort = msg.port;
+    if (cs.freezeTimer === undefined) cs.freezeTimer = setInterval(() => freezeCheckpoint("pulse"), 1000);
     freezeCheckpoint("pulse");
     return;
   }
@@ -138,21 +138,21 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (msg.kind === "retryGround") return retryGroundNow();
   // T-3478: leaving never waits on a download: not on a game still opening (unless it is a picked file,
   // which would be lost), nor on an edit parked for its ground, whose network is at rest
-  if (msg.kind === "leave" && (parked > 0 || (ready && !saves.initDone && !initIncoming))) return void leave(msg, !saves.initDone);
+  if (msg.kind === "leave" && (parked > 0 || (ready && !saves.initDone && !cs.initIncoming))) return void leave(msg, !saves.initDone);
   if (msg.kind === "view") {
-    putView(msg.w, msg.s, msg.e, msg.n);
+    mainState.view = [msg.w, msg.s, msg.e, msg.n];
     // outside the queue, so the fetch starts at once; a mask is installed between messages
     const midLat = (msg.s + msg.n) / 2, wide = (msg.e - msg.w) * M_PER_DEG * Math.cos(midLat * Math.PI / 180) > VIEW_SPAN_M;
     const cx = (msg.w + msg.e) / 2;
     const skip = new Set(msg.skip);
-    putViewZones((wide ? zonesTouching(cx, midLat, cx, midLat, VIEW_MARGIN_M) : zonesTouching(msg.w, msg.s, msg.e, msg.n, VIEW_MARGIN_M)).map((c) => c.id).filter((id) => !skip.has(id)));
-    putViewBlocks(new Set(wide ? blocksTouching(cx, midLat, cx, midLat, VIEW_MARGIN_M) : blocksTouching(msg.w, msg.s, msg.e, msg.n, VIEW_MARGIN_M)));
+    groundState.viewZones = (wide ? zonesTouching(cx, midLat, cx, midLat, VIEW_MARGIN_M) : zonesTouching(msg.w, msg.s, msg.e, msg.n, VIEW_MARGIN_M)).map((c) => c.id).filter((id) => !skip.has(id));
+    groundState.viewBlocks = new Set(wide ? blocksTouching(cx, midLat, cx, midLat, VIEW_MARGIN_M) : blocksTouching(msg.w, msg.s, msg.e, msg.n, VIEW_MARGIN_M));
     // the view's blocks are the newest wanted, so the ones the camera left go first
-    for (const k of viewBlocks) {
+    for (const k of groundState.viewBlocks) {
       if (blocksIn.delete(k)) blocksIn.add(k);
       if (tintSent.delete(k)) tintSent.add(k);
     }
-    for (const id of viewZones) if (!masksIn.has(id)) void fetchWater(id).catch(() => {});
+    for (const id of groundState.viewZones) if (!masksIn.has(id)) void fetchWater(id).catch(() => {});
     void viewMasks();
     return;
   }
@@ -163,7 +163,7 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (msg.kind === "roomMade") return roomIsMade(); // T-3869: a save in the queue waits on it
   if (msg.kind === "roadTiles") {
     roadFeed.setTemplate(msg.template);
-    if (api) void roadsUnder(...blueprintPolylines());
+    if (cs.api) void roadsUnder(...blueprintPolylines());
     return;
   }
   if (msg.kind === "account") {
@@ -180,24 +180,24 @@ onmessage = (e: MessageEvent<ToClock>) => {
     return;
   }
   // T-3707: at once, so a game loading now is marked too; the queue below marks the game in hand
-  if (msg.kind === "moneyFrozen") return putMoneyFrozen(true); // T-3851
-  if (msg.kind === "modded") putPageModded([...new Set([...pageModded, ...msg.why.filter((x) => typeof x === "string")])].slice(0, 16));
+  if (msg.kind === "moneyFrozen") { cs.moneyFrozen = true; return; } // T-3851
+  if (msg.kind === "modded") cs.pageModded = [...new Set([...cs.pageModded, ...msg.why.filter((x) => typeof x === "string")])].slice(0, 16);
   if (msg.kind === "previewStale") {
-    putPreviewStaleSeq(Math.max(previewStaleSeq, msg.seq));
+    followUpState.previewStaleSeq = Math.max(followUpState.previewStaleSeq, msg.seq);
     wakeStale?.();
     return;
   }
-  if (isPreview(msg)) putPreviewAt(performance.now());
+  if (isPreview(msg)) demandState.previewAt = performance.now();
   // T-4214: a station's name, taken by its edit if that still waits in the queue
   if (msg.kind === "stationName") nameArrived(msg.ticket, msg.name, msg.game);
   // T-5441: the blueprint's and a planned line's quotes are priced on the ground Construct's edit waits for
   // (`groundForBlueprint`), so they quote what Construct charges; the wait is outside the queue, so edits and previews
   // go on meanwhile
-  if (msg.kind === "query" && (msg.q.what === "blueprintQuote" || msg.q.what === "lineCost") && api) return void groundForBlueprint().catch(() => null).then(() => enqueue(msg));
+  if (msg.kind === "query" && (msg.q.what === "blueprintQuote" || msg.q.what === "lineCost") && cs.api) return void groundForBlueprint().catch(() => null).then(() => enqueue(msg));
   enqueue(msg);
 };
 function enqueue(msg: ToClock) {
-  putMessages(messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) })));
+  cs.messages = cs.messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) }));
 }
 /** T-4281: a message's name as a task an edit waited behind */
 const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;
@@ -207,7 +207,7 @@ let outlinesInitialized = false;
 let latestOutlines: Parameters<typeof readOutlinesForPlaces>[0] | null = null;
 function applyWorkerOutlines(p: Parameters<typeof readOutlinesForPlaces>[0] | null) {
   if (p) readOutlinesForPlaces(p);
-  if (!api) return;
+  if (!cs.api) return;
   placeLineCountries();
   pinFareRef();
   if (syncHolidays()) sendTrips();
@@ -217,20 +217,20 @@ async function processMessage(msg: ToClock) {
   if (msg.kind === "init") {
     if (msg.beta !== undefined) setBetaChannel(msg.beta);
     initSlotChannel();
-    if (msg.patch) putPatchMode(msg.patch);
-    setBandCheck(patchMode === "check");
+    if (msg.patch) postCfg.patchMode = msg.patch;
+    setBandCheck(postCfg.patchMode === "check");
     if (msg.bandMode !== undefined) setBandMode(msg.bandMode);
-    putPackBase(msg.pack);
-    putTerrainBase(msg.terrain);
-    putOutlinesRead(outlinesGot.then(() => {
+    groundState.packBase = msg.pack;
+    groundState.terrainBase = msg.terrain;
+    cs.outlinesRead = outlinesGot.then(() => {
       outlinesInitialized = true;
       applyWorkerOutlines(latestOutlines);
-    }));
+    });
     // T-3722: a leave that comes before the pending game is read must not skip it (a picked file would be lost)
-    putInitIncoming(!!msg.pending);
+    cs.initIncoming = !!msg.pending;
     ready = (async () => {
       const t0 = performance.now();
-      putFreezeMemory((await initWasm(() => init(), "clock worker")).memory); // i18n-ignore
+      cs.freezeMemory = (await initWasm(() => init(), "clock worker")).memory; // i18n-ignore
       if (msg.heapStep) set_heap_step(msg.heapStep);
       // T-4014: a track model built from other sources than this page (a stale WASM build) would write saves the page
       // refuses as newer, or label newer bytes as its own
@@ -242,8 +242,8 @@ async function processMessage(msg: ToClock) {
       const model = newModel();
       if (msg.invariants) startInvariants();
       loadHolidays(sendTrips);
-      putEmptyTrack(model.save());
-      putPrices(pricesOf(model.money_params()));
+      cs.emptyTrack = model.save();
+      cs.prices = pricesOf(model.money_params());
       const drawParams = Array.from(TrackApi.draw_params());
       setDrawParams(drawParams);
       checkStrides(TrackApi.polyline_strides());
@@ -253,11 +253,11 @@ async function processMessage(msg: ToClock) {
       send({ kind: "ready", initMs: performance.now() - t0, frame: frameSpec(), drawParams });
       // The last game, unless the page asked for a new one (T-029).
       saves.testPage = !!(msg.fresh || msg.testPage);
-      putGuideWanted(msg.guide === true);
+      cs.guideWanted = msg.guide === true;
       if (msg.backupMs && msg.backupMs > 0) saves.backupSteps = BACKUP_STEPS.map((s) => s / BACKUP_STEPS[0] * msg.backupMs!);
       if (msg.readFails) failReads(msg.readFails);
-      if (msg.maskWaitMs !== undefined) putLoadMaskWait(msg.maskWaitMs);
-      if (import.meta.env.DEV && msg.loadPanic === true) putPanicOnLoad(true);
+      if (msg.maskWaitMs !== undefined) groundState.loadMaskWaitMs = msg.maskWaitMs;
+      if (import.meta.env.DEV && msg.loadPanic === true) panicState.panicOnLoad = true;
       if (import.meta.env.DEV && msg.saveRoom) { const all = msg.saveRoom === "all"; refuseSaveBuffers((n) => !isRoomMade() && (all || n >= 1 << 20)); }
       // T-1196: the game picked in the saves panel before the page reloaded; a file or backup goes
       // into a slot of its own below, the slot it was picked from held until then (one that fails goes to the start menu, T-3773)
@@ -275,7 +275,7 @@ async function processMessage(msg: ToClock) {
         // T-3478: a new game whose spec is gone from storage is still a new game, never the game left for it
         msg.newSlot = newGameName(await listSlots().catch(() => []), msg.game);
       }
-      putInitIncoming(!!incoming);
+      cs.initIncoming = !!incoming;
       if (msg.fresh) {
         // T-320: a new game for a check owns no slot, so nothing it does can reach a saved game
         saves.activeSlot = "";
@@ -336,7 +336,7 @@ async function processMessage(msg: ToClock) {
         // a start on another clock than New York's starts again at its own morning
         if (startClock(empty) !== START_CLOCK) { await newGame(empty); return; }
         setNewGame(empty);
-        api!.set_right_hand(empty?.rightHand ?? true);
+        cs.api!.set_right_hand(empty?.rightHand ?? true);
       }
       if (stored) {
         try {
@@ -371,11 +371,11 @@ async function processMessage(msg: ToClock) {
       letGoSlot();
       const storage = err instanceof StorageReadError;
       // T-2820: after a panic nothing more is asked of the model, and the error is the first one
-      if (isPanic(err)) putModelDown(true);
+      if (isPanic(err)) panicState.modelDown = true;
       send({ kind: "failed", error: storage ? err.message : isPanic(err) ? panicWhy(err) : String(err), storage });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
-    void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") putPanicOnLoad(true); void cloudKick(); });
+    void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
     setInterval(() => lapped("money", liveMoney), LIVE_MONEY_MS);
@@ -391,7 +391,7 @@ async function processMessage(msg: ToClock) {
   if (followUp && waitsFollowUp(msg)) return keepUntilState(msg);
   if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {
     // T-3803: an edit goes ahead of a follow-up's state still to come or between its pieces
-    if (!due && api && !modelDown && goesAhead(msg, followUp)) standAside(followUp);
+    if (!due && cs.api && !panicState.modelDown && goesAhead(msg, followUp)) standAside(followUp);
     else await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
   }
   if (msg.kind === "leave") {
@@ -399,12 +399,12 @@ async function processMessage(msg: ToClock) {
     return await leave(msg);
   }
   if (msg.kind === "stay") return await stay();
-  if (!api) return;
-  if (modelDown) {
+  if (!cs.api) return;
+  if (panicState.modelDown) {
     const asked = msg.kind === "edit" || msg.kind === "saveSlot" || msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame";
     // T-4109: the page's notice says it; a download still works, from the network kept after the last edit
     if (msg.kind === "export" && !msg.share && kept) return await whole(msg);
-    if (asked && !(msg.kind === "edit" && downTold)) { putDownTold(true); send({ kind: "refused", notice: MODEL_DOWN }); }
+    if (asked && !(msg.kind === "edit" && panicState.downTold)) { panicState.downTold = true; send({ kind: "refused", notice: MODEL_DOWN }); }
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     else failAnswer(msg, []);
     return;
@@ -417,7 +417,7 @@ async function processMessage(msg: ToClock) {
   }
   if (isPreview(msg) && stale(msg.seq)) return sendStale(msg.seq);
   const changes = !isPreview(msg) && msg.kind !== "query";
-  if (changes) putTodayGen(todayGen + 1);
+  if (changes) todayState.todayGen++;
   try {
     if (msg.kind === "saveSlot") return await manageSlot(msg);
     if (msg.kind === "import" || msg.kind === "export" || msg.kind === "newGame") return await whole(msg);
@@ -436,13 +436,13 @@ async function processMessage(msg: ToClock) {
       followUp.carry = false;
       startNow(followUp);
     }
-    if (changes) putTodayGen(todayGen + 1);
-    if (msg.kind === "edit" || (msg.kind === "saveSlot" && msg.action !== "save") || msg.kind === "import" || msg.kind === "newGame" || msg.kind === "flipSide") putTrackVersion(trackVersion + 1);
+    if (changes) todayState.todayGen++;
+    if (msg.kind === "edit" || (msg.kind === "saveSlot" && msg.action !== "save") || msg.kind === "import" || msg.kind === "newGame" || msg.kind === "flipSide") cs.trackVersion++;
   }
 };
 
 let maskedRoute = "";
-const routeKey = (r: RouteAsk) => `${trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
+const routeKey = (r: RouteAsk) => `${cs.trackVersion}|${JSON.stringify([r.from, r.to, r.pis, r.tracks, !!r.through, designOf(r), r.flyover ?? null, r.spacing ?? null, !!r.hsr, !!r.tram, !!r.street, r.street ? r.streetLine ?? null : null, !!r.ramp, r.beside ?? null, r.pick ?? null])}`;
 
 /** An answer for a message the track model could not work out, so nothing waits on it for ever. */
 function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ignore
@@ -459,7 +459,7 @@ let unsavedSince = 0;
 function tick() {
   // T-4272: nor while answered edits owe their services, or the cars bought for them are off the ledger (an edit's
   // follow-up works them out and books them within a few tasks)
-  if (!api || modelDown || api.owed_left()) return;
+  if (!cs.api || panicState.modelDown || cs.api.owed_left()) return;
   // T-4457: the crash copy and the autosave go at a quiet moment, so no click waits behind them; a game edited without a
   // pause for three autosave periods saves anyway
   keepIfDue();
@@ -475,14 +475,14 @@ function tick() {
  * normal speed, 4 game minutes at the fastest. */
 const LIVE_MONEY_MS = 250;
 function liveMoney() {
-  if (!api || modelDown || saves.rebuilding || !(clk.rate > 0)) return;
+  if (!cs.api || panicState.modelDown || saves.rebuilding || !(cs.clk.rate > 0)) return;
   if (settle()) sendMoney();
   else sendCash();
 }
 
 // T-4457: after a panic the crash copy's journalled edits are made again here, with the masks their geometry needs
-putReplay(async (op, at) => {
-  const a = api!;
+panicState.replayEdit = async (op, at) => {
+  const a = cs.api!;
   await worldWaterIntoModel();
   // a fetch that hangs stops the replay (the edit and the ones after it are lost, and the player told) rather than hold
   // every message behind it
@@ -495,14 +495,14 @@ putReplay(async (op, at) => {
   a.take_trains_bought();
   a.take_service_moved();
   return r === 0;
-});
+};
 
 const REPLAY_MASK_MS = 20_000;
 
 /** Before an edit that makes new track: the masks its geometry needs (worked out as its preview). `fresh`: on a model
  * the last preview was not made on (a panic replay), so its masks are not taken as in. */
 async function masksFor(op: EditOp, fresh = false) {
-  const a = api!;
+  const a = cs.api!;
   if (op.op === "route" && !fresh && maskedRoute === routeKey(op)) return;
   if (op.op === "route") await withMasks(() => a.preview_route(...routeArgs(a, op)), routePoints);
   else if (op.op === "edgePis") await withMasks(() => (a.set_design_speed(designOf(op)), a.preview_edge(op.edge, pisArr(op.pis))), routePoints);
@@ -526,7 +526,7 @@ interface Setting { ok: boolean; issues: string[]; charge: number; node?: number
 
 /** The model or worker state change of an edit with `ownState` (editTraits.ts): the part that differs between them */
 function runSetting(op: EditOp): Setting {
-  const a = api!;
+  const a = cs.api!;
   const applied = () => { const r = apply(op).r; if (TRAITS[op.op].journal === "unjournalled") noteUnjournalled(); return r; };
   const plain = (ok: boolean): Setting => ({ ok, issues: [], charge: 0, drawn: false });
   switch (op.op) {
@@ -543,9 +543,9 @@ function runSetting(op: EditOp): Setting {
       const { pair, value } = op;
       const ok = mode === "sandbox" && isBorderPair(pair) && (value === null || (Number.isFinite(value) && value >= 0 && value <= 1));
       if (ok) {
-        const next = { ...borders };
+        const next = { ...cs.borders };
         if (value === null) delete next[pair]; else next[pair] = value;
-        putBorders(next);
+        cs.borders = next;
       }
       return plain(ok);
     }
@@ -589,12 +589,12 @@ function settingEdit(seq: number, op: EditOp) {
 
 /** T-5049: finalize temporary auto-placed blueprint crossovers on `line` before writing a save on leave/reload/close. */
 function finalizeBeforeSave(line: number | undefined) {
-  if (line === undefined || !api || modelDown) return;
-  const res = api.finalize_line_crossovers(line);
-  bookTrains(api.take_trains_bought());
+  if (line === undefined || !cs.api || panicState.modelDown) return;
+  const res = cs.api.finalize_line_crossovers(line);
+  bookTrains(cs.api.take_trains_bought());
   if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) {
-    const charge = api.last_charge();
-    if (charge > 0) bookCharge(0, charge, api.last_train_charge());
+    const charge = cs.api.last_charge();
+    if (charge > 0) bookCharge(0, charge, cs.api.last_train_charge());
     markEdited();
   }
 }
@@ -624,7 +624,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     const missing = await parkedOn(groundForBlueprint());
     if (missing) return void send({ kind: "edited", seq: msg.seq, ok: false, issues: [missing], charge: 0 });
   }
-  const a = api!;
+  const a = cs.api!;
   const waited = waitedFor(msg.sent, msgBegan), tA = performance.now(), forced = takeForced();
   // T-2763: blueprint track taken out carries no train, as a segment put in (T-1780)
   const bpRemove = msg.op.op === "removeEdge" && posted.edges.get(msg.op.edge)?.built === false;
@@ -633,7 +633,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const service = isServiceOp(msg.op);
   if (service) {
     a.set_now(gameNow());
-    a.set_edit_lead(clk.rate * serviceLeadS());
+    a.set_edit_lead(cs.clk.rate * serviceLeadS());
   }
   const named = nameOnly(msg.op);
   // T-4145: an undo asked while the edit it meant was out, and that edit refused: nothing taken back (no notice)
@@ -655,9 +655,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     refusedLast = -1;
     a.set_edit_lead(0);
     const tB = performance.now();
-    putTiming({});
+    cs.timing = {};
     send({ kind: "applied", seq: msg.seq, word: { noUndo: true }, noNet: true });
-    return void send({ kind: "edited", seq: msg.seq, ok: true, issues: [], charge: 0, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA } });
+    return void send({ kind: "edited", seq: msg.seq, ok: true, issues: [], charge: 0, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA } });
   }
   // T-1447: a pasted clip goes once a slot write holding the paste has gone through (slots.ts `autosave`); one that put
   // nothing in or does not read goes now; one a newer build wrote waits
@@ -668,9 +668,9 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   refusedLast = r === 0 ? -1 : msg.seq;
   if (msg.op.op === "route") routeEnded(msg.seq, r === 0 ? node : undefined);
   a.set_edit_lead(0); // a refused edit leaves it set
-  if (import.meta.env.DEV && panicAfterEdit) { putPanicAfterEdit(false); panicNow(); }
+  if (import.meta.env.DEV && panicState.panicAfterEdit) { panicState.panicAfterEdit = false; panicNow(); }
   const tB = performance.now();
-  putTiming({});
+  cs.timing = {};
   // an op of two edits (T-1899) says what both charged
   const charge = r === 0 ? charged ?? a.last_charge() : 0;
   const op = msg.op, seq = msg.seq;
@@ -686,7 +686,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
       crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
     }
   }
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, autoSpaceWhy, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, autoSpaceWhy, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) return answer();
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -698,8 +698,8 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // follow at once)
   const tP = performance.now();
   const patch = service || named || msg.rows ? undefined : mapPatch(a);
-  timing.patch = performance.now() - tP;
-  if (!patch) timing.noPatch = 1;
+  cs.timing.patch = performance.now() - tP;
+  if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
   markEdited();
@@ -766,14 +766,14 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
 }
 
 async function handlePreviewMove(msg: Extract<ToClock, { kind: "previewNode" | "previewNodes" }>) {
-  const a = api!;
+  const a = cs.api!;
   const out = await parkedOn(withMasks(() => (reshapeFor(a, msg), msg.kind === "previewNode" ? a.preview_move_node(msg.node, msg.x, msg.y) : a.preview_move_nodes(new Uint32Array(msg.nodes), msg.dx, msg.dy)), nodePoints, msg.seq));
   if (out) sendNodePreview(msg.seq, out);
   else sendStale(msg.seq);
 }
 
 async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "previewEdge" }>) {
-  const a = api!;
+  const a = cs.api!;
   // T-4214 stage D: a ghost from a run's end still to be answered, read as that end's node (none from a refused one)
   const m = msg.kind === "preview" ? runEnds(msg) : msg;
   if (!m) return sendStale(msg.seq);
@@ -840,51 +840,51 @@ type MessageHandlers = {
 
 const MESSAGE_HANDLERS: MessageHandlers = {
   opened: (msg) => {
-    putOpened([...msg.zones]);
+    cs.opened = [...msg.zones];
     saves.dirty = true;
   },
   demandFine: (msg) => {
-    putDemandFine([...msg.zones]);
-    putDemandBuilt(msg.built.map((b) => [...b]));
+    cs.demandFine = [...msg.zones];
+    cs.demandBuilt = msg.built.map((b) => [...b]);
     saves.dirty = true;
   },
   demandCosts: (msg) => {
-    putDemandCosts(Object.fromEntries(Object.entries(msg.costs).map(([k, v]) => [k, [...v]])));
+    cs.demandCosts = Object.fromEntries(Object.entries(msg.costs).map(([k, v]) => [k, [...v]]));
     saves.dirty = true;
   },
   lineShape: (msg) => {
-    if (msg.shape) lineShapes.set(msg.line, msg.shape);
-    else lineShapes.delete(msg.line);
+    if (msg.shape) cs.lineShapes.set(msg.line, msg.shape);
+    else cs.lineShapes.delete(msg.line);
     markEdited();
   },
   newHeadway: (msg) => {
-    putNewLineHeadway(msg.seconds);
+    cs.newLineHeadway = msg.seconds;
     markEdited();
   },
   bindNew: (msg) => {
-    api!.set_bind_new(msg.on);
+    cs.api!.set_bind_new(msg.on);
   },
   autoCrossovers: (msg) => {
-    api!.set_auto_crossovers(msg.on);
+    cs.api!.set_auto_crossovers(msg.on);
   },
   clearCrossoverOffer: () => {
-    api!.clear_crossover_offer();
+    cs.api!.clear_crossover_offer();
   },
   levelReach: (msg) => {
-    api!.set_level_reach(msg.all);
+    cs.api!.set_level_reach(msg.all);
   },
   hideLines: (msg) => {
-    putHiddenLines(new Set(msg.lines));
+    cs.hiddenLines = new Set(msg.lines);
     markEdited();
   },
   listOrder: (msg) => {
-    api!.set_list_order(msg.list, new Uint32Array(msg.ids));
+    cs.api!.set_list_order(msg.list, new Uint32Array(msg.ids));
     markEdited();
   },
   modded: () => {
-    const was = modded?.length ?? 0;
-    putModded(withModded(modded));
-    if ((modded?.length ?? 0) === was) return;
+    const was = cs.modded?.length ?? 0;
+    cs.modded = withModded(cs.modded);
+    if ((cs.modded?.length ?? 0) === was) return;
     markEdited();
     sendMoney();
     void autosave(); // the mark is in the slot at once
@@ -892,7 +892,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   sandbox: () => {
     if (mode === "sandbox") return;
     setMode("sandbox");
-    putGuide(undefined);
+    cs.guide = undefined;
     markEdited();
     sendMoney();
     void autosave(); // the slot's card shows the mark at once
@@ -900,8 +900,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   edit: handleEdit,
   copyTo: async (msg) => {
     // T-1447: the pick as a clip waiting for game `origin`'s next load
-    const bytes = api!.clip(new Uint32Array(msg.edges), new Uint32Array(msg.stations));
-    const left = api!.clip_left_out(), why = api!.left_why().split("\n").filter(Boolean);
+    const bytes = cs.api!.clip(new Uint32Array(msg.edges), new Uint32Array(msg.stations));
+    const left = cs.api!.clip_left_out(), why = cs.api!.left_why().split("\n").filter(Boolean);
     const ok = bytes.length > 0 && await writeClip({ origin: msg.origin, from: msg.from, at: Date.now(), level: SAVE_LEVEL, bytes });
     send({ kind: "copied", seq: msg.seq, ok, left, why });
   },
@@ -909,43 +909,43 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // T-4214: stations placed before their name came take it now, in the state their edit's follow-up sends (it goes ahead
     // of that state, `goesAhead`), or in a rows state of its own once that state went; the tools' map a task later
     // (`namePatchSoon`)
-    if (msg.game !== game || !nameOwedStations(api!, msg.ticket, msg.name, game)) return;
+    if (msg.game !== game || !nameOwedStations(cs.api!, msg.ticket, msg.name, game)) return;
     markEdited();
     namePatchSoon();
     later({ net: false, name: true, service: false, trips: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
   clock: (msg) => {
-    putClk({ t: msg.t, rate: msg.rate, at: msg.at });
+    cs.clk = { t: msg.t, rate: msg.rate, at: msg.at };
   },
   income: (msg) => {
-    putIncomePerHour(msg.perHour.map((p) => p.slice(0, PERIODS.length)));
+    cs.incomePerHour = msg.perHour.map((p) => p.slice(0, PERIODS.length));
     // T-4284: with `order`, only the lines whose entries changed came; the others stand as held
     const got = new Map((msg.lines ?? []).map((l) => [l.line, l]));
     const order = msg.order ?? (msg.lines ?? []).map((l) => l.line);
-    putLineIncome(new Map(order.map((id) => [id, got.get(id)?.perHour ?? lineIncome.get(id) ?? []])));
-    putRidesPerHour(msg.rides.map((p) => p.slice(0, PERIODS.length)));
-    putLineRides(new Map(order.map((id) => [id, got.get(id)?.rides ?? lineRides.get(id) ?? []])));
+    cs.lineIncome = new Map(order.map((id) => [id, got.get(id)?.perHour ?? cs.lineIncome.get(id) ?? []]));
+    cs.ridesPerHour = msg.rides.map((p) => p.slice(0, PERIODS.length));
+    cs.lineRides = new Map(order.map((id) => [id, got.get(id)?.rides ?? cs.lineRides.get(id) ?? []]));
   },
   regionShares: (msg) => {
-    putLineShares(new Map(msg.lines.map((l) => [l.line, { fare: l.fare, ride: l.ride, run: l.run }])));
-    putUpkeepRegions(msg.upkeep);
+    cs.lineShares = new Map(msg.lines.map((l) => [l.line, { fare: l.fare, ride: l.ride, run: l.run }]));
+    cs.upkeepRegions = msg.upkeep;
     // the money state carries the running cost an hour, which the factors move
     if (applyRunFactors()) sendMoney();
   },
   points: (msg) => {
     const got = new Map(msg.lines.map((l) => [l.line, l.regions]));
-    putLinePoints(msg.order ? new Map(msg.order.map((id) => [id, got.get(id) ?? linePoints.get(id) ?? []])) : got);
+    cs.linePoints = msg.order ? new Map(msg.order.map((id) => [id, got.get(id) ?? cs.linePoints.get(id) ?? []])) : got;
   },
   star: (msg) => {
     if (msg.share !== undefined) {
-      const g = goals.get(msg.zone) ?? {};
+      const g = cs.goals.get(msg.zone) ?? {};
       if (g[msg.share] === undefined) {
-        goals.set(msg.zone, { ...g, [msg.share]: Math.floor(gameNow()) });
+        cs.goals.set(msg.zone, { ...g, [msg.share]: Math.floor(gameNow()) });
         saves.dirty = true;
         sendMoney();
       }
-    } else if (!stars.has(msg.zone)) {
-      stars.set(msg.zone, Math.floor(gameNow()));
+    } else if (!cs.stars.has(msg.zone)) {
+      cs.stars.set(msg.zone, Math.floor(gameNow()));
       saves.dirty = true;
       sendMoney();
     }
@@ -953,8 +953,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   achieve: (msg) => {
     // T-2124: a sandbox earns none
     if (mode !== "sandbox") {
-      const fresh = !achievements, before = achievements?.size ?? 0;
-      putAchievements(achievements ?? (new Map())); const now = achievements!, at = Math.floor(gameNow());
+      const fresh = !cs.achievements, before = cs.achievements?.size ?? 0;
+      const now = (cs.achievements ??= new Map()), at = Math.floor(gameNow());
       for (const [k, v] of Object.entries(msg.got)) if (!now.has(k)) now.set(k, { ...v, at });
       if (fresh || now.size !== before) {
         saves.dirty = true;
@@ -964,24 +964,24 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   guide: (msg) => {
     if (mode !== "sandbox") { // T-1835: Settings can start the guide in a game saved without one
-      putGuide(msg.guide);
+      cs.guide = msg.guide;
       saves.dirty = true;
       sendMoney();
     }
   },
   home: (msg) => {
-    putHome(msg.home ?? undefined);
+    cs.home = msg.home ?? undefined;
     saves.dirty = true;
   },
   legacyAsked: () => {
-    if (!legacyAsked) {
-      putLegacyAsked(true);
+    if (!cs.legacyAsked) {
+      cs.legacyAsked = true;
       saves.dirty = true;
     }
   },
   lineNotes: (msg) => {
     let added = false;
-    for (const [id, v] of Object.entries(msg.notes)) if (!lineNotes.has(id)) { lineNotes.set(id, v); added = true; }
+    for (const [id, v] of Object.entries(msg.notes)) if (!cs.lineNotes.has(id)) { cs.lineNotes.set(id, v); added = true; }
     if (added) {
       saves.dirty = true;
       sendMoney();
@@ -1008,8 +1008,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // kind of day's riders a message (T-260)
     // an empty one clears the kind (an away day's once none is near, T-264)
     if (peakC[msg.day] && msg.packed.length >= PERIODS.length) peakC[msg.day] = strengths(msg.packed.subarray(0, PERIODS.length));
-    api!.set_riders(msg.packed, msg.day);
-    if (msg.arrive) api!.set_arrivals(msg.arrive, msg.day);
+    cs.api!.set_riders(msg.packed, msg.day);
+    if (msg.arrive) cs.api!.set_arrivals(msg.arrive, msg.day);
     stepBoarding();
   },
   transfers: (msg) => {
@@ -1017,10 +1017,10 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // T-1810: the same transfers again change nothing drawn, and while new riders are still being
     // worked through, the step that finishes them sends the hour (a whole hour now would work out
     // every line left at once, ~0.5 s on shared New York)
-    if (xferSet && sameNumbers(msg.packed, xferSet)) return;
-    putXferSet(msg.packed);
-    api!.set_transfers(msg.packed);
-    if (api!.boarding_step(0)) stepBoarding();
+    if (demandState.xferSet && sameNumbers(msg.packed, demandState.xferSet)) return;
+    demandState.xferSet = msg.packed;
+    cs.api!.set_transfers(msg.packed);
+    if (cs.api!.boarding_step(0)) stepBoarding();
     else sendTrips(true);
   },
   flush: (msg) => {
@@ -1029,27 +1029,27 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   debugPanic: (msg) => {
     if (!import.meta.env.DEV) return;
-    if (msg.when === "afterEdit") putPanicAfterEdit(true);
-    else if (msg.when === "read") api!.edge_polyline(0xffffffff, 0);
+    if (msg.when === "afterEdit") panicState.panicAfterEdit = true;
+    else if (msg.when === "read") cs.api!.edge_polyline(0xffffffff, 0);
     else panicNow();
   },
   debugCash: (msg) => {
     if (!import.meta.env.DEV) return;
-    api!.set_cash(msg.cash);
-    if (msg.fleet) { api!.set_fleet(api!.cars_needed()); api!.set_fleet_fast(api!.cars_needed_fast()); }
+    cs.api!.set_cash(msg.cash);
+    if (msg.fleet) { cs.api!.set_fleet(cs.api!.cars_needed()); cs.api!.set_fleet_fast(cs.api!.cars_needed_fast()); }
     sendMoney();
   },
   flipSide: (msg) => {
     // T-3297: every train, tram and bus to the other side, in place (ids kept); what changes is every figure, so
     // the game goes on as after a rebuilt model: the hour's accounts afresh, demand asked again
-    const data = api!.flip_right_hand();
+    const data = cs.api!.flip_right_hand();
     restart(gameNow(), "autosave", "rebuilt");
     saves.dirty = true;
     send({ kind: "answer", seq: msg.seq, data }, [data.buffer]);
   },
   query: handleQuery,
   previewStation: (msg) => {
-    const a = api!;
+    const a = cs.api!;
     if (msg.at.kind === "brt" || msg.at.kind === "port") {
       const at = msg.at;
       const r = at.kind === "brt" ? a.preview_brt_station(at.x, at.y, at.heading) : a.preview_port(at.x, at.y, at.bx, at.by);
@@ -1077,26 +1077,26 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   preview: handlePreviewTrack,
   previewEdge: handlePreviewTrack,
   epoch: (msg) => {
-    if (msg.epoch !== epoch) {
-      putEpoch(msg.epoch);
+    if (msg.epoch !== cs.epoch) {
+      cs.epoch = msg.epoch;
       turnHour();
     }
   },
   wholeState: () => {
     // the client could not take a state as changes to the last (T-1029)
     postWhole();
-    if (api) sendState();
+    if (cs.api) sendState();
   },
   diagram: (msg) => {
-    putDiagramOn(msg.on);
-    putDiagramWhole(!!msg.whole);
-    if (diagramOn && api) postDiagram();
+    postCfg.diagramOn = msg.on;
+    postCfg.diagramWhole = !!msg.whole;
+    if (postCfg.diagramOn && cs.api) postDiagram();
   },
   diagramCut: (msg) => {
     const cities = msg.cities.filter((c) => c === NO_CITIES || isCity(c));
-    if (cities.join() !== diagramCities.join()) { putDiagramCities(cities); markEdited(); }
-    putDiagramInside({ stations: new Set(msg.stations), stops: new Set(msg.stops) });
-    if (diagramOn && api) postDiagram();
+    if (cities.join() !== cs.diagramCities.join()) { cs.diagramCities = cities; markEdited(); }
+    cs.diagramInside = { stations: new Set(msg.stations), stops: new Set(msg.stops) };
+    if (postCfg.diagramOn && cs.api) postDiagram();
   },
   anchor: (msg) => {
     // the view travelled far (T-307): every drawn position again, relative to the new anchor
@@ -1105,12 +1105,12 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       // within a few centimetres there; laid exactly again every SHIFTS_EXACT moves
       const to = makeAnchor(msg.lng, msg.lat, msg.version), [dx, dy] = anchorShift(anchor(), to);
       // (`?patch=check` keeps every build exact, as its T-1029 check compares them with fresh ones)
-      if (patchMode !== "check" && (putAnchorMoves(anchorMoves + 1), anchorMoves) % SHIFTS_EXACT && Math.max(Math.abs(dx), Math.abs(dy)) < SHIFT_REACH) putShiftFrom(shiftFrom ?? (anchor()));
-      else putShiftFrom(null);
+      if (postCfg.patchMode !== "check" && (++mainState.anchorMoves) % SHIFTS_EXACT && Math.max(Math.abs(dx), Math.abs(dy)) < SHIFT_REACH) mainState.shiftFrom ??= anchor();
+      else mainState.shiftFrom = null;
       setAnchor(to);
       // T-1170: only positions are in local units; the rows hold none, so they stay as posted and
       // the page keeps its world's rows (labels, complexes and the rest are not rebuilt)
-      putShiftWas(shiftFrom ? new Map(edgeDrawn) : new Map());
+      mainState.shiftWas = mainState.shiftFrom ? new Map(edgeDrawn) : new Map();
       forgetDrawn();
       posted.net = null;
       sender.forget();
@@ -1120,10 +1120,10 @@ const MESSAGE_HANDLERS: MessageHandlers = {
 };
 
 async function handleMessage(msg: ToClock) {
-  if (!api) return;
+  if (!cs.api) return;
   if (settle()) sendMoney();
   // an edit's new departures start now; trains already running keep their places (T-206)
-  api.set_now(gameNow());
+  cs.api.set_now(gameNow());
   const fn = MESSAGE_HANDLERS[msg.kind] as ((m: ToClock) => void | Promise<void>) | undefined;
   if (fn) await fn(msg);
 }
@@ -1142,8 +1142,8 @@ function sendNodePreview(seq: number, out: Float64Array) {
     parts.push(pts.length / 3);
   }
   const v = new Float64Array(verts), p = new Float32Array(pts), pa = new Uint32Array(parts);
-  const marks = previewMarkRows(api!.preview_marks());
-  const partLanes = api!.preview_part_lanes();
+  const marks = previewMarkRows(cs.api!.preview_marks());
+  const partLanes = cs.api!.preview_part_lanes();
   send({ kind: "preview", seq, ok, cost: out[1], lengthM: 0, mult: 0, issues: ok ? [] : issues(), verts: v, pts: p, parts: pa, partLanes, anchor: anchor().version, marks }, [v.buffer, p.buffer, pa.buffer, partLanes.buffer, marks.buffer]);
 }
 

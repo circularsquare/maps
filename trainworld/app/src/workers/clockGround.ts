@@ -10,7 +10,7 @@ import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
 import { sendStateOutside, stale } from "./clockFollowUp";
 import { patchOutside } from "./clockPatch";
-import { api, emptyTrack, frame, midLoad, putFrame, send, syncFrame } from "./clockState";
+import { cs, send, syncFrame } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
@@ -21,8 +21,16 @@ import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 // if its geometry meets a zone whose mask is not in yet, it waits for the mask and is worked out
 // again, so ground over water is never accepted because a mask was late.
 
-/** the packs' folder (the init message's `pack` names one pack in it) */
-export let packBase = "";
+/** owned ground-fetch state: pack/terrain URLs, model-loaded flags, view sets, and load mask timeout */
+export const groundState = {
+  packBase: "",
+  terrainBase: "",
+  terrainIndexIn: false,
+  viewBlocks: new Set<number>(),
+  worldWaterIn: false,
+  loadMaskWaitMs: 20_000,
+  viewZones: [] as string[],
+};
 export interface WaterRaster { cell: number; x0: number; y0: number; w: number; h: number; rows: Uint32Array; runs: Uint16Array; lon: number; lat: number }
 /** Insertion order is recency. Settled rasters beyond WATER_KEPT are dropped (T-5382): `ensureMasks` copies their rows into
  * the track model and a later asker just fetches again. In-flight ones are never dropped, so they still coalesce. */
@@ -59,7 +67,7 @@ export function fetchWater(id: string): Promise<WaterRaster | null> {
     waterFetches.delete(id);
     waterFetches.set(id, p);
   } else {
-    const url = new URL(id, packBase).href;
+    const url = new URL(id, groundState.packBase).href;
     const once = async (): Promise<WaterRaster | null> => {
       const head = await packHeader(url, GROUND_TIMEOUT_MS);
       if (!head) return null;
@@ -113,9 +121,9 @@ export async function ensureMasks(ids: Iterable<string>, streets = true): Promis
     if (!g || masksIn.has(id)) return;
     masksIn.add(id);
     const r = g.r;
-    if (r) { api!.add_pack_water(r.cell, r.x0, r.y0, r.w, r.h, r.rows, r.runs, r.lon, r.lat); added++; }
+    if (r) { cs.api!.add_pack_water(r.cell, r.x0, r.y0, r.w, r.h, r.rows, r.runs, r.lon, r.lat); added++; }
   });
-  if (added && api) patchOutside(api);
+  if (added && cs.api) patchOutside(cs.api);
   return added;
 }
 
@@ -129,8 +137,6 @@ export async function ensureMasks(ids: Iterable<string>, streets = true): Promis
 // lands is priced on flat ground and priced again when it does. Construct waits for the blocks under what
 // it builds, and is refused while one of them could not be had (T-2613), so nothing is paid on a guess.
 
-/** where the blocks are (the init message's, game/dataBase.ts) */
-export let terrainBase = "";
 /** the tint's copies live on the page; it keeps at most this many blocks, the camera's newest */
 const TINT_BLOCKS = 200;
 /** the blocks kept in the track model beyond those an edge stands on or the view has (230 KB each) */
@@ -139,24 +145,20 @@ const MODEL_BLOCKS = 300;
 const LOAD_TERRAIN_WAIT_MS = 15_000;
 
 let terrainIndexFetch: Promise<ArrayBuffer> | null = null;
-/** the current track model has the index */
-export let terrainIndexIn = false;
 let terrainIndex: BlockIndex | null = null;
 const blockFetches = new Map<number, Promise<ArrayBuffer>>();
 /** blocks in the track model, oldest wanted first */
 export const blocksIn = new Set<number>();
 /** blocks the page has for the tint, oldest wanted first */
 export const tintSent = new Set<number>();
-/** the blocks the view reaches (the camera's rule, as for masks: only near its centre when it is wide) */
-export let viewBlocks = new Set<number>();
 
 const blockListed = (key: number) => !!terrainIndex && indexHas(terrainIndex, key);
 
 export function terrainIndexIntoModel(): Promise<void> {
-  if (terrainIndexIn) return Promise.resolve();
+  if (groundState.terrainIndexIn) return Promise.resolve();
   if (!terrainIndexFetch) {
     const p = (async () => {
-      const res = await fetch(new URL("index.bin", terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await fetch(new URL("index.bin", groundState.terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`${res.status}`);
       return await res.arrayBuffer();
     })();
@@ -168,13 +170,13 @@ export function terrainIndexIntoModel(): Promise<void> {
     });
   }
   return terrainIndexFetch.then((b) => {
-    if (terrainIndexIn || !api) return;
+    if (groundState.terrainIndexIn || !cs.api) return;
     const bytes = new Uint8Array(b);
-    if (!api.set_terrain_index(bytes)) return;
+    if (!cs.api.set_terrain_index(bytes)) return;
     terrainIndex = parseBlockIndex(bytes);
-    terrainIndexIn = true;
+    groundState.terrainIndexIn = true;
     send({ kind: "terrainIndex", bytes: b.slice(0) });
-    void ensureBlocks(viewBlocks);
+    void ensureBlocks(groundState.viewBlocks);
     pumpBlocks();
   }, () => {});
 }
@@ -183,7 +185,7 @@ function fetchBlock(key: number): Promise<ArrayBuffer> {
   let p = blockFetches.get(key);
   if (!p) {
     p = (async () => {
-      const res = await fetch(new URL(blockFile(key), terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await fetch(new URL(blockFile(key), groundState.terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
       // only listed blocks are asked for, so a missing file is a fault, never flat ground
       if (!res.ok) throw new Error(`${res.status}`);
       const b = await res.arrayBuffer();
@@ -205,11 +207,11 @@ function fetchBlock(key: number): Promise<ArrayBuffer> {
  * resolves once each is in or failed. A block that reprices the blueprint sends the new state, so the
  * quote follows. */
 export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
-  if (!api || !terrainIndex) return;
-  const todo = [...new Set(keys)].filter((k) => blockListed(k) && (!blocksIn.has(k) || (viewBlocks.has(k) && !tintSent.has(k))));
+  if (!cs.api || !terrainIndex) return;
+  const todo = [...new Set(keys)].filter((k) => blockListed(k) && (!blocksIn.has(k) || (groundState.viewBlocks.has(k) && !tintSent.has(k))));
   if (!todo.length) return;
   const got = await Promise.all(todo.map((k) => fetchBlock(k).then((b) => ({ b }), () => null)));
-  const a = api;
+  const a = cs.api;
   if (!a) return;
   const before = a.blueprint_cost();
   let laid = 0;
@@ -227,7 +229,7 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
       blocksIn.add(k);
       laid++;
     }
-    if (viewBlocks.has(k) && !tintSent.has(k)) {
+    if (groundState.viewBlocks.has(k) && !tintSent.has(k)) {
       tintSent.add(k);
       send({ kind: "terrain", key: k, bytes: g.b }, [g.b]);
     }
@@ -241,13 +243,13 @@ export async function ensureBlocks(keys: Iterable<number>): Promise<void> {
 function trimBlocks() {
   for (const k of blocksIn) {
     if (blocksIn.size <= MODEL_BLOCKS) break;
-    if (!viewBlocks.has(k) && api!.drop_terrain(k)) blocksIn.delete(k);
+    if (!groundState.viewBlocks.has(k) && cs.api!.drop_terrain(k)) blocksIn.delete(k);
   }
   if (tintSent.size > TINT_BLOCKS) {
     const keys: number[] = [];
     for (const k of tintSent) {
       if (tintSent.size - keys.length <= TINT_BLOCKS) break;
-      if (!viewBlocks.has(k)) keys.push(k);
+      if (!groundState.viewBlocks.has(k)) keys.push(k);
     }
     for (const k of keys) tintSent.delete(k);
     if (keys.length) send({ kind: "terrainDrop", keys });
@@ -256,16 +258,16 @@ function trimBlocks() {
 
 /** The blocks the track model has asked for since last time, on their way. */
 export function pumpBlocks() {
-  if (!api || !terrainIndexIn) return;
-  const w = api.take_terrain_wanted();
+  if (!cs.api || !groundState.terrainIndexIn) return;
+  const w = cs.api.take_terrain_wanted();
   if (w.length) void ensureBlocks(w);
 }
 
 /** After a network is opened: the blocks it stands on, waited for (within a limit) so its Built figure
  * is right from the first state. */
 async function terrainForLoaded() {
-  if (!api || !terrainIndexIn) return;
-  const w = api.take_terrain_wanted();
+  if (!cs.api || !groundState.terrainIndexIn) return;
+  const w = cs.api.take_terrain_wanted();
   if (w.length) await Promise.race([ensureBlocks(w), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]);
 }
 
@@ -322,11 +324,11 @@ function retryGroundLater() {
 
 /** Fetch again what failed and is still needed; the rest is forgotten until something needs it. */
 function retryGround() {
-  if (!api) return;
+  if (!cs.api) return;
   // (T-4072: and the loaded track's, whose masks a load no longer waits on for long)
-  const wantedZones = new Set([...viewZones, ...loadZones, ...zonesOfPoints(blueprintPolylines().flat())]);
+  const wantedZones = new Set([...groundState.viewZones, ...loadZones, ...zonesOfPoints(blueprintPolylines().flat())]);
   // a block under any live edge is still needed, not just the blueprint's: its Built figure waits for it
-  const wantedBlocks = new Set<number>([...viewBlocks, ...api.terrain_blocks_under(false)]);
+  const wantedBlocks = new Set<number>([...groundState.viewBlocks, ...cs.api.terrain_blocks_under(false)]);
   const needed = (k: string) => (k[0] === "t" ? wantedBlocks.has(Number(k.slice(2))) : k[0] === "w" && k[1] === ":" ? wantedZones.has(k.slice(2)) : true);
   for (const k of [...groundFailed]) if (!needed(k)) groundFailed.delete(k);
   sendGround();
@@ -337,7 +339,7 @@ function retryGround() {
   if (failedBlocks.length) void ensureBlocks(failedBlocks);
   const zones = [...new Set([...groundFailed].filter((k) => k[0] === "w" && k[1] === ":").map((k) => k.slice(2)))];
   // (a mask under loaded track reprices it: the state follows)
-  if (zones.length) void ensureMasks(zones).then((added) => { if (added && api && !midLoad && zones.some((id) => loadZones.has(id))) sendStateOutside(); });
+  if (zones.length) void ensureMasks(zones).then((added) => { if (added && cs.api && !cs.midLoad && zones.some((id) => loadZones.has(id))) sendStateOutside(); });
 }
 
 // ---------------------------------------------------------------- street speeds (T-1577)
@@ -357,7 +359,7 @@ const DTYPE_BYTES: Record<string, number> = { f32: 4, u32: 4, u16: 2, u8: 1 };
 function fetchStreets(id: string): Promise<StreetData | null> {
   let p = streetFetches.get(id);
   if (!p) {
-    const url = new URL(id, packBase).href;
+    const url = new URL(id, groundState.packBase).href;
     p = (async () => {
       const head = await packHeader(url, GROUND_TIMEOUT_MS);
       const g = head.gravity;
@@ -386,9 +388,9 @@ function fetchStreets(id: string): Promise<StreetData | null> {
  * The bus lines whose route meets them are timed again, and only then do the state and the snapshot follow. */
 export async function ensureStreets(ids: Iterable<string>): Promise<void> {
   const todo = [...new Set(ids)].filter((id) => !streetsIn.has(id));
-  if (!todo.length || !api) return;
+  if (!todo.length || !cs.api) return;
   const got = await Promise.all(todo.map((id) => fetchStreets(id).then((d) => ({ d }), () => null)));
-  const a = api;
+  const a = cs.api;
   if (!a) return;
   const retimed: string[] = [];
   let lines = 0;
@@ -421,14 +423,12 @@ export async function ensureStreets(ids: Iterable<string>): Promise<void> {
 // sea outside the zones as land.
 
 let worldWaterFetch: Promise<ArrayBuffer | null> | null = null;
-/** the current track model has the world's water (or there is none to have) */
-export let worldWaterIn = false;
 
 export function worldWaterIntoModel(): Promise<void> {
-  if (worldWaterIn) return Promise.resolve();
+  if (groundState.worldWaterIn) return Promise.resolve();
   if (!worldWaterFetch) {
     const p = (async () => {
-      const res = await fetch(new URL("world.water", packBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await fetch(new URL("world.water", groundState.packBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`${res.status}`);
       return await res.arrayBuffer();
@@ -443,16 +443,16 @@ export function worldWaterIntoModel(): Promise<void> {
     });
   }
   return worldWaterFetch.then((b) => {
-    if (worldWaterIn || !api) return;
+    if (groundState.worldWaterIn || !cs.api) return;
     // a server that answers a missing file with a page gives no mask either
-    if (b) { api.add_world_water(new Uint8Array(b)); patchOutside(api); }
-    worldWaterIn = true;
+    if (b) { cs.api.add_world_water(new Uint8Array(b)); patchOutside(cs.api); }
+    groundState.worldWaterIn = true;
   }, () => {});
 }
 
 /** World x, y of every blueprint piece's drawn polyline, one array per edge. */
 export function blueprintPolylines(): number[][] {
-  const a = api!;
+  const a = cs.api!;
   const out: number[][] = [];
   const ei = a.edges_info();
   for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
@@ -481,10 +481,10 @@ export async function groundForBlueprint(): Promise<string | null> {
   const need = zones.filter((id) => !masksIn.has(id));
   const roads = roadKeys(lines);
   await within(Promise.all([worldWaterIntoModel(), terrainIndexIntoModel(), need.length ? ensureMasks(need) : null, roadFeed.ensure(roads)]), until);
-  if (!worldWaterIn || !terrainIndexIn || zones.some((id) => !masksIn.has(id))) return "TerrainMissing";
+  if (!groundState.worldWaterIn || !groundState.terrainIndexIn || zones.some((id) => !masksIn.has(id))) return "TerrainMissing";
   // walked by the track model along each edge at its own sample spacing, so a long straight piece counts
   // every block it crosses, after the index has made listed blocks known
-  const blocks = api!.terrain_blocks_under(true);
+  const blocks = cs.api!.terrain_blocks_under(true);
   await within(ensureBlocks(blocks), until);
   if (blocks.some((k) => !blocksIn.has(k))) return "TerrainMissing";
   return roadFeed.missing(roads) ? "RoadsMissing" : null;
@@ -495,7 +495,7 @@ export async function groundForBlueprint(): Promise<string | null> {
 /** the blueprint's price before the road tiles landing now (`roadFeed`'s burst) */
 let roadsBefore: number | null = null;
 export const roadFeed = new RoadFeed(() => {
-  const a = api;
+  const a = cs.api;
   if (!a) return null;
   return (tx, ty, extent, pts, starts, weights) => {
     roadsBefore ??= a.blueprint_cost();
@@ -504,8 +504,8 @@ export const roadFeed = new RoadFeed(() => {
 }, () => {
   const before = roadsBefore;
   roadsBefore = null;
-  if (api) patchOutside(api);
-  if (api && before !== null && Math.abs(api.blueprint_cost() - before) > 1e-9) sendStateOutside();
+  if (cs.api) patchOutside(cs.api);
+  if (cs.api && before !== null && Math.abs(cs.api.blueprint_cost() - before) > 1e-9) sendStateOutside();
   // the ghost asks again
   send({ kind: "roads" });
 });
@@ -520,7 +520,7 @@ function roadKeys(lines: ArrayLike<number>[]): number[] {
   const keys = new Set<number>();
   for (const xy of lines) {
     const ll: number[] = [];
-    for (let k = 0; k + 1 < xy.length; k += 2) ll.push(...frame.toLonLat(xy[k], xy[k + 1]));
+    for (let k = 0; k + 1 < xy.length; k += 2) ll.push(...cs.frame.toLonLat(xy[k], xy[k + 1]));
     for (const key of RoadFeed.tilesOf(ll)) keys.add(key);
   }
   return [...keys];
@@ -530,7 +530,7 @@ function roadKeys(lines: ArrayLike<number>[]): number[] {
 export function zonesOfPoints(xy: ArrayLike<number>, stride = 2): string[] {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (let k = 0; k + 1 < xy.length; k += stride) {
-    const [lon, lat] = frame.toLonLat(xy[k], xy[k + 1]);
+    const [lon, lat] = cs.frame.toLonLat(xy[k], xy[k + 1]);
     if (lon < w) w = lon; if (lon > e) e = lon;
     if (lat < s) s = lat; if (lat > n) n = lat;
   }
@@ -546,7 +546,7 @@ export function zonesOfPoints(xy: ArrayLike<number>, stride = 2): string[] {
   });
   const hit = new Set<string>();
   for (let k = 0; k + 1 < xy.length; k += stride) {
-    const [lon, lat] = frame.toLonLat(xy[k], xy[k + 1]);
+    const [lon, lat] = cs.frame.toLonLat(xy[k], xy[k + 1]);
     for (const b of boxes) if (lon >= b.w && lon <= b.e && lat >= b.s && lat <= b.n) hit.add(b.id);
   }
   return [...hit];
@@ -599,12 +599,6 @@ export function nodePoints(out: Float64Array): number[] {
   return xy;
 }
 
-/** T-4072: a game opens without waiting longer than this for its water masks (a stalled connection held a load
- * for over 10 minutes: each mask is up to four reads of 60 s, tried twice, 32 at a time). A mask that lands later
- * is installed then, reworking only the track in its box (`add_water`), and the state follows; until then that
- * track is priced as on land (DECISIONS 2026-11-23). */
-let loadMaskWaitMs = 20_000;
-export function putLoadMaskWait(ms: number) { loadMaskWaitMs = ms; }
 /** T-4072: the zones the loaded network's track meets; a failed mask among them is fetched again (`retryGround`) */
 let loadZones = new Set<string>();
 /** T-4072: the zones whose masks this load has asked for already: `masksForLoaded` does not wait on them twice */
@@ -618,13 +612,13 @@ async function loadMasks(ids: string[]) {
   loadStep(`water masks for ${ids.length} zones`); // i18n-ignore
   const p = ensureMasks(ids, false);
   let done = false;
-  await within(p.then(() => { done = true; }), performance.now() + loadMaskWaitMs);
+  await within(p.then(() => { done = true; }), performance.now() + groundState.loadMaskWaitMs);
   if (done) return;
   const late = ids.filter((id) => !masksIn.has(id)).length;
   loadStep(`water masks: ${late} of ${ids.length} late, the load goes on`); // i18n-ignore
-  send({ kind: "error", message: `water masks: ${late} of ${ids.length} not in after ${loadMaskWaitMs / 1000} s; the game opens without them` }); // i18n-ignore
+  send({ kind: "error", message: `water masks: ${late} of ${ids.length} not in after ${groundState.loadMaskWaitMs / 1000} s; the game opens without them` }); // i18n-ignore
   // installed on the loaded network when they land (a load still under way sends its own state)
-  void p.then((added) => { if (added && api && !midLoad) sendStateOutside(); });
+  void p.then((added) => { if (added && cs.api && !cs.midLoad) sendStateOutside(); });
 }
 
 /** Before a load (T-737): the masks of the zones the save's nodes and curve points fall in, so the
@@ -637,11 +631,11 @@ async function masksBeforeLoad(net: Uint8Array) {
   if (trackFrameKind(net) !== NEW_GAME_FRAME.kind) return;
   const pts = TrackApi.save_points(net), busPts = TrackApi.save_bus_points(net);
   if (!pts.length && !busPts.length) return; // undecodable: the load says so (T-4260: a save of bus lines alone has no rail points)
-  const shown = frame;
-  putFrame(makeFrame(NEW_GAME_FRAME));
+  const shown = cs.frame;
+  cs.frame = makeFrame(NEW_GAME_FRAME);
   const missing = zonesOfPoints(pts).filter((id) => !masksIn.has(id));
   const streets = zonesOfPoints(busPts).filter((id) => !streetsIn.has(id));
-  putFrame(shown);
+  cs.frame = shown;
   if (!missing.length && !streets.length) return;
   for (const id of missing) askedAtLoad.add(id);
   const speeds = ensureStreets(streets);
@@ -655,7 +649,7 @@ async function masksBeforeLoad(net: Uint8Array) {
 /** T-1447: before a clip is pasted, the masks of the zones its track meets, as any edit's (a clip in another frame is
  * refused by the paste). */
 export async function masksForClip(net: Uint8Array) {
-  if (trackFrameKind(net) !== frame.kind) return;
+  if (trackFrameKind(net) !== cs.frame.kind) return;
   const missing = zonesOfPoints(TrackApi.save_points(net)).filter((id) => !masksIn.has(id));
   if (missing.length) await loadMasks(missing);
 }
@@ -664,14 +658,14 @@ export async function masksForClip(net: Uint8Array) {
  * save level a player's game was written at (T-3647, `TrackApi.set_load_level`), absent for this build's. */
 export async function openNetwork(net: Uint8Array, level?: number) {
   // installed in the last game's network, the world's water and the masks would rework its track and time its buses again
-  api!.load(emptyTrack!);
+  cs.api!.load(cs.emptyTrack!);
   loadStep("world water, terrain index and water masks"); // i18n-ignore
   // T-5453: none waits on another; T-3478: a stalled index holds the open no longer than its blocks may; the blocks
   // follow when it lands
   await Promise.all([worldWaterIntoModel(), Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]), masksBeforeLoad(net)]);
   loadStep("network into the track model"); // i18n-ignore
-  if (level !== undefined) api!.set_load_level(level);
-  if (!api!.load(net)) throw new Error(SAVE_DAMAGED);
+  if (level !== undefined) cs.api!.set_load_level(level);
+  if (!cs.api!.load(net)) throw new Error(SAVE_DAMAGED);
   await masksForLoaded();
   loadStep("terrain under the network"); // i18n-ignore
   await terrainForLoaded();
@@ -685,7 +679,7 @@ export async function openNetwork(net: Uint8Array, level?: number) {
  * T-4072: a mask asked before the load and still on its way, or failed, is not waited for again: it is installed when
  * it lands, or fetched again by `retryGround`. */
 async function masksForLoaded() {
-  const a = api!;
+  const a = cs.api!;
   syncFrame();
   const xy: number[] = [];
   const ni = a.nodes_info();
@@ -713,12 +707,3 @@ async function masksForLoaded() {
   const missing = zones.filter((id) => !masksIn.has(id) && !askedAtLoad.has(id));
   if (missing.length) await loadMasks(missing);
 }
-
-/** the zones whose masks the view fetches ahead (T-302) */
-export let viewZones: string[] = [];
-export function putPackBase(v: typeof packBase) { packBase = v; }
-export function putTerrainBase(v: typeof terrainBase) { terrainBase = v; }
-export function putTerrainIndexIn(v: typeof terrainIndexIn) { terrainIndexIn = v; }
-export function putViewBlocks(v: typeof viewBlocks) { viewBlocks = v; }
-export function putViewZones(v: typeof viewZones) { viewZones = v; }
-export function putWorldWaterIn(v: typeof worldWaterIn) { worldWaterIn = v; }
