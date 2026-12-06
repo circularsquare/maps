@@ -498,19 +498,39 @@ def _cargo_env(jobs, target_dir=None):
     return env
 
 
-# T-5463: a worker killed mid-link leaves target/agent/incremental half-written and the next link dies with LNK1120
-# (link.exe) or "error: undefined symbol:" (rust-lld / lld-link). Clearing just that folder fixes it; one retry, so a real unresolved
-# external still fails.
-def run_cargo_captured(cmd, env, sh):
+def incremental_dir(target=None, profile="agent", env=None):
+    """Path to the incremental cache directory for a native or cross-target cargo build."""
+    target_root = (env or {}).get("CARGO_TARGET_DIR") or os.path.join(SIM, "target")
+    parts = [target_root]
+    if target:
+        parts.append(target)
+    parts.extend([profile, "incremental"])
+    return os.path.join(*parts)
+
+
+def _is_corrupt_incremental(output):
+    """True when linker output indicates a corrupt incremental cache (LNK1120, undefined symbol, or .rcgu.o error)."""
+    if not output:
+        return False
+    if "LNK1120" in output or "error: undefined symbol:" in output:
+        return True
+    return ("rust-lld" in output or "lld-link" in output) and ("undefined symbol:" in output or ".rcgu.o" in output)
+
+
+# A worker killed mid-link leaves target[/<target>]/<profile>/incremental half-written and the next link dies with
+# LNK1120 (link.exe) or rust-lld/lld-link undefined-symbol / .rcgu.o errors. Clearing just that folder fixes it;
+# one retry, so a real unresolved external still fails.
+def run_cargo_captured(cmd, env, sh, *, cwd=None, target=None, profile="agent"):
+    run_cwd = SIM if cwd is None else cwd
     def once():
-        return subprocess.run(cmd, cwd=SIM, env=env, shell=sh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        return subprocess.run(cmd, cwd=run_cwd, env=env, shell=sh, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, encoding="utf-8", errors="replace")
     proc = once()
-    inc = os.path.join(SIM, "target", "agent", "incremental")
+    inc = incremental_dir(target=target, profile=profile, env=env)
     out = proc.stdout or ""
-    unresolved = "LNK1120" in out or "error: undefined symbol:" in out
-    if proc.returncode and unresolved and os.path.isdir(inc):
-        print("unresolved symbols (corrupt incremental cache): removed target/agent/incremental, retrying once")
+    if proc.returncode and _is_corrupt_incremental(out) and os.path.isdir(inc):
+        rel = "/".join(["target"] + ([target] if target else []) + [profile, "incremental"])
+        print(f"unresolved symbols (corrupt incremental cache): removed {rel}, retrying once")
         shutil.rmtree(inc, ignore_errors=True)
         again = once()
         again.stdout = out + "\n" + (again.stdout or "")
@@ -1051,7 +1071,15 @@ def main(argv=None):
             script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
             if skip_note:
                 print(skip_note)
-            rc = subprocess.call(["npm", "run", script, "--prefix", APP], env=env, shell=sh)
+            proc = run_cargo_captured(
+                ["npm", "run", script, "--prefix", APP], env, sh,
+                cwd=TREE, target="wasm32-unknown-unknown",
+            )
+            if proc.stdout:
+                sys.stdout.write(proc.stdout)
+                if not proc.stdout.endswith("\n"):
+                    sys.stdout.write("\n")
+            rc = proc.returncode
             if rc == 0 and built_from:
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")

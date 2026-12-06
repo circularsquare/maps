@@ -3,6 +3,7 @@
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_agent_cargo.py
 """
+import io
 import os
 import subprocess
 import sys
@@ -345,6 +346,127 @@ class Lnk1120RetryTests(unittest.TestCase):
             self.assertEqual(len(calls), 2)
             self.assertEqual(proc.returncode, 1)
             self.assertFalse(inc_exists)
+
+    def test_wasm_rust_lld_recovers_and_clears_only_wasm_incremental(self):
+        err_msgs = (
+            "error: linking with `rust-lld` failed: exit code: 1\n"
+            "  = note: rust-lld: error: C:\\sim\\target\\wasm32-unknown-unknown\\agent\\incremental\\sim-1\\s-2\\a.rcgu.o: "
+            "undefined symbol: llvm.expect.i1\n",
+            "error: linking with `rust-lld` failed: exit code: 1\n"
+            "  = note: rust-lld: error: not a valid wasm file: a.rcgu.o\n",
+        )
+        for msg in err_msgs:
+            with self.subTest(msg=msg), tempfile.TemporaryDirectory() as d:
+                wasm_inc = Path(d, "target", "wasm32-unknown-unknown", "agent", "incremental")
+                wasm_deps = Path(d, "target", "wasm32-unknown-unknown", "agent", "deps")
+                native_inc = Path(d, "target", "agent", "incremental")
+                for p in (wasm_inc, wasm_deps, native_inc):
+                    p.mkdir(parents=True)
+                calls = []
+
+                def fake_run(cmd, **kw):
+                    calls.append((cmd, kw.get("cwd")))
+                    if len(calls) == 1:
+                        return subprocess.CompletedProcess(cmd, 1, stdout=msg)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="[INFO]: Done\n")
+
+                with mock.patch.object(agent_cargo, "SIM", d), \
+                     mock.patch.object(agent_cargo.subprocess, "run", fake_run), \
+                     mock.patch("builtins.print") as m_print:
+                    proc = agent_cargo.run_cargo_captured(
+                        ["npm", "run", "wasm:agent"], {}, False, target="wasm32-unknown-unknown",
+                    )
+
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(proc.returncode, 0)
+                self.assertFalse(wasm_inc.exists())
+                self.assertTrue(wasm_deps.exists())
+                self.assertTrue(native_inc.exists())
+                printed = " ".join(str(a) for c in m_print.call_args_list for a in c.args)
+                self.assertIn("target/wasm32-unknown-unknown/agent/incremental", printed)
+                self.assertIn("retrying once", printed)
+
+    def test_wasm_non_incremental_error_does_not_retry(self):
+        for msg in ("error[E0425]: cannot find value `x`", "rust-lld: error: cannot open output file"):
+            with self.subTest(msg=msg), tempfile.TemporaryDirectory() as d:
+                wasm_inc = Path(d, "target", "wasm32-unknown-unknown", "agent", "incremental")
+                wasm_inc.mkdir(parents=True)
+                calls = []
+
+                def fake_run(cmd, **kw):
+                    calls.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 1, stdout=msg)
+
+                with mock.patch.object(agent_cargo, "SIM", d), \
+                     mock.patch.object(agent_cargo.subprocess, "run", fake_run):
+                    proc = agent_cargo.run_cargo_captured(
+                        ["npm", "run", "wasm:agent"], {}, False, target="wasm32-unknown-unknown",
+                    )
+
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(proc.returncode, 1)
+                self.assertTrue(wasm_inc.exists())
+
+    def test_incremental_dir_respects_target_profile_and_env(self):
+        with mock.patch.object(agent_cargo, "SIM", "/fake/sim"):
+            self.assertEqual(
+                Path(agent_cargo.incremental_dir()),
+                Path("/fake/sim/target/agent/incremental"),
+            )
+            self.assertEqual(
+                Path(agent_cargo.incremental_dir(target="wasm32-unknown-unknown", profile="wasm")),
+                Path("/fake/sim/target/wasm32-unknown-unknown/wasm/incremental"),
+            )
+            self.assertEqual(
+                Path(agent_cargo.incremental_dir(target="wasm32-unknown-unknown", env={"CARGO_TARGET_DIR": "/custom"})),
+                Path("/custom/wasm32-unknown-unknown/agent/incremental"),
+            )
+
+    def test_wasm_main_retries_on_rust_lld_and_stamps_sim_tree(self):
+        err = (
+            "error: linking with `rust-lld` failed: exit code: 1\n"
+            "  = note: rust-lld: error: undefined symbol: llvm.expect.i1\n"
+        )
+        for argv, expected_script in ((["wasm"], "wasm:agent:track"), (["wasm", "--demand"], "wasm:agent")):
+            with self.subTest(argv=argv), tempfile.TemporaryDirectory() as tmp:
+                sim_dir = Path(tmp, "sim")
+                app_dir = Path(tmp, "app")
+                wasm_inc = sim_dir / "target" / "wasm32-unknown-unknown" / "agent" / "incremental"
+                wasm_inc.mkdir(parents=True)
+                (app_dir / "src" / "wasm").mkdir(parents=True)
+                npm_calls = []
+
+                def fake_run(cmd, **kw):
+                    if cmd and cmd[0] == "npm":
+                        npm_calls.append(cmd)
+                        if len(npm_calls) == 1:
+                            return subprocess.CompletedProcess(cmd, 1, stdout=err)
+                        return subprocess.CompletedProcess(cmd, 0, stdout="ok\n")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="")
+
+                with mock.patch.object(agent_cargo, "TREE", tmp), \
+                     mock.patch.object(agent_cargo, "SIM", str(sim_dir)), \
+                     mock.patch.object(agent_cargo, "APP", str(app_dir)), \
+                     mock.patch.object(agent_cargo, "claim", return_value=2), \
+                     mock.patch.object(agent_cargo, "seed_target"), \
+                     mock.patch.object(agent_cargo.win_pin, "pin_self"), \
+                     mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
+                     mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
+                     mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
+                     mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
+                     mock.patch.object(agent_cargo, "demand_wasm_fresh", return_value=True), \
+                     mock.patch.object(agent_cargo.subprocess, "run", fake_run), \
+                     mock.patch("sys.stdout", new_callable=io.StringIO), \
+                     self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main(argv)
+
+                self.assertEqual(ex.exception.code, 0)
+                self.assertEqual(
+                    npm_calls,
+                    [["npm", "run", expected_script, "--prefix", str(app_dir)]] * 2,
+                )
+                self.assertFalse(wasm_inc.exists())
+                self.assertEqual((app_dir / "src" / "wasm" / ".sim-tree").read_text(encoding="utf-8"), "abc123\n")
 
 
 LINKER_VAR = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
