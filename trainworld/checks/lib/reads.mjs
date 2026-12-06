@@ -583,10 +583,10 @@ export const STATE = {
     if (typeof b[method] !== 'function') throw new Error(`Unknown bridge method: ${method}`);
     return arg === undefined ? b[method]() : b[method](arg);
   },
-  /** T-4542: Double up's price on the selection bar for a pick of the save's `n` longest runs of double track (walked as
-   * `doubleUpPieces` walks them), timed: each `doubleUp` question from its post to its answer, its own time in the worker
-   * (`work`: the answer's `ms`; the rest of its time is waiting behind the worker's other messages), and the pick to the
-   * last answer (the bar's 300 ms rest included). Sets the pick; the Select tool must be in hand (`act.tool('select')`). */
+  /** T-4542, T-5507: Add a track's price on the selection bar for a pick of the save's `n` longest runs of double track
+   * (`addTrackPieces` filters them), timed: the `addTrack` question (`side: 0`) from its post to its answer, its own time
+   * in the worker (`work`: the answer's `ms`; the rest of its time is waiting behind the worker's other messages), and
+   * the pick to the answer (the bar's 300 ms rest included). Sets the pick; the Select tool must be in hand (`act.tool('select')`). */
   doubleUpPricing: async ({ n = 20, waitMs = 120000 } = {}) => {
     const tw = window.tw, w = tw.world.value, c = tw.client;
     const bp = await import('/src/game/blueprintPick.ts');
@@ -610,12 +610,12 @@ export const STATE = {
     const pick = runs.slice(0, n);
     const asked = new Map(), times = [], work = [];
     const post = c.post, arrive = c.arrive;
-    c.post = function (msg, tr) { if (msg.kind === 'query' && msg.q?.what === 'doubleUp') asked.set(msg.seq, performance.now()); return post.call(this, msg, tr); };
+    c.post = function (msg, tr) { if (msg.kind === 'query' && msg.q?.what === 'addTrack' && msg.q?.side === 0) asked.set(msg.seq, performance.now()); return post.call(this, msg, tr); };
     c.arrive = function (msg) { if (msg.kind === 'answer' && asked.has(msg.seq)) { times.push(performance.now() - asked.get(msg.seq)); work.push(msg.ms ?? NaN); } return arrive.call(this, msg); };
     const p = { edges: pick.flatMap((r) => r.edges), stations: [], ...(pick.every((r) => r.built) ? { built: true } : {}) };
     const t0 = performance.now();
     bp.bpPicked.value = p;
-    const want = bp.doubleUpPieces(p).length;
+    const want = bp.addTrackPieces(p).length ? 1 : 0;
     try {
       while (times.length < want && performance.now() - t0 < waitMs) await new Promise((r) => setTimeout(r, 50));
     } finally { c.post = post; c.arrive = arrive; }

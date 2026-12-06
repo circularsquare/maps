@@ -547,7 +547,7 @@ async function play(g, runs, only, acc, note) {
     await plain({ op: 'edgesTracks', edges: F.edges, tracks: 2 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'edgesKind', edges: F.edges, kind: 2 }, 'kind') : doEdit({ op: 'edgesKind', edges: F.edges, kind: 2 })), ['edgesKind'], { shows: 'track type: shows', built: 'track type: built' }, 'track type ' + (k + 1));
     await plain({ op: 'edgesKind', edges: F.edges, kind: 1 });
-    await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'doubleUp', edge: F.edges[0] }, 'double') : doEdit({ op: 'doubleUp', edge: F.edges[0] })), ['doubleUp'], { shows: 'double up: shows', built: 'double up: built' }, 'double up ' + (k + 1));
+    await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 }, 'double') : doEdit({ op: 'addTrack', edges: [F.edges[0]], side: 0 })), ['addTrack'], { shows: 'double up: shows', built: 'double up: built' }, 'double up ' + (k + 1));
     await up();
     await plain({ op: 'edgesTracks', edges: F.edges, tracks: 1 });
     await sample(() => (SHOTS && k === 0 ? shotEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) }, 'oneway') : doEdit({ op: 'oneWays', edges: F.edges, dirs: F.edges.map(() => 1) })), ['oneWays'], { shows: 'one way on: shows', built: 'one way on: built' }, 'one way on ' + (k + 1));
