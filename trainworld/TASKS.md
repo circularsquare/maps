@@ -449,9 +449,9 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-5527 [P1] {L:passing-tracks} Fix express passing local on run 1 in timing test
-  - Context: Diagnosed in notes/T-5527.md: real lead_in/plan_holds re-accel leak past p1_fat on run 1 (exceeds LEAD_IN_CLEAR_S 10 s). Ready for Track core fix.
-  - Goal: Trace and fix why express passes local on run 1 and restore both-direction checking in timing/tests.rs.
+- T-5536 [P2] {L:passing-tracks} Investigate Shinkansen passing-timing failures at 11-12 and 30-10
+  - Context: Opus review of T-5525 (artifacts/trainworld/claude-reviews/t5525-t5526-t5511-opus-review.md): raising Terminal arrival stub capacity 15->30 tph shifted 3 Shinkansen timing cases ((11,12) counts, 30/10 and 24/10 headways) in timing/tests.rs.
+  - Goal: Trace whether (11,12), 30/10, and 24/10 expose a real passing-timing bug or stale fixture limits and restore strict coverage.
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
   - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
@@ -598,7 +598,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
 - T-5472 [P1] {L:track-simplify} {after:T-5490} One line writer, stored cycle, one router (Stages 1-3)
-  - Context: Post-T-5414 blast-radius refresh ready in notes/T-5472-prep.md (flagged runs_join deletes.mjs collision, lanes_parity.rs, R24/R29 updates, and T-5498 absorption).
+  - Context: Fable blueprint ready (t5472-fable-plan.md); split S3 into S3a (notes/T-5472-s3a.md, union net <= -1700) + S3b design in flight.
   - Goal: Delete hop-first build_pending_line, route_runs, partner_back/exact_asymmetric, route_hops*, search_hop*, Arrived; net -2,500 to -3,500 non-test Rust lines with no NYC edit_bench regression.
 - T-5481 [P3] {L:track-simplify} {after:0.5} Unify PlatformAt Slot and On into one station model
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): unify PlatformAt::Slot and PlatformAt::On into one station model.
@@ -613,7 +613,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
 - T-5490 [P1] {L:track-simplify} Enable I1-I4 in test helpers and consolidate wasm test_util
-  - Context: I1-I4 hook spec (notes/T-5490-i14-plan.md) and pinning/I0-leak/T-5472 test audit (notes/T-5490-pinning-audit.md) ready; run right after stable-point fixes.
+  - Context: All 6 Fable corrections folded into notes/T-5490-plan.md; ready for Gemini Neon after stable-point batch.
   - Goal: Enable I1-I4 in shared helpers, deduplicate 152 helper copies into wasm/tests/util.rs, delete whole_line_count_edit_timing and redundant pinning tests; net -1,200+ test lines.
 - T-5496 [P1] {L:track-rework} Warn and keep routes when deleting track used by lines
   - Context: Post-T-5414 1-shot plan ready in notes/T-5496.md (batch with T-5442 R1 in one small Track-core branch).
@@ -627,27 +627,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: P17 fixed (broken no-route lines show stops and Remove buttons in RelatedStops/CrowdingPanel via layoutStopS). Left (P5, absorbed by T-5472 Stage 3 route_cycle stop-insert rewrite per notes/T-5472-prep.md): branch stop clicked onto an exact line can go on the return leg (route_search.rs best_slot_among).
   - Goal: Clicked branch stop lands on the intended leg.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5511 [P2] {L:track-rework} Fix single-track 12/11 throughput error with no junctions (taking, 2026-12-06, agent t5525-exit-a-invariants)
-  - Context: Screenshot & post-T-5414 trace in notes/T-5511.md: keep occ_at lone rule; real Rust bug is Capacity::fill f64->f32 upward rounding (>1e-9) tripping own_over. Ready for 1-shot fix in capacity.rs once capacity.rs is free.
-  - Goal: Trace and fix why SingleTrack reports rho > 1 with no junctions, preserving capacity invariants across lone and multi-train edges.
-- T-5525 [P1] {L:track-rework} Fix terminal_stub_rails arrival stub rail count in capacity.rs (taking, 2026-12-06, agent t5525-exit-a-invariants)
-  - Context: Fix in .tw-trees/t5525-exit-a-invariants (capacity.rs + limits.rs index_drop, 0 dec, 0 net lines); 4 Terminal tests fail: Service::hand_over drops 2nd standing train (T-5535) and 3 shinkansen timing tests (incl. T-5527); asks Anita (a-2026-12-06-16).
-  - Goal: Arrival runs at a 2-track Terminal stub read run.segs[i1].edge() and get rails = 2.0 with a regression test.
-- T-5526 [P1] {L:track-rework} Check track key and endpoints in runs_join and cycle_gap (taking, 2026-12-06, agent t5525-exit-a-invariants)
-  - Context: Fix plan ready in notes/T-5526.md: drop redundant path_edge/path_dir shortcut in runs_join and cycle_gap, delegate directly to steps_on (-5 net lines) with cross-track jump tests.
-  - Goal: runs_join and cycle_gap require matching track key and contiguous endpoints, with tests confirming cross-track jumps are rejected.
-- T-5528 [P1] {L:track-rework} Restore held-row departure assertion in nudge save test
-  - Context: Diagnosed in notes/T-5527.md: encode_old strips crossover links leaving split 200 m stub; switch test to single-track fixture and restore bit-exact deps assertion.
-  - Goal: Update or replace the fixture cleanly under strict-cycle rules and restore the held-row departure assertion without loosening.
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
-- T-5535 [P1] {L:track-rework} Allow multiple trains waiting in Service::hand_over at Terminals
-  - Context: Diagnosed in notes/T-5535.md: Service::hand_over Option<usize> drops 2nd standing train at 2-platform Terminal; 5-step VecDeque/end_places fix plan ready.
-  - Goal: Service::hand_over allows as many waiting trains as a Terminal has platforms; count_edits_on_shared_track_move_no_other_train passes.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

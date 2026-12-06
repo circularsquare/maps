@@ -1,66 +1,67 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session cefcf48e-8f42-4c67-8aa3-78fe7d09fab4, name gemini-orch
-Updated: 2026-12-06 14:17 UTC. Master at `a7d2cef99` (47 landings in 2026-12-06 UTC; gross decisions `+401/-619` net `-218`, gross lines `+2,877/-3,274` net `-397`; `landing.lock` free, no mid-flight landing); `8800` at `d7072243` (34 commits behind master; `rebuildq.py run` unpaused & rebuilding `t4686-ph-build` -> `t4686-ph-succ` -> `t4659-es` Spain so `8800` can rebuild cleanly once packs freeze). Diary: `notes/handoff-log.md`. Current knobs: `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Orchestrator: session cefcf48e-8f42-4289-bf91-562fe326519c, name gemini-orch
+Previous: session cefcf48e-8f42-4289-bf91-562fe326519c, name gemini-orch
+Updated: 2026-12-06 20:21 UTC (15:21 local). Master at `27cf19ad1` (83 landings in 2026-12-06 UTC; gross decisions `+617/-725` net `-108`, gross lines `+4,478/-4,065` net `+413`; `landing.lock` free, WASM rebuilt, **0 mid-flight landings**); `8800` at `f2d21621` (HTTP 200; Anita's red `I5` banner is GONE; 8 commits behind master — swap to full stable point once `t5496-t5442-t4358-batch` lands). Diary: `notes/handoff-log.md`. Current knobs: `docs/orchestrator.md` "Current settings" (`CYCLE_AT` lowered to **`450_000`** in `.agents/hooks/orchestrator_agy.py` per Anita 12-06 15:20). Watchdog **ENABLED** (`T-5308`).
 
 ## Immediate first steps for incoming successor
-1. **Verify `landing.lock` free**, claim `Orchestrator:`, clear `Previous:` (keep tab `158a3dd5` alive until `t4442-retime-opt`, `t3872-panama-water`, and `rebuildq.py run` finish; tab `93896990` still hosts `serve.py` and `reserve_cores.ps1`), run `tasks.py set --orchestrator "<id> (gemini-orch)"`, start `board/watch.py --session <id>`.
-2. **Adopt active runs from `158a3dd5` (`2/5` agents + `rebuildq`):**
-   - `t4442-retime-opt` (`T-4442`, Claude Opus on `.tw-trees/t4442-retime-opt`, started `14:05 UTC`; Carbon's cleanest non-colliding `sim/` slice: `world/settle.rs`, `timing.rs`, `world/load.rs`, `world/history.rs:460,468`, tests in `world_tests.rs`). Land right after `T-5414` (or keep ready).
-   - `t3872-panama-water` (`T-3872`, Gemini Neon `--game nyc` on `.tw-trees/t3872-panama-water`, started `14:05 UTC`; thin land / Panama isthmus schematic water).
-   - `rebuildq.py run` (`task-521`, started `14:02 UTC` after Anita approved unpausing; `t5056-ph-edit` done, now running `t4686-ph-build` -> `t4686-ph-succ` -> `t4659-es` Madrid/Barcelona). Once Spain & Philippines finish & freeze cleanly, run `snap8800.py <master>` to bring `8800` current!
-3. **IMMEDIATE PRIORITY — Anita APPROVED Exit A for `T-5414` (`"yeah lets do exit A"`, 14:16 UTC)!**
-   - **What happened:** `t5414-gate-run` (`r-a18ad3cf`, 7 min) applied `fleet_tests.rs` `a.set_load_level(0)` (passed!) + `timing/tests.rs` `(12, 9)->(12, 10)` and hard-stopped on 5 failures (`1577 passed, 5 failed`): `#1` `timing/tests.rs` `(12, 10)` still failed `run 1`; `#2–#5` (`gap_pass_tests`, 2 `timing/tests.rs`, `transition_tests`) broke from run #37's uncommitted `capacity.rs`/`validate.rs` review edits.
-   - **Execute Exit A immediately:**
-     1. In `.tw-trees/strict-cycle-option-a`, revert run #37's uncommitted edits back to Stage F's committed green `1,582/1,582` state (`HEAD`), keeping ONLY `fleet_tests.rs` `a.set_load_level(0)` (use a 1-shot worker with `--anita-ok "Anita: yeah lets do exit A"` or apply cleanly).
-     2. Run `agent_cargo.py test` + `agent_cargo.py check` + `agent_cargo.py wasm` + NYC figure diff (`artifacts/trainworld/scratch/t5414-nyc.net` already extracted!).
-     3. Land `T-5414` (`--change feature --max-branches 75` + `--branches-why` if needed for the 2 flags), report the NYC figure diff to Anita, and immediately file the 2 Gemini review bugs (`capacity.rs:485` arrival stub rails, `validate.rs:432` `runs_join` track-key check) + 3 test follow-ups (`tracksel`, `timing` run-1, `nudge`) as separate `[P1]` tasks on master!
-     4. Unblock Lane 1 (`T-5490` -> `T-5472` -> `T-5484`) and land `t4442-retime-opt` right after `T-5414`.
-4. **Bookkeeping & zero old asks:** All 10 asks (`a-2026-12-06-1`..`10`) and all strings (`T-5515`, `T-5513`, `T-5511`) were answered/acknowledged by Anita (`0` open in `asks.json`)! Uncommitted clean updates in main tree: `DECISIONS.md`, `TASKS.md`, `ARCHIVE.md`, `changelog/next.json`, `notes/asks.json`, `notes/handoff.md`, `notes/{landings,launches,line-counts,task-history}.jsonl` — commit folded bookkeeping at end of next round (avoiding `Only a person knows` files).
+1. **Claim board accurately (IMPORTANT — verify exact UUID!):** Copy your **verbatim** `conversationId` from `SessionStart` into `Orchestrator:` above (do NOT typo it — `cefcf48e` missed its `PreInvocation` context hooks because of a UUID mismatch), clear `Previous:` (all landings from `cefcf48e` are already finished and `landing.lock` is free), run `venv\Scripts\python.exe trainworld/tools/tasks.py set --orchestrator "<id> (gemini-orch)"`, and start `board/watch.py --session <id>`.
+2. **Land `.tw-trees/t4053-a0-seams-bugs` RIGHT NOW (`T-4053` Step A0 — pure code bug fixes, zero solves, READY TO LAND):**
+   - Verified: `1,587/0` default + `1,859/0` demand Rust tests (`tw-sim-tested` stamped), `joint_gravity` bin tests `4/4` PASS (`seamless_accepts_pack_and_region_keys`, `seamless_preserves_f64_precision`), `test_seams.py` `6/6` OK, `ruff` pass, `line-limit` ok, `decisions +8`, `case-comments +1`, Claude Sonnet audit `VERDICT: PASS`.
+   - Land with:
+     `node trainworld/checks/agent-tree.mjs finish t4053-a0-seams-bugs "Fix joint_gravity f64 seamless precision, cross::border dedup, and multi-region seams.py keying (T-4053 Step A0)." --left T-4053 "Step A0 code bugs fixed (joint_gravity f64 seamless precision + region keys + cross::border dedup, seam_record 1e-6 tolerance, seams.py multi-region keying; 4/4 bin tests, 6/6 test_seams, Sonnet audit PASS). Next: Part B Step 1 data table + Part A A1-A3 (note: region-key pairs invisible to seam_record.py/join --reseam)." --change fix --branches-why "Covers 3 distinct Fable Step A0 bugs across Rust/Python (f64 seamless precision, multi-region seams.py keying, cross::border dedup); verified PASS by Claude Sonnet audit."`
+   - Note: touches `sim/src/bin/joint_gravity.rs` so `finish` triggers a WASM check/rebuild.
+3. **Launch Slot 1 (Track core — FINAL stable-point batch!) via `gemini_agent.py run` (NEVER `start`!):**
+   - Tree `.tw-trees/t5496-t5442-t4358-batch` (branched from `27cf19ad1`) and brief `trainworld/notes/brief-t5496-t5442-t4358-batch.md` are **already on disk** (backed by Fable's `VERDICT: PASS` `artifacts/trainworld/claude-reviews/t5496-fable-plan.md`).
+   - Run `tasks.py launch` (needs `--diagnosis` citing the 4 prior 0.4h read-only prep runs) + `gemini_agent.py run t5496-t5442-t4358-batch --brief trainworld/notes/brief-t5496-t5442-t4358-batch.md --task T-5496,T-5442,T-4358 --tree t5496-t5442-t4358-batch --model gemini-4-neon-medium --timeout 75` as an Antigravity background task (`WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`).
+   - Then run **Claude Opus adversarial review** (`claude_audit.py --tree t5496-t5442-t4358-batch --model opus --effort high`), and land with `--change feature --max-branches 10` (closing `T-5496` & `T-4358`, `--left T-5442` only for final timed NYC `edit_bench`).
+   - **Once `t5496-t5442-t4358-batch` lands:** Run `snap8800.py <master>` (check `trainworld/data/frozen/` first to see if `t4656-kw-w2` produced a fresh freeze so we can drop `--broken-packs`!) to deliver the **complete stable point on `8800`** for Anita's playtest scoreboard!
+4. **Launch Slot 2 + Slot 3 (floor 2 / target 3, zero Track-core collision):**
+   - **`T-4053` Part B Step 1 (borders/seams data & validation table, zero solves):** Anita decided to skip `/swarm` for now, so run Step 1 in our normal pipeline! Read-only data/validation pass writing `trainworld/notes/T-4053.md` covering Europe (Luxembourg, Geneva, Basel, Brussels, Milan, Schengen corridors), Japan, China/HK/Macau/SG, and global border pairs per `artifacts/trainworld/claude-reviews/t4053-borders-and-seams-fable-plan.md`. Right after Step 1 produces job-vs-worker numbers, run Fable (Opus) to design true net in-commuting!
+   - **`t5472-t5484-fable-notes` (quick docs pass):** Fold Fable's `artifacts/trainworld/claude-reviews/t5472-s3b-fable-design.md` Section 0 corrections (especially balloon routing before deleting `fallback_route`!) + `t5484-fable-plan.md` corrections into `notes/T-5472-s1..s3a.md`, `notes/T-5472-s3b.md`, and `notes/T-5484-*.md`, and file the `T-5472` Stage 3b follow-up task cleanly in `TASKS.md`.
+5. **Check `rebuildq` & `T-5524`:**
+   - External `rebuildq.py run` is running `t4656-kw-w2` (`brm` — was at `register.py brm --market` / gate at 15:11 local, nearly done!), with `t4656-qa` queued next. (`T-5534` verified live on `t4656-kw` wave 1!) Once `rebuildq` freezes cleanly, check how to finish the already-`built` `mad`/`bar` (Spain), `UZ`, and `PH` rows, and run pinned 4c `perf_bench`/`edit_bench` for `T-5504`, `T-4442`, `T-5442`.
+   - Apply `T-5524` (`trainworld/notes/T-5524-answers.md` — 47 deletions + K1–K11 + no-repeat-asks + `--review`) when convenient.
 
 ## Playtest scoreboard (Anita 12-06 step-back)
-- Waiting fixes (`T-5126`, `T-5127`, `T-5265`, `T-5278`, `T-5348`, `T-5349`, `T-5401`, `T-5443`): **0 of 8 confirmed fixed by Anita yet** (awaiting `T-5523` agent pre-check + first post-`T-5414` `8800` playtest); new bugs: —.
+- Waiting fixes (`T-5126`, `T-5127`, `T-5265`, `T-5278`, `T-5348`, `T-5349`, `T-5401`, `T-5443`): **0 of 8 confirmed fixed by Anita yet** (swap `8800` right after `t5496-t5442-t4358-batch` lands so she has the complete stable point).
 
-## Next (3-lane parallel runway — Anita 12-06 step-back: stable point first, target 3 / floor 2)
+## Next (`LINES.md` split live: `track-rework` / `track-simplify` / `releases`)
+### Track core (strictly 1 writer; **Fable Opus plan -> Gemini Neon code -> Claude Opus adversarial review**)
+1. **Finish stable point:** `t5496-t5442-t4358-batch` (`T-5496` + `T-5442` R1 + `T-4358`) -> swap `8800`.
+2. **`T-5490` (`t5490-i14-helpers`):** Neon executes `notes/T-5490-i14-plan.md` + `notes/T-5490-plan.md` (all 6 Fable corrections already folded in!) + `notes/T-5490-pinning-audit.md` -> Opus review -> land.
+3. **`T-5472` on ONE warm integration tree (no intermediate WASM rebuilds):**
+   - S1 + S2 (`t5472-fable-plan.md` + `t5472-s3b-fable-design.md` Section 0) -> Opus review + NYC figure diff + realsave + `edit_bench` -> land S1+S2.
+   - S3a (`notes/T-5472-s3a.md`, `<= -1700` net) -> Opus review + `edit_bench` -> land S3a.
+   - S3b (`t5472-s3b-fable-design.md`, `stop_tiers` NYC probe + `t3021-loopback.mjs` + `T-5498`) -> Opus review -> land S3b.
+4. **`T-5484` on ONE warm tree (`t5484-fable-plan.md`):** C1 behavior (`<= -250`) -> C2 storage (`<= -700`, Option A index-aligned resolver + fixed-point re-split) -> Opus review -> land.
+5. **Parallel disjoint tail:** `T-5532` (6-site `TrackRemap`, `notes/T-5532-prep.md`) + `T-5486` (`notes/T-5486.md`) + `T-5475` S1/S2 (`notes/T-5475.md`) + `T-5501` (`notes/T-5501-prep.md`) + `T-5464` + `T-5499` + `T-5529` + `T-5536` (`[P2]` Shinkansen passing-timing follow-up from `T-5525` Opus review).
 
-### Lane 1 — Track core (strictly 1 writer; stable point BEFORE `T-5490` -> `T-5472` -> `T-5484`)
-1. **Land `T-5414` Exit A** (`1,582/0` pass, checking `t5414_option_a_real_saves`), then **land `T-4442` Stage 6** (`t4442-retime-opt`, Gemini audit `PASS`, checking NYC figures), then **bring `8800` current** as soon as `rebuildq` packs allow.
-2. **Stable-point Track core fixes (in sequence, 1 writer):** Exit A follow-ups (2 review bugs `capacity.rs:485` + `validate.rs:432`/`invariants.rs:123`; 3 test follow-ups `tracksel`, `timing` run-1, `nudge`; plus `demand_mem` Option A mend), then **`T-5496`**, **`T-5498`**, **`T-5499`**, **`T-5511`**.
-3. **Verify 8 pending fixes (`T-5523`)** (`T-5126`, `T-5127`, `T-5265`, `T-5278`, `T-5348`, `T-5349`, `T-5401`, `T-5443`) with read screenshots before asking Anita to confirm, followed by 1–2 batched sweep-and-fix rounds.
-4. **Refactor chain (after stable point — GUARD AGAINST `T-5414`-STYLE GRIND per Fable/Anita 12-06):** Run a 1-run blast-radius failure-grouping triage BEFORE any fix loop on `T-5472` and `T-5484`, land `T-5472` in separate small stages (`s1`/`s2`/`s3`), enforce the 6-run cap, and file non-blocking review findings separately on master. Sequence: **`T-5490`** (switch invariants I1–I4 on in shared test helpers first, timed once; consolidate helpers; migrate/delete — never loosen — pinning/forbidden-layout and `set_auto_crossovers(false)` tests) -> **`T-5472`** Stages 1–3 -> **`T-5484`** (unblocked by `T-5522`) -> **`T-5522` pick (`a-2026-12-06-12`)** -> **`T-5486`** + **`T-5475`** S1/S2. (Plus `T-5501`, `T-5506`, `T-5423` Batch 2, `T-5442` R1.)
+### Parallel non-Track-core work
+- **`T-4053` (Domestic seams + general country-border fitting — Anita 12-06 approved):**
+  - Step A0 (`t4053-a0-seams-bugs`): READY TO LAND now.
+  - Part B Step 1 (border data/validation table in `notes/T-4053.md`) + Part A A1–A3 (smooth near-border domestic commute taper, refit Japan, leave US/NYC untouched) + Fable design for true net in-commuting (Luxembourg/Geneva/Basel/Brussels/Milan; fixes HK/Macau/SG) + separate open-land long-trip factor (sea stays `0.5`).
+  - One combined re-solve of Europe, Japan, and China after `rebuildq` clears; rest of world with next rebuild.
+- **Parked / post-`rebuildq`:** `T-5504`/`T-4442`/`T-5442` pinned 4c `perf_bench`/`edit_bench`; `T-1992` cold `zone_outlines.py`; `T-5059` remaining 9 `state.pkl` lookups; `T-5520` (`shonei-server` currently has uncommitted `T-5214` edits); `T-5270` final post-freeze pass; hold `/trainsworld/beta/` until core simplification is done.
 
-### Lane 2 — Stable-point supporting work & Map/UI
-- **Running:** `t3872-panama-verify` (`T-3872`), `t5521-track-rules-spec` (`T-5521` docs-only single track spec), `t5522-stable-track-refs` (`T-5522` read-only design look before `T-5484`).
-- **`T-5504`** (`66f3f155d` landed): needs 1 pinned 4c `bench_hold` `perf_bench` verify (Belgrade + NYC) once `rebuildq` clears, then archive `T-5504`.
-- **`T-5520`** (`notes/T-5520.md`): Option A (log share cap; `shonei-server` currently has uncommitted `T-5214` edits).
-- **Held post-cleanup:** `T-5464`, `T-5382` Stages 3–5, `save/upgrade/` refactor.
+## Key landings this session (`a7d2cef99 -> 27cf19ad1`, 36 commits)
+- `27cf19ad1` **`T-5525` + `T-5526` + `T-5511`** (first Neon Track-core batch, Claude Opus `PASS`, WASM rebuilt, `1,591/0` Rust tests, NYC/Tallinn 0 breaks, `decisions 0 (+4/-4)`; filed `T-5536` for 3 shifted Shinkansen timing cases).
+- `74dba94c6` **`T-5535` + `T-5527` + `T-5528`** (FIFO handover, shared-terminal scissors `slow_ahead`, 2-station nudge; WASM rebuilt, `1,587/0`).
+- `533aa6533` **`T-5531` + `T-5533`** (R4 `mend_one`, multi-track lead keying, legacy load I2 stop settling; WASM rebuilt; NYC/Tallinn 0 breaks; `8800` swapped at `f2d21621`).
+- `3288b21a8` **`T-4352`** (`holdLimitMs`/`EPOCH_OVERDUE_S`/`dropSupersededKept`, Sonnet `PASS`).
+- `a41a90b98` & `c86a87cde` **`T-4451` TS-1 & TS-2** (fast click `mapPatch` for Passageway/Delete/Break/Construct, Sonnet `PASS`).
+- `2b1db9fa3` **`T-4442` Priority 1** (incremental `touchedRows` + `prev.row.bus` reuse, Sonnet `PASS`).
+- `ced133bb4` **`T-5449`** (Crowding Panel passing-tracks state, pure `upgradeRules.ts`, Sonnet `PASS`).
+- `e5ed9ba57` + 11 prep notes (`T-5490-plan.md`, `T-5472-s3a.md`, `T-5472.md`, `T-5484-prep.md`, `T-5486.md`, `T-5475.md`, `T-5532-prep.md`, `T-5501-prep.md`, `T-5423`, `T-5496.md`, `T-5526.md`, `T-5535.md`), plus 6 Fable Opus blueprints saved under `artifacts/trainworld/claude-reviews/`.
+- `15ba2a9cb` Folded bookkeeping (`LINES.md` split, `DECISIONS.md` trimmed to 0 `tasks.py check` problems).
 
-### Lane 3 — Checks / Benches / Specs
-- **`T-1992`:** Run cold `zone_outlines.py --jobs 4` bench orchestrator-side once heavy runs clear (worker python allowlist blocks `cores.py`/`pipeline/`).
-- **`T-5059`:** 5 non-IND/CAN `plan_edit.py` dry-runs (`BLR`, `EGY`, `IDN-ktt`, `RUS-pls`, `COL`) ran cleanly (`RUS-pls` drops `hull 0.74 -> 0.13` across Arctic islands); 9 `state.pkl` lookups remain orchestrator-side.
-- **`T-5270`:** Final post-freeze pass before v0.5 ship.
-
-## Landed this session (`2026-12-06 12:55-14:16 UTC` — 10 commits)
-- `a7d2cef99` **`retry-hard-cap-6`** 6-run / 6-h hard retry ceiling requiring `--anita-ok` in `tasks.py` (`20/20` unit tests)
-- `66f3f155d` **`T-5504`** Belgrade station-based share + Auto working-memory budget + Option (b) conservative first-load cap (left open for 1 `perf_bench`)
-- `a60a45873` **`T-5511`** app half: `tphRow` rounding + held-train wording (`c386`, 15 locales, Anita text ack'd; left open for Rust `capacity.rs`)
-- `ac201ea5f` **`play-cap-3-10`** soft-3 / hard-10 `play.mjs` call cap per worker run (`2/2` unit tests)
-- `f97021015` **`fix-retry-left-reset`** partial `--left` landings no longer reset open task retry/hour counts (`14/14` unit tests)
-- `ba2879ae2` **`T-5513`** CapsLock `keepPlacing` `say()` notice, muted off chip, typing focus guard (`c385`, 15 locales, archived, Anita ack'd)
-- `2260f4011` **`T-2511`** diagram sea fallback investigation notes (`notes/T-2511.md`)
-- `86e1cc61d` folded orchestrator bookkeeping + `notes/T-5472-s1.md` `runs_join` conflict fix
-- `180963b10` reconciled `T-5490`/`T-4442`/`T-5423`/rust-tail prep notes against `T-5414` (`t5490-t4442-reconcile`, Opus)
-- `80aa05362` **`T-5519`** Japan real-track snapping fetch retry/caching fixes (`c384`, archived)
-- Archived **`T-5505`** (Anita chose Option A exact one-by-one for legacy save conversion).
-
-## Her words (2026-12-06 — recorded in `DECISIONS.md`)
-- **`T-5504`:** Speed-vs-memory trade-offs fold into `Cores: Auto` vs manual `Cores`; Option (b) conservative low-memory on unmeasured first load.
-- **`T-5505`:** Keep Option A exact one-by-one `lowerOverCap` for one-time legacy save conversion.
-- **`T-5414`:** Refuse throat drag; 0.1% curve merge fine; timing test `(12, 9)` bump fine; wants to land `T-5414` cleanly and file remaining fixes separately rather than grinding 37 runs.
-- **`T-5490`:** Consolidate helpers first, then migrate ~50 legacy `set_auto_crossovers(false)` tests to `true` and delete redundant ones.
-- **Process:** `--left` never resets task retry counts; hard retry ceiling at **6 runs / 6 h** (no file-count cap); `play.mjs` cap **3 soft / 10 hard** per worker; skip codifying vague test-assertion audits; always show rendered plain English for string reviews (never raw ICU `{select, ...}` syntax); unpause `rebuildq` to fix packs cleanly for `8800`.
+## Her words (2026-12-06 afternoon — recorded in `DECISIONS.md`)
+- **Track-core workflow:** Use **Gemini Neon** for ALL Track-core coding, backed by **Fable (Opus) planning beforehand** and **Claude Opus adversarial review before landing**; batch small Track fixes, keep warm trees across multi-stage migrations, parallelize disjoint work, hold `/trainsworld/beta/` until core simplification is done.
+- **Borders & domestic seams (`T-4053`):** Approved smooth near-border domestic commute taper (refit Japan, leave US/NYC untouched), true net in-commuting for job-magnet hubs (Luxembourg/Geneva/Basel/Brussels/Milan), separate open-land long-trip factor (sea stays `0.5`), and rollout order (A0 + Step 1 now -> Europe/Japan/China combined re-solve after `rebuildq` -> rest of world next rebuild).
+- **Workflow:** Lowered `CYCLE_AT` in `.agents/hooks/orchestrator_agy.py` to `450_000` (avoid hitting Antigravity's ~524k autocompact wall); staying away from `/swarm` for now; do NOT repeat unanswered asks every message (track quietly in `asks.json`, summarize on request); always pass `--review` on `tasks.py launch` for read-only runs; no new orchestration tools while Track core runs; keep 2,000-line gate strict.
 
 ## Only a person knows
-- **Active jobs in outgoing tab `158a3dd5-c914-4c67-8aa3-78fe7d09fab4`:** `t4442-retime-opt`, `t3872-panama-water`, `rebuildq.py run` (`task-521`). Tab `93896990` still hosts `serve.py` (`8800`) and `reserve_cores.ps1`. Do NOT kill those tabs while jobs run!
-- **Uncommitted on purpose:** `TODO.md` (hers), `notes/asks-log.jsonl`, `notes/board-live.json`, `notes/orch-messages.jsonl`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`, `notes/T-4214.md`. Keep Spain backup `pre-T4659/20261130-032912`.
+- **Persistent external processes (do NOT kill):** `serve.py` (`8800`), `reserve_cores.ps1`, and `rebuildq.py run` (running `t4656-kw-w2` `brm` -> `t4656-qa`). No active agent subprocesses belong to outgoing tab `cefcf48e`.
+- **Uncommitted on purpose:** `TODO.md` (hers), `notes/asks-log.jsonl`, `notes/board-live.json`, `notes/orch-messages.jsonl`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{local-splits,market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`, `notes/T-4214.md`. Keep Spain backup `pre-T4659/20261130-032912`.
 - **Parked post-0.5 trees:** `busmerge-subzones`, `diagram-water-cache`, `mode-filtering-fixes`, `ofm-tile-style-cache`.
+- **Ready trees on disk:** `t4053-a0-seams-bugs` (READY TO LAND), `t5496-t5442-t4358-batch` (fresh tree from `27cf19ad1`, ready to launch `gemini_agent.py run`).

@@ -228,7 +228,7 @@ EARLY_AT = 200_000            # the Stop hook's one early check, a whole extra t
 NUDGE_AT = 100_000            # PreInvocation's early nudge, injected without a turn (T-5500)
 FAST_BURN_AT = 80_000
 FAST_BURN_RATE_PER_HR = 140_000
-CYCLE_AT = 500_000
+CYCLE_AT = 450_000
 BAND = 100_000
 INTAKE_LIMIT = 40_000
 INTAKE_GAP = 300
@@ -347,7 +347,7 @@ def pre_invocation(orch, data):
         if band > int(st.get("cycle_band") or 0):
             st["cycle_band"] = band
             notes.append(
-                f"Context is at {tokens // 1000}k tokens after {int(age_min)} min (past ~500k cycling point). "
+                f"Context is at {tokens // 1000}k tokens after {int(age_min)} min (past ~450k cycling point). "
                 "Finish any mid-flight landing, update notes/handoff.md, cancel schedule wakeups, and run "
                 "`venv\\Scripts\\python.exe trainworld/tools/ops/next_gemini_orch.py trainworld`."
             )
@@ -479,7 +479,7 @@ def stop(orch, data):
             return {
                 "decision": "continue",
                 "reason": (
-                    f"Context is at {tokens // 1000}k tokens (past the ~500k cycling point). "
+                    f"Context is at {tokens // 1000}k tokens (past the ~450k cycling point). "
                     "Finish anything mid-landing, bring notes/handoff.md current, and hand off to a fresh "
                     "Antigravity orchestrator (or /compact per Anita's preference)."
                 ),
