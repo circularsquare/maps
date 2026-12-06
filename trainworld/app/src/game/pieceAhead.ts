@@ -22,7 +22,7 @@ const wholeOf = (op: { edges: number[]; parts?: number[] }) => (op.parts ? op.ed
 /** the station buffers' blueprint flag (map/network.ts flags a station: 2 blueprint) */
 const ST_BLUEPRINT = 2;
 
-/** an edit's track type (`edgesKind`, `rebuild`: 1 regular, 2 high speed, 3 tram) as the track model numbers it */
+/** an edit's track type (`edgesKind`: 1 regular, 2 high speed, 3 tram) as the track model numbers it */
 const KIND_OF_OP = { 1: 0, 2: 1, 3: 3 } as const;
 /** the track model's number for an edge's type */
 const kindOf = (e: TrackEdge): 0 | 1 | 2 | 3 | 4 => (e.hsr ? 1 : ((e.kind ?? 0) as 0 | 2 | 3 | 4));
@@ -108,19 +108,6 @@ export function pieceGuess(op: EditOp): Show | null {
     case "edgesKind": {
       const b = byId(), kind = KIND_OF_OP[op.kind], edges = new Map<number, EdgeLook>();
       for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built && e.tracks >= 1 && e.kind !== 4 && kindOf(e) !== kind) edges.set(id, { kind }); }
-      return edges.size ? { edges } : null;
-    }
-    case "rebuild": {
-      const b = byId(), edges = new Map<number, EdgeLook>();
-      for (const id of wholeOf(op)) {
-        const e = b.get(id);
-        if (!e || !e.built) continue;
-        const look: EdgeLook = {};
-        if (op.level !== null) look.level = [op.level, op.level];
-        if (op.kind) look.kind = KIND_OF_OP[op.kind];
-        if (op.tracks) look.tracks = op.tracks;
-        if (Object.keys(look).length) edges.set(id, look);
-      }
       return edges.size ? { edges } : null;
     }
     case "edgesLevel": {

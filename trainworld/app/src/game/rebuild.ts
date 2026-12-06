@@ -226,13 +226,12 @@ export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuot
   const go = async () => {
     ask.value = null;
     const row = heightRunLength();
-    // T-4181: drawn and charged at the click as quoted, while the quote is for this pick and world (the pieces it
-    // refuses stay as they are)
+    // Drawn and charged at the click from the quote while it matches this pick and world (refused pieces stay as they
+    // are; a stretch cut out of a piece is not drawn ahead since the piece's row is all of it)
     const op = opOf(p, c), fresh = q.v === world.peek()?.version && q.for === JSON.stringify(op);
-    const look = { ...(level !== null ? { level: [level, level] as [number, number] } : {}), ...(tracks ? { tracks } : {}) };
-    // (a stretch of a piece cut out is not drawn ahead: the piece's row is all of it)
-    const whole = q.changed.filter((id) => !q.cuts.has(id));
-    const shown = fresh ? ahead({ cost: q.price, ...(Object.keys(look).length && whole.length ? { edges: new Map(whole.map((id) => [id, look])) } : {}) }) : null;
+    const edges = new Map<number, EdgeLook>();
+    for (const id of q.changed) if (!q.cuts.has(id)) { const l = q.looks.get(id); if (l) edges.set(id, l); }
+    const shown = fresh ? ahead({ cost: q.price, ...(edges.size ? { edges } : {}) }) : null;
     const send = () => edit({ op: "rebuild", ...op });
     const a = await (shown ? shown.send(send) : send());
     if (!a.ok) {
