@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c381",
+      "text": "Removing track or a twin station now always lists lines that lose a stop in the confirmation dialog instead of dropping them. If the game cannot check which lines a removal affects, it now asks for confirmation with a warning instead of deleting without asking.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5496",
+      "by": "t5496-remove-warnings-app",
+      "at": "2026-12-06T03:02:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c380",
+      "text": "Removing track or a station picked with the Select tool now closes its selection bar and panel at once, instead of showing it until the removal finished. A track panel also closes when an undo takes that track away.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5499",
+      "by": "t5499-undo-ui",
+      "at": "2026-12-06T01:52:37Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c379",
       "text": "A line cut off by removing track still lists its stops with Remove buttons during stop editing when related lines are shown.",
       "edited": null,

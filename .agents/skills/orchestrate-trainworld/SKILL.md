@@ -18,10 +18,10 @@ This skill covers **only what differs** when running the orchestrator in Antigra
 
 ## 0. Token Discipline & Delegation (Target: 2.5–5 h per session)
 Your job is **strictly orchestrating and answering Anita promptly** — not reading code, long notes, or logs into your own context:
-- **Delegate all reading, triage, and diff inspection:** Use Antigravity's `research` subagent (`Model: "flash"` or `"flash_lite"`) for codebase checks, long `notes/`/`research/` summaries, `TASKS.md` sweeps, `discord_reader.py`/`feedback.py` triage, `git diff` audits, or diagnosing failed landings. Ask it for a `<=10`-line answer. Use `run_workflow` for multi-file fan-out.
+- **Delegate all reading, triage, and diff inspection:** Use Antigravity's `research` subagent (`Model: "flash"` or `"flash_lite"`) for codebase checks, long `notes/`/`research/` summaries, `TASKS.md` sweeps, `discord_reader.py`/`feedback.py` triage, `git diff` audits, or diagnosing failed landings. Ask it for a `10-30`-line answer. Use `run_workflow` for multi-file fan-out.
 - **Never poll `manage_task status` in a loop:** Launch background landings/workers, set one `schedule` (`DurationSeconds: 180-300`, `TimerCondition: "any"`), and end your turn so reactive wakeup notifies you cleanly.
-- **Verdicts & summaries only:** Use `verdict.py` on reviews, default 10-line `reports.py show` (not `--full`), and `git diff --stat` instead of reading full files/logs/briefs you just generated.
-- **Answer Anita first:** Reply promptly when she writes, keep messages short, and respect the `PreInvocation` nudges (100k context, fast burn from 80k, 40k chars of output since her last message, one tool output over 10k chars).
+- **Verdicts & summaries only:** Use `verdict.py` on reviews, default 30-line `reports.py show` (not `--full`), and `git diff --stat` instead of reading full files/logs/briefs you just generated.
+- **Answer Anita first:** Reply promptly when she writes, keep messages short, repeat every unanswered item needing Anita (`ASK ANITA` / open asks) in each reply until she answers, pass `--change` on every `agent-tree.mjs finish`, and respect the `PreInvocation` nudges (100k context, fast burn from 80k, 40k chars of output since her last message, one tool output over 10k chars).
 
 ## 1. Workers & Reviews (Swapped Roles)
 - **Dev workers:** Spawn Gemini workers via `trainworld/tools/gemini_agent.py run` as Antigravity background tasks (`WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`, `BypassSandbox: true`) — do **not** use `start` from Antigravity (`run_command`'s Windows Job Object forbids breakaway and kills detached children when `start` exits!):

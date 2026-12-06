@@ -29,7 +29,7 @@ These steps live here; other files point to them.
 
 ## Shape
 
-**With a state command (trainworld):** under 60 lines (`tasks.py check` warns past that), holding only what no command can print: the plan, her
+**With a state command (trainworld):** up to ~240 lines (`tasks.py check` warns past that), holding only what no command can print: the plan, her
 words and judgement. Live state (trees, agents, uncommitted paths, builds, asks, runs, core claims) comes from the
 command; don't copy it in. Open asks are never written here: `trainworld/tools/asks.py add|answer|list` is their
 only editor, and an ask she answers is `asks.py answer <id> --note "..."` in the same turn.
@@ -104,3 +104,9 @@ commits, landings, publishing and 8800 until you are done, so land things proper
 - If an agent will run for hours more, don't wait for it: make sure its "In flight" line says how to
   check its result without you, delete your `Previous:` line, tell the new orchestrator it is
   theirs to adopt, send Anita the one line, and stop.
+- **Handing off to a Gemini (Antigravity) orchestrator:** Claude cannot `SendMessage` Antigravity; follow the explicit
+  outgoing/incoming split in `trainworld/docs/orchestrator.md` ("Switching between Claude and Gemini orchestrators").
+  Short version: set `Orchestrator:` to Gemini and `Previous:` to yourself, finish ONLY your mid-flight landing, leave
+  watchdog disable / board claim / 8800 rebuild to Gemini, delete `Previous:` when your mid-flight landing finishes,
+  keep the tab open (one-word replies only) until your running Claude subagents finish, and tell Anita "talk to
+  gemini-orch now".

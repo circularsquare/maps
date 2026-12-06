@@ -202,6 +202,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5503 [P2] {L:checks} Allow guarded git rm in workers and refine retries (taking, 2026-12-05, agent t5503-wire-landings)
+  - Context: Anita 12-05 approved allowing guarded git rm inside worker .tw-trees/<name>/trainworld/ (unblocking deletion wave) and excluding read-only --review launches and landed stages from the retry circuit-breaker.
+  - Goal: Workers can run git rm on safe trainworld/ paths in their own tree; tasks.py launch --review and landed stages do not trip retries; unit tests pass.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -613,7 +616,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-rework} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8) (taking, 2026-12-05, agent t5476-delete-twins)
+- T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8) (taking, 2026-12-05, agent t5476-ts-finish)
   - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
   - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
 - T-5475 [P1] {L:track-rework} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
@@ -679,7 +682,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5495 [P3] {L:cleanup} Design a declared scheduler for the clock worker
   - Context: Anita 12-05 approved Slice 1 only (after T-5494): typed clock-worker message class table + exhaustive test, timing identical; Slices 2-4 dropped per Fable review (notes/T-5495-fable-review.md).
   - Goal: Add typed clock-worker message class table (as a function with stationName cap split out) and exhaustive Node test with zero behavior change.
-- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page (taking, 2026-12-05, agent t5494-s2-neon-review)
+- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page (taking, 2026-12-05, agent t5494-s2-fix)
   - Context: Stage 1 done: rules load in a worker, NYC figures unchanged, Neon R2 PASS. Stages 2 (worker alongside, compare, edit-gap measure) and 3 (switch, delete clockFeeds) remain. Notes: notes/T-5494.md.
   - Goal: Compute fare income, points, region shares, and stars off the page (in clock or demand worker), deleting most of clockFeeds.ts while keeping NYC figures unchanged.
 - T-5501 [P2] {L:cleanup} {after:T-5414} Retire dead track-purpose feature keeping old saves loadable

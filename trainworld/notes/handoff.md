@@ -1,25 +1,22 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session b5dd4d6e-35e8-436b-990a-f8e5f9d67ac3, name gemini-orch, active since 2026-12-06 01:39 UTC
-Previous: session b5dd4d6e-35e8-436b-990a-f8e5f9d67ac3, name gemini-orch, handing over 2026-12-06 03:38 UTC
-Updated: 2026-12-06 03:38 UTC. Master at `d7dd4b35f` (`T-5502` landed & archived); `8800` at `f1705462` (needs rebuild only after next game-code landing; `5b9ff142a` `T-5494` S1 is pure zero-behavior-change refactor); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export`. Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 2, TARGET_AGENTS = 5, UPNEXT_MIN = 2, HANDOFF_LINES = 240`, `--change` required on `finish`, 3-run/2h `--diagnosis` circuit-breaker on `launch`): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Orchestrator: session 308ef185-ab4b-4ea4-aa14-6395ede7332f, name gemini-orch, active since 2026-12-06 03:39 UTC (winding down for Anita's computer restart)
+Updated: 2026-12-06 04:20 UTC. Master at `3e14c6dda` + bookkeeping commit (`T-5502` tail, `T-5503` filed, `T-5270` 10-save prelim perf-ledger); `8800` at `f1705462` (needs rebuild after next game-code landing). Watchdog **ENABLED** (`T-5308`).
 
-## Immediate first steps for incoming successor
-1. **Verify `Previous:` has no mid-flight landing** (none in flight; `landing.lock` is free), claim `Orchestrator:`, clear `Previous:`, and run `tasks.py set --orchestrator "<id> (gemini-orch)"`.
-2. **Answer Anita's 4 pending `T-5414` mechanics questions FIRST (highest priority!):**
-   Anita asked 4 plain-English questions about the `T-5414` Opus test audit (`notes/T-5414-test-audit.md`) right before this session hit 500k tokens (our `research` subagent `54ffe548...` was finishing up; if its answer didn't land before handover, launch a fresh fast `research` subagent to inspect `.tw-trees/strict-cycle-option-a` and reply to Anita promptly):
-   - **Q1 (2-platform end station on single track, `NoRoomForCrossovers`):** Anita asks: *"im envisioning a two-way single track, and it splits into 2 and then terminates at 2 platforms. so doesnt it effectively already have a crossover, where it splits into 2?"* Check `addtrack_tests.rs` (`t4624`), `conns_tests.rs` (`t4860`), `anchor_tests.rs` (`t5446`) and explain exact geometry and why the code refuses it.
-   - **Q2 (25.6 tph on Regular track):** Anita asks: *"is 25.6 the current normal limit on live? if so yeah this is fine, sorry i just misspoke when i said 30."* Check `capacity.rs` (`SIGNAL_BRAKE` / `section_s`) on `master` vs `strict-cycle-option-a` and confirm whether ~25.6 tph is already live's Regular mainline limit.
-   - **Q3 (17 s split-vs-anchor turnback difference, `derived_route_tests.rs:75,155,203`):** Anita says split and anchor stations should automatically behave the same—check why they place turnbacks differently (`1,757 s` vs `1,739 s`) and whether making them consistent is easy or exposes a deeper bug.
-   - **Q4 (Express vs local 300 s vs 120 s, `move_train/tests.rs:285,352` & `capacity/tests.rs:943`):** Anita asks: *"what do you mean by 'shares track with its local'? what impact does this have on actual schedules? how does this look when we're watching trains move around?"* Explain concretely in plain English.
-3. **Repeat open items waiting on Anita (her 12-05 rule: keep repeating until she answers!):**
-   - **`T-5494` Stage 2 edit-gap sign-off (per `a-2026-12-05-3`):** Stage 2 measured **695.5 ms wall time / 667.7 game s (~11 game minutes at top speed)** from an edit to `demandFeed` marking the line held (load parity = 0 diff across 8 replies; edit parity = 0 per-line diff, one `2.3e-4` total diff across 35 replies). Ask her to confirm **695 ms / ~11 game min at top speed** is OK before Stage 3 flips the switch!
-   - **`NOTIFY ANITA` (`T-5494` retry circuit-breaker):** Mentioned on launch of `t5494-s2-neon-review` (3rd run on `T-5494`, 0.8 h total across planned Stages 1 & 2 — healthy, just required by the new `T-5502` circuit-breaker).
-4. **Finish `T-5502` tiny main-tree follow-ups (from `notes/T-5502.md`):**
-   - Check if `linecounts.py backfill-gross` (`task-728` in outgoing tab) finished writing `trainworld/notes/line-counts.jsonl`; if done, commit `notes/line-counts.jsonl` (and empty `notes/landings.jsonl` / `notes/launches.jsonl` if created).
-   - Apply the remaining two tiny doc lines (`trainworld/CLAUDE.md` line 17 is ALREADY updated!):
-     - `.claude/skills/handoff/SKILL.md`: update `under 60 lines` → `up to ~240 lines` (Anita raised handoff cap to **~240 lines** at 22:20 local!).
-     - `.agents/skills/orchestrate-trainworld/SKILL.md`: update `<=10`-line subagent / 10-line `reports.py show` → `10-30`-line subagent / 30-line `reports.py show` + repeat unanswered Anita items + `--change` required on `finish` (check exact lines in `SKILL.md` first — `T-5500` changed line 23/24 earlier).
+## Immediate first steps after restart
+1. **Check/resume the 3 active worktrees (do not start duplicate trees):**
+   - **Lane 1 (`T-5476`, `.tw-trees/t5476-delete-twins`):** Rust twin deletion done (1,578 tests pass, 5 files `git rm`'d); `t5476-ts-finish` was cleaning the last 11 TS files + verifying `deletes.mjs`/typecheck/NYC. Once green -> **Opus adversarial saves review** (`claude_audit.py --tree t5476-delete-twins --model opus --account 2`) -> land `--change delete --deletes trainworld/notes/T-5476.md` -> rebuild `8800` -> launch **`T-5414`** Opus pass (apply `notes/T-5414-rulings.md`!).
+   - **Lane 2 (`T-5494` S2, `.tw-trees/t5494-s2-worker-alongside`):** `t5494-s2-fix` (Opus) was fixing the 6 bugs from `artifacts/trainworld/gemini/t5494-s2-review.md` (`clockWorked.ts`, `demandFeed.ts`, `clockClient.ts`, `clockPost.ts`). Once done -> Neon R2 re-review -> land `--change refactor` -> launch **`T-5494` Stage 3** (Anita approved 700 ms edit gap!).
+   - **Lane 3 (`T-5503`, `.tw-trees/worker-gitrm-retries`):** Sonnet implemented guarded `git rm` (`git_rm_guard.py`) + `--review` + post-landing retry reset (21 tests pass); `t5503-wire-landings` was aligning `run_history.py` with `landings.mjs` schema (`task` vs `tasks`) + mixed-case Windows guard tests. Verify + land `--change tooling` before `T-5490`/`T-5472`.
+2. **`T-5270` preliminary `perf_bench` DONE across all 10 `*-converted.save` files at `f1705462` (0 errors, in `notes/perf-ledger.jsonl`):**
+   - Big memory wins vs `v0.4.7`: NYC tabPeak `1994` vs `2410 MB`, Tokyo `2234` vs `2866 MB`, Belgrade `3421` vs `5383 MB`; `railTripsPerDay` stable.
+   - Flagged >10% wall-time increases vs `v0.4.7`: `firstMap` (NYC `19.1s` vs `7.4s`, Tokyo `23.0s` vs `6.9s`, Asia `35.3s`) and `trips` (NYC `93.2s` vs `65.3s`, Tokyo `130.3s` vs `92.8s`, Belgrade `1133.9s` vs `816.8s`) — investigate/file under `T-5270`, and run the cancelled `fps_bench.mjs` comparison (`v0471` vs `t3373` on NYC/Belgrade/Asia) after restart.
+3. **Restart background services after reboot:** `venv\Scripts\python.exe serve.py` (`8800`), `reserve_cores.ps1 -All -Loop 30`, and `board/watch.py --session <id>`.
+4. **`T-5414` rulings locked by Anita (2026-12-05, full trace in `notes/T-5414-rulings.md`):**
+   - **Q1:** Y-split 2-platform single-track end -> define validity by actual reachability (fix `loops.rs` one-way dead-end stubs).
+   - **Q2:** 25.6 tph Regular limit -> already live, fine.
+   - **Q3:** 17–18 s split-vs-anchor gap -> **not acceptable**; trace & fix underlying straight/curved split-vs-anchor bug (`t4036_rerouted`, `t4036_picks`, `t3961_chain`).
+   - **Q4:** Express vs local 300 s vs 120 s -> fine.
 
 ## Next (3-lane parallel runway)
 
