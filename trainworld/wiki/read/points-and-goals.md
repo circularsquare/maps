@@ -15,4 +15,4 @@ Each line's points also depend on how much of its running cost its fares pay on 
 Money is settled as the game runs, not once an hour, so cash moves smoothly. A day runs midnight to midnight in the start zone's local time.
 
 Exact rule: `docs/track-and-service.md` "Regions, points and stars" for points and stars and the regional split of money, "Fares and the ledgers" for how a day and an hour settle.
-In the code: **main** `app/src/game/points.ts` `POINTS_PER_TRIP`, `GOAL_SHARES`, `railTripsByRegion`, `lineCover`, `pointsScore` `app/src/game/regionMoney.ts` `lineShares`
+In the code: **main** `app/src/game/points.ts` `POINTS_PER_TRIP`, `GOAL_SHARES`, `railTripsByRegion`, `pointsScore` `app/src/game/pointsRules.ts` `coverFor`, `covered` `app/src/game/regionMoney.ts` `lineShares`

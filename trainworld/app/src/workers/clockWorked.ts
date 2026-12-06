@@ -1,5 +1,6 @@
-// T-5494 stage 2: fare income, region shares, upkeep split, points and goals worked out here from the page's demand facts
-// (`demandFeed`), on this thread's own world, and sent back (`workedFigures`); the page still pays and compares (DEV).
+// T-5494: fare income, region shares, upkeep split, points, stars and goals worked out here from the page's demand facts
+// (`demandFeed`), on this thread's own world; the clock settles and saves them, and the page hears the stamps of what they
+// include and the points the score is made from (`workedFigures`).
 // Rule: what is paid is a function of (this world, the fed figures, the money terms, this thread's zone outlines); a line
 // the page holds as changed is paid what it earned on a world before it was first held (notes/T-5494-design-v2.md 2).
 
@@ -9,24 +10,26 @@ import { forgetIncomeLines, incomeFor, keptEqual, termsOf, type Income, type Lin
 import { forgetShareLines, lineSharesFor, upkeepSharesFor, type LineShares } from "../game/regionRules";
 import { assemble, coverFor, covered, dayPoints, forgetPointLines, runPricesOf, type CoverLine, type LinePoints, type RunPrices } from "../game/pointsRules";
 import { goalsDue } from "../game/goalRules";
-import { onZonesIn, zonesIn, zonesSettled } from "../game/zonePlace";
+import { onZonesIn, zonesIn } from "../game/zonePlace";
 import { sameBuilt } from "../game/worldDiff";
 import type { DemandView } from "../game/demand";
 import type { WorldView } from "../game/types";
 import { nextWorld } from "./clockSnapshot";
-import { cs, gameNow, send } from "./clockState";
+import { applyRunFactors, cs, gameNow, send } from "./clockState";
 import { game } from "./clockMain";
+import { sendMoney } from "./clockMoney";
+import { saves } from "./slots";
+import { panicState } from "./clockPanic";
 import type { ClockState } from "./protocol";
-import type { DemandFeed, FedLine, PaidLine, WorkedFigures } from "./protocolWorked";
+import type { DemandFeed, FedLine, WorkedFigures } from "./protocolWorked";
 
 /** a line's income as worked out at one moment: `at` the lower of this world's version and the page's then */
 type Entry = { at: number; refs: (LineMoney | undefined)[] };
 const NO_MONEY: LineMoney = { perHour: [], rides: [] };
-const NO_GOALS = { stars: {}, goals: {} };
 const ZERO = PERIODS.map(() => 0);
 
 const fresh = () => ({
-  /** a feed of this game came: the sums are made from here on (none in a page that sends none) */
+  /** a feed of this game came: the sums are made from here on */
   on: false,
   seq: 0,
   /** the page's world version at its last feed */
@@ -49,9 +52,7 @@ const fresh = () => ({
   points: null as { w: WorldView; zl: number; views: (DemandView | null)[]; rail: Map<string, number>[]; per: Map<number, Map<string, number[]>>[]; out: LinePoints } | null,
   coverLast: new Map<string, CoverLine>(),
   held: new Map<string, Entry[]>(),
-  sent: { lines: new Map<number, PaidLine>(), points: new Map<number, LinePoints[number]>(), shares: null as unknown, upkeep: null as unknown, goals: null as unknown },
-  /** DEV: when each world version was posted, wall ms and game s, for the wait until the page holds an edited line */
-  posted: new Map<number, [number, number]>(),
+  sentPoints: new Map<number, LinePoints[number]>(),
   owed: false,
   timer: 0 as ReturnType<typeof setTimeout> | 0,
 });
@@ -61,10 +62,18 @@ const keptTerms = keptEqual(termsOf), keptRun = keptEqual(runPricesOf);
 const termsNow = () => keptTerms({ ...cs.prices, fares: { ...cs.fares } } as MoneyTerms)!;
 const runNow = () => keptRun(cs.prices as RunPrices)!;
 
-/** After a load or a rebuilt model (`restart`): nothing of the last game's is kept, and the page's next feed is whole. */
+/** After a load or a rebuilt model (`restart`): nothing of the last game's is kept, in this thread's sums or in what the
+ * clock settles from them (line ids repeat between games), and the page's next feed is whole. */
 export function forgetWorked() {
   clearTimeout(st.timer);
   st = fresh();
+  cs.incomePerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
+  cs.ridesPerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
+  cs.lineIncome = new Map(); // T-715: which regions' fares were paid from
+  cs.lineRides = new Map();
+  cs.lineShares = new Map();
+  cs.upkeepRegions = [];
+  cs.linePoints = new Map();
   forgetIncomeLines();
   forgetShareLines();
   forgetPointLines();
@@ -86,8 +95,6 @@ onZonesIn(() => { if (st.on) soon(); });
 /** A state posted to the page (`postState`), with the edges and nodes it changed (null: any): the page builds its world from
  * it, and so does this thread before its next sums. */
 export function workedState(s: ClockState, ids: { edges: number[]; nodes: number[] } | null) {
-  // (stage 2's page feeds only in DEV: a published worker keeps no state for sums it never makes)
-  if (!import.meta.env.DEV) return;
   st.state = s;
   st.rightHand = s.rightHand ?? st.rightHand;
   if (!st.on || !ids || !st.ids) st.ids = null;
@@ -95,10 +102,7 @@ export function workedState(s: ClockState, ids: { edges: number[]; nodes: number
     for (const id of ids.edges) st.ids.edges.add(id);
     for (const id of ids.nodes) st.ids.nodes.add(id);
   }
-  if (!st.on) return;
-  st.posted.set(s.version, [performance.now(), gameNow()]);
-  if (st.posted.size > 256) st.posted.delete(st.posted.keys().next().value!);
-  soon();
+  if (st.on) soon();
 }
 
 export function takeFeed(msg: DemandFeed) {
@@ -118,14 +122,9 @@ export function takeFeed(msg: DemandFeed) {
   if (msg.stars) st.stars = new Map(msg.stars.map(([z, train, final]) => [z, { final, split: { train } }]));
   st.starsWait = msg.starsWait;
   st.made = msg.made;
-  const gaps: [number, number, number][] = [];
-  if (import.meta.env.DEV) for (const [id, first] of msg.pending) {
-    const at = st.pending.has(id) ? undefined : st.posted.get(first);
-    if (at) gaps.push([Number(id), performance.now() - at[0], gameNow() - at[1]]);
-  }
   st.pending = new Map(msg.pending);
   st.owed = true;
-  work(true, gaps);
+  work(true);
 }
 
 function soon() {
@@ -134,8 +133,10 @@ function soon() {
 }
 
 /** `fed`: made for a feed, whose figures and word on held lines are the page's at its world `st.pageWorld` */
-function work(fed: boolean, gaps?: [number, number, number][]) {
-  if (!st.on || !st.owed) return;
+function work(fed: boolean) {
+  // (`soon` runs outside the message queue: never on a downed or half-made model, nor a game half loaded; a load or a
+  // rebuild ends in `restart`, which forgets what was owed)
+  if (!st.on || !st.owed || !cs.api || panicState.modelDown || saves.rebuilding || cs.midLoad) return;
   if (st.state) {
     st.world = nextWorld(st.world, st.state, st.ids);
     st.state = null;
@@ -153,36 +154,45 @@ function work(fed: boolean, gaps?: [number, number, number][]) {
   const cov = coverFor(w, r, inc[0], dv0, sh, st.coverLast);
   st.coverLast = cov.next;
   const pts = covered(full, cov.cover);
-  const paid = paidNow(inc, w.version, fed);
-  const upkeep = upkeepSharesFor(w, t, st.rightHand);
-  const goals = st.starsWait ? [] : goalsDue(st.stars, NO_GOALS);
-  const shares = [...sh];
+  pay(inc, w.version, fed);
+  cs.lineShares = sh;
+  cs.upkeepRegions = upkeepSharesFor(w, t, st.rightHand);
+  cs.linePoints = new Map(pts.map((x) => [x.line, x.regions]));
+  // the money state carries the running cost an hour, which the run factors move, and the stars and goals
+  const moved = applyRunFactors();
+  const reached = giveGoals();
   const msg: WorkedFigures = {
-    kind: "workedFigures", game, world: w.version, seq: st.seq, inputs, zonesSettled: zonesSettled(), perHour: paid.perHour, rides: paid.rides,
-    lines: changed(paid.lines, st.sent.lines, (x) => x.line), order: paid.lines.map((x) => x.line),
-    points: changed(pts, st.sent.points, (x) => x.line), pointsOrder: pts.map((x) => x.line),
-    ...(fresher(shares, "shares") ? { shares } : {}),
-    ...(fresher(upkeep, "upkeep") ? { upkeep } : {}),
-    ...(fresher(goals, "goals") ? { goals } : {}),
-    ...(gaps?.length ? { gaps } : {}),
+    kind: "workedFigures", game, world: w.version, seq: st.seq, inputs,
+    points: changed(pts, st.sentPoints), pointsOrder: pts.map((x) => x.line),
+    beforeCover: full.some(({ regions }) => regions.some(([z, per]) => !!z && per[0].some((v) => v > 0))),
   };
   send(msg);
+  if (moved || reached) sendMoney();
 }
 
-/** the entries of `now` that differ from those last sent, `sent` moved to `now` */
-function changed<T>(now: T[], sent: Map<number, T>, id: (x: T) => number): T[] {
-  const out = now.filter((x) => !sameBuilt(sent.get(id(x)), x));
+/** the lines of `now` whose entries differ from those last sent, `sent` moved to `now` */
+function changed(now: LinePoints, sent: Map<number, LinePoints[number]>): LinePoints {
+  const out = now.filter((x) => !sameBuilt(sent.get(x.line), x));
   sent.clear();
-  for (const x of now) sent.set(id(x), x);
+  for (const x of now) sent.set(x.line, x);
   return out;
 }
-function fresher(v: unknown, k: "shares" | "upkeep" | "goals"): boolean {
-  if (sameBuilt(st.sent[k], v)) return false;
-  st.sent[k] = v;
-  return true;
+
+/** T-685, T-1437: a region's star and goals, each kept from the first time the fed figures reach it; none while the
+ * market's result is still to come (T-3509) */
+function giveGoals(): boolean {
+  if (st.starsWait) return false;
+  const due = goalsDue(st.stars, { stars: Object.fromEntries(cs.stars), goals: Object.fromEntries(cs.goals) });
+  const at = Math.floor(gameNow());
+  for (const g of due) {
+    if (g.share === undefined) cs.stars.set(g.zone, at);
+    else cs.goals.set(g.zone, { ...cs.goals.get(g.zone), [g.share]: at });
+  }
+  if (due.length) saves.dirty = true;
+  return due.length > 0;
 }
 
-/** fare income on each kind of day, as the page's `incomeByDay` works it out: a kind not made takes its plain kind's */
+/** fare income on each kind of day: a kind not made takes its plain kind's */
 function incomeNow(w: WorldView, t: MoneyTerms, zl: number): Income[] {
   const views = DAY_KINDS.map((k) => (st.made[k] ? st.views[k] : null));
   const was = st.income, same = !!was && was.w === w && was.t === t && was.zl === zl;
@@ -193,7 +203,7 @@ function incomeNow(w: WorldView, t: MoneyTerms, zl: number): Income[] {
   return out;
 }
 
-/** every running line's points before cover, as the page's `fullPoints` */
+/** every running line's points before cover: a kind not made takes its plain kind's */
 function pointsNow(w: WorldView, zl: number): LinePoints {
   const at = DAY_KINDS.map((k) => (st.made[k] ? k : PLAIN_KIND[k]));
   const views = at.map((k) => st.views[k]), rail = at.map((k) => st.rail[k]);
@@ -207,18 +217,18 @@ function pointsNow(w: WorldView, zl: number): LinePoints {
   return out;
 }
 
-/** The income paid: each line's own, but a line held as changed (`pending`, first held at world version F) the newest
- * entry made before F, so a half-done answer is never paid (T-2773). An entry is stamped with the lowest page world it
- * can stand for: a feed's figures the page's world then (it paid them there), others this world (an edit's world with
- * the figures before it, which the page never paid while the line was not held). Entries go only by what a feed said:
- * a line not held keeps its newest entry at or below the page's world and the newer; a held one its stand-in and its
- * newest. */
-function paidNow(inc: Income[], version: number, fed: boolean): { perHour: number[][]; rides: number[][]; lines: PaidLine[] } {
+/** The income paid, into the clock's tables: each line's own, but a line held as changed (`pending`, first held at world
+ * version F) the newest entry made before F, so a half-done answer is never paid (T-2773). An entry is stamped with the
+ * lowest page world it can stand for: a feed's figures the page's world then, others this world (an edit's world with
+ * the figures before it, which the page never held the line on). Entries go only by what a feed said: a line not held
+ * keeps its newest entry at or below the page's world and the newer; a held one its stand-in and its newest. */
+function pay(inc: Income[], version: number, fed: boolean) {
   const perHour = inc.map((i) => [...i.perHour]), rides = inc.map((i) => [...i.rides]);
   const ids: string[] = [], live = new Set<string>();
   inc.forEach((i, d) => { if (inc.indexOf(i) === d) for (const id of i.lines.keys()) if (!live.has(id)) { live.add(id); ids.push(id); } });
   for (const id of [...st.held.keys()]) if (!live.has(id)) st.held.delete(id);
-  const at = fed ? Math.min(version, st.pageWorld) : version, lines: PaidLine[] = [];
+  const at = fed ? Math.min(version, st.pageWorld) : version;
+  const lineIncome = new Map<number, number[][]>(), lineRides = new Map<number, number[][]>();
   for (const id of ids) {
     const refs = inc.map((i) => i.lines.get(id));
     let list = st.held.get(id);
@@ -245,7 +255,11 @@ function paidNow(inc: Income[], version: number, fed: boolean): { perHour: numbe
       return old;
     };
     const kinds = inc.map((_, d) => money(d));
-    lines.push({ line: Number(id), perHour: kinds.map((m) => m?.perHour ?? ZERO), rides: kinds.map((m) => m?.rides ?? ZERO) });
+    lineIncome.set(Number(id), kinds.map((m) => m?.perHour ?? ZERO));
+    lineRides.set(Number(id), kinds.map((m) => m?.rides ?? ZERO));
   }
-  return { perHour, rides, lines };
+  cs.incomePerHour = perHour;
+  cs.ridesPerHour = rides;
+  cs.lineIncome = lineIncome;
+  cs.lineRides = lineRides;
 }

@@ -32,6 +32,7 @@ import { display, marketOff, selection, shownDay, tool } from "../game/ui";
 import {
   cityDemandViews,
   demandByDay,
+  figuresKept,
   intercityDemand,
   mainDemandByDay,
   type DayDemand,
@@ -882,6 +883,7 @@ export class DemandClient {
       // (a game load of the network in hand: also what opened ahead of it, which `flush` left while it was on its way)
       if ((held && held !== svc && this.setAlone(held, svc.alone)) || gameLoad) this.packs.ensure();
       if (this.hold && !this.waiting) this.hold.version = this.cur?.version;
+      if (gameLoad) figuresKept.value++;
       this.checkHold();
       return;
     }

@@ -3,7 +3,6 @@
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, anchorShift, EARTH_C, toMerc01, type Anchor } from "../map/geo";
 import { PERIODS } from "../game/periods";
-import { DAY_KINDS } from "../game/days";
 import { runLag } from "../game/moneyTiming";
 import { bandLaps, bandWork } from "../map/lineBands";
 import { runRowsOf } from "../map/runRows";
@@ -738,12 +737,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   cs.partHour = Math.floor(t / 3600);
   cs.partFare = cs.partCost = (t - cs.partHour * 3600) / 3600;
   hourShape.clear();
-  cs.incomePerHour = DAY_KINDS.map(() => PERIODS.map(() => 0)); // the main thread sends the new network's once demand lands
-  cs.ridesPerHour = DAY_KINDS.map(() => PERIODS.map(() => 0));
-  cs.lineIncome = new Map(); // T-715: the old game's per line, which regions' fares were paid from
-  cs.lineRides = new Map();
-  cs.linePoints = new Map();
-  forgetWorked();
+  forgetWorked(); // the new network's income, shares and points are worked out once demand lands
   cs.api!.clear_riders(); // and its riders (T-164)
   demandState.xferSet = null;
   forget(true);

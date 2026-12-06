@@ -43,7 +43,7 @@ import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatc
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole, sender } from "./clockPost";
-import { applyRunFactors, AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, send, setMode, syncHolidays, withModded } from "./clockState";
+import { AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallNow, frameSpec, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, send, setMode, syncHolidays, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
@@ -919,39 +919,6 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   clock: (msg) => {
     cs.clk = { t: msg.t, rate: msg.rate, at: msg.at };
-  },
-  income: (msg) => {
-    cs.incomePerHour = msg.perHour.map((p) => p.slice(0, PERIODS.length));
-    // T-4284: with `order`, only the lines whose entries changed came; the others stand as held
-    const got = new Map((msg.lines ?? []).map((l) => [l.line, l]));
-    const order = msg.order ?? (msg.lines ?? []).map((l) => l.line);
-    cs.lineIncome = new Map(order.map((id) => [id, got.get(id)?.perHour ?? cs.lineIncome.get(id) ?? []]));
-    cs.ridesPerHour = msg.rides.map((p) => p.slice(0, PERIODS.length));
-    cs.lineRides = new Map(order.map((id) => [id, got.get(id)?.rides ?? cs.lineRides.get(id) ?? []]));
-  },
-  regionShares: (msg) => {
-    cs.lineShares = new Map(msg.lines.map((l) => [l.line, { fare: l.fare, ride: l.ride, run: l.run }]));
-    cs.upkeepRegions = msg.upkeep;
-    // the money state carries the running cost an hour, which the factors move
-    if (applyRunFactors()) sendMoney();
-  },
-  points: (msg) => {
-    const got = new Map(msg.lines.map((l) => [l.line, l.regions]));
-    cs.linePoints = msg.order ? new Map(msg.order.map((id) => [id, got.get(id) ?? cs.linePoints.get(id) ?? []])) : got;
-  },
-  star: (msg) => {
-    if (msg.share !== undefined) {
-      const g = cs.goals.get(msg.zone) ?? {};
-      if (g[msg.share] === undefined) {
-        cs.goals.set(msg.zone, { ...g, [msg.share]: Math.floor(gameNow()) });
-        saves.dirty = true;
-        sendMoney();
-      }
-    } else if (!cs.stars.has(msg.zone)) {
-      cs.stars.set(msg.zone, Math.floor(gameNow()));
-      saves.dirty = true;
-      sendMoney();
-    }
   },
   demandFeed: takeFeed,
   achieve: (msg) => {

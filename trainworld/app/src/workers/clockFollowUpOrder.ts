@@ -13,9 +13,8 @@ export const isPreview = (m: ToClock): m is PreviewMsg =>
 export const jumpsAhead = (m: ToClock) =>
   isPreview(m) || m.kind === "previewStation" || (m.kind === "query" && (m.q.what === "removal" || m.q.what === "removalSpans"));
 
-/** the page's money figures from the world it holds, a paid edit's split it read off it, and the clock: none reads what
- * a waiting follow-up sends */
-export const PASS_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "chargeShares", "clock"]);
+/** a paid edit's split the page read off the world it holds, and the clock: neither reads what a waiting follow-up sends */
+export const PASS_KINDS = new Set<ToClock["kind"]>(["chargeShares", "clock"]);
 
 /** T-4272: messages that go at once, a follow-up waiting or not. */
 export const passesFollowUp = (m: ToClock) => PASS_KINDS.has(m.kind);

@@ -20,9 +20,6 @@ const asked = new Set<CityId>();
 /** T-884: boundaries arriving in many small batches (a game across Japan's prefectures) re-place
  * everything once per quarter second, not once per batch */
 let bumpTimer: ReturnType<typeof setTimeout> | 0 = 0;
-let fetching = 0;
-/** No boundary asked for is on its way or arrived unheard: answers made now stay until a new place is asked about. */
-export const zonesSettled = () => !fetching && !bumpTimer;
 const bumpLoaded = () => {
   if (!bumpTimer) bumpTimer = setTimeout(() => { bumpTimer = 0; arrivals++; for (const f of heard) f(arrivals); }, 250);
 };
@@ -36,8 +33,7 @@ export function footprintsOf(ids: CityId[]): Footprint[] | null {
     const fresh = missing.filter((id) => !asked.has(id));
     for (const id of fresh) asked.add(id);
     if (fresh.length) {
-      fetching++;
-      void loadFootprints(fresh).finally(() => fetching--).then(bumpLoaded);
+      void loadFootprints(fresh).then(bumpLoaded);
     }
     return null;
   }

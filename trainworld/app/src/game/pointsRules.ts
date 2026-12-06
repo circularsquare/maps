@@ -1,5 +1,5 @@
-// Points' rules (T-684; SPEC 6), with no signal (T-5494): the page's `fullPoints` and `lineCover` (game/points.ts) read
-// them, and a worker can load them. What they read of the zone boundaries is this thread's (`zonesIn`).
+// Points' rules (T-684; SPEC 6), with no signal (T-5494): the clock worker works the points out with them
+// (workers/clockWorked.ts). What they read of the zone boundaries is this thread's (`zonesIn`).
 
 import { CITIES, zoneCountry, type CityId } from "./cities";
 import { DAY_KINDS } from "./days";
@@ -174,7 +174,7 @@ export function coverFor(w: WorldView, r: RunPrices, inc: Income, dv: DemandView
   return { cover, next };
 }
 export type CoverLine = { l: LineInput; st: LineStats; money: LineMoney | undefined; dm: LineDemand | undefined; runShares: Shares | undefined; r: RunPrices; fares: number; run: number };
-/** One running line's fare income and running cost on the forecast weekday (`lineCover`). */
+/** One running line's fare income and running cost on the forecast weekday (`coverFor`). */
 function coverLine(l: LineInput, st: LineStats, money: LineMoney | undefined, dm: LineDemand | undefined, runShares: Shares | undefined, r: RunPrices): CoverLine {
   let fares = 0;
   money?.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });

@@ -1,9 +1,9 @@
 // T-5494: the page's demand facts to the clock worker (`demandFeed`), and what the worker works out from them
-// (`workedFigures`): fare income, region shares, upkeep split, points and the goals reached (notes/T-5494-design-v2.md).
+// (`workedFigures`): the stamps of what its sums include, and the points the score is made from
+// (notes/T-5494-design-v2.md).
 
 import type { LineDemand } from "../game/demand";
 import type { LinePoints } from "../game/pointsRules";
-import type { Shares } from "../game/regionRules";
 
 /** the fields of a line's figures the money, points and region rules read */
 export type FedLine = Pick<LineDemand, "ridersPerDay" | "boardings" | "loads" | "board" | "fareX" | "baseX" | "stops" | "tph" | "cars" | "solvedFares">;
@@ -32,9 +32,6 @@ export interface DemandFeed {
   pending: [string, number][];
 }
 
-/** a line's money as paid: per kind of day, US$M and train rides per game hour in each period */
-export interface PaidLine { line: number; perHour: number[][]; rides: number[][] }
-
 export interface WorkedFigures {
   kind: "workedFigures";
   game: number;
@@ -44,23 +41,9 @@ export interface WorkedFigures {
   seq: number;
   /** the worker's own input count (money terms, run prices, zone outlines) they were made at */
   inputs: number;
-  /** no zone outline asked for was on its way (`zonesSettled`): the page compares only answers made so */
-  zonesSettled: boolean;
-  /** paid income by kind of day and period, and its train rides */
-  perHour: number[][];
-  rides: number[][];
-  /** the lines whose entries changed since the last reply, `order` every line's number */
-  lines: PaidLine[];
-  order: number[];
-  /** each running line's region shares, the upkeep's split and every goal reached on these figures (`goalsDue` from
-   * nothing held, the star's with no `share`); absent, unchanged */
-  shares?: [number, { fare: Shares; ride: Shares; run: Shares }][];
-  upkeep?: Shares;
-  goals?: { zone: string; share?: number }[];
   /** each running line's points per game hour by region, those whose entries changed; `pointsOrder` every line's */
   points: LinePoints;
   pointsOrder: number[];
-  /** DEV (T-5494's measure): lines that became pending in this feed: [line, wall ms, game s] since the worker's world at
-   * their `first` was posted */
-  gaps?: [number, number, number][];
+  /** some region earns points before cover (a score of 0 is then its fares paying none of the running cost) */
+  beforeCover: boolean;
 }

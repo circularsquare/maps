@@ -561,10 +561,10 @@ export class ClockClient {
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
     if (tripsOff.peek()) this.post({ kind: "moneyFrozen" }); // T-3851
     const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), () => gameStamp.peek());
-    const fed = import.meta.env.DEV ? attachDemandFeed((msg) => this.post(msg), gameStamp, feeds.paid) : null;
-    this.forgetSent = () => { feeds.forgetSent(); fed?.forget(); };
-    this.resendFigures = () => { feeds.resendFigures(); fed?.resend(); };
-    if (fed) this.onWorked = fed.onWorked;
+    const fed = attachDemandFeed((msg) => this.post(msg), gameStamp);
+    this.forgetSent = () => { feeds.forgetSent(); fed.forget(); };
+    this.resendFigures = () => { feeds.resendFigures(); fed.resend(); };
+    this.onWorked = fed.onWorked;
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
     addEventListener("pagehide", () => {

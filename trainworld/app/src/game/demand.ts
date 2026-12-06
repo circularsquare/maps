@@ -378,6 +378,9 @@ export const demandUpdating = signal(false);
  * second reaches it. -1 before any. */
 export const networkWorld = signal(-1);
 export const finalWorld = signal(-1);
+/** T-5494: moved when a whole game's network reaches demand reading the same as the one in hand, whose figures are then
+ * that game's with none published for it (a reload of the same save, a second empty new game) */
+export const figuresKept = signal(0);
 /** T-2409: the game minute (world time) of the oldest edit no final result covers yet, or null */
 export const demandBehindFrom = signal<number | null>(null);
 /** How far that solve has got: results published so far (the free-flow estimate, then each
