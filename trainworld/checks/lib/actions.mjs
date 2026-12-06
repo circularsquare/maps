@@ -334,13 +334,16 @@ export function actions(d) {
       };
     },
 
-    /** T-5151: pick track at `p` ([lng, lat] or { edge, slot?, frac? }) via real click, returning the selection bar */
+    /** T-5151: pick track at `p` ([lng, lat] or { edge, slot?, frac? }) via real click, returning the selection bar. The
+     * Select tool already in hand keeps its mode (T-5497: Escape would drop it to plain selecting, where a line drawn
+     * over the track is picked first); any other tool is dropped. */
     async pickTrack(p, { shift = false, double = false, selectTool = false, mode = null, zoom = null, timeout = 5000 } = {}) {
       const pt = await resolvePoint(p);
       if (zoom !== null) await act.camera(pt, zoom);
+      const inHand = (await see('toolbar')).tool;
       if (selectTool || mode) {
         await act.tool('select', mode ? { mode } : {});
-      } else if ((await see('toolbar')).tool) {
+      } else if (inHand && inHand !== TOOL_LABELS.select) {
         await d.key('Escape');
       }
       await pressAt(pt, { shift, double });

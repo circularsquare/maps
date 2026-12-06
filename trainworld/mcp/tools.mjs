@@ -189,7 +189,7 @@ export const TOOLS = [
   },
   {
     name: 'pick_track',
-    description: 'Click track at [lng, lat] to open the blueprint/track selection bar.',
+    description: 'Click track at [lng, lat] to open the blueprint/track selection bar. Keeps the Select tool in hand and its mode (Track only picks track under a line); any other tool is dropped first.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -441,7 +441,7 @@ export const TOOLS = [
   // ---- Direct player input (guarded) ----
   {
     name: 'select_at',
-    description: 'Select whatever is on the map at [lng, lat] (station, line, train, track) and return the open panel.',
+    description: 'Select whatever is on the map at [lng, lat] (station, line, train, track) and return the open panel. Drops the tool in hand first (plain selecting: a line drawn over track is picked before the track); to click with the Delete or Select tool, use press.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -467,7 +467,7 @@ export const TOOLS = [
   },
   {
     name: 'press',
-    description: 'Click or tap the map at [lng, lat].',
+    description: 'Click or tap the map at [lng, lat] with the tool in hand (the Delete tool removes what its hover names).',
     inputSchema: {
       type: 'object',
       properties: {
