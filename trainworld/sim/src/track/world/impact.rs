@@ -233,6 +233,9 @@ impl TrackWorld {
             pool.sort_unstable();
             pool.dedup();
         }
+        pool.extend(net.line_broken.iter().zip(&was.broken).enumerate().filter(|(_, (&now, &prev))| now && !prev).map(|(l, _)| l as u32));
+        pool.sort_unstable();
+        pool.dedup();
         (affected, pool)
     }
 

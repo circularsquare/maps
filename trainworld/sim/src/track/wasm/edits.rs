@@ -73,6 +73,7 @@ impl TrackApi {
     /// either way: a station on constructed track was charged the re-pricing of the pieces its split left ($0.001 to
     /// $220 on her Asia save), which made it a paid edit, answered only with its rows.
     pub(super) fn run_answered(&mut self, op: Op) -> u32 {
+        self.crossover_offer = None;
         if self.join {
             return self.unrefused(|a| a.run(op));
         }
@@ -199,7 +200,7 @@ impl TrackApi {
     /// T-4272: whether owed services that could move running lines' trains were worked out since the last call (their
     /// trains' trips and boarding follow then, as an edit's do).
     pub fn take_settled_running(&mut self) -> bool {
-        std::mem::take(&mut self.settled_running)
+        !self.w.owes() && std::mem::take(&mut self.settled_running)
     }
 
     /// T-4272: the trains bought for owed services since the last call, for the ledger: line and US$M each, the line
@@ -336,7 +337,6 @@ impl TrackApi {
                 if let Some(d) = self.owed_pending.take() {
                     crate::track::world::merge_dirty(&mut r.dirty, d);
                     self.settled_demand.clear();
-                    self.settled_running = false;
                 }
                 if let Some(d) = self.w.take_owed_done() { crate::track::world::merge_dirty(&mut r.dirty, d); }
                 self.cash -= r.charge + trains;

@@ -890,7 +890,7 @@ the question for lines' effects runs a trial removal that is rolled back whole, 
 the saved track already had (`TrackWorld::restore`). A removal that changes a
 line asks too, built or not [T-859]: a row per line under the question, its bullet then what
 happens ("subway 4 will lose its stop at Nevins St and stop running until you fix its route."),
-from the track model's trial of the removal (`TrackApi.removal_lines`). Train lines are removed from the
+from the track model's trial of the removal (`TrackApi.removal_report`). Train lines are removed from the
 line panel. A bus route under the pointer, where no track is, is removable too [T-1513]: the tag says
 "Remove Bus 3", a planned one goes at once with its line (undoable), a constructed one asks first
 ("Remove Bus 3? Nothing is refunded."). A removed station's two pieces of track become one where they simply join

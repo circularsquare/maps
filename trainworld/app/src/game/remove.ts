@@ -13,7 +13,7 @@ import { deleteRun, noteDelete } from "./deleteHint";
 import { ask, selection } from "./ui";
 import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
-import { planStopsOf, type WorldView } from "./types";
+import type { WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
 import { partsOp, type PickPart } from "./pickParts";
 import { leaveAtConfirm } from "./blueprintPick";
@@ -154,19 +154,21 @@ export async function lineEffects(edges: number[], stations: number[], parts?: P
   }
   const w = clickWorld();
   if (!d || !w) return { ok: false, lines: [] };
-  const gone = new Set(stations);
+  if (d[0] === 1) return { ok: true, lines: [] };
+  if (d[0] !== 0) return { ok: false, lines: [] };
   const byNum = stationsByNum(w), lineOf = linesByNum(w);
   const out: { line: number; text: string }[] = [];
-  for (let k = 0; k + 3 < d.length; k += 4) {
+  for (let k = 1; k + 5 <= d.length; k += 5 + (d[k + 4] | 0)) {
     const l = lineOf.get(d[k]);
     if (!l) continue;
-    const lost = [...new Set(planStopsOf(l).map(Number).filter((s) => gone.has(s)))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
+    const n = d[k + 4] | 0;
+    const lost = [...new Set(d.subarray(k + 5, k + 5 + n))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
     const loses = !!d[k + 1], breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, needsCrossover = d[k + 2] === 3, lostVias = d[k + 3] | 0;
     if (!loses && !breaks && !reroutes && !needsCrossover && !lostVias) continue;
     if (needsCrossover) {
       out.push({ line: l.num, text: t("issues.crossoverInUse", { line: l.name }) });
     } else if (loses || breaks) {
-      // Rust reports lost stops on track and twin-station removals without station IDs; fall back so the row is never dropped.
+      // Fall back when Rust emitted no stop IDs so the row is never dropped.
       const names = lost.length ? lost : [stations.length === 1 ? byNum.get(stations[0])?.name ?? t("remove.someStation") : t("remove.someStation")];
       const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
       out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: names.length, stations: tList(names) }) });

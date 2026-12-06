@@ -526,6 +526,7 @@ fn t5417_removal_rows_ferry_port_refused() {
     let l = a.new_line_id();
     assert_eq!(a.set_ferry_line(l, &ports, &route, 900, 1200, 1800, 60.0, 300.0, 0x1f77b4, "F".into()), 0, "{}", a.issue_text());
     assert!(a.removal_lines(&[], &[ports[1]]).is_empty());
+    assert_eq!(a.removal_report(&[], &[], &[], &[ports[1]], u32::MAX), vec![1.0]);
     assert_ne!(a.remove_station(ports[1]), 0);
     assert!(a.issue_kinds().contains("StationInUse") && a.line_stops(l) == ports, "{}", a.issue_kinds());
 }
@@ -616,4 +617,92 @@ fn t5417_partner_return_line_bridges() {
     assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issue_text());
     let imp = a.edit_impact();
     assert!(imp.chunks(3).any(|c| c[0] as u32 == l && c[1] as u8 == Impact::Bridged as u8), "{imp:?}");
+}
+
+/// Seeded property test (R36/I4): `removal_report` leaves `line_broken` and `save()` unchanged, returns `[1.0]` iff
+/// `delete_station_track` refuses, and otherwise matches `edit_impact()` on `loses`, `lost` stop IDs, `eff == 1`
+/// (broken) and `vias`, covering every `line_broken` flip (including with one-way tracks present).
+#[test]
+fn t5496_removal_report_parity() {
+    let mut rng = 0x5496_u64;
+    let mut next = || {
+        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (rng >> 33) as u32
+    };
+    for case in 0..48 {
+        let mut a = api();
+        a.set_auto_crossovers(false);
+        let tracks = if case % 2 == 0 { 2 } else { 4 };
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], tracks, false), 0);
+        assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(4000.0, 2000.0)), &[], 2, false), 0);
+        let s0 = add_st(&mut a, 500.0, 0.0, "A");
+        let s1 = add_st(&mut a, 2000.0, 0.0, "B");
+        let s2 = add_st(&mut a, 3500.0, 0.0, "C");
+        let s3 = add_st(&mut a, 500.0, 2000.0, "D");
+        let s4 = add_st(&mut a, 3500.0, 2000.0, "E");
+        if case % 3 == 0 {
+            let far = edge_near(&a, 2000.0, 2000.0);
+            let _ = a.set_edge_oneway(far, 1);
+        }
+        let lines = [
+            make_line(&mut a, &[s0, s1], "L0"),
+            make_line(&mut a, &[s1, s2], "L1"),
+            make_line(&mut a, &[s0, s2], "L2"),
+            make_line(&mut a, &[s3, s4], "L3"),
+        ];
+        if case % 4 == 0 {
+            let _ = a.set_line_exact(lines[(next() as usize) % 3], true);
+        }
+        let e = edge_near(&a, if next() % 2 == 0 { 1200.0 } else { 2800.0 }, 0.0);
+        let slot = (next() as u8) % a.w.net.edge_tracks[e as usize];
+        let at = if next() % 2 == 0 { s1 } else { u32::MAX };
+        let broken_before = a.w.net.line_broken.clone();
+        let save_before = a.save();
+        let rep = a.removal_report(&[e], &[slot], &[], &[], at);
+        assert_eq!(a.w.net.line_broken, broken_before, "case {case}: removal_report mutated line_broken");
+        assert_eq!(a.save(), save_before, "case {case}: removal_report mutated save()");
+        let r = a.delete_station_track(&[e], &[slot], &[], at);
+        if rep == [1.0] {
+            assert_ne!(r, 0, "case {case}: preview refused but commit succeeded");
+            continue;
+        }
+        assert_eq!(rep.first().copied(), Some(0.0), "case {case}: unexpected status {rep:?}");
+        assert_eq!(r, 0, "case {case}: preview ok but commit refused: {}", a.issue_text());
+        let mut parsed: Vec<(u32, bool, u8, u32, Vec<u32>)> = vec![];
+        let mut k = 1;
+        while k + 5 <= rep.len() {
+            let n = rep[k + 4] as usize;
+            let lost: Vec<u32> = rep[k + 5..k + 5 + n].iter().map(|&x| x as u32).collect();
+            parsed.push((rep[k] as u32, rep[k + 1] != 0.0, rep[k + 2] as u8, rep[k + 3] as u32, lost));
+            k += 5 + n;
+        }
+        assert_eq!(k, rep.len(), "case {case}: trailing bytes in {rep:?}");
+        let imp = a.edit_impact();
+        for &l in &lines {
+            let mut want_lost: Vec<u32> = vec![];
+            let (mut want_brk, mut want_vias) = (false, 0u32);
+            for c in imp.chunks(3).filter(|c| c[0] as u32 == l) {
+                match c[1] as u8 {
+                    x if x == Impact::LostStop as u8 => want_lost.push(c[2] as u32),
+                    x if x == Impact::Broken as u8 => want_brk = true,
+                    x if x == Impact::LostVias as u8 => want_vias += c[2] as u32,
+                    _ => {}
+                }
+            }
+            let row = parsed.iter().find(|r| r.0 == l);
+            let now_brk = a.w.net.line_broken[l as usize];
+            let was_brk = broken_before[l as usize];
+            if now_brk && !was_brk {
+                assert!(row.is_some_and(|r| r.2 == 1), "case {case}: line {l} broke without eff==1 row: {parsed:?}");
+            }
+            if let Some((_, loses, eff, vias, lost)) = row {
+                assert_eq!(*loses, !want_lost.is_empty(), "case {case}: line {l} loses mismatch");
+                assert_eq!(*lost, want_lost, "case {case}: line {l} lost IDs mismatch");
+                assert_eq!(*eff == 1, want_brk, "case {case}: line {l} broken mismatch");
+                assert_eq!(*vias, want_vias, "case {case}: line {l} vias mismatch");
+            } else {
+                assert!(want_lost.is_empty() && !want_brk && want_vias == 0, "case {case}: line {l} missing from report: {imp:?}");
+            }
+        }
+    }
 }

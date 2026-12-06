@@ -383,3 +383,80 @@ fn a_quick_run_on_running_track_is_worked_out_as_one_edit() {
     }
     assert_eq!(put_back() - p0, 3, "each run's first undo put back the rates from before it");
 }
+
+/// Deleting one track of a double-track piece (blueprint and running) uses `run_answered`, matching the whole path
+/// after `settle_owed` and through undos and redos.
+#[test]
+fn delete_station_track_answered_matches_whole_path() {
+    let (mut a, blue) = line_and_blueprint();
+    let (mut b, _) = line_and_blueprint();
+    b.set_answer_first(false);
+    for x in [&mut a, &mut b] {
+        x.set_now(8.0 * 3600.0);
+    }
+    let start = seen(&b);
+    let run_edge = edge_under(&a, 3000.0, 0.0);
+    for edge in [blue, run_edge] {
+        assert_eq!(a.delete_station_track(&[edge], &[0], &[], u32::MAX), 0, "{}", a.issues());
+        assert_eq!(b.delete_station_track(&[edge], &[0], &[], u32::MAX), 0, "{}", b.issues());
+        assert!(a.owes(), "delete_station_track answered before its services");
+        assert!(!b.owes());
+        assert!(a.settle_owed());
+        assert!(!a.owes());
+        assert_eq!(seen(&a), seen(&b));
+    }
+    for _ in 0..2 {
+        for _ in 0..2 {
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(b.undo(), 0, "{}", b.issues());
+            assert_eq!(seen(&a), seen(&b));
+        }
+        let now = seen(&a);
+        assert_eq!((&now.0, &now.1, &now.2, &now.5), (&start.0, &start.1, &start.2, &start.5), "undone");
+        for _ in 0..2 {
+            assert_eq!(a.redo(), 0, "{}", a.issues());
+            assert_eq!(b.redo(), 0, "{}", b.issues());
+            assert_eq!(seen(&a), seen(&b));
+        }
+    }
+}
+
+/// `take_settled_running` survives a whole edit settling owed work, stays false while owed work is still in progress,
+/// and stays true after a refused edit settles owed work for `settle_owed`.
+#[test]
+fn take_settled_running_whole_guard_and_refused() {
+    // 1. Whole edit: station on running line's track, then a rename (whole edit) settles it.
+    let (mut a, _) = line_and_blueprint();
+    a.set_now(8.0 * 3600.0);
+    let line = a.lines_info()[0] as u32;
+    assert_eq!(station_at(&mut a, 3000.0, 0.0), 0, "{}", a.issues());
+    assert!(a.owes());
+    assert_eq!(a.set_line_look(line, "Renamed".into(), 0xd7263d), 0, "{}", a.issues());
+    assert!(!a.owes());
+    assert!(a.take_settled_running(), "whole edit preserves settled_running for the caller");
+    assert!(!a.take_settled_running(), "drained on read");
+
+    // 2. Guard: one step of owed work does not expose the flag until all owed work finishes.
+    let (mut a, _) = line_and_blueprint();
+    a.set_now(8.0 * 3600.0);
+    assert_eq!(station_at(&mut a, 3000.0, 0.0), 0, "{}", a.issues());
+    assert!(a.settle_owed_step());
+    assert!(a.owes());
+    assert!(!a.take_settled_running(), "guarded while still owing");
+    assert!(a.settle_owed());
+    assert!(!a.owes());
+    assert!(a.take_settled_running(), "readable once settled");
+    assert!(!a.take_settled_running());
+
+    // 3. Refused edit: station on running line's track, then a refused construct_all settles owed work.
+    let (mut a, _) = line_and_blueprint();
+    a.set_now(8.0 * 3600.0);
+    assert_eq!(station_at(&mut a, 3000.0, 0.0), 0, "{}", a.issues());
+    assert!(a.owes());
+    a.set_cash(0.0);
+    assert_ne!(a.construct_all(), 0, "refused for money");
+    assert!(!a.owes());
+    assert!(a.owed_left());
+    assert!(a.settle_owed());
+    assert!(a.take_settled_running());
+}

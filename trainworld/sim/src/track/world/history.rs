@@ -317,12 +317,18 @@ impl TrackWorld {
         self.trial_impact_with(op, |_| ()).map(|(rows, ())| rows)
     }
 
-    /// `trial_impact`, and what `inspect` reads of the edited state (`removal_lines_for`: bus and ferry lines).
+    /// `trial_impact`, and what `inspect` reads of the edited state (`removal_rows`: bus and ferry lines).
     pub(crate) fn trial_impact_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(Vec<LineImpact>, T), Vec<Issue>> {
-        let (inv, _t, _der, rows) = self.apply_checked_inner(op, true, Some(true))?;
-        let value = inspect(self);
-        let _ = self.apply_and_derive_trial(inv);
-        Ok((rows, value))
+        let broken = self.net.line_broken.clone();
+        let out = self.apply_checked_inner(op, true, Some(true)).map(|(inv, _t, _der, rows)| {
+            let value = inspect(self);
+            let _ = self.apply_and_derive_trial(inv);
+            (rows, value)
+        });
+        for (slot, was) in self.net.line_broken.iter_mut().zip(broken) {
+            *slot = was;
+        }
+        out
     }
 
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
@@ -1039,8 +1045,9 @@ impl TrackWorld {
         }
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
-        let der2 = if trial { self.net.derive_trial(&t2) } else { self.net.derive(&t2) };
-        self.note_lines_with(&t2, &der2, !trial);
+        let watch = !trial || mend;
+        let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
+        self.note_lines_with(&t2, &der2, watch);
         let before = self.check(&t, &der, Some(&op_lines));
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
         if !added.is_empty() {

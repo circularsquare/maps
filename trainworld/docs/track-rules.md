@@ -116,7 +116,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R33 | A line the edit touched is routed again, or marked broken and not running when no cycle remains. | rule | `world/reroute.rs` `apply_rerouted` | I1; `world/impact_tests.rs` |
 | R34 | An edit lists the lines it affects without asking for confirmation. | rule | `world/impact.rs` `LineImpact` | `world/impact_tests.rs` |
 | R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |
-| R36 | A preview is a dry run of the real edit, so the preview and the edit always agree. | rule | `world/history.rs` `trial_impact`; `(target: T-5475)` | I4 |
+| R36 | A preview is a dry run of the real edit, so the preview and the edit always agree. | rule | `world/history.rs` `trial_impact`; `(target: T-5475)` | I4; `world/impact_tests.rs` `t5496_removal_report_parity` |
 | E6 | An edit that would put a train line on tram track is refused. | exception to R33 | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
 
 ### Drawing and stand points

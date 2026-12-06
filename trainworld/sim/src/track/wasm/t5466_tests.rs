@@ -56,6 +56,8 @@ fn track_click_queries_on_stale_runs_do_not_panic() {
     t("track_removal_lines", &mut |a| drop(a.track_removal_lines(&[p], &[0], &[])));
     t("track_removal_spans", &mut |a| drop(a.track_removal_spans(&[p], &[0], &[])));
     t("station_track_removal_lines", &mut |a| drop(a.station_track_removal_lines(&[p], &[0], &[], u32::MAX)));
+    t("removal_report", &mut |a| drop(a.removal_report(&[p], &[0], &[], &[], u32::MAX)));
+    t("removal_report_parts", &mut |a| drop(a.removal_report(&[p], &[], &[], &[], u32::MAX)));
     t("station_track_removal_spans", &mut |a| drop(a.station_track_removal_spans(&[p], &[0], &[], u32::MAX)));
     t("track_way_effects", &mut |a| drop(a.track_way_effects(&[p], &[0], &[1])));
     t("oneway_effects_many", &mut |a| drop(a.oneway_effects_many(&[p], &[0])));

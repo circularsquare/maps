@@ -588,14 +588,29 @@ impl TrackApi {
 
     /// T-4627: `removal_lines` for `delete_parts`.
     pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
-        let Ok(targets) = self.whole_remove_targets(edges, parts, stations) else { return vec![] };
-        self.removal_lines_for(&targets, stations, true)
+        flat_rows(self.parts_removal_rows(edges, parts, stations))
     }
 
     /// `removal_lines` for `delete_track_parts` (removing specific track slots).
     pub fn track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
-        let Ok(targets) = self.track_remove_targets(edges, slots, parts) else { return vec![] };
-        self.removal_lines_for(&targets, &[], false)
+        self.station_track_removal_lines(edges, slots, parts, u32::MAX)
+    }
+
+    /// Removal preview report: `[1.0]` when the edit would be refused, else `[0.0]` followed per affected line by
+    /// `[line, loses, eff, vias, n, lost_0, ..., lost_{n-1}]`. Uses `station_track_rows` when `slots` is non-empty.
+    pub fn removal_report(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], stations: &[u32], at: u32) -> Vec<f64> {
+        let rows = if slots.is_empty() {
+            self.parts_removal_rows(edges, parts, stations)
+        } else {
+            self.station_track_rows(edges, slots, parts, at)
+        };
+        let Some(rows) = rows else { return vec![1.0] };
+        let mut out = vec![0.0];
+        for r in rows {
+            out.extend([r.line as f64, r.loses as u8 as f64, r.eff as f64, r.vias as f64, r.lost.len() as f64]);
+            out.extend(r.lost.into_iter().map(|s| s as f64));
+        }
+        out
     }
 
     /// Construct what a line needs to run: its path's edges and its stops.
@@ -606,50 +621,73 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    /// Unified line-impact check for whole-piece, part-scoped, and single-track removals.
-    fn removal_lines_for(&mut self, targets: &[RemoveTarget], stations: &[u32], allow_station_trim: bool) -> Vec<f64> {
-        let plan = match self.plan_removal(targets, stations, allow_station_trim, false) {
-            Ok(p) => p,
-            Err(Issue::CrossoverInUse { .. }) => {
-                // Report every line needing any targeted turnback crossover so the confirm dialog warns before Remove.
-                let mut needed: Vec<u32> = vec![];
-                for t in targets {
-                    let n = self.w.net.edge_recs[t.edge as usize].n() as usize;
-                    if t.slots.len() == n {
-                        for l in self.crossover_lines_needing(t.edge) {
-                            if !needed.contains(&l) {
-                                needed.push(l);
-                            }
-                        }
+    /// Removal preview rows for whole-piece, part-scoped, and station removals, mirroring `delete_parts`'s `plain` retry.
+    fn parts_removal_rows(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Option<Vec<RemovalRow>> {
+        let targets = self.whole_remove_targets(edges, parts, stations).ok()?;
+        for &plain in &[false, true] {
+            let plan = match self.plan_removal(&targets, stations, true, plain) {
+                Ok(p) => p,
+                Err(Issue::CrossoverInUse { .. }) => return Some(self.crossover_rows(&targets)),
+                Err(_) => return None,
+            };
+            let rows = self.removal_rows(Op::Batch(plan.ops), &plan.stations);
+            self.release(&plan.fresh.0, &plan.fresh.1);
+            if rows.is_some() || plain || plan.stations.is_empty() {
+                return rows;
+            }
+        }
+        unreachable!()
+    }
+
+    /// Report every line needing any targeted turnback crossover so the confirm dialog warns before Remove.
+    pub(super) fn crossover_rows(&self, targets: &[RemoveTarget]) -> Vec<RemovalRow> {
+        let mut needed: Vec<u32> = vec![];
+        for t in targets {
+            let n = self.w.net.edge_recs[t.edge as usize].n() as usize;
+            if t.slots.len() == n {
+                for l in self.crossover_lines_needing(t.edge) {
+                    if !needed.contains(&l) {
+                        needed.push(l);
                     }
                 }
-                return needed.into_iter().flat_map(|l| [l as f64, 0.0, 3.0, 0.0]).collect();
             }
-            Err(_) => return vec![],
-        };
-        // T-5417: compute impact through the single pass; stage-1 compat adapter returns 4-number rows.
+        }
+        needed.into_iter().map(|line| RemovalRow { line, loses: false, eff: 3, vias: 0, lost: vec![] }).collect()
+    }
+
+    /// Dry-run `op` through the edit's own affected-line pass and collect `RemovalRow`s; `None` if refused.
+    /// Callers release fresh IDs on every path.
+    pub(super) fn removal_rows(&mut self, op: Op, stations: &[u32]) -> Option<Vec<RemovalRow>> {
         // (the pass is rail's: a bus or ferry line stopping at a removed station loses the stop, broken or not, as before)
         let net = &self.w.net;
-        let others: Vec<u32> = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)) && net.line_stops(l).iter().any(|s| plan.stations.binary_search(s).is_ok()))
+        let others: Vec<(u32, Vec<u32>)> = (0..net.line_count() as u32)
+            .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)))
+            .filter_map(|l| {
+                let lost: Vec<u32> = net.line_stops(l).iter().copied().filter(|s| stations.binary_search(s).is_ok()).collect();
+                (!lost.is_empty()).then_some((l, lost))
+            })
             .collect();
-        let tried = self.w.trial_impact_with(Op::Batch(plan.ops), |w| others.iter().map(|&l| w.net.line_broken.get(l as usize).copied().unwrap_or(false)).collect::<Vec<_>>());
-        self.release(&plan.fresh.0, &plan.fresh.1);
-        let Ok((rows, others_broken)) = tried else { return vec![] };
+        let (rows, others_broken) = self
+            .w
+            .trial_impact_with(op, |w| others.iter().map(|(l, _)| w.net.line_broken.get(*l as usize).copied().unwrap_or(false)).collect::<Vec<_>>())
+            .ok()?;
         use crate::track::world::Impact;
-        let mut lines: Vec<u32> = rows.iter().map(|r| r.line).chain(others.iter().copied()).collect();
+        let mut lines: Vec<u32> = rows.iter().map(|r| r.line).chain(others.iter().map(|(l, _)| *l)).collect();
         lines.sort_unstable();
         lines.dedup();
         let mut out = vec![];
         for l in lines {
-            if let Some(k) = others.iter().position(|&o| o == l) {
-                out.extend([l as f64, 1.0, if others_broken[k] { 1.0 } else { 0.0 }, 0.0]);
+            if let Some(k) = others.iter().position(|(o, _)| *o == l) {
+                out.push(RemovalRow { line: l, loses: true, eff: others_broken[k] as u8, vias: 0, lost: others[k].1.clone() });
                 continue;
             }
-            let (mut loses, mut breaks, mut reroutes, mut needs_xo, mut vias) = (false, false, false, false, 0u32);
+            let (mut loses, mut breaks, mut reroutes, mut needs_xo, mut vias, mut lost) = (false, false, false, false, 0u32, vec![]);
             for r in rows.iter().filter(|r| r.line == l) {
                 match r.kind {
-                    Impact::LostStop => loses = true,
+                    Impact::LostStop => {
+                        loses = true;
+                        lost.push(r.at);
+                    }
                     Impact::Broken => breaks = true,
                     Impact::Rerouted | Impact::Bridged | Impact::StopMoved => reroutes = true,
                     Impact::NeedsCrossover => needs_xo = true,
@@ -658,11 +696,11 @@ impl TrackApi {
                 }
             }
             if loses || breaks || reroutes || needs_xo || vias > 0 {
-                let eff = if needs_xo { 3.0 } else if breaks { 1.0 } else if !loses && vias == 0 && reroutes { 2.0 } else { 0.0 };
-                out.extend([l as f64, loses as u8 as f64, eff, vias as f64]);
+                let eff = if needs_xo { 3 } else if breaks { 1 } else if !loses && vias == 0 && reroutes { 2 } else { 0 };
+                out.push(RemovalRow { line: l, loses, eff, vias, lost });
             }
         }
-        out
+        Some(out)
     }
 }
 
@@ -686,6 +724,21 @@ pub(super) struct RemovalPlan {
     pub spans: Vec<f64>,
     pub fresh: (Vec<u32>, Vec<u32>),
     pub stations: Vec<u32>,
+}
+
+/// One line's removal preview row: whether it loses a stop, effect code (0 none, 1 broken, 2 reroutes,
+/// 3 needs crossover), lost waypoint count, and the station IDs it loses.
+pub(super) struct RemovalRow {
+    pub line: u32,
+    pub loses: bool,
+    pub eff: u8,
+    pub vias: u32,
+    pub lost: Vec<u32>,
+}
+
+/// Legacy 4-number-per-row adapter for `removal_parts_lines` and `station_track_removal_lines`.
+pub(super) fn flat_rows(rows: Option<Vec<RemovalRow>>) -> Vec<f64> {
+    rows.map_or_else(Vec::new, |v| v.into_iter().flat_map(|r| [r.line as f64, r.loses as u8 as f64, r.eff as f64, r.vias as f64]).collect())
 }
 
 /// One sub-piece produced by partitioning a targeted piece at station stub cuts.

@@ -126,7 +126,7 @@ impl TrackApi {
     pub fn delete_station_track(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> u32 {
         match self.track_plan(edges, slots, parts, at) {
             Ok((pre, plan)) => {
-                let r = self.run(Op::Batch([pre, plan.ops].concat()));
+                let r = self.run_answered(Op::Batch([pre, plan.ops].concat()));
                 if r != 0 {
                     self.release(&plan.fresh.0, &plan.fresh.1);
                 }
@@ -151,36 +151,9 @@ impl TrackApi {
         }
     }
 
-    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: that on the tracks it goes
-    /// through `at` on (`through_station`), with its platform edit sketched, and a line its platform edit alone breaks.
+    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: dry-run of the exact edit op.
     pub fn station_track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
-        let Ok(mut targets) = self.track_remove_targets(edges, slots, parts) else { return vec![] };
-        let pre = self.through_station(&mut targets, at);
-        let (mut es, mut ss, mut ps) = (vec![], vec![], vec![]);
-        for t in &targets {
-            for &s in &t.slots {
-                for p in t.parts.clone().unwrap_or_else(|| vec![super::rebuild::WHOLE]) {
-                    es.push(t.edge);
-                    ss.push(s);
-                    ps.push(p);
-                }
-            }
-        }
-        if pre.is_empty() {
-            return self.track_removal_lines(&es, &ss, &ps);
-        }
-        let was: Vec<bool> = self.w.net.line_broken.clone();
-        let Ok(inv) = self.w.sketch(Op::Batch(pre), false) else { return vec![] };
-        let mut out = self.track_removal_lines(&es, &ss, &ps);
-        let net = &self.w.net;
-        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_broken[l as usize] && !was.get(l as usize).copied().unwrap_or(false)) {
-            match out.chunks_mut(4).find(|c| c[0] == l as f64) {
-                Some(c) => c[2] = 1.0,
-                None => out.extend([l as f64, 0.0, 1.0, 0.0]),
-            }
-        }
-        self.w.unsketch(inv);
-        out
+        super::links::flat_rows(self.station_track_rows(edges, slots, parts, at))
     }
 }
 
@@ -196,6 +169,23 @@ impl TrackApi {
         let plan = self.plan_removal(&targets, &[], false, false);
         self.w.unsketch(inv);
         Ok((pre, plan?))
+    }
+
+    /// Removal preview rows for `delete_station_track`, dry-running the same `Op::Batch([pre, plan.ops])`.
+    pub(super) fn station_track_rows(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Option<Vec<super::links::RemovalRow>> {
+        match self.track_plan(edges, slots, parts, at) {
+            Ok((pre, plan)) => {
+                let rows = self.removal_rows(Op::Batch([pre, plan.ops].concat()), &plan.stations);
+                self.release(&plan.fresh.0, &plan.fresh.1);
+                rows
+            }
+            Err(Issue::CrossoverInUse { .. }) => {
+                let mut targets = self.track_remove_targets(edges, slots, parts).ok()?;
+                let _ = self.through_station(&mut targets, at);
+                Some(self.crossover_rows(&targets))
+            }
+            Err(_) => None,
+        }
     }
 
     /// T-5430: a track removed at station `at` goes through it, as any track without a platform there does
