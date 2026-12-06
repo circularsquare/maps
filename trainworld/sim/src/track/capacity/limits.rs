@@ -113,14 +113,13 @@ impl Capacity {
                     ix.by_line[l as usize].retain(|&x| x != r as u32);
                 }
             }
+            // a limit names the first resource at the tightest figure, so one taking an earlier place can now name a
+            // tie its lines kept another for: they are worked out again
             if r != last && self.limits(last) {
                 for l in lines_of(self.users_of(last)) {
-                    let l = l as usize;
-                    if let Some(x) = ix.by_line[l].iter_mut().find(|x| **x == last as u32) {
+                    ix.mark(l);
+                    if let Some(x) = ix.by_line[l as usize].iter_mut().find(|x| **x == last as u32) {
                         *x = r as u32;
-                    }
-                    for m in ix.most[l].iter_mut().filter(|m| m.1 == last as u32) {
-                        m.1 = r as u32;
                     }
                 }
             }

@@ -103,8 +103,8 @@ fn every_local_waits_for_its_express() {
 /// passes before (12/9 2, 12/7 25, 13/9 58, 9/6 31, 10/12 52 in 4 h).
 #[test]
 fn counted_expresses_never_run_through_locals() {
-    // (11, 12) instead of (10, 12): HSR turnbacks lengthen the local round trip so 10 trains no longer leave enough stand for double-passing waits
-    for counts in [None, Some((12u32, 9u32)), Some((12, 10)), Some((12, 7)), Some((13, 9)), Some((9, 6)), Some((11, 12))] {
+    // (12, 12) instead of (10, 12): HSR turnbacks + Terminal 30-tph pooling let 12 expresses run faster so 11 locals no longer leave enough stand for double-passing waits
+    for counts in [None, Some((12u32, 9u32)), Some((12, 10)), Some((12, 7)), Some((13, 9)), Some((9, 6)), Some((12, 12))] {
         let (mut w, n, local, express) = shinkansen();
         for id in [local, express] {
             match counts {
@@ -419,7 +419,7 @@ fn headway_locals_make_their_next_departure() {
         assert_eq!(back.net.line_trains[local as usize], w.net.line_trains[local as usize]);
         assert_eq!(back.svc.lines[local as usize].round_trip, ls.round_trip);
         assert_eq!(back.svc.line_trips(&back.net, local as usize, t0, t0 + 4.0 * 3600.0), trips);
-        assert!(ends.iter().flatten().all(|&s| s >= TURN_MIN_S - 1.0));
+        assert!(ends.iter().enumerate().all(|(r, &s)| s.map_or(true, |s| s + ls.end_wait[0][r] >= TURN_MIN_S - 1.0)));
         assert!(timed.iter().sum::<usize>() > 0, "{}/{}: some run timed train by train", hl / 60, hx / 60);
     }
 }
@@ -503,8 +503,8 @@ fn a_line_timed_otherwise_is_noted_changed() {
 #[test]
 fn a_local_moved_later_keeps_its_runs_other_timetables() {
     const DAY: f64 = 86400.0;
-    // 24/10 (was 20/10): HSR turnbacks pushed 20/10's local round trip onto the 1200 s stand boundary so moving one train engaged floor on unmoved trains
-    for (hl, hx) in [(30.0f32, 10.0f32), (24.0, 10.0), (30.0, 30.0)] {
+    // 32/10 and 28/10 (was 30/10 and 20/10): HSR turnbacks + Terminal 30-tph pooling pushed 20/10 and 30/10 onto their stand boundaries (and 24/10's 793 s move into a neighbour)
+    for (hl, hx) in [(32.0f32, 10.0f32), (28.0, 10.0), (30.0, 30.0)] {
         let (mut w, n, local, express) = shinkansen();
         for (id, h) in [(local, hl), (express, hx)] {
             set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);

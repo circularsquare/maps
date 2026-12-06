@@ -13,7 +13,7 @@
 use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 
-use super::net::{path_dir, path_edge, Issue, Network, PathEntry};
+use super::net::{path_edge, Issue, Network, PathEntry};
 use super::runs::{exact_closed, run_ins, RunStop, EXACT_ONLY};
 use super::world::Op;
 
@@ -113,15 +113,11 @@ fn json_str(s: &str) -> String {
 
 impl Network {
     /// I1's rule, and `wasm/turns.rs`'s for a line's runs joining: the first step of `runs` joined end to end and
-    /// closing onto the first entry that no train takes, as its index into the joined entries. Running on along one
-    /// piece the same way (a cut track's next part) is a step taken.
+    /// closing onto the first entry that no train takes (`steps_on`), as its index into the joined entries.
     pub fn cycle_gap(&self, runs: &[&[PathEntry]]) -> Option<usize> {
         let all: Vec<PathEntry> = runs.iter().flat_map(|r| r.iter().copied()).collect();
         let n = all.len();
-        (0..n).find(|&i| {
-            let (a, b) = (all[i], all[(i + 1) % n]);
-            !(path_edge(a) == path_edge(b) && path_dir(a) == path_dir(b) || self.steps_on(a, b))
-        })
+        (0..n).find(|&i| !self.steps_on(all[i], all[(i + 1) % n]))
     }
 
     /// Whether I1 and I2 check line `l`: a live rail line running on its path (not broken, a bus or a ferry).

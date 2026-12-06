@@ -40,6 +40,8 @@ fn valid_lines_break_nothing() {
     for (tracks, exact) in [(2, false), (2, true), (4, false), (4, true)] {
         let (t, l, _) = corridor_line(tracks, &[500.0, 1500.0, 2500.0], exact);
         assert!(t.w.net.invariant_line(l));
+        let back = t.w.net.back_path(l).expect("a way back");
+        assert!(t.w.net.runs_join(t.w.net.line_path(l), &back), "{tracks} tracks, exact {exact}");
         assert_eq!(t.w.net.line_breaks(l), vec![], "{tracks} tracks, exact {exact}");
         assert_eq!(t.invariant_lines(), vec![l]);
         assert_eq!(t.check_invariants_lines(&[l]), "", "{tracks} tracks, exact {exact}");
@@ -197,8 +199,49 @@ fn i1_quiet_on_crossover_turnbacks() {
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
     assert_ne!(t.w.net.leave_side(t.w.net.back_path(l).unwrap()[0]), t.w.net.arrive_side(*t.w.net.line_path(l).last().unwrap()), "turns on the crossover past S2, not in place");
     let back = t.w.net.back_path(l).expect("a way back");
+    assert!(t.w.net.runs_join(t.w.net.line_path(l), &back));
     assert_eq!(t.w.net.cycle_gap(&[t.w.net.line_path(l), &back]), None);
     assert_eq!(t.w.net.line_breaks(l), vec![]);
+}
+
+/// T-5526 (I1, R1, R9, R13): `runs_join` and `cycle_gap` reject parallel-track jumps without a crossover and
+/// non-contiguous same-piece teleports, while accepting valid same-track continuations across anchor cuts.
+#[test]
+fn i1_rejects_parallel_track_jump_and_teleport() {
+    use super::net::{entry_part, path_dir, path_edge, path_key, path_part};
+    let (t, l, _) = corridor_line(4, &[500.0, 1500.0, 2500.0], false);
+    let net = &t.w.net;
+    let path = net.line_path(l);
+    let back = net.back_path(l).expect("a way back");
+    // Find two consecutive entries on the same piece & dir across an anchor cut (same track key)
+    let cut_i = (0..path.len() - 1)
+        .find(|&i| path_edge(path[i]) == path_edge(path[i + 1]) && path_dir(path[i]) == path_dir(path[i + 1]))
+        .expect("a cut continuation on the 4-track corridor");
+    let (a, b) = (path[cut_i], path[cut_i + 1]);
+    assert_eq!(path_key(a), path_key(b));
+    assert_eq!(net.path_nodes(a).1, net.path_nodes(b).0);
+    assert!(net.steps_on(a, b), "same-track continuation across anchor cut is valid");
+    assert_eq!(net.cycle_gap(&[path, &back]), None);
+    assert!(net.runs_join(path, &back));
+
+    // Find another track key on the same piece running the same direction
+    let e = path_edge(a);
+    let d = path_dir(a);
+    let other_key = (0..net.edge_tracks[e as usize])
+        .find(|&k| k != path_key(a) && net.entry_d(entry_part(e, k, path_part(b), d)).is_some())
+        .expect("a parallel same-direction track on the 4-track piece");
+    let jump_b = entry_part(e, other_key, path_part(b), d);
+    assert_eq!(net.path_nodes(a).1, net.path_nodes(jump_b).0, "contiguous at anchor node");
+    assert!(!net.steps_on(a, jump_b), "parallel jump without crossover must be rejected");
+    assert!(!net.runs_join(&[a], &[jump_b]), "runs_join rejects parallel jump");
+    let mut jumped = path.to_vec();
+    jumped[cut_i + 1] = jump_b;
+    assert_eq!(net.cycle_gap(&[&jumped, &back]), Some(cut_i), "cycle_gap catches parallel jump");
+
+    // Non-contiguous same-entry teleport on the same piece, key, and dir
+    assert_ne!(net.path_nodes(a).1, net.path_nodes(a).0);
+    assert!(!net.runs_join(&[a], &[a]), "runs_join rejects non-contiguous same-entry teleport");
+    assert_eq!(net.cycle_gap(&[&[a]]), Some(0), "cycle_gap rejects non-contiguous same-entry teleport");
 }
 
 /// I1 on a double-track circle run both ways: each run is a lap of its own, not one cycle joined to the other.

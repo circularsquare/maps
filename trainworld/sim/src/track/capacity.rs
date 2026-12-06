@@ -353,9 +353,7 @@ impl Capacity {
                     },
                 }
             }
-            if !coef.is_empty() {
-                res.push((fixed, coef));
-            }
+            if !coef.is_empty() { res.push((fixed, coef)); }
         }
         let mut scale: Vec<Option<f64>> = vec![None; want.len()];
         loop {
@@ -371,18 +369,19 @@ impl Capacity {
                 if grow > 0.0 { ((1.0 - used) / grow).max(0.0) } else { f64::INFINITY }
             }).collect();
             let first = at.iter().copied().fold(f64::INFINITY, f64::min);
-            if first >= 1.0 {
-                break;
-            }
+            if first >= 1.0 { break; }
             for (k, (_, coef)) in res.iter().enumerate() {
-                if at[k] <= first {
-                    for &(s, _) in coef {
-                        scale[s as usize].get_or_insert(first);
-                    }
-                }
+                if at[k] <= first { for &(s, _) in coef { scale[s as usize].get_or_insert(first); } }
             }
         }
-        want.iter().zip(&scale).map(|(w, x)| w.1 * x.unwrap_or(1.0)).collect()
+        // Floor cut rates to the largest f32 <= w.1 * s so callers storing `got as f32` never round rho above 1.0.
+        want.iter().zip(&scale).map(|(w, x)| match *x {
+            None => w.1,
+            Some(s) => {
+                let (raw, f) = (w.1 * s, (w.1 * s) as f32);
+                (if f > 0.0 && (f as f64) > raw * (1.0 + 1e-12) { f32::from_bits(f.to_bits() - 1) } else { f }) as f64
+            }
+        }).collect()
     }
 }
 
@@ -470,15 +469,15 @@ fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, en
 /// E7 (Anita 2026-12-05): the rails a run's trains share out on the throat stub (track used both ways) of entries
 /// `i0..=i1` beside a station it turns at. At a Terminal the turning trains alternate over its platform tracks, so the
 /// stub's both-way use pools over as many of its rails as the turn does (`turn_places`): a Terminal keeps its 30 an
-/// hour, a plain end its 15 (`upgrades::pooled_turn_s`).
+/// hour, a plain end its 15 (`upgrades::pooled_turn_s`). The stub is the entry touching the station (first or last).
 fn terminal_stub_rails(net: &Network, ls: &LineSvc, run: &super::service::Run, i0: usize, i1: usize) -> f64 {
     let last = run.nodes.len() - 1;
     let turns_at = |k: usize| if k == 0 || k == last { ls.kind != LoopKind::Circle } else { net.d_turns_back(run.segs[k - 1], run.segs[k]) };
-    let n = if turns_at(i0) { run.nodes[i0] } else if turns_at(i1 + 1) { run.nodes[i1 + 1] } else { return 1.0 };
+    let (n, stub) = if turns_at(i0) { (run.nodes[i0], i0) } else if turns_at(i1 + 1) { (run.nodes[i1 + 1], i1) } else { return 1.0 };
     if net.station_upgrades(n) & upgrades::TERMINAL == 0 {
         return 1.0;
     }
-    let tracks = net.edge_tracks[net.d_piece(run.segs[i0].edge()) as usize];
+    let tracks = net.edge_tracks[net.d_piece(run.segs[stub].edge()) as usize];
     turn_places(net, n).min(tracks).max(1) as f64
 }
 

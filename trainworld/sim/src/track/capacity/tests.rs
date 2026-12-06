@@ -345,6 +345,50 @@ fn a_terminal_stub_pools_over_both_rails() {
     assert!((line_limit(&w) - 15.0).abs() < 1e-9, "one plain end: {}", line_limit(&w));
 }
 
+/// E7, T-5525: a stub's pooled rails are the rails of the entry touching the Terminal it turns at, whatever else its
+/// section holds: a run arriving over its Terminal's scissors (a one-track crossover then the stub) pools as the run
+/// leaving does. Every window of entries ending (or starting) at a run's Terminal gets the stub's rails.
+#[test]
+fn a_terminal_stub_pools_whatever_else_its_section_holds() {
+    use super::super::tests::{edge, headway_line, node, station, terminals_at_dead_ends, world};
+    let corridor = || {
+        let mut w = world();
+        let ns: Vec<u32> = (0..4).map(|k| node(&mut w, k as f64 * 2000.0, 0.0, 0)).collect();
+        for k in 0..3 {
+            edge(&mut w, ns[k], ns[k + 1], &[], 0).unwrap();
+        }
+        for &n in &ns {
+            station(&mut w, n, 200);
+        }
+        terminals_at_dead_ends(&mut w);
+        headway_line(&mut w, &ns, [6.0, 4.0, 2.0]);
+        w
+    };
+    let mut through_crossover = 0;
+    for w in [corridor(), crate::track::overtake::tests::shinkansen().0] {
+        let net = &w.net;
+        for ls in w.svc.lines.iter().filter(|ls| ls.running) {
+            for run in &ls.runs[..ls.live_runs()] {
+                let last = run.segs.len() - 1;
+                let rails = |piece: u32, n: u32| turn_places(net, n).min(net.edge_tracks[piece as usize]).max(1) as f64;
+                let (arrive, leave) = (net.d_piece(run.segs[last].edge()), net.d_piece(run.segs[0].edge()));
+                assert_eq!(rails(arrive, run.nodes[last + 1]), 2.0, "a two-track Terminal stub");
+                for k in 1..=last {
+                    if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
+                        continue;
+                    }
+                    through_crossover += usize::from(net.edge_tracks[net.d_piece(run.segs[k].edge()) as usize] == 1);
+                    assert_eq!(terminal_stub_rails(net, ls, run, k, last), rails(arrive, run.nodes[last + 1]), "arriving from entry {k}");
+                }
+                for k in 0..last {
+                    assert_eq!(terminal_stub_rails(net, ls, run, 0, k), rails(leave, run.nodes[0]), "leaving to entry {k}");
+                }
+            }
+        }
+    }
+    assert!(through_crossover > 0, "some window starts on a one-track crossover");
+}
+
 #[test]
 fn blueprint_extension_does_not_change_dead_end_turnaround_capacity() {
     use super::super::tests::{edge, line, node, station, world};
@@ -1075,4 +1119,75 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     assert_eq!(cross_held.len(), 2, "the double's two directions: {cross_held:?}");
     assert!(cross_held.iter().all(|u| u == &vec![north]));
     same_as_global(&w, "wide crossing");
+}
+
+/// T-5511: on a junction-free two-way single-track line, settling any count in `1..=cap` never leaves `rho > 1`
+/// from `f64 -> f32` upward rounding, while at `cap` the stretch still reaches `FULL_RHO` (so `held` fires) and a
+/// genuinely over-capacity fixed rate still trips `rho > 1`.
+#[test]
+fn single_track_counts_never_exceed_unit_rho_after_fill() {
+    use super::super::tests::{edge, line, node, station, world};
+    for len in [2000.0_f64, 3500.0] {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let b = node(&mut w, len, 0.0, 0);
+        let e = edge(&mut w, a, b, &[], 0).unwrap();
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::new(1);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        station(&mut w, a, 200);
+        station(&mut w, b, 200);
+        let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
+        let r = w.svc.cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
+        let lim = w.svc.cap.line_limits_lone(&w.net, false)[l as usize][HIGH].0;
+        let rt = w.svc.lines[l as usize].round_trip[HIGH];
+        let cap_n = ((rt * lim / 3600.0).floor() as u32 + 2).max(3);
+        for n in 1..=cap_n {
+            set_counts(&mut w, l, [n, 0, 0]);
+            let cap = &w.svc.cap;
+            let rho = cap.rho[r][HIGH];
+            assert!(rho <= 1.0 + 1e-12, "len {len} n={n}: rho {rho} > 1");
+            if rho > 0.0 {
+                let trains = cap.trains(&w.net, r, HIGH);
+                assert!(trains <= trains / rho + 1e-9, "len {len} n={n}: trains {trains} > ceil {}", trains / rho);
+            }
+            if n == cap_n {
+                assert!(rho >= FULL_RHO, "len {len} n={n}: expected full stretch, got rho {rho}");
+            }
+        }
+        // Genuine over-capacity (unsettled fixed rate above the stretch limit) still trips rho > 1.
+        let mut ld = w.net.line_data(l).unwrap();
+        ld.trains = None;
+        let mut tph = w.net.line_tph[l as usize];
+        tph[HIGH] = (lim * 1.25) as f32;
+        ld.tph = slots_to_rows(tph);
+        w.apply(Op::Line { id: l, data: Some(ld) }).unwrap();
+        assert!(w.svc.cap.rho[r][HIGH] > 1.1, "len {len}: genuine overload must exceed 1.0");
+    }
+}
+
+/// T-5511: a rate cut by `Capacity::fill` and stored as `f32` (as `world/settle.rs` does) never rounds upward past
+/// `rho = 1.0 + 1e-9` (which previously tripped `own_over`).
+#[test]
+fn fill_cut_rate_cast_to_f32_does_not_overshoot_capacity() {
+    use super::super::tests::{edge, line, node, station, world};
+    for len in [1700.0_f64, 2000.0, 2300.0, 2700.0, 3100.0, 3500.0] {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let b = node(&mut w, len, 0.0, 0);
+        let e = edge(&mut w, a, b, &[], 0).unwrap();
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::new(1);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        station(&mut w, a, 200);
+        station(&mut w, b, 200);
+        let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
+        set_counts(&mut w, l, [2, 0, 0]);
+        let r = w.svc.cap.res.iter().position(|r| r.kind == ResKind::SingleTrack).expect("a single-track stretch");
+        let got = w.svc.cap.fill(&w.net, &[(l, 40.0)], HIGH);
+        w.net.line_tph[l as usize][HIGH] = got[0] as f32;
+        solve(&mut w.svc.cap, &w.net);
+        assert!(w.svc.cap.rho[r][HIGH] <= 1.0 + 1e-12, "len {len}: rho {} after f32 store", w.svc.cap.rho[r][HIGH]);
+        assert!(w.svc.cap.rho[r][HIGH] >= FULL_RHO, "len {len}: rho {} fell below FULL_RHO", w.svc.cap.rho[r][HIGH]);
+    }
 }

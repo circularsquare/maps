@@ -429,9 +429,8 @@ impl Network {
 
     /// Run 0 `path` and run 1 `back` close into one cycle: each run's last entry steps on into the other's first.
     pub fn runs_join(&self, path: &[PathEntry], back: &[PathEntry]) -> bool {
-        let joins = |a: PathEntry, b: PathEntry| (path_edge(a) == path_edge(b) && path_dir(a) == path_dir(b)) || self.steps_on(a, b);
         match (path.first(), path.last(), back.first(), back.last()) {
-            (Some(&p0), Some(&p1), Some(&b0), Some(&b1)) => joins(p1, b0) && joins(b1, p0),
+            (Some(&p0), Some(&p1), Some(&b0), Some(&b1)) => self.steps_on(p1, b0) && self.steps_on(b1, p0),
             _ => false,
         }
     }
