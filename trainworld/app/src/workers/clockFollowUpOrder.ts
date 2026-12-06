@@ -21,7 +21,12 @@ export type ClockMsgClass = "preQueue" | "pass" | "preview" | "edit" | "wait" | 
 export interface ClockMsgEnv {
   parked?: boolean;
   initWaitingLeave?: boolean;
+  /** Worker's current render epoch (start of the game hour, s); an `epoch` at least `EPOCH_OVERDUE_S` ahead flushes instead of waiting. */
+  epoch?: number;
 }
+
+/** Two game hours ahead of the worker's epoch means the renderer has outrun its buffered trips and must flush. */
+export const EPOCH_OVERDUE_S = 7200;
 
 type MsgClassifier<K extends ToClock["kind"]> =
   | ClockMsgClass
@@ -60,7 +65,7 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   riders: "wait",
   transfers: "wait",
   demandFeed: "wait",
-  epoch: (_m, env) => (env?.parked ? "preQueue" : "wait"),
+  epoch: (m, env) => (env?.parked ? "preQueue" : m.epoch >= (env?.epoch ?? Infinity) + EPOCH_OVERDUE_S ? "flush" : "wait"),
   query: (m) => (m.q.what === "removal" || m.q.what === "removalSpans" ? "preview" : "wait"),
 
   // Flush: run any waiting follow-up whole first
@@ -110,7 +115,11 @@ export function clockMsgClass(m: ToClock, env?: ClockMsgEnv): ClockMsgClass {
 export const waitsGroundBeforeQueue = (m: ToClock): boolean =>
   m.kind === "query" && (m.q.what === "blueprintQuote" || m.q.what === "lineCost");
 
-/** Whether the 5 s `HOLD_MS` cap forces `m` to flush instead of standing aside.
+/** Cap follow-up hold to half a game hour at fast clock rates so the renderer never runs past its buffered trips. */
+export const holdLimitMs = (rate: number, maxMs: number): number =>
+  rate > 0 ? Math.min(maxMs, Math.max(250, Math.floor(1_800_000 / rate))) : maxMs;
+
+/** Whether the `HOLD_MS` cap forces `m` to flush instead of standing aside.
  * Split out from `clockMsgClass(m) === "edit"` because `stationName` is intentionally uncapped
  * (the station edits that send names are themselves capped; changing that is a separate behaviour change). */
 export const holdCapped = (m: ToClock): boolean => m.kind === "edit";
@@ -123,7 +132,12 @@ export const jumpsAhead = (m: ToClock) => clockMsgClass(m) === "preview";
 export const passesFollowUp = (m: ToClock) => clockMsgClass(m) === "pass";
 
 /** T-4272 / T-4281: demand's results, questions not answered ahead, and the page's new hour wait until no follow-up waits. */
-export const waitsFollowUp = (m: ToClock) => clockMsgClass(m) === "wait";
+export const waitsFollowUp = (m: ToClock, env?: ClockMsgEnv) => clockMsgClass(m, env) === "wait";
+
+/** Drop kept messages superseded by a message about to flush (or bypass) the follow-up: an `epoch` supersedes any older kept `epoch` so it cannot replay behind it and rewind `cs.epoch`. */
+export function dropSupersededKept<T extends { m: ToClock }>(kept: T[], flushing: ToClock): T[] {
+  return flushing.kind === "epoch" ? kept.filter((k) => k.m.kind !== "epoch") : kept;
+}
 
 export interface GoesAheadEnv {
   net: boolean;

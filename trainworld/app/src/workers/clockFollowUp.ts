@@ -2,7 +2,7 @@
 
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
-import { goesAheadRule, holdCapped, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue } from "./clockFollowUpOrder";
+import { dropSupersededKept, goesAheadRule, holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue } from "./clockFollowUpOrder";
 import { forget, game, mainState, sendRows, sendState, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
 import { postCfg, postDiagram, posted } from "./clockPost";
@@ -11,7 +11,7 @@ import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 import { checkEditInvariants } from "./clockInvariants";
 
-export { holdCapped, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue };
+export { holdCapped, holdLimitMs, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp, waitsGroundBeforeQueue };
 
 // T-1039: previews the main thread no longer wants (`previewStale`, sent outside the queue) are
 // answered `stale` without being worked out, or while they wait for masks; `serviceEditMs` is
@@ -209,6 +209,7 @@ type Kept = { m: ToClock; game: number };
 let keptMsgs: Kept[] = [];
 let onStateWent: ((msgs: Kept[]) => void) | null = null;
 export function keepUntilState(m: ToClock) { keptMsgs.push({ m, game }); }
+export function dropKeptSuperseded(flushing: ToClock) { keptMsgs = dropSupersededKept(keptMsgs, flushing); }
 /** T-4281: work that needs a waiting follow-up's state before it (trips are drawn on the runs of the state before them),
  * done once none waits instead of running that state whole; dropped if another game opened meanwhile or the model is
  * down, and a panic in it recovered, as a message's (T-4297) */

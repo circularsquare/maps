@@ -32,7 +32,7 @@ import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, waitsGroundBeforeQueue, Waiting, whenStateWent } from "./clockFollowUp";
+import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, waitsGroundBeforeQueue, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
@@ -83,6 +83,7 @@ async function parkedOn<T>(p: Promise<T>): Promise<T> {
 /** the new hour's trips, out of the queue's turn */
 function tripsNow(e: number) {
   if (!cs.api || panicState.modelDown || e === cs.epoch) return;
+  dropKeptSuperseded({ kind: "epoch", epoch: e });
   cs.epoch = e;
   try { turnHour(); } catch (err) {
     if (isPanic(err)) panicLater(err, "the hour's trips"); // i18n-ignore
@@ -389,13 +390,16 @@ async function processMessage(msg: ToClock) {
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
   // T-3803: a follow-up's first edit HOLD_MS ago: an edit neither joins it nor goes ahead of it any more, so its state
   // still comes at most then however quickly edits keep coming
-  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= HOLD_MS;
+  const due = !!followUp && holdCapped(msg) && performance.now() - followUp.ask.at >= holdLimitMs(cs.clk.rate, HOLD_MS);
   // T-4272: demand's results wait for the state; the page's money figures and the clock pass
-  if (followUp && waitsFollowUp(msg)) return keepUntilState(msg);
+  if (followUp && waitsFollowUp(msg, { epoch: cs.epoch })) return keepUntilState(msg);
   if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {
     // T-3803: an edit goes ahead of a follow-up's state still to come or between its pieces
     if (!due && cs.api && !panicState.modelDown && goesAhead(msg, followUp)) standAside(followUp);
-    else await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
+    else {
+      dropKeptSuperseded(msg);
+      await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
+    }
   }
   if (msg.kind === "leave") {
     finalizeBeforeSave(msg.finalizeLine);

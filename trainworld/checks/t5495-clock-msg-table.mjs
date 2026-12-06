@@ -9,9 +9,12 @@ import { loadApp } from './lib.mjs';
 
 const {
   CLOCK_MSG_CLASS,
+  EPOCH_OVERDUE_S,
   clockMsgClass,
+  dropSupersededKept,
   goesAheadRule,
   holdCapped,
+  holdLimitMs,
   isPreview,
   jumpsAhead,
   passesFollowUp,
@@ -21,9 +24,12 @@ const {
 } = await loadApp(`
   export {
     CLOCK_MSG_CLASS,
+    EPOCH_OVERDUE_S,
     clockMsgClass,
+    dropSupersededKept,
     goesAheadRule,
     holdCapped,
+    holdLimitMs,
     isPreview,
     jumpsAhead,
     passesFollowUp,
@@ -72,6 +78,7 @@ const sampleMsg = (kind, extra = {}) => {
   if (kind === 'query') return { kind: 'query', seq: 1, q: { what: extra.what ?? 'today' } };
   if (kind === 'edit') return { kind: 'edit', seq: 1, op: { op: extra.op ?? 'addTrack' }, ...('game' in extra ? { game: extra.game } : {}) };
   if (kind === 'stationName') return { kind: 'stationName', ticket: 1, name: 'Central', game: extra.game ?? 7 };
+  if (kind === 'epoch') return { kind: 'epoch', epoch: extra.epoch ?? 36000 };
   return { kind };
 };
 
@@ -122,11 +129,77 @@ for (const kind of protocolKinds) {
   }
 }
 
-// 3. Runtime queue-bypass guards (`epoch`, `leave`).
-const epochMsg = sampleMsg('epoch');
-assert.equal(clockMsgClass(epochMsg), 'wait');
-assert.equal(clockMsgClass(epochMsg, { parked: false }), 'wait');
-assert.equal(clockMsgClass(epochMsg, { parked: true }), 'preQueue');
+// 3. Runtime queue-bypass guards (`epoch`, `leave`) and `+7200` (`EPOCH_OVERDUE_S`) flushing.
+assert.equal(EPOCH_OVERDUE_S, 7200);
+const baseEpoch = 36000;
+const epochNext = sampleMsg('epoch', { epoch: baseEpoch + 3600 });
+const epochAlmost = sampleMsg('epoch', { epoch: baseEpoch + 7199 });
+const epochOverdue = sampleMsg('epoch', { epoch: baseEpoch + 7200 });
+const epochFar = sampleMsg('epoch', { epoch: baseEpoch + 10800 });
+const epochRewind = sampleMsg('epoch', { epoch: baseEpoch - 3600 });
+
+assert.equal(clockMsgClass(epochNext), 'wait');
+assert.equal(clockMsgClass(epochNext, { parked: false }), 'wait');
+assert.equal(clockMsgClass(epochNext, { epoch: Number.NaN }), 'wait');
+assert.equal(clockMsgClass(epochNext, { epoch: baseEpoch }), 'wait');
+assert.equal(clockMsgClass(epochAlmost, { epoch: baseEpoch }), 'wait');
+assert.equal(clockMsgClass(epochRewind, { epoch: baseEpoch }), 'wait');
+assert.equal(clockMsgClass(epochOverdue, { epoch: baseEpoch }), 'flush');
+assert.equal(clockMsgClass(epochFar, { epoch: baseEpoch }), 'flush');
+assert.equal(clockMsgClass(epochNext, { parked: true, epoch: baseEpoch }), 'preQueue');
+assert.equal(clockMsgClass(epochOverdue, { parked: true, epoch: baseEpoch }), 'preQueue');
+assert.equal(waitsFollowUp(epochNext, { epoch: baseEpoch }), true);
+assert.equal(waitsFollowUp(epochAlmost, { epoch: baseEpoch }), true);
+assert.equal(waitsFollowUp(epochRewind, { epoch: baseEpoch }), true);
+assert.equal(waitsFollowUp(epochOverdue, { epoch: baseEpoch }), false);
+assert.equal(waitsFollowUp(epochFar, { epoch: baseEpoch }), false);
+
+// 3a. Kept `E+3600` followed by overdue flush `E+7200` drops `E+3600` so replay never rewinds `cs.epoch`.
+{
+  let csEpoch = baseEpoch;
+  let kept = [];
+  const ridersMsg = sampleMsg('riders');
+  const queryMsg = sampleMsg('query', { what: 'today' });
+
+  // Follow-up waiting: riders, E+3600, and query are all kept in order.
+  assert.equal(waitsFollowUp(ridersMsg, { epoch: csEpoch }), true);
+  kept.push({ m: ridersMsg, game: 1 });
+  assert.equal(waitsFollowUp(epochNext, { epoch: csEpoch }), true);
+  kept.push({ m: epochNext, game: 1 });
+  assert.equal(waitsFollowUp(queryMsg, { epoch: csEpoch }), true);
+  kept.push({ m: queryMsg, game: 1 });
+
+  // Non-epoch flush leaves kept `epoch` intact.
+  assert.deepEqual(
+    dropSupersededKept(kept, sampleMsg('flush')).map((k) => k.m.kind),
+    ['riders', 'epoch', 'query'],
+  );
+
+  // Overdue E+7200 flushes: drops kept E+3600 while preserving riders and query in order.
+  assert.equal(waitsFollowUp(epochOverdue, { epoch: csEpoch }), false);
+  assert.equal(clockMsgClass(epochOverdue, { epoch: csEpoch }), 'flush');
+  kept = dropSupersededKept(kept, epochOverdue);
+  assert.deepEqual(kept.map((k) => k.m.kind), ['riders', 'query']);
+
+  // E+7200 runs and advances csEpoch; replaying remaining kept messages never rewinds csEpoch.
+  csEpoch = epochOverdue.epoch;
+  for (const k of kept) {
+    if (k.m.kind === 'epoch' && k.m.epoch !== csEpoch) csEpoch = k.m.epoch;
+  }
+  assert.equal(csEpoch, baseEpoch + 7200, 'kept E+3600 must not replay and rewind cs.epoch');
+}
+
+// 3b. `holdLimitMs` bounds follow-up hold by half a game hour (>= 250 ms) at high clock rates.
+assert.equal(holdLimitMs(0, 5000), 5000, 'paused uses maxMs');
+assert.equal(holdLimitMs(-1, 5000), 5000, 'negative rate uses maxMs');
+assert.equal(holdLimitMs(Number.NaN, 5000), 5000, 'NaN rate uses maxMs');
+assert.equal(holdLimitMs(60, 5000), 5000, '1x (60 game s/s) capped at maxMs');
+assert.equal(holdLimitMs(240, 5000), 5000, '4x (240 game s/s) capped at maxMs');
+assert.equal(holdLimitMs(960, 5000), 1875, '16x (960 game s/s) bounded to half a game hour');
+assert.equal(holdLimitMs(6000, 5000), 300, '100x slider (6000 game s/s) bounded to 300 ms');
+assert.equal(holdLimitMs(100000, 5000), 250, 'extreme rate floored at 250 ms');
+assert.equal(holdLimitMs(960, 1000), 1000, 'respects smaller maxMs');
+assert.equal(holdLimitMs(100000, 100), 100, 'never exceeds maxMs even below 250 ms');
 
 const leaveMsg = sampleMsg('leave');
 assert.equal(clockMsgClass(leaveMsg), 'flush');
@@ -178,8 +251,10 @@ for (const kind of protocolKinds) {
   assert.equal(goesAheadRule(sampleMsg(kind), baseEnv), false, `${kind}: non-edit never goesAhead`);
 }
 
-// 6. Verify clock.worker.ts wires `holdCapped` and `waitsGroundBeforeQueue` directly.
-assert.match(workerSrc, /\bconst due\s*=\s*!!followUp\s*&&\s*holdCapped\(msg\)\s*&&\s*performance\.now\(\)\s*-\s*followUp\.ask\.at\s*>=\s*HOLD_MS;/);
+// 6. Verify clock.worker.ts wires `holdCapped`, `holdLimitMs`, `epoch`, `dropKeptSuperseded`, and `waitsGroundBeforeQueue` directly.
+assert.match(workerSrc, /\bconst due\s*=\s*!!followUp\s*&&\s*holdCapped\(msg\)\s*&&\s*performance\.now\(\)\s*-\s*followUp\.ask\.at\s*>=\s*holdLimitMs\(cs\.clk\.rate,\s*HOLD_MS\);/);
+assert.match(workerSrc, /\bwaitsFollowUp\(msg,\s*\{\s*epoch:\s*cs\.epoch\s*\}\)/);
+assert.match(workerSrc, /\bdropKeptSuperseded\(msg\);/);
 assert.match(workerSrc, /\bif\s*\(waitsGroundBeforeQueue\(msg\)\s*&&\s*cs\.api\)/);
 
 console.log(
