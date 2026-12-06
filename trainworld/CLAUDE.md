@@ -14,7 +14,7 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
 
 ## Talking to Anita
 
-- **Reports go to the orchestrator**, about 15 lines (each stays in its context for the session): what changed and
+- **Reports go to the orchestrator**, 10-30 lines, a question for Anita on its own line starting `Ask Anita:` (each stays in its context for the session): what changed and
   where, check results, strings, anything for Anita marked as hers. Detail goes in notes/. She doesn't read code:
   quote the value or list, or name the place on 8800.
 - **Estimates to her in real minutes of one agent**, read from the minutes of similar finished agents

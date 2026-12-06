@@ -202,10 +202,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5502 [P2] {L:checks} Enforce --change gate, retry circuit-breaker, cumulative health, and game-vs-tools plots (taking, 2026-12-05, agent t5502-orch-guardrails)
-  - Context: Anita 12-05 approved Fable retro fixes: required --change gate, MIN_AGENTS=2, 3-run/2h launch circuit-breaker, cumulative status health, 30L reports + Ask Anita lift, plus sim/track and gross added/removed plots (keeping build tooling in overall plots).
-  - Goal: All 6 orchestration guardrails and tests landed; drop move-fast wording, handoff ~80-120 lines, subagents 10-30 lines.
-  - Other: notes/fable-orch-retro-2026-12-05.md
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -683,7 +679,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5495 [P3] {L:cleanup} Design a declared scheduler for the clock worker
   - Context: Anita 12-05 approved Slice 1 only (after T-5494): typed clock-worker message class table + exhaustive test, timing identical; Slices 2-4 dropped per Fable review (notes/T-5495-fable-review.md).
   - Goal: Add typed clock-worker message class table (as a function with stationName cap split out) and exhaustive Node test with zero behavior change.
-- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page (taking, 2026-12-05, agent t5494-s2-worker-alongside)
+- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page (taking, 2026-12-05, agent t5494-s2-neon-review)
   - Context: Stage 1 done: rules load in a worker, NYC figures unchanged, Neon R2 PASS. Stages 2 (worker alongside, compare, edit-gap measure) and 3 (switch, delete clockFeeds) remain. Notes: notes/T-5494.md.
   - Goal: Compute fare income, points, region shares, and stars off the page (in clock or demand worker), deleting most of clockFeeds.ts while keeping NYC figures unchanged.
 - T-5501 [P2] {L:cleanup} {after:T-5414} Retire dead track-purpose feature keeping old saves loadable
