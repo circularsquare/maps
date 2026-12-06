@@ -99,22 +99,44 @@ def seams(key, ppl, pk, W):
     return out
 
 
-def find_pairs(reg, pop, borders):
-    key, ppl, pk, meta = urban_pixels(reg, pop)
-    wp.log(f"{len(key):,} urban pixels in {len(meta):,} packs")
+def _pack_keys(m, shared):
+    """Region keys owned solely by pack `m`: its pack id for tier-0 single-region packs,
+    else `CC:region` for each region not shared with another pack of the same country."""
+    if m["regions"] == ["00"]:
+        return [m["id"]]
+    cc = (m["country"] or "").upper()
+    return [f"{cc}:{r}" for r in sorted(set(m["regions"])) if (cc, r) not in shared]
+
+
+def pairs_from_seams(seam_map, meta, borders):
+    counts = collections.Counter()
+    for m in meta:
+        if m["regions"] != ["00"]:
+            cc = (m["country"] or "").upper()
+            for r in set(m["regions"]):
+                counts[(cc, r)] += 1
+    shared = {k for k, n in counts.items() if n > 1}
     pairs = []
-    for (a, b), s in seams(key, ppl, pk, pop.W).items():
+    for (a, b), s in seam_map.items():
         A, B = meta[a], meta[b]
         if A["country"] != B["country"] or s["km"] < MIN_KM or s["side"] <= SIDE_FLOOR:
             continue
-        # a pack holding several regions shares them with other packs, so a pack pair is no region pair
-        assert A["regions"] == ["00"] and B["regions"] == ["00"], f"{A['id']}-{B['id']}: not tier 0 single-region packs"
         base = borders["admin1_default"].get(A["country"], borders["pack_line_default"])
         t = min(1.0, (s["side"] - SIDE_FLOOR) / (SIDE_FULL - SIDE_FLOOR))
-        ids = sorted((A["id"], B["id"]))
-        pairs.append({"a": ids[0], "b": ids[1], "factor": round(base + t * (1 - base), 3), "km": s["km"], "side": int(round(s["side"], -3))})
-    pairs.sort(key=lambda p: (-p["factor"], -p["km"], p["a"]))
+        factor = round(base + t * (1 - base), 3)
+        side = int(round(s["side"], -3))
+        for ka in _pack_keys(A, shared):
+            for kb in _pack_keys(B, shared):
+                ids = sorted((ka, kb))
+                pairs.append({"a": ids[0], "b": ids[1], "factor": factor, "km": s["km"], "side": side})
+    pairs.sort(key=lambda p: (-p["factor"], -p["km"], p["a"], p["b"]))
     return pairs
+
+
+def find_pairs(reg, pop, borders):
+    key, ppl, pk, meta = urban_pixels(reg, pop)
+    wp.log(f"{len(key):,} urban pixels in {len(meta):,} packs")
+    return pairs_from_seams(seams(key, ppl, pk, pop.W), meta, borders)
 
 
 def factor_changes(old, new):

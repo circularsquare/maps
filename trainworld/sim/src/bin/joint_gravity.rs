@@ -202,27 +202,16 @@ fn main() {
         }
     }
     // T-1192: a line through one continuous city (borders.json `seamless`, by pipeline/seams.py)
-    // takes its own factor; each listed pack is tier 0, so its one region is its own
-    let mut seamless: HashMap<(usize, usize), f32> = HashMap::new();
-    // T-4692: the factors this solve read, by pair of pack ids, written to each solved pack's `joint` block so a
-    // later join can tell which packs were solved at a factor borders.json has since moved (pipeline/seam_record.py)
-    let mut seam_read: Vec<(String, String, f64)> = vec![];
-    if !has("--no-seamless") {
-        let at = |id: &str| region_key.iter().position(|k| k.1 == format!("pack {id}"));
-        for s in borders["seamless"].as_array().into_iter().flatten() {
-            if let (Some(a), Some(b)) = (at(s["a"].as_str().unwrap_or("")), at(s["b"].as_str().unwrap_or(""))) {
-                if region_key[a].0 == region_key[b].0 {
-                    let f = s["factor"].as_f64().unwrap() as f32;
-                    seamless.insert((a, b), f);
-                    seamless.insert((b, a), f);
-                    seam_read.push((s["a"].as_str().unwrap().to_string(), s["b"].as_str().unwrap().to_string(), f as f64));
-                }
-            }
+    // takes its own factor; T-4692: record the exact f64 factors read into each solved pack's `joint` block
+    let (seamless, seam_read) = if has("--no-seamless") {
+        (HashMap::new(), vec![])
+    } else {
+        let out = load_seamless(&borders, &region_key);
+        if !out.0.is_empty() {
+            eprintln!("{} seamless pack pairs (T-1192)", out.0.len() / 2);
         }
-        if !seamless.is_empty() {
-            eprintln!("{} seamless pack pairs (T-1192)", seamless.len() / 2);
-        }
-    }
+        out
+    };
     // T-2984: the hand list's pairs of named packs (pipeline/border_pairs.json) cover every region pair
     // between the two packs, over all the above; a pack outside this solve leaves its pairs unused
     let mut named: HashMap<(usize, usize), f32> = HashMap::new();
@@ -263,8 +252,7 @@ fn main() {
                     .or(borders["pack_line_default"].as_f64())
                     .unwrap_or(1.0) as f32
             } else {
-                let key = if ca < cb { format!("{ca}|{cb}") } else { format!("{cb}|{ca}") };
-                borders["national"][key.as_str()].as_f64().or(borders["national_default"].as_f64()).unwrap_or(1.0) as f32
+                cross::border(&borders, ca, cb) as f32
             };
             if a < b {
                 table.push(json!([format!("{}-{}", region_key[a].0, region_key[a].1), format!("{}-{}", region_key[b].0, region_key[b].1), kf[i]]));
@@ -1332,4 +1320,104 @@ mod tests {
         let total: f64 = (0..n).map(|g| b.col[g] * sc[g]).sum();
         assert!((total / sd - 1.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn seamless_accepts_pack_and_region_keys() {
+        let region_key = vec![
+            ("CN".into(), "pack fos".into()),
+            ("CN".into(), "pack gua".into()),
+            ("US".into(), "36".into()),
+            ("US".into(), "10".into()),
+            ("JP".into(), "13".into()),
+            ("JP".into(), "pack shg".into()),
+            ("MX".into(), "13".into()),
+        ];
+        // pack-id keys (existing borders.json format)
+        assert_eq!(region_index(&region_key, "fos"), Some(0));
+        assert_eq!(region_index(&region_key, "gua"), Some(1));
+        // country-qualified region keys distinguish countries sharing a region code ("13")
+        assert_eq!(region_index(&region_key, "JP:13"), Some(4));
+        assert_eq!(region_index(&region_key, "MX:13"), Some(6));
+        assert_eq!(region_index(&region_key, "US:36"), Some(2));
+        // bare region key still resolves
+        assert_eq!(region_index(&region_key, "10"), Some(3));
+        assert_eq!(region_index(&region_key, ""), None);
+        assert_eq!(region_index(&region_key, "zzz"), None);
+
+        let borders = json!({
+            "seamless": [
+                {"a": "fos", "b": "gua", "factor": 1.0},
+                {"a": "US:36", "b": "US:10", "factor": 0.75},
+                {"a": "JP:13", "b": "shg", "factor": 0.85},
+                {"a": "JP:13", "b": "MX:13", "factor": 0.9},
+            ]
+        });
+        let (map, read) = load_seamless(&borders, &region_key);
+        assert_eq!(map.get(&(0, 1)), Some(&1.0f32));
+        assert_eq!(map.get(&(1, 0)), Some(&1.0f32));
+        assert_eq!(map.get(&(2, 3)), Some(&0.75f32));
+        assert_eq!(map.get(&(4, 5)), Some(&0.85f32));
+        // cross-country pair must not be inserted
+        assert_eq!(map.get(&(4, 6)), None);
+        assert_eq!(read.len(), 3);
+    }
+
+    #[test]
+    fn seamless_preserves_f64_precision() {
+        let region_key = vec![
+            ("CN".into(), "pack feg".into()),
+            ("CN".into(), "pack tag".into()),
+            ("CN".into(), "pack nne".into()),
+            ("CN".into(), "pack sgs".into()),
+        ];
+        let borders = json!({
+            "seamless": [
+                {"a": "feg", "b": "tag", "factor": 0.943},
+                {"a": "nne", "b": "sgs", "factor": 0.983},
+            ]
+        });
+        let (map, read) = load_seamless(&borders, &region_key);
+        assert_eq!(map.get(&(0, 1)), Some(&0.943f32));
+        assert_eq!(read[0], ("feg".into(), "tag".into(), 0.943f64));
+        assert_eq!(read[1], ("nne".into(), "sgs".into(), 0.983f64));
+        // confirm it did NOT round-trip through f32
+        assert_ne!(read[0].2, 0.943f32 as f64);
+    }
+}
+
+/// Match a `borders.json` seamless key against `region_key` `(country, region_id)`:
+/// accepts tier-0 pack ids (`"fos"` -> `"pack fos"`), country-qualified region keys (`"US:36"`),
+/// and bare region ids (`"36"`).
+fn region_index(region_key: &[(String, String)], id: &str) -> Option<usize> {
+    if id.is_empty() {
+        return None;
+    }
+    let pack = format!("pack {id}");
+    if let Some(i) = region_key.iter().position(|k| k.1 == pack) {
+        return Some(i);
+    }
+    if let Some((cc, r)) = id.split_once(':') {
+        return region_key.iter().position(|k| k.0 == cc && k.1 == r);
+    }
+    region_key.iter().position(|k| k.1 == id)
+}
+
+/// Load `borders.json` `seamless` pairs into the `f32` solver lookup and the exact `f64` record
+/// written back into solved packs' `gravity.joint.seamless` (T-4692).
+fn load_seamless(borders: &Value, region_key: &[(String, String)]) -> (HashMap<(usize, usize), f32>, Vec<(String, String, f64)>) {
+    let mut seamless: HashMap<(usize, usize), f32> = HashMap::new();
+    let mut seam_read: Vec<(String, String, f64)> = vec![];
+    for s in borders["seamless"].as_array().into_iter().flatten() {
+        let (sa, sb) = (s["a"].as_str().unwrap_or(""), s["b"].as_str().unwrap_or(""));
+        if let (Some(a), Some(b)) = (region_index(region_key, sa), region_index(region_key, sb)) {
+            if region_key[a].0 == region_key[b].0 {
+                let f64_val = s["factor"].as_f64().unwrap();
+                let f = f64_val as f32;
+                seamless.insert((a, b), f);
+                seamless.insert((b, a), f);
+                seam_read.push((sa.to_string(), sb.to_string(), f64_val));
+            }
+        }
+    }
+    (seamless, seam_read)
 }

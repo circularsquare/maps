@@ -59,7 +59,7 @@ def check(packs, borders, ids=None):
                     out["unjoined"].append((x, y))
                 continue
             was, f = rec.get(y), now.get((x, y))
-            if (was is None) != (f is None) or (f is not None and abs(was - f) > 1e-9):
+            if (was is None) != (f is None) or (f is not None and abs(was - f) > 1e-6):
                 out["stale"].setdefault(x, []).append((y, was, f))
     return out
 
