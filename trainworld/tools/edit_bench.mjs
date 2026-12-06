@@ -280,7 +280,7 @@ function PLACES() {
   const rot = (a) => [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)];
   const at = (o, v, d) => [o[0] + v[0] * d * kx, o[1] + v[1] * d * ky];
   const e0 = [E.lng, E.lat], u = rot(Math.PI / 3), perp = rot(Math.PI / 2);
-  const sites = Array.from({ length: 8 }, (_, k) => k).map((k) => {
+  const sites = Array.from({ length: 16 }, (_, k) => k).map((k) => {
     const p0 = at(at(e0, u, 2.0), perp, 1.4 * k);
     const pts = [0, 1, 2].map((i) => at(p0, [dx, dy], 0.85 * i));
     const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -291,9 +291,10 @@ function PLACES() {
   return { line: { num: L.num, name: L.name, n, id: L.id }, sites, ghost: at(at(e0, u, 2.0), perp, -1.6), mid: pick(n >> 1), swaps: Array.from({ length: 8 }, (_, k) => Math.min((n >> 1) + 2 * k, n - 3)) };
 }
 
-/** T-4267: up to `n` built edges on running rail lines other than `skip` (the line the stop actions use) with a stretch 3-8 km
- * long clear of stations (`from`, `to`: its ends as fractions of the edge), those on the most lines first, for the click run */
-function CLICK_EDGES([n, skip]) {
+/** T-4267: up to `n` built edges on running rail lines other than `skip` (the line the stop actions use) with a stretch
+ * `minM`–`maxM` m clear of stations and at least `minTracks` tracks (`from`, `to`: its ends as fractions of the edge),
+ * those on the most lines first. */
+function CLICK_EDGES([n, skip, minM = 3000, maxM = 8000, minTracks = 1]) {
   const w = window.tw.world.value, s = w.save, edges = new Map(w.edges.map((e) => [e.id, e])), on = new Map();
   for (const l of s.lines) for (const p of w.lineStats[l.id]?.path ?? []) on.set(p >> 1, (on.get(p >> 1) ?? new Set()).add(l.id));
   // T-4521: stations inside a piece (tw/track's anchors, T-4037), by piece, as fractions along its drawn track; master
@@ -320,7 +321,7 @@ function CLICK_EDGES([n, skip]) {
     if (l.id === skip || st?.status !== 'running' || st.bus) continue;
     for (const p of st.path ?? []) {
       const e = edges.get(p >> 1), a = e && w.nodes.get(e.a), b = e && w.nodes.get(e.b);
-      if (!e || !a || !b || !e.built || out.some((x) => x.id === e.id)) continue;
+      if (!e || !a || !b || !e.built || e.tracks < minTracks || out.some((x) => x.id === e.id)) continue;
       // the longest stretch of the piece between its ends and the stations inside it, 3-8 km as master's pieces are
       const cuts = [0, ...(inside.get(e.id) ?? []).map((nd) => fracOf(e.id, nd)), 1];
       if (cuts.some((f) => f === null)) continue;
@@ -328,7 +329,7 @@ function CLICK_EDGES([n, skip]) {
       let from = 0, to = 0;
       for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > to - from) [from, to] = [cuts[i - 1], cuts[i]];
       const m = (to - from) * e.lengthM;
-      if (m < 3000 || m > 8000) continue;
+      if (m < minM || (maxM > 0 && m > maxM)) continue;
       out.push({ id: e.id, lines: on.get(e.id)?.size ?? 1, from, to, mid: [(a.lng + b.lng) / 2, (a.lat + b.lat) / 2] });
     }
   }
@@ -437,7 +438,10 @@ async function play(g, runs, only, acc, note) {
   };
 
   const track = { snap: { streets: false, real: false, roads: false, beside: false } };
-  const setTrack = async () => { try { await g.act.tool('track', track); } catch { await g.act.tool('track'); } };
+  const setTrack = async (extra) => {
+    const opts = extra ? { ...track, ...extra } : track;
+    try { await g.act.tool('track', opts); } catch { await g.act.tool('track', extra); }
+  };
 
   // ghost: a fixed path at a steady speed over open ground
   if (want('ghost')) for (let k = 0; k < runs; k++) {
@@ -749,6 +753,87 @@ async function play(g, runs, only, acc, note) {
     await g.act.key('Escape');
     await g.act.openLine(name);
     await sample(() => g.act.click('Delete line', { within: '#inspector', exact: false }), ['removeLine'], { shows: 'delete a line: shows', built: 'delete a line: gone' }, 'delete ' + name);
+  }
+
+  // T-5442: Remove one track of a multi-track piece (built on a running line + blueprint)
+  if (want('deleteTracks')) {
+    const spots = await page.evaluate(CLICK_EDGES, [runs, C.line.id, 500, 0, 2]);
+    if (!spots.length) note('  deleteTracks built: no built multi-track edge on a running line');
+    for (const [k, sp] of spots.entries()) {
+      await g.act.key('Escape');
+      await g.act.camera(sp.mid, 12);
+      await sleep(500);
+      const midF = (sp.from + sp.to) / 2;
+      const m = await page.evaluate(EDGE_AT, [sp.id, midF]);
+      if (!m) { note('  deleteTracks built ' + (k + 1) + ': edge ' + sp.id + ' not drawn'); continue; }
+      await g.act.camera(m.ll, 15.5);
+      await g.act.tool('delete', { mode: 'one' });
+      await settle();
+      const p = await page.evaluate(EDGE_AT, [sp.id, midF]);
+      if (!p) { note('  deleteTracks built ' + (k + 1) + ': point not on screen'); continue; }
+      const confirmBtn = page.locator('dialog.confirmation .btn.danger');
+      const t0 = performance.now();
+      await g.driver.press(p.x, p.y);
+      const opened = await confirmBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+      if (!opened) {
+        note('  deleteTracks built ' + (k + 1) + ': confirm dialog did not open');
+        await g.act.key('Escape');
+        continue;
+      }
+      add('remove track (built): preview', Math.round(performance.now() - t0));
+      const e = await sample(() => confirmBtn.click(), ['deleteTracks'], { shows: 'remove track (built): shows', built: 'remove track (built): built' }, 'deleteTracks built ' + (k + 1));
+      if (e?.ok) { await g.act.key('Control+Z'); await settle(); }
+      await g.act.key('Escape');
+    }
+    for (let k = 0; k < runs; k++) {
+      const site = C.sites[2 * runs + k];
+      if (!site) { note('  deleteTracks blueprint: no site ' + (2 * runs + k)); break; }
+      const [a, b] = site.pts;
+      await g.act.key('Escape');
+      await g.act.camera(site.st[0], 14.5);
+      const was = await page.evaluate(() => window.tw.world.value.edges.map((x) => x.id));
+      await setTrack({ tracks: 2 });
+      await g.act.drawTrack([a, b]);
+      await settle();
+      const edgeId = await page.evaluate((was) => window.tw.world.value.edges.find((e) => !was.includes(e.id) && e.tracks >= 2)?.id ?? null, was);
+      if (edgeId === null) { note('  deleteTracks blueprint ' + (k + 1) + ': no new 2-track edge'); continue; }
+      await g.act.camera(site.st[0], 15.5);
+      await g.act.tool('delete', { mode: 'one' });
+      await settle();
+      const p = await page.evaluate(EDGE_AT, [edgeId, 0.5]);
+      if (!p) { note('  deleteTracks blueprint ' + (k + 1) + ': point not on screen'); continue; }
+      const e = await sample(() => g.driver.press(p.x, p.y), ['deleteTracks'], { shows: 'remove track (blueprint): shows', built: 'remove track (blueprint): built' }, 'deleteTracks blueprint ' + (k + 1));
+      if (e?.ok) { await g.act.key('Control+Z'); await settle(); }
+      await g.act.key('Control+Z');
+      await settle();
+      await g.act.key('Escape');
+    }
+  }
+
+  // T-5442: Construct all blueprints via the C key (with Build tab closed so any pre-edit quote wait is included)
+  if (want('constructAll')) {
+    // Flush any leftover blueprints (e.g. click-run stations on built track or save blueprints) outside timing so each sample builds only its own CA line.
+    await doEdit({ op: 'constructAll' });
+    await settle();
+    for (let k = 0; k < runs; k++) {
+      const site = C.sites[3 * runs + k];
+      if (!site) { note('  constructAll: no site ' + (3 * runs + k)); break; }
+      const [a, b, c] = site.pts;
+      await g.act.key('Escape');
+      await g.act.camera(site.pts[1], 14.5);
+      await setTrack();
+      await g.act.drawTrack([a, b]); await settle();
+      await g.act.drawTrack([b, c]); await settle();
+      await g.act.tool('station');
+      await g.act.placeStation(site.st[0]); await settle();
+      await g.act.placeStation(site.st[1]); await settle();
+      await g.act.key('Escape');
+      await g.act.newLine(site.st, { name: 'CA' + (k + 1), zoom: 15 });
+      await settle();
+      await g.act.key('Escape');
+      await sample(() => g.act.key('c'), ['constructAll'], { shows: 'construct blueprints: shows', built: 'construct blueprints: built' }, 'constructAll ' + (k + 1));
+      await g.act.key('Escape');
+    }
   }
 }
 

@@ -1,13 +1,14 @@
 import { t } from "../i18n";
-import { edit, lineById, say, stationsById, world } from "./world";
+import { edit, lineById, refusalText, say, stationsById, world } from "./world";
 import { closeNetworkView, inClickOrder, lineDraft, newLine, renameLinePrompt, selection, tool } from "./ui";
 import { live } from "../map/live";
+import { freeStarted } from "../map/stationFree";
 import { busDraft } from "../map/busDraw";
 import { ferryDraft } from "../map/ferryDraw";
 import { money } from "./format";
 import { viewedZone, type CityId } from "./cities";
 import { stationZone } from "./listScope";
-import { blueprintQuote, refreshBlueprintQuote } from "./quotes";
+import { refreshBlueprintQuote } from "./quotes";
 import { pickColour } from "./colourPick";
 import { rememberPicked, settleNewLineColour } from "./lineColour";
 import { planStopsOf, type LineInput, type StationInput, type TrackEdge } from "./types";
@@ -207,15 +208,18 @@ export async function addAllPassedSelected() {
 
 /** Construct every blueprint piece (the Build tab's button and the C key); nothing to build does nothing. */
 export async function constructBlueprints() {
-  const w = world.peek();
-  const items = w ? await blueprintQuote(w.version, true) : null;
-  if (!items?.length) return;
-  live.tools?.cancelFreeStation();
-  const a = await edit({ op: "constructAll" });
+  if (!world.peek()) return;
+  const hadFree = freeStarted();
+  const op = { op: "constructAll" } as const;
+  // Pass quiet=true so NothingToConstruct stays silent; any other refusal still shows.
+  const a = await edit(op, true);
   if (a.ok) {
+    if (hadFree) live.tools?.cancelFreeStation();
     live.overlay?.renderer.clearHeldStations();
     live.overlay?.invalidate();
     refreshBlueprintQuote();
     say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+  } else if (a.issues.length && !(a.issues.length === 1 && a.issues[0] === "NothingToConstruct")) {
+    say(refusalText(op, a.issues), true);
   }
 }

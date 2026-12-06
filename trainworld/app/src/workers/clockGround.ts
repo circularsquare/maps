@@ -450,13 +450,14 @@ export function worldWaterIntoModel(): Promise<void> {
   }, () => {});
 }
 
-/** World x, y of every blueprint piece's drawn polyline, one array per edge. */
+/** World x, y of every constructible (unbuilt, switched-on) blueprint edge's drawn polyline, one array per edge. */
 export function blueprintPolylines(): number[][] {
   const a = cs.api!;
   const out: number[][] = [];
+  const off = new Set(a.off_edges());
   const ei = a.edges_info();
   for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
-    if (ei[i + 4] === 1) continue;
+    if (ei[i + 4] === 1 || off.has(ei[i])) continue;
     const r = a.edge_render(ei[i]);
     const xy: number[] = [];
     for (let k = 0; k + 2 < r.length; k += 3) xy.push(r[k], r[k + 1]);
@@ -472,11 +473,12 @@ const GROUND_WAIT_MS = 20_000;
 const within = (p: Promise<unknown>, until: number) =>
   Promise.race([p.then(() => {}), new Promise<void>((r) => setTimeout(r, Math.max(0, until - performance.now())))]);
 
-/** Before Construct: the terrain, water and roads (T-1929) under every blueprint piece; the issue that
+/** Before Construct: the terrain, water and roads (T-1929) under every constructible blueprint piece; the issue that
  * refuses it when one of them could not be had (T-2613), or null. */
 export async function groundForBlueprint(): Promise<string | null> {
-  const until = performance.now() + GROUND_WAIT_MS;
   const lines = blueprintPolylines();
+  if (!lines.length) return null;
+  const until = performance.now() + GROUND_WAIT_MS;
   const zones = zonesOfPoints(lines.flat());
   const need = zones.filter((id) => !masksIn.has(id));
   const roads = roadKeys(lines);
