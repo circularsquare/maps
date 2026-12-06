@@ -2,7 +2,16 @@
 
 Audited on `HEAD` `2d4d74a89` (before `T-5472` lands; `T-5484-design.md` was drafted on `9834fe3c8`).
 Unblocked by `T-5522` Option 2/B (`RunStop` already names station node + side + `place`, not piece; `notes/T-5522-design.md:19-20, 134-137`).
-Assumes **Option A** (preserve pre-level-72 `LOS1`/`LPF1`/`LPF2`/picks on load, `## Deletes` gate `net lines: <= -800`).
+Assumes **Option A** (preserve pre-level-72 `LOS1`/`LPF1`/`LPF2`/picks on load).
+
+**Superseded where it differs from `notes/T-5484.md`** (2026-12-06): that note holds the gates (C1 `<= -250`, union
+`<= -700`), the steps and what moved to S3b. Use this file for caller lines, the §2D comment list and the §3B test
+list. In particular:
+- `line_ones`, `line_plats`, `runs_plats`, `refresh_line_views`, `picks_at`, `with_ones`, `turned_ones_insert`,
+  `path_serves_at` and `StopRules.ones`/`.plats` are **not** deleted here (§2A, §2B say they are).
+- §2C is wrong where it counts the hop router's readers as gone with T-5472: those left for S3b survive this stage.
+- §4: stand-ins are resolved by `notes/T-5484.md` C2 step 2 (run 1 by index from `line_back.stops`), and `keep_plats`
+  is replaced by the fixed-point re-split plus `settle_auto`, not a bare `settle_auto` pass.
 
 ---
 
@@ -18,8 +27,8 @@ Assumes **Option A** (preserve pre-level-72 `LOS1`/`LPF1`/`LPF2`/picks on load, 
 | **R21** (`:89`) | Router takes cheapest full cycle in effective seconds. | `net/cycle.rs:590` (`stops()`) absorbs Auto platform/complex-leg selection. |
 | **R22** (`:90`) | A pinned stop keeps station, track and side clicked and is never redirected. | Exact stops + player-set one-way stops (`Pin::Pinned`, `place: None`) + picked stand-ins. |
 | **R23** (`:91`) | An Auto stop may move to another platform of its station when track changes. `(target: T-5484)` | Point `Code` to `net/cycle.rs` `stops()` after widening Auto acceptance. |
-| **R24** (`:92`) | Train stops only at a platform serving the track and direction it arrives on. | **Row-check trap:** cites `net/paths.rs` `find_hop_strict` (deleted in `T-5472` S3); update before T-5484 enables the row check (`:150`). |
-| **R29** (`:104`) | A train never turns back at a waypoint. | **Row-check trap:** cites `net/paths.rs` `find_hop` (deleted in `T-5472` S3); update before T-5484 lands. |
+| **R24** (`:92`) | Train stops only at a platform serving the track and direction it arrives on. | Point `Code` to `net/cycle.rs` `Pass::stops` in this stage (`find_hop_strict` itself survives until S3b). |
+| **R29** (`:104`) | A train never turns back at a waypoint. | Unchanged here: `find_hop` survives until S3b, which moves the row. |
 | **R32–R33** (`:115-116`) | Edit applies first; untouched lines keep cycle; touched lines reroute or mark broken. | Governs `world/impact.rs` and `T-5529` (`tracksel_tests.rs:94-97`). |
 | **R35** (`:118`) | Removing a stop, platform or station always succeeds, even if line stops running. | Governs `removal_runs` (`wasm/lines.rs:1376`) and `wasm/onetrack.rs:254-269`. |
 | **E4** (`:95`) | A loop set to run one way has run 0 only. | Preserved in `ones_of` (`runs.rs:531`) and `sync_stops` (station-list-only sync). |

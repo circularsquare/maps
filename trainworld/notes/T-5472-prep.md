@@ -2,6 +2,12 @@
 
 Audited on `HEAD` `79e0c606d` (post-`T-5414` `5579a239e` + `T-4442` Stage 6). Pre-T-5414 stage specs live in `notes/T-5472.md`, `notes/T-5472-s1.md`, `notes/T-5472-s2.md`, and `notes/T-5472-s3.md`. No source files were edited.
 
+**Superseded where it differs from `notes/T-5472.md`, `-s1`, `-s2`, `-s3a` and `-s3b`** (2026-12-06). Its caller and
+test lists are still useful; its stage assignments are not: `loop_back`, `Search` and `stop_spread` stay;
+`partner_back`, `back_own`, `platform_misses`, `run_at_picks`, `back_run_memo`, `virtual_hops`, `partway_turn_s`,
+`relaxed_insert_stops`, `route_hops_relaxed`, `extract_virtual_hops` and `VirtualHop` are S3b; R24 moves in T-5484
+and R29 in S3b.
+
 ---
 
 ## 1. Gate Bugs & `docs/track-rules.md` Audit
