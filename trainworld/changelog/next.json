@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c379",
+      "text": "A line cut off by removing track still lists its stops with Remove buttons during stop editing when related lines are shown.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5498",
+      "by": "t5498-broken-stops",
+      "at": "2026-12-06T01:33:31Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c378",
       "text": "Changing selected track to single, double or more tracks, a level or a track type now counts pieces that already had it as set, instead of saying none of the pieces can change. A piece that stays as it was says why. One-way single track made double now becomes ordinary double track, unless it is a flyover's leg or a lane beside double track.",
       "edited": null,
