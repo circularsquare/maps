@@ -2,7 +2,7 @@
 
 import type { JSX } from "preact";
 import { BASE_LEVELS, type Level } from "../game/types";
-import { closeNetworkView, deleteMode, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
+import { closeNetworkView, deleteMode, inClickOrder, isBuildTool, selectScope, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
 import { Icon } from "./widgets";
 import { t, type MessageKey } from "../i18n";
@@ -11,11 +11,11 @@ import { mobileDevice } from "../workers/deviceMemory";
 type ToolEntry = [Tool, string, () => JSX.Element, string, string, string];
 /** A tool's entry whose label (index 1), hover (index 4) and muted note (index 5) are read through `t`
  * each time they are used, so a list kept at module level still follows the language. */
-function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: MessageKey, tip: MessageKey, touchTip?: MessageKey, note?: MessageKey | (() => MessageKey)): ToolEntry {
+function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: MessageKey, tip: MessageKey, touchTip?: MessageKey, note?: () => MessageKey | null): ToolEntry {
   const e: ToolEntry = [id, "", icon, key, "", ""];
   Object.defineProperty(e, 1, { get: () => t(label), enumerable: true });
   Object.defineProperty(e, 4, { get: () => t(touchTip && mobileDevice() ? touchTip : tip), enumerable: true });
-  Object.defineProperty(e, 5, { get: () => (note ? t(typeof note === "function" ? note() : note) : ""), enumerable: true });
+  Object.defineProperty(e, 5, { get: () => { const k = note?.(); return k ? t(k) : ""; }, enumerable: true });
   return e;
 }
 
@@ -25,7 +25,7 @@ export const TOOLS: ToolEntry[] = [
   toolEntry("track", Icon.track, "1", "toolKeys.track", "toolKeys.trackTip"),
   toolEntry("station", Icon.station, "2", "toolKeys.station", "toolKeys.stationTip"),
   toolEntry("delete", Icon.bin, "3", "toolKeys.delete", "toolKeys.deleteTip", undefined, () => (deleteMode.value === "one" ? "toolKeys.deleteCtrlAll" : "toolKeys.deleteShift")),
-  toolEntry("blueprint", Icon.marquee, "4", "toolKeys.select", "toolKeys.selectTip", "toolKeys.selectTipTouch"),
+  toolEntry("blueprint", Icon.marquee, "4", "toolKeys.select", "toolKeys.selectTip", "toolKeys.selectTipTouch", () => (mobileDevice() ? null : selectScope.value === "one" ? "toolKeys.selectCtrlAll" : "toolKeys.selectCtrlOne")),
 ];
 
 /** The tool each number key picks (T-096). */

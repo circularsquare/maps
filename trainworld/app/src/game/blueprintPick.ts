@@ -11,12 +11,13 @@ import { setOneWays, setTrackWays } from "./oneWay";
 import { confirmRemove, isBigDelete, lineEffects } from "./remove";
 import type { Level, TrackEdge, WorldView } from "./types";
 import { checkPatches, edgeOf, sameBuilt, worldDiff } from "./worldDiff";
-import { ask, buildLevel, selection, selectMode, setTrackType, tool } from "./ui";
+import { ask, asksOneTrack, buildLevel, selection, selectMode, selectScope, setTrackType, tool } from "./ui";
 import { edit, say, stationsByNum, world } from "./world";
 import { clickWorld } from "../map/clickMap";
 import { edgeOff, stationOff } from "../map/visibility";
 import { t, tList } from "../i18n";
-import { offPart, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
+import { carriesOn, offPart, pairedIn, pickAt, type OneTrack } from "../map/trackPick";
+import { looseAt } from "../map/trackStrokes";
 import { defaultWay, trackDir } from "./oneTrack";
 import { queryClock } from "../workers/clockClient";
 import { grownTo, joinedPart, partsAgain, partsAt, partsOp, sameParts, toEnd, WHOLE_PIECE, worldAt, type PickPart } from "./pickParts";
@@ -159,6 +160,9 @@ export function pickedTracks(p: BpPicked): OneTrack[] | null {
 /** The first track the pick is narrowed to (`pickedTracks`), or null. */
 export const pickedTrack = (p: BpPicked): OneTrack | null => pickedTracks(p)?.[0] ?? null;
 
+/** T-5542: whether a pointer pick takes one track: the Select tool's bar (plain selecting takes all), flipped by Ctrl. */
+export const oneAsked = (ctrl: boolean) => asksOneTrack(tool.peek() === "blueprint" ? selectScope.peek() : "all", ctrl);
+
 /** T-3957: the pick made the track `one` traced out to the junctions both ways (the sim's `trace_track`), one track of
  * each piece; on single track (`slot` null) the pieces themselves. One kind kept, as every pick. */
 export async function traceTrack(one: { edge: number; slot: number | null }, add: boolean) {
@@ -169,21 +173,19 @@ export async function traceTrack(one: { edge: number; slot: number | null }, add
     edges.push(d[k]);
     tracks.push({ edge: d[k], slot: d[k + 1] });
   }
-  const cur = bpPicked.peek();
-  const was = add ? pickedTracks(cur) : null;
-  if (add && !was && cur.edges.length) bpPicked.value = unionPicked(cur, { edges, stations: [] });
-  else {
-    const all = was ? [...was, ...tracks.filter((o) => !was.some((x) => x.edge === o.edge))] : tracks;
-    bpPicked.value = onlyOneKind({ edges: all.map((o) => o.edge), stations: [], ...(one.slot === null ? {} : { tracks: all }) });
-  }
+  const found: BpPicked = { edges, stations: [], ...(one.slot === null ? {} : { tracks }) };
+  bpPicked.value = add ? unionPicked(bpPicked.peek(), found) : onlyOneKind(found);
   if (tool.peek() === "select") selectPicked();
 }
 
-/** Merge two picks (shift adds), one kind kept. */
+/** Merge two picks (shift adds), one kind kept. Narrowed to tracks only while every side with track is. */
 export function unionPicked(a: BpPicked, b: BpPicked): BpPicked {
   const nodes = a.nodes || b.nodes ? { nodes: [...new Set([...dragNodes(a), ...dragNodes(b)])] } : {};
   const edges = [...new Set([...a.edges, ...b.edges])];
-  return onlyOneKind({ edges, stations: [...new Set([...a.stations, ...b.stations])], ...nodes, ...partsIn(unionParts(a, b), edges) });
+  const narrowed = [a, b].every((p) => p.tracks || !p.edges.length);
+  // (the first of a piece's two wins: a pick holds one track of each piece)
+  const tracks = narrowed ? [...(a.tracks ?? []), ...(b.tracks ?? []).filter((o) => !a.edges.includes(o.edge))] : [];
+  return onlyOneKind({ edges, stations: [...new Set([...a.stations, ...b.stations])], ...nodes, ...partsIn(unionParts(a, b), edges), ...(tracks.length ? { tracks } : {}) });
 }
 
 /** T-4608: the parts of two picks merged: a piece whole in either is whole, one picked in parts in both runs from the
@@ -243,7 +245,8 @@ export function leaveAtConfirm(edges: readonly number[], stations: readonly numb
 /** `p` less the pieces in `out` (a Shift+click on a picked piece). */
 export function withoutPicked(p: BpPicked, out: BpPicked): BpPicked {
   const edges = p.edges.filter((v) => !out.edges.includes(v));
-  return trimNodes({ edges, stations: p.stations.filter((v) => !out.stations.includes(v)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...partsIn(p.parts, edges) });
+  const tracks = p.tracks?.filter((o) => edges.includes(o.edge));
+  return trimNodes({ edges, stations: p.stations.filter((v) => !out.stations.includes(v)), built: p.built, ...(p.nodes ? { nodes: p.nodes } : {}), ...partsIn(p.parts, edges), ...(tracks?.length ? { tracks } : {}) });
 }
 
 type Adj = Map<number, TrackEdge[]>;
@@ -291,54 +294,98 @@ function nodeDist(w: NonNullable<ReturnType<typeof world.peek>>, a: number, b: n
   return Math.hypot(q.lat - p.lat, (q.lng - p.lng) * k) * 111_320;
 }
 
+/** A place a way along track has got to: `key` names it, `node` is where it is. */
+interface Reach<S> { key: string | number; node: number; at: S }
+
+/** Dijkstra by length from `starts` until `done`: the places on the shortest way, the last first; null when none. */
+function shortest<S>(starts: Reach<S>[], steps: (from: Reach<S>) => [Reach<S>, number][], done: (r: Reach<S>) => boolean): { way: Reach<S>[]; m: number } | null {
+  const dist = new Map<string | number, number>(starts.map((s) => [s.key, 0]));
+  const via = new Map<string | number, Reach<S>>();
+  const heap: [number, Reach<S>][] = starts.map((s) => [0, s]);
+  while (heap.length) {
+    let k = 0;
+    for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i;
+    const [d, from] = heap[k];
+    heap[k] = heap[heap.length - 1];
+    heap.pop();
+    if (d > (dist.get(from.key) ?? Infinity)) continue;
+    if (done(from)) {
+      const way = [from];
+      for (let r = via.get(from.key); r; r = via.get(r.key)) way.push(r);
+      return { way, m: d };
+    }
+    for (const [to, m] of steps(from)) {
+      const dm = d + m;
+      if (dm < (dist.get(to.key) ?? Infinity)) dist.set(to.key, dm), via.set(to.key, from), heap.push([dm, to]);
+    }
+  }
+  return null;
+}
+
+/** What a way from the pick to `edge` runs over: track of the pick's kind; null where there is nothing to join. */
+function wayGround(p: BpPicked, edge: number) {
+  const w = world.peek();
+  const target = w?.edges.find((e) => e.id === edge);
+  if (!w || !target || !p.edges.length || edgeOff(target)) return null;
+  const built = p.built ?? target.built;
+  const usable = w.edges.filter((e) => e.built === built && !edgeOff(e));
+  const picked = new Set(p.edges);
+  const from = usable.filter((e) => picked.has(e.id));
+  /** T-3746: too long a way round for how near the clicked piece is to the pick */
+  const detour = (m: number) => {
+    let straight = Infinity;
+    for (const e of from) for (const g of [e.a, e.b]) straight = Math.min(straight, nodeDist(w, target.a, g), nodeDist(w, target.b, g));
+    return m > DETOUR_FACTOR * straight + DETOUR_M;
+  };
+  return { target, from, picked, adj: adjacency(usable), detour };
+}
+
 /** T-1680: the pieces on the shortest track path from the pick to `edge` (that piece included),
  * through track of the pick's kind; just the piece when no such path joins them. T-3746: never through
  * a crossover, and just the piece when the way is a detour (DETOUR_FACTOR). The straight distance is to
  * the nearest end of a picked piece, so a piece near the pick but far from it along track goes in alone. */
 export function pathTo(p: BpPicked, edge: number): number[] {
-  const w = world.peek();
-  const target = w?.edges.find((e) => e.id === edge);
-  if (!w || !target || !p.edges.length || edgeOff(target)) return [edge];
-  const built = p.built ?? target.built;
-  const usable = w.edges.filter((e) => e.built === built && !edgeOff(e));
-  const adj = adjacency(usable);
-  const goal = new Set<number>();
-  const picked = new Set(p.edges);
-  for (const e of usable) if (picked.has(e.id)) goal.add(e.a), goal.add(e.b);
-  // Dijkstra from the clicked piece's ends; `via` is the piece each node was reached through
-  const dist = new Map<number, number>([[target.a, 0], [target.b, 0]]);
-  const via = new Map<number, TrackEdge>();
-  const heap: [number, number][] = [[0, target.a], [0, target.b]];
-  const pop = () => {
-    let k = 0;
-    for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i;
-    const v = heap[k];
-    heap[k] = heap[heap.length - 1];
-    heap.pop();
-    return v;
+  const g = wayGround(p, edge);
+  if (!g) return [edge];
+  const at = (node: number, by: TrackEdge | null): Reach<TrackEdge | null> => ({ key: node, node, at: by });
+  const goal = new Set(g.from.flatMap((e) => [e.a, e.b]));
+  const found = shortest(
+    [at(g.target.a, null), at(g.target.b, null)],
+    (r) => (g.adj.get(r.node) ?? []).filter((e) => e.id !== edge).map((e) => [at(e.a === r.node ? e.b : e.a, e), e.lengthM]),
+    (r) => goal.has(r.node),
+  );
+  if (!found || g.detour(found.m)) return [edge];
+  return [edge, ...found.way.flatMap((r) => (r.at && !g.picked.has(r.at.id) ? [r.at.id] : []))];
+}
+
+/** T-5542: the tracks on the shortest way from the picked `tracks` to piece `edge` (its track at the far end included),
+ * staying on the rail: on to a piece of as many tracks that carries straight on, in the same place from the left (the
+ * sim's `trace_track`, here through junctions too), never past a loose end. Null when the rail does not get there. */
+export function trackPathTo(p: BpPicked, tracks: readonly OneTrack[], edge: number): OneTrack[] | null {
+  const g = wayGround(p, edge);
+  if (!g || g.target.tracks < 2) return null;
+  interface On { e: TrackEdge; slot: number; ahead: boolean }
+  const at = (on: On): Reach<On> => ({ key: `${on.e.id} ${on.slot} ${on.ahead}`, node: on.ahead ? on.e.b : on.e.a, at: on });
+  const next = (r: Reach<On>): On[] => {
+    const { e, slot, ahead } = r.at, n = e.tracks;
+    if (looseAt(e, slot, ahead)) return [];
+    const left = ahead ? slot : n - 1 - slot;
+    return (g.adj.get(r.node) ?? []).flatMap((q) => {
+      if (q === e || q.tracks !== n || !carriesOn(e.id, ahead, q.id, q.b === r.node)) return [];
+      const fwd = q.a === r.node, s = fwd ? left : n - 1 - left;
+      return looseAt(q, s, !fwd) ? [] : [{ e: q, slot: s, ahead: fwd }];
+    });
   };
-  let found = -1;
-  while (heap.length) {
-    const [d, n] = pop();
-    if (d > (dist.get(n) ?? Infinity)) continue;
-    if (goal.has(n)) { found = n; break; }
-    for (const e of adj.get(n) ?? []) {
-      if (e.id === edge) continue;
-      const m = e.a === n ? e.b : e.a, dm = d + e.lengthM;
-      if (dm < (dist.get(m) ?? Infinity)) dist.set(m, dm), via.set(m, e), heap.push([dm, m]);
-    }
-  }
-  if (found < 0) return [edge];
-  let straight = Infinity;
-  for (const g of goal) straight = Math.min(straight, nodeDist(w, target.a, g), nodeDist(w, target.b, g));
-  if (dist.get(found)! > DETOUR_FACTOR * straight + DETOUR_M) return [edge];
-  const out = [edge];
-  for (let n = found; n >= 0 && via.has(n);) {
-    const e = via.get(n)!;
-    if (!picked.has(e.id)) out.push(e.id);
-    n = e.a === n ? e.b : e.a;
-  }
-  return out;
+  const rows = new Map(g.from.map((e) => [e.id, e]));
+  const starts = tracks.flatMap((o) => { const e = rows.get(o.edge); return e ? [false, true].map((ahead) => at({ e, slot: o.slot, ahead })) : []; });
+  let last: On | undefined;
+  const found = shortest(
+    starts,
+    (r) => next(r).filter((on) => on.e.id !== edge).map((on) => [at(on), on.e.lengthM]),
+    (r) => !!(last = next(r).find((on) => on.e.id === edge)),
+  );
+  if (!found || !last || g.detour(found.m)) return null;
+  return [last, ...found.way.map((r) => r.at)].filter((on) => !g.picked.has(on.e.id)).map((on) => ({ edge: on.e.id, slot: on.slot }));
 }
 
 /** T-4024: the picked pieces Add a track works on: track that is no crossover's diagonal and no busway (T-3378). The

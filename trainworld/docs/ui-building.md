@@ -916,6 +916,12 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   none clears; a finger pans and a tap picks. Picking a mode drops the pick it would not make (all of it for Demand
   bubbles), and Demand bubbles turns the bubbles on as last shown when they are off. While the tool is on the
   selection bar sits under the bar (on a phone, over it).
+- **All tracks or One track** [T-5542; `game/ui.ts` `selectScope`, `oneAsked` in `game/blueprintPick.ts`]: the same
+  bar's two buttons, as the Delete tool's (not in Demand bubbles), remembered in the browser. **All tracks** (default)
+  picks as below. **One track**: a click picks the one track under the pointer at once (clicking it again keeps it),
+  a double click traces that track (Shift adds it), a tap or a first Shift+click takes that track. Holding Ctrl (Cmd
+  on a Mac) flips between the two for a click or double click. Plain selecting has no bar: it takes all tracks, and
+  Ctrl+click there picks one track, the track rather than a line drawn on it.
 
 - **Dragging the pick** [T-475]: a left drag that starts on picked track or within 9 px of one
   of its nodes (a grab cursor there) moves every movable node of the pick by the same offset,
@@ -960,8 +966,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   of every piece out to the nearest branch points both ways, through stations (single track: its pieces). Which one
   is decided by the pick before the double click's first click, so nothing waits on a timer; plain selecting does
   the same. The panel of a traced track sums its length; Remove takes that track on every piece in one edit
-  (`delete_tracks`); Shift+click on track past it adds the trace of the track under the pointer there. Shift+click
-  and a finger's tap otherwise add or take out all the tracks of a place. The Delete tool removes the segment between stations under the pointer: its bar picks All tracks (default) or One track, holding Ctrl temporarily flips between the two (never deleting a station in One track mode), and Shift skips confirmation [T-4871, T-5123, T-5164]. The Delete key
+  (`delete_tracks`). **Shift+click with tracks picked** (one, or traced) adds the same track along the shortest way to
+  the piece clicked, whichever of its tracks is under the pointer [T-5542; `trackPathTo`]: through stations, joints
+  and junctions, on to a piece of as many tracks that carries straight on, in the same place from the left, never past
+  a loose end, so the bar's track picture then changes the whole span's way at once. Where that track does not get
+  there (another track count, no connection, a detour as in "Runs") it adds the clicked track alone; a clicked single
+  track follows "Runs" and the pick becomes whole pieces. Shift+click and a finger's tap otherwise add or take out
+  all the tracks of a place. The Delete tool removes the segment between stations under the pointer: its bar picks All tracks (default) or One track, holding Ctrl temporarily flips between the two (never deleting a station in One track mode), and Shift skips confirmation [T-4871, T-5123, T-5164]. The Delete key
   with 4 tracks picked removes them as the bar's Remove does.
 - **Runs** [T-1680; `runOf`, `pathTo` in `game/blueprintPick.ts`]: a double click on track picks
   its run, every piece out each way to the next junction or track end (through stations and

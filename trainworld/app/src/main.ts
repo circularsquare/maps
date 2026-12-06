@@ -80,7 +80,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, onlyOneKind, pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -668,7 +668,7 @@ map.on("click", (e) => {
   else if (pickingBubbles()) pickBubble(e.point.x, e.point.y, e.originalEvent.shiftKey);
   else if (tool.peek() === "blueprint" || tool.peek() === "fares") return; // their pointer handlers pick (map/blueprintBox.ts, map/fareZoneTool.ts)
   else if (tool.peek() !== "select") touchInput.peek() ? tools.tap(e) : tools.click(e);
-  else selectAt(e.point.x, e.point.y, e.originalEvent.shiftKey);
+  else selectAt(e.point.x, e.point.y, e.originalEvent.shiftKey, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
 });
 // T-3361: a double click on a train follows it with the camera (and a finger's double tap does not zoom there)
 map.on("dblclick", (e) => {
@@ -676,9 +676,10 @@ map.on("dblclick", (e) => {
   const { x, y } = e.point, cur = selection.peek();
   const hit = pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur);
   // T-3957: a double click on track picked there traces it, as in the Select tool (map/blueprintBox.ts)
-  if (hit?.kind === "track" && bpPicked.peek().edges.length) {
+  const ctrl = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
+  if ((hit?.kind === "track" || (hit?.kind === "line" && oneAsked(ctrl))) && bpPicked.peek().edges.length) {
     e.preventDefault();
-    if (blueprintBox.dblClickAt(x, y, e.originalEvent.shiftKey)) selectPicked();
+    if (blueprintBox.dblClickAt(x, y, e.originalEvent.shiftKey, ctrl)) selectPicked();
     return;
   }
   if (hit?.kind !== "train") return;
@@ -687,13 +688,13 @@ map.on("dblclick", (e) => {
   startFollow();
 });
 /** The select tool's click at a map point (px): from the map, or from a capacity tag over it (T-256). */
-function selectAt(x: number, y: number, add: boolean) {
+function selectAt(x: number, y: number, add: boolean, ctrl = false) {
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
   // or not); one piece left opens its panel, more none. A Shift+click that misses keeps the pick, as in the tool.
   else if (add && hasPick()) {
-    if (blueprintBox.shiftClick(x, y)) selectPicked();
+    if (blueprintBox.shiftClick(x, y, ctrl)) selectPicked();
   }
   // lines, stations and trains, then commuter bubbles while they are shown, then the rest (T-1515)
   else {
@@ -703,7 +704,10 @@ function selectAt(x: number, y: number, add: boolean) {
     blueprintBox.noteClick(was);
     clearBpPicked();
     const cur = selection.peek();
-    const hit = demandOnTop(x, y, add) ?? pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur, true, (num, seg) => lineSizeAt(overlay, num, seg), (edge) => narrowsAt(was, edge, overlay.screenToLocal(x, y)));
+    let hit = demandOnTop(x, y, add) ?? pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur, true, (num, seg) => lineSizeAt(overlay, num, seg), (edge) => narrowsAt(was, edge, overlay.screenToLocal(x, y)));
+    // T-5542: asking for one track means the track, not the line drawn on it
+    const one = oneAsked(ctrl), under = one && hit?.kind === "line" ? blueprintBox.trackAt(x, y) : null;
+    if (under !== null) hit = { kind: "track", edge: under };
     // a station of the selected complex, or another of a station opened alone from it: that station alone (T-3539);
     // the same station again goes back to its complex
     const alone = singleStation.peek();
@@ -711,7 +715,7 @@ function selectAt(x: number, y: number, add: boolean) {
       const members = complexOf(cur.station);
       if (members.length > 1 && members.includes(hit.station)) { openAlone(hit.station); live.overlay?.invalidate(); return; }
     }
-    if (hit?.kind === "track") clickPick(onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y)), stations: [] }), overlay.screenToLocal(x, y));
+    if (hit?.kind === "track") clickPick(onlyOneKind({ ...clickTracks(was, hit.edge, overlay.screenToLocal(x, y), one), stations: [] }), overlay.screenToLocal(x, y));
     // T-4341: a floor pick() left is an empty building's (pick() stays without it for the hovers, the cursor and the build tools)
     const floor = hit ? null : floorAt(overlay, x, y);
     selection.value = hit ?? (floor ? { kind: "building", id: floor.id } : null);

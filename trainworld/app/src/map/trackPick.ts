@@ -64,6 +64,20 @@ function middle(pts: Float32Array): [number, number] {
   return [pts[0], pts[1]];
 }
 
+/** Whether piece `q` carries straight on from piece `e` where `e`'s end b (`eAtB`) meets `q`'s (`qAtB`): their drawn
+ * lines leave the node opposite ways, so a train never turns back onto a branch beside its own. */
+export function carriesOn(e: number, eAtB: boolean, q: number, qAtB: boolean): boolean {
+  const pts = live.overlay?.renderer.net?.edgePts;
+  const away = (id: number, atB: boolean): [number, number] | null => {
+    const p = pts?.get(id);
+    if (!p || p.length < 6) return null;
+    const k = atB ? p.length - 3 : 0, j = atB ? k - 3 : 3;
+    return [p[j] - p[k], p[j + 1] - p[k + 1]];
+  };
+  const u = away(e, eAtB), v = away(q, qAtB);
+  return !!u && !!v && u[0] * v[0] + u[1] * v[1] < 0;
+}
+
 /** The pieces of track `ask` picks with the pointer on `edge` at local point `at` (its middle when absent): the edge
  * first. */
 export function tracksAt(edge: number, at: [number, number] | null, ask: TrackAsk): number[] {
@@ -115,7 +129,7 @@ export function trackUnder(edge: number, at: [number, number] | null): OneTrack 
 }
 
 /** A pick: its pieces, and `tracks` when it is narrowed to tracks of double track pieces, one each (one track by the
- * second click, a traced track by a double click; then `edges` is those pieces); T-4608: `parts`, the pieces picked
+ * second click or the One track scope, a traced track or a Shift+click span; then `edges` is those pieces); T-4608: `parts`, the pieces picked
  * between stations. */
 export interface TrackPick { edges: number[]; tracks?: OneTrack[]; parts?: PickPart[] }
 
@@ -142,10 +156,17 @@ export function traceAt(before: TrackPick, edge: number, at: [number, number] | 
  * already the whole pick narrows it to the one track under the pointer, on any count (her 11-21 call, T-3956), and a
  * click on a pick narrowed so goes back to the whole. T-4608: the bundle is then cut to the part between stations
  * under the pointer (`clickPick`); a click on another part of it picks that part, and one on the part picked narrows it
- * to one track of the piece, as one track is changed whole. */
-export function clickTracks(current: TrackPick, edge: number, at: [number, number] | null): TrackPick {
-  const whole = pickAt(edge, at);
-  if (current.tracks || !sameSet(current.edges, whole) || offPart(current, edge, at)) return { edges: whole };
+ * to one track of the piece, as one track is changed whole. T-5542: asked for `one` track, that track at once. */
+export function clickTracks(current: TrackPick, edge: number, at: [number, number] | null, one: boolean): TrackPick {
+  if (!one) {
+    const whole = pickAt(edge, at);
+    if (current.tracks || !sameSet(current.edges, whole) || offPart(current, edge, at)) return { edges: whole };
+  }
+  return onePick(edge, at);
+}
+
+/** The one track under the pointer as a pick (single track: its piece). */
+export function onePick(edge: number, at: [number, number] | null): TrackPick {
   const track = trackUnder(edge, at);
   return track ? { edges: [edge], tracks: [track] } : { edges: [edge] };
 }

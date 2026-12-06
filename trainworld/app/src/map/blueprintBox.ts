@@ -3,7 +3,7 @@
 // dragging the pick moves the nodes that were inside the box (T-1898). Shift adds to what is picked.
 // A click picks the piece under the pointer, a click on nothing clears. Shift+click adds the track on
 // the shortest way there from the pick, or takes a picked piece out; a double click picks the run
-// junction to junction (T-1680).
+// junction to junction (T-1680). The bar's One track, flipped by Ctrl, takes one track in each (T-5542).
 //
 // Why a tool: a plain drag on the map is the map's pan and shift+drag is MapLibre's zoom box, so a
 // box needs a mode of its own. While the tool is on the left button draws the box; the right or
@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, clickPick, dragNodes, growPick, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { Stretch } from "../game/rebuild";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
@@ -40,7 +40,7 @@ import type { PreviewAnswer } from "../workers/clockClient";
 import { MARKS_ZOOM, NODE_HIT_PX } from "./dragHandles";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
 import { edgeOff, hidden, nodeOff, onBlueprintsHidden, stationOff } from "./visibility";
-import { clickTracks, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
+import { clickTracks, onePick, pickAt, traceAt, trackUnder, type TrackPick } from "./trackPick";
 import { curveLabels, CurveLabelPool, rampLabels, slowestFirst } from "./trackTagRows";
 
 /** A click, not a drag: the pointer moved less than this (px). */
@@ -354,7 +354,7 @@ export class BlueprintBox {
     if (h && e.type === "pointerup") {
       this.dropHold();
       const [x, y] = this.point(e);
-      const hit = this.whole(this.under(x, y), x, y);
+      const hit = this.scoped(this.under(x, y), this.overlay.screenToLocal(x, y), oneAsked(false));
       if (hit.edges.length || hit.stations.length) this.toggle(hit);
       return true;
     }
@@ -487,7 +487,7 @@ export class BlueprintBox {
       return;
     }
     // a click: the piece under the pointer
-    const hit = this.under(x, y);
+    const hit = this.under(x, y), ctrl = e.ctrlKey || e.metaKey;
     if (!hit.edges.length && !hit.stations.length) {
       if (!d.add) bpPicked.value = { edges: [], stations: [] };
       return;
@@ -501,43 +501,52 @@ export class BlueprintBox {
       this.picksBefore = [this.picksBefore[1], before];
       const at = this.overlay.screenToLocal(x, y);
       if (!hit.edges.length) bpPicked.value = hit;
-      else clickPick(onlyOneKind({ ...clickTracks(before, hit.edges[0], at), stations: [] }), at);
+      else clickPick(onlyOneKind({ ...clickTracks(before, hit.edges[0], at, oneAsked(ctrl)), stations: [] }), at);
       return;
     }
-    this.shiftAdd(this.whole(hit, x, y), this.overlay.screenToLocal(x, y));
+    this.shiftAdd(hit, this.overlay.screenToLocal(x, y), ctrl);
   }
 
-  /** T-3950: a hit on track as the shared rule picks it whole at (x, y) px, the piece hit first. */
-  private whole(hit: BpPicked, x: number, y: number): BpPicked {
-    return hit.edges.length ? { ...hit, edges: pickAt(hit.edges[0], this.overlay.screenToLocal(x, y)) } : hit;
+  /** T-3950: a hit on track as the pick takes it at local point `at`: `one` track, or whole by the shared rule, the
+   * piece hit first. */
+  private scoped(hit: BpPicked, at: [number, number] | null, one: boolean): BpPicked {
+    if (!hit.edges.length) return hit;
+    return one ? { ...hit, ...onePick(hit.edges[0], at) } : { ...hit, edges: pickAt(hit.edges[0], at) };
   }
 
   /** T-1680: Shift+click on track adds the shortest way there from the pick; on a picked piece or a station it
-   * takes it out or adds it. */
-  private shiftAdd(hit: BpPicked, at: [number, number] | null = null) {
-    const cur = bpPicked.peek();
-    // T-3957: with a track picked on its own (or traced), Shift+click further along traces the track there onto it
-    const one = hit.edges.length && !cur.edges.includes(hit.edges[0]) && pickedTracks(cur) ? trackUnder(hit.edges[0], at) : null;
-    if (one) {
-      void traceTrack(one, true);
-      return;
-    }
-    if (hit.edges.length && !cur.edges.includes(hit.edges[0])) {
-      bpPicked.value = addPath(cur, [...pathTo(cur, hit.edges[0]), ...hit.edges.slice(1)]);
+   * takes it out or adds it. A pick narrowed to tracks stays on its rail (T-5542), the clicked track alone where
+   * the rail does not get there. */
+  private shiftAdd(raw: BpPicked, at: [number, number] | null, ctrl: boolean) {
+    const cur = bpPicked.peek(), tracks = pickedTracks(cur);
+    const hit = this.scoped(raw, at, !!tracks || oneAsked(ctrl)), edge = hit.edges[0];
+    if (edge !== undefined && !cur.edges.includes(edge)) {
+      const way = tracks && trackPathTo(cur, tracks, edge);
+      if (way) bpPicked.value = unionPicked(cur, { edges: way.map((o) => o.edge), stations: [], tracks: way });
+      else if ((tracks && hit.tracks) || !cur.edges.length) bpPicked.value = unionPicked(cur, hit);
+      else bpPicked.value = addPath(cur, [...pathTo(cur, edge), ...hit.edges.slice(1)]);
       return;
     }
     // T-4608: on a piece picked between stations, off that part: the parts from it to there
-    if (hit.edges.length && at && growPick(cur, hit.edges[0], at)) return;
+    if (edge !== undefined && at && growPick(cur, edge, at)) return;
     this.toggle(hit);
   }
 
   /** T-3746: Shift+click while plain selecting, on the same pick by the tool's own rule (main.ts). False with
    * nothing under the point (px). */
-  shiftClick(x: number, y: number): boolean {
+  shiftClick(x: number, y: number, ctrl: boolean): boolean {
     const hit = this.under(x, y);
     if (!hit.edges.length && !hit.stations.length) return false;
-    this.shiftAdd(this.whole(hit, x, y), this.overlay.screenToLocal(x, y));
+    this.shiftAdd(hit, this.overlay.screenToLocal(x, y), ctrl);
     return true;
+  }
+
+  /** The track piece drawn under the point (px), even where a station is drawn over it. */
+  trackAt(x: number, y: number): number | null {
+    const n = this.overlay.renderer.net;
+    if (!n) return null;
+    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
+    return ti < 0 ? null : n.track.edge[ti];
   }
 
   /** Whether a station or track piece is under the point (px). */
@@ -548,17 +557,15 @@ export class BlueprintBox {
 
   /** T-1680: a double click on track picks its run, junction to junction (Shift adds it); T-3950: on 4 tracks the runs
    * of all of them. T-3957: on track that was already the pick there (whole or one track), it traces the track under
-   * the pointer out to the junctions instead (`traceAt`). Plain selecting calls it too (main.ts). */
-  dblClickAt(x: number, y: number, shift: boolean): boolean {
-    const n = this.overlay.renderer.net;
-    if (!n) return false;
-    // the track under the pointer, even where a station is drawn over it
-    const [ti] = topSeg(this.overlay, n.track.seg, n.track.count, x, y, SLOP_PX * SLOP_PX + 1);
-    if (ti < 0) return false;
-    const edge = n.track.edge[ti], at = this.overlay.screenToLocal(x, y);
-    const trace = shift ? null : traceAt(this.picksBefore[0] ?? { edges: [] }, edge, at);
+   * the pointer out to the junctions instead (`traceAt`), as it does whenever one track is asked for (Shift adds it).
+   * Plain selecting calls it too (main.ts). */
+  dblClickAt(x: number, y: number, shift: boolean, ctrl: boolean): boolean {
+    const edge = this.trackAt(x, y);
+    if (edge === null) return false;
+    const at = this.overlay.screenToLocal(x, y), one = oneAsked(ctrl);
+    const trace = one ? trackUnder(edge, at) ?? { edge, slot: null } : shift ? null : traceAt(this.picksBefore[0] ?? { edges: [] }, edge, at);
     if (trace) {
-      void traceTrack(trace, false);
+      void traceTrack(trace, one && shift);
       return true;
     }
     const run: BpPicked = { edges: [...new Set(pickAt(edge, at).flatMap(runOf))], stations: [] };
@@ -577,7 +584,7 @@ export class BlueprintBox {
   private onDblClick(e: MouseEvent) {
     if (tool.peek() !== "blueprint" || e.button !== 0 || pickingBubbles()) return;
     const [x, y] = this.point(e as PointerEvent);
-    this.dblClickAt(x, y, e.shiftKey);
+    this.dblClickAt(x, y, e.shiftKey, e.ctrlKey || e.metaKey);
   }
 
   /** The piece hit added to the pick, or taken out if it is in it. */

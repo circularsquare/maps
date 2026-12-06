@@ -488,6 +488,11 @@ export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: nu
   return slotOrder(offs).map((t) => offs[t * 3] + (sp ? platformPush(sp, t, at!) : 0));
 }
 
+/** Whether the track in `slot` of piece `e` connects to nothing at its end b (`atB`) or a (`ClockEdge.loose`, which is
+ * in `offsets`' order). */
+export const looseAt = (e: { offsets?: number[]; tracks: number; loose?: number[] }, slot: number, atB: boolean) =>
+  !!e.loose && !!((e.loose[slotOrder(offsetsOf(e))[slot]] ?? 0) & (atB ? 2 : 1));
+
 /** T-5247: centre polyline of parallel `member` preview parts (midpoint of all tracks when equal length). */
 function centerOfParts(parts: readonly Float32Array[]): Float32Array | undefined {
   if (!parts.length) return undefined;

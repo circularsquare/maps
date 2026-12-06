@@ -2,7 +2,7 @@
 
 import { type MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
-import { deleteMode, tool } from "../game/ui";
+import { asksOneTrack, deleteMode, tool } from "../game/ui";
 import { WHOLE_PIECE } from "../game/pickParts";
 import { t as tr } from "../i18n";
 import { describeIssues } from "../game/issues";
@@ -397,8 +397,8 @@ function stationPickOf(tk: Tools, w: WorldView, id: number): (Removable & { lx: 
 }
 
 function deleteHoverNow(tk: Tools, px: number, py: number, ctrl: boolean) {
-  const oneTrack = (deleteMode.peek() === "one") !== ctrl;
-  const h = timed("hover.pick", () => deletePick(tk, px, py, oneTrack));
+  const oneTrack = asksOneTrack(deleteMode.peek(), ctrl);
+  const h = timed("hover.pick",() => deletePick(tk, px, py, oneTrack));
   const rm = h ? removalAt(tk, h, oneTrack, false) : null;
   // (the track under the pointer changes while the pick stays the same piece; a bundle's other pieces with the place)
   const key = rm ? removalKey(rm) : "";
@@ -520,7 +520,7 @@ function wholeAt(h: Removable & { lx: number; ly: number }): number[] {
 export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | undefined {
   const ctrl = !!(e.originalEvent.ctrlKey || e.originalEvent.metaKey);
   const shift = !!e.originalEvent.shiftKey;
-  const oneTrack = (deleteMode.peek() === "one") !== ctrl;
+  const oneTrack = asksOneTrack(deleteMode.peek(), ctrl);
   const h = deletePick(tk, e.point.x, e.point.y, oneTrack);
   if (!h) return;
   const rm = removalAt(tk, h, oneTrack, shift);

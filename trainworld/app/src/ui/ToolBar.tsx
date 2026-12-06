@@ -14,13 +14,13 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
 import { levelTip, multText, trackMult, unitPrice, upkeepAt } from "./trackPrice";
 import { Icon, LevelButtons, Segmented, Stepper, TrackCountButtons } from "./widgets";
-import { t, tNumber, tRich } from "../i18n";
+import { t, tNumber, tRich, type MessageKey } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { toggleKeepPlacing } from "../game/keys";
 import { FareBar } from "./FareZoneParts";
@@ -316,25 +316,35 @@ function SelectBar() {
             <button class={`btn icon sm-${k}` + (m === k ? " on" : "")} aria-label={label} aria-pressed={m === k} data-tip={label} onClick={() => pickSelectMode(k)}><I /></button>
           ))}
         </div>
+        {m !== "demand" && <ScopeButtons scope={selectScope} allCtrl="toolBar.selectAllCtrl" oneCtrl="toolBar.selectOneCtrl" />}
       </div>
+    </div>
+  );
+}
+
+/** T-5123, T-5542: All tracks or One track, each button's hover naming Ctrl's flip to it while the other is on. */
+function ScopeButtons({ scope, allCtrl, oneCtrl }: { scope: Signal<TrackScope>; allCtrl: MessageKey; oneCtrl: MessageKey }) {
+  const button = (to: TrackScope, label: MessageKey, ctrl: MessageKey, I: () => JSX.Element) => {
+    const on = scope.value === to;
+    return (
+      <button class={"btn icon" + (on ? " on" : "")} aria-label={t(label)} aria-pressed={on}
+        data-tip={t(label) + (!mobileDevice() && !on ? "\n" + t(ctrl) : "")} onClick={() => (scope.value = to)}><I /></button>
+    );
+  };
+  return (
+    <div class="group tb-count">
+      {button("all", "toolBar.deleteAllTracks", allCtrl, Icon.tracksAll)}
+      {button("one", "toolBar.deleteOneTrack", oneCtrl, Icon.tracks1)}
     </div>
   );
 }
 
 /** T-5123, T-5250: the Delete tool's bar: remove all tracks in a segment between stations, or one track at a time. */
 function DeleteBar() {
-  const m = deleteMode.value;
   return (
     <div class="tool-bar select-bar" role="group" aria-label={t("toolKeys.delete")} style={{ "--mode": CLICK_MODE_COLOURS.delete }}>
       <div class="tb-row">
-        <div class="group tb-count">
-          <button class={"btn icon" + (m === "all" ? " on" : "")} aria-label={t("toolBar.deleteAllTracks")} aria-pressed={m === "all"}
-            data-tip={t("toolBar.deleteAllTracks") + (!mobileDevice() && m === "one" ? "\n" + t("toolBar.deleteAllCtrl") : "")}
-            onClick={() => (deleteMode.value = "all")}><Icon.tracksAll /></button>
-          <button class={"btn icon" + (m === "one" ? " on" : "")} aria-label={t("toolBar.deleteOneTrack")} aria-pressed={m === "one"}
-            data-tip={t("toolBar.deleteOneTrack") + (!mobileDevice() && m === "all" ? "\n" + t("toolBar.deleteOneCtrl") : "")}
-            onClick={() => (deleteMode.value = "one")}><Icon.tracks1 /></button>
-        </div>
+        <ScopeButtons scope={deleteMode} allCtrl="toolBar.deleteAllCtrl" oneCtrl="toolBar.deleteOneCtrl" />
       </div>
     </div>
   );
