@@ -17,3 +17,10 @@
 {"t":"2026-12-06T07:15:54.203Z","tree":"t5270-prelim-report","task":"T-5270","tasks":["T-5270"],"change":"docs","commit":"329515d69","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
 {"t":"2026-12-06T07:20:54.429Z","tree":"rust-tail-prep","task":"","tasks":[],"change":"docs","commit":"6c62166f6","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
 {"t":"2026-12-06T07:25:09.176Z","tree":"t5423-rust-prep","task":"","tasks":[],"change":"docs","commit":"3212b563c","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T08:16:30.712Z","tree":"t4442-rest-post-audit","task":"T-4442","tasks":["T-4442"],"change":"refactor","commit":"fa3873e80","decisions":{"added":62,"removed":0},"lines":{"added":476,"removed":99}}
+{"t":"2026-12-06T08:48:22.246Z","tree":"t4442-later-clicks","task":"T-4442","tasks":["T-4442"],"change":"fix","commit":"1346b8109","decisions":{"added":2,"removed":0},"lines":{"added":20,"removed":6}}
+{"t":"2026-12-06T09:40:48.902Z","tree":"t4442-timing-post","task":"T-4442","tasks":["T-4442"],"change":"refactor","commit":"76d4f1a54","decisions":{"added":9,"removed":0},"lines":{"added":28,"removed":14}}
+{"t":"2026-12-06T09:48:39.741Z","tree":"t4442-retime-plan","task":"T-4442","tasks":["T-4442"],"change":"docs","commit":"7da1d77f2","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T09:54:36.651Z","tree":"editbench-doubleup-fix","task":"T-5507","tasks":["T-5507"],"change":"tooling","commit":"1010a2054","decisions":{"added":2,"removed":0},"lines":{"added":7,"removed":7}}
+{"t":"2026-12-06T10:22:37.072Z","tree":"t4170-doubleup-fix","task":"T-5508","tasks":["T-5508"],"change":"tooling","commit":"4a0825433","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T10:33:20.198Z","tree":"rebuild-ahead-fix","task":"T-5509","tasks":["T-5509"],"change":"fix","commit":"0dbc35c60","decisions":{"added":0,"removed":9},"lines":{"added":6,"removed":20}}

@@ -110,8 +110,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come. Still so on master (clockFollowUp.ts waitsFollowUp).
   - Goal: No trains vanish while clicking nonstop at the fastest clock; the hour turns on time.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-06, agent t4442-rest-post-audit)
-  - Context: Pinned Asia clickrun edit_bench on 329515d69: first click confirm 225 ms, apply 79-98 ms, but later clicks confirm 10.6 s (p90 14.9 s) due to 2.0-3.3 s worker queue behind network: rest and post (1.9-2.4 s) and blueprintQuote (0.3-0.6 s).
+- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-06, agent t4442-apply-audit)
+  - Context: networkLines bandIn cache landed (Asia later clicks 998->918 ms). Left: scope own_ends settle_unpaced and settle_counts in sim/ (notes/T-4442-retime-plan.md) after T-5414 lands.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -126,10 +126,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
-- T-4151 [P3] {L:checks} The edit bench calculates trips in its loaded pass
-  - Context: Calc pass now opens with demand cache missed (?perfOff) and closes the load card; NYC load calculates ~2 min in a scratch game. Left: run one full --calculating NYC pass.
-  - Goal: One --calculating only NYC pass shows finalAtS and the edits made while trips calculate.
-  - Other: notes/T-4144.md
 - T-4163 [P2] {L:track-drawing} {after:edit speed lands} Find drawing that still trips the alignment check
   - Context: You, 11-24: a situation where the line-up refusal shows is most likely a bug, to prevent. T-4152 cut the end-to-end join sweep's refusals from 26 of 288 to 0.
   - Goal: Ordinary drawing (joins, junctions, node drags, trams) never shows it; any case found is fixed or filed.
@@ -171,6 +167,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5278 [P1] {L:edit-speed} Fix track extension ghost lag on big saves
   - Context: O(touched) hover fast path landed (2.7 ms p50 NYC double-track extension, ~91% faster). Waiting for Anita to confirm it feels instant on 8800.
   - Goal: Normal double-track extension hover/ghost on big saves (Asia/NYC) is instant again with no regression vs live v0.4.7.1.
+- T-5506 [P3] {L:edit-speed} {after:T-5414} Expose mirror status WASM reader for clockPatch
+  - Context: Opus review (t4442-later-clicks.md) found clockPatch.ts movedPaths approximates mirror status via runRows.back, which can disagree on mirror-status edits.
+  - Goal: Expose single WASM reader from runrows.rs:74 so clockPatch.ts reads current mirror status directly.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
   - Context: T-2830 timed trip calculation in Chrome on one desktop only. Firefox and WebKit run here through Playwright; a laptop is the 2-worker pool with the CPU slowed. No player has reported Firefox as slower.
   - Goal: NYC and Tokyo cold load and three edits timed in each; anything over 1.5x Chrome is filed.
@@ -592,8 +591,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-q1-q3)
-  - Context: App UI slice landed (noTurn inspector/trouble copy + one-time load notice, Anita's wording); Pass 8 running in strict-cycle-option-a (E7 Terminal pooling done; remaining: burn down failures + expose line_issue/load_stopped filtered to NoWayBack).
+- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-stage-e)
+  - Context: Stage D done (1582/1582 pass; oneleg & exact :127/t5420 fixed; saves.rs:216 kept). Left (Stage E): passloop impact.rs re-route, remaining ~9 test-audit items, check, NYC 109/109, Tallinn mend, NYC figure diff. Notes: notes/T-5414.md.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests

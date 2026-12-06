@@ -38,3 +38,18 @@
 {"t": "2026-12-06T07:16:26Z", "name": "rust-tail-prep", "tasks": [], "tree": "rust-tail-prep"}
 {"t": "2026-12-06T07:20:56Z", "name": "t5423-rust-prep", "tasks": [], "tree": "t5423-rust-prep"}
 {"t": "2026-12-06T07:25:11Z", "name": "t4442-rest-post-audit", "tasks": ["T-4442"], "tree": "t4442-rest-post-audit", "diagnosis": "Prior 3 runs on T-4442 landed Stages 1-5 (pre-landings.jsonl); tonight's pinned Asia clickrun edit_bench proved apply is already 79-98ms while network: rest and post (1.9-2.4s) blocks every later click. Launching Neon to pinpoint/fix network: rest and post in app/ (disjoint from T-5414)."}
+{"t": "2026-12-06T07:31:25Z", "name": "t4442-oneway-cache", "tasks": ["T-4442"], "tree": "t4442-rest-post-audit", "diagnosis": "Pre-landings.jsonl legacy runs plus clean <=40L audit pass (r-8517d275) isolated 87-89% of network: rest and post in rest.oneWayTrack (notes/T-4442-rest-post.md); launching focused Neon implementation pass"}
+{"t": "2026-12-06T07:53:55Z", "name": "t5414-opus-stage-c", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage B finished onetrack, Q1, and straight Q3 (1578 pass / 4 fail); launching focused Stage C pass for 3 curved t4036 + passloop failures, rejected 1A test weakenings in T-5414-test-audit.md, and full suite + NYC/Tallinn mend verify"}
+{"t": "2026-12-06T08:05:09Z", "name": "t4442-cache-polish", "tasks": ["T-4442"], "tree": "t4442-rest-post-audit", "diagnosis": "Opus adversarial review passed with nits (dead oneWayTrackSegments, stopGrid duplication, O(E*M) diffClear scan, unneeded out copy) and branch-delta flagged flags +2 / case-comments +1; running focused 10-min polish before landing"}
+{"t": "2026-12-06T08:17:23Z", "name": "t4442-later-clicks", "tasks": ["T-4442"], "tree": "t4442-later-clicks"}
+{"t": "2026-12-06T08:49:28Z", "name": "t4442-subsecond", "tasks": ["T-4442"], "tree": "t4442-subsecond"}
+{"t": "2026-12-06T09:15:34Z", "name": "t4442-timing-post", "tasks": ["T-4442"], "tree": "t4442-timing-post"}
+{"t": "2026-12-06T09:23:32Z", "name": "t5414-opus-stage-d", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage C fixed all 4 failures + 3 audit items to 1582 pass / 0 fail in 89 min; launching focused Stage D for oneleg t3565 mid-line turnback, exact :127, passloop ends, remaining ~10 audit items, and final verify"}
+{"t": "2026-12-06T09:41:22Z", "name": "t4442-retime-plan", "tasks": ["T-4442"], "tree": "t4442-retime-plan"}
+{"t": "2026-12-06T09:48:11Z", "name": "editbench-doubleup-fix", "tasks": ["T-5507"], "tree": "editbench-doubleup-fix"}
+{"t": "2026-12-06T09:54:48Z", "name": "t4170-doubleup-fix", "tasks": ["T-5508"], "tree": "t4170-doubleup-fix"}
+{"t": "2026-12-06T10:01:26Z", "name": "t4170-fix-s2", "tasks": ["T-5508"], "tree": "t4170-doubleup-fix"}
+{"t": "2026-12-06T10:03:44Z", "name": "t4170-verify-neon", "tasks": ["T-5508"], "tree": "t4170-doubleup-fix", "diagnosis": "Prior 2 Sonnet runs (0.0 h total) were blocked by claude_agent.py refusing node commands from worktree; switching to Gemini Neon (--game nyc) where node trainworld/checks/*.mjs runs cleanly"}
+{"t": "2026-12-06T10:06:48Z", "name": "t5414-opus-stage-e", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage D hit 1582 pass / 0 fail (oneleg, exact :127, t5420) in 42 min and traced passloop to impact.rs:262; launching Stage E for passloop impact.rs re-route, remaining ~9 audit items, and final check/NYC/Tallinn/figure-diff"}
+{"t": "2026-12-06T10:23:02Z", "name": "rebuild-ahead-fix", "tasks": ["T-5509"], "tree": "rebuild-ahead-fix"}
+{"t": "2026-12-06T10:34:01Z", "name": "t4442-apply-audit", "tasks": ["T-4442"], "tree": "t4442-apply-audit"}

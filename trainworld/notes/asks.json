@@ -12,5 +12,19 @@
     "text": "Opus design (notes/T-5505-p2-design.md) found exact one-by-one lowering on save load cannot be sped up because each commit runs full settle+retime (~110-127 ms x 39 = ~5-6 s on Tokyo, paid once per unlowered save), and one-by-one can even reload unstably. Option A: keep exact one-by-one (~5-6 s first load on Tokyo, close T-5505). Option B (Rec): batch all over-cap lines per pass and repeat to a fixed point (~0.3 s on Tokyo, reload-stable, ~45 lines of Rust, though a line may end 1 train lower than sequential). Which do you prefer?",
     "since": "2026-12-06",
     "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-3",
+    "title": "dragging a 2-platform end station further inward than",
+    "text": "Ask Anita: dragging a 2-platform end station further inward than its own throat (its Y or turnback crossover) is refused today. Should the drag carry the throat along with the station, or is refusing it right? (from r-beb87ba4 T-5414, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-4",
+    "title": "should the new 0.1% \"same speed limit\" rule",
+    "text": "Ask Anita: should the new 0.1% \"same speed limit\" rule stand? It merges curve limits that differ only in the 4th digit, so a curve runs the same however it's cut, at most about 0.1 km/h over at 100 km/h. (from r-14512b6a T-5414, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
   }
 ]
