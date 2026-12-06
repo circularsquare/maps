@@ -41,7 +41,8 @@ fn dated() -> (TrackApi, u32, u32) {
     a.w.apply(Op::Station { node: p, data: Some(station("P", true)) }).unwrap();
     a.w.apply(Op::Station { node: q, data: Some(station("Q", true)) }).unwrap();
     let l = a.w.net.alloc_line();
-    a.w.apply(Op::Line { id: l, data: Some(plain_line(vec![p, q], vec![a.w.net.entry_for(e, 0)])) }).unwrap();
+    let d = plain_line(vec![p, q], vec![a.w.net.entry_for(e, 0)]);
+    crate::track::tests::edit_line(&mut a.w, l, d).unwrap();
     (a, e, l)
 }
 
@@ -72,7 +73,9 @@ fn a_redrawn_or_upgraded_edge_keeps_its_day() {
 
 #[test]
 fn splitting_keeps_the_earlier_day_and_undo_and_redo_restore_it() {
-    let (mut a, e, _) = dated();
+    let (mut a, _, _) = dated();
+    // (the line's turnbacks cut the ends off: the middle piece, long enough to split at 800 m)
+    let e = (0..a.w.net.edge_count() as u32).filter(|&k| a.w.net.edge_ok(k)).max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize])).unwrap();
     a.set_game_day(9);
     let (node, new_edge) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
     a.w.apply(Op::Split { edge: e, s: 800.0, node, new_edge }).unwrap();
@@ -157,10 +160,15 @@ fn a_game_with_no_recorded_day_saves_as_an_older_game_did() {
 #[test]
 fn an_older_save_reads_as_built_before_recording() {
     let (mut a, e, l) = dated();
-    a.w.net.edge_day[e as usize] = DAY_UNKNOWN;
+    // (every built piece, the line's turnbacks too)
+    for d in a.w.net.edge_day.iter_mut().filter(|d| **d > 0) {
+        *d = DAY_UNKNOWN;
+    }
     let id = a.w.net.alloc_edge();
     let far = joint(&mut a, 3000.0);
-    a.w.apply(Op::Edge { id, data: Some(piece(a.w.net.edge_b[e as usize], far, false)) }).unwrap();
+    // (on from Q, the station end: `e`'s own end is now a turnback's joint)
+    let q = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n) && a.w.net.node_x[n as usize] > 1000.0).unwrap();
+    a.w.apply(Op::Edge { id, data: Some(piece(q, far, false)) }).unwrap();
     // stamped nothing: every built element unknown, as a save from before this build
     for n in 0..a.w.net.node_count() as u32 {
         if let Some(s) = a.w.net.station_mut(n) {

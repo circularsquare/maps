@@ -389,7 +389,7 @@ impl TrackWorld {
             let nodes: Vec<u32> = loop_pieces.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]).collect();
             let link_ops = loop_link_ops(&self.net, &nodes, &laid_parts);
             if !link_ops.is_empty() {
-                let _ = self.apply_and_derive(Op::Batch(link_ops));
+                let _ = self.apply_rerouted(Op::Batch(link_ops), true);
             }
         }
         laid

@@ -124,9 +124,12 @@ fn pair_wide(right_hand: bool, gap: f64, xn: &[f64], xs: &[f64]) -> (TrackApi, [
     (a, ends, ns, ss)
 }
 
-/// Line `l`'s two runs: no turn back on either, each one-way station in `legs` stopped at by exactly
-/// one run, at its own platform, every other stop by both, the way back about as long as the way
-/// out, each one-way station drawn and listed one way. Returns both runs' times.
+/// Line `l`'s two runs: no turn back on either between its stops, each one-way station in `legs` stopped
+/// at by exactly one run, at its own platform, every other stop by both, the way back about as long as
+/// the way out, each one-way station drawn and listed one way. Returns both runs' times.
+///
+/// A run may reverse only on its turnaround run-on (T-5200 `end_back`, T-5424 Part B): out of its first stop to a
+/// track end (`ends`) and back through that stop, where the turnback laid past an end station puts it.
 fn assert_served_once(a: &TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f64) {
     let net = &a.w.net;
     assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}: the line runs, {:?}", net.check_line(l));
@@ -134,7 +137,14 @@ fn assert_served_once(a: &TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f
     assert!(ls.ok, "{what}: the service builds");
     let n = ls.stops.len();
     for (r, run) in ls.runs.iter().enumerate() {
-        assert!(net.path_reversals(&run.piece_path(net)).is_empty(), "{what}: run {r} turns back, stops {:?}", ls.stops);
+        let back = run.end_back.map_or(0, |b| b.0 as usize);
+        let revs = net.path_reversals(&run.piece_path(net));
+        assert!(
+            revs.iter().all(|&i| i < back && run.ends.iter().any(|e| e.0 as usize == i)),
+            "{what}: run {r} turns back at nodes {revs:?}, run-on to {back} ends {:?}, stops {:?}",
+            run.ends,
+            ls.stops
+        );
     }
     for (k, &st) in ls.stops.iter().enumerate() {
         let stop = |r: usize| !ls.runs[r].passes(if r == 0 { k } else { n - 1 - k });
@@ -149,7 +159,9 @@ fn assert_served_once(a: &TrackApi, l: u32, legs: &[u32], what: &str) -> (f64, f
         }
     }
     let (t0, t1) = (ls.runs[0].free.duration, ls.runs[1].free.duration);
-    let (l0, l1) = (ls.runs[0].len, ls.runs[1].len);
+    // (from the return pass of a run-on: its length depends on how far past the end station the turnback lies)
+    let from_back = |run: &crate::track::service::Run| run.len - run.end_back.map_or(0.0, |b| b.1 - run.stop_s[0]);
+    let (l0, l1) = (from_back(&ls.runs[0]), from_back(&ls.runs[1]));
     assert!((l0 - l1).abs() < 0.1 * l0.max(l1), "{what}: way out {l0:.0} m, {t0:.0} s, way back {l1:.0} m, {t1:.0} s");
     let ways = a.line_stop_ways(l);
     for &st in legs {
@@ -298,11 +310,21 @@ fn a_one_way_pair_starts_no_queue_of_its_own() {
         let lines = [new_line(&mut a, &[p, q]), new_line(&mut a, &[p, q]), new_line(&mut a, &[q, p])];
         assert_eq!(a.construct_all(), 0, "{what}: {}", a.issues());
         let net = &a.w.net;
-        let legs: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1).collect();
+        let legs: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !net.is_crossover_single(e)).collect();
+        assert_eq!(legs.len(), 2, "{what}");
         assert!(legs.iter().all(|&e| !net.lines_on_edge(e).is_empty()), "{what}: both legs on a plan");
+        let junctions: Vec<u32> = [net.edge_a[legs[0] as usize], net.edge_b[legs[0] as usize]].to_vec();
+        // (the run's sections over the pair: the turnback throats at P and Q are sections of their own)
         let sections = |a: &TrackApi, l: u32, r: u8| {
-            let cap = &a.w.svc.cap;
-            (0..cap.res.len()).filter(|&x| cap.res[x].kind == crate::track::capacity::ResKind::Section && cap.users_of(x).iter().any(|u| u.line == l && u.run == r)).count()
+            let (cap, net) = (&a.w.svc.cap, &a.w.net);
+            let over: Vec<Vec<u32>> = (0..cap.res.len())
+                .filter(|&x| cap.res[x].kind == crate::track::capacity::ResKind::Section && cap.users_of(x).iter().any(|u| u.line == l && u.run == r))
+                .map(|x| cap.track_edges(net, x))
+                .filter(|es| es.iter().any(|&e| net.edge_tracks[e as usize] == 1 && !net.is_crossover_single(e)))
+                .collect();
+            // and the one there runs on into the double track at both junctions
+            let on = |j: u32| over.iter().flatten().any(|&e| net.edge_tracks[e as usize] == 2 && (net.edge_a[e as usize] == j || net.edge_b[e as usize] == j));
+            if junctions.iter().all(|&j| on(j)) { over.len() } else { 0 }
         };
         for stage in ["built", "a station on the north leg"] {
             if stage != "built" {
@@ -367,6 +389,7 @@ fn orders(set: &[u32], sample: usize) -> Vec<Vec<u32>> {
 /// it again changes nothing. Returns the last line, left in place.
 fn same_line_every_order(a: &mut TrackApi, set: &[u32], sample: usize, what: &str) -> u32 {
     let mut first: Option<Made> = None;
+    let mut first_m: Option<f64> = None;
     let mut last = u32::MAX;
     for (k, order) in orders(set, sample).iter().enumerate() {
         if last != u32::MAX {
@@ -380,11 +403,17 @@ fn same_line_every_order(a: &mut TrackApi, set: &[u32], sample: usize, what: &st
         }
         let got = made(a, l);
         assert!(!a.w.net.line_broken[l as usize], "{what}, order {k} {order:?}: runs");
+        let metres: f64 = a.w.svc.lines[l as usize].runs.iter().map(|r| r.len).sum();
+        assert!((metres - *first_m.get_or_insert(metres)).abs() < 0.01, "{what}, order {k} {order:?}: {metres} m vs {first_m:?}");
         let again = legs::ordered(&a.w.net, &got.0, &mut HopMemo::new(), crate::track::net::StopRules::NONE);
-        assert!(again.as_ref().map_or(true, |x| x.0 == got.0 && x.1 == got.1), "{what}, order {k}: ordered again {:?} from {:?}", again.map(|x| x.0), got.0);
+        assert!(again.as_ref().map_or(true, |x| x.0 == got.0), "{what}, order {k}: ordered again {:?} from {:?}", again.map(|x| x.0), got.0);
         match &first {
             None => first = Some(got),
-            Some(f) => assert!(&got == f || &reversed(&got) == f, "{what}: order {k} {order:?} makes {:?}, order 0 {:?} made {:?}", got.0, orders(set, sample)[0], f.0),
+            Some(f) => {
+                // Compare stop order (up to reversal) and run lengths: raw PathEntry ids can differ across turnback cleanups.
+                let same_stops = got.0 == f.0 || got.0 == reversed(f).0;
+                assert!(same_stops, "{what}: order {k} {order:?} makes {:?}, order 0 {:?} made {:?}", got.0, orders(set, sample)[0], f.0);
+            }
         }
         last = l;
     }
@@ -723,7 +752,6 @@ fn t3672_side_platforms_with_a_bypass() {
         let (mut a, [p, q, n, s], by) = split_bypass(right_hand, 80.0, Some(joined));
         let rh = format!("right hand {right_hand}, bypass joined {joined}");
         assert_singles_one_way(&a, &rh);
-        let ways: Vec<u8> = (0..a.w.net.edge_count() as u32).map(|e| a.w.net.edge_way(e)).collect();
         for order in 0..2 {
             let what = format!("{rh}, order {order}");
             let mid = if order == 0 { [n, s] } else { [s, n] };
@@ -742,6 +770,8 @@ fn t3672_side_platforms_with_a_bypass() {
         assert_served_once(&a, o, &[], &format!("{rh}, P to Q"));
         // the bypass taken out (a lone run again each leg), and the save from before it went
         let saved = a.save();
+        // (as saved: the lines' turnbacks are track of the save)
+        let ways: Vec<u8> = (0..a.w.net.edge_count() as u32).map(|e| a.w.net.edge_way(e)).collect();
         assert_eq!(a.delete_pieces(&by, &[]), 0, "{rh}: {}", a.issues());
         assert_singles_one_way(&a, &format!("{rh}, bypass out"));
         let mut b = api(right_hand);
@@ -1064,10 +1094,14 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     a.w.net.line_back[u as usize] = None;
     assert!(!a.cycle_run_ops(u, false).is_empty(), "U's runs do not join, so a load joining every line would rewrite it");
     let r = new_line(&mut a, &[p, n, s, q]);
+    // (the stops are a view of the runs: each leg's station put in the run against its leg)
     let mut d = a.w.net.line_data(r).unwrap();
-    d.stops = vec![p, s, n, q];
+    let wrong = |run: &[crate::track::runs::RunStop], x: u32| run.iter().map(|rs| if rs.serves == n || rs.serves == s { crate::track::runs::RunStop::auto(x) } else { *rs }).collect::<Vec<_>>();
+    let (x0, x1) = (d.runs[1][1].serves, d.runs[0][1].serves);
+    d.runs = [wrong(&d.runs[0], x0), wrong(&d.runs[1], x1)];
     assert!(a.w.net.set_line(r, Some(d)).is_ok());
-    assert!(super::legs::straightened(&a.w.net, r).is_some(), "R is straightened on load");
+    let out_of_order = a.w.net.line_stops(r).to_vec();
+    assert!(super::legs::straightened(&a.w.net, r).is_some(), "R is straightened on load, {out_of_order:?}");
     // (U's first piece has no partner, so a load keeps it a routed return whatever the repair does; T-5417 leaves the
     // return cleared above as it is through R's edits, where `back_watch` used to route it)
     a.w.net.keep_backs();
@@ -1075,7 +1109,7 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     assert!(saved_u.1.is_some());
     let mut b = api(true);
     assert!(b.load(&a.save()));
-    assert_ne!(b.w.net.line_stops(r), &[p, s, n, q], "R repaired");
+    assert_ne!(b.w.net.line_stops(r), &out_of_order[..], "R repaired");
     assert_eq!((b.w.net.line_path(u).to_vec(), b.w.net.line_back[u as usize].clone()), saved_u, "U loads as saved");
 }
 

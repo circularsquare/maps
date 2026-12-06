@@ -270,7 +270,9 @@ fn a_station_on_track_no_line_runs_rebuilds_no_line() {
         a.settle_owed();
         steps.push(step(&mut a));
         // on the line's own track, between its first two stations
-        let e = crate::track::net::path_edge(a.w.net.line_path(rl)[0]);
+        let e = a.w.net.line_path(rl).iter().map(|&p| crate::track::net::path_edge(p))
+            .min_by(|&p, &q| a.w.net.project(p, 1000.0, 0.0).1.total_cmp(&a.w.net.project(q, 1000.0, 0.0).1))
+            .unwrap();
         assert_eq!(a.add_station(0, e, 1000.0, 0.0, 120, "On the line".into()), 0, "{}", a.issues());
         a.settle_owed();
         steps.push(step(&mut a));

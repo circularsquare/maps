@@ -126,7 +126,8 @@ fn t4038_one_track_reversed_its_lines_moved_and_undone() {
         for l in [east, west] {
             assert!(runs(&a, l), "line {l} runs (rh {rh})");
         }
-        assert_eq!(a.w.net.line_path(east), &paths.0[..], "out east as before");
+        let edges_of = |p: &[PathEntry]| p.iter().map(|&e| path_edge(e)).collect::<Vec<_>>();
+        assert_eq!(edges_of(a.w.net.line_path(east)), edges_of(&paths.0), "out east as before");
         let back = a.w.net.back_path(east).unwrap();
         assert!(!west_on(&back, xm) && back.iter().any(|&p| path_edge(p) == bypass), "back over the bypass: {back:?}");
         assert!(a.w.net.line_path(west).iter().any(|&p| path_edge(p) == bypass) && !west_on(a.w.net.line_path(west), xm), "out west over the bypass");
@@ -457,7 +458,13 @@ fn t4770_a_one_track_platform_stays_through_a_way_change() {
 fn t4877_a_station_where_tracks_meet_moves_onto_the_double_for_two_tracks_one_way() {
     for rh in [true, false] {
         let (mut a, _, e, j, wx) = station_at_count_change(rh);
-        let l = line(&mut a, &[j, e]);
+        // End the line at a single-track station west of J so J stays an interior stop (no turnback on wx blocking J's move).
+        let west_end = node_near(&a, -2000.0, 0.0);
+        let (wx0, wy0) = (a.w.net.node_x[west_end as usize], a.w.net.node_y[west_end as usize]);
+        a.set_station_one(&[wx0, wy0]);
+        assert_eq!(a.add_station(1, west_end, wx0, wy0, 200, "S".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+        let l = line(&mut a, &[west_end, j, e]);
         let before = a.save();
         let nodes = alive(&a);
         assert_eq!(a.set_tracks_way(&[wx], &[slot(&a, wx, WAY_BA)], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
@@ -566,6 +573,7 @@ fn t4770_a_quad_switched_side_keeps_an_entry_on_its_pair() {
     let turned: Vec<u8> = ways.iter().map(|&w| if w == WAY_AB { WAY_BA } else if w == WAY_BA { WAY_AB } else { w }).collect();
     assert_eq!(a.w.net.slot_ways(xm), turned, "each track turned");
     assert_eq!(a.w.net.rekeyed(p).map(path_key), Some(recs[3 - east].key), "to its partner on the outer pair");
+    assert_eq!(a.set_stops(l, &[w, e]), 0, "{}", a.issues());
     assert!(runs(&a, l));
 }
 

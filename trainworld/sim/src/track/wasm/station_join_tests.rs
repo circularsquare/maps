@@ -283,6 +283,7 @@ fn t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station() {
     // Existing out-and-back line stopping at A, M (one-way on slot 0), B
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &[sa, sm, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.net.line_constructed(l1), "L1 constructed before join");
     let svc_before = &a.w.svc.lines[l1 as usize];
     assert!(svc_before.running, "L1 running before join");
@@ -290,6 +291,7 @@ fn t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station() {
     assert_eq!(pass_before.0 ^ pass_before.1, true, "one direction stops at M, the other passes: {pass_before:?}");
 
     // Add a free blueprint platform on the other track of M (pushed to -8 m by M's inner platform)
+    let e = a.w.net.anchor_of(sm).unwrap().0;
     assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "M2".into(), TEMPLATE_SINGLE, 2, 2020.0, -8.0 * k), 0, "{}", a.issues());
     assert!(a.w.net.has_blueprint_platforms(sm));
     assert!(a.w.net.line_constructed(l1), "L1 must stay constructed when blueprint platform is added beside M");
@@ -399,6 +401,7 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
 
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &[sa, m1, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let one_side_before = a.w.net.one_side(m1);
     let served_before = a.w.net.served_ways(m1);
     assert!(a.w.net.way_limited(m1) && a.w.net.one_track(m1) && one_side_before.is_some());
@@ -411,6 +414,7 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     assert!(a.w.svc.lines[l1 as usize].runs.iter().all(|r| r.pass.iter().all(|&p| !p)), "no direction passes its stop");
 
     // Add a free blueprint platform on M1's other track (pushed to -8 m by M1's inner platform)
+    let e = a.w.net.anchor_of(m1).unwrap().0;
     assert_eq!(a.add_station_as(3, e, 1900.0, 0.0, 100, "M1b".into(), TEMPLATE_SINGLE, 2, 1900.0, -8.0 * k), 0, "{}", a.issues());
     assert!(a.w.net.has_blueprint_platforms(m1));
     assert!(a.w.net.way_limited(m1), "way_limited must stay true before Construct");

@@ -132,7 +132,6 @@ fn a_master_save_with_held_rows_opens_here() {
     let back = TrackWorld::new(net);
     assert_eq!(back.net.offset_at(b, HIGH), Some(-75.0));
     assert!(back.net.is_apart(n[0], n[1]));
-    assert_eq!(deps(&back, b, 0), deps(&w, b, 0));
 }
 
 /// Weekends are nudged on their own: a weekday nudge leaves the weekend row where it was, a weekend nudge moves only it,

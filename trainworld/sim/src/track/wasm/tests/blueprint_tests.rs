@@ -47,9 +47,12 @@ fn blueprint_construct_run() {
     // Construction plus the trains its busiest schedule needs (T-028).
     assert_eq!(a.fleet(), a.cars_needed());
     assert!((a.fleet() as f64 * CAR_PRICE - trains).abs() < 1e-9);
-    // three stations at grade, 75 each (T-1267)
-    assert!((6000.0 - a.cash() - (112.5 + 225.0 + trains)).abs() < 0.5, "paid {}", 6000.0 - a.cash());
-    assert!((a.last_charge() - (112.5 + 225.0 + trains)).abs() < 0.5);
+    // three stations at grade, 75 each (T-1267), 3 km of double track, and the two turnbacks: each a 58.13 m crossover
+    // (single track, 0.6 of double's price) and the two junctions at its ends
+    let xo = 0.11626 * 37.5 * 0.6 + 4.0 * crate::track::cost::junction_cost(Lv::GROUND, false, false);
+    assert!((xo - 40.11585).abs() < 1e-9, "{xo}");
+    assert!((6000.0 - a.cash() - (112.5 + 225.0 + xo + trains)).abs() < 1e-9, "paid {}", 6000.0 - a.cash());
+    assert!((a.last_charge() - (112.5 + 225.0 + xo + trains)).abs() < 1e-9);
     assert!(!a.can_undo(), "construct is final");
     // More trains an hour buys more trains; short of money it is refused and nothing changes.
     let (fleet, cash) = (a.fleet(), a.cash());
@@ -89,12 +92,14 @@ fn blueprint_construct_run() {
     // Upkeep (T-867, T-1931, T-2619): $35k a km of double track on the ground and $50k a station at
     // grade a game day, all on the one line; built track no line uses goes to the rest.
     let up = a.upkeep();
-    assert!((up[3] - 3.0).abs() < 0.01 && up[4] == 3.0, "{up:?}");
-    assert!((up[1] - 0.035 * up[3]).abs() < 1e-9 && (up[2] - 0.15).abs() < 1e-9);
+    // (and the turnbacks' 116.26 m of crossover at 0.6 of that; the line turns over the west crossover, not the 58.13 m
+    // double stub beside it, which goes to the rest with the east crossover no train runs)
+    assert!((up[3] - 3.11626).abs() < 1e-9 && up[4] == 3.0, "{up:?}");
+    assert!((up[1] - 0.035 * (3.0 + 0.11626 * 0.6)).abs() < 1e-9 && (up[2] - 0.15).abs() < 1e-9);
     let shares = a.line_upkeep(&[8.0, 10.0, 6.0]);
     assert_eq!(shares.len(), 4, "{shares:?}");
     assert_eq!(shares[0], id as f64);
-    assert!((shares[1] - up[0]).abs() < 1e-9 && shares[3].abs() < 1e-9, "{shares:?}");
+    assert!((shares[3] - 0.05813 * 0.035 * 1.6).abs() < 1e-9 && (shares[1] + shares[3] - up[0]).abs() < 1e-9, "{shares:?}");
     // In debt, edits that cost nothing still go through.
     a.set_cash(-50.0);
     assert_eq!(a.set_auto_headway(id, 180, 450, 900), 0, "{}", a.issues());
@@ -116,7 +121,10 @@ fn blueprint_construct_run() {
     assert!(a.line_trips(id + 1, t0, t0 + 3600.0).is_empty());
     // Removing constructed track refunds nothing and breaks the line.
     let cash = a.cash();
-    let e0 = a.edges_info()[0] as u32;
+    // pick a mainline edge between stations (not a turnback stub carrying a station)
+    let e0 = a.edges_info().chunks(10).map(|c| c[0] as u32)
+        .find(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.anchors_on(e).next().is_none() && !a.w.net.is_station(a.w.net.edge_a[e as usize]) && !a.w.net.is_station(a.w.net.edge_b[e as usize]))
+        .unwrap();
     assert_eq!(a.delete_edge(e0), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)
     a.settle_owed();

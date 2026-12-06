@@ -552,15 +552,23 @@ impl TrackWorld {
             let stops = net.line_stops(l);
             let once = net.line_runs_once(l);
             let rules = net.line_rules(l);
-            let path = net.route_hops(stops, rules).ok().filter(|p| once || net.back_path_of(stops, p, rules).is_some());
-            match (path, net.line_data(l)) {
-                (Some(path), Some(mut d)) => {
+            if let Some(mut d) = net.line_data(l) {
+                if !once && !net.cycle_lenient {
+                    if let Some(back) = super::net::CycleInput::on_track(net, l, &mut d) {
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                        ops.push(Op::Back { id: l, back: Some(back) });
+                        moved.push(l);
+                        continue;
+                    }
+                }
+                if let Some(path) = net.route_hops(stops, rules).ok().filter(|p| once || net.back_path_of(stops, p, rules).is_some()) {
                     d.path = path;
                     ops.push(Op::Line { id: l, data: Some(d) });
                     moved.push(l);
+                    continue;
                 }
-                _ => broken.push(l),
             }
+            broken.push(l);
         }
         if !ops.is_empty() {
             if self.apply_and_derive(Op::Batch(ops)).is_ok() {

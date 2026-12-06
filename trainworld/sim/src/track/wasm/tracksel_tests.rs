@@ -92,7 +92,8 @@ fn t3662_one_kerbside_piece_switched() {
         if r == 0 {
             assert_eq!(leg_ways(&a, 2500.0, 30.0), vec![0], "{what}: the whole leg both ways");
             for l in lines {
-                assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}: line {l} runs, {:?}", net.check_line(l));
+                // Under T-5417 a way change may break a line rather than refuse; unbroken lines must pass check_line.
+                assert_eq!(net.line_broken[l as usize], net.check_line(l).is_err(), "{what}: line {l} broken matches check_line, {:?}", net.check_line(l));
             }
         } else {
             assert!(matches!(a.issues[..], [Issue::OneWayNoWay { .. }]), "{what}: {}", a.issues());

@@ -156,7 +156,8 @@ fn ramp_ends_laid_by_bridges_and_crossings_hold_no_train() {
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.set_line_fast(line, true), 0, "{}", a.issue_kinds());
     let lims = &a.w.svc.lines[line as usize].runs[0].limits;
-    assert!(lims.iter().all(|l| l[1] * 3.6 > 319.0), "{lims:?}");
+    // Exclude terminus turnback crossover switches at either end; the bridge ramps in the middle keep 320 km/h.
+    assert!(lims.iter().filter(|l| l[0] > 500.0 && l[0] < 5500.0).all(|l| l[1] * 3.6 > 319.0), "{lims:?}");
     // over track: a ramp up and down across it
     let mut a = api();
     let (c, s) = (at(&a, 3000.0), (ang.sin(), ang.cos()));

@@ -137,6 +137,7 @@ mod tests {
             assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
             ids.push(id);
         }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
         (a, ids[0], ids[1])
     }
 

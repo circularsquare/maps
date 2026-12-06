@@ -38,14 +38,32 @@ fn run(right_hand: bool, tracks: u8, side_y: Option<f64>, built: bool) -> (Track
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
+    let was_built = a.w.net.edge_built.iter().any(|&b| b);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+    if was_built && a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
     id
 }
 
 fn try_line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     let id = a.new_line_id();
     a.set_line_with_trains(id, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into())
+}
+
+/// A line arriving at its one-track end station the other way from the platform: taken, crossing onto the platform's
+/// track by crossovers laid with it and stopping there; undone after.
+fn ends_across_on_the_platforms_track(a: &mut TrackApi, stops: &[u32]) {
+    let before = a.save();
+    let singles = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).count();
+    let laid = singles(a);
+    assert_eq!(try_line(a, stops), 0, "{}", a.issue_kinds());
+    assert!(singles(a) > laid, "a crossover onto the platform's track");
+    let ls = a.w.svc.lines.last().unwrap();
+    assert!(ls.runs.iter().all(|r| r.pass.is_empty()), "stops on the platform");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
 }
 
 /// Users of the platform resources at `n`: (line, run).
@@ -99,13 +117,13 @@ fn the_running_side_picks_the_way() {
     assert!(a.station_one_heading(mid).cos() < -0.99, "north of the centre on the right: westbound");
 }
 
-/// A line ends at a one-track station only arriving on its platform's track; one stopping only where it
-/// passes is refused.
+/// A line ending at a one-track station drops the stop if the station is reversed under it (undo restores both), and a
+/// line passing through both ways flips which run stops when the station reverses. One arriving the other way reaches
+/// the platform's track by the turnback crossovers its cycle lays (T-5414: valid by reachability), stopping there.
 #[test]
 fn a_line_ends_there_only_on_the_platforms_track() {
     let (mut a, [s0, mid, s1]) = run(true, 2, Some(-10.0), true);
-    assert_eq!(try_line(&mut a, &[s1, mid]), 1, "arrives westbound");
-    assert!(a.issue_kinds().contains("OneTrackStop"), "{}", a.issue_kinds());
+    ends_across_on_the_platforms_track(&mut a, &[s1, mid]);
     let l = line(&mut a, &[s0, mid]);
     assert!(a.w.svc.lines[l as usize].running, "arrives eastbound and turns");
     // turned round under that line: succeeds and drops mid from the line, with undo restoring both (T-5249)
@@ -160,7 +178,7 @@ fn switching_to_one_track_keeps_the_way_its_lines_need() {
     line(&mut a, &[s1, mid]);
     assert_eq!(a.set_station_tracks(mid, true), 0, "{}", a.issue_kinds());
     assert!(a.station_one_heading(mid).cos() < -0.99, "westbound, the line's way in");
-    assert_ne!(try_line(&mut a, &[s0, mid]), 0, "eastbound in is the other way");
+    ends_across_on_the_platforms_track(&mut a, &[s0, mid]);
 }
 
 /// Saved and loaded: the way and the station's price stay.
@@ -227,6 +245,11 @@ fn a_flip_keeps_the_platform_on_its_track() {
     let sites = a.flip_right_hand();
     assert!(sites.chunks(2).any(|c| c[0] == 6.0 && c[1] as u32 == mid), "{sites:?}");
     assert!(a.station_one_heading(mid).cos() < -0.99, "the south track is westbound on the left");
+    // Re-lay the line after flipping running side so its turnback crossovers match left-hand running.
+    assert_eq!(a.set_line_with_trains(0, &[s0, mid, s1], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
     assert_eq!(a.w.svc.lines[0].runs[1].pass, Vec::<bool>::new());
     assert_eq!(a.w.svc.lines[0].runs[0].pass, vec![false, true, false]);
     let _ = PI;

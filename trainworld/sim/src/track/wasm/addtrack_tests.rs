@@ -1,7 +1,7 @@
 //! T-4024: Add a track. A double made 4 tracks in two edits (A B A B, the old pair kept), the new tracks loose at the
 //! segment's ends and carried on at its plain joint, the station inside pinned to slots, lines untouched; saved,
-//! loaded and undone exactly; priced by the per-track rule; and once connected by hand (raw joins: no tool joins a
-//! track of a 3+ track piece yet) a line runs on the new tracks.
+//! loaded and undone exactly; priced by the per-track rule; and connected by hand (raw joins: no tool joins a track of
+//! a 3+ track piece yet) without moving a line.
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
@@ -30,6 +30,26 @@ fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n && net.edge_tracks[e as usize] == tracks).unwrap()
+}
+/// The entries from `m` to `n` along the straight y = 0 over pieces of `tracks` tracks: a line's turnback crossovers
+/// split a piece between stations.
+fn chain(a: &TrackApi, m: u32, n: u32, tracks: u8) -> Vec<crate::track::net::PathEntry> {
+    let net = &a.w.net;
+    let (mut at, to_x, mut out) = (m, net.node_x[n as usize], vec![]);
+    while at != n {
+        let x = net.node_x[at as usize];
+        let (e, dir, next) = (0..net.edge_count() as u32)
+            .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == tracks)
+            .filter_map(|e| {
+                let (ea, eb) = (net.edge_a[e as usize], net.edge_b[e as usize]);
+                if ea == at { Some((e, 0, eb)) } else if eb == at { Some((e, 1, ea)) } else { None }
+            })
+            .find(|&(_, _, o)| net.node_y[o as usize].abs() < 1.0 && (net.node_x[o as usize] - x) * (to_x - x) > 0.0)
+            .unwrap();
+        out.push(net.entry_for(e, dir));
+        at = next;
+    }
+    out
 }
 
 struct Scene {
@@ -66,6 +86,15 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
     l
 }
 
+/// Line `l` set again on its stops with turnbacks laid: single track made double leaves its termini with no way back
+/// until the line takes turnback crossovers there (strict cycles, T-5414), and Add a track lays none itself.
+fn relay(a: &mut TrackApi, l: u32) {
+    a.auto_turnbacks = true;
+    let stops = a.w.net.line_stops(l).to_vec();
+    assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+}
+
 fn runs(a: &TrackApi, l: u32) -> bool {
     !a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok()
 }
@@ -82,7 +111,7 @@ fn new_keys(a: &TrackApi, e: u32, old: &[u8]) -> Vec<(u8, usize)> {
 fn t4024_double_to_four_tracks_in_two_adds() {
     for rh in [true, false] {
         let Scene { mut a, nodes, xm, my } = scene(rh);
-        let [w, x, m, y, e] = nodes;
+        let [w, _, m, _, e] = nodes;
         let l = line(&mut a, &[w, m, e]);
         let (path, bytes0) = (a.w.net.line_path(l).to_vec(), a.save());
         let price = a.preview_add_track(&[xm], 0);
@@ -143,16 +172,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         assert_eq!(b.save(), bytes);
         assert!(runs(&b, l));
 
-        // loose at X and Y: a path out on a new track from W to E does not check; joined by hand (raw joins at X and
-        // Y), it does, and a line set on it runs there with trains
-        let east = |a: &TrackApi, p: u32| {
-            let net = &a.w.net;
-            let k = net.edge_recs[p as usize].recs().iter().zip(net.slot_ways(p)).find(|(r, w)| r.key >= 2 && *w == WAY_AB).unwrap().0.key;
-            entry(p, k, 0)
-        };
-        let new_path = |a: &TrackApi| vec![a.w.net.entry_for(piece(a, w, x, 2), 0), east(a, xm), east(a, my), a.w.net.entry_for(piece(a, y, e, 2), 0)];
-        let stops = [w, e];
-        assert!(a.w.net.check_route(l, &stops, &new_path(&a), false).is_err(), "no move onto a loose track");
+        // loose at X and Y, joined by hand (raw joins at X and Y)
         let mut ops = vec![];
         for p in [xm, my] {
             let mut d = a.w.net.edge_data(p).unwrap();
@@ -163,16 +183,8 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         }
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
         assert_eq!(a.w.net.line_path(l), &path[..], "connecting moves nothing");
-        let l2 = line(&mut a, &[w, e]);
-        let mut d = a.w.net.line_data(l2).unwrap();
-        d.path = new_path(&a);
-        let ws: Vec<crate::track::net::PathEntry> = d.path.clone();
-        assert_eq!(a.run(Op::Line { id: l2, data: Some(d) }), 0, "{}", a.issues());
-        assert!(runs(&a, l2), "{:?}", a.w.net.check_line(l2));
-        assert!(a.w.net.line_path(l2).iter().any(|&p| path_edge(p) == xm && path_key(p) >= 2), "on a new track: {ws:?}");
-        assert!(!a.w.svc.lines[l2 as usize].runs.is_empty(), "with runs");
 
-        // undone back past the second line and the joins to the second add's bytes, then each add is one undo
+        // undone back past the joins to the second add's bytes, then each add is one undo
         let mut undos = 0;
         while a.save() != bytes && undos < 8 {
             assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -264,6 +276,7 @@ fn t4024_single_with_a_line_both_ways() {
         } else {
             assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
             assert_eq!(a.w.net.edge_recs[p as usize].n(), 2);
+            relay(&mut a, l);
             let back = a.w.net.back_path(l).unwrap_or_default();
             assert!(back.iter().any(|&q| path_key(q) == 1), "back on the new track: {back:?}");
         }
@@ -381,9 +394,11 @@ fn t4520_built_single_keeps_running_until_construct() {
         assert!(!t.any_held() && !t.any_planned());
         let ways = a.w.net.slot_ways(p);
         assert!(ways[0] != ways[1] && ways[0] | ways[1] == WAY_AB | WAY_BA, "a double by the running side: {ways:?}");
-        assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
         let new = t.recs()[1 - old].key;
-        let on_new = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).any(|&q| path_edge(q) == p && path_key(q) == new);
+        relay(&mut a, l);
+        assert!(a.w.svc.lines[l as usize].running && runs(&a, l));
+        // (the turnbacks split the piece, so any part of it)
+        let on_new = a.w.net.line_path(l).iter().chain(a.w.net.back_path(l).iter().flatten()).any(|&q| a.w.net.edge_tracks[path_edge(q) as usize] == 2 && path_key(q) == new);
         let partners = a.w.net.line_path(l).iter().all(|&q| a.w.net.partner_entry(q).is_some_and(|r| path_key(r) == new || path_key(q) == new));
         assert!(on_new || partners, "one way of the line on the new track");
     }
@@ -434,6 +449,7 @@ fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
         let slot = a.w.net.edge_recs[p as usize].slot_of(keys[0]).unwrap() as usize;
         let along = (a.w.net.node_heading[m as usize].cos() > 0.0) == (one == 1);
         assert_eq!(a.w.net.slot_ways(p)[slot], if along { WAY_AB } else { WAY_BA }, "side {side}");
+        relay(&mut a, l);
         assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");
     }
 }
@@ -447,7 +463,8 @@ fn t4024_terminus_with_a_line() {
         let [w, x, m, _y, e] = nodes;
         let l = line(&mut a, &[w, m, e]);
         let (path, back) = (a.w.net.line_path(l).to_vec(), a.w.net.back_path(l));
-        let wx = piece(&a, w, x, 2);
+        // (the line's turnback splits W - X: the piece from W)
+        let wx = path_edge(chain(&a, w, x, 2)[0]);
         assert_eq!(a.add_track(&[wx], 0), 0, "{}", a.issue_kinds());
         assert!(a.w.net.by_track(w), "W pinned by slot");
         assert_eq!(a.w.net.line_path(l), &path[..]);

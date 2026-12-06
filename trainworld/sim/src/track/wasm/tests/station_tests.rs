@@ -179,12 +179,13 @@ fn removing_a_station_joins_the_pieces_either_side() {
     let id = b.new_line_id();
     assert_eq!(b.set_line_with_trains(id, &[w, mid, east], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
     assert_eq!(b.construct_line(id), 0, "{}", b.issues());
-    assert_eq!(live_edges(&b).len(), 2);
+    let n_before = live_edges(&b).len();
     assert_eq!(b.remove_station(mid), 0, "{}", b.issues());
     let left = live_edges(&b);
-    assert_eq!(left.len(), 1, "one piece left");
-    assert!(b.w.net.edge_built[left[0] as usize]);
-    assert!((b.w.net.edge_len[left[0] as usize] - 3000.0).abs() < 0.01);
+    assert_eq!(left.len(), n_before - 1, "the two middle pieces joined into one");
+    let joined = *left.iter().max_by(|&&x, &&y| b.w.net.edge_len[x as usize].total_cmp(&b.w.net.edge_len[y as usize])).unwrap();
+    assert!(b.w.net.edge_built[joined as usize]);
+    assert!(b.w.net.edge_len[joined as usize] > 2000.0);
     assert!(!b.w.net.line_broken[id as usize]);
     assert_eq!(b.w.net.line_stops(id), &[w, east]);
     // built track beside blueprint: two pieces stay

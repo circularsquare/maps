@@ -379,7 +379,9 @@ impl Network {
             .filter(|&n| e != f && (n == self.edge_a[i_f] || n == self.edge_b[i_f]))
             .collect();
         for (s1, s2, overlap) in hits {
-            let (x, y, _) = geom::pos_at(self.edge_pieces(e), s1);
+            // taken on the smaller-id edge, so a crossing found again from its other edge keeps its exact place
+            // (the capacity pass keeps its resource when neither edge changed)
+            let (x, y, _) = if e <= f { geom::pos_at(self.edge_pieces(e), s1) } else { geom::pos_at(self.edge_pieces(f), s2) };
             if shared.iter().any(|&n| frame::wrap_dx(self.node_x[n as usize] - x).hypot(self.node_y[n as usize] - y) < SHARED_NODE_CLEAR * self.k_at(y)) {
                 continue;
             }

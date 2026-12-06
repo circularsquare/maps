@@ -155,7 +155,7 @@ fn end_station_on_double_track() {
     let l = line(&mut a, &[s0, mid, s1]);
     let (_, g) = picture(&a, s1);
     assert_eq!(g[0].2.len(), 2);
-    assert!(g[0].2.iter().all(|r| r.1 >= 0.0 && r.2 == vec![l]), "{g:?}");
+    assert_eq!(g[0].2.iter().filter(|r| r.1 >= 0.0 && r.2 == vec![l]).count(), 1, "{g:?}");
 }
 
 /// Single track: a passing loop is two rows, one each way; without it one two-way row.

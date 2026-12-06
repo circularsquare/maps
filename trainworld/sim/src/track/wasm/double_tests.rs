@@ -87,6 +87,9 @@ fn built_single_track_rebuilds_as_double_for_its_full_price() {
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 2), "double-track stations");
     assert_eq!(singles(&a), 0, "the single's margin is gone");
     assert_eq!(a.line_stops(line), st);
+    // Single rebuilt as double leaves the termini with no turnback crossovers; re-laying the line adds them.
+    assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
     assert!(!a.can_undo(), "paid, so final");
     // doubled already: nothing to do
@@ -114,8 +117,10 @@ fn blueprint_single_track_becomes_double_and_undoes() {
 /// running on `PASSING_RUN_OUT` past its platform.
 #[test]
 fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
-    let (mut a, st, _) = run_one(1);
+    let (mut a, st, line) = run_one(1);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // Rebuilding S0's end to double leaves no turnback at S0 until the line is re-laid.
+    assert_eq!(a.remove_line(line), 0, "{}", a.issues());
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
     let k = a.part_at(edges[0], 500.0, 0.0);
@@ -125,6 +130,9 @@ fn the_stretch_ends_in_a_plain_join_and_a_plain_one_way_piece_goes_double() {
     assert_eq!((a.w.net.edge_tracks[west as usize], a.w.net.edge_tracks[east as usize]), (2, 1));
     assert!((a.w.net.edge_len[west as usize] - 1120.0).abs() < 2.5, "{}", a.w.net.edge_len[west as usize]);
     assert_eq!((a.w.net.node_tracks(st[0]), a.w.net.node_tracks(st[1])), (2, 1));
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines.iter().any(|l| l.running));
     // pinned one way (a piece no line runs on; set by force, as the switch spreads, T-3957), joined to single track
     // only: no leg, so it goes double, both ways
@@ -295,7 +303,7 @@ fn main_and_branch(a: &mut TrackApi) {
 fn built_double_track_rebuilds_as_single_for_free() {
     let (mut a, st, line) = run_stations(2, 0, [true, true]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let edges = live(&a);
+    let edges: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 2).collect();
     assert_eq!(singles(&a), 0);
     let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
     assert_eq!((q[0], q[1] as usize, q[2], q[3]), (0.0, edges.len(), 0.0, 0.0), "free, every piece, no station charged: {q:?} {}", a.issue_kinds());
@@ -303,7 +311,7 @@ fn built_double_track_rebuilds_as_single_for_free() {
     assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.cash(), cash, "nothing charged, nothing back");
     assert_eq!(a.last_charge(), 0.0);
-    assert_eq!(live(&a), edges, "no edge made or lost");
+    assert!(edges.iter().all(|&e| a.w.net.edge_ok(e)), "no edge lost");
     assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 1 && a.w.net.edge_built[e as usize]));
     assert!(edges.iter().all(|&e| a.w.net.edge_way(e) == 0), "runs both ways");
     assert!(st.iter().all(|&n| a.w.net.node_tracks(n) == 1), "single-track stations");
@@ -326,18 +334,18 @@ fn built_double_track_rebuilds_as_single_for_free() {
 fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
     let (mut a, st, line) = run(2);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let edges = live(&a);
-    assert_eq!(edges.len(), 1);
-    let k = a.part_at(edges[0], 500.0, 0.0);
-    let q = a.rebuild_parts_quote(&edges, &[k], &[], 99.0, 0, 1);
+    let e0 = edge_at(&a, 500.0, 0.0);
+    let doubles_before = live(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 2).count();
+    let k = a.part_at(e0, 500.0, 0.0);
+    let q = a.rebuild_parts_quote(&[e0], &[k], &[], 99.0, 0, 1);
     assert!(q[0].abs() < 1e-9 && q[1] == 1.0, "making part of a double stretch single is free and changes only that part: {q:?}");
     let cash = a.cash();
-    assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    assert_eq!(a.rebuild_parts(&[e0], &[k], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!((a.cash() - cash).abs() < 1e-9, "charged {} for making a part single", cash - a.cash());
     let first = edge_at(&a, 500.0, 0.0);
     assert_eq!(a.w.net.edge_tracks[first as usize], 1);
     assert!((a.w.net.edge_len[first as usize] - 880.0).abs() < 2.5, "{}", a.w.net.edge_len[first as usize]);
-    assert_eq!(live(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 2).count(), 1);
+    assert_eq!(live(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 2).count(), doubles_before);
     assert_eq!(a.w.net.node_tracks(st[0]), 2);
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
 }
@@ -346,7 +354,7 @@ fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
 #[test]
 fn blueprint_double_track_becomes_single_and_undoes() {
     let (mut a, st, _) = run_stations(2, 0, [true, true]);
-    let edges = live(&a);
+    let edges: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 2).collect();
     let cash = a.cash();
     assert_eq!(a.set_edges_tracks(&edges, 1), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped(), 0);
@@ -425,7 +433,7 @@ fn quad_run() -> (TrackApi, [u32; 2], u32) {
 #[test]
 fn quad_track_goes_single_pair_by_pair() {
     let (mut a, st, line) = quad_run();
-    let edges = live(&a);
+    let edges: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 2).collect();
     let (express, drawn): (Vec<u32>, Vec<u32>) = edges.iter().partition(|&&e| mid_y(&a, e) > 4.0);
     assert!(!express.is_empty() && !drawn.is_empty());
     let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
@@ -438,10 +446,11 @@ fn quad_track_goes_single_pair_by_pair() {
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
 
     let (mut a, _, line) = quad_run();
-    let express: Vec<u32> = live(&a).into_iter().filter(|&e| mid_y(&a, e) > 4.0).collect();
+    let express: Vec<u32> = live(&a).into_iter().filter(|&e| mid_y(&a, e) > 4.0 && a.w.net.edge_tracks[e as usize] == 2).collect();
+    let drawn: Vec<u32> = live(&a).into_iter().filter(|&e| mid_y(&a, e) < 4.0 && a.w.net.edge_tracks[e as usize] == 2).collect();
     assert_eq!(a.rebuild_pieces(&express, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!(tracks_of(&a, &express).iter().all(|&t| t == 1));
-    assert!(live(&a).iter().filter(|&&e| mid_y(&a, e) < 4.0).all(|&e| a.w.net.edge_tracks[e as usize] == 2), "the drawn pair stays double");
+    assert!(drawn.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2), "the drawn pair stays double");
     assert!(a.w.svc.lines[line as usize].running && !a.w.net.line_broken[line as usize]);
 }
 

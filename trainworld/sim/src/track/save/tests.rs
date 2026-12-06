@@ -692,7 +692,15 @@ fn boarding_only_stops_round_trip_and_undo() {
     use crate::track::net::pack_only;
     use crate::track::span::{line_span, stop_span};
     use crate::track::world::{Op, TrackWorld};
-    let mut w = TrackWorld::new(decode(&sample()).unwrap());
+    let mut net = decode(&sample()).unwrap();
+    // single track so the bare two-stop sample runs under strict cycles without turnbacks
+    let mut e0 = net.edge_data(0).unwrap();
+    e0.tracks = Tracks::new(1);
+    net.set_edge(0, Some(e0)).unwrap();
+    let mut ld = net.line_data(0).unwrap();
+    ld.path = vec![net.entry_for(0, 0)];
+    net.set_line(0, Some(ld)).unwrap();
+    let mut w = TrackWorld::new(net);
     let bytes = encode(&w.net);
     assert!(!bytes.windows(4).any(|x| x == b"LBO2"), "none: no block");
     let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();

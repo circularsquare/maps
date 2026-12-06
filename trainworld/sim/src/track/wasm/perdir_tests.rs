@@ -297,6 +297,9 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
             for order in [[out_st, in_st], [in_st, out_st]] {
                 let l = a.new_line_id();
                 assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
+                if built && a.blueprint_cost() > 0.0 {
+                    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+                }
                 let tag = format!("Y right_hand={right_hand} built={built} order={order:?}");
                 assert_eq!(a.add_stop(l, order[0]), 0, "{tag} tap 1: {}", a.issues());
                 assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap 1 stops");
@@ -342,6 +345,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert_eq!(a.w.net.line_picks(l), &[(s_out, s_in)], "right_hand={right_hand}");
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
         // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
+        a.auto_turnbacks = false;
         assert!(a.insert_stop(l, back_branch).is_empty(), "right_hand={right_hand}: reversing one-track stop refused");
         assert_ne!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: add_stop refuses reversing one-track stop");
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");

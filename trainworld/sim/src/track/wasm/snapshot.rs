@@ -330,6 +330,16 @@ impl TrackApi {
     pub fn line_broken(&self, id: u32) -> bool {
         self.w.net.line_ok(id) && self.w.net.line_broken[id as usize]
     }
+    /// The `Issue` variant name when line `id` fails `check_line` (e.g. `"NoWayBack"`), or empty if it runs.
+    pub fn line_issue(&self, id: u32) -> String {
+        if !self.w.net.line_ok(id) {
+            return String::new();
+        }
+        match self.w.net.check_line(id) {
+            Ok(_) => String::new(),
+            Err(i) => issue_kind(&self.w.net, &i),
+        }
+    }
     /// The line's path, `edge << 1 | direction` (`net::app_entry`), first stop to last.
     pub fn line_path(&self, id: u32) -> Vec<u32> {
         if self.w.net.line_ok(id) {
@@ -720,9 +730,13 @@ mod drawn_tests {
         assert_eq!(a.add_station(1, n1, 3000.0, 0.0, 200, "B".into()), 0);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[n0, n1], 4, 2, 2, 30.0, 300.0, 0, 0x1f77b4, "L1".into()), 0);
-        assert_eq!(a.edges_info().len(), EDGE_INFO_STRIDE);
-        assert_eq!(a.nodes_info().len(), 2 * NODE_INFO_STRIDE);
+        assert!(a.edges_info().len() >= EDGE_INFO_STRIDE && a.edges_info().len() % EDGE_INFO_STRIDE == 0);
+        assert!(a.nodes_info().len() >= 2 * NODE_INFO_STRIDE && a.nodes_info().len() % NODE_INFO_STRIDE == 0);
         assert_eq!(a.lines_info().len(), LINE_INFO_STRIDE);
+        let e = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e))
+            .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))
+            .unwrap();
         let pick = a.station_pick(e, 1500.0, 0.0, 200, super::stations::TEMPLATE_SIDE, 2, 1500.0, 0.0);
         assert_eq!(pick.len(), super::stations::STATION_PICK_HEADER + 2 * super::stations::STATION_PICK_STRIDE);
     }

@@ -921,6 +921,13 @@ pub fn state_at(ph: &[Phase], t: f64) -> (f64, f64) {
     (p.s + p.v * tau + 0.5 * p.a * tau * tau, p.v + p.a * tau)
 }
 
+/// Whether speed limit `v` coming after `before` is the same limit: within a thousandth of it. The parts of one curve cut
+/// at a node, a turnback or an anchor are each fitted again from node positions held to the millimetre, so their curve
+/// limits differ in the fourth digit, and a curve should run the same whatever cuts it.
+pub fn same_limit(before: f64, v: f64) -> bool {
+    (before - v).abs() <= 1e-3 * before
+}
+
 /// Widen every restriction by `half` on each side (the whole train must be under a limit while
 /// any of it is on the restricted piece; positions are of the train's middle). `raw` are
 /// breakpoints `[s, v]` from 0 to `len`.
@@ -952,7 +959,7 @@ pub fn widen(raw: &[[f64; 2]], len: f64, half: f64) -> Vec<[f64; 2]> {
             v = v.min(raw[k][1]);
             k += 1;
         }
-        if out.last().map_or(true, |l| l[1] != v) {
+        if out.last().map_or(true, |l| !same_limit(l[1], v)) {
             out.push([w[0], v]);
         }
     }

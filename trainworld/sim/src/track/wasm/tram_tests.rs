@@ -585,6 +585,7 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 0, DEFAULT_DWELL_S, 120.0, 2, 0, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let turns = |a: &TrackApi| {
         let cap = &a.w.svc.cap;
         let r = (0..cap.res.len()).find(|&r| cap.res[r].node == t && cap.res[r].kind == ResKind::Terminus).unwrap();

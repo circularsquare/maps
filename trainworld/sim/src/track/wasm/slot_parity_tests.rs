@@ -127,6 +127,10 @@ fn t5445_closed_track_no_platform_at_slot_station() {
         a.w.apply(Op::Station { node: n, data: Some(data(vec![Slot(0), Slot(1), Slot(2), Slot(3)])) }).unwrap();
     }
     let express = line(&mut a.w, &[w, e], [4.0; 3]);
+    let pieces: Vec<u32> = (0..a.w.net.edge_count() as u32)
+        .filter(|&p| a.w.net.edge_ok(p) && a.w.net.edge_tracks[p as usize] == 4 && (a.w.net.edge_a[p as usize] == m || a.w.net.edge_b[p as usize] == m))
+        .collect();
+    assert_eq!(pieces.len(), 2);
     assert_eq!(a.set_tracks_purpose(&pieces, &[0, 0], &[express], false), 0, "{}", a.issues());
     let local = line(&mut a.w, &[w, m, e], [4.0; 3]);
     let net = &a.w.net;

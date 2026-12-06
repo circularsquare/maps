@@ -63,14 +63,24 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
 /// with no such way is left as it was, broken. Adds the lines changed to `changed`.
 fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_path(l).iter().all(|&p| net.dir_ok(p)) {
+        let back_ok = net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_none_or(|b| b.path.iter().all(|&p| net.dir_ok(p)));
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || (net.line_path(l).iter().all(|&p| net.dir_ok(p)) && back_ok) {
             continue;
         }
         let stops = net.line_stops(l).to_vec();
         let once = net.line_runs_once(l);
         let rules = net.line_rules(l);
-        let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
         let mut d = net.line_data(l).unwrap();
+        if !once && !net.cycle_lenient {
+            if let Some(back) = crate::track::net::CycleInput::on_track(net, l, &mut d) {
+                if net.set_line(l, Some(d)).is_ok() {
+                    let _ = net.set_back(l, Some(back));
+                    changed.push(l);
+                }
+                continue;
+            }
+        }
+        let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
         d.path = path;
         if net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
@@ -117,6 +127,9 @@ impl TrackApi {
                         b.name.clear();
                     }
                 }
+                // a save from before full cycles is derived as its build judged its lines, until `mend_old_cycles`
+                net.cycle_lenient = level <= save::OLD_CYCLES;
+                self.mend = Default::default();
                 // T-3961: a save from before stations were anchors has its station nodes joined into anchors
                 self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
                 self.impact.clear();
@@ -127,11 +140,11 @@ impl TrackApi {
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
                     self.w.reload_with(false, true);
                 }
-                // T-5049: older saves from before real turnback crossovers lay built turnbacks free at load
-                // (before `reroute_against_ways` so mid-run reversals at headshunts/switchbacks keep their crossovers).
-                if level <= save::OLD_TURNBACKS && self.lay_old_turnbacks() {
-                    self.w.reload();
+                // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
+                if self.w.net.cycle_lenient {
+                    self.mend_old_cycles(level <= save::OLD_TURNBACKS);
                 }
+                let was = self.lines_before_repairs();
                 let mut changed = vec![];
                 reroute_against_ways(&mut self.w.net, &mut changed);
                 stop_every_pass(&mut self.w.net, &mut changed);
@@ -143,11 +156,14 @@ impl TrackApi {
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
                     // that cannot be leaves the others joined; every other line stays as saved (rule 2)
                     let mut joined = false;
-                    for l in changed {
+                    for &l in &changed {
                         let ops = self.cycle_run_ops(l, false);
                         joined |= !ops.is_empty() && self.w.sketch(Op::Batch(ops), false).is_ok();
                     }
                     if joined {
+                        self.w.reload();
+                    }
+                    if self.undo_worse(&was, &changed) {
                         self.w.reload();
                     }
                 }
@@ -191,6 +207,14 @@ impl TrackApi {
         }
     }
 
+    /// The lines the last load's one-time cycle mend mended (a save from before full cycles).
+    pub fn load_mended(&self) -> Vec<u32> {
+        self.mend.mended.clone()
+    }
+    /// The lines that ran in the last load's save but that its mend could not give a full cycle: they stop.
+    pub fn load_stopped(&self) -> Vec<u32> {
+        self.mend.stopped.iter().filter(|x| matches!(x.1, Issue::NoWayBack { .. })).map(|x| x.0).collect()
+    }
     /// The save's bytes in another frame (`frame_kind` numbers), see `save::convert_frame`. Empty if
     /// the bytes are not a save.
     pub fn convert_save_frame(bytes: &[u8], kind: u8) -> Vec<u8> {

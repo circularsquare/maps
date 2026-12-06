@@ -102,9 +102,16 @@ fn t4827_each_pairs_line_stops_at_its_own_anchor() {
         let mut stops: Vec<u32> = m.iter().copied().filter(|&n| on(&a, n)[0].0 == piece).collect();
         stops.sort_by(|&p, &q| a.w.net.node_x[p as usize].total_cmp(&a.w.net.node_x[q as usize]));
         assert_eq!(stops.len(), 2);
+        let y_pair = a.w.net.node_y[a.w.net.edge_a[piece as usize] as usize];
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-        assert!(a.line_path(id).iter().all(|&p| (p >> 1) as u32 == piece), "the line stays on its pair");
+        assert!(
+            a.line_path(id).iter().all(|&p| {
+                let e = (p >> 1) as u32;
+                (a.w.net.node_y[a.w.net.edge_a[e as usize] as usize] - y_pair).abs() < 1.0
+            }),
+            "the line stays on its pair"
+        );
         assert_eq!(a.w.net.line_stops(id), &stops[..]);
     }
 }

@@ -3,7 +3,7 @@
 //! edit) gets the stops, path and figures of the same line at the same station splitting the piece at a node.
 
 use super::super::super::capacity::ResKind;
-use super::super::super::net::{app_entry, app_path, path_edge};
+use super::super::super::net::{app_path, path_edge};
 use super::super::super::wasm::TrackApi;
 use super::super::super::world::Op;
 use super::*;
@@ -24,35 +24,17 @@ fn at(w: &TrackWorld, x: f64, y: f64) -> u32 {
     }).unwrap()
 }
 
-/// Line `l`'s path in the anchor twin's piece ids: the split twin's second half (`second`) is the whole piece `e`, and
-/// pieces made after the split take one id less; the halves' two entries are one.
-fn mapped(w: &TrackWorld, l: u32, e: u32, second: Option<u32>) -> Vec<u32> {
-    let mut out: Vec<u32> = vec![];
-    for &p in w.net.line_path(l) {
-        let (piece, dir) = (path_edge(p), app_entry(p) & 1);
-        let piece = match second {
-            Some(s) if piece == s => e,
-            Some(s) if piece > s => piece - 1,
-            _ => piece,
-        };
-        let x = piece << 1 | dir;
-        if out.last() != Some(&x) {
-            out.push(x);
-        }
-    }
-    out
-}
-
-/// The twins agree: every line's stops, its path in piece terms, its runs' figures and every capacity resource.
-fn same(what: &str, split: &TrackWorld, cut: &TrackWorld, e: u32, m: u32, rel: f64) {
-    // the split's second half: the piece from its station node
-    let s = (0..split.net.edge_count() as u32).find(|&k| split.net.edge_ok(k) && split.net.edge_a[k as usize] == m);
-    assert!(s.is_some(), "{what}");
+/// The twins agree: every line's stops, its runs' stops, its runs' figures and every capacity resource. Paths are held to
+/// each other by the runs' figures, not piece ids: the turnbacks the lines lay split the two twins' pieces under different
+/// ids.
+fn same(what: &str, split: &TrackWorld, cut: &TrackWorld, m: u32, rel: f64) {
+    assert!((0..split.net.edge_count() as u32).any(|k| split.net.edge_ok(k) && split.net.edge_a[k as usize] == m), "{what}: the split's station node");
     assert_eq!(split.net.line_count(), cut.net.line_count(), "{what}");
     for l in 0..split.net.line_count() as u32 {
         assert_eq!(split.net.line_stops(l), cut.net.line_stops(l), "{what}: line {l}'s stops");
-        assert_eq!(mapped(split, l, e, s), mapped(cut, l, e, None), "{what}: line {l}'s path");
         assert_eq!(split.net.line_broken[l as usize], cut.net.line_broken[l as usize], "{what}: line {l}");
+        let runs = |w: &TrackWorld| w.svc.lines[l as usize].runs.iter().map(|r| r.stop_idx.iter().map(|&k| r.nodes[k as usize]).collect::<Vec<_>>()).collect::<Vec<_>>();
+        assert_eq!(runs(split), runs(cut), "{what}: line {l}'s runs' stops");
     }
     agree(&format!("runs, {what}"), &run_figures(split), &run_figures(cut), rel);
     agree(&format!("capacity, {what}"), &cap_figures(split), &cap_figures(cut), rel);
@@ -65,12 +47,19 @@ fn at_node(w: &TrackWorld, k: ResKind, m: u32) -> usize {
 
 const COMBOS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (true, true)];
 
+/// How close the twins' figures are: to the bit on straight track. On a curve the turnback crossovers cut the arc into
+/// parts, and `split_plan` gives each part the radius that ends its curve on the millimetre grid, so the parts' curve
+/// limits (and the times run under them) differ in the fifth digit.
+fn rel(curved: bool) -> f64 {
+    if curved { 1e-4 } else { 1e-12 }
+}
+
 /// A new line ending at the station, and one starting there the other way, made as the Lines tab makes them.
 #[test]
 fn t4036_terminus_at_anchor_as_split() {
     for (single, curved) in COMBOS {
         let what = format!("single {single} curved {curved}");
-        let (split, cut, e, m) = twins(single, curved);
+        let (split, cut, _, m) = twins(single, curved);
         let mut out = vec![];
         for w in [split, cut] {
             let (b0, a, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 9000.0, 0.0));
@@ -86,8 +75,7 @@ fn t4036_terminus_at_anchor_as_split() {
         }
         let cut = out.pop().unwrap();
         let split = out.pop().unwrap();
-        let rel = if curved { 2e-5 } else { 1e-12 };
-        same(&what, &split, &cut, e, m, rel);
+        same(&what, &split, &cut, m, rel(curved));
         // the lines end there: each run of both stands at the station's platform, and turns there
         let ends = |w: &TrackWorld| (3..5).all(|l| w.svc.lines[l].runs.iter().all(|r| r.nodes.first() == Some(&m) || r.nodes.last() == Some(&m)));
         assert!(ends(&cut) && ends(&split), "{what}");
@@ -145,7 +133,7 @@ fn t4036_reads_of_a_line_ending_at_anchor_as_split() {
 fn t4036_stop_clicked_at_anchor_as_split() {
     for (single, curved) in COMBOS {
         let what = format!("single {single} curved {curved}");
-        let (split, cut, e, m) = twins(single, curved);
+        let (split, cut, _, m) = twins(single, curved);
         let mut out = vec![];
         for w in [split, cut] {
             let (b0, a) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0));
@@ -167,7 +155,7 @@ fn t4036_stop_clicked_at_anchor_as_split() {
         }
         let cut = out.pop().unwrap();
         let split = out.pop().unwrap();
-        same(&what, &split, &cut, e, m, if curved { 2e-5 } else { 1e-12 });
+        same(&what, &split, &cut, m, rel(curved));
         assert!(cut.svc.lines[0].runs.iter().all(|r| r.nodes.contains(&m) && !r.passes(1)), "{what}");
     }
 }
@@ -177,7 +165,7 @@ fn t4036_stop_clicked_at_anchor_as_split() {
 fn t4036_rerouted_to_anchor_as_split() {
     for (single, curved) in COMBOS {
         let what = format!("single {single} curved {curved}");
-        let (split, cut, e, m) = twins(single, curved);
+        let (split, cut, _, m) = twins(single, curved);
         let mut out = vec![];
         for w in [split, cut] {
             let (c, d) = (at(&w, 6000.0, 0.0), at(&w, 9000.0, 0.0));
@@ -185,7 +173,9 @@ fn t4036_rerouted_to_anchor_as_split() {
             let id = api.world_mut().net.alloc_line();
             assert_eq!(api.set_line_with_trains(id, &[d, m], 4, 2, 1, 30.0, 180.0, 0, 0, format!("T{id}")), 0, "{what}: {}", api.issue_text());
             let w = api.world_mut();
-            let cd = (0..w.net.edge_count() as u32).find(|&k| w.net.edge_ok(k) && w.net.edge_a[k as usize] == c && w.net.edge_b[k as usize] == d).unwrap();
+            // the piece from C towards D (D's turnback ends it short of D)
+            let cd = (0..w.net.edge_count() as u32).find(|&k| w.net.edge_ok(k) && w.net.edge_a[k as usize] == c && w.net.node_x[w.net.edge_b[k as usize] as usize] > 6000.0).unwrap();
+            assert!(w.net.edge_b[cd as usize] == d || w.net.edge_len[cd as usize] > 2500.0, "{what}");
             // C to D split at P and Q (stations take no junction), and a way round P to Q by E
             let split_at = |w: &mut TrackWorld, e: u32, s: f64| {
                 let (node, new_edge) = (w.net.alloc_node(), w.net.alloc_edge());
@@ -213,9 +203,7 @@ fn t4036_rerouted_to_anchor_as_split() {
         }
         let cut = out.pop().unwrap();
         let split = out.pop().unwrap();
-        // (curved, the twins' run times differ in their last digits; the line ending at the station waits at its turn for
-        // the lines running through (T-5228), and that wait carries the difference on into its following loss)
-        same(&what, &split, &cut, e, m, if curved { 1e-4 } else { 1e-12 });
+        same(&what, &split, &cut, m, rel(curved));
     }
 }
 
@@ -230,7 +218,7 @@ fn t4037_turn_at_middle_anchor_as_split() {
             continue;
         }
         let what = format!("single {single} curved {curved}");
-        let (split, cut, e, m) = twins(single, curved);
+        let (split, cut, _, m) = twins(single, curved);
         let mut out = vec![];
         for w in [split, cut] {
             let (b0, a, c, d) = (at(&w, -3000.0, 0.0), at(&w, 0.0, 0.0), at(&w, 6000.0, 0.0), at(&w, 9000.0, 0.0));
@@ -252,8 +240,7 @@ fn t4037_turn_at_middle_anchor_as_split() {
         }
         let cut = out.pop().unwrap();
         let split = out.pop().unwrap();
-        // (a curved split is fitted again: a delay here moves by some 2e-5 of itself)
-        same(&what, &split, &cut, e, m, if curved { 1e-4 } else { 1e-12 });
+        same(&what, &split, &cut, m, rel(curved));
         for l in 3..5 {
             for w in [&split, &cut] {
                 let ls = &w.svc.lines[l];
@@ -295,7 +282,7 @@ fn t4037_loop_closing_at_anchor_as_split() {
     }
     let cut = out.pop().unwrap();
     let split = out.pop().unwrap();
-    same("loop", &split, &cut, 3, m, 2e-5);
+    same("loop", &split, &cut, m, 2e-5);
 }
 
 /// Twins of the world `make` builds, on its piece `e` at chainage `s`: split there with a station at the new node, or
@@ -363,7 +350,7 @@ fn t4036_loop_tools_and_related_at_anchor_as_split() {
     }
     let cut = out.pop().unwrap();
     let split = out.pop().unwrap();
-    same("barbell", &split, &cut, 1, m, 1e-9);
+    same("barbell", &split, &cut, m, 1e-9);
     // the other line's stop at the station is marked on both (its stop index, not -1, in each meeting)
     assert!(!related[1].is_empty());
     assert_eq!(related[0].len(), related[1].len(), "{:?}\n{:?}", related[0], related[1]);
@@ -447,6 +434,8 @@ fn t4036_picks_at_anchors_as_split() {
         let net = &api.world_mut().net;
         assert_eq!(net.line_stops(id), &[p, e, q]);
         assert_eq!(net.line_picks(id), &[(e, w)], "the click picked W for the other way");
+        // (the line's turnbacks are laid as blueprints; unbuilt, it runs only the built part from E)
+        api.construct_all();
         api.world_mut().reload();
         let ls = &api.world_mut().svc.lines[id as usize];
         assert!(ls.ok && ls.runs.iter().all(|r| !r.pass.contains(&true)), "nobody passes");
@@ -575,4 +564,3 @@ fn t3961_split_legs_as_anchors_as_split() {
         agree("split legs capacity", &cap_figures(&split), &cap_figures(&cut), 2e-5);
     }
 }
-

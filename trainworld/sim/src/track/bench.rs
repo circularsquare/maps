@@ -165,7 +165,6 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
     }
     // Derive once so routing can see edge times and ports.
     let mut w = TrackWorld::new(net);
-    let net = &mut w.net;
     let station_nodes = |net: &Network, path: &[PathEntry]| {
         let mut v = vec![net.path_nodes(path[0]).0];
         v.extend(path.iter().map(|&p| net.path_nodes(p).1));
@@ -197,8 +196,8 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let express = k >= ends.len();
         k += 1;
         let (a, b) = ends[c];
-        let Some(path) = net.route(&[a, b], crate::track::net::StopRules::NONE) else { continue };
-        let mut stops = station_nodes(net, &path);
+        let Some(path) = w.net.route(&[a, b], crate::track::net::StopRules::NONE) else { continue };
+        let mut stops = station_nodes(&w.net, &path);
         if express {
             let last = *stops.last().unwrap();
             stops = stops.iter().copied().enumerate().filter(|(i, _)| i % 3 == 0).map(|x| x.1).collect();
@@ -209,10 +208,15 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         if stops.len() < 2 {
             continue;
         }
-        let id = net.alloc_line();
+        let id = w.net.alloc_line();
         let tph = if express { [6.0, 3.0, 0.0] } else { [12.0, 6.0, 3.0] };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{id}"), colour: 0, stops, path, tph, dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).unwrap();
-        made += 1;
+        let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: format!("L{id}"), colour: 0, stops, path, tph, dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] };
+        // (each line a full cycle, its turnbacks laid with it)
+        #[cfg(feature = "track-api")]
+        let ok = { let op = super::wasm::mend::cycle_line(&mut w, id, d); w.apply(op).is_ok() };
+        #[cfg(not(feature = "track-api"))]
+        let ok = w.net.set_line(id, Some(d)).is_ok();
+        made += ok as usize;
     }
     let TrackWorld { net, .. } = w;
     net

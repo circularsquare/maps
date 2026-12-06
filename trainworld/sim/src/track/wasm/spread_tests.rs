@@ -192,10 +192,10 @@ fn t4940_a_line_on_the_pair_beside_is_timed_again() {
         a.w.svc.lines[l as usize].runs.iter().map(|r| r.limits.clone()).collect::<Vec<_>>()
     };
     let before = limits(&mut a);
-    assert!(before.iter().flatten().all(|x| x[1] > 160.0 / 3.6 - 0.01), "{before:?}");
+    assert!(before.iter().flatten().filter(|x| x[0] > 350.0 && x[0] < 3650.0).all(|x| x[1] > 160.0 / 3.6 - 0.01), "{before:?}");
     // an island on the local pair 430 m from its end: the express end station's platform leaves the express S 110 m
     assert_eq!(place(&mut a, local, 430.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
-    let slow = a.w.net.station_spread(station_on(&a, local)).unwrap().iter().filter(|p| p.piece == express).map(|p| p.v[0].min(p.v[1])).fold(f64::INFINITY, f64::min);
+    let slow = a.w.net.station_spread(station_on(&a, local)).unwrap().iter().filter(|p| p.piece != local).map(|p| p.v[0].min(p.v[1])).fold(f64::INFINITY, f64::min);
     assert!(slow < 160.0 / 3.6 - 1.0, "a short S on the express pair: {slow}");
     let after = limits(&mut a);
     assert!(after.iter().flatten().any(|x| near(x[1], slow)), "the express line held to {slow}: {after:?}");

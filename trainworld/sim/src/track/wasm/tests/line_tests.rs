@@ -265,9 +265,11 @@ fn crossing_and_junction_marks() {
     assert!(!node_crosses(&mut b, j), "built unused Y junction is hidden");
     // 1 active line on main trunk only: hidden
     let _la = add_line(&mut b, "A", &[st_t, st_a], 4);
+    construct_all(&mut b);
     assert!(!node_crosses(&mut b, j), "single-line Y junction is hidden");
     // 2nd active line on branch: crossing moves at Y -> Y mark shows!
     let lb = add_line(&mut b, "B", &[st_t, st_b], 4);
+    construct_all(&mut b);
     assert!(node_crosses(&mut b, j), "two active merging/crossing lines show Y mark");
     assert!(b.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
     // Set 2nd line to 0 trains: Y mark hides again!

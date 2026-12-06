@@ -8,103 +8,8 @@
 //! routed runs where they already join into one cycle, and otherwise takes the cycle's, so no run jumps tracks.
 
 use super::*;
-use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, RoutedBack, RunStop, Through, TurnCosts, exact_closed};
-use crate::track::vias::HopVia;
-
-/// A line's cycle to search, owned (`CycleRuns` borrows it).
-pub(in crate::track::wasm) struct CycleInput {
-    pub runs: [Vec<u32>; 2],
-    vias: [Vec<(usize, HopVia)>; 2],
-    exact: [Vec<RunStop>; 2],
-    one_way: bool,
-    tram: bool,
-    line: u32,
-    turn_s: TurnCosts,
-}
-
-impl CycleInput {
-    /// Line `id` running `d`: each run's stops as its routed `path` serves them (`routed`; `way_stops` gives run 1 in
-    /// run 0's order), or as the stops are written (out along them and back the reverse way) for an edit not yet
-    /// routed. Bus and ferry lines have no cycle.
-    pub fn of(net: &Network, id: u32, d: &LineData, _routed: bool) -> Option<CycleInput> {
-        if d.bus.is_some() || d.ferry.is_some() || d.runs[0].len() < 2 {
-            return None;
-        }
-        let is_loop = exact_closed(&d.runs[0]);
-        let one_way = d.one_way && is_loop;
-        let nodes = |r: &[RunStop]| r.iter().map(|s| s.node).collect::<Vec<u32>>();
-        let rev = |s: &[u32]| s.iter().rev().copied().collect::<Vec<u32>>();
-        let r0 = nodes(&d.runs[0]);
-        let (r1, ex1) = if one_way {
-            (vec![], vec![])
-        } else if is_loop && d.runs[1].is_empty() {
-            (rev(&r0), vec![])
-        } else if d.runs[1].len() < 2 {
-            return None;
-        } else {
-            let r1_nodes = nodes(&d.runs[1]);
-            if !is_loop && (r0.last() != r1_nodes.first() || r0.first() != r1_nodes.last()) {
-                return None;
-            }
-            (r1_nodes, d.runs[1].clone())
-        };
-        let runs = [r0, r1];
-        let vias = [0, 1].map(|r| net.hop_vias(&runs[r], &d.vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect());
-        let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
-        Some(CycleInput {
-            vias,
-            exact: [d.runs[0].clone(), ex1],
-            one_way,
-            tram,
-            line: id,
-            turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
-            runs,
-        })
-    }
-
-    /// Live line `l` as it stands.
-    pub fn line(net: &Network, l: u32) -> Option<CycleInput> {
-        Self::of(net, l, &net.line_data(l)?, true)
-    }
-
-    pub fn runs(&self) -> CycleRuns<'_> {
-        CycleRuns {
-            runs: [&self.runs[0], &self.runs[1]],
-            vias: [&self.vias[0], &self.vias[1]],
-            one_way: self.one_way,
-            tram: self.tram,
-            line: Some(self.line),
-            turn_s: self.turn_s,
-            exact: [&self.exact[0], &self.exact[1]],
-            fresh: &[],
-        }
-    }
-
-    /// Edit `d` of line `id`, not yet routed, as its cheapest cycle on existing track: run 0's path, and its return
-    /// named by the stops `way_stops` gives that path (as the return a later edit keeps is, `keep_continuous_back`).
-    pub fn route_edit(net: &Network, id: u32, d: &LineData) -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-        let inp = Self::of(net, id, d, false)?;
-        let [r0, r1] = net.route_cycle(&inp.runs(), None)?.runs;
-        let mut ld = d.clone();
-        ld.path = r0.clone();
-        ld.sync_views(net);
-        let back = (!r1.is_empty()).then(|| RoutedBack { stops: ld.routed_back_stops(net, id), path: r1 });
-        Some((r0, back))
-    }
-
-    /// Without the line's Auto platform preferences (a waypoint edit, whose own picks may be what it moves off).
-    pub fn without_plats(mut self) -> CycleInput {
-        for run in &mut self.exact {
-            for s in run {
-                if !s.is_pinned() {
-                    s.side = crate::track::runs::EXACT_ONLY;
-                    s.place = None;
-                }
-            }
-        }
-        self
-    }
-}
+pub(in crate::track::wasm) use crate::track::net::CycleInput;
+use crate::track::net::{Candidate, Candidates, Cycle, CycleRuns, Through};
 
 /// Crossovers sketched for one edit and not yet committed: the ops, their inverses, what they allocated, each one's
 /// record, single, preview and spec.
@@ -132,7 +37,7 @@ const LAY_ROUNDS: usize = 32;
 
 /// Which mid-run lane-change crossovers `lay_input` may lay.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum MidRun {
+pub(in crate::track::wasm) enum MidRun {
     Lay,
     /// Only until a cycle closes without them (the rest are a detour offer's).
     UntilClosed,
@@ -156,7 +61,7 @@ impl TrackApi {
     }
 
     /// Unsketch all of `laid`, keeping its ops and allocations for the commit.
-    pub(super) fn unsketch_laid(&mut self, laid: &mut Laid) {
+    pub(in crate::track::wasm) fn unsketch_laid(&mut self, laid: &mut Laid) {
         for inv in std::mem::take(&mut laid.sketched).into_iter().rev() {
             self.w.unsketch(inv);
         }
@@ -415,7 +320,7 @@ impl TrackApi {
     /// Lay Rule 1's Terminal scissors (before the cost search), then line `l`'s cycle crossovers (mid-run ones as `mid`
     /// allows, the rest left to `check_detour_offer`), then write its runs as one cycle where they do not already join.
     /// Err as `lay_input`, only where `refuse`.
-    pub(super) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
+    pub(in crate::track::wasm) fn lay_line(&mut self, l: u32, built: bool, mid: MidRun, refuse: bool, out: &mut Laid) -> Result<(), (u32, u32)> {
         let existing = CycleInput::line(&self.w.net, l).and_then(|inp| self.w.net.route_cycle(&inp.runs(), None));
         if !existing.as_ref().is_some_and(|cy| self.cycle_has_terminal_scissors(cy)) {
             self.ensure_terminal_scissors(l, built, out);
@@ -447,13 +352,7 @@ impl TrackApi {
         if closed(&d.stops) || d.path.is_empty() || (!force && self.runs_join(l)) {
             return vec![];
         }
-        let Some(inp) = CycleInput::line(net, l) else { return vec![] };
-        let Some(cy) = net.route_cycle(&inp.runs(), None).filter(|cy| !cy.runs[0].is_empty() && !cy.runs[1].is_empty()) else { return vec![] };
-        crate::track::runs::settle_auto(net, &mut d.runs, &cy.runs);
-        d.path = cy.runs[0].clone();
-        d.sync_views(net);
-        let back_stops = d.routed_back_stops(net, l);
-        let back = RoutedBack { stops: back_stops, path: cy.runs[1].clone() };
+        let Some(back) = CycleInput::on_track(net, l, &mut d) else { return vec![] };
         vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }]
     }
 

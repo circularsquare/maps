@@ -335,9 +335,12 @@ pub const OLD_NODE_STATIONS: u32 = 47;
 /// T-3647: the last level written by builds where a station on single track made its run two-way (v0.3.5 and
 /// older; T-3386 changed the rule after it, and v0.4.0 wrote 21).
 pub const OLD_STATION_WAYS: u32 = 18;
-/// T-5049: the last level written before turns ran over real turnback crossovers; older saves lay free built
-/// turnback crossovers on load (`TrackApi::lay_old_turnbacks`). Pinned to a fixed literal (not `LEVEL - 1`) so
-/// later save-level bumps never re-run the migration.
+/// The last level written before a line had to run one full cycle; such a save's lines that ran then but close no cycle
+/// now are mended once, free, as it loads (`wasm/mend.rs`), as old turnbacks were (`OLD_TURNBACKS`). A
+/// fixed literal (not `LEVEL - 1`), so later save-level bumps never run the mend again.
+pub const OLD_CYCLES: u32 = 73;
+/// T-5049: the last level written before turns ran over real turnback crossovers. Such a save's build laid them as it
+/// loaded, so a line it holds with no way back ran then and is one the mend takes too.
 pub const OLD_TURNBACKS: u32 = 63;
 
 /// The step a part takes in an entry's slot varint: slot + 1 runs 0-16.

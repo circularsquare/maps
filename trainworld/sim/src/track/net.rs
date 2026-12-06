@@ -1188,6 +1188,9 @@ pub struct Network {
     /// T-5049: blueprint auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
     /// to restore `placed_turnbacks` across save/reload.
     pub auto_turnbacks: Vec<u32>,
+    /// Set only while `TrackApi::load` derives a save from before full cycles were checked (`save::OLD_CYCLES`),
+    /// so its lines are judged as that save's build judged them until the load mends them. Never saved.
+    pub(crate) cycle_lenient: bool,
     /// Derived (T-3137): the way single track's run takes by itself (`ways.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,
@@ -1655,7 +1658,7 @@ pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod cycle;
-pub use cycle::{Candidate, Candidates, Cycle, CycleRuns, TurnCosts};
+pub use cycle::{Candidate, Candidates, Cycle, CycleInput, CycleRuns, TurnCosts};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 

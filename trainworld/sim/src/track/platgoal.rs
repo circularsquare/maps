@@ -298,6 +298,44 @@ impl Network {
         if self.right_hand { n - 1 - left } else { left }
     }
 
+    /// Whether a train of `line` arriving at station `n` from `side` on entry `p` stops at the platform a stop with no
+    /// pick aims at among two or more serving that way (`Aim::tied`): the one fewest other lines' picks use, then the
+    /// one nearest the running side. True where the way has fewer than two, or `n`'s platforms name no tracks.
+    pub fn aimed_platform(&self, n: u32, side: u8, p: PathEntry, line: Option<u32>) -> bool {
+        if !self.node_ok(n) || !self.by_track(n) {
+            return true;
+        }
+        let users = |place: u8| (0..self.line_count() as u32).filter(|&l| Some(l) != line && self.line_ok(l) && self.line_plats(l).contains(&(n, side, place))).count();
+        // (each way in: its piece, the direction trains run on it toward `n`, and the tracks running that way)
+        let ins: Vec<(u32, u32, u8)> = match self.anchor_of(n).filter(|a| self.edge_ok(a.0)) {
+            Some((e, _)) => vec![(e, side as u32, if side == 0 { WAY_AB } else { WAY_BA })],
+            None => {
+                let ports = &self.node_ports[n as usize];
+                (0..ports.n as usize).filter(|&k| ports.side[k] == side).map(|k| {
+                    let c = ports.end[k];
+                    if c & 1 == 0 { (c >> 1, 1, WAY_BA) } else { (c >> 1, 0, WAY_AB) }
+                }).collect()
+            }
+        };
+        let mut keys = vec![];
+        for (e, dir, bit) in ins {
+            for t in self.piece_tracks(e).filter(|&t| self.track(t).way & bit != 0) {
+                if let Some(place) = self.arrive_place(n, side, t) {
+                    keys.push((place, users(place), self.running_rank(super::net::entry(e, self.track(t).key, dir))));
+                }
+            }
+        }
+        let mut places: Vec<u8> = keys.iter().map(|k| k.0).collect();
+        places.sort_unstable();
+        places.dedup();
+        if places.len() < 2 {
+            return true;
+        }
+        let Some(place) = self.entry_track(p).and_then(|t| self.arrive_place(n, side, t)) else { return true };
+        let best = keys.iter().map(|k| (k.1, k.2)).min();
+        best.is_none_or(|b| (users(place), self.running_rank(p)) <= b)
+    }
+
     /// A platform key of station `n` as a place across its tracks, to tell how near two platforms are.
     pub fn place_slot(&self, n: u32, place: u8) -> i32 {
         match self.anchor_of(n) {

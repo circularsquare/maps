@@ -94,7 +94,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         let cap = net.v_cap(e).min(top);
         let lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
         let mut add = |a: f64, v: f64| match raw.last() {
-            Some(l) if l[1] == v => {}
+            Some(l) if profile::same_limit(l[1], v) => {}
             _ => raw.push([a, v]),
         };
         let inside = |l: &&geom::Limit| whole || (l.s1 > w0 && l.s0 < w1);

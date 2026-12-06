@@ -218,7 +218,9 @@ mod tests {
         const SHARE: f64 = upgrades::UPKEEP_SHARE;
         let up = a.upkeep();
         assert!((up[9] - price * SHARE).abs() < 1e-9, "{up:?} {price}");
-        assert!((up[2] - before[2] - price * SHARE).abs() < 1e-9 && (up[0] - before[0] - price * SHARE).abs() < 1e-9, "{up:?}");
+        // (and the total by the track the Terminal's arrival-side scissors lay, T-5415b)
+        assert!(up[1] > before[1], "{up:?} {before:?}");
+        assert!((up[2] - before[2] - price * SHARE).abs() < 1e-9 && (up[0] - before[0] - price * SHARE - (up[1] - before[1])).abs() < 1e-9, "{up:?} {before:?}");
         // Central: its two, half the passage and the building; East its terminal; Low half the passage
         let by = a.station_upgrade_upkeep();
         let of = |n: u32| by.chunks_exact(2).find(|p| p[0] == n as f64).map_or(0.0, |p| p[1]);

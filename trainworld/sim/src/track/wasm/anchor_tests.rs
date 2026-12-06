@@ -29,6 +29,12 @@ fn pieces(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
     (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).collect()
 }
+/// The piece whose ends lie either side of `x`.
+fn piece_at(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    let xs = |e: u32| (n.node_x[n.edge_a[e as usize] as usize], n.node_x[n.edge_b[e as usize] as usize]);
+    pieces(a).into_iter().find(|&e| { let (p, q) = xs(e); p.min(q) < x && x < p.max(q) }).unwrap()
+}
 fn anchors(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.anchor_of(k).is_some()).collect()
@@ -66,7 +72,8 @@ fn placed() -> Placed {
     }
     let l = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let piece = pieces(&a)[0];
+    // (the line's turnbacks split the ends off, so the piece under the middle)
+    let piece = piece_at(&a, 2000.0);
     let (before, path0) = (bytes(&a), a.w.net.line_path(l).to_vec());
     assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
     let m = anchors(&a)[0];
@@ -81,10 +88,11 @@ fn placed() -> Placed {
 #[test]
 fn t4037_anchor_lifecycle() {
     let Placed { mut a, piece, w, e, m, l, before, path0 } = placed();
+    let n0 = pieces(&a).len();
     let net = &a.w.net;
-    assert_eq!(pieces(&a), [piece], "the track stays one piece");
+    assert!(pieces(&a).contains(&piece) && net.edge_ok(piece), "the track stays whole");
     let (on, mid) = net.anchor_of(m).unwrap();
-    assert!(on == piece && (mid - 2000.0).abs() < 2.1, "{mid}");
+    assert!(on == piece && (net.node_x[m as usize] - 2000.0).abs() < 2.1, "{mid}");
     assert_eq!(net.node_tracks(m), 2);
     assert_eq!(net.node_platforms(m).count(), 2, "a platform on each track");
     assert_eq!(parts_on(net.line_path(l), piece), [0, 1], "the line over it in parts");
@@ -118,10 +126,11 @@ fn t4037_anchor_lifecycle() {
     assert!((a.w.net.node_x[m as usize] - px).hypot(a.w.net.node_y[m as usize] - py) < 0.01, "its node on the track");
     assert_eq!(a.w.net.line_path(l), &path[..], "no path changes");
     assert!(line_ok(&a, l));
-    // past the far end: as near as a platform may come to E's (200 m back from that track end)
+    // past the far end: its platform as near as it may come to the piece's end, where E's turnback begins (the line's
+    // turnbacks cut W and E off it)
     assert_eq!(a.move_node(m, 9000.0, 0.0), 0, "{}", a.issues());
     let len = a.w.net.edge_len[piece as usize];
-    assert!(mid(&a) < len - 301.0 && mid(&a) > len - 302.0, "{} of {len}", mid(&a));
+    assert!((len - mid(&a) - 101.0).abs() < 0.5, "{} of {len}", mid(&a));
     // never past another station: a second anchor at 1000 stops it
     assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "N".into()), 0, "{}", a.issues());
     assert_eq!(a.move_node(m, 0.0, 0.0), 0, "{}", a.issues());
@@ -151,9 +160,9 @@ fn t4037_anchor_lifecycle() {
     // that station removed, the halves join again, the anchor on the joined piece where it was
     let split = bytes(&a);
     assert_eq!(a.remove_station(s), 0, "{}", a.issues());
-    assert_eq!(pieces(&a).len(), 1, "joined");
+    assert_eq!(pieces(&a).len(), n0, "joined");
     let (on, mid) = a.w.net.anchor_of(m).unwrap();
-    assert!(a.w.net.edge_ok(on) && (mid - 2000.0).abs() < 2.5, "{on} {mid}");
+    assert!(a.w.net.edge_ok(on) && (a.w.net.node_x[m as usize] - 2000.0).abs() < 2.5, "{on} {mid}");
     assert_eq!(parts_on(a.w.net.line_path(l), on), [0, 1]);
     assert!(line_ok(&a, l));
     agree(&a, "joined");
@@ -170,9 +179,11 @@ fn t4037_anchor_lifecycle() {
     assert!(line_ok(&a, l));
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "undone to the bit");
-    // W dragged off the line: the piece reshapes, the anchor keeps its chainage and its node goes with the track
+    // piece's west end dragged off the line: the piece reshapes, the anchor keeps its chainage and its node goes with the track
     let mid = a.w.net.anchor_of(m).unwrap().1;
-    assert_eq!(a.move_node(w, 0.0, 400.0), 0, "{}", a.issues());
+    let end_a = a.w.net.edge_a[piece as usize];
+    let ax = a.w.net.node_x[end_a as usize];
+    assert_eq!(a.move_node(end_a, ax, 400.0), 0, "{}", a.issues());
     assert_eq!(a.w.net.anchor_of(m).unwrap(), (piece, mid));
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(piece), mid);
     assert!((a.w.net.node_x[m as usize] - px).hypot(a.w.net.node_y[m as usize] - py) < 0.01, "its node on the reshaped track");
@@ -212,6 +223,7 @@ fn t4037_anchor_lifecycle() {
 #[test]
 fn t4627_delete_takes_only_the_part_picked() {
     let Placed { mut a, piece, m, .. } = placed();
+    let half = a.w.net.edge_len[piece as usize] / 2.0;
     let start = bytes(&a);
     let reach = |a: &TrackApi, from: u32| {
         let n = &a.w.net;
@@ -225,13 +237,13 @@ fn t4627_delete_takes_only_the_part_picked() {
     assert!((len - mid - 104.0).abs() < 4.5, "it ends 100 m past the platform, as a stub: {mid} of {len}");
     let n = &a.w.net;
     let long = pieces(&a).iter().map(|&e| n.edge_len[e as usize]).fold(0.0, f64::max);
-    assert!(long > 1890.0, "the part before it is untouched: {long} {}", reach(&a, 0));
+    assert!(long > half - 150.0, "the part before it is untouched: {long} {}", reach(&a, 0));
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "undone to the bit");
     // the part from W to the anchor
     assert_eq!(a.delete_parts(&[piece], &[0], &[]), 0, "{}", a.issues());
     let (on, mid) = a.w.net.anchor_of(m).unwrap();
-    assert!((mid - 104.0).abs() < 4.5 && a.w.net.edge_len[on as usize] > 1890.0, "the stub on the W side: {mid}");
+    assert!((mid - 104.0).abs() < 4.5 && a.w.net.edge_len[on as usize] > half - 150.0, "the stub on the W side: {mid}");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     // both parts is the whole piece
     assert_eq!(a.delete_parts(&[piece, piece], &[0, 1], &[]), 0, "{}", a.issues());
@@ -275,10 +287,11 @@ fn t4444_capacity_update_is_whole_at_an_anchor() {
     let back = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(back, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(a.w.net.d_of_piece(piece).any(|d| d >= crate::track::derived::EXTRA_BASE), "the anchor cuts the piece in parts");
+    let m_piece = a.w.net.anchor_of(m).unwrap().0;
+    assert!(a.w.net.d_of_piece(m_piece).any(|d| d >= crate::track::derived::EXTRA_BASE), "the anchor cuts the piece in parts");
     assert!([l, back].iter().all(|&x| a.w.svc.lines[x as usize].running));
     for x in [l, back] {
-        crate::track::capacity::update_is_whole(&mut a.w, &[x], Some((&[piece], &[m])));
+        crate::track::capacity::update_is_whole(&mut a.w, &[x], Some((&[m_piece], &[m])));
         crate::track::capacity::update_is_whole(&mut a.w, &[x], None);
     }
 }
@@ -491,17 +504,19 @@ fn t4870_removal_spans_are_what_goes() {
     use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
     use crate::track::tracks::TrackRec;
     let total = |a: &TrackApi| pieces(a).iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>();
-    let Placed { mut a, piece, m, .. } = placed();
+    let Placed { mut a, piece, w, e, m, .. } = placed();
     let len = a.w.net.edge_len[piece as usize];
     for one in [true, false] {
         let s = a.removal_spans(&[piece], &[], &[], one);
         assert!(s.len() == 6 && s.chunks(3).all(|c| c[0] == piece as f64), "two stretches, either side of the anchor: {s:?}");
-        assert!(s[1] > 150.0 && s[5] < len - 150.0, "the end stations keep their platforms: {s:?}");
+        // (the end stations' platforms lie off it, past the line's turnbacks, so all of it goes but the anchor's)
+        assert!(s[1] == 0.0 && s[5] == len, "{s:?}");
         assert!(s[2] < len / 2.0 - 100.0 && s[4] > len / 2.0 + 100.0, "the anchor keeps its platform: {s:?}");
         let gone: f64 = s.chunks(3).map(|c| c[2] - c[1]).sum();
         let before = total(&a);
         assert_eq!(if one { a.delete_edge(piece) } else { a.delete_pieces(&[piece], &[]) }, 0, "{}", a.issues());
         assert!((before - total(&a) - gone).abs() < 10.0, "what went, {} m, is what the ghost showed, {gone} m", before - total(&a));
+        assert!([w, e].iter().all(|&s| a.w.net.node_platforms(s).count() == 2), "the end stations keep their platforms");
         let (on, _) = a.w.net.anchor_of(m).unwrap();
         assert!(a.removal_spans(&[on], &[], &[], true).is_empty() && a.issue_kinds() == "StationTrack", "the stub alone is refused");
         assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -869,8 +884,26 @@ fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
 fn t5446_anchor_moves_with_any_pick() {
     let dx = 900.0;
     for shape in ["alone", "with E", "with W", "with W and E", "with N"] {
-        let Placed { mut a, piece, w, e, m, l, .. } = placed();
+        // (one-platform ends turn trains at the platform with no throat, so W - E stays one piece whose ends are the
+        // stations: a two-platform end's loop would put a Y 220 m in, which a 900 m drag of W or E folds back over)
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+        for n in [w, e] {
+            let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+            a.set_station_one(&[x, y]);
+            assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
+        }
+        a.set_station_one(&[]);
+        let l = a.w.net.alloc_line();
+        assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let piece = piece_at(&a, 2000.0);
+        a.set_station_one(&[2000.0, 0.0]);
+        assert_eq!(a.add_station(3, piece, 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+        let m = anchors(&a)[0];
+        a.set_station_one(&[1000.0, 0.0]);
         assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "N".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
         let n = anchors(&a).into_iter().find(|&k| k != m).unwrap();
         let nodes: Vec<u32> = match shape {
             "alone" => vec![m],

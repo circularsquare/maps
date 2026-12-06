@@ -340,6 +340,16 @@ impl Network {
         self.check_route_back(l, stops, path, once, None, rules, picks)
     }
 
+    /// `check_route_with` for a route not yet laid (a share, a via or platform candidate), where runs that
+    /// only fail to join into a cycle pass: the turnback pass (`run_line_turnbacks`) closes it, and the line's own
+    /// strict check stays the guard. A return run that exists is the only way past the earlier `NoWayBack`.
+    pub fn check_route_mendable(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, rules: StopRules, picks: &[(u32, u32)]) -> Result<(), Issue> {
+        match self.check_route_with(l, stops, path, once, rules, picks) {
+            Err(Issue::NoWayBack { .. }) if !once && self.back_run_with(stops, path, rules, picks).is_some() => Ok(()),
+            r => r.map(|_| ()),
+        }
+    }
+
     /// `check_route_with` and the return run the line keeps (`kept`), checked as it is rather than worked out.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn check_route_back(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, kept: Option<&RoutedBack>, rules: StopRules, picks: &[(u32, u32)]) -> Result<Vec<u32>, Issue> {
@@ -407,7 +417,23 @@ impl Network {
             let at = if fwd == stops { at } else { self.match_run(&nodes, &fwd, &turns, rules, path).map(|m| m.0).ok_or(Issue::LinePath { line: l })? };
             self.check_one_track(l, stops, path, &at, back.as_ref().map(|b| (&b.0[..], &b.1[..])), rules)?;
         }
+        // an open line is one cycle, each run stepping on into the other at both ends (after the one-track
+        // check, whose issue says more)
+        if let Some(b) = back.as_ref().filter(|_| !self.cycle_lenient && self.loop_kind(stops, path) == LoopKind::None) {
+            if !self.runs_join(path, &b.1) {
+                return Err(Issue::NoWayBack { line: l });
+            }
+        }
         Ok(nodes)
+    }
+
+    /// Run 0 `path` and run 1 `back` close into one cycle: each run's last entry steps on into the other's first.
+    pub fn runs_join(&self, path: &[PathEntry], back: &[PathEntry]) -> bool {
+        let joins = |a: PathEntry, b: PathEntry| (path_edge(a) == path_edge(b) && path_dir(a) == path_dir(b)) || self.steps_on(a, b);
+        match (path.first(), path.last(), back.first(), back.last()) {
+            (Some(&p0), Some(&p1), Some(&b0), Some(&b1)) => joins(p1, b0) && joins(b1, p0),
+            _ => false,
+        }
     }
 
     /// T-3332: a line's stops at one-track stations on double track: each stopped at by at least one of

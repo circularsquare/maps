@@ -229,8 +229,10 @@ fn t5420_offer_with_two_crossovers_on_one_piece() {
 fn t5055_detour_2min_time_trigger_below_1_5x() {
     // Long trunk 0..14000 (A at 400) -> direct ~16700 m; detour loop via y=2600 adds ~4600 m -> ~21300 m
     // (ratio ~1.28x < 1.5x!), but at 80 km/h (22.2 m/s) extra ~4600 m takes ~207 s (>= 120 s = 2 min).
-    let (mut a, sa, sb) = trunk_with_detour_loop(14000.0, 400.0, 16600.0, 2600.0, 80);
-    assert_eq!(a.set_line_with_trains(1, &[sa, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+    // (from the west feeder: a line ending at A turns over a crossover there that also bridges to the direct leg)
+    let (mut a, _sa, sb) = trunk_with_detour_loop(14000.0, 400.0, 16600.0, 2600.0, 80);
+    let sw = add_west_feeder_station(&mut a);
+    assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
     let detour_len = path_len_m(&a, 1);
 
     let info = a.crossover_offer_info();
@@ -255,12 +257,13 @@ fn t5055_short_detour_below_thresholds_no_offer() {
 
 #[test]
 fn t5055_no_re_nag_on_unchanged_detour_hop() {
-    let (mut a, sa, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
+    let (mut a, _sa, sb) = trunk_with_detour_loop(2000.0, 400.0, 3600.0, 2200.0, 0);
     let ec = single_edge_near(&a, 4600.0, -400.0);
     assert_eq!(a.add_station_as(3, ec, 4600.0, -400.0, 120, "C".into(), TEMPLATE_SINGLE, 1, 4600.0, -400.0), 0, "{}", a.issues());
     let sc = find_station(&a, "C");
+    let sw = add_west_feeder_station(&mut a);
 
-    assert_eq!(a.set_line_with_trains(1, &[sa, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &[sw, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into()), 0, "{}", a.issues());
     assert!(a.crossover_offer_saved_s() > 0.0, "initial detour should offer");
     a.clear_crossover_offer();
 

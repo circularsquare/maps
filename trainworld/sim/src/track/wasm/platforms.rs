@@ -436,16 +436,39 @@ fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Optio
 
 /// `d` routed on the track there is, with the `Op::Back` going with it: a simple line stop to stop (`route_simple`, else
 /// each run on its own, else its cycle); a line with Pinned platforms by its cycle first, as its runs are its own.
+/// How often run path `p` reverses between its ends: a turn at either end, once, after it passes its last stop's node or
+/// before it last leaves its first stop's node, is its turnaround there (on to a track end or through a turnback), not
+/// a reversal partway.
+fn mid_run_reversals(net: &Network, p: &[PathEntry]) -> usize {
+    let (Some(&first), Some(&last)) = (p.first(), p.last()) else { return 0 };
+    let (start, end) = (net.path_nodes(first).0, net.path_nodes(last).1);
+    let left = p.iter().rposition(|&e| net.path_nodes(e).0 == start).unwrap_or(0);
+    let reached = p.iter().position(|&e| net.path_nodes(e).1 == end).unwrap_or(p.len());
+    let rev = net.path_reversals(p);
+    let at_start = rev.iter().any(|&k| k <= left);
+    let at_end = rev.iter().any(|&k| k > reached && k > left);
+    rev.len() - at_start as usize - at_end as usize
+}
+
+/// An edit that only moves the line's platforms (the same stops in the same order) never makes it reverse partway along
+/// a run more often than it does now (as `route_search::turned`): a way that turns back at track ends to keep the other
+/// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
+/// a reversal (a branch), which the player asked for by adding it.
 fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Option<Op>)> {
+    let turns = |p: &[PathEntry]| mid_run_reversals(net, p);
+    let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
+    let moved = net.line_data(id).is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
+    let now = turns(net.line_path(id)) + net.back_run(id).map_or(0, |b| turns(&b.1));
+    let fits = |rs: &[Vec<PathEntry>; 2]| !moved || turns(&rs[0]) + turns(&rs[1]) <= now;
     let simple = routes_simply(d);
-    if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten() {
+    if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten().filter(|(ld, _)| !moved || turns(&ld.path) <= now) {
         return Some(r);
     }
     let runs = if simple {
-        route_runs(net, id, d, false).or_else(|| route_cycle_runs(net, id, d))
+        route_runs(net, id, d, false).filter(fits).or_else(|| route_cycle_runs(net, id, d).filter(fits))
     } else {
         // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
-        route_cycle_runs(net, id, d).or_else(|| route_runs(net, id, d, false)).or_else(|| route_runs(net, id, d, true))
+        route_cycle_runs(net, id, d).filter(fits).or_else(|| route_runs(net, id, d, false).filter(fits)).or_else(|| route_runs(net, id, d, true).filter(fits))
     };
     runs.map(|rs| {
         let mut ld = d.clone();

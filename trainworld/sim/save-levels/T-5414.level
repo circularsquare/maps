@@ -1,0 +1,1 @@
+T-5414: lines are checked as full cycles; older saves have each line that no longer closes one mended once on load (no bytes)

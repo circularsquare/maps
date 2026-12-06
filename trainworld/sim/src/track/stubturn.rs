@@ -57,13 +57,21 @@ fn flip(p: PathEntry) -> PathEntry {
 }
 
 impl Network {
-    /// The stub turns again, from every crossover single (T-5415).
+    /// The stub turns again, from every crossover single (T-5415) and every single track's end that splits onto the
+    /// tracks of one 2+ track piece: a Y is a crossover between them there, so a train turned at a
+    /// passing loop's platform runs back down its track to the Y and out onto the single track.
     pub(crate) fn compile_stub_turns(&mut self) {
         let mut st = StubTurns::default();
         for s in 0..self.edge_count() as u32 {
-            if self.edge_ok(s) && self.edge_tracks[s as usize] == 1 && self.crossover_host_chain(s).is_some() {
-                for w in 0..2 {
-                    self.stub_at(s, w, &mut st);
+            if !self.edge_ok(s) || self.edge_tracks[s as usize] != 1 {
+                continue;
+            }
+            let xo = self.crossover_host_chain(s).is_some();
+            for w in 0..2 {
+                let ends = self.linked_ends(s << 1 | w, 0);
+                let y = !xo && ends.len() >= 2 && ends.iter().all(|&(c, _)| c >> 1 == ends[0].0 >> 1);
+                for &(c, slot) in if xo { &ends[..ends.len().min(1)] } else if y { &ends[..] } else { &[] } {
+                    self.stub_at(s, w, c, slot, &mut st);
                 }
             }
         }
@@ -75,9 +83,8 @@ impl Network {
         self.stubs = st;
     }
 
-    /// The stub turns through crossover single `s`'s end `w` (X), onto the track its end there is linked to.
-    fn stub_at(&self, s: u32, w: u32, st: &mut StubTurns) {
-        let Some(&(c, slot)) = self.linked_ends(s << 1 | w, 0).first() else { return };
+    /// The stub turns through single `s`'s end `w` (X), onto track end `c`'s track `slot` linked to it there.
+    fn stub_at(&self, s: u32, w: u32, c: u32, slot: usize, st: &mut StubTurns) {
         let Some(walk) = self.stub_walk(c >> 1, c & 1, self.edge_recs[(c >> 1) as usize].recs()[slot].key) else { return };
         let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
         let runs = |p: PathEntry| self.track_of(p).is_some();

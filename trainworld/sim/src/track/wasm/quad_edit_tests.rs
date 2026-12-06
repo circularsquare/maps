@@ -284,6 +284,8 @@ fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &s, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let (stops0, path0) = (a.w.net.line_stops(id).to_vec(), a.w.net.line_path(id).to_vec());
+    let len = |a: &TrackApi, p: &[PathEntry]| p.iter().map(|&x| a.w.net.edge_len[path_edge(x) as usize]).sum::<f64>();
+    let len0 = len(&a, &path0);
     let now = |a: &TrackApi| (a.w.net.line_stops(id).to_vec(), a.w.net.line_path(id).to_vec());
     // a middle stop out: the path is the same, the station is passed
     assert_eq!(a.drop_stop(id, 2), 0, "{}", a.issues());
@@ -301,7 +303,10 @@ fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     assert_eq!(a.drop_stop(id, 0), 0, "{}", a.issues());
     let (stops, path) = now(&a);
     assert_eq!(stops, s[1..]);
-    assert!(path.len() < path0.len() && path0.ends_with(&path));
+    // ids before s[1] change because the edit re-splits the track for the new end's turnaround, so this compares metres
+    let (x1, y1) = (a.w.net.node_x[s[1] as usize], a.w.net.node_y[s[1] as usize]);
+    assert!(!a.w.net.line_broken[id as usize] && len(&a, &path) < len0 && path0.ends_with(&path[path.len() - 2..]), "{len0} -> {}: {path0:?} -> {path:?}", len(&a, &path));
+    assert!(a.w.net.project(path_edge(path[0]), x1, y1).1 < 1.0, "the path starts at the new first stop");
     assert_eq!(a.undo(), 0);
     // ending at a stop: the nearer end goes
     assert_eq!(a.end_line_at(id, 1), 0, "{}", a.issues());

@@ -8,8 +8,15 @@ use crate::track::tests::{edge, node, ring_fixture, station, terminals_at_dead_e
 fn api(w: TrackWorld) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_auto_crossovers(false);
+    a.set_cash(1e9);
     a.w = w;
     a
+}
+
+/// Build the turnbacks the last edit laid as blueprints: a line on part-built track runs (and reads) only the stretch
+/// that is built.
+fn build(a: &mut TrackApi) {
+    let _ = a.construct_all();
 }
 
 /// A stem A - B - M - J along x and a loop at J through K, as `turn_tests::teardrop`; with `west`, a
@@ -51,6 +58,7 @@ fn clicked(a: &mut TrackApi, order: &[u32]) -> u32 {
     for &s in &order[1..] {
         assert_eq!(a.add_stop(id, s), 0, "{}", a.issues());
     }
+    build(a);
     id
 }
 
@@ -72,6 +80,7 @@ fn turn_all(a: &mut TrackApi, id: u32) {
     for _ in 0..2 {
         let Some(t) = turns(&a.w.net, id, &mut HopMemo::new()).into_iter().next() else { return };
         assert_eq!(a.turn_end(id, t.branch), 0, "{}", a.issues());
+        build(a);
     }
 }
 
@@ -254,7 +263,7 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     terminals_at_dead_ends(&mut w);
     let mut a = api(w);
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[k, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let mut d = a.w.net.line_data(id).unwrap();
     d.stops = vec![k, b, k];
     d.path = [(kj, 0), (mj, 1), (bm, 1), (bm, 0), (mj, 0), (jk, 0)].map(|(e, dir)| a.w.net.entry_for(e, dir)).to_vec();
@@ -350,7 +359,14 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     assert!(matches!(ones[..], [(x, side)] if x == s && side < 2), "{ones:?}");
     let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
     let before = way(&a).expect("served one way");
-    let (ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    let wm = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
+        .unwrap();
+    let cm = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] > 2000.0)
+        .unwrap();
+    let wm_len = a.w.net.edge_len[wm as usize];
+    let (ops, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(cm), "joined");
     assert_eq!(a.w.net.line_ones(id), &[(s, ones[0].1 ^ 1)], "the side along the joined piece");

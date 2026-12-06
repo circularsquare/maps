@@ -437,14 +437,12 @@ fn lrw2_round_trips_return_via_beside_picked_station() {
     assert_eq!(a.w.net.line_picks(l), &[(e, w)]);
     let (back_stops, back_path) = a.w.net.back_run(l).expect("return run");
     assert_eq!(back_stops, vec![q, w, p], "return stops at picked stand-in W");
-    assert!(a.w.net.line_back[l as usize].is_none(), "partner return succeeds without line_back");
 
     // Pin a return-run waypoint on the return track in hop 0 (`Q -> W`, adjacent to picked stop `W`).
     let first_back = back_path[0];
     let back_edge = path_edge(first_back);
     let back_slot = a.w.net.edge_recs[back_edge as usize].slot_of(path_key(first_back)).unwrap() as u32;
     assert_eq!(a.add_line_via_at(l, back_edge, back_slot, 0.75, 1, 0, q as i32, w as i32), 0, "{}", a.issues());
-    assert!(a.w.net.line_back[l as usize].is_none(), "partner return still succeeds with return via on its track");
     assert_eq!(a.w.net.line_vias(l).len(), 1);
     let v = a.w.net.line_vias(l)[0];
     assert_eq!((v.hop, v.hop_idx, v.run), ((q, w), 0, 1));

@@ -17,11 +17,12 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.line_runs_once(id) || back_stops.len() < 2 {
         return 1;
     }
-    let tram = net.stops_tram(&d.stops) || net.stops_tram(back_stops) || net.path_tram(&d.path);
-    let Ok(path) = net.route_hops_t(back_stops, d.rules(id).for_run(1), tram) else { return 1 };
-    d.runs[1] = net.derive_run_exact_stops(back_stops, &path, d.rules(id).for_run(1), crate::track::runs::Pin::Pinned, &[], d.path.last().copied());
-    let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path });
-    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
+    d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
+    let Some(back) = crate::track::net::CycleInput::on_track(net, id, &mut d) else { return 1 };
+    for rs in &mut d.runs[1] {
+        rs.pin = crate::track::runs::Pin::Pinned;
+    }
+    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
 }
 
 /// Test helper replacing the deleted `TrackApi::set_exact_runs`.
@@ -31,19 +32,15 @@ fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u3
     if !d.exact || d.bus.is_some() || d.ferry.is_some() || fwd_stops.len() < 2 || back_stops.len() < 2 {
         return 1;
     }
-    let tram = net.stops_tram(fwd_stops) || net.stops_tram(back_stops);
-    let rules = d.rules(id);
-    let Ok(fwd_path) = net.route_hops_t(fwd_stops, rules.for_run(0), tram) else { return 1 };
-    let Ok(back_path) = net.route_hops_t(back_stops, rules.for_run(1), tram) else { return 1 };
-    let r0 = net.derive_run_exact_stops(fwd_stops, &fwd_path, rules.for_run(0), crate::track::runs::Pin::Pinned, &[], back_path.last().copied());
-    let mut r1 = net.derive_run_exact_stops(back_stops, &back_path, rules.for_run(1), crate::track::runs::Pin::Pinned, &[], fwd_path.last().copied());
-    if r1.len() != back_stops.len() {
-        r1 = back_stops.iter().map(|&s| crate::track::runs::RunStop::pinned(s, crate::track::runs::EXACT_ONLY, None)).collect();
+    d.runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
+    d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
+    let Some(back) = crate::track::net::CycleInput::on_track(net, id, &mut d) else { return 1 };
+    for run in &mut d.runs {
+        for rs in run {
+            rs.pin = crate::track::runs::Pin::Pinned;
+        }
     }
-    d.runs = [r0, r1];
-    d.path = fwd_path;
-    let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path: back_path });
-    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
+    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
 }
 
 /// `stop_order_tests::detour`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B.
@@ -167,6 +164,9 @@ fn an_exact_line_keeps_its_order() {
     // set_stops straightens this order (stop_order_tests); an exact line's stays
     assert_eq!(a.set_stops(simple, &[x1, sa, sb]), 0, "{}", a.issues());
     assert_eq!(a.set_stops(exact, &[x1, sa, sb]), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
     assert_ne!(a.w.net.line_stops(simple), &[x1, sa, sb][..], "a simple line is straightened");
     assert_eq!(a.w.net.line_stops(exact), &[x1, sa, sb]);
     assert_eq!(a.line_reversals(exact), [1.0], "trains reverse at A");
@@ -282,13 +282,16 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     let b_n = node(&mut w, 2000.0, 0.0, 0);
     let c_n = node(&mut w, 3000.0, 0.0, 0);
     let e1 = node(&mut w, 4000.0, 0.0, 0);
-    for (u, v) in [(e0, a_n), (a_n, b_n), (b_n, c_n), (c_n, e1)] {
+    for (u, v) in [(e0, a_n), (a_n, b_n), (b_n, c_n)] {
         edge(&mut w, u, v, &[], 0).unwrap();
     }
+    let e_tail = edge(&mut w, c_n, e1, &[], 0).unwrap();
     for s in [a_n, b_n, c_n] {
         station(&mut w, s, 200);
     }
+    TrackApi::lay_test_turnback(&mut w, e_tail, false);
     let mut t = api();
+    t.set_auto_crossovers(true);
     t.set_cash(1e9);
     t.w = w;
     let l = t.new_line_id();
@@ -676,12 +679,23 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
                 .unwrap()
         };
         let (sa, sb, sc) = (st_near(&b, 600.0), st_near(&b, 2000.0), st_near(&b, 3400.0));
-        // Add crossovers on both sides of B so a simple line CAN reroute to the other eastbound track
+        // Add turnback crossovers for both pairs (1 <-> 2 and 0 <-> 3) near A and C so a simple line can reroute onto either eastbound track.
+        if !exact {
+            let y_of = |s: u8| (4.0 - 1.0 - 2.0 * s as f64) * 2.0;
+            for (sa_s, sb_s, x1, x2) in [(1u8, 2u8, 800.0, 1000.0), (0, 3, 1100.0, 1300.0), (2, 1, 3000.0, 3200.0), (3, 0, 2700.0, 2900.0)] {
+                let (ya, yb) = (y_of(sa_s), y_of(sb_s));
+                let e_mid = b.w.net.anchor_of(sb).unwrap().0;
+                b.set_route_join(&[x1, ya, x2, yb]);
+                assert_eq!(b.add_route(&[2.0, e_mid as f64, x1, ya, 0.0, 2.0, e_mid as f64, x2, yb, 0.0], &[], 1, false), 0, "{}", b.issues());
+            }
+            b.set_route_join(&[]);
+        }
         let e_mid = b.w.net.anchor_of(sb).unwrap().0;
         let east_slots: Vec<u8> = b.w.net.slot_ways(e_mid).iter().enumerate().filter(|(_, &w)| w & WAY_AB != 0).map(|(s, _)| s as u8).collect();
         assert_eq!(east_slots.len(), 2);
         let l = b.new_line_id();
         assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+        let e_mid = b.w.net.anchor_of(sb).unwrap().0;
         let picked_place = b.w.net.line_plats(l).iter().find(|x| x.0 == sb && x.1 == 0).expect("stored eastbound pick at B").2;
         let picked_slot = b.w.net.edge_recs[e_mid as usize].slot_of(picked_place).unwrap();
         if exact {
@@ -884,6 +898,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         t.w = w;
         let l = t.new_line_id();
         assert_eq!(t.set_line_with_trains(l, &[a, m, c, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+        assert_eq!(t.construct_all(), 0, "{}", t.issues());
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
         assert_eq!(set_exact_back_stops(&mut t, l, &[b, m, a]), 0, "{}", t.issues());
         let before = t.save();
@@ -1097,7 +1112,11 @@ fn t5197_split_and_anchor_preserve_line_back() {
     assert!(c.line_exact_asymmetric(lc));
 
     // Branch off bare track at x=1200 (between A and B, outside both station boxes)
-    let e_cor = c.w.net.anchor_of(sa).unwrap().0;
+    let edge_near = |api: &TrackApi, x: f64| {
+        let net = &api.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).min_by(|&p, &q| net.project(p, x, 0.0).1.total_cmp(&net.project(q, x, 0.0).1)).unwrap()
+    };
+    let e_cor = edge_near(&c, 1200.0);
     let c_before = c.save();
     assert_eq!(c.add_route(&[2.0, e_cor as f64, 1200.0, 0.0, 0.0, 0.0, 0.0, 1800.0, 1000.0, 0.0], &[], 2, false), 0, "branch on shared corridor: {}", c.issues());
     assert!(!c.line_broken(lc), "shared-corridor exact line unbroken after branch");
@@ -1110,7 +1129,7 @@ fn t5197_split_and_anchor_preserve_line_back() {
     assert_eq!(c.save(), c_after_branch, "redo branch restores exact bytes");
 
     // Crossover outside station box at x=2800 (between B and C)
-    let e_right = c.w.net.anchor_of(sc).unwrap().0;
+    let e_right = edge_near(&c, 2800.0);
     let s_xo = c.w.net.project(e_right, 2800.0, 0.0).0;
     let c_before_xo = c.save();
     let plan = c.plan_crossover(e_right, [s_xo - 40.0, s_xo + 40.0], [0, 1], 3, false).expect("crossover planned");
@@ -1173,14 +1192,18 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
     t.w.net.line_picks[l1 as usize].push((a1, 9999));
 
     // 1. Placing a crossover on Corridor 2 (between B2 and C2) MUST succeed despite l1's stale stop points.
-    let e2_cor = t.w.net.anchor_of(c2).unwrap().0;
+    let edge_near = |api: &TrackApi, x: f64, y: f64| {
+        let net = &api.w.net;
+        (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).min_by(|&p, &q| net.project(p, x, y).1.total_cmp(&net.project(q, x, y).1)).unwrap()
+    };
+    let e2_cor = edge_near(&t, 2800.0, 2000.0);
     let s_xo2 = t.w.net.project(e2_cor, 2800.0, 2000.0).0;
     let plan2 = t.plan_crossover(e2_cor, [s_xo2 - 40.0, s_xo2 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 2");
     assert_eq!(t.run(Op::Batch(plan2.ops)), 0, "crossover on unrelated corridor must not be blocked by l1: {}", t.issues());
     assert!(!t.line_broken(l2));
 
     // 2. Branching off bare track on Corridor 2 (between A2 and B2) MUST also succeed.
-    let e2_left = t.w.net.anchor_of(a2).unwrap().0;
+    let e2_left = edge_near(&t, 1200.0, 2000.0);
     assert_eq!(
         t.add_route(&[2.0, e2_left as f64, 1200.0, 2000.0, 0.0, 0.0, 0.0, 1200.0, 2800.0, 0.0], &[], 2, false),
         0,
@@ -1190,7 +1213,7 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
 
     // 3. Even on Corridor 1 itself, placing a crossover on bare track (between B1 and C1) succeeds:
     // pre-existing stale entries on l1 are not blamed on this edit.
-    let e1_cor = t.w.net.anchor_of(c1).unwrap().0;
+    let e1_cor = edge_near(&t, 2800.0, 0.0);
     let s_xo1 = t.w.net.project(e1_cor, 2800.0, 0.0).0;
     let plan1 = t.plan_crossover(e1_cor, [s_xo1 - 40.0, s_xo1 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 1");
     assert_eq!(t.run(Op::Batch(plan1.ops)), 0, "bare-track crossover on l1 must not be blocked by pre-existing stale plat: {}", t.issues());
@@ -1274,7 +1297,8 @@ fn t5244_stage2_lxs2_roundtrip_legacy_derivation_and_malformed() {
     assert_eq!(from_legacy.save(), bytes, "re-encodes identically to LRS1");
 
     // Malformed legacy LXS2 entries are counted as unread without corrupting valid lines.
-    let mut bad = legacy.to_vec();
+    // (LXS2 is read before the eases of the line's turnback crossovers, LTE2)
+    let mut bad = legacy[..legacy.windows(4).rposition(|w| w == b"LTE2").unwrap_or(legacy.len())].to_vec();
     bad.extend_from_slice(b"LXS2");
     bad.push(1); // 1 line entry
     bad.push(l as u8); // valid line 0
@@ -1353,9 +1377,8 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[0].remove(1);
     d.runs[1].remove(1);
-    d.stops = d.runs[0].iter().map(|s| s.node).collect();
-    d.path = t.w.net.route_exact_hops(&d.runs[0], d.rules(l), false, Arrived::None).unwrap();
-    assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issues());
+    let back = crate::track::net::CycleInput::on_track(&t.w.net, l, &mut d).expect("cycle on track");
+    assert_eq!(t.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }])), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_stops(l), &[a, c], "d.stops synced to exact_stops[0]");
     assert_eq!(t.w.net.line_runs(l)[0].len(), 2);
     assert_eq!(t.undo(), 0, "{}", t.issues());
@@ -1369,7 +1392,7 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
 #[test]
 fn t5244_stage2_no_duplicate_platform_funnel() {
     use crate::track::net::{exact_stops_has_new_dup, RunStop};
-    use crate::track::tests::{edge, node, station, world};
+    use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
 
     let mut w = world();
     let na = node(&mut w, 0.0, 0.0, 0);
@@ -1380,6 +1403,7 @@ fn t5244_stage2_no_duplicate_platform_funnel() {
     for s in [na, nb, nc] {
         station(&mut w, s, 200);
     }
+    terminals_at_dead_ends(&mut w);
     let mut a = api();
     a.set_cash(1e9);
     a.w = w;
@@ -1413,7 +1437,7 @@ fn t5244_stage2_no_duplicate_platform_funnel() {
 /// entry instead of refusing `ExactStopInUse`, and Ctrl+Z restores it cleanly.
 #[test]
 fn t5244_stage2_platform_delete_drops_exact_stop() {
-    use crate::track::tests::{edge, node, station, world};
+    use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
 
     let mut w = world();
     let na = node(&mut w, 0.0, 0.0, 0);
@@ -1424,6 +1448,7 @@ fn t5244_stage2_platform_delete_drops_exact_stop() {
     for s in [na, nb, nc] {
         station(&mut w, s, 200);
     }
+    terminals_at_dead_ends(&mut w);
     let mut a = api();
     a.set_cash(1e9);
     a.w = w;
@@ -1521,17 +1546,24 @@ fn t5244_review_copy_paste_remaps_exact_stops() {
 /// from `line_stops` when `exact_stops[0]` is shorter than `stops`.
 #[test]
 fn t5244_review_rename_preserves_stops_when_exact_stops_shorter() {
-    use crate::track::tests::{edge, node, station, world};
+    use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
 
     let mut w = world();
     let na = node(&mut w, 0.0, 0.0, 0);
     let nb = node(&mut w, 1000.0, 0.0, 0);
     let nc = node(&mut w, 2000.0, 0.0, 0);
-    edge(&mut w, na, nb, &[], 0).unwrap();
-    edge(&mut w, nb, nc, &[], 0).unwrap();
+    let e0 = edge(&mut w, na, nb, &[], 0).unwrap();
+    let e1 = edge(&mut w, nb, nc, &[], 0).unwrap();
+    // single track so the direct `Op::Line` rename with manually shortened `runs` closes without turnbacks
+    for e in [e0, e1] {
+        let mut ed = w.net.edge_data(e).unwrap();
+        ed.tracks = crate::track::tracks::Tracks::new(1);
+        w.apply(Op::Edge { id: e, data: Some(ed) }).unwrap();
+    }
     for s in [na, nb, nc] {
         station(&mut w, s, 200);
     }
+    terminals_at_dead_ends(&mut w);
     let mut a = api();
     a.set_cash(1e9);
     a.w = w;
@@ -1542,6 +1574,9 @@ fn t5244_review_rename_preserves_stops_when_exact_stops_shorter() {
     // T-5416 §1.3: `runs` is the single source of truth; `set_line` derives `stops` from `runs[0]` via `sync_views`.
     a.w.net.line_runs[l as usize][0].retain(|s| s.node != nb);
     a.w.net.line_runs[l as usize][1].retain(|s| s.node != nb);
+    if let Some(b) = &mut a.w.net.line_back[l as usize] {
+        b.stops.retain(|&s| s != nb);
+    }
 
     assert_eq!(a.set_line_look(l, "Renamed".into(), 0xff0000), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &[na, nc], "set_line derives stops from runs[0]");
@@ -1859,12 +1894,14 @@ fn t5393_exact_end_side_invariant_both_ends_and_extend() {
     let e_e2 = node(&mut w2, 3000.0, 0.0, 0);
     let e_tail_w2 = edge(&mut w2, e_w2, a_n2, &[], 0).unwrap();
     edge(&mut w2, a_n2, b_n2, &[], 0).unwrap();
-    edge(&mut w2, b_n2, e_e2, &[], 0).unwrap();
+    let e_tail_e2 = edge(&mut w2, b_n2, e_e2, &[], 0).unwrap();
     for s in [a_n2, b_n2] {
         station(&mut w2, s, 200);
     }
     TrackApi::lay_test_turnback(&mut w2, e_tail_w2, true);
+    TrackApi::lay_test_turnback(&mut w2, e_tail_e2, false);
     let mut t2 = api();
+    t2.auto_turnbacks = false;
     t2.set_cash(1e9);
     t2.w = w2;
     let l2 = t2.new_line_id();
@@ -1878,8 +1915,8 @@ fn t5393_exact_end_side_invariant_both_ends_and_extend() {
     assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_unlit], "first stop now lights clicked opposite platform");
     let d1 = t2.w.net.line_data(l2).unwrap();
     assert_eq!(d1.runs[0][0].side, a2_unlit);
-    let back_in2 = t2.w.net.back_run(l2).and_then(|b| b.1.last().copied());
-    assert_eq!(t2.w.net.start_stand(back_in2, &d1.path).map(|x| x.0), Some(a2_unlit));
+    let back_in1 = t2.w.net.back_run(l2).and_then(|b| b.1.last().copied());
+    assert_eq!(t2.w.net.start_stand(back_in1, &d1.path).map(|s| s.0), Some(a2_unlit));
 
     // Even with Terminal upgrade on A, clicking A's now-unlit original side moves it back rather than removing A.
     assert_eq!(t2.set_station_upgrade(&[a_n2], crate::track::upgrades::TERMINAL, true), 0, "{}", t2.issues());

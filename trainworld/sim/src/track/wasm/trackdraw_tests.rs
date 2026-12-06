@@ -61,14 +61,23 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
         let l = a.new_line_id();
         let stops = if k == 1 { [e, w] } else { [w, e] };
         assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, colours[k], format!("L{k}")), 0, "{}", a.issues());
-        // the router takes the first track each time: each line is put on its own
+        // the router takes the first track each time: each line is put on its own (and its return on the partner track)
         let mut d = a.w.net.line_data(l).unwrap();
+        let ret_k = if k == 2 { 3u8 } else { k as u8 };
         for p in d.path.iter_mut() {
             if quads.contains(&path_edge(*p)) {
                 *p = entry(path_edge(*p), k as u8, path_dir(*p));
             }
         }
-        assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
+        let mut back = a.w.net.line_back[l as usize].clone();
+        if let Some(b) = &mut back {
+            for p in b.path.iter_mut() {
+                if quads.contains(&path_edge(*p)) {
+                    *p = entry(path_edge(*p), ret_k, path_dir(*p));
+                }
+            }
+        }
+        assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back }])), 0, "{}", a.issues());
         l
     });
     (a, quads, lines)
@@ -89,10 +98,8 @@ fn t4034_the_app_is_told_each_entrys_track() {
         let fwd = a.line_path_tracks(l);
         assert_eq!(fwd.len(), a.line_path(l).len(), "one per app entry");
         let back = a.line_back_tracks(l);
-        assert!(a.line_back_path(l).is_empty(), "the return is the path backward at the app's level");
-        assert_eq!(back.len(), fwd.len());
-        let on = |v: &[u8], path: &[PathEntry]| path.iter().zip(v).filter(|(p, _)| quads.contains(&path_edge(**p))).map(|(_, &t)| t).collect::<Vec<_>>();
         let back_path = a.w.svc.lines[l as usize].runs[1].piece_path(&a.w.net);
+        let on = |v: &[u8], path: &[PathEntry]| path.iter().zip(v).filter(|(p, _)| quads.contains(&path_edge(**p))).map(|(_, &t)| t).collect::<Vec<_>>();
         let ret = if k == 2 { 3 } else { k as u8 };
         assert_eq!((on(&fwd, &path), on(&back, &back_path)), (vec![idx(k as u8); 2], vec![idx(ret); 2]), "L{k}");
         assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok(), "L{k} runs");

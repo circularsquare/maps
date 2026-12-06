@@ -63,7 +63,6 @@ fn branch_leaves_along_the_heading() {
 #[test]
 fn stop_tiers_follow_the_line_tool() {
     let mut a = api();
-    a.set_auto_crossovers(false);
     let route = |a: &mut TrackApi, ends: [f64; 10], pis: &[f64]| assert_eq!(a.add_route(&ends, pis, 2, false), 0, "{}", a.issues());
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 0.0, 0.0], &[]);
     let on_main = |a: &TrackApi, x: f64| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, 0.0).1 < 0.01 && a.w.net.node_y[a.w.net.edge_a[e as usize] as usize] == 0.0 && a.w.net.node_y[a.w.net.edge_b[e as usize] as usize] == 0.0).unwrap() as f64;
@@ -99,6 +98,12 @@ fn stop_tiers_follow_the_line_tool() {
             assert_eq!(a.set_tracks_way(&[be, be], &[0, 1], &[3, 3]), 0, "{}", a.issues());
         }
     }
+    // T-5414: real loops only — turning back at A on its eastbound track without changing track choice at D.
+    if let Some((ae, _)) = a.w.net.anchor_of(first) {
+        if let Some(s) = a.w.net.slot_ways(ae).iter().position(|&w| w == crate::track::compile::WAY_AB) {
+            assert_eq!(a.set_tracks_way(&[ae], &[s as u8], &[3]), 0, "{}", a.issues());
+        }
+    }
     let between = station(&mut a, 3000.0, 0.0, "M");
     let past_end = station(&mut a, 8000.0, 0.0, "C");
     let before_start = station(&mut a, 300.0, 0.0, "D");
@@ -128,10 +133,11 @@ fn stop_tiers_follow_the_line_tool() {
             continue;
         }
         let guess: std::collections::BTreeSet<u32> = a.click_path(id, n).iter().map(|&e| e as u32).collect();
+        let live_before: std::collections::BTreeSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
         assert_eq!(a.set_stops(id, &stops), 0, "{}", a.issues());
         let grown = a.line_path(id);
-        // T-4147: the path read at the hover is the one the click's edit takes
-        assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).collect(), "station {}", a.w.net.station_name(n));
+        // T-4147: the path read at the hover is the one the click's edit takes (excluding any new turnback pieces laid by the edit)
+        assert_eq!(guess, grown.iter().chain(&a.line_back_path(id)).map(|&p| p >> 1).filter(|e| live_before.contains(e)).collect(), "station {}", a.w.net.station_name(n));
         if t == 4.0 {
             assert_eq!(a.line_reversals(id), vec![1.0], "trains reverse at B, stop 1 of A, B, Z");
         } else {
@@ -302,11 +308,12 @@ fn each_problem_with_a_lines_stops_is_named() {
     let (w, ns) = super::super::super::tests::ring_fixture();
     a.w = w;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &ns[..3], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let ring_stops = [ns[0], ns[1], ns[2], ns[0]];
+    assert_eq!(a.set_line_with_trains(id, &ring_stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let path = net.line_path(id).to_vec();
     let check = |stops: &[u32]| net.check_route(id, stops, &path, false).map(|_| ());
-    assert_eq!(check(&ns[..3]), Ok(()));
+    assert_eq!(check(&ring_stops), Ok(()));
     assert_eq!(check(&[ns[0]]), Err(Issue::LineStops { line: id }));
     assert_eq!(check(&[ns[0], ns[1], ns[1], ns[2]]), Err(Issue::StopTwice { line: id, node: ns[1] }));
     assert_eq!(check(&[ns[0], 99_999, ns[2]]), Err(Issue::StopNotStation { line: id, node: 99_999 }));
@@ -352,7 +359,7 @@ fn a_long_stretch_without_stops_still_closes() {
 #[test]
 fn a_junction_passed_twice_is_one_mark() {
     let mut a = api();
-    a.set_auto_crossovers(false);
+    a.set_auto_crossovers(true);
     let (w, [s0, m, _, k]) = super::super::super::tests::balloon_fixture();
     a.w = w;
     let id = a.new_line_id();

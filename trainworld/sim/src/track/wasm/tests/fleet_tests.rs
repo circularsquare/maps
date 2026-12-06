@@ -277,6 +277,7 @@ fn a_new_count_or_headway_on_full_track_takes_its_share() {
         if c.is_empty() { bytes } else { c }
     };
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_load_level(0);
     assert!(a.load(&bytes));
     a.set_unlimited(true);
     let medium_all = |a: &TrackApi| -> Vec<(u32, f64)> { a.lines_info().chunks(22).map(|c| (c[0] as u32, c[6])).collect() };

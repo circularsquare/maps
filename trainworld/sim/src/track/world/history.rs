@@ -31,6 +31,7 @@ impl TrackWorld {
 
     /// Apply, validate, recompute. On problems nothing changes and the problems come back.
     pub fn apply(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
+        debug_assert!(!self.net.cycle_lenient, "an edit while a load judges cycles leniently");
         let (r, inv) = self.commit(op)?;
         self.undo.push(Back { step: inv, again: None });
         self.redo.clear();

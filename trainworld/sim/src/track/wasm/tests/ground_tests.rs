@@ -254,25 +254,29 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     assert_eq!(a.set_line_cars(l1, 6), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let up = a.upkeep();
-    assert!((up[0] - 3.2).abs() < 1e-3 && (up[3] - 10.0).abs() < 1e-3 && up[4] == 11.0, "{up:?}");
+    // (and the line's two turnbacks: each a 58.13 m crossover at $60k a km of single track, beside a double stub. The line
+    // turns over the west crossover, not the stub beside it at $100k; that stub and the east crossover no train runs.)
+    let (xo, turn, unrun) = (2.0 * 0.05813 * 0.06, 0.05813 * (0.1 - 0.06), 0.05813 * (0.1 + 0.06));
+    assert!((up[0] - 3.2 - xo).abs() < 1e-9 && (up[3] - 10.11626).abs() < 1e-9 && up[4] == 11.0, "{up:?}");
     let hours = [8.0, 10.0, 6.0];
     let day: f64 = (0..3).map(|l| hours[l] * a.running_cost(l)).sum();
     let len = a.lines_info()[9] / 1000.0;
     assert!((day - 2000.0 * len / 10.0 * (4.0 + 2.0 * 6.0) * ECONOMY / 1e6).abs() < 1e-6, "{day} for {len} km");
     let s = a.line_upkeep(&hours);
-    assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - 3.2).abs() < 1e-3 && s[3].abs() < 1e-9, "{s:?}");
+    assert!(s.len() == 4 && s[0] == l1 as f64 && (s[1] - (3.2 - turn)).abs() < 1e-9 && (s[3] - unrun).abs() < 1e-9, "{s:?}");
     // a second line as busy over the first half shares that half's track and stations
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &st[..6], 6, 4, 2, 30.0, 180.0, 0, 0x2d7dd2, "L2".into()), 0, "{}", a.issues());
     assert_eq!(a.set_auto_headway(l2, 600, 900, 1800), 0, "{}", a.issues());
     let s = a.line_upkeep(&hours);
-    let share = |l: u32| s.chunks(2).find(|c| c[0] == l as f64).map_or(0.0, |c| c[1]);
-    assert!((share(l1) - 2.35).abs() < 1e-3 && (share(l2) - 0.85).abs() < 1e-3, "{s:?}");
+    let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);
+    // (both turn over the west crossover and share what it saves)
+    assert!((share(l1 as f64) - (2.35 - turn / 2.0)).abs() < 1e-9 && (share(l2 as f64) - (0.85 - turn / 2.0)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up[0]).abs() < 1e-9, "{s:?}");
     // without trains the first line carries nothing; its own half goes to the rest
     assert_eq!(a.set_train_counts(l1, 0, 0, 0), 0, "{}", a.issues());
     let s = a.line_upkeep(&hours);
     assert!(!s.chunks(2).any(|c| c[0] == l1 as f64), "{s:?}");
-    assert!((s[s.len() - 1] - 1.5).abs() < 1e-3 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - 3.2).abs() < 1e-3, "{s:?}");
+    assert!(s.len() == 4 && s[0] == l2 as f64 && (s[1] - (1.7 - turn)).abs() < 1e-9 && (s[3] - (1.5 + unrun)).abs() < 1e-9 && (s.chunks(2).map(|c| c[1]).sum::<f64>() - up[0]).abs() < 1e-9, "{s:?}");
 }
 
 /// T-3474: a line running part of its plan shares the upkeep of that part only; the built track and
@@ -302,10 +306,14 @@ fn a_partly_built_line_pays_upkeep_on_the_part_it_runs() {
     let mut s5 = a.w.net.station_data(st[5]).unwrap();
     s5.built = false;
     a.w.apply(Op::Station { node: st[5], data: Some(s5) }).unwrap();
-    assert_eq!(a.line_part(l), vec![0, 5, 0, 4]);
+    // (S0's turnback cuts piece 0 in three, and the path runs the crossover between its outer parts)
+    assert_eq!(a.line_part(l), vec![0, 5, 0, 6]);
     assert_eq!(a.line_run_stops(l), st[..5].to_vec());
     // 10 km at $100k and 10 built underground stations at $200k a day; the line's part is 4 km and 5 stations
     let s = a.line_upkeep(&[8.0, 10.0, 6.0]);
     let share = |l: f64| s.chunks(2).find(|c| c[0] == l).map_or(0.0, |c| c[1]);
-    assert!((share(l as f64) - 1.4).abs() < 1e-3 && (share(-1.0) - 1.6).abs() < 1e-3, "{s:?}");
+    // (the line turns over S0's turnback crossover, 58.13 m at $60k a km, not the double stub beside it at $100k; that
+    // stub and the S10 crossover no train runs go to the rest)
+    let (turn, unrun) = (0.05813 * (0.1 - 0.06), 0.05813 * (0.1 + 0.06));
+    assert!((share(l as f64) - (1.4 - turn)).abs() < 1e-9 && (share(-1.0) - (1.6 + unrun)).abs() < 1e-9 && (share(l as f64) + share(-1.0) - a.upkeep()[0]).abs() < 1e-9, "{s:?}");
 }

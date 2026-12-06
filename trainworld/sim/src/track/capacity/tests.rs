@@ -303,6 +303,48 @@ fn a_dead_end_and_a_through_station_turn_alike() {
     assert_eq!(turn_pool(&w, b).1, 180.0 + TERMINUS_MARGIN_S);
 }
 
+/// E7 (Anita 2026-12-05): a line turning on its own turnback crossovers runs 15 an hour at plain ends and 30 at
+/// Terminals. The stub between each crossover and its platform is used both ways; at a Terminal its use is pooled
+/// over both rails (`terminal_stub_rails`), so it doesn't cap the line at ~19 an hour.
+#[test]
+fn a_terminal_stub_pools_over_both_rails() {
+    use super::super::tests::{edge, headway_line, node, station, world};
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let b = node(&mut w, 3000.0, 0.0, 0);
+    edge(&mut w, a, b, &[], 0).unwrap();
+    station(&mut w, a, 200);
+    station(&mut w, b, 200);
+    let l = headway_line(&mut w, &[a, b], [6.0, 4.0, 2.0]);
+    // each stub's trains an hour, west end first: the line's two runs both hold it
+    let stubs = |w: &TrackWorld| {
+        let cap = &w.svc.cap;
+        let mut out: Vec<(f64, f64)> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Section && cap.users_of(r).iter().filter(|u| u.line == l).count() == 2)
+            .map(|r| (cap.res[r].x, 3600.0 / cap.users_of(r).iter().map(|u| u.occ).sum::<f64>())).collect();
+        out.sort_by(|p, q| p.0.total_cmp(&q.0));
+        out.into_iter().map(|p| p.1).collect::<Vec<f64>>()
+    };
+    let turns = |w: &TrackWorld| [a, b].map(|n| 3600.0 / turn_pool(w, n).1);
+    let line_limit = |w: &TrackWorld| w.svc.cap.line_limits_lone(&w.net, false)[l as usize][HIGH].0;
+    let plain = stubs(&w);
+    assert_eq!(plain.len(), 2, "a stub each end, used both ways");
+    assert!(plain.iter().all(|&s| s > 15.0 && s < 30.0), "one rail, held both ways: {plain:?}");
+    assert_eq!(turns(&w), [15.0, 15.0]);
+    assert!((line_limit(&w) - 15.0).abs() < 1e-9, "plain ends: {}", line_limit(&w));
+    for n in [a, b] { set_terminal(&mut w, n, true); }
+    same_as_global(&w, "terminals");
+    let pooled = stubs(&w);
+    assert!(pooled.iter().zip(&plain).all(|(p, s)| (p - 2.0 * s).abs() < 1e-9), "both rails: {pooled:?} {plain:?}");
+    assert!(pooled.iter().all(|&s| s >= 30.0), "{pooled:?}");
+    assert_eq!(turns(&w), [30.0, 30.0]);
+    assert!(line_limit(&w) > 25.0, "only the plain track between caps it now: {}", line_limit(&w));
+    w.undo().unwrap().unwrap();
+    same_as_global(&w, "one terminal undone");
+    assert_eq!(stubs(&w)[0], pooled[0]);
+    assert_eq!(stubs(&w)[1], plain[1]);
+    assert!((line_limit(&w) - 15.0).abs() < 1e-9, "one plain end: {}", line_limit(&w));
+}
+
 #[test]
 fn blueprint_extension_does_not_change_dead_end_turnaround_capacity() {
     use super::super::tests::{edge, line, node, station, world};
@@ -683,7 +725,10 @@ fn a_tram_section_takes_about_40_trains_an_hour() {
     ld.dwell_s = 15.0;
     w.apply(Op::Line { id: l, data: Some(ld) }).unwrap();
     let cap = &w.svc.cap;
-    let sec = (0..cap.res.len()).find(|&r| cap.res[r].kind == ResKind::Section).unwrap();
+    let sec = (0..cap.res.len())
+        .filter(|&r| cap.res[r].kind == ResKind::Section && cap.res[r].x > 500.0 && cap.res[r].x < 5500.0)
+        .max_by(|&a, &b| cap.users_of(a)[0].occ.total_cmp(&cap.users_of(b)[0].occ))
+        .unwrap();
     let tph = 3600.0 / cap.users_of(sec)[0].occ;
     assert!((39.0..=42.0).contains(&tph), "{tph}");
     let plat = (0..cap.res.len()).find(|&r| cap.res[r].kind == ResKind::Platform).unwrap();
@@ -866,6 +911,7 @@ fn never_stands_between_stops(run: &super::super::service::Run, lev: usize) {
 fn express_on_the_locals_path_leaves_just_ahead_of_it() {
     use super::super::tests::headway_line;
     let (mut w, n, _) = twenty_km();
+    super::super::tests::terminals_at_dead_ends(&mut w);
     let local = headway_line(&mut w, &n, [4.0, 1.0, 0.0]);
     let express = headway_line(&mut w, &[n[0], n[20]], [2.0, 1.0, 1.0]);
     same_as_global(&w, "same path");
@@ -893,7 +939,8 @@ fn express_on_the_locals_path_leaves_just_ahead_of_it() {
     let (dl, dx) = (deps(local), deps(express));
     for x in &dx {
         let before = dl.iter().map(|l| l - x).filter(|d| *d > 0.0).fold(f64::INFINITY, f64::min);
-        assert!(before < 300.0, "an express leaves {before:.0} s before a local: {dl:?} {dx:?}");
+        let after = dl.iter().map(|l| x - l).filter(|d| *d > 0.0).fold(f64::INFINITY, f64::min);
+        assert!(before.min(after) < 300.0, "an express leaves {before:.0} s before / {after:.0} s after a local: {dl:?} {dx:?}");
     }
 }
 
@@ -968,7 +1015,7 @@ fn high_speed_behind_ordinary_trains() {
 fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     use super::super::compile::{WAY_AB, WAY_BA};
     use super::super::net::{entry, path_dir, path_edge, Join};
-    use super::super::tests::{edge, line_data, node, station, world};
+    use super::super::tests::{edge, node, station, world};
     use super::super::tracks::TrackRec;
     let mut w = world();
     let (s1, a, b, s2) = (node(&mut w, -1000.0, 0.0, 0), node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 5000.0, 0.0, 0));
@@ -983,17 +1030,32 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     for n in [s1, s2, c, d] {
         station(&mut w, n, 200);
     }
-    // the eastbound line on track `k` (it comes back on the westbound track beside it)
-    let mut east = |k: u8| {
-        let id = w.net.alloc_line();
-        let mut ld = line_data(&w, &[s1, s2], id, Some([2, 2, 2]));
-        for p in ld.path.iter_mut().filter(|p| path_edge(**p) == wide) {
-            *p = entry(wide, if path_dir(*p) == 0 { k } else { 2 + k }, path_dir(*p));
+    // e0 lays the turnbacks at s1 and s2 and runs on wide's first east/west pair (keys 0/2); e1 copies its cycle
+    // onto wide's second east/west pair (keys 1/3).
+    let e0 = super::super::tests::line(&mut w, &[s1, s2], [2.0, 2.0, 2.0]);
+    let mut ld0 = w.net.line_data(e0).unwrap();
+    let mut bk0 = w.net.back_path(e0).unwrap();
+    let wide_keys = |p: &mut [super::super::net::PathEntry], east_k: u8, west_k: u8| {
+        for e in p.iter_mut().filter(|e| path_edge(**e) == wide) {
+            let d = path_dir(*e);
+            *e = entry(wide, if d == 0 { east_k } else { west_k }, d);
         }
-        w.apply(Op::Line { id, data: Some(ld) }).unwrap();
-        id
     };
-    let (e0, e1) = (east(0), east(1));
+    wide_keys(&mut ld0.path, 0, 2);
+    wide_keys(&mut bk0, 0, 2);
+    w.apply(Op::Batch(vec![
+        Op::Line { id: e0, data: Some(ld0.clone()) },
+        Op::Back { id: e0, back: Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk0.clone() }) },
+    ])).unwrap();
+    let e1 = w.net.alloc_line();
+    let mut ld1 = ld0;
+    let mut bk1 = bk0;
+    wide_keys(&mut ld1.path, 1, 3);
+    wide_keys(&mut bk1, 1, 3);
+    w.apply(Op::Batch(vec![
+        Op::Line { id: e1, data: Some(ld1) },
+        Op::Back { id: e1, back: Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk1 }) },
+    ])).unwrap();
     let north = super::super::tests::line(&mut w, &[c, d], [6.0, 6.0, 6.0]);
     let cap = &w.svc.cap;
     let held = |edge: u32| -> Vec<Vec<u32>> {
@@ -1006,7 +1068,10 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     east_held.retain(|u| u.iter().any(|&l| l == e0 || l == e1));
     assert!(east_held.contains(&vec![e0]) && east_held.contains(&vec![e1]), "{east_held:?}");
     assert!(!east_held.iter().any(|u| u.len() > 1), "one track each: {east_held:?}");
-    let cross_held = held(cross);
+    let cross_edge = w.net.crossings.iter().find_map(|x| {
+        if x.e1 == wide { Some(x.e2) } else if x.e2 == wide { Some(x.e1) } else { None }
+    }).unwrap_or(cross);
+    let cross_held = held(cross_edge);
     assert_eq!(cross_held.len(), 2, "the double's two directions: {cross_held:?}");
     assert!(cross_held.iter().all(|u| u == &vec![north]));
     same_as_global(&w, "wide crossing");

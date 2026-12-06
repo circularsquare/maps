@@ -180,11 +180,12 @@ pub(super) fn sorted(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: St
     flatten(net, &s, &legs, memo, rules)
 }
 
-/// The stops and path a simple rail line has once `ordered` is applied to it, None where that is what it has: a load
-/// rewrites a line that is not hand-ordered to it, so a line that is to stay as it is must not differ (T-3980).
+/// The stops and path a simple rail line has once `ordered` is applied to it, None where its stops are already in
+/// that order: a load rewrites a line that is not hand-ordered to it, so a line that is to stay as it is must not
+/// differ (T-3980). Only the order counts: a line's path is its cycle's, never `ordered`'s stop-to-stop one.
 pub(super) fn straightened(net: &Network, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
     let (stops, path) = ordered(net, net.line_stops(l), &mut HopMemo::new(), net.line_rules(l))?;
-    (stops != net.line_stops(l) || path != net.line_path(l)).then_some((stops, path))
+    (stops != net.line_stops(l)).then_some((stops, path))
 }
 
 /// Every open rail line of a loaded save, not ordered by hand, with its one-way stations where

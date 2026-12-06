@@ -46,13 +46,13 @@ fn a_pick_pastes_into_another_game_as_blueprint() {
     a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let (la, sa) = rail(&mut a, 8, 2000.0, 0.0, true);
-    let picked_edges: Vec<u32> = edges(&a);
     // a second line on the same track, then on to track outside the pick
     let (_, sb) = rail(&mut a, 4, 2000.0, 5000.0, false);
     let lb = a.new_line_id();
     assert_eq!(a.set_line_with_trains(lb, &[sa[0], sa[1]], 2, 2, 2, 30.0, 180.0, 0, 0x2d7dd2, "B".into()), 0, "{}", a.issues());
     let lc = a.new_line_id();
     assert_eq!(a.set_line_with_trains(lc, &[sb[0], sb[1]], 2, 2, 2, 30.0, 180.0, 0, 0x2d7dd2, "C".into()), 0, "{}", a.issues());
+    let picked_edges: Vec<u32> = edges(&a).into_iter().filter(|&e| a.w.net.node_y[a.w.net.edge_a[e as usize] as usize].abs() < 100.0).collect();
     let clip = a.clip(&picked_edges, &sa);
     assert!(!clip.is_empty());
     assert_eq!(a.clip_left_out(), 0);

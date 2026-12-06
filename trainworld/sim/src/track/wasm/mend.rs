@@ -1,0 +1,164 @@
+//! A save from before a line had to run one full cycle
+//! (`save::OLD_CYCLES`) is derived as its own build judged it (`Network::cycle_lenient`), and then each line that ran by
+//! that rule but closes no cycle by today's is mended once, free and off the undo history, as an edit would lay its
+//! crossovers (`lay_line`). A line it cannot mend is left as saved and stops. Valid lines are not touched.
+
+use super::*;
+use super::crossovers::{Laid, MidRun};
+use crate::track::net::RoutedBack;
+use crate::track::runs::RunStop;
+
+/// What the last load's mend did.
+#[derive(Default)]
+pub(crate) struct MendOut {
+    /// The lines mended, in id order.
+    pub mended: Vec<u32>,
+    /// The lines it could not mend, which stop, and why.
+    pub stopped: Vec<(u32, Issue)>,
+}
+
+/// Every line's trains, rates and departures as loaded, put back after the mend so each line runs what it was saved
+/// with (a stopped one keeps them for when it is fixed).
+struct SavedFleet {
+    tph: Vec<[f32; SLOTS]>,
+    tph_rest: Vec<[f32; SLOTS]>,
+    trains: Vec<Option<[u32; 3]>>,
+    auto: Vec<Option<[u32; 3]>>,
+    phase: [Vec<[f32; SLOTS]>; 2],
+    split: [Vec<[f32; SLOTS]>; 2],
+}
+
+impl SavedFleet {
+    fn of(n: &Network) -> SavedFleet {
+        SavedFleet {
+            tph: n.line_tph.clone(),
+            tph_rest: n.line_tph_rest.clone(),
+            trains: n.line_trains.clone(),
+            auto: n.line_auto.clone(),
+            phase: [n.line_phase.clone(), n.line_phase_rest.clone()],
+            split: [n.line_split.clone(), n.line_split_rest.clone()],        }
+    }
+
+    fn restore(self, n: &mut Network) {
+        let [phase, phase_rest] = self.phase;
+        let [split, split_rest] = self.split;
+        (n.line_tph, n.line_tph_rest, n.line_trains, n.line_auto) = (self.tph, self.tph_rest, self.trains, self.auto);
+        (n.line_phase, n.line_phase_rest, n.line_split, n.line_split_rest) = (phase, phase_rest, split, split_rest);    }
+}
+
+/// A line's data and kept return as they stood, and whether it passed the strict check then.
+pub(super) type LineWas = (LineData, Option<RoutedBack>, bool);
+
+/// The stops of `d` the player pinned, as pinned.
+fn pins(d: &LineData) -> Vec<RunStop> {
+    d.runs.iter().flatten().filter(|s| s.is_pinned()).cloned().collect()
+}
+
+impl TrackApi {
+    /// Close the load's lenient window, and mend each line that ran under it but closes no cycle now (Option A). The
+    /// window is closed whatever happens. `old_turns`: a save from before turnback crossovers, whose build laid them as
+    /// it loaded, so a line with no way back ran then too.
+    pub(super) fn mend_old_cycles(&mut self, old_turns: bool) {
+        let net = &mut self.w.net;
+        net.cycle_lenient = false;
+        let net = &self.w.net;
+        let ran = |l: u32| !net.line_broken[l as usize] || old_turns && matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
+        let m: Vec<u32> = self.rail_lines().filter(|&l| ran(l) && net.check_line(l).is_err()).collect();
+        if m.is_empty() {
+            return;
+        }
+        let fleet = SavedFleet::of(net);
+        self.mend.mended = self.mend_cycles(&m);
+        fleet.restore(&mut self.w.net);
+        self.reload_as_saved();
+        let net = &self.w.net;
+        self.mend.stopped = m.iter().filter(|&&l| net.line_broken[l as usize]).filter_map(|&l| Some((l, net.check_line(l).err()?))).collect();    }
+
+    /// Derive everything again keeping the rates and departures as they stand, as `TrackWorld::reslot` does.
+    fn reload_as_saved(&mut self) {
+        let settled = self.w.net.rates_settled;
+        (self.w.net.rates_from_save, self.w.net.pace_from_save, self.w.net.phases_placed) = (settled, settled, true);
+        self.w.reload();
+    }
+
+    /// Mend `lines` in id order (a crossover laid for one is existing track for the next): each line's cycle crossovers
+    /// laid built like their hosts and its runs written as its cheapest cycle, kept where the line then passes the
+    /// strict check and every line on a piece it split passes as before, else rolled back. The lines mended.
+    pub(super) fn mend_cycles(&mut self, lines: &[u32]) -> Vec<u32> {
+        let n = self.w.net.line_count() as u32;
+        // (the lines that pass the strict check now: none of `lines` until it is mended)
+        let mut ok: Vec<bool> = (0..n).map(|l| self.w.net.line_ok(l) && !self.w.net.line_broken[l as usize] && !lines.contains(&l)).collect();
+        lines.iter().copied().filter(|&l| self.mend_one(l, &mut ok)).collect()
+    }
+
+    /// Lay line `l`'s cycle crossovers and write its runs as that cycle, kept where `l` then passes the strict check
+    /// and every line of `ok` on a piece it split still passes, else rolled back. Whether it was kept.
+    fn mend_one(&mut self, l: u32, ok: &mut [bool]) -> bool {
+        let mut laid = Laid::default();
+        let _ = self.lay_line(l, true, MidRun::Never, false, &mut laid);        let net = &self.w.net;
+        let on_new = |x: u32| {
+            let back = net.line_back[x as usize].as_ref().map_or(&[][..], |b| &b.path[..]);
+            net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))
+        };
+        let keep = !laid.sketched.is_empty() && net.check_line(l).is_ok() && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
+        if keep {
+            laid.sketched.clear();
+            for &x in &laid.singles {
+                if self.w.net.edge_ok(x) && !self.w.net.edge_built[x as usize] {
+                    self.w.net.auto_turnbacks.push(x);
+                }
+            }
+            ok[l as usize] = true;
+        } else {
+            let (nodes, edges): (Vec<u32>, Vec<u32>) = (std::mem::take(&mut laid.nodes), std::mem::take(&mut laid.edges));
+            self.unsketch_laid(&mut laid);
+            self.release(&nodes, &edges);
+        }
+        keep
+    }
+
+    /// Each line's data, kept return and strict standing before the load's repairs (`reroute_against_ways`,
+    /// `stop_every_pass`, `straighten_legs`), for `undo_worse`.
+    pub(super) fn lines_before_repairs(&self) -> Vec<Option<LineWas>> {
+        let net = &self.w.net;
+        (0..net.line_count() as u32).map(|l| net.line_data(l).map(|d| (d, net.line_back[l as usize].clone(), !net.line_broken[l as usize]))).collect()
+    }
+
+    /// A repair keeps a line only where it is no more broken than before and its pinned stops are
+    /// where they were; the others of `changed` go back as they were. Whether any went back.
+    pub(super) fn undo_worse(&mut self, was: &[Option<LineWas>], changed: &[u32]) -> bool {
+        let mut any = false;
+        for &l in changed {
+            let Some(Some((d, back, ran))) = was.get(l as usize) else { continue };
+            let net = &self.w.net;
+            let worse = (*ran && net.line_broken[l as usize]) || net.line_data(l).is_some_and(|now| pins(&now) != pins(d));
+            if worse && self.w.net.set_line(l, Some(d.clone())).is_ok() {
+                let _ = self.w.net.set_back(l, back.clone());
+                any = true;
+            }
+        }
+        any
+    }
+}
+
+/// Test fixtures and the synthetic network (`bench::synth`): line `id` as `d`, with the crossovers its cycle needs laid
+/// as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one op, so one undo.
+#[cfg(any(test, not(target_arch = "wasm32")))]
+pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, d: LineData) -> Op {
+    let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));
+    let line = Op::Line { id, data: Some(d) };
+    let mut ops = vec![line.clone()];
+    if let Ok(inv) = api.w.sketch(line, false) {
+        let mut laid = Laid::default();
+        let _ = api.lay_line(id, true, MidRun::Never, false, &mut laid);
+        api.unsketch_laid(&mut laid);
+        api.w.unsketch(inv);
+        ops.extend(laid.ops);
+    }
+    *w = api.into_world();
+    if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }
+}
+
+#[cfg(test)]
+#[path = "mend_tests.rs"]
+pub(crate) mod mend_tests;

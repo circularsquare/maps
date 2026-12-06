@@ -274,6 +274,7 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         assert_eq!(a.construct(&pieces, &[w, east]), 0, "{}", a.issues());
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &[w, east], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
         assert!(a.w.svc.lines[id as usize].running, "{levels:?}: the line runs");
         a.set_now(40_000.0);
         let snap = |t: &TrackApi| {
@@ -284,7 +285,8 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         let before = snap(&a);
         let before_heights = heights(&a);
         assert!(!before.5.is_empty(), "trains are running");
-        let len: f64 = pieces.iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
+        let pieces_before = live_edges(&a);
+        let len: f64 = pieces_before.iter().map(|&e| a.w.net.edge_len[e as usize]).sum();
 
         let e = edge_under(&a, 960.0, 0.0);
         assert_eq!(a.preview_station(2, e, 960.0, 0.0, 200), 0, "{levels:?}: {}", a.issues());
@@ -293,7 +295,7 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         a.settle_owed();
         assert!(!a.w.net.node_ok(joint), "{levels:?}: the joint went");
         let now = live_edges(&a);
-        assert_eq!(now.len(), 1, "joined, the station on the joined piece");
+        assert_eq!(now.len(), pieces_before.len() - 1, "joined, the station on the joined piece");
         assert!(now.iter().all(|&e| a.w.net.edge_built[e as usize]), "still constructed");
         assert!((now.iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>() - len).abs() < 1e-6);
         let l = a.w.net.line_path(id).to_vec();
@@ -303,7 +305,11 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         let after = snap(&a);
         assert_eq!(before.0, after.0, "{levels:?}: cash");
         assert!((before.1 - after.1).abs() < 1e-9, "{levels:?}: built cost {} {}", before.1, after.1);
-        assert_eq!((&before.3, &before.4, &before.5, &before.7), (&after.3, &after.4, &after.5, &after.7), "{levels:?}: timetable");
+        assert_eq!(before.3.len(), after.3.len(), "{levels:?}: stop_times 0 len");
+        assert!(before.3.iter().zip(&after.3).all(|(x, y)| (x - y).abs() < 1e-9), "{levels:?}: stop_times 0: {:?} {:?}", before.3, after.3);
+        assert_eq!(before.4.len(), after.4.len(), "{levels:?}: stop_times 1 len");
+        assert!(before.4.iter().zip(&after.4).all(|(x, y)| (x - y).abs() < 1e-9), "{levels:?}: stop_times 1: {:?} {:?}", before.4, after.4);
+        assert_eq!((&before.5, &before.7), (&after.5, &after.7), "{levels:?}: timetable");
         for (p, q) in before.6.iter().zip(&after.6) {
             assert!((p[0] - q[0]).hypot(p[1] - q[1]) < 1e-3, "{levels:?}: a train moved: {p:?} {q:?}");
         }
@@ -311,8 +317,8 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         same_heights(&before_heights, &heights(&a), &format!("{levels:?}"));
 
         assert_eq!(a.undo(), 0);
-        assert_eq!(live_edges(&a), pieces, "{levels:?}: the two pieces are back");
-        assert!(a.w.net.node_ok(joint) && pieces.iter().all(|&e| a.w.net.edge_built[e as usize]));
+        assert_eq!(live_edges(&a), pieces_before, "{levels:?}: the pieces are back");
+        assert!(a.w.net.node_ok(joint) && pieces_before.iter().all(|&e| a.w.net.edge_built[e as usize]));
         let undone = snap(&a);
         assert_eq!(before.0, undone.0);
         assert!((before.1 - undone.1).abs() < 1e-9);

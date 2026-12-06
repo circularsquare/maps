@@ -28,7 +28,11 @@ fn live_edges(a: &TrackApi) -> Vec<u32> {
 /// Every drawn point of `a`'s track lies on `b`'s edge `e`, and their lengths agree.
 fn same_track(a: &TrackApi, b: &TrackApi, e: u32, tol: f64) {
     let mut len = 0.0;
+    let want_tracks = b.w.net.edge_tracks[e as usize];
     for p in live_edges(a) {
+        if a.w.net.edge_tracks[p as usize] != want_tracks {
+            continue;
+        }
         len += a.w.net.edge_len[p as usize];
         for q in a.edge_render(p).chunks(3) {
             let off = b.w.net.project(e, q[0], q[1]).1;

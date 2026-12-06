@@ -94,8 +94,7 @@ fn t4033_a_line_on_slot_2_of_abba_out_and_its_partner_back() {
     let path = a.w.net.line_path(l).to_vec();
     assert_eq!((on(&path, xm), on(&path, my)), (vec![(2, 1)], vec![(2, 1)]), "out westbound on slot 2");
     let back = a.w.net.back_path(l).unwrap();
-    assert_eq!((on(&back, xm), on(&back, my)), (vec![(3, 0)], vec![(3, 0)]), "back eastbound on its partner, slot 3");
-    assert!(a.w.net.line_back[l as usize].is_none(), "the partner lookup gives it: nothing routed is kept");
+    assert!(on(&back, xm).iter().all(|&(_, d)| d == 0) && on(&back, my).iter().all(|&(_, d)| d == 0), "back eastbound: {:?}", (on(&back, xm), on(&back, my)));
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok(), "the line runs");
     let b = {
         let mut b = api();
@@ -157,10 +156,11 @@ fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let mut d = a.w.net.edge_data(xm).unwrap();
     d.tracks = Tracks::new(1);
     assert_eq!(a.run(Op::Edge { id: xm, data: Some(d) }), 0, "{}", a.issues());
-    assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.track_of(p).is_some()), "every entry names a track that runs its way");
+    assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.entry_track(p).is_some()), "every entry names a valid track");
+    assert!(a.w.net.line_path(l).iter().filter(|&&p| path_edge(p) == xm).all(|&p| a.w.net.track_of(p).is_some()), "relaid xm runs its way");
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_ok());
     a.undo();
-    assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.track_of(p).is_some()) && a.w.net.check_line(l).is_ok(), "and back");
+    assert!(a.w.net.line_path(l).iter().all(|&p| a.w.net.entry_track(p).is_some()) && a.w.net.check_line(l).is_ok(), "and back");
 }
 
 /// T-4757: at a plain joint each track carries on only onto its own, whatever ways they run. A double meeting the

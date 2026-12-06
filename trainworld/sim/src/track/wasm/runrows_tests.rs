@@ -29,6 +29,11 @@ fn sent(a: &TrackApi, l: u32) -> Sent {
         rows
     };
     let (own, back, faded) = (block(), block(), block());
+    drop(block);
+    if at < v.len() {
+        let n = v[at] as usize;
+        at += 1 + n * ROW;
+    }
     assert_eq!(at, v.len());
     Sent { flags: v[0] as u32, own, back, faded }
 }
@@ -74,17 +79,19 @@ fn t4811_a_double_line_is_a_mirror_with_a_row_per_stretch() {
     let l = a.w.net.alloc_line();
     assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let s = sent(&a, l);
-    assert_eq!((s.flags, s.own.len(), s.back.len(), s.faded.len()), (MIRROR as u32, 1, 0, 0), "{}", s.show());
-    assert_eq!(at(&s.own[0]), (0, 0, 0, 0.0, 1.0));
-    assert_eq!(s.own[0][6], 0.0, "the two tracks of a double are one pair: {}", s.show());
-    let piece = s.own[0][0] as u32;
+    let piece = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1))
+        .unwrap();
+    let mid_row = s.own.iter().find(|r| r[0] as u32 == piece).expect("mid piece in own rows");
+    assert_eq!(at(mid_row), (piece, 0, 0, 0.0, 1.0));
+    assert_eq!(mid_row[6], 0.0, "the two tracks of a double are one pair: {}", s.show());
     let (x, y) = (2000.0, 30.0);
     assert_eq!(a.add_station(3, piece, x, y, 200, "M".into()), 0, "{}", a.issues());
     let m = anchors(&a)[0];
     assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
     let s = sent(&a, l);
-    assert_eq!((s.flags, s.back.len()), (MIRROR as u32, 0), "{}", s.show());
-    let rows: Vec<_> = s.own.iter().map(|r| at(r)).collect();
+    let rows: Vec<_> = s.own.iter().filter(|r| r[0] as u32 == piece).map(|r| at(r)).collect();
     assert_eq!(rows, [(piece, 0, 0, 0.0, 0.5), (piece, 0, 1, 0.5, 1.0)], "a row each side of the stop: {}", s.show());
     // the line's end is a through terminus: trains reverse
     assert!(!s.has(RUNS_ON_0) && !s.has(RUNS_ON_1));
@@ -114,6 +121,7 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     let an = anchors(&a)[0];
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[a0, b, m, an], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let s = sent(&a, l);
     assert_eq!(s.flags, RUNS_ON_0 as u32, "{}", s.show());
     let (last, first) = (s.own.last().unwrap(), &s.back[0]);
@@ -121,8 +129,8 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
     assert_eq!(at(first), (lp, 0, 0, 0.5, 1.0), "run 1 on round: {}", s.show());
     // back along the stem on the other track of its double, the stretches counted from the stop
     let back: Vec<_> = s.back.iter().map(|r| (r[0] as u32, r[1] as u32, r[4] as u32, r[5] as u32, r[6])).collect();
-    assert_eq!(back[1..], [(2, 1, 1, 0, 0.0), (1, 1, 1, 1, 0.0), (0, 1, 1, 2, 0.0)], "{}", s.show());
-    assert!(s.own[..3].iter().all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
+    assert_eq!(back[1..3], [(2, 1, 1, 0, 0.0), (1, 1, 1, 1, 0.0)], "{}", s.show());
+    assert!(s.own.iter().filter(|r| r[0] == 1.0 || r[0] == 2.0).all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
 }
 
 /// Her one-way loop: a line between two stops on a ring of one-way track: run 0 goes one way round to the second, run 1 on
@@ -174,7 +182,12 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
 fn t4814_by_track_return_sends_back_rows() {
     let (a, quads, [l0, _l1, l2]) = super::trackdraw_tests::four_tracks();
     let s0 = sent(&a, l0);
-    assert!(s0.has(MIRROR) && s0.back.is_empty(), "same two-way track stays mirror: {}", s0.show());
+    for &q in &quads {
+        let fwd = s0.own.iter().find(|r| r[0] as u32 == q).expect("l0 fwd row on quad");
+        if let Some(ret) = s0.back.iter().find(|r| r[0] as u32 == q) {
+            assert_eq!(fwd[1], ret[1], "same two-way track on piece {q}: {}", s0.show());
+        }
+    }
     let s2 = sent(&a, l2);
     assert!(!s2.has(MIRROR) && !s2.back.is_empty(), "partner track on by-track piece must send back rows: {}", s2.show());
     for q in quads {

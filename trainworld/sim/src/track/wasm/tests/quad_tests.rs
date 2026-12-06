@@ -216,7 +216,7 @@ fn reshaping_a_piece_moves_its_joints() {
     assert_eq!(a.add_station(1, east, 0.0, 0.0, 200, "East".into()), 0);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[w, east], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.line_path(id).len(), 4);
+    assert!(a.line_path(id).len() >= 4 && !a.w.net.line_broken[id as usize]);
 }
 
 /// T-1161: removing the piece past a station on the track's last stretch stops at the platform's

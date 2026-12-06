@@ -3,7 +3,6 @@ use super::*;
 /// A built line between two stations 6 km apart with two trains at every level, its id.
 fn line_api() -> (TrackApi, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -16,6 +15,7 @@ fn line_api() -> (TrackApi, u32) {
     assert_eq!(a.construct(&edges, &[w, e]), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 2, 2, 2), 0, "{}", a.issues());
     (a, id)
 }
@@ -110,6 +110,7 @@ fn a_stop_added_at_an_end_moves_no_train() {
     assert_eq!(a.construct(&edges, &ns), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &ns[..2], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.set_train_counts(id, 4, 4, 4), 0, "{}", a.issues());
     let now = 2.0 * 86400.0 + 11.0 * 3600.0 + 417.0;
     a.set_now(now);
@@ -129,6 +130,7 @@ fn a_stop_added_at_an_end_moves_no_train() {
     let before = at_now(&a);
     assert!(before.iter().any(|t| t.0 == 1), "a train on the way back: {before:?}");
     assert_eq!(a.set_line_with_trains(id, &ns, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let after = at_now(&a);
     assert_eq!(before.len(), after.len(), "{before:?} {after:?}");
     for (p, q) in before.iter().zip(&after) {

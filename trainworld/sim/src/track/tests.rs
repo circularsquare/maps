@@ -64,7 +64,8 @@ pub fn rate_line(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3]) -> u32 {
     let id = w.net.alloc_line();
     let mut d = line_data(w, stops, id, None);
     d.tph = tph;
-    w.apply(Op::Line { id, data: Some(d) }).unwrap();
+    let op = super::wasm::mend::cycle_line(w, id, d);
+    w.apply(op).unwrap();
     id
 }
 
@@ -80,15 +81,19 @@ fn headways(tph: [f32; 3]) -> [u32; 3] {
 }
 
 fn line_with(w: &mut TrackWorld, stops: &[u32], tph: [f32; 3], headway: bool) -> u32 {
-    let id = new_line(w, stops, [0; 3]);
+    let id = w.net.alloc_line();
+    let d = line_data(w, stops, id, Some([0; 3]));
+    let op = super::wasm::mend::cycle_line(w, id, d);
+    w.apply(op.clone()).unwrap();
     let trains = trains_for(w, id, tph);
     w.undo().unwrap().unwrap();
-    let mut d = line_data(w, stops, id, Some(trains));
-    d.tph = tph;
-    if headway {
-        d.auto = Some(headways(tph));
-    }
-    w.apply(Op::Line { id, data: Some(d) }).unwrap();
+    w.apply(with_line_data(op, &|d| {
+        (d.trains, d.tph) = (Some(trains), tph);
+        if headway {
+            d.auto = Some(headways(tph));
+        }
+    }))
+    .unwrap();
     id
 }
 
@@ -163,16 +168,27 @@ pub fn planned_edge(w: &mut TrackWorld, a: u32, b: u32, pis: &[(f64, f64)], leve
 }
 
 /// T-3474 (from CinnamonVII's PR 21): stations at x = 0, 3, 6, 9 km, the edges built or planned as `built` says.
+/// Single track, so a line turns at its platforms and needs no turnback crossovers (T-5414), whichever stretch runs.
 fn straight(built: [bool; 3]) -> (TrackWorld, [u32; 4]) {
     let mut w = world();
     let ns: Vec<u32> = (0..4).map(|i| node(&mut w, 3000.0 * i as f64, 0.0, 0)).collect();
     for i in 0..3 {
         if built[i] { edge(&mut w, ns[i], ns[i + 1], &[], 0).unwrap(); } else { planned_edge(&mut w, ns[i], ns[i + 1], &[], 0); }
     }
+    single_all(&mut w);
     for &n in &ns {
         station(&mut w, n, 200);
     }
     (w, [ns[0], ns[1], ns[2], ns[3]])
+}
+
+/// Every piece made single track.
+fn single_all(w: &mut TrackWorld) {
+    let ops: Vec<Op> = (0..w.net.edge_count() as u32)
+        .filter(|&e| w.net.edge_ok(e))
+        .map(|e| Op::Edge { id: e, data: Some(EdgeData { tracks: Tracks::new(1), ..w.net.edge_data(e).unwrap() }) })
+        .collect();
+    w.apply(Op::Batch(ops)).unwrap();
 }
 
 fn stretch_of(w: &TrackWorld, l: u32) -> (u32, u32, u32, u32) {
@@ -238,6 +254,7 @@ fn a_line_runs_a_built_middle_with_planned_ends() {
     edge(&mut w, ns[1], ns[2], &[], 0).unwrap();
     edge(&mut w, ns[2], ns[3], &[], 0).unwrap();
     planned_edge(&mut w, ns[3], ns[4], &[], 0);
+    single_all(&mut w);
     for &n in &ns {
         station(&mut w, n, 200);
     }
@@ -257,6 +274,7 @@ fn a_gap_leaves_the_shorter_side_of_the_plan_planned() {
     let gap = planned_edge(&mut w, ns[1], ns[2], &[], 0);
     edge(&mut w, ns[2], ns[3], &[], 0).unwrap();
     edge(&mut w, ns[3], ns[4], &[], 0).unwrap();
+    single_all(&mut w);
     for &n in &ns {
         station(&mut w, n, 200);
     }
@@ -605,6 +623,7 @@ fn y_junction_with(tph: [f32; 3], flying: bool, make: fn(&mut TrackWorld, &[u32]
     for n in [t, m, br] {
         station(&mut w, n, 200);
     }
+    terminals_at_dead_ends(&mut w);
     if flying {
         w.apply(Op::Node { id: j, data: Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: true }) }).unwrap();
     }
@@ -615,18 +634,19 @@ fn y_junction_with(tph: [f32; 3], flying: bool, make: fn(&mut TrackWorld, &[u32]
 
 #[test]
 fn junction_delay_matches_the_spec_example() {
-    // Each move of the crossing pair sees 12 + 12 trains at 120 s (T-3125): 80% (high), and one
-    // every 270 s each: 89% (medium); the delay is the Kingman figure for those. Set by headway.
-    let (w, a, b, j) = y_junction_with([12.0, 3600.0 / 270.0, 0.0], false, headway_line);
+    // Each move of the crossing pair sees 11.25 + 11.25 trains at 120 s (T-3125, within T's Terminal stub cap): 75% (high),
+    // and one every 270 s each: 89% (medium); the delay is the Kingman figure for those. Set by headway.
+    let (w, a, b, j) = y_junction_with([3600.0 / 320.0, 3600.0 / 270.0, 0.0], false, headway_line);
     let cap = &w.svc.cap;
     let jr: Vec<usize> = (0..cap.res.len()).filter(|&r| cap.res[r].kind == ResKind::Junction).collect();
     assert_eq!(jr.len(), 2, "one crossing pair, one resource per move");
     for &r in &jr {
         assert_eq!(cap.res[r].node, j);
         // (rates are f32)
+        let high = 2.0 * 120.0 / 320.0;
         let medium = 2.0 * 120.0 / 270.0;
-        assert!((cap.rho[r][HIGH] - 0.8).abs() < 1e-6 && (cap.rho[r][MEDIUM] - medium).abs() < 1e-6, "{:?}", cap.rho[r]);
-        assert!((cap.delay[r][HIGH] - super::capacity::kingman(0.8, 0.5, 120.0)).abs() < 1e-3);
+        assert!((cap.rho[r][HIGH] - high).abs() < 1e-6 && (cap.rho[r][MEDIUM] - medium).abs() < 1e-6, "{:?}", cap.rho[r]);
+        assert!((cap.delay[r][HIGH] - super::capacity::kingman(high, 0.5, 120.0)).abs() < 1e-3);
         assert!((cap.delay[r][MEDIUM] - super::capacity::kingman(medium, 0.5, 120.0)).abs() < 1e-3);
         assert_eq!(cap.delay[r][LOW], 0.0);
     }
@@ -660,7 +680,7 @@ fn junction_delay_matches_the_spec_example() {
 #[test]
 fn merge_waits_are_at_the_join() {
     for flying in [false, true] {
-        let (w, a, b, j) = y_junction_with([12.0, 4.0, 0.0], flying, headway_line);
+        let (w, a, b, j) = y_junction_with([3600.0 / 320.0, 4.0, 0.0], flying, headway_line);
         let cap = &w.svc.cap;
         let merges: Vec<usize> = (0..cap.res.len()).filter(|&r| cap.wire_kind(r) == 12).collect();
         assert_eq!(merges.len(), 1, "flying {flying}");
@@ -672,11 +692,11 @@ fn merge_waits_are_at_the_join() {
         owners.sort_unstable();
         assert_eq!(owners, vec![(a, 1), (b, 1)], "both lines towards T");
         assert!((0..cap.res.len()).any(|q| cap.wire_kind(q) == 7 && cap.res[q].node == u32::MAX), "the other way is shared track");
-        // 24 trains an hour at high demand, 8 at medium: marked at high only, each train waiting
+        // 22.5 trains an hour at high demand (within T's Terminal stub cap), 8 at medium: marked at high only, each train waiting
         // Kingman's delay for two equal lines, held just short of J
         let s = cap.users_of(r).iter().map(|u| u.occ).sum::<f64>() / 2.0;
         let rho = cap.rho[r][HIGH];
-        assert!((rho - 24.0 * s / 3600.0).abs() < 1e-6 && rho >= 0.75, "{rho}");
+        assert!((rho - 22.5 * s / 3600.0).abs() < 1e-6 && rho >= 0.75, "{rho}");
         assert!(cap.rho[r][MEDIUM] < 0.75);
         assert!((cap.delay[r][HIGH] - super::capacity::kingman(rho, 0.5, s)).abs() < 1e-9);
         assert!(w.busy(HIGH).iter().any(|m| m.0 == r && m.1 == ResKind::Section));
@@ -988,27 +1008,28 @@ fn whole_line_counts_survive_route_changes_save_and_undo() {
     let (mut w, nodes, _, id) = simple();
     terminals_at_dead_ends(&mut w);
     let (tph, first) = (slots_to_rows(w.net.line_tph[id as usize]), w.net.line_trains[id as usize]);
-    w.apply(Op::TrainCounts { id, trains: Some([5, 3, 0]), tph }).unwrap();
+    // (4, not 5: five would want 19.5 an hour, over the ~19 of the stub each end's turnback leaves)
+    w.apply(Op::TrainCounts { id, trains: Some([4, 3, 0]), tph }).unwrap();
     for (row, lev) in ROW_SLOT.into_iter().enumerate() {
-        assert_eq!(w.svc.lines[id as usize].trains[lev], [5, 3, 0][row]);
+        assert_eq!(w.svc.lines[id as usize].trains[lev], [4, 3, 0][row]);
         let implied = w.net.line_tph[id as usize][lev] as f64 * w.svc.lines[id as usize].round_trip[lev] / 3600.0;
-        assert!((implied - [5, 3, 0][row] as f64).abs() < 0.001, "{implied}");
+        assert!((implied - [4, 3, 0][row] as f64).abs() < 0.001, "{implied}");
     }
     let mut d = w.net.line_data(id).unwrap();
     d.stops = vec![nodes[0], nodes[2]];
-    w.apply(Op::Line { id, data: Some(d) }).unwrap();
-    assert_eq!(slots_to_rows(w.svc.lines[id as usize].trains), [5, 3, 0]);
+    edit_line(&mut w, id, d).unwrap();
+    assert_eq!(slots_to_rows(w.svc.lines[id as usize].trains), [4, 3, 0]);
     let bytes = super::save::encode(&w.net);
     let reloaded = TrackWorld::new(super::save::decode(&bytes).unwrap());
-    assert_eq!(reloaded.net.line_trains[0], Some([5, 3, 0]));
-    assert_eq!(slots_to_rows(reloaded.svc.lines[0].trains), [5, 3, 0]);
+    assert_eq!(reloaded.net.line_trains[0], Some([4, 3, 0]));
+    assert_eq!(slots_to_rows(reloaded.svc.lines[0].trains), [4, 3, 0]);
     assert_eq!(super::save::encode(&reloaded.net), bytes);
     w.undo().unwrap().unwrap();
     w.undo().unwrap().unwrap();
     assert_eq!(w.net.line_trains[id as usize], first);
     assert_eq!(slots_to_rows(w.net.line_tph[id as usize]), tph);
     w.redo().unwrap().unwrap();
-    assert_eq!(slots_to_rows(w.svc.lines[id as usize].trains), [5, 3, 0]);
+    assert_eq!(slots_to_rows(w.svc.lines[id as usize].trains), [4, 3, 0]);
 }
 
 #[test]
@@ -1377,8 +1398,27 @@ fn shared_track_splits_its_capacity() {
 pub(super) fn new_line(w: &mut TrackWorld, stops: &[u32], trains: [u32; 3]) -> u32 {
     let id = w.net.alloc_line();
     let d = line_data(w, stops, id, Some(trains));
-    w.apply(Op::Line { id, data: Some(d) }).unwrap();
+    let op = super::wasm::mend::cycle_line(w, id, d);
+    w.apply(op).unwrap();
     id
+}
+
+/// Line `id` set to `d` as the game commits a line edit: its whole cycle routed, any turnbacks it needs laid with it.
+pub(crate) fn edit_line(w: &mut TrackWorld, id: u32, d: LineData) -> Result<super::world::EditResult, Vec<super::net::Issue>> {
+    let op = super::wasm::mend::cycle_line(w, id, d);
+    w.apply(op)
+}
+
+/// `op` (a `cycle_line`) with its line's data changed by `f`.
+fn with_line_data(op: Op, f: &dyn Fn(&mut LineData)) -> Op {
+    match op {
+        Op::Line { id, data: Some(mut d) } => {
+            f(&mut d);
+            Op::Line { id, data: Some(d) }
+        }
+        Op::Batch(ops) => Op::Batch(ops.into_iter().map(|o| with_line_data(o, f)).collect()),
+        o => o,
+    }
 }
 
 /// Line `id`'s data along `stops`, at the game's starting rate.
@@ -1803,7 +1843,7 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     assert!(w.net.check_line(l).is_ok());
     assert_eq!(w.svc.lines[l as usize].runs[0].ends.len(), 1, "turned at, no stop");
     d.stops = vec![br, x, m];
-    w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    edit_line(&mut w, l, d).unwrap();
     assert!(w.svc.lines[l as usize].runs[0].ends.is_empty());
 }
 
@@ -2395,7 +2435,7 @@ fn loops_save_round_trip_and_open_again() {
     let mut d = w.net.line_data(c).unwrap();
     d.stops.pop();
     d.path = w.net.route(&d.stops, crate::track::net::StopRules::NONE).unwrap();
-    w.apply(Op::Line { id: c, data: Some(d) }).unwrap();
+    edit_line(&mut w, c, d).unwrap();
     let ls = &w.svc.lines[c as usize];
     assert!(ls.ok && ls.kind == LoopKind::None);
     assert!((ls.round_trip[HIGH] - (ls.runs[0].prof[HIGH].duration + ls.runs[1].prof[HIGH].duration + 2.0 * w.net.line_turn[c as usize] as f64)).abs() < 1e-9);

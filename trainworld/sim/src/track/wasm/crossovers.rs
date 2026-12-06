@@ -10,7 +10,7 @@ use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
 use crate::track::throat::THROAT_MAX_M;
 pub(super) use turns::CycleInput;
-use turns::{Laid, MidRun};
+pub(super) use turns::{Laid, MidRun};
 
 #[path = "detour.rs"]
 mod detour;
@@ -170,6 +170,11 @@ pub(super) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
 
 /// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
 const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
+
+/// How far (m) a split point's projected chainage may stray from where it was asked for and still count as not snapped.
+/// Projecting a point back onto a curved piece's fitted arcs is only good to about 0.2 mm; `split_plan`'s snaps move it
+/// metres.
+const PROJECT_EPS: f64 = 1e-3;
 
 /// A free spot for a turnback crossover on piece `edge` between `slots[0]` (arriving) and `slots[1]` (leaving).
 #[derive(Clone, Debug)]
@@ -699,7 +704,7 @@ impl TrackApi {
         // T-5049: validate post-snap chainages too (`split_plan` snaps near piece/arc boundaries)
         let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
         let (lo_at, hi_at) = (at(lo)?, at(hi)?);
-        if lo_at < SPLIT_ROOM - 1e-6 || hi_at > len - SPLIT_ROOM + 1e-6 {
+        if lo_at < SPLIT_ROOM - PROJECT_EPS || hi_at > len - SPLIT_ROOM + PROJECT_EPS {
             return Err(refuse);
         }
         let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
@@ -1301,17 +1306,11 @@ impl TrackApi {
                 return false;
             };
             let (lo_at, hi_at) = (net.project(e, nd0.x, nd0.y).0, net.project(e, nd1.x, nd1.y).0);
-            if lo_at < a - 1e-6 || hi_at > b + 1e-6 || hi_at - lo_at < least - 1e-6 {
+            if lo_at < a - PROJECT_EPS || hi_at > b + PROJECT_EPS || hi_at - lo_at < least - PROJECT_EPS {
                 return false;
             }
-            if let Some(lim) = near_limit {
-                let snapped = if near_hi { hi_at } else { lo_at };
-                if near_hi && snapped < lim - 1e-6 {
-                    return false;
-                }
-                if !near_hi && snapped > lim + 1e-6 {
-                    return false;
-                }
+            if near_limit.is_some_and(|lim| if near_hi { hi_at < lim - PROJECT_EPS } else { lo_at > lim + PROJECT_EPS }) {
+                return false;
             }
             self.crossover_span_ex(e, [lo, hi], slots, aggressive).is_ok()
         };
@@ -1321,6 +1320,8 @@ impl TrackApi {
             if b - a < least {
                 continue;
             }
+            // A span flush with `len - SPLIT_ROOM` projects a hair past it, so keep clear of the exact edges.
+            let (a, b) = if b - a > least + 0.1 { (a + 0.05, b - 0.05) } else { (a, b) };
             let span_want = want_in(a, b);
             let s_len = (b - a).min(span_want);
             let (lo, hi) = if near_hi { (b - s_len, b) } else { (a, a + s_len) };
@@ -1365,33 +1366,28 @@ impl TrackApi {
                 anchors.push(cur);
                 cur = if near_hi { cur - step } else { cur + step };
             }
-            if near_hi {
-                anchors.sort_by(|x, y| y.total_cmp(x));
-            } else {
-                anchors.sort_by(|x, y| x.total_cmp(y));
-            }
+            anchors.sort_by(|x, y| if near_hi { y.total_cmp(x) } else { x.total_cmp(y) });
             anchors.dedup_by(|x, y| (*x - *y).abs() < 0.5);
             for anchor in anchors {
-                if let Some(lim) = near_limit {
-                    if (near_hi && anchor < lim - 1e-6) || (!near_hi && anchor > lim + 1e-6) {
-                        continue;
-                    }
+                if near_limit.is_some_and(|lim| if near_hi { anchor < lim - 1e-6 } else { anchor > lim + 1e-6 }) {
+                    continue;
                 }
                 let avail = if near_hi { anchor - a } else { b - anchor };
                 if avail < least - 1e-6 {
                     continue;
                 }
-                let max_len = avail.min(span_want);
-                let mut try_len = max_len;
+                // Projection can shave a few µm off a split, so the shortest try keeps a small margin over `least`.
+                let floor = if avail >= least + 0.35 { least + 0.25 } else { least };
+                let mut try_len = avail.min(span_want).max(floor);
                 loop {
                     let (tlo, thi) = if near_hi { (anchor - try_len, anchor) } else { (anchor, anchor + try_len) };
                     if valid_in(tlo, thi, a, b) {
                         return Some([tlo, thi]);
                     }
-                    if try_len <= least + 1e-6 {
+                    if try_len <= floor + 1e-6 {
                         break;
                     }
-                    try_len = (try_len - 20.0).max(least);
+                    try_len = (try_len - ((try_len - floor) / 2.0).clamp(2.0, 20.0)).max(floor);
                 }
             }
         }
@@ -1541,7 +1537,7 @@ impl TrackApi {
     }
 
     /// The live rail and tram lines.
-    fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
+    pub(super) fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
         let net = &self.w.net;
         (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l))
     }
@@ -1900,6 +1896,24 @@ impl TrackApi {
         }
     }
 
+    /// With turnbacks off nothing is laid, but a line whose edit as sent has no way back still runs the cheapest
+    /// cycle the track there is closes (a loop, a stub, a crossover laid before): `Op::Line` + its kept return.
+    fn cycle_on_track(&mut self, id: u32, base_op: Op) -> Op {
+        let Op::Line { data: Some(d), .. } = &base_op else { return base_op };
+        let no_way_back = |v: &[Issue]| v.iter().any(|i| matches!(i, Issue::NoWayBack { .. }));
+        if !matches!(self.w.trial_check(base_op.clone(), |_| ()), Err(v) if no_way_back(&v)) {
+            return base_op;
+        }
+        let mut d = d.clone();
+        if d.runs[0].is_empty() {
+            d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way);
+        }
+        match CycleInput::on_track(&self.w.net, id, &mut d) {
+            Some(back) => Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]),
+            None => base_op,
+        }
+    }
+
     /// T-5348 / T-5416: read-only dry-run of `run_line_turnbacks_core` without mutating world state, `placed_turnbacks`, or `issues`.
     pub(super) fn validate_line_turnbacks_dry(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<(), Issue> {
         self.run_line_turnbacks_core(id, d, extra, pre_ops, allow_dup, kind, true).map(|_| ())
@@ -1959,6 +1973,7 @@ impl TrackApi {
         let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
         let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
+            let base_op = if is_rail && !enabled { self.cycle_on_track(id, base_op) } else { base_op };
             return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
         };
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
@@ -2230,33 +2245,6 @@ impl TrackApi {
         self.unsketch_laid(&mut laid);
         (laid.ops, laid.nodes, laid.edges, laid.placed)
     }
-
-    /// T-5049: convert old saves (`level <= save::OLD_TURNBACKS`) free at load by laying, as built crossovers on built
-    /// track, the turnbacks each open rail/tram line's cheapest cycle needs, and routing the lines over them. A line
-    /// whose crossovers and runs together fail an edit's checks is left as saved.
-    pub(super) fn lay_old_turnbacks(&mut self) -> bool {
-        let mut changed = false;
-        for l in self.rail_lines().collect::<Vec<u32>>() {
-            let mut laid = Laid::default();
-            let _ = self.lay_line(l, true, MidRun::Never, false, &mut laid);
-            if laid.ops.is_empty() {
-                continue;
-            }
-            // (each is sketched unchecked while the next is searched for; the whole line is checked here once)
-            self.unsketch_laid(&mut laid);
-            if self.w.sketch(Op::Batch(laid.ops.clone()), true).is_err() {
-                self.release(&laid.nodes, &laid.edges);
-                continue;
-            }
-            for &x in &laid.singles {
-                if self.w.net.edge_ok(x) && !self.w.net.edge_built[x as usize] {
-                    self.w.net.auto_turnbacks.push(x);
-                }
-            }
-            changed = true;
-        }
-        changed
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -2397,7 +2385,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             let mut d = data.clone();
             let had_back = net.line_back.get(*id as usize).and_then(|b| b.as_ref()).is_some();
             // a simple line routes stop to stop, as its edits do (`run_line_turnbacks` lays its turnbacks); only where
-            // that finds no way is the cycle taken
+            // that finds no way (or does not close a strict cycle) is the cycle search taken
             if super::platforms::routes_simply(&d) {
                 d.sync_views(net);
                 if let Some((s, p)) = super::lines::edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id)) {
@@ -2405,7 +2393,10 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     d.path = p;
                     super::lines::settle_on_path(net, *id, &mut d);
                     if !super::platforms::runs_turn_back_past_end(net, *id, &d, None) {
-                        return Some((*id, d, (*drop_back || had_back).then_some(Op::Back { id: *id, back: None })));
+                        let strict = !net.cycle_lenient && !net.line_runs_once(*id) && !d.one_way && !super::closed(&d.stops) && !net.path_reversals(&d.path).is_empty();
+                        let cycle = if strict { CycleInput::on_track(net, *id, &mut d) } else { None };
+                        let back = cycle.map(|b| Op::Back { id: *id, back: Some(b) }).or_else(|| (*drop_back || had_back).then_some(Op::Back { id: *id, back: None }));
+                        return Some((*id, d, back));
                     }
                     d = data.clone();
                 }

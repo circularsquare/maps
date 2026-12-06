@@ -384,10 +384,9 @@ impl TrackApi {
             ops.push(Op::Line { id: source, data: Some(s) });
         }
         ops.push(Op::Line { id, data: Some(d) });
-        if self.w.net.exact_asymmetric(source) {
-            if let Some(back) = self.w.net.line_back[source as usize].clone() {
-                ops.push(Op::Back { id, back: Some(back) });
-            }
+        // (the copy runs the source's track, so its kept return too: a re-derived one may miss the turnbacks)
+        if let Some(back) = self.w.net.line_back[source as usize].clone() {
+            ops.push(Op::Back { id, back: Some(back) });
         }
         let r = self.run(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) });
         if r == 0 { self.w.net.next_line_number = self.w.net.next_line_number.saturating_add(1); }

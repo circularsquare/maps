@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::compile::WAY_AB;
+use crate::track::net::RunStop;
 use crate::track::vias::Via;
 use crate::track::wasm::TrackApi;
 
@@ -115,12 +116,18 @@ fn t5417_unrelated_frozen() {
 fn t5417_no_back_watch_reach() {
     let mut a = api();
     a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
     // Corridor 1: one-way single track far away
     assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(2000.0, 3000.0)), &[], 1, false), 0, "{}", a.issue_text());
     let ow = edge_near(&a, 1000.0, 3000.0);
     assert_eq!(a.set_edge_oneway(ow, 1), 0, "{}", a.issue_text());
-    // Corridor 2: line C on double track with line_back = None
+    // Corridor 2: line C on double track, turning on single-track stubs, with line_back = None
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 10.0 && a.w.net.node_y[n as usize].abs() < 10.0).unwrap();
+    for (x, to) in [(3000.0, 3600.0), (0.0, -400.0)] {
+        let n = node_at(&a, x);
+        assert_eq!(a.add_route(&ends([1.0, n as f64, x, 0.0, 0.0], free(to, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    }
     let s0 = add_st(&mut a, 500.0, 0.0, "C0");
     let s1 = add_st(&mut a, 2500.0, 0.0, "C1");
     let lc = make_line(&mut a, &[s0, s1], "C");
@@ -137,6 +144,7 @@ fn t5417_no_back_watch_reach() {
 fn line4_fixture() -> (TrackApi, u32, u32, u32) {
     let mut a = api();
     a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let end_e = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 3000.0).abs() < 10.0).unwrap();
     // Long single-track loop from end_e out to x=5500 and back to end_e
@@ -522,12 +530,13 @@ fn t5417_removal_rows_ferry_port_refused() {
     assert!(a.issue_kinds().contains("StationInUse") && a.line_stops(l) == ports, "{}", a.issue_kinds());
 }
 
-/// R1 M1: a valid line keeping no return, its run 0 drawn the long way round (over a single-track arc, where no track
-/// has a partner), only has its return kept and its Auto stops settled when an edit touches its stop: run 0 stays.
+/// R1 M1: a valid line, its run 0 drawn the long way round (over a single-track arc, where no track has a partner),
+/// only has its return kept and its Auto stops settled when an edit touches its stop: run 0 stays.
 #[test]
 fn t5417_kept_line_run0_frozen() {
     let mut a = api();
     a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0 && a.w.net.node_y[n as usize].abs() < 5.0).unwrap();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
     let p = node_at(&a, 1000.0);
@@ -542,8 +551,8 @@ fn t5417_kept_line_run0_frozen() {
     assert_eq!(a.add_line_via_at(l, arc, 0, len / 2.0, 0, 0, -1, -1), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(l).unwrap();
     d.vias.clear();
-    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issue_text());
-    a.w.net.line_back[l as usize] = None;
+    let back = a.w.net.line_back[l as usize].clone();
+    assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back }])), 0, "{}", a.issue_text());
     let path = a.w.net.line_path(l).to_vec();
     assert!(path.iter().any(|&p| path_edge(p) == arc) && a.w.net.check_line(l).is_ok(), "L runs the long way, valid");
     let sd = a.w.net.station_data(sw);
@@ -590,6 +599,7 @@ fn t5417_carried_line_not_edited() {
 fn t5417_partner_return_line_bridges() {
     let mut a = api();
     a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 10.0).unwrap();
     for (x, to) in [(3000.0, 3600.0), (0.0, -400.0)] {
@@ -598,7 +608,7 @@ fn t5417_partner_return_line_bridges() {
     }
     let (sw, se) = (add_st(&mut a, 600.0, 0.0, "W"), add_st(&mut a, 2400.0, 0.0, "E"));
     let l = make_line(&mut a, &[sw, se], "P");
-    assert!(a.w.net.line_back[l as usize].is_none() && !a.line_broken(l), "P returns on the partner track");
+    assert!(!a.line_broken(l), "P runs");
     let e_host = edge_near(&a, 2000.0, 0.0);
     let (s0, s1) = (a.w.net.project(e_host, 2100.0, 0.0).0, a.w.net.project(e_host, 2300.0, 0.0).0);
     let plan = a.plan_crossover(e_host, [s0, s1], [0, 1], 3, false).expect("crossover planned");

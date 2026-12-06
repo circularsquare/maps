@@ -453,16 +453,51 @@ fn push_res(cap: &mut Capacity, kind: ResKind, x: f64, y: f64, node: u32, edge: 
 /// T-3971 (05-sim 4, held fixed by rule): where a run's entry just before single-track section entries `i0..=i1` (or
 /// just after them) is directed track leaving (or reaching) a station within its platform's reach and a passing loop's
 /// run-out of the joint, the section is held from (or to) that station's stop: from passing place to passing place, as
-/// while a loop was only drawn and its station cut the single track. `entry`, `exit` as the section's entries give them.
-fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, entry: f64, exit: f64) -> (f64, f64) {
+/// while a loop was only drawn and its station cut the single track. `entry`, `exit` as the section's entries give them;
+/// `directed` is the sections' own rule for a key held one way.
+fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, entry: f64, exit: f64, directed: &dyn Fn(u32) -> bool) -> (f64, f64) {
     let near = |n: u32, len: f64| net.platform_len(n) > 0 && len <= net.platform_reach(n) + super::loops::RUN_OUT_M + super::loops::CUT_ROOM_M;
     let mut out = (entry, exit);
-    if i0 > 0 && section_directed(net, key_of(run.segs[i0 - 1]), 0) && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) {
+    if i0 > 0 && directed(key_of(run.segs[i0 - 1])) && near(run.nodes[i0 - 1], run.seg_off[i0] - run.seg_off[i0 - 1]) {
         out.0 = out.0.min(run.seg_off[i0 - 1]);
     }
-    if i1 + 2 < run.nodes.len() && section_directed(net, key_of(run.segs[i1 + 1]), 0) && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) {
+    if i1 + 2 < run.nodes.len() && directed(key_of(run.segs[i1 + 1])) && near(run.nodes[i1 + 2], run.node_s[i1 + 2] - run.node_s[i1 + 1]) {
         out.1 = out.1.max(run.node_s[i1 + 2]);
     }
+    out
+}
+
+/// E7 (Anita 2026-12-05): the rails a run's trains share out on the throat stub (track used both ways) of entries
+/// `i0..=i1` beside a station it turns at. At a Terminal the turning trains alternate over its platform tracks, so the
+/// stub's both-way use pools over as many of its rails as the turn does (`turn_places`): a Terminal keeps its 30 an
+/// hour, a plain end its 15 (`upgrades::pooled_turn_s`).
+fn terminal_stub_rails(net: &Network, ls: &LineSvc, run: &super::service::Run, i0: usize, i1: usize) -> f64 {
+    let last = run.nodes.len() - 1;
+    let turns_at = |k: usize| if k == 0 || k == last { ls.kind != LoopKind::Circle } else { net.d_turns_back(run.segs[k - 1], run.segs[k]) };
+    let n = if turns_at(i0) { run.nodes[i0] } else if turns_at(i1 + 1) { run.nodes[i1 + 1] } else { return 1.0 };
+    if net.station_upgrades(n) & upgrades::TERMINAL == 0 {
+        return 1.0;
+    }
+    let tracks = net.edge_tracks[net.d_piece(run.segs[i0].edge()) as usize];
+    turn_places(net, n).min(tracks).max(1) as f64
+}
+
+/// The running rail and tram lines of `cand`.
+fn running<'a>(lines: &'a [LineSvc], cand: &'a [u32]) -> impl Iterator<Item = (u32, &'a LineSvc)> {
+    cand.iter().map(|&l| (l, &lines[l as usize])).filter(|(_, ls)| ls.running && !ls.is_bus())
+}
+
+/// piece, dir, line, run, seg index, track
+type PieceUse = (u32, u32, u32, u8, u32, u32);
+/// The entries the live runs of `cand`'s running lines take, sorted by piece.
+fn piece_users(net: &Network, lines: &[LineSvc], cand: &[u32]) -> Vec<PieceUse> {
+    let mut out = vec![];
+    for (l, ls) in running(lines, cand) {
+        for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
+            out.extend(run.segs.iter().enumerate().map(|(i, &p)| (net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32, net.d_track(p.edge()).0)));
+        }
+    }
+    out.sort_unstable();
     out
 }
 
@@ -486,11 +521,7 @@ fn live_ports(net: &Network, lines: &[LineSvc], node: u32) -> usize {
 fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(u32) -> bool, cap: &mut Capacity) {
     // (key, line, run, seg index)
     let mut occ: Vec<(u32, u32, u8, u32)> = vec![];
-    for &l in cand {
-        let ls = &lines[l as usize];
-        if !ls.running || ls.is_bus() {
-            continue;
-        }
+    for (l, ls) in running(lines, cand) {
         for r in 0..ls.live_runs() {
             for (i, &p) in ls.runs[r].segs.iter().enumerate() {
                 let k = key_of(p);
@@ -527,11 +558,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
     let kidx = |k: u32| keys.binary_search(&k).ok().map(|i| i as u32);
     let is_directed = |k: u32| section_directed(net, k, kidx(k).map_or(0, |i| dirs[i as usize]));
     let mut uf = Uf((0..keys.len() as u32).collect());
-    for &l in cand {
-        let ls = &lines[l as usize];
-        if !ls.running || ls.is_bus() {
-            continue;
-        }
+    for (_, ls) in running(lines, cand) {
         // a circle's runs carry on through their first stop (T-798)
         let wrap = ls.kind == LoopKind::Circle;
         for run in ls.runs.iter().take(ls.live_runs()) {
@@ -570,7 +597,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                         steps += 1;
                         if !net.passes_beside(nxt) {
                             if let Some(b2) = kidx(key_of(nxt)) {
-                                if section_directed(net, key_of(nxt), 0) && sig[a as usize] == sig[b2 as usize] {
+                                if is_directed(key_of(nxt)) && sig[a as usize] == sig[b2 as usize] {
                                     uf.union(a, b2);
                                 }
                             }
@@ -593,8 +620,14 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
     while g < grouped.len() {
         let root = grouped[g].0;
         let end = grouped[g..].partition_point(|x| x.0 == root) + g;
-        let first_edge = net.d_piece(keys[root as usize]);
-        let single = !is_directed(keys[root as usize]);
+        let me = members[m..].partition_point(|x| x.0 == root) + m;
+        // (any of its keys held both ways makes the section single track, placed at that key: which key is the root is
+        // only numbering, so a station at a node and the same station as an anchor, whose cut part takes a late id, hold
+        // it alike)
+        let both_ways = members[m..me].iter().find(|x| !is_directed(x.1)).map(|x| x.1);
+        let single = both_ways.is_some();
+        let lead = both_ways.unwrap_or(keys[root as usize]);
+        let first_edge = net.d_piece(lead);
         users.clear();
         joins.clear();
         let mut u = g;
@@ -610,9 +643,9 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 exit = exit.max(run.node_s[i + 1]);
             }
             let i0 = grouped[u..ue].iter().map(|x| x.3).min().unwrap_or(0) as usize;
+            let i1 = grouped[u..ue].iter().map(|x| x.3).max().unwrap_or(0) as usize;
             if single {
-                let i1 = grouped[u..ue].iter().map(|x| x.3).max().unwrap_or(0) as usize;
-                (entry, exit) = loop_reach(net, run, i0, i1, entry, exit);
+                (entry, exit) = loop_reach(net, run, i0, i1, entry, exit, &is_directed);
             }
             let from = match (i0, run.segs.last()) {
                 (0, Some(&p)) if ls.kind == LoopKind::Circle => net.d_piece(p.edge()),
@@ -626,12 +659,13 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
             let occ_s = if single {
                 profile::time_at(ph, exit) - profile::time_at(ph, entry) + SINGLE_TRACK_MARGIN_S
             } else {
-                net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(ph, entry, exit) / SIGNAL_BRAKE
+                let both_ways = grouped[u..ue].iter().any(|x| kidx(key_of(run.segs[x.3 as usize])).is_some_and(|i| dirs[i as usize] & 3 == 3));
+                let rails = if both_ways { terminal_stub_rails(net, ls, run, i0, i1) } else { 1.0 };
+                (net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(ph, entry, exit) / SIGNAL_BRAKE) / rails
             };
             users.push(User { line: l, run: r, owner: true, occ: occ_s, at: entry - hold_back(lines, l as usize), stop: -1 });
             u = ue;
         }
-        let me = members[m..].partition_point(|x| x.0 == root) + m;
         let kf = cap.keys.len() as u32;
         cap.keys.extend(members[m..me].iter().map(|x| x.1));
         cap.key_pieces.extend(members[m..me].iter().map(|x| net.d_piece(x.1)));
@@ -648,7 +682,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
             let n = joins[0].0;
             (net.node_x[n as usize], net.node_y[n as usize], n)
         } else {
-            let (w0, w1, whole) = net.d_window(keys[root as usize]);
+            let (w0, w1, whole) = net.d_window(lead);
             let (x, y, _) = geom::pos_at(net.edge_pieces(first_edge), if whole { net.edge_len[first_edge as usize] / 2.0 } else { (w0 + w1) / 2.0 });
             (x, y, u32::MAX)
         };
@@ -696,11 +730,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
     let mut plat: Vec<PlatUse> = vec![]; // node, track, line, run, stop, at, occ, reverses here
     let mut term: Vec<TermUse> = vec![]; // node, line, run, at, occ
     let mut moves: Vec<(u32, f64, f64, u32, u8, f64)> = vec![]; // node, pA, pB, line, run, at
-    for &l in cand {
-        let ls = &lines[l as usize];
-        if !ls.running || ls.is_bus() {
-            continue;
-        }
+    for (l, ls) in running(lines, cand) {
         let l = l as usize;
         let dwell = net.line_dwell[l] as f64;
         for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
@@ -843,24 +873,8 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
 /// figure and the train passes at the train's (T-3032). `cand` must hold every running line on
 /// both edges of those crossings.
 fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(&Crossing) -> bool, cap: &mut Capacity) {
-    let mut on_edge: Vec<(u32, u32, u32, u8, u32, u32)> = vec![]; // piece, dir, line, run, seg index, track
-    for &l in cand {
-        let ls = &lines[l as usize];
-        if !ls.running || ls.is_bus() {
-            continue;
-        }
-        for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
-            for (i, &p) in run.segs.iter().enumerate() {
-                on_edge.push((net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32, net.d_track(p.edge()).0));
-            }
-        }
-    }
-    on_edge.sort_unstable();
-    let on = |e: u32| {
-        let a = on_edge.partition_point(|o| o.0 < e);
-        let b = on_edge.partition_point(|o| o.0 <= e);
-        &on_edge[a..b]
-    };
+    let on_edge = piece_users(net, lines, cand);
+    let on = |e: u32| &on_edge[on_edge.partition_point(|o| o.0 < e)..on_edge.partition_point(|o| o.0 <= e)];
     let mut users = vec![];
     for c in &net.crossings {
         if !matches!(c.kind, CrossKind::Flat(_)) || !sel(c) {
@@ -868,7 +882,7 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
         }
         for (own, s_own, other, s_other) in [(c.e1, c.s1, c.e2, c.s2), (c.e2, c.s2, c.e1, c.s1)] {
             // T-4032: of a track cut inside its piece, only the part the crossing lies on
-            let along = |o: &(u32, u32, u32, u8, u32, u32), s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let along = |o: &PieceUse, s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
             // T-3032: a tram yields to a train at a flat crossing. The train's resource is not loaded by
             // trams (none is built if only trams cross it); the tram's is loaded by every train pass at
             // the train's own figure, on top of its own passes at the tram's.
@@ -1163,24 +1177,8 @@ fn build_crossover_diamonds(
     sel: &dyn Fn(&CrossoverDiamond) -> bool,
     cap: &mut Capacity,
 ) {
-    let mut on_edge: Vec<(u32, u32, u32, u8, u32, u32)> = vec![]; // piece, dir, line, run, seg index, track
-    for &l in cand {
-        let ls = &lines[l as usize];
-        if !ls.running || ls.is_bus() {
-            continue;
-        }
-        for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
-            for (i, &p) in run.segs.iter().enumerate() {
-                on_edge.push((net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32, net.d_track(p.edge()).0));
-            }
-        }
-    }
-    on_edge.sort_unstable();
-    let on = |e: u32| {
-        let a = on_edge.partition_point(|o| o.0 < e);
-        let b = on_edge.partition_point(|o| o.0 <= e);
-        &on_edge[a..b]
-    };
+    let on_edge = piece_users(net, lines, cand);
+    let on = |e: u32| &on_edge[on_edge.partition_point(|o| o.0 < e)..on_edge.partition_point(|o| o.0 <= e)];
     let mut users = vec![];
     for d in diamonds {
         if !sel(d) {
@@ -1190,7 +1188,7 @@ fn build_crossover_diamonds(
             (d.e1, d.s1, d.track1.0, d.e2, d.s2, d.track2.0),
             (d.e2, d.s2, d.track2.0, d.e1, d.s1, d.track1.0),
         ] {
-            let along = |o: &(u32, u32, u32, u8, u32, u32), s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let along = |o: &PieceUse, s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
             let (fam_own, fam_other) = (net.edge_kind[own as usize].spec().family, net.edge_kind[other as usize].spec().family);
             if fam_own == 0 && fam_other != 0 {
                 continue;

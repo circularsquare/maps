@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 use crate::track::capacity::ResKind;
-use crate::track::net::{entry, path_key, PlatformAt, StationData};
+use crate::track::net::{entry, path_key, with_key, PlatformAt, StationData};
 use crate::track::tracks::TrackRec;
 
 fn api() -> TrackApi {
@@ -62,20 +62,28 @@ fn track(a: &TrackApi, e: u32, key: u8) -> TrackId {
     a.w.net.piece_tracks(e).find(|&t| a.w.net.track(t).key == key).unwrap()
 }
 
-/// A line of `stops` on `path` as set by the player (no route asked for), from line `like`'s data; its issues.
-fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&TrackApi) -> Vec<crate::track::net::PathEntry>) -> (u32, u32) {
-    let path = path(a);
+/// A line of `stops` on `path` (and `back`) as set by the player (no route asked for), from line `like`'s data; its issues.
+fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&TrackApi) -> (Vec<crate::track::net::PathEntry>, Vec<crate::track::net::PathEntry>)) -> (u32, u32) {
+    let (path, back) = path(a);
     let id = a.new_line_id();
     let mut d = a.w.net.line_data(like).unwrap();
     d.stops = stops.to_vec();
     d.path = path;
-    (id, a.run(Op::Line { id, data: Some(d) }))
+    let back_stops: Vec<u32> = stops.iter().rev().copied().collect();
+    let ops = vec![
+        Op::Line { id, data: Some(d) },
+        Op::Back { id, back: Some(crate::track::net::RoutedBack { stops: back_stops, path: back }) },
+    ];
+    (id, a.run(Op::Batch(ops)))
 }
 
-/// W to E east: the doubles' eastbound tracks, `key` on the two triples.
-fn east(a: &TrackApi, ns: &[u32; 5], ps: [u32; 2], key: u8) -> Vec<crate::track::net::PathEntry> {
-    let net = &a.w.net;
-    vec![net.entry_for(piece(a, ns[0], ns[1]), 0), entry(ps[0], key, 0), entry(ps[1], key, 0), net.entry_for(piece(a, ns[3], ns[4]), 0)]
+/// W to E east and E to W back: line `like`'s path and back (its turnbacks by W and E keeping the cycle), `key` /
+/// `back_key` on the two triples, preserving any anchor cut parts.
+fn east_pair(a: &TrackApi, like: u32, ps: [u32; 2], key: u8, back_key: u8) -> (Vec<crate::track::net::PathEntry>, Vec<crate::track::net::PathEntry>) {
+    let swap = |src: &[crate::track::net::PathEntry], k: u8| -> Vec<crate::track::net::PathEntry> {
+        src.iter().map(|&p| if ps.contains(&path_edge(p)) { with_key(p, k) } else { p }).collect()
+    };
+    (swap(a.w.net.line_path(like), key), swap(&a.w.net.back_path(like).unwrap(), back_key))
 }
 
 /// The platform resources at node `n` line `line` uses (its lines are blueprint until built: `build`), and per run
@@ -127,22 +135,24 @@ fn t4035_station_by_slot_on_three_tracks() {
         assert_eq!(a.set_line_with_trains(id, &[ns[0], ns[4]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         id
     };
-    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| east(a, &ns, ps, 0));
+    build(&mut a);
+    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| east_pair(a, like, ps, 0, 0));
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].ok);
     assert_eq!(platforms_at(&a, m, past), (0, vec![false, false]), "the two-way track has no platform at M");
-    let (_, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |a: &TrackApi| east(a, &ns, ps, 0));
+    let (_, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |a: &TrackApi| east_pair(a, like, ps, 0, 0));
     assert_ne!(n, 0, "a stop at M from the two-way track: neither run can stop");
-    let (stop, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |a: &TrackApi| east(a, &ns, ps, 2));
+    let (stop, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |a: &TrackApi| east_pair(a, like, ps, 2, 1));
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at M");
     assert_eq!(platforms_at(&a, m, stop), (2, vec![true, true]), "on its own platform each way");
     let back = a.w.net.back_path(stop).unwrap();
     assert!(back.iter().any(|&p| path_edge(p) == ps[0] && path_key(p) == 1), "back on the east track's partner");
-    let mut jump = east(&a, &ns, ps, 2);
-    jump[2] = entry(ps[1], 0, 0);
-    let (_, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |_: &TrackApi| jump);
+    let (mut jump, back) = east_pair(&a, like, ps, 2, 1);
+    let k = jump.iter().position(|&p| path_edge(p) == ps[1]).unwrap();
+    jump[k] = entry(ps[1], 0, 0);
+    let (_, n) = set_line(&mut a, like, &[ns[0], m, ns[4]], |_: &TrackApi| (jump, back));
     assert_ne!(n, 0, "changing track inside the station: no move");
     // saved and loaded, the same
     let mut b = api();
@@ -171,13 +181,14 @@ fn t4035_anchor_on_three_tracks() {
         assert_eq!(a.set_line_with_trains(id, &[ns[0], ns[4]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
         id
     };
-    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 0), e, 0));
+    build(&mut a);
+    let (past, n) = set_line(&mut a, like, &[ns[0], ns[4]], |a: &TrackApi| east_pair(a, like, ps, 0, 0));
     assert_eq!(n, 0, "{}", a.issues());
     assert!(a.w.svc.lines[past as usize].runs[0].nodes.contains(&s), "it runs through the cut");
     assert_eq!(platforms_at(&a, s, past), (0, vec![false, false]), "and past: the two-way track has no platform");
-    let (_, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 0), e, 0));
+    let (_, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| east_pair(a, like, ps, 0, 0));
     assert_ne!(n, 0, "a stop at the anchor from the two-way track is refused");
-    let (stop, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| a.w.net.cut_path(&east(a, &ns, ps, 2), e, 0));
+    let (stop, n) = set_line(&mut a, like, &[ns[0], s, ns[4]], |a: &TrackApi| east_pair(a, like, ps, 2, 1));
     assert_eq!(n, 0, "{}", a.issues());
     let ls = &a.w.svc.lines[stop as usize];
     assert!(ls.ok && ls.runs.iter().all(|r| r.stop_s.len() == 3 && !r.passes(1)), "both runs stop at the anchor");

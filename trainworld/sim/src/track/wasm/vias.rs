@@ -55,7 +55,9 @@ impl TrackApi {
                         let old = d.vias.remove(k as usize);
                         prefer = Some((old.run, old.hop_idx));
                     }
-                    let s = (at.clamp(0.0, 1.0) * net.edge_len[edge as usize]) as f32;
+                    // (on the save's decimetre grid, so a load gives back the waypoint placed)
+                    let len = net.edge_len[edge as usize];
+                    let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
                     let v = Via { piece: edge, key, s, hop: (0, 0), hop_idx: 0, run: 0 };
                     match via_slot(net, id, &d, v, after, prefer) {
                         Some((vias, path, placed)) => Ok((d, vias, path, placed)),
@@ -299,7 +301,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 } else {
                     back.as_ref().is_some_and(|(bs, bp)| net.path_hits_vias_in_hop(bs, bp, rules.for_run(1), hop_idx, &targets))
                 };
-                if !hit || net.check_route_with(id, &d.stops, &path, once, rules, &d.picks).is_err() {
+                if !hit || net.check_route_mendable(id, &d.stops, &path, once, rules, &d.picks).is_err() {
                     continue;
                 }
                 let keeps_back = once || loop_k == LoopKind::None || (back.is_some() && net.back_laps(&d.stops, &path, rules, &d.picks));

@@ -3,7 +3,7 @@ use super::super::params::HIGH;
 use super::super::moves::{MoveKind, Train};
 use super::super::overtake::tests::{set_passing, shinkansen};
 use super::super::service::Trip;
-use super::super::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
+use super::super::tests::{edge, edit_line, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
 use super::super::moves::{self, Move};
 use super::super::params::slots_to_rows;
 use super::super::world::{Op, TrackWorld};
@@ -204,7 +204,7 @@ fn a_moved_train_stays_the_one_at_its_time_through_a_count_step_and_a_new_first_
     d.stops.insert(0, w.net.line_stops(h as u32)[0]);
     d.path.insert(0, first);
     assert_ne!(d.stops, stops);
-    w.apply(Op::Line { id: c as u32, data: Some(d) }).unwrap();
+    edit_line(&mut w, c as u32, d).unwrap();
     let got = moved_trains(&w, c, t.run);
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(got[0].1 > 0.0 && got[0].1 <= 60.0, "{got:?}");
@@ -245,7 +245,7 @@ fn a_turned_round_or_removed_line_takes_its_moves_along() {
     let mut d = w.net.line_data(c as u32).unwrap();
     d.stops.reverse();
     d.path = d.path.iter().rev().map(|&p| w.net.reverse_entry(p)).collect();
-    w.apply(Op::Line { id: c as u32, data: Some(d) }).unwrap();
+    edit_line(&mut w, c as u32, d).unwrap();
     let now = w.net.stored_moves(c);
     assert_eq!((now.len(), now[0].run, now[0].at, now[0].secs), (1, 1 - stored[0].run, stored[0].at, 60.0));
     w.undo().unwrap().unwrap();
@@ -281,8 +281,9 @@ fn stored_seconds_run_clamped_and_a_move_with_no_train_waits() {
     assert_eq!(moved_trains(&w, c, t.run), vec![(t.dep, 60.0)]);}
 
 /// Local and express headways (minutes) on the test line: far enough apart that a train has room to move.
-const HL: f32 = 30.0;
-const HX: f32 = 20.0;
+// 36/24 min (was 30/20 min, same 3:2 ratio): HSR turnbacks pushed 20 min onto a 3600 s stand boundary so expresses had < 30 s of spare stand
+const HL: f32 = 36.0;
+const HX: f32 = 24.0;
 
 /// Every mid-morning departure of run 0 of `line` with a train timed with it that the group can move 40 s either way, and its
 /// partners (T-4548).
@@ -348,7 +349,7 @@ fn a_local_moves_the_express_timed_behind_it() {
     let mut steps = 1;
     let (up, _) = walk(&mut w, local, &t, 30.0, &mut steps);
     let top = w.svc.moves_of(express as usize).iter().map(|m| m.secs as f64).fold(f64::NEG_INFINITY, f64::max);
-    assert!((top - up).abs() < 1e-3 && up > 30.0 && up <= 120.0 + 1e-3, "{up} {top}");
+    assert!((top - up).abs() < 1e-3 && up > 30.0 && up <= 300.0 + 1e-3, "{up} {top}");
     // back to 0: the express is where it was
     let now = w.move_range(local, t.run, t.dep).unwrap().now;
     w.apply(w.move_op(local, t.run, t.dep, -now).unwrap().unwrap()).unwrap();

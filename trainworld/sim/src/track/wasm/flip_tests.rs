@@ -39,7 +39,7 @@ fn end_near(a: &TrackApi, x: f64, y: f64) -> u32 {
 /// a flyover, stations at the three ends, and a line from the main's west end to the branch's.
 fn flyover_game(right_hand: bool) -> (TrackApi, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
-    a.set_auto_crossovers(false);
+    a.set_auto_crossovers(true);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&ends(free(-3000.0, 0.0), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 0.0).1 < 1.0).unwrap();
@@ -78,7 +78,7 @@ fn t3297_side_is_set_only_on_an_empty_network() {
 fn t3297_flip_keeps_a_flyover_grade_separated() {
     for right_hand in [true, false] {
         let (mut a, line) = flyover_game(right_hand);
-        let legs = singles(&a);
+        let legs: Vec<u32> = singles(&a).into_iter().filter(|&e| matches!(a.w.net.oneway_of(e), 1 | 2)).collect();
         let ways: Vec<u8> = legs.iter().map(|&e| a.w.net.oneway_of(e)).collect();
         assert!(legs.len() >= 2 && ways.iter().all(|&w| w == 1 || w == 2), "{ways:?}");
         assert!(crossing(&a).is_empty(), "laid grade-separated");

@@ -62,6 +62,7 @@ fn changes_are_listed_once_and_only_what_an_edit_touched() {
     assert!(lines.contains(&l0) && !lines.contains(&l1), "{lines:?}");
     assert_eq!(a.undo(), 0);
     a.take_changed_lines();
+    a.take_name_changes();
 
     // a line's look touches only that line and no names
     assert_eq!(a.set_line_look(l1, "B2".into(), 0x123456), 0, "{}", a.issues());
@@ -80,7 +81,9 @@ fn changes_are_listed_once_and_only_what_an_edit_touched() {
     assert_eq!(a.undo(), 0);
     a.take_changed_lines();
     a.take_name_changes();
+    a.take_name_changes();
     assert_eq!(a.remove_line(l1), 0, "{}", a.issues());
+    a.take_name_changes();
     assert_eq!(a.remove_station(second[2]), 0, "{}", a.issues());
     assert_eq!(a.take_name_changes(), vec![second[2]]);
     let saved = a.save();

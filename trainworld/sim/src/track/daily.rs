@@ -360,6 +360,7 @@ mod tests {
         api.w = w;
         let l = api.new_line_id();
         assert_eq!(api.set_line_with_trains(l, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
+        assert_eq!(api.construct_all(), 0);
         (api, l)
     }
 
@@ -440,6 +441,7 @@ mod tests {
         let l2 = api.new_line_id();
         assert_eq!(api.set_line_with_trains(l1, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "L1".into()), 0);
         assert_eq!(api.set_line_with_trains(l2, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "L2".into()), 0);
+        assert_eq!(api.construct_all(), 0);
         // Turn on auto-space and make a player move on l1 in Simple mode
         assert_eq!(api.set_line_autospace(l1, true), 0);
         assert!(api.line_autospace(l1));
@@ -562,6 +564,7 @@ mod tests {
         let exact = api.new_line_id();
         assert_eq!(api.set_line_with_trains(simple, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "S".into()), 0);
         assert_eq!(api.set_line_with_trains(exact, &[a, b], 2, 1, 0, 30.0, 180.0, 0, 0, "E".into()), 0);
+        assert_eq!(api.construct_all(), 0);
         assert_eq!(api.set_line_daily_mode(exact, true), 0);
         // Moving a Simple train on shared track must never create With moves on the Exact line
         let simple_dep = api

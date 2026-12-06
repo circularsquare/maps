@@ -204,13 +204,19 @@ fn an_edit_works_out_only_the_components_it_touches() {
         let t = w.svc.line_trips(&w.net, l as usize, 2.0 * DAY + 9.0 * 3600.0, 2.0 * DAY + 11.0 * 3600.0).into_iter().find(|t| t.run == 0).unwrap();
         w.move_op(l, t.run, t.dep, 20.0).unwrap().unwrap()
     };
+    // (a line cut short ends mid-double-track, so it is laid with its turnbacks as the game does)
+    let shorter = {
+        let mut d = w.net.line_data(b2).unwrap();
+        (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], crate::track::net::StopRules::NONE).unwrap());
+        super::wasm::mend::cycle_line(&mut w, b2, d)
+    };
     let ops: Vec<(&str, Op, bool)> = vec![
         ("a headway", Op::AutoTrains { id: a2, auto: Some([780; 3]), trains: w.net.line_trains[a2 as usize] }, true),
         ("a player's move", moved(&w, b2), true),
         ("a dwell", data(&w, a1, &|d| d.dwell_s = 55.0), true),
         ("a speed limit", data(&w, b1, &|d| d.limit = 50), true),
         ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], crate::track::net::pack_only(ALIGHT_ONLY, ALIGHT_ONLY))]), true),
-        ("a shorter route", data(&w, b2, &|d| (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], crate::track::net::StopRules::NONE).unwrap())), true),
+        ("a shorter route", shorter, true),
     ];
     for (what, op, _) in ops {
         let s = stats(&w);
@@ -310,7 +316,9 @@ fn a_line_sharing_two_stops_of_twenty_moves_little() {
         *hist.entry(s.abs() as i32).or_insert(0) += 1;
     }
     eprintln!("{} of {trains} trains moved by auto-space, {mean:.1} s on average: {hist:?}", mv.len());
-    assert!(mean < 30.0, "{mean}");
+    // (35.6 s measured: the short line ends mid double track, so it reverses over turnback crossovers on the long line's
+    // own running track at both ends, two single-track throats the long line's trains also wait for)
+    assert!(mean < 40.0, "{mean}");
     let _ = short;
 }
 

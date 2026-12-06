@@ -261,6 +261,8 @@ pub struct TrackApi {
     run_factor: Vec<f64>,
     /// T-3647: the save level of the game the next `load` opens (`set_load_level`), else this build's.
     load_level: u32,
+    /// What the last `load`'s one-time cycle mend did (`mend.rs`).
+    pub(super) mend: mend::MendOut,
     /// T-3759: new stations start bound to their complex's name (the game's setting, sent by the app).
     bind_new: bool,
     /// T-3691, T-4711: the highest level up or down the game's own tools go to (a ramp over track, a flyover), from
@@ -378,7 +380,7 @@ impl TrackApi {
             #[cfg(test)]
             old_quads: false,
             #[cfg(test)]
-            auto_turnbacks: false,
+            auto_turnbacks: true,
             auto_crossovers: true,
             placed_turnbacks: HashMap::new(),
             crossover_offer: None,
@@ -452,6 +454,7 @@ impl TrackApi {
             last_keep: u32::MAX,
             run_factor: vec![],
             load_level: save::LEVEL,
+            mend: Default::default(),
             bind_new: true,
             level_reach: BASE_REACH,
             old_names: false,
@@ -473,6 +476,7 @@ impl TrackApi {
 mod boarding;
 mod crowding;
 mod saves;
+pub(crate) mod mend;
 mod world_data;
 mod route_search;
 mod stroke;
@@ -693,15 +697,20 @@ impl TrackApi {
     pub(crate) fn issue_text(&self) -> String {
         self.issues()
     }
-    /// The API over a world a test built (T-4036: the twins of `derived_tests`), money no object.
+    pub(crate) fn world_mut(&mut self) -> &mut TrackWorld {
+        &mut self.w
+    }
+}
+
+#[cfg(any(test, not(target_arch = "wasm32")))]
+impl TrackApi {
+    /// The API over a world a test or the synthetic network built (T-4036: the twins of `derived_tests`), money no
+    /// object.
     pub(crate) fn of_world(w: TrackWorld) -> TrackApi {
         let mut a = TrackApi::new(0.0, 0.0, true);
         a.w = w;
         a.set_cash(1e9);
         a
-    }
-    pub(crate) fn world_mut(&mut self) -> &mut TrackWorld {
-        &mut self.w
     }
     pub(crate) fn into_world(self) -> TrackWorld {
         self.w

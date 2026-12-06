@@ -1,10 +1,9 @@
 //! T-5417 (notes/T-5417.md): single affected-line pass and unified edit-impact report.
-//! Unrelated valid lines stay frozen; only edited, broken/mended, or manual-crossover-bridged lines are re-derived.
+//! Unrelated valid lines stay frozen; only edited, broken/mended, or bridged (a drawn crossover, track laid again under them) lines are re-derived.
 
 use super::*;
-use crate::track::net::{path_key, with_part, CycleRuns, RunStop, StopRules, TurnCosts};
-use crate::track::runs::{any_pinned, autofill, autofill_with_path, exact_closed, settle_auto, split_stale};
-use crate::track::vias::HopVia;
+use crate::track::net::{path_key, with_part, CycleInput, StopRules};
+use crate::track::runs::{any_pinned, autofill_with_path, settle_auto, split_stale};
 
 /// Wire discriminant shared with `app/src/game/impact.ts`.
 #[repr(u8)]
@@ -49,7 +48,7 @@ impl Frozen {
         }
         let cycle_s = (0..n as u32)
             .filter(|&l| manual_xo && live[l as usize] && !broken[l as usize] && net.line_back[l as usize].is_none() && net.line_path(l).iter().any(|&p| info.hosts.contains(&path_edge(p))))
-            .map(|l| (l, net.line_data(l).and_then(|d| OwnedCycle::of(net, l, &d)).and_then(|oc| net.route_cycle(&oc.as_runs(), None)).map_or(f64::INFINITY, |cy| cy.cost_s)))
+            .map(|l| (l, net.line_data(l).and_then(|d| CycleInput::filled(net, l, &d)).and_then(|oc| net.route_cycle(&oc.runs(), None)).map_or(f64::INFINITY, |cy| cy.cost_s)))
             .collect();
         Self { live, broken, stops, plats, picks, vias, backs, cycle_s }
     }
@@ -69,9 +68,10 @@ fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 }
 
 /// `lines`: the lines the player edits, not those an op only carries along with the track under them (`follows`).
-/// `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops (`outer_plat_ops` moving a stop to
+/// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
+/// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops (`outer_plat_ops` moving a stop to
 /// a passing platform), routed again as `Why::Kept` so the return follows the run's new places.
-pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32> }
+pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32> }
 
 /// `op` as it is about to apply to `net`.
 pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
@@ -82,8 +82,12 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             Op::Edge { id, data } => {
                 info.track_or_station = true;
                 pieces.push(*id);
-                if data.is_some() {
+                if let Some(d) = data {
                     info.adds_track = true;
+                    let had = net.edge_ok(*id).then(|| &net.edge_recs[*id as usize]);
+                    if had.is_some_and(|h| d.tracks.n() > h.n() || h.recs().iter().zip(d.tracks.recs()).any(|(o, n)| (0..2).any(|w| o.end[w] == 0 && n.end[w] != 0))) {
+                        info.laid.push(*id);
+                    }
                     // (a piece there before, a crossover re-sent among others, is no new crossover)
                     if !net.edge_ok(*id) { info.new_edges.push(*id); }
                 }
@@ -96,7 +100,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             _ => {}
         }
     }
-    let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], hosts: vec![], unkept: vec![] };
+    let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![] };
     let (mut pieces, mut at, mut sets, mut backs) = (vec![], vec![], vec![], vec![]);
     walk(net, op, &mut info, &mut pieces, &mut at, &mut sets, &mut backs);
     at.extend(pieces.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| net.anchors_on(e)));
@@ -108,7 +112,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
     for (l, dropped) in backs {
         if !carried.contains(&l) { info.lines.push(l) } else if dropped { info.unkept.push(l) }
     }
-    for v in [&mut info.lines, &mut info.new_edges, &mut info.unkept] { v.sort_unstable(); v.dedup(); }
+    for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.unkept] { v.sort_unstable(); v.dedup(); }
     info
 }
 
@@ -149,29 +153,6 @@ fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
     out.sort_unstable();
     out.dedup();
     out
-}
-
-struct OwnedCycle { runs: [Vec<u32>; 2], vias: [Vec<(usize, HopVia)>; 2], exact: [Vec<RunStop>; 2], one_way: bool, tram: bool, line: u32, turn_s: TurnCosts }
-
-impl OwnedCycle {
-    fn of(net: &Network, l: u32, d: &LineData) -> Option<Self> {
-        let src = if d.runs[0].is_empty() && d.stops.len() >= 2 { autofill(net, &d.runs, &d.stops, d.one_way) } else { d.runs.clone() };
-        if src[0].len() < 2 { return None; }
-        let (is_loop, nodes) = (exact_closed(&src[0]), |r: &[RunStop]| r.iter().map(|s| s.node).collect::<Vec<u32>>());
-        let (one_way, r0) = (d.one_way && is_loop, nodes(&src[0]));
-        let (r1, ex1) = if one_way { (vec![], vec![]) } else if is_loop && src[1].is_empty() { (r0.iter().rev().copied().collect(), vec![]) } else if src[1].len() < 2 { return None; } else {
-            let r1_n = nodes(&src[1]);
-            if !is_loop && (r0.last() != r1_n.first() || r0.first() != r1_n.last()) { return None; }
-            (r1_n, src[1].clone())
-        };
-        let runs = [r0, r1];
-        let vias = [0, 1].map(|r| net.hop_vias(&runs[r], &d.vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect());
-        let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
-        Some(Self { vias, exact: [src[0].clone(), ex1], one_way, tram, line: l, turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 }, runs })
-    }
-    fn as_runs(&self) -> CycleRuns<'_> {
-        CycleRuns { runs: [&self.runs[0], &self.runs[1]], vias: [&self.vias[0], &self.vias[1]], one_way: self.one_way, tram: self.tram, line: Some(self.line), turn_s: self.turn_s, exact: [&self.exact[0], &self.exact[1]], fresh: &[] }
-    }
 }
 
 /// Stop-to-stop fallback for `Why::Broken` when no closed physical cycle exists (e.g. `auto_crossovers = false`); None,
@@ -232,21 +213,25 @@ impl TrackWorld {
                 if net.check_line(l).is_err() { affected.push((l, Why::Broken)); } else if partner_brk || stale || unkept { affected.push((l, Why::Kept)); }
             }
         }
-        if manual_xo {
-            let pairs: Vec<_> = info.new_edges.iter().copied()
+        // `Bridged`: a valid line the edit's track may shorten, either a crossover the player draws joining two tracks it
+        // runs on, or a piece it runs on that the edit grows (`laid`: a drawn passing loop at its end station, whose Y it
+        // may turn on); `rederive_ops` moves it only onto a cycle >= 1 s faster
+        let pairs: Vec<_> = if !manual_xo { vec![] } else {
+            info.new_edges.iter().copied()
                 .filter(|&s| net.edge_ok(s) && net.edge_tracks[s as usize] == 1 && net.crossover_host_chain(s).is_some())
                 .filter_map(|s| Some((corridor_slots(net, net.linked_ends(s << 1, 0).first()?.0 >> 1, net.linked_ends(s << 1, 0).first()?.1), corridor_slots(net, net.linked_ends(s << 1 | 1, 0).first()?.0 >> 1, net.linked_ends(s << 1 | 1, 0).first()?.1))))
-                .collect();
-            if !pairs.is_empty() {
-                for l in 0..net.line_count() as u32 {
-                    if !is_rail_parent(net, l) || affected.iter().any(|x| x.0 == l) || was.broken.get(l as usize).copied().unwrap_or(false) || net.check_line(l).is_err() { continue; }
-                    let back = net.back_path(l).unwrap_or_default();
-                    let uses = |slots: &[(u32, u8)]| net.line_path(l).iter().chain(&back).any(|&p| slots.binary_search(&(path_edge(p), path_key(p))).is_ok());
-                    if pairs.iter().any(|(x, y)| uses(x) && uses(y)) { affected.push((l, Why::Bridged)); pool.push(l); }
-                }
-                pool.sort_unstable();
-                pool.dedup();
+                .collect()
+        };
+        if !pairs.is_empty() || !info.laid.is_empty() {
+            for l in 0..net.line_count() as u32 {
+                if !is_rail_parent(net, l) || affected.iter().any(|x| x.0 == l) || was.broken.get(l as usize).copied().unwrap_or(false) || net.check_line(l).is_err() { continue; }
+                let back = net.back_path(l).unwrap_or_default();
+                let uses = |slots: &[(u32, u8)]| net.line_path(l).iter().chain(&back).any(|&p| slots.binary_search(&(path_edge(p), path_key(p))).is_ok());
+                let on_laid = net.line_path(l).iter().chain(&back).any(|&p| info.laid.binary_search(&path_edge(p)).is_ok());
+                if on_laid || pairs.iter().any(|(x, y)| uses(x) && uses(y)) { affected.push((l, Why::Bridged)); pool.push(l); }
             }
+            pool.sort_unstable();
+            pool.dedup();
         }
         (affected, pool)
     }
@@ -279,8 +264,8 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 continue;
             }
-            let (new_r0, new_back) = if let Some(cy) = OwnedCycle::of(net, l, &d).and_then(|oc| {
-                let cr = oc.as_runs();
+            let (new_r0, new_back) = if let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
+                let cr = oc.runs();
                 let cy = net.route_cycle(&cr, None)?;
                 let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
                 if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
@@ -313,6 +298,8 @@ impl TrackWorld {
             let li = l as usize;
             if !was.live.get(li).copied().unwrap_or(false) || !is_rail_parent(net, l) { continue; }
             let now_stops = net.line_stops(l);
+            // (a line that loses a stop is rerouted by it: the lost stop says more)
+            if was.stops[li].iter().any(|st| !now_stops.contains(st)) { rows.retain(|r| !(r.line == l && r.kind == Impact::Rerouted)); }
             for &st in &was.stops[li] { if !now_stops.contains(&st) { rows.push(LineImpact { line: l, kind: Impact::LostStop, at: st }); } }
             let (now_brk, was_brk) = (net.line_broken[li], was.broken[li]);
             if now_brk && !was_brk {

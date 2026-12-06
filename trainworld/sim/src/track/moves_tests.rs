@@ -25,6 +25,8 @@ fn own(run: u8, at: f64, secs: f32) -> Move {
 #[test]
 fn t4544_one_departure_moves_and_nothing_else() {
     let (mut w, _, c) = corridor(3);
+    // distinct counts across periods so there is a transition gap wider than a headway
+    w.apply(Op::AutoTrains { id: c as u32, auto: None, trains: Some([3, 2, 0]) }).unwrap();
     let (a, b) = (2.0 * DAY, 3.0 * DAY);
     let base: Vec<Vec<Trip>> = (0..2).map(|r| trips(&w, c, r, a, b)).collect();
     assert!(base[0].len() > 20 && base[1].len() > 20);

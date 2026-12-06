@@ -1,0 +1,303 @@
+//! T-5414 Option A: the one-time cycle mend of a save from before full cycles (notes/T-5414-option-a.md section 4).
+
+use super::*;
+use crate::track::save::{LEVEL, OLD_CYCLES};
+
+fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a
+}
+
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+
+fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
+    let n = &a.w.net;
+    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+
+fn edges(a: &TrackApi) -> usize {
+    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()
+}
+
+/// Line `l` along `stops` as a save from before full cycles holds it: on the track as drawn, no crossover laid for it.
+pub(crate) fn old_line(a: &mut TrackApi, l: u32, stops: &[u32]) {
+    let d = crate::track::tests::line_data(&a.w, stops, l, Some([4, 2, 0]));
+    assert!(a.w.sketch(Op::Line { id: l, data: Some(d) }, false).is_ok());
+    a.w.reload();
+}
+
+/// Double track at `y` from 0 to 4000 with stations at 800 and 3200 (auto-crossovers off: nothing laid).
+fn double_at(a: &mut TrackApi, y: f64) -> [u32; 2] {
+    assert_eq!(a.add_route(&[free(0.0, y), free(4000.0, y)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).find(|&e| (a.w.net.node_y[a.w.net.edge_a[e as usize] as usize] - y).abs() < 1.0).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, y, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, y, 120, "E".into()), 0, "{}", a.issues());
+    [node_near(a, 800.0, y), node_near(a, 3200.0, y)]
+}
+
+/// An old line `0` with no way to turn, and line 1, a running line built as today's game builds it, saved.
+fn old_save() -> (Vec<u8>, TrackApi) {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    let m = double_at(&mut a, 0.0);
+    old_line(&mut a, 0, &m);
+    a.set_auto_crossovers(true);
+    let v = double_at(&mut a, 20_000.0);
+    assert_eq!(a.set_line_with_trains(1, &v, 4, 2, 0, 30.0, 180.0, 0, 0, "V".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.line_broken(0) && !a.line_broken(1), "line 0 has no turn, line 1 runs");
+    (a.save(), a)
+}
+
+/// Test 1: at `OLD_CYCLES`, the line with no full cycle is mended free with built crossovers and keeps its trains; the
+/// valid line is left exactly as it was.
+#[test]
+fn t5414_old_save_mends_failing_only() {
+    let (bytes, made) = old_save();
+    let mut b = api();
+    b.set_cash(0.0);
+    b.set_load_level(OLD_CYCLES);
+    assert!(b.load(&bytes));
+    assert_eq!(b.cash(), 0.0, "free");
+    assert_eq!(b.mend.mended, vec![0]);
+    assert!(b.mend.stopped.is_empty());
+    assert!(!b.line_broken(0) && b.w.net.check_line(0).is_ok(), "mended and running");
+    assert_eq!(b.w.net.line_trains[0], Some([4, 2, 0]), "its saved trains");
+    let new: Vec<u32> = (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 1).collect();
+    assert!(!new.is_empty() && new.iter().all(|&e| b.w.net.edge_built[e as usize]), "built crossovers: {new:?}");
+    assert_eq!(b.w.net.line_path(1), made.w.net.line_path(1), "the valid line untouched");
+    assert_eq!(b.w.net.line_back[1], made.w.net.line_back[1]);
+    assert_eq!(b.w.net.line_runs(1), made.w.net.line_runs(1));
+    assert_eq!(b.w.net.line_trains[1], made.w.net.line_trains[1]);
+    assert!(!b.w.can_undo(), "no undo");
+    // (Invariant 4: saved again, it loads at today's level as it stands)
+    let mut c = api();
+    assert!(c.load(&b.save()));
+    assert!(c.mend.mended.is_empty() && !c.line_broken(0));
+    assert_eq!(c.w.net.line_path(0), b.w.net.line_path(0));
+}
+
+/// Test 4: the same bytes at today's level are not mended: the line stays broken and nothing is laid.
+#[test]
+fn t5414_current_level_no_mend() {
+    let (bytes, made) = old_save();
+    let mut b = api();
+    b.set_load_level(LEVEL);
+    assert!(b.load(&bytes));
+    assert!(b.line_broken(0), "broken by the strict rule");
+    assert_eq!(b.w.net.check_line(0), Err(Issue::NoWayBack { line: 0 }));
+    assert!(b.mend.mended.is_empty() && b.mend.stopped.is_empty());
+    assert_eq!(edges(&b), edges(&made), "nothing laid");
+}
+
+/// Stage 2's invariants: a line with no crossover on one-way double track has no way back; with its turns it runs.
+#[test]
+fn t5414_cycle_invariants() {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    a.auto_turnbacks = false;
+    let m = double_at(&mut a, 0.0);
+    assert_ne!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "refused: no turn");
+    assert!(a.issues().contains("NoWayBack"), "{}", a.issues());
+    a.set_auto_crossovers(true);
+    assert_eq!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
+}
+
+// ---- the real saves (notes/T-5414-option-a.md section 4.1-4.2) ----
+
+/// A gzip stream's data (RFC 1952 around RFC 1951), for reading game saves in tests.
+fn gunzip(b: &[u8]) -> Vec<u8> {
+    assert_eq!(&b[..3], &[0x1f, 0x8b, 8], "not gzip");
+    let flags = b[3];
+    let mut pos = 10;
+    if flags & 4 != 0 {
+        pos += 2 + u16::from_le_bytes([b[pos], b[pos + 1]]) as usize;
+    }
+    for f in [8, 16] {
+        if flags & f != 0 {
+            while b[pos] != 0 {
+                pos += 1;
+            }
+            pos += 1;
+        }
+    }
+    if flags & 2 != 0 {
+        pos += 2;
+    }
+    inflate(&b[pos..])
+}
+
+struct Bits<'a> {
+    d: &'a [u8],
+    pos: usize,
+    buf: u32,
+    cnt: u32,
+}
+
+impl Bits<'_> {
+    fn get(&mut self, n: u32) -> u32 {
+        while self.cnt < n {
+            self.buf |= (self.d[self.pos] as u32) << self.cnt;
+            self.pos += 1;
+            self.cnt += 8;
+        }
+        let v = self.buf & ((1u32 << n) - 1);
+        (self.buf, self.cnt) = (if n == 32 { 0 } else { self.buf >> n }, self.cnt - n);
+        v
+    }
+
+    fn sym(&mut self, h: &(Vec<i32>, Vec<i32>)) -> usize {
+        let (mut code, mut first, mut index) = (0i32, 0i32, 0i32);
+        for len in 1..16 {
+            code |= self.get(1) as i32;
+            let count = h.0[len];
+            if code - first < count {
+                return h.1[(index + code - first) as usize] as usize;
+            }
+            index += count;
+            first = (first + count) << 1;
+            code <<= 1;
+        }
+        panic!("bad code")
+    }
+}
+
+/// Canonical Huffman code (counts per length, symbols by code) from code lengths.
+fn huff(lens: &[u8]) -> (Vec<i32>, Vec<i32>) {
+    let mut count = vec![0i32; 16];
+    for &l in lens {
+        count[l as usize] += 1;
+    }
+    count[0] = 0;
+    let mut offs = vec![0i32; 16];
+    for l in 1..15 {
+        offs[l + 1] = offs[l] + count[l];
+    }
+    let mut sym = vec![0i32; lens.len()];
+    for (s, &l) in lens.iter().enumerate() {
+        if l != 0 {
+            sym[offs[l as usize] as usize] = s as i32;
+            offs[l as usize] += 1;
+        }
+    }
+    (count, sym)
+}
+
+fn inflate(d: &[u8]) -> Vec<u8> {
+    const LB: [usize; 29] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const LE: [u32; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DB: [usize; 30] = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    const DE: [u32; 30] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    const ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    let (mut s, mut out) = (Bits { d, pos: 0, buf: 0, cnt: 0 }, Vec::new());
+    loop {
+        let last = s.get(1);
+        let kind = s.get(2);
+        if kind == 0 {
+            (s.buf, s.cnt) = (0, 0);
+            let n = u16::from_le_bytes([d[s.pos], d[s.pos + 1]]) as usize;
+            out.extend_from_slice(&d[s.pos + 4..s.pos + 4 + n]);
+            s.pos += 4 + n;
+        } else {
+            let (lit, dist) = if kind == 1 {
+                let mut l = [8u8; 288];
+                l[144..256].fill(9);
+                l[256..280].fill(7);
+                (huff(&l), huff(&[5u8; 30]))
+            } else {
+                let (nlen, ndist, ncode) = (s.get(5) as usize + 257, s.get(5) as usize + 1, s.get(4) as usize + 4);
+                let mut cl = [0u8; 19];
+                for &o in &ORDER[..ncode] {
+                    cl[o] = s.get(3) as u8;
+                }
+                let ch = huff(&cl);
+                let mut lens = vec![];
+                while lens.len() < nlen + ndist {
+                    match s.sym(&ch) {
+                        x @ 0..=15 => lens.push(x as u8),
+                        16 => {
+                            let p = *lens.last().unwrap();
+                            lens.extend(std::iter::repeat(p).take(3 + s.get(2) as usize));
+                        }
+                        17 => lens.extend(std::iter::repeat(0).take(3 + s.get(3) as usize)),
+                        _ => lens.extend(std::iter::repeat(0).take(11 + s.get(7) as usize)),
+                    }
+                }
+                (huff(&lens[..nlen]), huff(&lens[nlen..]))
+            };
+            loop {
+                let x = s.sym(&lit);
+                if x < 256 {
+                    out.push(x as u8);
+                } else if x == 256 {
+                    break;
+                } else {
+                    let len = LB[x - 257] + s.get(LE[x - 257]) as usize;
+                    let ds = s.sym(&dist);
+                    let back = DB[ds] + s.get(DE[ds]) as usize;
+                    let at = out.len() - back;
+                    for i in 0..len {
+                        out.push(out[at + i]);
+                    }
+                }
+            }
+        }
+        if last == 1 {
+            return out;
+        }
+    }
+}
+
+/// A game save's level and network bytes (`checks/save_net.py`).
+fn save_net(path: &str) -> Option<(u32, Vec<u8>)> {
+    let b = gunzip(&std::fs::read(path).ok()?);
+    assert_eq!(&b[..4], b"TWG1");
+    let n = u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;
+    let head = std::str::from_utf8(&b[8..8 + n]).unwrap();
+    let level = head.split("\"level\":").nth(1).map_or(0, |t| t.trim_start().chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0));
+    Some((level, b[8 + n..].to_vec()))
+}
+
+/// T-5414 section 4.1-4.2: NYC and Tallinn under Option A, each at its own header level: how many lines ran but close
+/// no full cycle (M), how many the load mended, which stop and why, and the load time. `T5414_TALLINN` names the Tallinn
+/// save (default: the main tree's `artifacts/trainworld/tallinn-repro.save`).
+/// `python trainworld/tools/agent_cargo.py test t5414_option_a_real_saves -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn t5414_option_a_real_saves() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let tallinn = std::env::var("T5414_TALLINN").unwrap_or_else(|_| format!("{root}/../../../artifacts/trainworld/tallinn-repro.save"));
+    for (name, path) in [("NYC", format!("{root}/T-007-real-nyc.save")), ("Tallinn", tallinn)] {
+        let Some((level, raw)) = save_net(&path) else {
+            eprintln!("T5414 {name}: no save at {path}");
+            continue;
+        };
+        let c = TrackApi::convert_save_frame(&raw, 2);
+        let bytes = if c.is_empty() { raw } else { c };
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_load_level(level);
+        let t = std::time::Instant::now();
+        assert!(a.load(&bytes), "{name} loads");
+        let secs = t.elapsed().as_secs_f64();
+        let net = &a.w.net;
+        let rail: Vec<u32> = a.rail_lines().collect();
+        let running = rail.iter().filter(|&&l| !net.line_broken[l as usize]).count();
+        let named = |l: u32| format!("{l} {}", net.line_name[l as usize]);
+        eprintln!("T5414 {name}: level {level}, {} rail lines, {running} running; load {secs:.2} s", rail.len());
+        eprintln!("T5414 {name}: M = {}, mended {} {:?}", a.mend.mended.len() + a.mend.stopped.len(), a.mend.mended.len(), a.mend.mended.iter().map(|&l| named(l)).collect::<Vec<_>>());
+        eprintln!("T5414 {name}: stopped {} {:?}", a.mend.stopped.len(), a.mend.stopped.iter().map(|(l, i)| format!("{} {i:?}", named(*l))).collect::<Vec<_>>());
+        let broken: Vec<String> = rail.iter().filter(|&&l| net.line_broken[l as usize]).map(|&l| format!("{} {:?}", named(l), net.check_line(l).err())).collect();
+        eprintln!("T5414 {name}: not running {broken:?}");
+        // (Invariant 4: saved again and loaded at today's level, the same lines run and nothing is mended)
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&a.save()));
+        assert!(b.mend.mended.is_empty());
+        let again: Vec<u32> = rail.iter().copied().filter(|&l| !b.w.net.line_broken[l as usize]).collect();
+        assert_eq!(again.len(), running, "{name}: the same lines run after a round trip");
+    }
+}

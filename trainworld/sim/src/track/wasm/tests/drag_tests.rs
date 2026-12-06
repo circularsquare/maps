@@ -88,8 +88,9 @@ fn drag_several_blueprint_nodes() {
     let at = |a: &TrackApi, n: u32| (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
     let edge_between = |a: &TrackApi, p: u32, q: u32| live_edges(a).into_iter().find(|&e| { let (ea, eb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]); (ea == p && eb == q) || (ea == q && eb == p) }).unwrap();
     let (js, jb) = (edge_between(&a, j, s), edge_between(&a, j, b));
+    let wj = live_edges(&a).into_iter().find(|&e| e != js && e != jb && (a.w.net.edge_a[e as usize] == j || a.w.net.edge_b[e as usize] == j)).unwrap();
     let len = |a: &TrackApi, e: u32| a.w.net.edge_len[e as usize];
-    let (ljs, ljb, lwj) = (len(&a, js), len(&a, jb), len(&a, edge_between(&a, w, j)));
+    let (ljs, ljb, lwj) = (len(&a, js), len(&a, jb), len(&a, wj));
     let pis_jb = a.edge_pis(jb);
     let before: Vec<(f64, f64)> = [w, j, s, east, b].iter().map(|&n| at(&a, n)).collect();
     let (dx, dy) = (120.0, 250.0);
@@ -110,7 +111,7 @@ fn drag_several_blueprint_nodes() {
         let (i, k) = (1 + c * 8, 2 + c * 8);
         assert!((shifted[i] - pis_jb[i] - dx).abs() < 0.01 && (shifted[k] - pis_jb[k] - dy).abs() < 0.01, "corners shift too");
     }
-    assert!((len(&a, edge_between(&a, w, j)) - lwj).abs() > 1.0, "track to a node that stays bends");
+    assert!((len(&a, wj) - lwj).abs() > 1.0, "track to a node that stays bends");
     assert_eq!(a.lines_info()[2], 1.0, "the line still works");
     assert_eq!(a.undo(), 0);
     let after: Vec<(f64, f64)> = [w, j, s, east, b].iter().map(|&n| at(&a, n)).collect();
@@ -194,7 +195,15 @@ fn drag_blueprint_nodes() {
     assert_eq!(at(&a, east), (6000.0, 0.0));
 
     // T-4864: constructed track meeting there stages its move in MovePlan while laid track stays put
-    let e_wj = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && { let d = a.w.net.edge_data(e).unwrap(); (d.a == w && d.b == j) || (d.a == j && d.b == w) }).unwrap();
+    let e_wj = (0..a.w.net.edge_count() as u32)
+        .find(|&e| {
+            a.w.net.edge_ok(e) && {
+                let d = a.w.net.edge_data(e).unwrap();
+                let other = if d.a == j { Some(d.b) } else if d.b == j { Some(d.a) } else { None };
+                other.is_some_and(|o| a.w.net.node_x[o as usize] < a.w.net.node_x[j as usize] - 1.0)
+            }
+        })
+        .unwrap();
     assert_eq!(a.construct(&[e_wj], &[]), 0, "{}", a.issues());
     let j0 = at(&a, j);
     assert_eq!(a.move_node(j, 1700.0, -150.0), 0, "{}", a.issues());

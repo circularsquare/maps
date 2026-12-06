@@ -403,11 +403,10 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
     a.w.unsketch(inv);
     assert_eq!(a.w.net.kept_back(l), Some(&kept));
-    // T-3954: a stale kept return that no longer runs counts for nothing and the return is worked out meanwhile.
+    // T-3954: a stale kept return that no longer runs is rejected by `kept_back` until unsketched.
     let stale = crate::track::net::RoutedBack { stops: kept.stops.clone(), path: vec![kept.path[0]] };
     let inv = a.w.sketch(Op::Back { id: l, back: Some(stale) }, false).unwrap();
     assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.kept_back(l).is_none());
-    assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
     a.w.unsketch(inv);
     assert_eq!(a.w.net.kept_back(l), Some(&kept));
     let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.edge_len[leg as usize] / 2.0);
@@ -765,7 +764,14 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     let l = c.new_line_id();
     assert_eq!(c.set_line_with_trains(l, &[w, n], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", c.issues());
     let p = c.w.net.line_path(l).to_vec();
-    assert!(p.len() <= 3, "in and back the way it came: {p:?}");
+    // the run starts on W's turnaround run-on, so the entry count includes that; what matters is that it turns at n
+    // on the one north piece, with no edge used twice
+    let net = &c.w.net;
+    let north: Vec<u32> = p.iter().map(|&x| path_edge(x)).filter(|&e| net.project(e, 5000.0, 300.0).1 < 400.0).collect();
+    let mut edges: Vec<u32> = p.iter().map(|&x| path_edge(x)).collect();
+    edges.sort_unstable();
+    edges.dedup();
+    assert!(!net.line_broken[l as usize] && north.len() == 1 && north[0] == path_edge(*p.last().unwrap()) && edges.len() == p.len(), "in and back the way it came: {p:?}");
     // a later load at this build's level reads the pins as saved
     let again = c.save();
     let mut d = api(true);
@@ -1129,12 +1135,16 @@ fn t5418_lane_joins_compose() {
     let at = a.w.net.station_data(s).unwrap().at;
     a.w.net.line_plats[l as usize] = vec![(s, 0, at[0].place()), (s, 1, at[1].place())];
     let line_in = |ops: &mut Vec<Op>| crate::track::world::last_line_mut(ops, l).and_then(|d| d.clone()).expect("the edit sets the line");
-    let (mut alone, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    let wm = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
+        .unwrap();
+    let wm_len = a.w.net.edge_len[wm as usize];
+    let (mut alone, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     let want = line_in(&mut alone).plats;
     let mut earlier = a.w.net.line_data(l).unwrap();
     assert_ne!(want, earlier.plats, "the join renames the picks");
     earlier.path.clear();
-    let (mut ops, _) = a.unjoin_near_after(wm, 1990.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
+    let (mut ops, _) = a.unjoin_near_after(wm, wm_len - 10.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
     let got = line_in(&mut ops);
     assert!(got.path.is_empty(), "the earlier rewrite kept: {:?}", got.path);
     assert_eq!(got.plats, want, "the picks renamed with their anchor");

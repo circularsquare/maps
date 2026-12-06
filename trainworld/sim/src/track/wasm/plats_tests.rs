@@ -152,7 +152,12 @@ fn t4771_pieces_joined_rename_an_anchor_s_picks() {
     let l = line(&mut a, &[w, s, c]);
     let was = places(&a, s);
     let seeded = pin_places(&mut a, l, s, was);
-    let (mut ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
+    // `line` laid turnbacks near W and C, splitting the ends off; look up the piece reaching M from the west.
+    let wm = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
+        .unwrap();
+    let wm_len = a.w.net.edge_len[wm as usize];
+    let (mut ops, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, s));
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     let joined = a.w.net.station_data(s).unwrap().at;
@@ -176,7 +181,9 @@ fn t4771_a_pick_on_no_track_or_platform_is_unread() {
     let keys = places(&a, s);
     a.w.net.line_plats[l as usize] = vec![(s, 0, keys[0])];
     let mut bytes = save::encode(&a.w.net);
-    if let Some(pos) = bytes.windows(4).rposition(|w| w == b"LRS1") {
+    // (the line's turnback crossovers are eased, so LTE2 can follow the pick block too)
+    let after = |tag: &[u8]| bytes.windows(4).rposition(|w| w == tag);
+    if let Some(pos) = after(b"LTE2").or_else(|| after(b"LRS1")) {
         bytes.truncate(pos);
     }
     let last = bytes.pop().unwrap();

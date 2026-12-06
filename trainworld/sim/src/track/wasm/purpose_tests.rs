@@ -84,8 +84,10 @@ fn a_line_with_no_other_way_refuses_a_purpose_naming_it() {
 fn a_line_whose_return_is_closed_by_a_purpose_is_looked_at_again() {
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
+    let m = node(&mut w, 5000.0, 1500.0, 0);
     let e0 = edge(&mut w, n[0], n[1], &[], 0).unwrap();
-    let e1 = edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap();
+    edge(&mut w, n[1], m, &[(5000.0, 0.0)], 0).unwrap();
+    let del = edge(&mut w, m, n[2], &[(5000.0, 3000.0)], 0).unwrap();
     edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap();
     for &x in &n {
         station(&mut w, x, 200);
@@ -107,7 +109,7 @@ fn a_line_whose_return_is_closed_by_a_purpose_is_looked_at_again() {
     });
     assert!(shut, "{}", a.issues());
     assert!(a.w.net.line_back[l as usize].is_some(), "it comes back round by C");
-    a.w.apply(Op::DeleteEdge { id: e1 }).unwrap();
+    a.w.apply(Op::DeleteEdge { id: del }).unwrap();
     assert!(a.w.net.line_broken[l as usize], "line is broken now");
 }
 

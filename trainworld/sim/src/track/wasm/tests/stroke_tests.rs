@@ -166,7 +166,7 @@ fn a_station_next_to_a_joint_joins_the_pieces() {
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edges[1]), len - 30.0);
     assert_eq!(a.add_station(2, edges[1], x, y, 200, "Middle".into()), 0, "{}", a.issues());
     assert!(!a.w.net.node_ok(j), "the joint went");
-    assert_eq!(live_edges(&a).len(), 3, "two pieces joined, the station on them");
+    assert_eq!(live_edges(&a).len(), edges.len() - 1, "two pieces joined, the station on them");
     let (b, e) = one_edge(&pis);
     same_track(&a, &b, e, 0.005);
     assert!(!a.w.net.line_broken[id as usize]);
@@ -590,6 +590,11 @@ fn removing_a_stop_reroutes_or_breaks_the_line() {
         let n = node_at(&a, x);
         assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("S{x}")), 0, "{}", a.issues());
     }
+    // Lay a crossover west of S2000 so deleting the last piece + S3000 leaves a valid turnback at S2000.
+    let e12 = edge_under(&a, 1700.0, 0.0);
+    let s_xo = a.w.net.project(e12, 1700.0, 0.0).0;
+    let plan = a.plan_crossover(e12, [s_xo - 40.0, s_xo + 40.0], [0, 1], 3, false).expect("crossover west of S2000");
+    assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issues());
     let st: Vec<u32> = [0.0, 1000.0, 2000.0, 3000.0].iter().map(|&x| node_at(&a, x)).collect();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 0, 0, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());

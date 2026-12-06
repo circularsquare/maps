@@ -286,7 +286,7 @@ mod tests {
     fn t3978_demand_islands_for_island_and_side() {
         use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_auto_crossovers(false);
+        a.set_auto_crossovers(true);
         a.set_cash(1e9);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -299,6 +299,8 @@ mod tests {
         assert_eq!(sts.len(), 2);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &sts, 6, 4, 2, 30.0, 180.0, 4, 0xff0000, "L1".into()), 0, "{}", a.issues());
+        // (its turnbacks are laid as blueprints: built, the line runs)
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let isl = a.demand_islands();
         // Side is stop 0 (fwd 0, rev 3 -> no island); Island is stop 1 (fwd 1, rev 2 -> same non-zero id)
         assert_eq!(isl.len(), 6, "expected two island route nodes: {isl:?}");
@@ -314,7 +316,7 @@ mod tests {
         use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
         // 1. 3-track double-island: lane 0 (right) - island A - lane 1 (both sides) - island B - lane 2 (left)
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.set_auto_crossovers(false);
+        a.set_auto_crossovers(true);
         a.set_cash(1e9);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 3, false), 0, "{}", a.issues());
@@ -352,6 +354,7 @@ mod tests {
                 assert_eq!(a.platform_stop(l, sts[1], side_b, k as u32), 0, "platform_stop({l}, lane key {k}): {}", a.issues());
             }
         }
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
         let isl = a.demand_islands();
         let id_at = |line: u32, place: u32| -> Option<u32> {
             isl.chunks_exact(3).find(|c| c[0] == line && c[1] == place).map(|c| c[2])
@@ -366,7 +369,7 @@ mod tests {
 
         // 2. 4-track two-island: lanes 0-1 and lanes 2-3 have two separate islands (no shared middle platform).
         let mut q = TrackApi::new(-73.985, 40.758, true);
-        q.set_auto_crossovers(false);
+        q.set_auto_crossovers(true);
         q.set_cash(1e9);
         assert_eq!(q.add_route(&ends, &[], 4, false), 0, "{}", q.issues());
         let eq = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();
@@ -390,6 +393,7 @@ mod tests {
                 assert_eq!(q.platform_stop(ql[i], qsts[1], qside, qlanes[i].key as u32), 0, "platform_stop(ql[{i}]): {}", q.issues());
             }
         }
+        assert_eq!(q.construct_all(), 0, "{}", q.issues());
         let qisl = q.demand_islands();
         let qid = |line: u32, place: u32| -> Option<u32> {
             qisl.chunks_exact(3).find(|c| c[0] == line && c[1] == place).map(|c| c[2])
@@ -401,7 +405,7 @@ mod tests {
 
         // 3. Two joined 2-track island stations facing across a joined island merge their island roots.
         let mut j = TrackApi::new(-73.985, 40.758, true);
-        j.set_auto_crossovers(false);
+        j.set_auto_crossovers(true);
         j.set_cash(1e9);
         let k = j.w.net.k_at(0.0);
         let y1 = 24.0 * k;
@@ -437,6 +441,7 @@ mod tests {
         assert_eq!(j.set_line_with_trains(jl0, &[s0a, s0b], 6, 4, 2, 30.0, 180.0, 4, 0xff0000, "JL0".into()), 0, "{}", j.issues());
         let jl1 = j.new_line_id();
         assert_eq!(j.set_line_with_trains(jl1, &[s1a, s1b], 6, 4, 2, 30.0, 180.0, 4, 0x00ff00, "JL1".into()), 0, "{}", j.issues());
+        assert_eq!(j.construct_all(), 0, "{}", j.issues());
         let jisl = j.demand_islands();
         let jid = |line: u32, place: u32| -> Option<u32> {
             jisl.chunks_exact(3).find(|c| c[0] == line && c[1] == place).map(|c| c[2])
@@ -454,7 +459,7 @@ mod tests {
         // 4. Two joined 2-track side-platform through stations facing across a joined island share that island on the
         // facing outer tracks while keeping the non-facing outer tracks off any island.
         let mut s = TrackApi::new(-73.985, 40.758, true);
-        s.set_auto_crossovers(false);
+        s.set_auto_crossovers(true);
         s.set_cash(1e9);
         assert_eq!(s.add_route(&ends0, &[], 2, false), 0, "{}", s.issues());
         assert_eq!(s.add_route(&ends1, &[], 2, false), 0, "{}", s.issues());
@@ -481,6 +486,7 @@ mod tests {
         assert_eq!(s.set_line_with_trains(sl0, &[ss0a, ss0b, ss0c], 6, 4, 2, 30.0, 180.0, 4, 0xff0000, "SL0".into()), 0, "{}", s.issues());
         let sl1 = s.new_line_id();
         assert_eq!(s.set_line_with_trains(sl1, &[ss1a, ss1b, ss1c], 6, 4, 2, 30.0, 180.0, 4, 0x00ff00, "SL1".into()), 0, "{}", s.issues());
+        assert_eq!(s.construct_all(), 0, "{}", s.issues());
         let sisl = s.demand_islands();
         let sid = |line: u32, place: u32| -> Option<u32> {
             sisl.chunks_exact(3).find(|c| c[0] == line && c[1] == place).map(|c| c[2])

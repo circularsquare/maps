@@ -13,25 +13,27 @@ fn api() -> TrackApi {
 #[test]
 fn old_crossover_keeps_its_figures() {
     let mut a = api();
+    a.set_load_level(63);
     assert!(a.load(include_bytes!("old_crossover.save")));
     let id = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l)).unwrap();
     let path = a.line_path(id);
-    assert_eq!(path.len(), 3, "{path:?}");
-    let diag = path[1] >> 1;
+    // (the load mends the line's turnbacks: two pieces each end now lead to the diagonal)
+    assert_eq!(path.len(), 7, "{path:?}");
+    let diag = path[3] >> 1;
     // stage 2: the diagonal is a plain piece held to 50 km/h, and nothing of the old flag is kept
     assert_eq!(a.w.net.edge_limit[diag as usize], 50);
     assert!(a.w.net.loaded_crossovers.is_empty());
     assert!((a.w.net.edge_time[diag as usize] - 8.665577164823741).abs() < 1e-9, "{}", a.w.net.edge_time[diag as usize]);
     let ls = &a.w.svc.lines[id as usize];
-    assert!((ls.round_trip[0] - 670.9852681254096).abs() < 1e-6, "{:?}", ls.round_trip);
+    assert!((ls.round_trip[0] - 675.5323010660782).abs() < 1e-6, "{:?}", ls.round_trip);
     assert_eq!(format!("{:?}", ls.trains), "[6, 0, 0, 4, 2]");
     // saved and loaded again it is the same (the limit is saved as any piece's)
     let mut b = api();
     assert!(b.load(&a.save()));
-    let (lb, db) = (id, b.line_path(id)[1] >> 1);
+    let (lb, db) = (id, b.line_path(id)[3] >> 1);
     assert_eq!(b.w.net.edge_limit[db as usize], 50);
     assert!((b.w.net.edge_time[db as usize] - 8.665577164823741).abs() < 1e-9);
-    assert!((b.w.svc.lines[lb as usize].round_trip[0] - 670.9852681254096).abs() < 1e-6);
+    assert!((b.w.svc.lines[lb as usize].round_trip[0] - 675.5323010660782).abs() < 1e-6);
 }
 
 fn free(x: f64, y: f64) -> [f64; 5] {

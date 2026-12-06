@@ -41,9 +41,20 @@ fn detour() -> (TrackWorld, [u32; 4]) {
 fn a_hand_order_is_kept_until_sorted() {
     let (w, [sa, x1, x2, sb]) = detour();
     let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
     a.w = w;
+    for &c in a.w.net.node_ports[x1 as usize].ends().to_vec().iter() {
+        let e = c >> 1;
+        if a.w.net.edge_tracks[e as usize] == 2 {
+            assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        }
+    }
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[sa, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
     assert!(!a.line_hand(id));
     assert!(!a.save().windows(4).any(|w| w == b"LHO1"), "no hand order: no block");
     // set_stops straightens this order (stop_edit_tests); order_stops keeps it
@@ -113,9 +124,14 @@ fn an_order_with_no_route_names_its_hop() {
         station(&mut w, n, 200);
     }
     let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
     a.w = w;
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[b, t, m], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
     assert_eq!(a.line_reversals(id), [1.0], "B, T, M reverses at T");
     assert!(a.order_fault(&[b, t, m]).is_empty());
     assert_eq!(a.order_fault(&[t, b, m]), [1.0, b as f64, m as f64]);

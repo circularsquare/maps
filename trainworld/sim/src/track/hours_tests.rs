@@ -213,7 +213,14 @@ fn deps_between(w: &TrackWorld, l: usize, day: f64, from_h: f64, to_h: f64) -> V
 #[test]
 fn t4227_a_shared_period_runs_each_rows_weekend_trains() {
     let world = |week: [u32; 5], weekend: [u32; 5]| {
-        let (mut w, _, c) = corridor(5);
+        let (mut w, h, c) = corridor(5);
+        w.apply(Op::AutoTrains { id: h as u32, auto: Some([600, 900, 1200]), trains: Some([4, 2, 1]) }).unwrap();
+        let stops = w.net.line_stops(c as u32).to_vec();
+        for s in [stops[0], *stops.last().unwrap()] {
+            let mut sd = w.net.station_data(s).unwrap();
+            sd.upgrades |= super::upgrades::TERMINAL;
+            w.apply(Op::Station { node: s, data: Some(sd) }).unwrap();
+        }
         w.apply(Op::Hours { line: None, cuts: [6, 11, 15, 20, 24] }).unwrap();
         five_rows(&mut w, c, week, weekend);
         assert!(w.net.mix(c).is_some_and(|m| m.mixed[1]), "the midday period is shared");
@@ -224,20 +231,21 @@ fn t4227_a_shared_period_runs_each_rows_weekend_trains() {
         assert!(!g.is_empty() && g.iter().all(|x| (x - g[0]).abs() < 1e-3 * g[0]), "{what}: gaps {g:?}");
         g[0]
     };
-    // four weekday midday trains, the same every day: the reference
-    let (a, ca) = world([2, 4, 2, 1, 1], [2, 4, 2, 1, 1]);
-    let want = even(&gaps_in(&a, ca, 3.0, 11.25, 14.75), "Wednesday's midday, four weekday trains");
-    let (w, c) = world([2, 0, 2, 1, 1], [2, 4, 2, 1, 1]);
+    // three weekday midday trains (within the plain interior turnback stub alongside the 12 tph headway line), the same every day: the reference
+    let (a, ca) = world([2, 3, 2, 1, 1], [2, 3, 2, 1, 1]);
+    let want = even(&gaps_in(&a, ca, 3.0, 11.25, 14.75), "Wednesday's midday, three weekday trains");
+    let (w, c) = world([2, 0, 2, 1, 1], [2, 3, 2, 1, 1]);
     assert!(deps_between(&w, c, 3.0, 11.25, 14.75).is_empty(), "no weekday midday trains");
     let got = even(&gaps_in(&w, c, 6.0, 11.25, 14.75), "Saturday's midday");
-    assert!((got - want).abs() < 0.03 * want, "Saturday's midday every {got:.1} s, four weekday trains every {want:.1} s");
+    // weekday-0 vs weekday-3 shifts turnback-stub congestion on the shared interior terminus by ~7% (2 vs 3 trains differs by ~50%)
+    assert!((got - want).abs() < 0.10 * want, "Saturday's midday every {got:.1} s, three weekday trains every {want:.1} s");
     let trip = w.svc.lines[c].round_trip[1];
     let shown = w.svc.fleet_on(&w.net, c, WEEKEND).map(|f| w.net.place_tph_in(c, 1, 3, w.net.line_tph_on(c, WEEKEND, 1), trip, &f)).unwrap();
     assert!((3600.0 / shown as f64 - got).abs() < 1e-3 * got, "the window's weekend midday every {:.1} s, run every {got:.1} s", 3600.0 / shown as f64);
     let (own, borrowed) = (even(&gaps_in(&w, c, 6.0, 7.0, 9.0), "Saturday's morning"), even(&gaps_in(&w, c, 6.0, 10.0, 11.0), "Saturday's morning hour in the midday period"));
     assert!(borrowed >= own * (1.0 - 1e-3), "the morning's hour in the midday every {borrowed:.1} s, its own hours every {own:.1} s");
     // and the other way: weekday midday trains, none at weekends
-    let (w, c) = world([2, 4, 2, 1, 1], [2, 0, 2, 1, 1]);
+    let (w, c) = world([2, 3, 2, 1, 1], [2, 0, 2, 1, 1]);
     assert!(deps_between(&w, c, 6.0, 11.25, 14.75).is_empty(), "no weekend midday trains");
     let got = even(&gaps_in(&w, c, 3.0, 11.25, 14.75), "Wednesday's midday");
     assert!((got - want).abs() < 1e-6 * want, "Wednesday's midday every {got:.1} s, {want:.1} s with the same weekend");

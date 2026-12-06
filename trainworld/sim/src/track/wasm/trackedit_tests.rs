@@ -153,7 +153,9 @@ fn a_line_on_the_removed_track_is_rerouted() {
         let mut b = api(right_hand);
         assert!(b.load(&a.save()));
         assert_eq!(b.w.net.line_path(l), &path[..]);
-        assert_eq!(b.w.net.back_path(l), Some(back));
+        let edges_of = |p: &[crate::track::net::PathEntry]| -> Vec<u32> { p.iter().map(|&x| crate::track::net::path_edge(x)).collect() };
+        assert_eq!(b.w.net.back_path(l).as_deref().map(edges_of), Some(edges_of(&back)));
+        assert!(b.w.net.check_line(l).is_ok());
         assert_eq!(b.w.net.edge_tracks[straight as usize], 1);
     }
 }
@@ -184,6 +186,8 @@ fn one_track_of_a_double_removed() {
         let w = station(&mut a, 0.0, 0.0, "W");
         let east = station(&mut a, 6000.0, 0.0, "E");
         let l = line(&mut a, &[w, east]);
+        // Re-fetch the mid-span edge: `line` may have split the original edge for a turnback near W.
+        let e = edge_near(&a, 1500.0, 0.0);
         // T-5417: deleting one track of a double with a line on it succeeds and reports Broken; undo restores
         assert_eq!(a.delete_track(e, 0), 0, "{}", a.issues());
         assert!(a.line_broken(l));

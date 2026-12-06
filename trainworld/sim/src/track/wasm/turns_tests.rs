@@ -39,10 +39,15 @@ fn add_line(a: &mut TrackApi, l: u32, w: u32, es: u32) {
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
 }
 
-/// `double` with line `l` between W and E.
+/// `double` with line `l` between W and E; without `auto`, as a save from before full cycles holds it (T-5414: no
+/// crossover, so not running).
 fn double_line(auto: bool, l: u32) -> (TrackApi, u32, u32) {
     let (mut a, w, es) = double(auto);
-    add_line(&mut a, l, w, es);
+    if auto {
+        add_line(&mut a, l, w, es);
+    } else {
+        crate::track::wasm::mend::mend_tests::old_line(&mut a, l, &[w, es]);
+    }
     (a, w, es)
 }
 
@@ -79,7 +84,7 @@ fn t5420_finalize_line_crossovers_low_cash() {
     assert!(xs.iter().all(|&s| a.w.net.edge_built[s as usize]), "built");
 }
 
-/// Finding 3: a save from before turnback crossovers (`OLD_TURNBACKS`) loads with its lines' turnbacks laid built and
+/// Finding 3: a save from before full cycles (`OLD_CYCLES`) loads with its lines' turnbacks laid built and
 /// free, and nothing else; the same network saved at the current level loads as it was.
 #[test]
 fn t5420_old_save_lays_free_built_turnbacks_only() {
@@ -95,7 +100,7 @@ fn t5420_old_save_lays_free_built_turnbacks_only() {
 
     let mut b = api();
     b.set_cash(0.0);
-    b.set_load_level(crate::track::save::OLD_TURNBACKS);
+    b.set_load_level(crate::track::save::OLD_CYCLES);
     assert!(b.load(&bytes));
     assert_eq!(b.cash(), 0.0, "free");
     let xs = singles(&b);
@@ -205,7 +210,6 @@ fn t5415_terminal_ports() {
         let tmp = singles_in(&a, x0, x1 + 1.0)[0];
         assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
     }
-    add_line(&mut a, 0, w, es);
     draw_xo(&mut a, 2780.0, -2.0, 3070.0, 2.0);
     // (the second leg on the first's two nodes, as a scissors is drawn)
     let first = singles_in(&a, 2500.0, 3100.0)[0];
@@ -218,7 +222,8 @@ fn t5415_terminal_ports() {
     let drawn = singles(&a).into_iter().filter(|&s| mid_x(&a, s) > 2500.0).collect::<Vec<_>>();
     assert_eq!(drawn.len(), 2, "a scissors drawn across the split");
     assert!(drawn.iter().all(|&s| a.w.net.crossover_host_chain(s).is_some_and(|c| c.len() >= 3)), "each host split in 3");
-    a.set_auto_crossovers(true);
+    // (after the scissors, so the line turns over it at E rather than laying a turnback of its own there)
+    add_line(&mut a, 0, w, es);    a.set_auto_crossovers(true);
     let before = singles(&a).len();
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     assert_eq!(singles_in(&a, 2500.0, 3200.0).len(), 2, "the split scissors is E's; nothing more laid there");
@@ -270,7 +275,7 @@ fn t5415_crossover_past_junction() {
 }
 
 /// Test 6: one line edit gives the same crossovers from every entry point: the edit (`run_line_turnbacks`), its dry run
-/// (`validate_line_turnbacks_dry`, laying nothing) and an old save's load (`lay_old_turnbacks`).
+/// (`validate_line_turnbacks_dry`, laying nothing) and an old save's load (`mend_old_cycles`).
 #[test]
 fn t5415_same_choice_every_entry() {
     let (mut a, _, _) = double_line(true, 0);
@@ -289,7 +294,7 @@ fn t5415_same_choice_every_entry() {
     let (mut bare, _, _) = double_line(false, 0);
     assert_eq!(bare.construct_all(), 0, "{}", bare.issues());
     let mut b = api();
-    b.set_load_level(crate::track::save::OLD_TURNBACKS);
+    b.set_load_level(crate::track::save::OLD_CYCLES);
     assert!(b.load(&bare.save()));
     let old = places(&b);
     assert_eq!(old.len(), edit.len(), "same count: edit {edit:?}, load {old:?}");

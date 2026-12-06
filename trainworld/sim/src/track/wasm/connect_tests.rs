@@ -198,14 +198,31 @@ fn t4067_four_tracks_connected_by_singles() {
         assert!(runs(&a, l));
         assert!(a.w.net.line_path(l).iter().all(|&p| ![xm, my].contains(&path_edge(p)) || path_key(p) < 2));
 
-        // lines set on the new tracks run, each way on its own new track
-        let east_path = path_on(&a, w, e, xm, east, 0).expect("eastbound on the new track");
-        let west_path = path_on(&a, e, w, my, west, 1).expect("westbound on the new track");
-        for (stops, p, key) in [([w, e], east_path, east), ([e, w], west_path, west)] {
+        // lines set on the new tracks run, each way on its own new track (closing the cycle over l's turnbacks at W and E)
+        let l_fwd = a.w.net.line_path(l).to_vec();
+        let l_bwd = a.w.net.back_path(l).unwrap();
+        let via = |base: &[PathEntry], p: u32, key: u8, dir: u32| -> Option<Vec<PathEntry>> {
+            let end = *base.last()?;
+            for i in 0..base.len() {
+                if let Some(mut leg) = reach(&a, base[i], |q| path_edge(q) == p && path_key(q) == key && crate::track::net::path_dir(q) == dir) {
+                    if let Some(rest) = reach(&a, *leg.last().unwrap(), |q| q == end) {
+                        leg.extend(&rest[1..]);
+                        let mut full = base[..i].to_vec();
+                        full.extend(leg);
+                        return Some(full);
+                    }
+                }
+            }
+            None
+        };
+        let east_path = via(&l_fwd, xm, east, 0).expect("eastbound on the new track");
+        let west_path = via(&l_bwd, my, west, 1).expect("westbound on the new track");
+        for (stops, p, back, key) in [([w, e], east_path.clone(), west_path.clone(), east), ([e, w], west_path, east_path, west)] {
             let l2 = line(&mut a, &stops);
             let mut d = a.w.net.line_data(l2).unwrap();
             d.path = p;
-            assert_eq!(a.run(Op::Line { id: l2, data: Some(d) }), 0, "{}", a.issues());
+            let back_stops: Vec<u32> = stops.iter().rev().copied().collect();
+            assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l2, data: Some(d) }, Op::Back { id: l2, back: Some(crate::track::net::RoutedBack { stops: back_stops, path: back }) }])), 0, "{}", a.issues());
             assert!(runs(&a, l2), "{:?}", a.w.net.check_line(l2));
             for q in [xm, my] {
                 assert!(a.w.net.line_path(l2).iter().any(|&p| path_edge(p) == q && path_key(p) == key), "on the new track");

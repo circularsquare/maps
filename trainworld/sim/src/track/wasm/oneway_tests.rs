@@ -439,11 +439,15 @@ fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
     d.tracks = crate::track::tracks::Tracks::new(2);
     a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
     let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
-    let ba_slot = a.w.net.slot_ways(e[0]).iter().position(|&w| w == crate::track::compile::WAY_BA).unwrap() as u8;
-    assert_eq!(a.track_way_effects(&[e[0]], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0]);
-    assert_eq!(a.set_tracks_way(&[e[0]], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "{}", a.issues());
+    let e0 = (0..a.w.net.edge_count() as u32)
+        .filter(|&x| a.w.net.edge_ok(x) && a.w.net.edge_tracks[x as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))
+        .unwrap();
+    let ba_slot = a.w.net.slot_ways(e0).iter().position(|&w| w == crate::track::compile::WAY_BA).unwrap() as u8;
+    assert_eq!(a.track_way_effects(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.line_back[l as usize].is_some());
-    assert!(a.track_way_effects(&[e[0]], &[ba_slot], &[3]).is_empty(), "relaxing bundle slot to two-way should not warn");
-    assert_eq!(a.set_tracks_way(&[e[0]], &[ba_slot], &[3]), 0, "{}", a.issues());
+    assert!(a.track_way_effects(&[e0], &[ba_slot], &[3]).is_empty(), "relaxing bundle slot to two-way should not warn");
+    assert_eq!(a.set_tracks_way(&[e0], &[ba_slot], &[3]), 0, "{}", a.issues());
     assert!(!a.w.net.line_broken[l as usize]);
 }
