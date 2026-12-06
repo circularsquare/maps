@@ -6,7 +6,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
-import { BAR, LINE, ROUND_MAX, TALL_MAX, barOffset, pillHeight, relatedLayout } from "../../game/relatedLayout";
+import { BAR, LINE, ROUND_MAX, TALL_MAX, barOffset, layoutStopS, pillHeight, relatedLayout } from "../../game/relatedLayout";
 import type { LineInput } from "../../game/types";
 import { selection } from "../../game/ui";
 import { t } from "../../i18n";
@@ -41,7 +41,7 @@ export function useTightTimes(ref: RefObject<HTMLElement | null>) {
   }, [ref.current]);
 }
 
-export function RelatedStops({ l, stopS, colour, loop, flip, lRow, after, adder, onAdd, transfers, rows: turnRows }: {
+export function RelatedStops({ l, stopS: routeS, colour, loop, flip, lRow, after, adder, onAdd, transfers, rows: turnRows }: {
   l: LineInput;
   /** T-3040: a turned line is drawn as one row per station: each row's first stop index on the line; the rows' stops
    * stand for every pass of the station, and what the other lines meet on the way back is left out */
@@ -66,6 +66,7 @@ export function RelatedStops({ l, stopS, colour, loop, flip, lRow, after, adder,
   transfers: RowTransfers;
 }) {
   const w = world.value!;
+  const stopS = layoutStopS(routeS, l.stops.length);
   const answer = useClockQuery({ what: "lineRelated", line: l.num }, [l.num, w.version], (d) => ({ line: l.num, groups: decodeRelated(d) }));
   const rowOf = new Map<number, number>();
   turnRows?.forEach((r, k) => r.occ.forEach((j) => rowOf.set(j, k)));

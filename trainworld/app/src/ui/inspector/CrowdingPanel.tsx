@@ -16,7 +16,7 @@ import { stationNodes } from "../../game/links";
 import { lineReversed } from "../../game/northUp";
 import { crowdColour } from "../../game/palette";
 import { hourSpan, periodAt, PERIODS } from "../../game/periods";
-import { BAR, barOffset, LINE, PITCH, relatedLayout, ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
+import { BAR, barOffset, layoutStopS, LINE, PITCH, relatedLayout, ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
@@ -397,7 +397,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
   // Stations with wide multi-line bubbles get expanded columns, so re-run layout with their centres when needed.
   const { lay, crossBars, colWidths, colCx, totalColW } = useMemo(() => {
-    const stopS = st.stopS?.[0]?.length === n ? st.stopS[0] : Array.from({ length: n }, (_, i) => i * 1000);
+    const stopS = layoutStopS(st.stopS?.[0], n);
     const makeLayout = (rowY: (i: number) => number) =>
       relatedLayout(relGroups, {
         line: l.num,

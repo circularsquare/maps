@@ -115,6 +115,12 @@ function flipGroups(groups: RelatedGroup[], S: number): RelatedGroup[] {
   }));
 }
 
+/** T-5498: the offsets `LayoutOpts.stopS` wants for a line of `n` stops. The diagram has a row per offset, so where the
+ * route places no stops (a line with no route) they are spaced evenly, keeping every stop's row and its stop edits. */
+export function layoutStopS(stopS: ArrayLike<number> | undefined, n: number): ArrayLike<number> {
+  return stopS?.length === n ? stopS : Array.from({ length: n }, (_, i) => i * 1000);
+}
+
 export function relatedLayout(groupsIn: RelatedGroup[], o: LayoutOpts): RelatedLayout {
   const L = o.line;
   const rowY = o.rowY ?? ((i: number) => i * 25 + 12.5);
