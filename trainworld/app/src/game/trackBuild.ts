@@ -14,7 +14,7 @@ declare const __TW_TRACK__: boolean | undefined;
 declare const __TW_BETA__: boolean | undefined;
 export const TRACK_BUILD = typeof __TW_TRACK__ !== "undefined" && __TW_TRACK__ === true;
 
-const metaChannel = typeof document !== "undefined" ? document.querySelector<HTMLMetaElement>('meta[name="tw-channel"]')?.content : undefined;
+const metaChannel = typeof document !== "undefined" ? document.querySelector?.<HTMLMetaElement>('meta[name="tw-channel"]')?.content : undefined;
 // in a worker `location` is the worker script's, so this reads nothing there and the page passes beta on in init
 const previewQuery = !TRACK_BUILD && typeof location !== "undefined"
   && (Boolean(import.meta.env?.DEV) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? new URLSearchParams(location.search) : null;

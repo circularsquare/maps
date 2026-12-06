@@ -102,7 +102,9 @@ function packs(): Plugin {
         createReadStream(file).pipe(res);
       });
       let outlinesCache: { mtime: number; files: Map<string, string> } | null = null;
-      server.middlewares.use("/packs/outlines", (req, res) => {
+      server.middlewares.use("/packs/outlines", (req, res, next) => {
+        // Connect matches `/packs/outlines.json` here too (rewriting `req.url` to `"/.json"`); let `/packs` serve it.
+        if (!(req.originalUrl ?? "").split("?")[0].includes("/packs/outlines/")) return next();
         const name = (req.url ?? "").split("?")[0].replace(/^\/+/, "");
         const dir = join(PACKS, "outlines");
         const disk = join(dir, name);

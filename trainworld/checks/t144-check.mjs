@@ -150,7 +150,7 @@ renderer.selectedStation=0;
 assert.equal(renderer.stationAt(1,0,id,0),0,'hidden: the selected one is still drawn and picked');
 renderer.selectedStation=-1;
 renderer.stationStyle={...renderer.stationStyle,boxes:true,hidden:false};
-net.stations=F([0,0,0,0,0,0]);net.stationAxis=F([0,100,0,100]);net.stationShape=F([0,0,0,0,0,0,0,0]);net.stationCount=2;net.stationIds=['under','over'];net.stationLine=undefined;
+renderer.net={...net,stations:F([0,0,0,0,0,0]),stationAxis:F([0,100,0,100]),stationShape:F([0,0,0,0,0,0,0,0]),stationCount:2,stationIds:['under','over'],stationLine:undefined};
 assert.equal(renderer.stationAt(0,60,id,0),1,'topmost platform wins overlap');
 renderer.selectedStation=0;
 assert.equal(renderer.stationAt(0,60,id,0),0,'the selected one is drawn last, on top');
@@ -202,7 +202,7 @@ renderer.selectedStation=-1;
 {
  const {widthFor,topSeg}=mod;
  near(widthFor(0,1000),0.5,'least used');near(widthFor(1000,1000),6.6,'busiest');near(widthFor(500,1000),3.55,'linear');near(widthFor(2000,1000),6.6,'capped');near(widthFor(10,0),0.5,'no riders anywhere');
- const ov={camMatrix:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],toScreenInto:(x,y,o,a=0)=>{o[a]=x;o[a+1]=y},toScreen:(x,y)=>[x,y]};
+ const ov={camMatrix:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],toScreenInto:(x,y,o,a=0)=>{o[a]=x;o[a+1]=y},toScreen:(x,y)=>[x,y],renderer:{laneRailPx:0,bandMPx:0,bandPx:0}};
  const seg=F([0,0,100,0]),slop=7*7+1;
  assert.equal(topSeg(ov,seg,1,50,15,slop)[0],-1,'a plain line is not hit 15 px off');
  assert.equal(topSeg(ov,seg,1,50,15,slop,undefined,0,undefined,F([6.6]),6.6)[0],0,'a line 44 px wide is hit 15 px off its centre');

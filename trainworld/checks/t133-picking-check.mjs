@@ -9,6 +9,7 @@ class Element {
   appendChild(el) { this.children.push(el); }
   replaceChildren(...els) { this.children = els; }
   getBoundingClientRect() { return { left: 20, top: 30, bottom: 50 }; }
+  querySelectorAll() { return []; }
   addEventListener(type, f) { (this.listeners[type] ??= []).push(f); }
 }
 globalThis.location = { search: '' };
@@ -38,9 +39,9 @@ const ov = { camMatrix: [], toScreen: (x, y) => [x, y], toScreenInto: (x, y, out
 }) };
 // a station under the pointer wins over a train there (T-1414); trains stay clickable elsewhere
 assert.equal(pick(ov, 0, 0, true).station, 'under', 'a station wins over a train at the same spot');
-n.stationCount = 0;
+ov.renderer.net = { ...n, stationCount: 0 };
 assert.equal(pick(ov, 0, 0, true).line, '1', 'last train wins even if another is closer');
-n.stationCount = 2;
+ov.renderer.net = n;
 // overlapping platforms: the last drawn wins; overlapping dots: the nearest centre (T-313)
 assert.equal(pick(ov, 0, 0, false).station, 'under', 'dots: the nearest centre wins');
 assert.equal(pick(ov, 3, 0, false).station, 'over', 'dots: each picks its own station');
@@ -48,7 +49,7 @@ const dotStyle = ov.renderer.stationStyle;
 ov.renderer.stationStyle = { ...dotStyle, boxes: true };
 assert.equal(pick(ov, 0, 0, false).station, 'over', 'platforms: last station wins overlapping hits');
 ov.renderer.stationStyle = dotStyle;
-n.stationCount = 0;
+ov.renderer.net = { ...n, stationCount: 0 };
 assert.equal(pick(ov, 0, 0, false).line, '2', 'last line stroke wins');
 assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '2' }).edge, 20, 'selected line still cycles to track');
 assert.equal(pick(ov, 0, 0, false, { kind: 'line', line: '1' }).edge, 20, 'selected highlight pass beats later ordinary line strokes');

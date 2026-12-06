@@ -6,9 +6,9 @@
 //   node trainworld/checks/t3192-varyings.mjs [--budget N]
 // The programs are the app's `compile(gl, VS, FS)` calls; their sources are the real strings, the
 // shader modules bundled by Vite with their top-level shader consts exported.
-import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HERE } from './lib.mjs';
 
@@ -67,14 +67,20 @@ const bundle = await build({
   worker: { format: 'es' },
   build: { write: false, minify: false, lib: { entry: 'glsl-entry', formats: ['es'] }, rollupOptions: { treeshake: { moduleSideEffects: false } } },
 });
-const code = (Array.isArray(bundle) ? bundle[0] : bundle).output.find((o) => o.type === 'chunk').code;
+const out = (Array.isArray(bundle) ? bundle[0] : bundle).output;
 // what the kept code's top level reads (the page's query flags)
 const stub = { getItem: () => null, setItem() {}, removeItem() {} };
 for (const [k, v] of Object.entries({ location: new URL('http://localhost/'), localStorage: stub, sessionStorage: stub })) if (!(k in globalThis)) globalThis[k] = v;
-const tmp = join(tmpdir(), `tw-t3192-${process.pid}.mjs`);
-writeFileSync(tmp, code);
+const dir = mkdtempSync(join(tmpdir(), `tw-t3192-${process.pid}-`));
 let mod;
-try { mod = await import(pathToFileURL(tmp).href); } finally { rmSync(tmp, { force: true }); }
+try {
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  for (const o of out) {
+    mkdirSync(dirname(join(dir, o.fileName)), { recursive: true });
+    writeFileSync(join(dir, o.fileName), o.type === 'chunk' ? o.code : o.source);
+  }
+  mod = await import(pathToFileURL(join(dir, out.find((o) => o.type === 'chunk' && o.isEntry).fileName)).href);
+} finally { rmSync(dir, { recursive: true, force: true }); }
 const source = ([p, name]) => {
   const s = mod['m' + modules.indexOf(p)]?.[name];
   if (typeof s !== 'string') throw new Error(`no source for ${name} in ${relative(SRC, p)}`);

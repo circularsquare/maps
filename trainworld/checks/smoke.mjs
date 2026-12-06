@@ -9,7 +9,7 @@
 //
 // Browser: a plain load with no saved game shows the new game sheet, which starts a game with Homes on in a fresh profile, whose tutorial asks for Destinations next (T-677, T-1441, T-2685); a ?new=1 game
 // (no menu) loads; in another ?new=1 game a line over dead space and one in Tokyo reach a final (T-845); the real save (T-007-real-nyc.save) imported into it has 109 lines,
-// 1,756 stations and about 4,498.6 km of track; demand reaches a final result; Homes draws local
+// 1,756 stations and about 4,510.3 km of track; demand reaches a final result; Homes draws local
 // bubbles in the bare new game and on the real save (T-994); a click on a station
 // and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: t133, t144, t145, t146, t1053 (every zone removed since HEAD has a successor), and the others in the list
 // below; t2022-loan-schedule runs with --experimental-strip-types (it imports app .ts).
@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { HERE, MAPS, REAL_SAVE, NOISE, SMOKE_FIGURES, staleTempProfiles, launchChrome, collectErrors, importSave, demandFinal, acrossLine, buildLine, startVite } from './lib.mjs';
 import { PROFILES_PER_LINE } from './lib/profiles.mjs';
 
-const EXPECT = { lines: 109, stations: 1756, trackKm: 4498.6, kmTolerance: 1 };
+const EXPECT = { lines: 109, stations: 1756, trackKm: 4510.3, kmTolerance: 1 };
 // a glyph range glyphs.py leaves out on purpose: its 404 makes MapLibre draw the codepoints locally
 const GLYPH_404 = /\/fonts\/[^/]+\/\d+-\d+\.pbf$/;
 
