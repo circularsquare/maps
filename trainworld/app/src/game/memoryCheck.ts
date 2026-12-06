@@ -32,9 +32,8 @@ const SPLIT_WASM_FLOOR_GB = 0.033;
 /** GB the page takes besides the solving workers (map, network, the clock worker, the aux worker),
  * and per zone (T-3071: New York's real save peaks 2.4 GB at one worker, all of China 4.5) */
 const PAGE_GB = 1.8, PAGE_GB_PER_ZONE = 0.005;
-/** T-4263: GB of the aux worker's WebAssembly memory, which holds a commute copy of every zone open fine (T-1169): its
- * floor, then per million local trips a day of those zones (Anita's 162-zone Asia save: 257 MB for 1,576 million; New
- * York's real save 32-65 MB) */
+/** T-4263, T-5382 Stage 1: GB of the aux worker's WebAssembly memory, which holds commute copies of only the zones on
+ * or near screen fine (its floor, then per million local trips a day of the largest zone) */
 const AUX_BASE_GB = 0.03, AUX_GB_PER_MTRIPS = 0.00015;
 /** a browser worker's memory cannot pass 4 GB; past this a solve stops partway */
 const WORKER_CAP_GB = 3.5;
@@ -71,7 +70,7 @@ export function memoryNeed(zones: readonly string[]): MemoryNeed {
     }
     maxWasmGB = Math.max(...per);
   }
-  return { zones: zones.length, wasmGB, maxWasmGB, workerGB, auxGB: AUX_BASE_GB + AUX_GB_PER_MTRIPS * trips / 1e6, workers, totalGB: PAGE_GB + PAGE_GB_PER_ZONE * zones.length + poolBytes(workerGB * 2 ** 30, workers) / 2 ** 30 };
+  return { zones: zones.length, wasmGB, maxWasmGB, workerGB, auxGB: AUX_BASE_GB + AUX_GB_PER_MTRIPS * most / 1e6, workers, totalGB: PAGE_GB + PAGE_GB_PER_ZONE * zones.length + poolBytes(workerGB * 2 ** 30, workers) / 2 ** 30 };
 }
 
 const gb = (n: number) => (n < 10 ? n.toFixed(1) : n.toFixed(0));

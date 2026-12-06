@@ -34,6 +34,8 @@ export interface JobCtx {
   periodsSolved: number;
   /** T-3373 B stage 8: whether this worker solves period `q` of population `a` under a split plan with copies */
   solvesQ?: (a: Reader, q: number) => boolean;
+  /** T-5382: true for out-of-order aux `setupAuxCity` so `layoutAt` does not widen `[from, to]` across unchecked versions */
+  exactLayout?: boolean;
 }
 /** T-4220: what a solve's local stage books: the periods it keeps (`keptOf` as the populations stand once set up), and
  * its T-2729 units' expected ms and whether they come before the zone in view's figures */
@@ -118,7 +120,7 @@ function setUpPops(ctx: JobCtx, c: JobCluster<Reader>, pops: Population[], besid
       }
       p.set_bus(m.catchN ?? new Uint32Array(0), cxy);
       ctx.setupMs += p.set_network(xy, m.lineN, m.stops, m.times, m.tph, m.cars);
-      if (p instanceof DemandApi) layoutAt(p, ctx.version);
+      if (p instanceof DemandApi) layoutAt(p, ctx.version, ctx.exactLayout);
       p.set_ferry(m.ferry ?? new Uint8Array(0)); // T-2196, T-3892: the outings' fans and the commute's
     }
     p.set_fares(rounded ? rounded.base : m.fare.base * scale, rounded ? rounded.perKm : m.fare.perKm * scale, m.hopKm);

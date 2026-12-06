@@ -213,13 +213,18 @@ export class DemandClient {
     const unit = isMarket(item) ? MARKET_UNIT : item;
     return this.holding.holders(unit, isMarket(item) ? 1 : cityById(item as CityId)?.localTrips ?? 1, this.estUnitMem(unit));
   }
-  /** the workers an item is posted to and must be acknowledged by: its solving holders and the aux worker (a
-   * market pack's as empty bytes) */
+  /** solving workers already holding `item` (read-only; never places an unplaced/bare unit in `holding`) */
+  placedHolders(item: string): readonly number[] {
+    if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
+    return this.holding.placedHolders(isMarket(item) ? MARKET_UNIT : item) ?? [];
+  }
+  /** the workers a solving item is posted to and must be acknowledged by: its solving holders (on a phone
+   * with `auxShared`, worker 0 is also `auxAt`; on desktop the dedicated aux worker opens only near-screen zones) */
   holdersOf(item: string): number[] {
-    return [...new Set([...this.solvingHolders(item), this.auxAt])];
+    return this.solvingHolders(item);
   }
   holds(i: number, item: string): boolean {
-    return i === this.auxAt || this.solvingHolders(item).includes(i);
+    return this.solvingHolders(item).includes(i);
   }
 
   /** every worker's bubble sums for a round of the newest solve, sent unasked (T-119): `version:round:city:day`; and
@@ -275,6 +280,9 @@ export class DemandClient {
   opened = new Set<string>();
   /** T-325: cities fetched to open bare (the aux worker only), and those open so, with their figures */
   fetchingBare = new Set<CityId>();
+  /** T-5382 Stage 1: solved zones fetched/open in the dedicated aux worker (on or near screen only; unused when `auxShared`) */
+  auxFetching = new Set<CityId>();
+  auxOpen = new Set<CityId>();
   /** T-351: cities fetched before the reach was known, decided (bare or every worker) once downloaded */
   fetchingUndecided = new Set<CityId>();
   bareOpen = new Map<CityId, BareFigures>();
@@ -286,6 +294,7 @@ export class DemandClient {
   /** bytes of each item, the weight of its opening in the percentage */
   bytes = new Map<string, number>();
   onOpen: { item: string; f: (ok: boolean) => void }[] = [];
+  onAuxOpen: { item: CityId; bareOk?: boolean; f: (ok: boolean) => void }[] = [];
   /** the load the percentage describes (LoadJob) */
   job: LoadJob | null = null;
   /** a loaded game's clock hold: released when this version has its first estimate */
@@ -765,6 +774,7 @@ export class DemandClient {
     marketComing.value = false;
 
     this.onOpen.splice(0).forEach(w => w.f(false));
+    this.onAuxOpen.splice(0).forEach(w => w.f(false));
     for (const q of this.pendingQueries.values()) q.done([]);
     this.pendingQueries.clear();
     this.memCtrl.releaseRespawnWaits();

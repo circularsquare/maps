@@ -126,6 +126,7 @@ export class DemandClientMemory {
     // (a download's replacement counts as planned: it neither stops the pool at a panic nor counts as one)
     this.respawn.set(i, { left: null, solving: false, planned: planned || download });
     this.h.pendingCloses[i] = undefined;
+    if (!this.h.auxShared && i === this.h.computeN) this.h.auxOpen.clear();
     this.h.workers[i].terminate();
     if (this.h.isReady.delete(i)) this.h.ready--;
     this.h.endQueries();
@@ -152,6 +153,7 @@ export class DemandClientMemory {
       const j = k === aux ? n : k;
       this.respawn.set(j, { left: null, solving: false, planned: false });
       this.h.pendingCloses[j] = undefined;
+      if (!this.h.auxShared && j === n) this.h.auxOpen.clear();
       this.h.workers[j].terminate();
       if (this.h.isReady.delete(j)) this.h.ready--;
       this.h.workers[j] = this.h.spawn(j, false);
@@ -194,7 +196,7 @@ export class DemandClientMemory {
    * copy; the browser's cache has them) and open it there. */
   async reopen(i: number) {
     const r = this.respawn.get(i)!, aux = i === this.h.computeN;
-    const items = [...this.h.fetching].filter((x) => (!aux || !isMarket(x)) && this.h.holds(i, x));
+    const items = aux ? [...this.h.auxFetching] : [...this.h.fetching].filter((x) => this.h.holds(i, x));
     const bare = i === this.h.auxAt ? [...this.h.fetchingBare] : [];
     // the downloads of every replacement share REOPEN_FETCHES places (T-3604: all of them at once, in three
     // workers, ran the browser out of connections: ERR_INSUFFICIENT_RESOURCES, and the replacements never opened)
@@ -214,7 +216,7 @@ export class DemandClientMemory {
       ]);
       if (this.respawn.get(i) !== r || this.h.failed) return;
       // closed meanwhile: left out
-      const full = packs.filter((p) => this.h.fetching.has(p.id)), mk = intercity.filter((m) => this.h.fetching.has(marketItem(m.id)));
+      const full = packs.filter((p) => (aux ? this.h.auxFetching.has(p.id) : this.h.fetching.has(p.id))), mk = intercity.filter((m) => this.h.fetching.has(marketItem(m.id)));
       const bares = barePacks.filter((p) => this.h.fetchingBare.has(p.id));
       r.left = new Set([...full.map((p) => p.id as string), ...mk.map((m) => marketItem(m.id)), ...bares.map((p) => p.id as string)]);
       const w = this.h.workers[i];
@@ -378,7 +380,7 @@ export class DemandClientMemory {
     const s = this.h.cur;
     if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.job || this.h.hold || this.h.ready < this.h.workers.length || this.h.pendingQueries.size) return MEM_RETRY_MS;
     if (s && (s.published < ROUNDS || this.h.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
-    if (this.h.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.fetchingBare].some((x) => !this.h.bareOpen.has(x))) return MEM_RETRY_MS;
+    if (this.h.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.fetchingBare].some((x) => !this.h.bareOpen.has(x)) || [...this.h.auxFetching].some((x) => !this.h.auxOpen.has(x))) return MEM_RETRY_MS;
     return Math.max(0, this.lastStir + MEM_QUIET_MS - performance.now());
   }
 

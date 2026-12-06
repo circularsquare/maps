@@ -159,7 +159,7 @@ export class DemandProgress {
         const dlMs = at === Infinity ? 300 : dl >= 1 || got === 0 ? Math.max(300, now - at) : (now - at) / dl;
         const openMs = Math.max(300, (bytes ?? (total || GUESS_BYTES)) / 1e6 * OPEN_MS_PER_MB.city);
         const log = lastLoad(this.h.start.loads, (l) => l.item === id && l.downloadedAt !== undefined && !l.openedAt);
-        const acked = toSolve ? Math.min(1, 0.9 * (this.h.packAcks.get(id) ?? 0) / this.h.solvingHolders(id).length) : 0;
+        const acked = toSolve ? Math.min(1, 0.9 * (this.h.packAcks.get(id) ?? 0) / Math.max(1, this.h.placedHolders(id).length)) : 0;
         const open = this.h.isOpen(id) ? 1 : Math.max(acked, log ? Math.min(STEP_CAP, (now - log.downloadedAt!) / openMs) : 0);
         // T-2552: and it waits for that solve: the one running, to its final with the barrier and to its first
         // round without, else the next, expected as the solves before it took
@@ -321,7 +321,7 @@ export class DemandProgress {
       openMs += ms;
       // T-1195: by the packs in at the solving workers (the aux worker opens far faster); a market pack
       // in counts less, as the market is composed after a batch's last
-      openDone += loaded(item) ? ms : ms * Math.min(1, (isMarket(item) ? 0.3 : 0.9) * (this.h.packAcks.get(item) ?? 0) / this.h.solvingHolders(item).length);
+      openDone += loaded(item) ? ms : ms * Math.min(1, (isMarket(item) ? 0.3 : 0.9) * (this.h.packAcks.get(item) ?? 0) / Math.max(1, this.h.placedHolders(item).length));
       const log = lastLoad(this.h.start.loads, (l) => l.item === item);
       if (log?.downloadedAt !== undefined) openStart = Math.min(openStart, log.downloadedAt);
     }

@@ -32,7 +32,7 @@ import { askCorridorsAgain, rowsFor } from "./demandWorkerMarket";
 import { query } from "./demandWorkerQuery";
 import { holdSnap, planAside } from "./demandWorkerAside";
 import { run } from "./demandWorkerSolve";
-import { dead, deal, factsIn, failed, goAllows, heap, inbox, oomNow, panicNow, sendMessage, state, zonesIn } from "./demandWorkerState";
+import { auxJobs, dead, deal, factsIn, failed, goAllows, heap, inbox, KEEP_VERSIONS, oomNow, panicNow, sendMessage, state, zonesIn } from "./demandWorkerState";
 
 /** init and open in arrival order, each after the one before (T-149: packs arrive one by one) */
 let opening: Promise<void> = Promise.resolve();
@@ -105,6 +105,10 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     if (state.pending?.aside) sendMessage({ kind: "asideDone", version: state.pending.version, gen: state.pending.aside.gen, plan: { fresh: [], clusters: [], periods: [], ms: null, planMs: 0 }, ms: 0, stale: true });
     state.pending = job;
     if (!msg.aside) state.bordersWanted = msg.net.borders ?? "";
+    if (state.aux && !msg.aside) {
+      auxJobs.set(job.version, job);
+      for (const v of auxJobs.keys()) if (auxJobs.size > KEEP_VERSIONS && v !== job.version) auxJobs.delete(v);
+    }
     state.wake?.();
     if (msg.only) startRough();
     else void opening.then(() => { if (state.started && !state.busy) run(); });

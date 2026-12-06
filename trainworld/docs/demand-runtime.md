@@ -18,8 +18,8 @@ other city has no subzone with a station, so all its trips walk or drive and it 
 any line's load, fare or crowding: leaving it unloaded changes no number elsewhere (checked
 bit-identical, notes/T-149.md). Packs arrive in `open` messages after the
 WASM starts, the viewed city's first; a solve covers the cities open when it starts, and the
-client sends one only when every city its network needs is open in its holders (the aux worker
-holds every zone open bare, and under `?perfOff=split` every solving worker holds every zone). A city that
+client sends one only when every city its network needs is open in its solving holders (the dedicated aux worker
+holds only zones on or near screen, plus zones open bare, and under `?perfOff=split` every solving worker holds every zone). A city that
 construction reaches later joins at the next solve, which the client sends at once; a city only
 viewed or on screen opens bare instead (below). Opening a commute pack is cheap; the cost is each
 city's everyday purposes (timings: notes/demand-measurements.md). A zone's **market pack** (T-377, `<id>.market.json`) opens in the
@@ -133,8 +133,9 @@ solved with no station in it.
 ## Levels of detail
 
 **Levels of detail** (T-1223, `workers/demandLod.ts`, design notes/T-1206.md). Each zone the solves
-cover is open fine or coarse in the solving workers (the aux worker opens every zone fine; its
-commute copies only map sums to cells). The page keeps a fine set, checked when the view settles,
+cover is open fine or coarse in the solving workers (the dedicated aux worker opens only zones on or near screen,
+fine, closing spare ones after 60 s with at most 2 kept, and sets a newly visited zone's subzones up on demand for
+`cellModes` from the recent solve networks; on a phone `auxShared` keeps worker 0 as both). The page keeps a fine set, checked when the view settles,
 on a click, on an edit, when a load's card goes and every 30 s:
 1. the zone in view, once in view 2 s (a pan refines nothing); on a phone or tablet (`phoneLoad`, T-4103) only a
    zone already fine: looking at a coarse zone leaves it coarse (a selection or an edit there still refines it), since

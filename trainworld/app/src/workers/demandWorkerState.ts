@@ -116,13 +116,24 @@ export const roundsHeld: number[] = [];
  */
 export const sumsByRound = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }>();
 export type Sums = { mask: number; sums: Float32Array; everyday: Float32Array | null };
-/** T-4265: per commute population, the first and the last version it was set on since its layout (station access, its
- * subzones) last changed: bubble sums of any version between map onto its cells as they are now */
-export const layoutSpan = new WeakMap<DemandApi, { from: number; to: number }>();
-export function layoutAt(a: DemandApi, version: number) {
+/** T-4265: per commute population, the versions whose subzone layout matches its current `set_network` state:
+ * `[from, to]` from monotone solves where `layout_kept()` held, plus any out-of-order `setupAuxCity` versions in `extra`. */
+export const layoutSpan = new WeakMap<DemandApi, { from: number; to: number; extra?: Set<number> }>();
+export function layoutAt(a: DemandApi, version: number, exact = false) {
   const s = layoutSpan.get(a);
-  if (s && a.layout_kept()) s.to = version;
-  else layoutSpan.set(a, { from: version, to: version });
+  if (s && a.layout_kept()) {
+    if (s.from <= version && version <= s.to) return;
+    if (!exact && version > s.to) s.to = version;
+    else (s.extra ??= new Set()).add(version);
+  } else layoutSpan.set(a, { from: version, to: version });
+}
+export function layoutKeep(a: DemandApi, version: number) {
+  const s = layoutSpan.get(a);
+  if (s && version > s.to) s.to = version;
+}
+export function layoutMatches(a: DemandApi | undefined, version: number): boolean {
+  const s = a ? layoutSpan.get(a) : undefined;
+  return !!s && ((s.from <= version && version <= s.to) || !!s.extra?.has(version));
 }
 /**
  * A city's bubble sums for `rounds` of a solve, kept for `subSums` and sent unasked with the last
@@ -389,6 +400,8 @@ export interface Version { clusters: JobCluster[]; stations: number; railed: boo
 export const maskOf = (qs: number[]) => qs.reduce((m, q) => m | (1 << q), 0);
 export const versions = new Map<number, Version>();
 export const KEEP_VERSIONS = 6;
+/** T-5382 Stage 1, the aux worker: recent solve jobs so a zone opened on demand after a pan can set its subzones up. */
+export const auxJobs = new Map<number, SolveJob>();
 /** every population of the cluster holds its network solved to the last round */
 export const isHeld = (c: JobCluster) => c.pops.length > 0 && c.pops.every((p) => held.get(p) === c.sig);
 /** T-325, the aux worker: zones open bare, apart from `cities` (a solve never covers these) */

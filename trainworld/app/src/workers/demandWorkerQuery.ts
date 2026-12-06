@@ -8,7 +8,8 @@ import { ALL_PERIODS, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOU
 import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
-import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, layoutSpan, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
+import { setupAuxCity } from "./demandWorkerPlan";
+import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, layoutMatches, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
 
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
@@ -232,9 +233,13 @@ export function query(msg: Query) {
       // reads the network's subzones and the sums it is given, not any period's state, so it holds
       // for the version whatever round this worker is in (T-4265: or for an older version whose subzones these are: the
       // figures on screen, from the sums the page kept, while a whole solve after an edit runs)
-      const span = a ? layoutSpan.get(a) : undefined;
-      const subs = sameNet || (!!span && span.from <= msg.version && msg.version <= span.to);
-      const modes = a && subs ? withNone(a.cell_modes_day(msg.sums, day), a.cell_unreach_day(msg.sums, day)) : null;
+      const api = a ?? (state.aux ? cities.get(msg.city) : undefined);
+      // In the dedicated aux worker `setupAuxCity` may swap a zone's layout out of order, so judge by `layoutSpan` alone.
+      let subs = (!state.aux && !!a && sameNet) || layoutMatches(api, msg.version);
+      if (state.aux && api && !subs && setupAuxCity(msg.city, msg.version)) {
+        subs = layoutMatches(api, msg.version);
+      }
+      const modes = api && subs ? withNone(api.cell_modes_day(msg.sums, day), api.cell_unreach_day(msg.sums, day)) : null;
       sendMessage({ kind: "cellModes", id: msg.id, version: msg.version, modes: modes && modes.length ? modes : null }, modes ? [modes.buffer] : []);
     } else if (msg.kind === "station") {
       const packed = live ? stationRiders(at!, cl, a!, msg.station, day) : null;

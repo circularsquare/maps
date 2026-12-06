@@ -392,10 +392,9 @@ export class DemandQueries {
     const other = zone !== undefined && zone !== activeCity.peek() ? zone : undefined;
     // T-2045: a zone the focus pool holds and the main pool has not opened yet: its cells from there
     const viaFocus = (id: CityId) => !this.h.opened.has(id) && !!this.h.asides.fpool?.open.includes(id);
-    // (T-4265: a zone opening again at another level is held by the aux worker as before meanwhile, which a solving worker's
-    // solve in hand may hold up for minutes)
-    const held = (id: CityId) => viaFocus(id) || (this.h.levels.releveling.has(id) && !this.h.auxShared);
-    const load = (id: CityId) => (held(id) ? Promise.resolve(true) : this.h.packs.whenOpen(id)).then(async (ok): Promise<CityCells | null> => {
+    // (T-4265, T-5382: when `!auxShared`, `whenAuxOpen` resolves immediately while releveling since aux keeps its copy,
+    // and fetches the zone into aux on demand if it was not yet open there)
+    const load = (id: CityId) => (viaFocus(id) ? Promise.resolve(true) : this.h.packs.whenAuxOpen(id, true)).then(async (ok): Promise<CityCells | null> => {
       if (!ok) return null;
       const [r] = viaFocus(id) ? await this.askFocusAux((q) => ({ kind: "cells", id: q, frame: frameOf() }), other) : await this.ask((q) => ({ kind: "cells", id: q, frame: frameOf() }), [this.h.auxAt], [], other);
       if (r?.kind !== "cells" || r.xy.length === 0) return null;
@@ -591,8 +590,13 @@ export class DemandQueries {
         return r?.kind === "zoneSquares" && r.xy && r.sq && r.share ? { xy: r.xy, sq: r.sq, share: r.share } : null;
       };
       // (`auxFirst`, T-4265: the aux worker, never busy, while the solving workers solve the zone again)
-      const aux = this.h.packs.isBare(city) || auxFirst;
-      const q: Promise<ZoneSq | null> = (async () => (await ask(aux ? this.h.auxAt : 0)) ?? (await ask(aux ? 0 : this.h.auxAt)))();
+      // Read `placedHolders` instead of `solvingHolders` so bare/unsolved zones never get placed as phantom units.
+      const bare = this.h.packs.isBare(city);
+      const holder = bare ? undefined : this.h.placedHolders(city)[0];
+      const aux = bare || auxFirst || (!this.h.auxShared && this.h.auxOpen.has(city)) || holder === undefined;
+      const first = aux ? this.h.auxAt : holder;
+      const second = aux ? holder : this.h.auxAt;
+      const q: Promise<ZoneSq | null> = (async () => (await ask(first)) ?? (second !== undefined && second !== first ? await ask(second) : null))();
       this.zsq.set(city, (p = q));
       q.then((v) => { if (!v && this.zsq.get(city) === q) this.zsq.delete(city); });
     }
@@ -807,6 +811,10 @@ export class DemandQueries {
         }
       }
       if (!sums || mask !== ALL_PERIODS) return null;
+      if (!f && !this.h.auxShared && !this.h.auxOpen.has(city)) {
+        if (!(await this.h.packs.whenAuxOpen(city))) return null;
+        if (!stillShown(other, city, version, day)) return null;
+      }
       const [r] = await this.ask((id) => ({ kind: "cellModes", id, version: at.version, sums: sums! }), [this.h.auxAt], [sums.buffer], other, at);
       if (r?.kind !== "cellModes" || !r.modes) {
         if (r?.kind === "cellModes") this.h.packs.markUnreadable(city, at.version);

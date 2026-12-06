@@ -131,6 +131,10 @@ the memory-infra table below shows `malloc` and the partitions moving most.
   `tileManagers` entry (private fields, as video.tsx's); video recording lifts it. `demFlat`'s terrain
   PNG cache is 5 x that count (was 400).
 - **The aux worker's consumers** are the list above; none needs a zone off screen.
+  *Stage 1 done:* `demandClient.ts` (`holdersOf`/`holds` solving holders only; `auxFetching`/`auxOpen`/`onAuxOpen`),
+  `demandClientPacks.ts` (`auxWanted`/`auxKeepSet`/`ensureAux`/`fetchAux`/`whenAuxOpen`/`closeAux`, swept with
+  `CLOSE_MS` 60 s and `KEEP_SPARE` 2), `demandWorkerPlan.ts` (`setupAuxCity` from `auxJobs` kept to `KEEP_VERSIONS`)
+  and `demandWorkerQuery.ts` (lazy `cellModes` subzone setup on demand); `auxShared` (phones) unchanged.
 
 ## Recommendations for T-5382
 
@@ -298,7 +302,7 @@ symbol that existed on 2026-12-04; the caps are read from the code, not measured
 | Bus and rail road routing | `map/busRoads.ts` `BusRoads`: `tiles`, `legs`, `snaps` | `legs` cleared past 300, `snaps` past 400, all cleared on a graph reset; `MAX_TILES` 100 caps a leg's length, not the cache | Main | `RoadFeed`, `ferryWater` |
 | Ferry water | `workers/ferryWater.worker.ts` `tiles`, `rasters`, `legs`, `assembled` | `KEEP_TILES` 160, `KEEP_RASTERS` 12, `KEEP_LEGS` 200 | Other worker | `clockGround` `waterFetches`, `ferry/ferryWater.ts` (page side) |
 | Band memo | `map/lineBands.ts` `BandMemo` (`memo`, `freshMemo`), typed columns `alignKeys` etc. (T-4310) | replaced when the network's bands are rebuilt; interned ids never renumber while it lasts | Clock | `LineSamplesMemo`, `bandSweep.ts` recipes |
-| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`; `capRatio` | by open zones (the aux/solving split decides what each holds); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
+| Demand worker zone and market state | `workers/demandWorkerState.ts` `cities`, `everyday`, `marketParts`, `sumsByRound`, `cityOn`, `auxJobs`; `capRatio` | by open zones (solving holders hold their assigned zones; dedicated aux holds only near-screen + bare zones, swept after `CLOSE_MS` 60 s, `KEEP_SPARE` 2); `auxJobs` capped at `KEEP_VERSIONS` (6); `capRatio` drops its oldest past 32 | Solving / Aux | `demandWorkerPacks.ts` `reopenLater`, `spareParts`; `snapOn()` and `ShownStore` (empty by default) |
 
 ### Past memory fixes and regressions
 
@@ -313,6 +317,7 @@ Newest last; MB are what the task recorded, not re-measured here. Where a row ha
 | 2026-12-04 | T-5382 stage 0 | the measuring harness and this document | `8c9236e83` | the scorecard above |
 | 2026-12-04 | T-5382 stage 6a | demFlat OffscreenCanvas leak, stale `tripView` `builtOn`, `waterFetches` LRU, `zones` `placed` cap | `62ec88383` | -276 MB on NYC (TASKS.md line) |
 | 2026-12-04 | T-5382 stage 2 | Map tile cache slider with Auto cap, demFlat abort cleanup | `620db8af3`, `29e9d9a34` (tooltip) | -125 MB GPU and -465 MB combined pan growth, as briefed for T-5452; the doc's own record is only the Settings range and Auto values |
+| 2026-12-05 | T-5382 stage 1 | Dedicated aux worker holds only zones on or near screen (swept like bare zones, lazy `cellModes` subzone setup) | (pending) | NYC `memory-breakdown.mjs`: aux WASM 65 MB settled (was 68), 65 MB after pan (was 102, -37 MB); far zones never opened in aux at load |
 
 Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves nyc --pan na` records settled and
 after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`

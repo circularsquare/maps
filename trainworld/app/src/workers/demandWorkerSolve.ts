@@ -11,7 +11,7 @@ import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWor
 import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, layoutKeep, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -849,6 +849,9 @@ async function runBarrier(r: RunState) {
 
 function finishJob(r: RunState) {
   const { job, sp, ctx, only, allP, mSolver, jobLocal, regional, sharing, solvesQ, localHeld, dirty, shared, freshCities, refined } = r;
+  if (state.aux) {
+    for (const c of state.jobClusters) if (!dirty.includes(c)) for (const p of c.pops) if (p instanceof DemandApi) layoutKeep(p, job.version);
+  }
   for (const c of state.jobClusters) if (c.part) windowShown.delete(c.part); // (T-4220: the final shows no window)
   // T-1733: a shared period's market loads from the other side, for a local solve after an edit
   if (sharing) state.jobClusters.forEach((c, i) => {

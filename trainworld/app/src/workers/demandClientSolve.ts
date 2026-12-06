@@ -453,7 +453,7 @@ export class DemandClientSolve {
           }
         }
       }
-      for (const r of msg.rejected ?? []) this.h.packs.openRejected(r, !!msg.bare);
+      for (const r of msg.rejected ?? []) this.h.packs.openRejected(r, !!msg.bare, i);
       const left = this.h.memCtrl.respawn.get(i)?.left ?? null;
       if (left) {
         for (const id of [...Object.keys(msg.bare ?? msg.cityInfo), ...(msg.rejected ?? []).map((r) => (r.market ? marketItem(r.id) : r.id))]) left.delete(id);
