@@ -27,6 +27,9 @@ pub mod bench;
 /// T-5451: a pack's bare walk and no-trip shares, for the pipeline's `zone_summary`; native only.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bare_split;
+/// Fixed border-commuter slice for cross-border job-magnet hubs (`bin/joint_gravity.rs`); native only.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod border_slice;
 pub use crate::clock;
 /// T-1175: everyday outings across a zone line, worked out offline (`bin/cross_everyday.rs`).
 #[cfg(not(target_arch = "wasm32"))]

@@ -56,7 +56,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use trainworld_sim::demand::{clock::now_ms, cross, kernel, pack};
+use trainworld_sim::demand::{border_slice, clock::now_ms, cross, kernel, pack};
 use trainworld_sim::track::frame::Frame;
 
 /// T-1000 (docs/zones.md 4): the share of every zone's workers who commute to jobs between
@@ -70,6 +70,7 @@ const DEFAULT_TAPER_KM: f64 = 0.0;
 
 struct Pk {
     id: String,
+    country: String,
     header: String,
     bin: Vec<u8>,
     city: pack::City,
@@ -114,6 +115,8 @@ fn main() {
     let world = Frame::lcc(os.iter().map(|o| o["lon"].as_f64().unwrap()).sum::<f64>() / n, os.iter().map(|o| o["lat"].as_f64().unwrap()).sum::<f64>() / n);
     let borders: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
     let pairs: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/border_pairs.json")).unwrap()).unwrap();
+    let net_path = get("--net-commuting").unwrap_or_else(|| format!("{root}/pipeline/net_commuting.json"));
+    let net_commuting = border_slice::load_net_commuting(&net_path);
 
     // ---- the packs and their zones
     let mut packs: Vec<Pk> = vec![];
@@ -151,7 +154,7 @@ fn main() {
             })
             .collect();
         let n = z.n;
-        packs.push(Pk { id, header, bin, pk: kernel::PairKey::of(&z), border: pg.border_factor, curve, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
+        packs.push(Pk { id, country, header, bin, pk: kernel::PairKey::of(&z), border: pg.border_factor, curve, zone_m: pg.zone_m, city, z, ftab, dtab, regions, off, fixed });
         off += n;
     }
     let nz = off;
@@ -504,6 +507,80 @@ fn main() {
             }
         }
     }
+    // market zones: the cell's 6 km square in its own pack's frame (the square pipeline/market_zones.py's
+    // own sites fall in), listed in `group_zones`; built before balancing so border-slice min-trips
+    // filtering can return dropped 6 km home squares' workers to `ob` before `kappa` and Furness.
+    let mut group_zones: Vec<(usize, i32, i32)> = vec![];
+    let mut group_index: HashMap<(usize, i32, i32), u32> = HashMap::new();
+    let mut hsplit: Vec<Vec<(u32, f64)>> = vec![vec![]; nz];
+    let mut wsplit: Vec<Vec<(u32, f64)>> = vec![vec![]; nz];
+    for (pi, p) in packs.iter().enumerate() {
+        let mut acc: Vec<HashMap<u32, (f64, f64)>> = vec![HashMap::new(); p.z.n];
+        for c in 0..p.city.len() {
+            let key = (pi, (p.city.x[c] as f64 / 6000.0).floor() as i32, (p.city.y[c] as f64 / 6000.0).floor() as i32);
+            let mz = *group_index.entry(key).or_insert_with(|| {
+                group_zones.push(key);
+                (group_zones.len() - 1) as u32
+            });
+            let e = acc[p.z.cell_zone[c] as usize].entry(mz).or_default();
+            e.0 += p.city.pop[c] as f64;
+            e.1 += p.city.jobs[c] as f64;
+        }
+        for (i, m) in acc.into_iter().enumerate() {
+            let (th, tw): (f64, f64) = m.values().fold((0., 0.), |a, v| (a.0 + v.0, a.1 + v.1));
+            for (mz, (h, w)) in m {
+                if th > 0.0 && h > 0.0 {
+                    hsplit[p.off + i].push((mz, h / th));
+                }
+                if tw > 0.0 && w > 0.0 {
+                    wsplit[p.off + i].push((mz, w / tw));
+                }
+            }
+        }
+    }
+    let min: f64 = get("--min").map_or(1.0, |v| v.parse().unwrap());
+    let pack_ids: Vec<String> = packs.iter().map(|p| p.id.clone()).collect();
+    let pack_countries: Vec<String> = packs.iter().map(|p| p.country.clone()).collect();
+    let pack_fixed: Vec<bool> = packs.iter().map(|p| p.fixed).collect();
+    let mz_pack: Vec<usize> = group_zones.iter().map(|x| x.0).collect();
+    let slice = if net_commuting.rows.is_empty() {
+        border_slice::SliceResult::empty(nz, np)
+    } else {
+        let inp = border_slice::SliceInput {
+            pack_ids: &pack_ids, pack_countries: &pack_countries, pack_ranges: &pack_ranges,
+            pack_fixed: &pack_fixed, px: &px, py: &py, o: &o, ob_avail: &ob, jobs: &jobs,
+            cross_tab: &cross_tab, step, cut_km, hsplit: &hsplit, wsplit: &wsplit,
+            mz_pack: &mz_pack, min_trips: min,
+        };
+        border_slice::place_border_slices(&net_commuting, &inp, &|g, hp, row_cut_km, f| {
+            let grid = &grids[hp];
+            let (bx, by) = bucket(g);
+            let rf = row_cut_km * 1000.0 / bucket_m;
+            let r_buck = rf.ceil() as i32;
+            if bx < grid.x0 - r_buck || bx > grid.x1 + r_buck || by < grid.y0 - r_buck || by > grid.y1 + r_buck {
+                return;
+            }
+            for y in (by - r_buck).max(grid.y0)..=(by + r_buck).min(grid.y1) {
+                let m = ((y - by).abs() - 1).max(0) as f64;
+                let dxr = 1 + (rf * rf - m * m).max(0.0).sqrt().floor() as i32;
+                for &h in grid.row(y, bx - dxr, bx + dxr) {
+                    let h = h as usize;
+                    let d2 = (px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2);
+                    f(h, d2);
+                }
+            }
+        })
+    };
+    if !slice.is_empty() {
+        for g in 0..nz {
+            if !fixed_zone(g) && slice.slice_out[g] > 0.0 {
+                ob[g] = (ob[g] - slice.slice_out[g]).max(0.0);
+            }
+        }
+        for r in &slice.reports {
+            eprintln!("border slice {}: placed {:.0}/{:.0} (kept {:.0}, {}/{} zones capped)", r.key, r.placed, r.target, r.kept, r.capped_zones, r.active_zones);
+        }
+    }
     let mut kappa = vec![1f64; np];
     let mut db = jobs.clone();
     for (pi, p) in packs.iter().enumerate().filter(|(_, p)| !p.fixed) {
@@ -672,37 +749,6 @@ fn main() {
         });
         std::fs::write(&p, serde_json::to_string(&d).unwrap()).unwrap();
     }
-    // market zones: the cell's 6 km square in its own pack's frame (the square pipeline/market_zones.py's
-    // own sites fall in), listed in `group_zones`
-    let mut group_zones: Vec<(usize, i32, i32)> = vec![];
-    let mut group_index: HashMap<(usize, i32, i32), u32> = HashMap::new();
-    // per global zone: (market zone, share) of its homes and of its jobs
-    let mut hsplit: Vec<Vec<(u32, f64)>> = vec![vec![]; nz];
-    let mut wsplit: Vec<Vec<(u32, f64)>> = vec![vec![]; nz];
-    for (pi, p) in packs.iter().enumerate() {
-        let mut acc: Vec<HashMap<u32, (f64, f64)>> = vec![HashMap::new(); p.z.n];
-        for c in 0..p.city.len() {
-            let key = (pi, (p.city.x[c] as f64 / 6000.0).floor() as i32, (p.city.y[c] as f64 / 6000.0).floor() as i32);
-            let mz = *group_index.entry(key).or_insert_with(|| {
-                group_zones.push(key);
-                (group_zones.len() - 1) as u32
-            });
-            let e = acc[p.z.cell_zone[c] as usize].entry(mz).or_default();
-            e.0 += p.city.pop[c] as f64;
-            e.1 += p.city.jobs[c] as f64;
-        }
-        for (i, m) in acc.into_iter().enumerate() {
-            let (th, tw): (f64, f64) = m.values().fold((0., 0.), |a, v| (a.0 + v.0, a.1 + v.1));
-            for (mz, (h, w)) in m {
-                if th > 0.0 && h > 0.0 {
-                    hsplit[p.off + i].push((mz, h / th));
-                }
-                if tw > 0.0 && w > 0.0 {
-                    wsplit[p.off + i].push((mz, w / tw));
-                }
-            }
-        }
-    }
     // the market zones' commutes, summed per (home, work) pair on the threads (`par_flows`)
     let nmz = group_zones.len();
     let km = np * np;
@@ -763,6 +809,17 @@ fn main() {
     for (b, x) in by_pack.iter_mut().zip(&acc[..km]) {
         *b += x;
     }
+    let slice_named = if slice.is_empty() {
+        std::collections::BTreeMap::new()
+    } else {
+        let named_map = border_slice::slice_named_factors(&pack_ids, &pack_countries, &by_pack, &slice.by_pack, &|a, b| {
+            cross::named_pair(&pairs, &packs[a].id, &packs[b].id).unwrap_or_else(|| cross::border(&borders, &packs[a].country, &packs[b].country))
+        });
+        for (b, x) in by_pack.iter_mut().zip(&slice.by_pack) {
+            *b += x;
+        }
+        named_map
+    };
     let long_out = acc[km..km + np].to_vec();
     let long_km = (acc[km + np], acc[km + np + 1], acc[km + np + 2]);
     eprintln!("add-back flows, {:.0} s", (now_ms() - t0) / 1000.0);
@@ -793,7 +850,6 @@ fn main() {
     // the commute list: pairs under `--min` commuters a day are dropped and their commuters given
     // to the home zone's kept pairs in proportion, so every zone keeps its commuters; the add-back
     // apart, so its dropped commuters stay in its own distances
-    let min: f64 = get("--min").map_or(1.0, |v| v.parse().unwrap());
     let all = || flows.iter().chain(&long_flows).flat_map(|m| m.values());
     let listed: f64 = all().sum();
     for m in [0.02, 0.1, 0.2, 0.5, 1.0, 2.0] {
@@ -827,12 +883,19 @@ fn main() {
         println!("  {name} pairs: {after:.0} of {before:.0} commuters kept");
     }
     let mut list: Vec<((u32, u32), f64)> = kept_parts.into_iter().flat_map(|p| p.0).collect();
+    if !slice.market_pairs.is_empty() {
+        let mut merged: HashMap<(u32, u32), f64> = list.into_iter().collect();
+        for &(k, t) in &slice.market_pairs {
+            *merged.entry(k).or_default() += t;
+        }
+        list = merged.into_iter().collect();
+    }
     list.sort_by(|a, b| a.0.cmp(&b.0));
     let kept: f64 = list.iter().map(|x| x.1).sum();
     println!("market zone pairs: {} kept (at least {min} a day), {:.0} commuters after giving the dropped ones to each home zone's kept pairs ({:.2}% of those listed; home zones with no kept pair lose theirs)", list.len(), kept, 100.0 * kept / listed.max(1e-9));
 
     let solved: Vec<String> = packs.iter().filter(|p| !p.fixed).map(|p| p.id.clone()).collect();
-    let report = json!({
+    let mut report = json!({
         "packs": packs.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
         "solved": solved,
         "by_pack": by_pack,
@@ -842,6 +905,15 @@ fn main() {
         "held": packs.iter().enumerate().filter(|(_, p)| !p.fixed).map(|(pi, p)| (p.id.clone(), json!(held[pi]))).collect::<serde_json::Map<_, _>>(),
         "long": {"share": long_share, "km": [r0, r1], "commuters": long_km.0, "mean_km": long_km.1 / long_km.0.max(1e-9), "within_pack": long_km.2},
     });
+    if !slice.is_empty() {
+        report["border_slice"] = json!(slice.reports.iter().map(|r| json!({
+            "key": r.key, "target": r.target, "placed": r.placed, "kept": r.kept,
+            "capped_zones": r.capped_zones, "active_zones": r.active_zones,
+        })).collect::<Vec<_>>());
+        if !slice_named.is_empty() {
+            report["slice_named"] = json!(slice_named);
+        }
+    }
     if let Some(p) = get("--report") {
         std::fs::write(&p, serde_json::to_string_pretty(&report).unwrap()).unwrap();
     }
@@ -866,7 +938,7 @@ fn main() {
         let into: f64 = (0..np).filter(|&a| a != pi).map(|a| by_pack[a * np + pi]).sum();
         // T-1000: the band and fill in `col / jobs`, as the pack's own solve writes them
         pg.pull = cap.is_finite().then(|| json!({"cap": cap, "band": [band[pi].0 * kappa[pi], band[pi].1 * kappa[pi]], "fill": fill[pi] * kappa[pi], "held": held[pi]}));
-        pg.joint = Some(json!({
+        let mut joint_meta = json!({
             "packs": packs.iter().map(|q| q.id.clone()).collect::<Vec<_>>(),
             "solved": solved,
             "cut_km": cut_km,
@@ -883,7 +955,15 @@ fn main() {
                 (_, true) => Some((a.clone(), json!(f))),
                 _ => None,
             }).collect::<serde_json::Map<_, _>>(),
-        }));
+        });
+        if !slice.pack_rows[pi].is_empty() {
+            let s_out: f64 = (0..np).filter(|&b| b != pi).map(|b| slice.by_pack[pi * np + b]).sum();
+            let s_in: f64 = (0..np).filter(|&a| a != pi).map(|a| slice.by_pack[a * np + pi]).sum();
+            joint_meta["net_commuting"] = json!(slice.pack_rows[pi].iter().map(|(k, v)| (k.clone(), json!(v))).collect::<serde_json::Map<_, _>>());
+            joint_meta["slice_out"] = json!(s_out);
+            joint_meta["slice_in"] = json!(s_in);
+        }
+        pg.joint = Some(joint_meta);
         let (h2, b2) = pack::with_gravity(&p.header, &p.bin, &pg).unwrap_or_else(|e| panic!("{}: {e}", p.id));
         let back = pack::parse(&h2, &b2).unwrap();
         assert_eq!(back.gravity.as_ref().unwrap().home.len(), p.z.n);
@@ -898,7 +978,7 @@ fn main() {
     {
         let out = get("--out").expect("--packs needs --out");
         let zk = |m: u32| group_zones[m as usize];
-        let g = json!({
+        let mut g = json!({
             "task": "T-463", "packs": packs.iter().map(|p| p.id.clone()).collect::<Vec<_>>(), "zone_m": 6000,
             // the packs solved; a pair of packs with an end among them is this file's until a newer one covers it (T-786)
             "solved": solved,
@@ -911,6 +991,9 @@ fn main() {
             "work_zone": list.iter().map(|x| [zk(x.0 .1).1, zk(x.0 .1).2]).collect::<Vec<_>>(),
             "trips": list.iter().map(|x| (x.1 * 1000.0).round() / 1000.0).collect::<Vec<_>>(),
         });
+        if !slice_named.is_empty() {
+            g["slice_named"] = json!(slice_named);
+        }
         let text = serde_json::to_string(&g).unwrap();
         std::fs::write(format!("{out}.part"), &text).unwrap();
         std::fs::rename(format!("{out}.part"), &out).unwrap();
@@ -1547,6 +1630,82 @@ mod tests {
         let f_gh = taper_factor(0.5, table.get(2, 0, 1), table.get(3, 1, 0));
         let f_hg = taper_factor(0.5, table.get(3, 1, 0), table.get(2, 0, 1));
         assert_eq!(f_gh, f_hg);
+    }
+
+    #[test]
+    fn border_slice_balances_square_and_empty_is_bit_identical() {
+        let pack_ids = vec!["mol".into(), "lum".into()];
+        let pack_countries = vec!["FR".into(), "LU".into()];
+        let pack_ranges = vec![(0, 2), (2, 2)];
+        let pack_fixed = vec![false, false];
+        let px: Vec<f64> = vec![0.0, 5_000.0, 20_000.0, 25_000.0];
+        let py: Vec<f64> = vec![0.0; 4];
+        let o = vec![30_000.0, 20_000.0, 25_000.0, 25_000.0];
+        let jobs = o.clone();
+        let tab: Vec<f32> = (0..16000).map(|k| (-(k as f64 * 0.01) / 20.0).exp() as f32).collect();
+        let tabs = vec![tab.clone(), tab];
+        let hsplit: Vec<Vec<(u32, f64)>> = (0..4).map(|g| vec![(g as u32, 1.0)]).collect();
+        let wsplit = hsplit.clone();
+        let mz_pack = vec![0, 0, 1, 1];
+        let w: Vec<f64> = (0..16).map(|k| {
+            let (i, j) = (k / 4, k % 4);
+            let bf = if (i < 2) == (j < 2) { 1.0 } else { 0.05 };
+            bf * (-((px[i] - px[j]).abs() / 1000.0) / 20.0).exp()
+        }).collect();
+        let sums = |v: &[f64], rows: bool| -> Vec<f64> {
+            (0..4).map(|g| (0..4).map(|h| v[h] * if rows { w[g * 4 + h] } else { w[h * 4 + g] }).sum()).collect()
+        };
+        let zs = vec![0, 1, 2, 3];
+        let z0 = vec![0.0; 4];
+        let part = vec![0u16, 0, 1, 1];
+        let base = balance(&o, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+
+        let empty_net = border_slice::parse_net_commuting(&json!({"rows": []}));
+        let inp = border_slice::SliceInput {
+            pack_ids: &pack_ids, pack_countries: &pack_countries, pack_ranges: &pack_ranges,
+            pack_fixed: &pack_fixed, px: &px, py: &py, o: &o, ob_avail: &o, jobs: &jobs,
+            cross_tab: &tabs, step: 0.01, cut_km: 150.0, hsplit: &hsplit, wsplit: &wsplit,
+            mz_pack: &mz_pack, min_trips: 1.0,
+        };
+        let s0 = border_slice::place_border_slices(&empty_net, &inp, &|_, _, _, _| {});
+        let mut ob0 = o.clone();
+        for g in 0..4 {
+            ob0[g] -= s0.slice_out[g];
+        }
+        let b0 = balance(&ob0, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+        for g in 0..4 {
+            assert_eq!(b0.row[g].to_bits(), base.row[g].to_bits());
+            assert_eq!(b0.col[g].to_bits(), base.col[g].to_bits());
+        }
+
+        let active_net = border_slice::parse_net_commuting(&json!({
+            "max_feeder_share": 0.5,
+            "rows": [{"hubs": ["lum"], "from_country": "FR", "to_country": "LU", "workers": 10_000.0}]
+        }));
+        let s1 = border_slice::place_border_slices(&active_net, &inp, &|g, hp, _, f| {
+            let (off, n) = pack_ranges[hp];
+            for h in off..off + n {
+                f(h, (px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2));
+            }
+        });
+        let mut ob1 = o.clone();
+        for g in 0..4 {
+            ob1[g] -= s1.slice_out[g];
+        }
+        let mut db1 = jobs.clone();
+        for &(off, n) in &pack_ranges {
+            let so: f64 = ob1[off..off + n].iter().sum();
+            let sj: f64 = jobs[off..off + n].iter().sum();
+            for g in off..off + n {
+                db1[g] = jobs[g] * (so / sj);
+            }
+        }
+        let b1 = balance(&ob1, &db1, &db1, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
+        assert!(b1.err < 1e-9);
+        // Feeder balanced jobs shrank by exact 10,000; hub balanced jobs stayed at 50,000 + 10,000 slice on top.
+        assert!((db1[0] + db1[1] - 40_000.0).abs() < 1e-6);
+        assert!((db1[2] + db1[3] - 50_000.0).abs() < 1e-6);
+        assert!((s1.by_pack[0 * 2 + 1] - 10_000.0).abs() < 1e-6);
     }
 }
 

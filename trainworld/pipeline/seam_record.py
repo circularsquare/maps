@@ -15,11 +15,14 @@ import json
 import sys
 from pathlib import Path
 
+import borders
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _joint(packs, pid):
-    """(packs loaded, {other: factor} or None, country, taper_km) of the pack's last solve; None for no pack or no joint solve."""
+    """(packs loaded, {other: factor} or None, country, taper_km, net_commuting) of the pack's last
+    solve; None for no pack or no joint solve."""
     try:
         h = json.loads((packs / f"{pid}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -28,14 +31,27 @@ def _joint(packs, pid):
     j = g.get("joint")
     if not j:
         return None
-    return set(j.get("packs", ())), j.get("seamless"), (h.get("country") or "").upper(), float(j.get("taper_km") or 0.0)
+    return (
+        set(j.get("packs", ())),
+        j.get("seamless"),
+        (h.get("country") or "").upper(),
+        float(j.get("taper_km") or 0.0),
+        {k: float(v) for k, v in (j.get("net_commuting") or {}).items()},
+    )
 
 
-def check(packs, borders, ids=None):
+def check(packs, borders_path, ids=None, net_commuting=None):
     """{"stale": {pack: [(other, was, now)]}, "unrecorded": [pack], "unjoined": [(pack, other)]} over the packs of
     `ids` (default every pack file in `packs`). A factor of None is the line's ordinary one."""
     packs = Path(packs)
-    bdata = json.loads(Path(borders).read_text(encoding="utf-8"))
+    borders_path = Path(borders_path)
+    bdata = json.loads(borders_path.read_text(encoding="utf-8"))
+    net_path = Path(net_commuting) if net_commuting is not None else borders_path.with_name("net_commuting.json")
+    net_data = borders.load_net_commuting(net_path)
+    net_rows = [
+        (borders.net_row_key(r), float(r["workers"]), set(r.get("hubs", ())), (r.get("from_country") or "").upper())
+        for r in (net_data.get("rows") or [])
+    ]
     now = {}
     for p in bdata.get("seamless", []):
         now[(p["a"], p["b"])] = now[(p["b"], p["a"])] = p["factor"]
@@ -50,9 +66,17 @@ def check(packs, borders, ids=None):
         if j is None:
             out["unrecorded"] += [x] if partners else []
             continue
-        loaded, rec, cc, pack_taper = j
+        loaded, rec, cc, pack_taper, pack_net = j
         if cc not in taper_off and abs(pack_taper - want_taper) > 1e-6:
             out["stale"].setdefault(x, []).append(("taper_km", pack_taper, want_taper))
+        pack_want = {
+            rk: w for rk, w, hubs, from_cc in net_rows
+            if x in hubs or (cc == from_cc and (loaded & hubs))
+        }
+        for rk in sorted(set(pack_want) | set(pack_net)):
+            was, want = pack_net.get(rk), pack_want.get(rk)
+            if (was is None) != (want is None) or (want is not None and abs(was - want) > 1e-6):
+                out["stale"].setdefault(x, []).append((f"net:{rk}", was, want))
         if rec is None:
             if partners:
                 out["unrecorded"].append(x)
@@ -79,7 +103,9 @@ def lines(res):
     fmt = lambda v: "ordinary" if v is None else f"{v:g}"  # noqa: E731
     out = [
         f"STALE {x}: " + ", ".join(
-            f"taper_km solved at {fmt(w)}, now {fmt(f)}" if y == "taper_km" else f"{x}-{y} solved at {fmt(w)}, now {fmt(f)}"
+            f"taper_km solved at {fmt(w)}, now {fmt(f)}" if y == "taper_km"
+            else f"{y} solved at {fmt(w)}, now {fmt(f)}" if y.startswith("net:")
+            else f"{x}-{y} solved at {fmt(w)}, now {fmt(f)}"
             for y, w, f in rows
         )
         for x, rows in res["stale"].items()

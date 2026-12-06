@@ -715,7 +715,11 @@ def assign_places(reg):
     reg["market"]["rule"].update(pull_rule())
     reg["market"]["rule"]["near_km"] = 250.0
     reg["market"]["rule"]["min_trips"] = 0.01
-    reg["market"]["national"] = {"pairs": BORDERS["national"], "default": BORDERS["national_default"], "named": NAMED_PAIRS}
+    reg["market"]["national"] = {
+        "pairs": BORDERS["national"],
+        "default": BORDERS["national_default"],
+        "named": borders.named_pairs_with_slices(ROOT / "data/work", NAMED_PAIRS),
+    }
 
 
 _NAMED = re.compile(rb'"(?:commute|everyday)_place"\s*:\s*\[([0-9,\s]*)\]')

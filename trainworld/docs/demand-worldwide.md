@@ -1370,6 +1370,19 @@ notes/T-420.md has the tables.
   commuting crosses national borders freely (Schengen: Basel, Geneva, Luxembourg) 0.05 is far too
   strong (the long trips' open area, T-809, does not apply to commutes; T-810); a country whose pack lines do not cut commuting as Japan's do would want a lower or
   higher country value in `admin1_default`. Check: the country's census commuting flows between its zones.
+  **Cross-border job-magnet hubs** (`pipeline/net_commuting.json`, `sim/src/demand/border_slice.rs`,
+  `bin/joint_gravity.rs`): where a published cross-border worker count exists (e.g. Luxembourg, Swiss
+  cantons, Hong Kong, Macau; Monaco stays inside Nice with no separate pack), a fixed border-commuter
+  slice places each row's one-way count from feeder zones in `from_country` within `cut_km` (150 km),
+  weighted by `o_g x f_home(d) x jobs_j` with no border damping. Cumulative outflow per feeder zone
+  across all hub rows is capped at `max_feeder_share` (0.5) of its workers by water-filling; any 6 km
+  home square with no slice pair at or above `--min` returns its workers to `ob` before `kappa` and
+  Furness balancing so worker conservation holds and every pack's balanced layer stays square. Solve-only
+  for now (hub city panels and parking stay at their proxy counts until a pack rebuild). Each sliced
+  cross-country pack pair records its blended creation factor in `slice_named`, which `market_zones.py`
+  merges into `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x instead
+  of 20x while closed borders still scale them to 0. For packs in solves where no row's hub is loaded
+  (US, CA, MX, JP, and every solve outside a hub group), nothing changes to the bit.
   **Which packs share a gravity** (T-539): those whose outlines come within 50 km of each other,
   chained, formed by `intercity.py --group auto` (pairs more than 50 km apart carry well under 1%
   of the commuters crossing a pack line). Why it may not carry over: two cities 50-150 km apart

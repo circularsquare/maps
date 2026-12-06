@@ -8,6 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BORDERS_PATH = HERE / "borders.json"
 LONGHAUL_PATH = HERE / "longhaul.json"
+NET_COMMUTING_PATH = HERE / "net_commuting.json"
 
 _cache = {}
 
@@ -101,3 +102,61 @@ def long_floor_matrix(rule, iso_codes):
             elif ci in open_set and cj in open_set:
                 mat[i, j] = open_b
     return mat
+
+
+def load_net_commuting(path=None):
+    """Load pipeline/net_commuting.json (cached per resolved path); missing file -> empty table."""
+    p = Path(path or NET_COMMUTING_PATH).resolve()
+    if p not in _cache:
+        if p.exists():
+            _cache[p] = json.loads(p.read_text(encoding="utf-8"))
+        else:
+            return {"max_feeder_share": 0.5, "rows": []}
+    return _cache[p]
+
+
+def net_row_key(row):
+    """Canonical key for a net_commuting row, matching sim/src/demand/border_slice.rs `row_key`."""
+    return f"{row['from_country'].upper()}->{'+'.join(sorted(row['hubs']))}"
+
+
+def slice_named_pairs(work, net_data=None):
+    """Collect blended `slice_named` creation factors (`pack_a|pack_b -> factor`) from active
+    `*.joint_commutes.json` files (newest-file-wins per pair, matching `market_zones.Groups`).
+    Returns `{}` immediately when `net_commuting.json` has no rows."""
+    net = load_net_commuting() if net_data is None else net_data
+    rows = net.get("rows") or []
+    if not rows:
+        return {}
+    hub_ids = {h for r in rows for h in r.get("hubs", ())}
+    if not hub_ids:
+        return {}
+    import pair_files
+    out = {}
+    for path, entry in pair_files.files(work, "joint").items():
+        solved = set(entry.get("solved", ()))
+        for k in [k for k in out if k.split("|")[0] in solved or k.split("|")[1] in solved]:
+            del out[k]
+        if not (set(entry.get("packs", ())) & hub_ids):
+            continue
+        try:
+            g = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for pair, factor in (g.get("slice_named") or {}).items():
+            a, b = pair.split("|")
+            key = f"{a}|{b}" if a < b else f"{b}|{a}"
+            out[key] = float(factor)
+    return out
+
+
+def named_pairs_with_slices(work, base_named, net_data=None):
+    """Merge `border_pairs.json` named factors with border-slice blended factors for
+    `registry.market.national.named` so sandbox open borders hold sliced pairs near 1x."""
+    slices = slice_named_pairs(work, net_data=net_data)
+    if not slices:
+        return dict(base_named)
+    out = dict(base_named)
+    for k, v in slices.items():
+        out[k] = max(float(out[k]), float(v)) if k in out else float(v)
+    return out
