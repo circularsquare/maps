@@ -3,11 +3,15 @@
   python trainworld/board/linecounts.py record     add a row if master has a commit not yet counted; rewrites
                                                     board/line-counts.json (history.py record runs this hourly)
   python trainworld/board/linecounts.py backfill-branches   add dec/cases to rows that lack them (T-5488)
+  python trainworld/board/linecounts.py backfill-gross      add track/gross to rows that lack them (T-5502)
   python trainworld/board/linecounts.py backfill [--days 30]   one row per day (the day's last master commit) plus
                                                     v0.4.7.1, for the days before the first recorded row
 
 notes/line-counts.jsonl: one row per line {t, c, sec{section: lines}, test, dec{section: decisions},
-cases{section: case comments}} (dec/cases are absent on rows from before T-5488). Same files as checks/line-limit.mjs counts:
+cases{section: case comments}, track{module: lines}, gross{dec: {added, removed}, lines: {added, removed}}} (dec/cases are
+absent on rows from before T-5488). track splits sim/track by its first folder or file under sim/src/track/; gross is
+what changed since the row before (branch-delta.mjs --gross), which the page sums per UTC day. Tooling (pipeline/, tools/,
+checks/, board/) stays in the totals: it is part of the project's complexity (Anita 12-05). Same files as checks/line-limit.mjs counts:
 non-test .rs .ts .tsx .py .mjs .js .css under trainworld/. `test` is the exempt test code (tests.rs, *_tests.rs, *.test.ts,
 test_*.py, checks/t<N>*, demand/t720.rs, intercity/t<N>.rs), kept off the stacked sections. Generated, scratch and vendored
 files (wasm/, public/, notes/, *.min.js) count nowhere.
@@ -30,7 +34,8 @@ BRANCH = "master"
 MILESTONES = [("6692949a3", "v0.4.7.1")]
 
 SECTIONS = [("sim/track", "Sim: track"), ("sim/demand", "Sim: demand and rest"), ("app/map", "App: map"), ("app/ui", "App: ui"),
-            ("app/game", "App: game, workers, rest"), ("tools", "Pipeline, tools, checks")]
+            ("app/game", "App: game, workers, rest"), ("tools", "Pipeline, tools, checks, board")]
+TRACK = "trainworld/sim/src/track/"
 SOURCE = re.compile(r"\.(rs|ts|tsx|py|mjs|js|css)$")
 TEST = [re.compile(p) for p in (r"_tests\.rs$", r"(^|/)tests(\.rs$|/)", r"\.test\.tsx?$", r"(^|/)test_[^/]*\.py$",
                                 r"^trainworld/checks/t\d+[^/]*\.(mjs|py)$", r"^trainworld/sim/src/demand/(?:t720|intercity/t\d+)\.rs$")]
@@ -38,7 +43,7 @@ SKIP = [re.compile(p) for p in (r"^trainworld/notes/", r"\.min\.js$", r"^trainwo
                                 r"^trainworld/app/src/wasm/")]
 PREFIX = [("trainworld/sim/src/track/", "sim/track"), ("trainworld/sim/", "sim/demand"), ("trainworld/app/src/map/", "app/map"),
           ("trainworld/app/src/ui/", "app/ui"), ("trainworld/app/", "app/game"), ("trainworld/pipeline/", "tools"),
-          ("trainworld/tools/", "tools"), ("trainworld/checks/", "tools")]
+          ("trainworld/tools/", "tools"), ("trainworld/checks/", "tools"), ("trainworld/board/", "tools")]
 
 
 def section(path):
@@ -60,7 +65,7 @@ def count(commit):
     """Lines per section at a commit. git grep -c '' is one process for the whole tree."""
     out = git("grep", "-c", "", commit, "--", "trainworld/*.rs", "trainworld/*.ts", "trainworld/*.tsx", "trainworld/*.py",
               "trainworld/*.mjs", "trainworld/*.js", "trainworld/*.css")
-    sec, test = {s: 0 for s, _ in SECTIONS}, 0
+    sec, test, track = {s: 0 for s, _ in SECTIONS}, 0, {}
     prefix = len(commit) + 1
     for line in out.splitlines():
         path, _, n = line[prefix:].rpartition(":")
@@ -69,7 +74,10 @@ def count(commit):
             test += int(n)
         elif s:
             sec[s] += int(n)
-    return {"sec": sec, "test": test}
+        if s == "sim/track":
+            mod = re.sub(r"\.rs$", "", path[len(TRACK):].split("/")[0])
+            track[mod] = track.get(mod, 0) + int(n)
+    return {"sec": sec, "test": test, "track": track}
 
 
 def read_rows():
@@ -111,10 +119,18 @@ def branch_totals(commit):
     return {"dec": {s: v["decisions"] for s, v in sec.items()}, "cases": {s: v["cases"] for s, v in sec.items()}}
 
 
-def row_at(commit):
+def gross(prev, commit):
+    """-> {"dec": {added, removed}, "lines": {added, removed}} for gated source from prev to commit (branch-delta.mjs --gross)."""
+    r = subprocess.run(["node", str(TW / "checks" / "branch-delta.mjs"), "--gross", prev, commit], cwd=REPO, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    g = json.loads(r.stdout)
+    return {"dec": g["decisions"], "lines": g["lines"]}
+
+
+def row_at(commit, prev=None):
     t = git("log", "-1", "--format=%cI", commit).strip()
     when = dt.datetime.fromisoformat(t).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    return {"t": when, "c": commit[:9], **count(commit), **branch_totals(commit)}
+    return {"t": when, "c": commit[:9], **count(commit), **branch_totals(commit), **({"gross": gross(prev, commit)} if prev else {})}
 
 
 def record():
@@ -124,7 +140,7 @@ def record():
         if rows and not OUT.exists():
             write_rows(rows)
         return None
-    row = row_at(head)
+    row = row_at(head, rows[-1]["c"] if rows else None)
     rows.append(row)
     write_rows(rows)
     return row
@@ -159,6 +175,24 @@ def backfill_branches():
     return n
 
 
+def backfill_gross():
+    """Rows without track are recounted whole (board/ joined the tools section with track), and every row after the
+    first gets gross since the row before it."""
+    rows = read_rows()
+    n = 0
+    for i, r in enumerate(rows):
+        fresh = "track" not in r
+        if fresh:
+            r.update(count(r["c"]), **branch_totals(r["c"]))
+        if i and "gross" not in r:
+            r["gross"] = gross(rows[i - 1]["c"], r["c"])
+            fresh = True
+        n += fresh
+    if n:
+        write_rows(rows)
+    return n
+
+
 def main():
     a = sys.argv[1:]
     if a[:1] == ["record"]:
@@ -168,6 +202,8 @@ def main():
         print(f"{backfill(int(a[a.index('--days') + 1]) if '--days' in a else 30)} rows")
     elif a[:1] == ["backfill-branches"]:
         print(f"{backfill_branches()} rows")
+    elif a[:1] == ["backfill-gross"]:
+        print(f"{backfill_gross()} rows")
     else:
         sys.exit(__doc__)
 

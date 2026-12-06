@@ -2,7 +2,10 @@
 orchestrator is current reads it, not only the session that started the agent. Run from the maps root:
 
   venv\Scripts\python.exe trainworld/tools/reports.py list [--all]          unread reports, one line each
-  venv\Scripts\python.exe trainworld/tools/reports.py show <key> ... [--full]  first 10 lines, or all with --full (key: report id, T-id or agent name)
+  venv\Scripts\python.exe trainworld/tools/reports.py show <key> ... [--full] [--file-asks --by <name>]
+                                                        first 30 lines, or all with --full (key: report id, T-id or agent name)
+  list and show print every "Ask Anita" line of a report and of the notes/T-*.md it names as ASK ANITA (T-5502);
+  show --file-asks files them through asks.py (an ask already open with that text is skipped)
   venv\Scripts\python.exe trainworld/tools/reports.py read <key> ... | --session <id>  --by <name> [--note "..."]
                                                         mark read once acted on (tasks.py done/close does it for its T-id)
   venv\Scripts\python.exe trainworld/tools/reports.py sweep [--session <id>] [--since <ISO time>]
@@ -16,8 +19,8 @@ The hook (registered in .claude/settings.json) fires when any subagent of any ma
 top-level agents of a session that orchestrates trainworld: one registered by `watch.py --session`, or named on
 notes/handoff.md's Orchestrator or Previous line. The reports are the agent's successful SubagentHandback
 messages and SendMessages to "main"; a spawned agent (one with a .meta.json) without a SubagentHandback tool reports by its last text, unless that is a compaction summary. It always
-exits 0. It prints nothing, except once per agent stop: a final-text report of more than 18 non-empty lines
-(REPORT_MAX_LINES) is answered with {"decision":"block","reason":...}, which makes the agent rewrite it in 15 or
+exits 0. It prints nothing, except once per agent stop: a final-text report of more than 33 non-empty lines
+(REPORT_MAX_LINES) is answered with {"decision":"block","reason":...}, which makes the agent rewrite it in 30 or
 fewer. The second stop (stop_hook_active, or an agent already in notes/agent-reports/blocked/) always passes, so
 nothing loops. Reports delivered by SubagentHandback are already sent, so they are not measured.
 
@@ -26,8 +29,10 @@ and os.replace, so agents finishing together never clash and a repeat stop write
 sweep reads the same transcripts after the fact, for reports a hook missed (handback and SendMessage only).
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
+import contextlib
 import glob
 import hashlib
+import io
 import json
 import os
 import re
@@ -220,6 +225,54 @@ def match(rec, key):
                  str(rec.get("agent_id", "")).lower())
 
 
+ASK_ANITA = re.compile(r"\bask anita\b", re.I)
+NOTE_LINK = re.compile(r"\bnotes/(T-\d+[\w.-]*\.md)\b")
+
+
+def anita_asks(root, rec):
+    """T-5502: the "Ask Anita" lines of a report and of the notes/T-*.md it names (and notes/<its task>.md), as
+    (where, line), so a question for her is never left inside a report nobody opens."""
+    text = rec.get("text") or ""
+    out = [("report", l.strip()) for l in text.splitlines() if ASK_ANITA.search(l)]
+    names = set(NOTE_LINK.findall(text)) | ({f"{rec['task']}.md"} if rec.get("task") else set())
+    for n in sorted(names):
+        try:
+            with open(os.path.join(root, "notes", n), encoding="utf-8", errors="replace") as f:
+                out += [(f"notes/{n}", l.strip()) for l in f if ASK_ANITA.search(l)]
+        except OSError:
+            continue
+    seen = set()
+    return [(w, l) for w, l in out if not (l in seen or seen.add(l))]
+
+
+def file_asks(root, rec, by):
+    """Files each Ask Anita line of rec through asks.py, skipping one whose text is already an open ask. -> ids added."""
+    import asks
+    store = asks.Store(root)
+    have = {a.get("text", "") for a in store.asks()}
+    added = []
+    for where, l in anita_asks(root, rec):
+        body = re.sub(r"^[-*\s]*", "", l)
+        text = f"{body} (from {rec['id']} {rec.get('task') or rec.get('name') or ''}, {where})"
+        if any(body in h for h in have):
+            continue
+        title = " ".join(ASK_ANITA.sub("", body).strip(" :-*").split()[:8]) or f"{rec.get('task') or rec['id']} question"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            asks.cmd_add(store, argparse.Namespace(title=title, text=text, by=by))
+        added.append(buf.getvalue().split(":")[0].strip())
+        have.add(text)
+    return added
+
+
+def print_asks(root, rec):
+    """The loud lines `list` and `show` print under a report; returns how many."""
+    found = anita_asks(root, rec)
+    for where, l in found:
+        print(f"    ASK ANITA ({where}): {l[:220]}")
+    return len(found)
+
+
 # --- reading a subagent transcript -------------------------------------------------------------------------
 def entries(path):
     out = []
@@ -346,9 +399,11 @@ def from_stop(box, data):
     return [record(box, sid, agent_id, meta, es, k, ts, t) for k, ts, t, _ in sent]
 
 
-REPORT_MAX_LINES = 18
-REPORT_TARGET = 15
-SHOW_LINES = 10
+# Anita 12-05 (T-5502): reports of 10-30 lines, so a pass's trend and asks survive; briefs and worker prompts say REPORT_LINES.
+REPORT_MAX_LINES = 33
+REPORT_TARGET = 30
+REPORT_LINES = f"10-{REPORT_TARGET} lines"
+SHOW_LINES = REPORT_TARGET
 
 
 def too_long(box, data):
@@ -422,6 +477,8 @@ def main():
     s = sub.add_parser("show")
     s.add_argument("keys", nargs="+")
     s.add_argument("--full", action="store_true", help=f"print every line, not the first {SHOW_LINES}")
+    s.add_argument("--file-asks", action="store_true", help="file its Ask Anita lines as asks (asks.py add; needs --by)")
+    s.add_argument("--by", help="who files the asks")
     r = sub.add_parser("read")
     r.add_argument("keys", nargs="*")
     r.add_argument("--session", help="every unread report from this session (id or its first 8 characters)")
@@ -475,10 +532,15 @@ def main():
         return 0
     if a.cmd == "list":
         rs = box.all() if a.all else box.unread()
+        loud = 0
         for rec in rs:
             print(("  " if "read_by" not in rec else "  (read) ") + line(rec))
+            loud += print_asks(a.root, rec)
         if not rs:
             print("  no unread agent reports" if not a.all else "  no agent reports")
+        if loud:
+            print(f"  {loud} ASK ANITA line(s) above: put them to her (and repeat until she answers), or file them: "
+                  "reports.py show <id> --file-asks --by <you>")
         return 0
     if a.cmd in ("show", "read"):
         pool = box.all() if a.cmd == "show" else box.unread()
@@ -491,6 +553,13 @@ def main():
         for rec in hits:
             if a.cmd == "show":
                 print(f"== {line(rec, 200).split(': ')[0]}" + (f"; read by {rec['read_by']}" if rec.get("read_by") else ""))
+                print_asks(a.root, rec)
+                if a.file_asks:
+                    if not a.by:
+                        print("--file-asks needs --by <you>")
+                        return 2
+                    added = file_asks(a.root, rec, a.by)
+                    print(f"    filed {', '.join(added)}" if added else "    no new asks to file (none, or already open)")
                 body = (rec.get("text", "") or "").splitlines()
                 print("\n".join(body if a.full else body[:SHOW_LINES]))
                 if not a.full and len(body) > SHOW_LINES:

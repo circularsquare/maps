@@ -1,4 +1,4 @@
-"""Open asks by command (T-3667). Run from the maps root:
+r"""Open asks by command (T-3667). Run from the maps root:
   venv\Scripts\python.exe trainworld/tools/asks.py add --title "few words" --text "the whole question" --by <name>
   venv\Scripts\python.exe trainworld/tools/asks.py answer <id> --note "what she said, or why it closed" [--by <name>]
   venv\Scripts\python.exe trainworld/tools/asks.py list [--full]
@@ -145,4 +145,5 @@ def main():
     sys.exit({"add": cmd_add, "answer": cmd_answer, "list": cmd_list}[a.cmd](s, a))
 
 
-main()
+if __name__ == "__main__":   # reports.py show --file-asks imports it
+    main()

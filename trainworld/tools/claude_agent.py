@@ -263,7 +263,7 @@ Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki
 - TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md, notes/asks.json, and CLAUDE.md/GEMINI.md
   are edited in the main tree only (tree_guard.py blocks them in your tree): say in your report what should change
   there. Detail goes in trainworld/notes/{note} in your tree (create if needed).
-- When you're done, reply with your report: at most 15 lines (what you changed and where, check results, every in-game
+- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
   string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}.
 
 The brief:
@@ -349,6 +349,7 @@ def _dry_run(a, tree):
         brief=brief,
         game=game_text,
         note=(a.task + ".md") if a.task else "T-xxxx.md",
+        report_lines=reports.REPORT_LINES,
     )
     dry_dir = RUNS / f"{a.name}-dry-run"
     settings_path = dry_dir / "worker-settings.json"
@@ -410,6 +411,7 @@ def run(a):
             brief=brief,
             game=game_text,
             note=(a.task + ".md") if a.task else "T-xxxx.md",
+            report_lines=reports.REPORT_LINES,
         )
         settings_path = run_dir / "worker-settings.json"
         mcp_path = run_dir / "mcp-empty.json"

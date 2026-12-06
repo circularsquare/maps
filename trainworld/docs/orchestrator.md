@@ -1,14 +1,15 @@
 # Orchestrating trainworld
 
 For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, whose rules hold here too. Live state:
-`venv\Scripts\python.exe trainworld/tools/handoff.py status` (`status --wake`: about 10 lines for a routine wakeup). The
+`venv\Scripts\python.exe trainworld/tools/handoff.py status` (`status --wake`: about 10 lines plus one health line per
+tree, runs, agent hours, files changed and commits behind, for a routine wakeup). The
 rest of the rules are in `docs/orchestrator-ref.md`, read by section at the moments under "Before you act". Recurring
 "when X changes, update Y" index: `docs/checklists.md`. Where the rules came from: `notes/rule-history.md`.
 
 ## Current settings (one place for knobs that flip; never copy into DECISIONS.md or handoff.md)
 
 - **Scope:** Code deletion & simplification (Fable 2026-12-05 roadmap: `T-5414`/`T-5417`/`T-5422` → `T-5476`/`T-5490` → `T-5472` → `T-5484` → `T-5486`/`T-5475`, parallel `T-5473` → `T-5474`, `T-5477` invariants, `T-5470` v0.4.7.2 hotfix). No new v0.5 features; queue look/behavior tweaks during core cleanup.
-- **Agent floor (lane-aware, Anita 12-05):** target `5`, hard floor `3` (`tasks.py`: `MIN_AGENTS = 3, TARGET_AGENTS = 5, MAX_AGENTS = 8, SPARE_CORES = 6, UPNEXT_MIN = 0`). The floor counts **lanes** — Track core holds strictly 1 writer, Map/geometry 1, Checks/tools 1–2, plus read-only specs/triage. Never start a 2nd writer in a lane just to hit the floor; say `"lanes full"` with `tasks.py allow-fewer`. The honest extra agent for Track core is a read-only test-triage or design/spec agent.
+- **Agent floor (lane-aware, Anita 12-05):** target `5`, hard floor `2` (`tasks.py`: `MIN_AGENTS = 2, TARGET_AGENTS = 5, MAX_AGENTS = 8, SPARE_CORES = 6, UPNEXT_MIN = 2`). The floor counts **lanes** — Track core holds strictly 1 writer, Map/geometry 1, Checks/tools 1–2, plus read-only specs/triage. Never start a 2nd writer in a lane just to hit the floor; say `"lanes full"` with `tasks.py allow-fewer`. The honest extra agent for Track core is a read-only test-triage or design/spec agent.
 - **Model split (Anita 12-05 — Gemini quota reset!):**
   - **Fable ↔ Carbon for major designs & architecture:** Automatically consult **Fable** for high-level architecture questions Anita asks directly AND have **Fable** review every major design before presenting it to Anita (with Fable's thoughts + open questions). If **Fable** wrote the design, have **Carbon** (`gemini_audit.py --model gemini-4-carbon-high`) review it before presenting to Anita.
   - **Claude Opus** (`claude_agent.py --model opus --account 2`, `claude_audit.py --model opus`): default implementation, nontrivial planning/specs, and adversarial review of Gemini work.
@@ -37,7 +38,8 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 7. **The handoff holds plan, her words and judgement**, never live state the status command prints.
 8. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
    bookkeeping edit.
-9. **Short final messages**; the For you block carries new asks only. Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
+9. **Short final messages**; the For you block carries new asks, and repeats every earlier item that needs her and has no
+   answer yet, each message, until she replies (T-5502). Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
 10. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
     Gemini review, a diff's file list is enough.
 11. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's
@@ -82,8 +84,9 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
 - **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) add a general property/invariant test covering the whole class of shapes, not just the reported case.
 - **Invariant fixes beat target dates** (her 12-03, general): when invariant fixes conflict with a target date, prioritize the invariant fixes.
 - **2-round cap & plain-English step-back** (her 12-03): cap fix/review chains at **2 rounds per tree** before stopping to diagnose/redesign or split, and write a `T-5410`-style plain-English diagnosis before any 3rd patch on a repeat bug family.
+- **Retry circuit-breaker** (her 12-05, T-5502): `tasks.py launch` refuses the 3rd+ run of a task or tree, or one past 2 h of agent time on it (`handoff.py status` marks such a tree `RETRY LIMIT`), unless given `--diagnosis "<trend across the runs + root cause + what changed in this brief>"`. With one it launches and prints `NOTIFY ANITA:`: tell her in your next message and repeat it until she answers; the launch does not wait for her.
 - **Task filing & `{after:}` accuracy** (Anita + Fable 12-05): one ID per landing something can wait for; the nine rules are the reference's "Task-filing rules". Only tag `{after:X}` when the *whole* task cannot start before `X`—never bury an independent `app/`/`checks/` slice under a Rust `{after:}` tag (split or note the ready slice upfront). Keep `notes/handoff.md` `## Next` organized as a **3-lane runway** (`Track core`, `App / Workers / UI`, `Checks / Benches / Specs`) so every handoff has queued parallel work per lane.
-- **1-failure diagnosis & long-task escalation** (her 12-04, 12-05): after *any* worker timeout, failure, or failed review, diagnose *why* (missing sibling grep, full-suite test loop instead of filtered runs, wrong model, overscoped branch, blocked tool) and change strategy before relaunching—never roll an identical retry. If any single task crosses **3 passes or 2 hours** (especially when blocking other tasks), alert Anita immediately with what remains and options (split, retire brittle tests, or pivot). For clear tooling/workflow breaks, propose a lightweight fix (filtering out ideas already in `DECISIONS.md` / `notes/rule-history.md`).
+- **1-failure diagnosis & long-task escalation** (her 12-04, 12-05): after *any* worker timeout, failure, or failed review, diagnose *why* (missing sibling grep, full-suite test loop instead of filtered runs, wrong model, overscoped branch, blocked tool) and change strategy before relaunching—never roll an identical retry. For clear tooling/workflow breaks, propose a lightweight fix (filtering out ideas already in `DECISIONS.md` / `notes/rule-history.md`).
 
 ## Your own cycling
 

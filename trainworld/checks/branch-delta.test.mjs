@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deltaFailures, deltaLine, deltaOf, metrics, strip, totalsAt } from './branch-delta.mjs';
+import { deltaFailures, deltaLine, deltaOf, grossBetween, grossOf, metrics, strip, totalsAt } from './branch-delta.mjs';
 
 test('comments and strings are not counted', () => {
   const rs = 'fn f() { let s = "if a && b"; // if x || y T-12\n let c = \'a\'; /* while T-3 */ let r = r#"if "# ; }';
@@ -45,11 +45,44 @@ test('net delta and the rules by change kind', () => {
   assert.deepEqual(deltaFailures(d, { change: 'delete' }), []);
   assert.equal(deltaFailures({ decisions: 0, flags: 0, cases: 0 }, { change: 'delete' }).length, 1);
   assert.equal(deltaFailures({ decisions: 4, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
-  assert.deepEqual(deltaFailures({ decisions: 3, flags: 0, cases: 0 }, { change: 'move' }), []);
-  assert.equal(deltaFailures({ decisions: 4, flags: 0, cases: 0 }, { change: 'move' }).length, 1);
+  assert.deepEqual(deltaFailures({ decisions: 3, flags: 0, cases: 0 }, { change: 'refactor' }), []);
+  assert.equal(deltaFailures({ decisions: 4, flags: 0, cases: 0 }, { change: 'refactor' }).length, 1);
+  assert.deepEqual(deltaFailures({ decisions: -9, flags: 0, cases: 4 }, { change: 'docs' }), []);
+  assert.equal(deltaFailures({ decisions: 4, flags: 1, cases: 0 }, { change: 'docs' }).length, 2);
+  assert.deepEqual(deltaFailures({ decisions: 40, flags: 2, cases: 2 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/docs/x.md'] }), []);
+  assert.match(deltaFailures({ decisions: 0, flags: 0, cases: 0 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/sim/src/b.rs'] })[0], /sim\/src\/b\.rs/);
   assert.deepEqual(deltaFailures({ decisions: 8, flags: 9, cases: 9 }, { maxBranches: 5 }), []);
   assert.equal(deltaFailures({ decisions: 9, flags: 0, cases: 0 }, { maxBranches: 5 }).length, 1);
   assert.deepEqual(deltaFailures({ decisions: 99, flags: 9, cases: 9 }, {}), []);
+});
+
+test('gross decisions count each file by its own net', () => {
+  const pairs = [{ file: 'a.rs', before: 'fn f() { if a {} if b {} }', after: 'fn f() { if a {} }' },
+    { file: 'b.rs', before: '', after: 'fn g() { if x && y {} }' }, { file: 'c.rs', before: 'fn h() { if a {} }', after: 'fn h() { if b {} }' }];
+  assert.deepEqual(grossOf(pairs), { added: 2, removed: 1 });
+  assert.equal(deltaLine({ decisions: 1, flags: 0, cases: 0, gross: grossOf(pairs) }), 'branch delta: decisions +1 (gross +2/-1), flags 0, case-comments 0');
+});
+
+test('grossBetween sums gated lines and decisions between commits, following renames', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bd-gross-'));
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { windowsHide: true }).toString().trim();
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+  const commit = () => { git('add', '-A'); git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x'); return git('rev-parse', 'HEAD'); };
+  try {
+    git('init', '-q');
+    put('trainworld/tools/a.py', 'if a:\n    pass\nif b:\n    pass\nx = 1\ny = 2\nz = 3\n');
+    put('trainworld/tools/test_a.py', 'if a:\n    pass\n');
+    const c1 = commit();
+    fs.rmSync(path.join(dir, 'trainworld/tools/a.py'));
+    put('trainworld/tools/moved.py', 'if a:\n    pass\nx = 1\ny = 2\nz = 3\n');
+    put('trainworld/tools/new.py', 'if q and r:\n    pass\n');
+    put('trainworld/tools/test_a.py', 'if a and b:\n    pass\n');
+    const c2 = commit();
+    const g = grossBetween(dir, c1, c2);
+    assert.deepEqual(g.decisions, { added: 2, removed: 1 });   // new.py +2, moved.py -1 against a.py; the test file not counted
+    assert.equal(g.lines.added, 2);
+    assert.equal(g.lines.removed, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('totalsAt counts gated source per section with metrics, skipping tests and vendored files', () => {

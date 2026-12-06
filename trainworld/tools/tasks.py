@@ -15,9 +15,11 @@ title and Goal when given, to what is left; priority, tags, taking mark and the 
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."]: the orchestrator's one call when it starts an agent:
-puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put task-less agents
-on the board. The agent runs start only for another task it picks up.
+launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
+starts an agent: puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put
+task-less agents on the board. The agent runs start only for another task it picks up. Each launch is a row in
+notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
+without --diagnosis "<trend + root cause + what changed>", and with one prints NOTIFY ANITA lines.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 allow-fewer "<reason>": with MIN_AGENTS..TARGET_AGENTS-1 agents on the board, lets the Stop hook end the turn below the
@@ -46,6 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
+import run_history  # noqa: E402
 
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
@@ -64,8 +67,13 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # fewer than MIN_AGENTS run whatever the cores say (agents queue on core claims); otherwise, unless an allow-fewer
 # reason stands for the current agent set, while fewer than TARGET_AGENTS run, or fewer than MAX_AGENTS run and more
 # than SPARE_CORES cores are free. Up next keeps UPNEXT_MIN startable tasks. Current knobs live in docs/orchestrator.md "Current settings".
-MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 3, 5, 8, 6, 0
+MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 2, 5, 8, 6, 2
 ALLOW_FEWER_MIN_CHARS = 5
+# The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs, or more
+# than RETRY_HOURS of agent time, needs --diagnosis (trend, root cause, what changed); it then tells the orchestrator to
+# notify Anita, and is not held for her answer.
+RETRY_RUNS, RETRY_HOURS, DIAGNOSIS_MIN_CHARS = 2, 2.0, 40
+HANDOFF_LINES = 240   # check flags a longer notes/handoff.md (Anita 12-05: up to ~240 lines)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
 
@@ -446,14 +454,35 @@ def cmd_launch(r, a):
     if len(a.names) > 1 and (ids or a.tree):
         print("--task and --tree go with one agent name")
         return 2
+    if ids or a.tree:
+        if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis):
+            return 2
     code = 0
     for name in a.names:
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
         code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis)
     clear_allow_fewer(r)
     return code
+
+
+def retry_gate(r, ids, tree, diagnosis):
+    """False (launch refused) when this would be run RETRY_RUNS + 1 or later, or the runs so far passed RETRY_HOURS,
+    and no --diagnosis of DIAGNOSIS_MIN_CHARS or more is given; with one, a NOTIFY ANITA line and True."""
+    h = run_history.history(r.root, ids, tree)
+    if h["runs"] < RETRY_RUNS and h["hours"] <= RETRY_HOURS:
+        return True
+    what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
+    if len((diagnosis or "").strip()) < DIAGNOSIS_MIN_CHARS:
+        print(f"launch refused (retry circuit-breaker): {what}; the limit is {RETRY_RUNS} runs or {RETRY_HOURS:g} h.\n"
+              f"Relaunch only with --diagnosis \"<trend across the runs + root cause + what changed in this brief>\" "
+              f"({DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
+        return False
+    print(f"NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
+          "NOTIFY ANITA: tell her this in your next reply (and repeat it until she answers); the launch goes ahead.")
+    return True
 
 
 def release_marks(text, names):
@@ -1087,8 +1116,8 @@ def cmd_check(r, a):
             problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no transcript for {int(quiet)} min; if it has finished, tasks.py release {name}")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
-        if n > 60:
-            problems.append(f"notes/handoff.md is {n} lines (keep it under 60)")
+        if n > HANDOFF_LINES:
+            problems.append(f"notes/handoff.md is {n} lines (keep it to about 80-{HANDOFF_LINES})")
     legacy = 0
     if os.path.exists(r.decisions):
         for n, l in enumerate(read(r.decisions)[0].split("\n"), 1):
@@ -1136,6 +1165,8 @@ def main():
     l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
     l.add_argument("--model")
     l.add_argument("--what")
+    l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs or {RETRY_HOURS:g} h on the task or tree: "
+                                       "trend + root cause + what changed")
     x = sub.add_parser("release")
     x.add_argument("keys", nargs="+", help="agent names or trees")
     t = sub.add_parser("set")

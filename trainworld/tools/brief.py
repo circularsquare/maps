@@ -17,6 +17,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from reports import REPORT_LINES  # noqa: E402
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 
 
@@ -186,7 +188,7 @@ def build(a, root):
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you; run tasks.py start <id> --agent {a.tree} "
              f"(maps root) only for another task you pick up, and tasks.py done {a.task} when it is done. If {a.task} stays open, run tasks.py left {a.task} --context \"...\" "
              f"[--title \"...\"] [--goal \"...\"] from your tree to say what is left (a hook stops edits to TASKS.md; word limits are checked). Don't commit.")
-    L.append(f"Report in at most 15 lines; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
+    L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 
 

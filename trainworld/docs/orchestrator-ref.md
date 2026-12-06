@@ -34,7 +34,8 @@ Anita + Fable 12-05:
 - **Briefs** open with two lines: the kind of change and its row of the measuring budget (add no measuring beyond it),
   and start from the code ("Read before you run"). Then the goal in her words, decisions made, scope, what done looks
   like, files other agents own, task ids it may file, its scratchpad subfolder and Vite port. A TODO.md short-term
-  item goes in verbatim, examples and all. End with "Report in at most 15 lines; detail goes in notes/T-xxxx.md" and
+  item goes in verbatim, examples and all. End with "Report in 10-30 lines, any question for Anita on a line starting
+  "Ask Anita:"; detail goes in notes/T-xxxx.md" (T-5502; a read-only subagent's summary is 10-30 lines too) and
   "stop your Vite and any background command before your final report". TaskStop leftover background work once a
   report is in. `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n>
   --ids <ids> [--decisions "..."] [--todo "<text>"] [--out <file>]` writes all of this in about 10 lines.
@@ -49,7 +50,9 @@ Anita + Fable 12-05:
   every couple of hours; ask after any agent quiet for about 45 minutes. An agent past about 500k tokens with real
   work left writes its state to its notes and a fresh one continues, day and night (11-23).
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
-- **Reports** land in `notes/agent-reports/`; `reports.py read` each once acted on. An adopted agent can't be resumed:
+- **Reports** land in `notes/agent-reports/`; `reports.py show` prints the first 30 lines, and `list`/`show` print every
+  "Ask Anita" line of a report and of the notes/T-*.md it names as `ASK ANITA`: put each to her and repeat it until she
+  answers, or file it (`reports.py show <id> --file-asks --by <you>`). `reports.py read` each once acted on. An adopted agent can't be resumed:
   a follow-up goes to a fresh agent on its tree and notes. Thank an agent in your reply when its work is done.
 - **What's next**: now and then, end a message with a few bullets of what you would start next; after a publish,
   always.
@@ -64,12 +67,13 @@ Anita + Fable 12-05:
 
 ## Bookkeeping, asks and the board
 
-- **Handoff**: under 60 lines, edited with a turn's other bookkeeping, not once per message (the `handoff` skill).
+- **Handoff**: up to ~240 lines, edited with a turn's other bookkeeping, not once per message (the `handoff` skill).
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
   duplicating another may be folded in without asking. Launch every agent with one call (`brief.py` prints
-  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>`. It puts the agent on the board and marks its tasks, so
+  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>` (past 2 runs or 2 h on the task or tree, with
+  `--diagnosis`: "Retry circuit-breaker" in docs/orchestrator.md). It puts the agent on the board and marks its tasks, so
   In progress is right with no work from the agent, who runs `start` only for another task it picks up. An agent with no
   task (research) is `launch <name>` alone. The agent leaves the board and its marks clear when its tree lands
   (`agent-tree.mjs finish` or `land`) or its final report arrives, whichever is first (`tasks.py release <name>` by hand);
@@ -132,8 +136,14 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    failure comes as a `tell.py` message, `load-invariants.mjs status` says where it stands.
    - **A task the landing leaves open** (her 11-30): read its restated Goal; keep it only if the rest still gives a player something worth doing (ask a second agent or Gemini when unsure), else close it with the reason.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
-   --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
-   Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one. `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
+   --outcome "..." --change <kind> [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its
+   Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one.
+   `--change` is required too (T-5502), and picks the branch-delta rule the landing must meet: `fix` (at most 3 decisions,
+   no flag parameters or T-id case comments), `feature` (with `--max-branches N`), `delete` (net decisions down, with
+   `--deletes <notes file>`), `refactor` (decisions level within 3), `docs` (at most 3 decisions, no flags), `tooling` (no
+   decision budget, but nothing under sim/ or app/). `--branches-why "<reason>"` overrides a failed rule into
+   notes/branch-overrides.jsonl. Each landing adds a row to notes/landings.jsonl and prints the UTC day's gross decisions and
+   lines added and removed (`node trainworld/checks/landings.mjs [<day>]` prints it alone). `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
    earlier commits write it). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck

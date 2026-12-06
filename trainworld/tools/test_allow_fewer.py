@@ -53,8 +53,8 @@ class AllowFewer(unittest.TestCase):
         return self.run_cmd(tasks.cmd_allow_fewer, reason=reason)
 
     def test_knobs(self):
-        self.assertEqual((tasks.MIN_AGENTS, tasks.TARGET_AGENTS), (3, 5))
-        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (8, 6, 0))
+        self.assertEqual((tasks.MIN_AGENTS, tasks.TARGET_AGENTS), (2, 5))
+        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (8, 6, 2))
 
     def test_wants_start(self):
         lo, tgt, mx, sp = tasks.MIN_AGENTS, tasks.TARGET_AGENTS, tasks.MAX_AGENTS, tasks.SPARE_CORES
@@ -103,12 +103,12 @@ class AllowFewer(unittest.TestCase):
 
     def test_launch_clears(self):
         self.allow()
-        self.run_cmd(tasks.cmd_launch, names=["z"], task=None, tree=None, model=None, what=None)
+        self.run_cmd(tasks.cmd_launch, names=["z"], task=None, tree=None, model=None, what=None, diagnosis=None)
         self.assertNotIn("allow_fewer", self.r.board())
 
     def test_launch_existing_name_still_clears(self):
         self.allow()
-        self.run_cmd(tasks.cmd_launch, names=["a"], task=None, tree=None, model=None, what=None)
+        self.run_cmd(tasks.cmd_launch, names=["a"], task=None, tree=None, model=None, what=None, diagnosis=None)
         self.assertNotIn("allow_fewer", self.r.board())
 
     def test_release_clears(self):

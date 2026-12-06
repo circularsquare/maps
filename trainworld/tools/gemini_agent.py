@@ -143,7 +143,7 @@ This run:
 - The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
   notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
   in trainworld/notes/{note} in your tree (create if needed).
-- When you're done, reply with your report: at most 15 lines (what you changed and where, check results, every in-game
+- When you're done, reply with your report: {report_lines} (what you changed and where, check results, every in-game
   string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}.
 
 The brief:
@@ -393,7 +393,7 @@ def run(a):
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
-                               note=(a.task + ".md") if a.task else "T-xxxx.md")
+                               note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
                                    cli_log=run_dir / "agy-cli.log")

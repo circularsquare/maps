@@ -2,11 +2,12 @@
 // a landing adds to non-test source, from the merge base to the working tree (the file selection, rename pairing and test
 // exemptions are line-limit.mjs's), after comments and string literals are stripped. Counting && / || / arms closes the dodge
 // of folding an `if` into an expression. Known hole: conditions hidden in closures or lookup tables are not counted.
-// agent-tree.mjs finish prints the summary line always and enforces --change / --max-branches.
-// Run: node trainworld/checks/branch-delta.mjs [<ref>] [--change fix|feature|delete|move] [--max-branches N]
+// agent-tree.mjs finish prints the summary line always, requires --change (T-5502) and enforces its rule.
+// Run: node trainworld/checks/branch-delta.mjs [<ref>] [--change fix|feature|delete|refactor|docs|tooling] [--max-branches N]
 //   with neither option it only reports.
 //      node trainworld/checks/branch-delta.mjs --totals [<commit>]   absolute totals per board section as one JSON line
-//   (board/linecounts.py stores them for the twboard plot).
+//      node trainworld/checks/branch-delta.mjs --gross <from> [<to>]   gross decisions and lines added/removed between two commits
+//   (board/linecounts.py stores both for the twboard plots).
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -14,7 +15,9 @@ import { fileURLToPath } from 'node:url';
 import { gated, sourcePairs } from './line-limit.mjs';
 
 export const SLACK = 3;
-export const CHANGES = ['fix', 'feature', 'delete', 'move'];
+// refactor keeps decisions level; docs adds no logic; tooling may grow, but only outside the game (sim/, app/).
+export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
+const GAME = /^trainworld\/(sim|app)\//;
 
 const lang = (file) => (/\.rs$/.test(file) ? 'rust' : /\.py$/.test(file) ? 'py' : /\.(tsx?|mjs|js)$/.test(file) ? 'ts' : 'none');
 
@@ -99,14 +102,27 @@ export function deltaOf(pairs) {
   return d;
 }
 
-export const branchDeltaIn = (dir, files, into = 'master') => deltaOf(sourcePairs(dir, files, into));
+// Gross decisions: what files gained and what files lost, each file by its own net (a decision moved within one file is 0).
+export function grossOf(pairs) {
+  const g = { added: 0, removed: 0 };
+  for (const p of pairs) {
+    const n = metrics(p.after, p.file).decisions - metrics(p.before, p.file).decisions;
+    g[n > 0 ? 'added' : 'removed'] += Math.abs(n);
+  }
+  return g;
+}
+
+export function branchDeltaIn(dir, files, into = 'master') {
+  const pairs = sourcePairs(dir, files, into);
+  return { ...deltaOf(pairs), gross: grossOf(pairs) };
+}
 const sign = (n) => (n > 0 ? `+${n}` : String(n));
-export const deltaLine = (d) => `branch delta: decisions ${sign(d.decisions)}, flags ${sign(d.flags)}, case-comments ${sign(d.cases)}`;
+export const deltaLine = (d) => `branch delta: decisions ${sign(d.decisions)}${d.gross ? ` (gross +${d.gross.added}/-${d.gross.removed})` : ''}, flags ${sign(d.flags)}, case-comments ${sign(d.cases)}`;
 
 // Section slugs as board/linecounts.py groups them (first matching prefix wins).
 const SECTION_PREFIX = [['trainworld/sim/src/track/', 'sim/track'], ['trainworld/sim/', 'sim/demand'], ['trainworld/app/src/map/', 'app/map'],
   ['trainworld/app/src/ui/', 'app/ui'], ['trainworld/app/', 'app/game'], ['trainworld/pipeline/', 'tools'], ['trainworld/tools/', 'tools'],
-  ['trainworld/checks/', 'tools']];
+  ['trainworld/checks/', 'tools'], ['trainworld/board/', 'tools']];
 export const SECTIONS = ['sim/track', 'sim/demand', 'app/map', 'app/ui', 'app/game', 'tools'];
 
 // Absolute metrics of the gated source at a commit, per section: one ls-tree and one cat-file --batch for the whole tree.
@@ -137,8 +153,42 @@ export function totalsAt(dir, commit = 'HEAD') {
   return { sec, total };
 }
 
-// The reasons a delta breaks the rule for the change kind (none when change is unset and no budget is given).
-export function deltaFailures(d, { change, maxBranches } = {}) {
+// Gated files changed between two commits: gross lines from one numstat, gross decisions from one cat-file --batch.
+export function grossBetween(dir, from, to = 'HEAD') {
+  const run = (args, input) => {
+    const r = spawnSync('git', ['-C', dir, ...args], { input, maxBuffer: 1 << 30, windowsHide: true });
+    if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${String(r.stderr)}`);
+    return r.stdout;
+  };
+  // -z numstat: "add\tdel\tpath\0", or "add\tdel\t\0old\0new\0" for a rename
+  const parts = run(['diff', '--numstat', '-z', '-M', from, to, '--', 'trainworld/']).toString('utf8').split('\0');
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    const m = /^(\d+|-)\t(\d+|-)\t(.*)$/s.exec(parts[i]);
+    if (!m) continue;
+    const [old, file] = m[3] ? [m[3], m[3]] : [parts[++i], parts[++i]];
+    if (gated(file)) files.push({ file, old, add: Number(m[1]) || 0, del: Number(m[2]) || 0 });
+  }
+  const lines = { added: 0, removed: 0 };
+  for (const f of files) { lines.added += f.add; lines.removed += f.del; }
+  const specs = files.flatMap((f) => [`${from}:${f.old}`, `${to}:${f.file}`]);
+  const out = specs.length ? run(['cat-file', '--batch'], `${specs.join('\n')}\n`) : Buffer.alloc(0);
+  const texts = [];
+  for (let at = 0; texts.length < specs.length;) {
+    const nl = out.indexOf('\n', at);
+    const head = out.toString('latin1', at, nl);
+    if (head.endsWith(' missing')) { texts.push(''); at = nl + 1; continue; }
+    const size = Number(head.split(' ')[2]);
+    texts.push(out.toString('utf8', nl + 1, nl + 1 + size));
+    at = nl + 1 + size + 1;
+  }
+  const decisions = grossOf(files.map((f, i) => ({ file: f.file, before: texts[2 * i], after: texts[2 * i + 1] })));
+  return { decisions, lines };
+}
+
+// The reasons a delta breaks the rule for the change kind (none when change is unset and no budget is given). files: the
+// changed paths, which only tooling reads.
+export function deltaFailures(d, { change, maxBranches, files = [] } = {}) {
   const kind = change ?? (maxBranches == null ? null : 'feature');
   const out = [];
   if (kind === 'fix') {
@@ -147,8 +197,14 @@ export function deltaFailures(d, { change, maxBranches } = {}) {
     if (d.cases > 0) out.push(`a fix may not add T-<id> case-log comments, this adds ${d.cases}`);
   } else if (kind === 'delete') {
     if (d.decisions >= 0) out.push(`a delete must remove decisions, net ${sign(d.decisions)}`);
-  } else if (kind === 'move') {
-    if (Math.abs(d.decisions) > SLACK) out.push(`a move must keep decisions at 0 (within ${SLACK}), net ${sign(d.decisions)}`);
+  } else if (kind === 'refactor') {
+    if (Math.abs(d.decisions) > SLACK) out.push(`a refactor must keep decisions at 0 (within ${SLACK}), net ${sign(d.decisions)}`);
+  } else if (kind === 'docs') {
+    if (d.decisions > SLACK) out.push(`a docs change may add at most ${SLACK} decisions, this adds ${d.decisions}`);
+    if (d.flags > 0) out.push(`a docs change may not add flag parameters, this adds ${d.flags}`);
+  } else if (kind === 'tooling') {
+    const game = files.filter((f) => GAME.test(f) && gated(f));   // source only: a tree carries the main tree's game json copies
+    if (game.length) out.push(`tooling may not change sim/ or app/ (${game.slice(0, 3).join(', ')}${game.length > 3 ? ', ...' : ''}): use fix, feature, refactor or delete`);
   } else if (kind === 'feature') {
     if (maxBranches == null) out.push('a feature needs --max-branches N');
     else if (d.decisions > maxBranches + SLACK) out.push(`this feature is granted ${maxBranches} decisions (+${SLACK} slack), it adds ${d.decisions}`);
@@ -164,6 +220,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(JSON.stringify(totalsAt(path.resolve(fileURLToPath(new URL('../..', import.meta.url))), args[ti + 1] ?? 'HEAD')));
     process.exit(0);
   }
+  const gi = args.indexOf('--gross');
+  if (gi >= 0) {
+    console.log(JSON.stringify(grossBetween(path.resolve(fileURLToPath(new URL('../..', import.meta.url))), args[gi + 1], args[gi + 2] ?? 'HEAD')));
+    process.exit(0);
+  }
   const change = opt('--change');
   const mb = opt('--max-branches');
   const into = args[0] ?? 'master';
@@ -174,6 +235,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
   const d = branchDeltaIn(dir, files, into);
   console.log(deltaLine(d));
-  const bad = deltaFailures(d, { change, maxBranches: mb == null ? undefined : Number(mb) });
+  const bad = deltaFailures(d, { change, maxBranches: mb == null ? undefined : Number(mb), files });
   if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
 }

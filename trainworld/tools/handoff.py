@@ -5,9 +5,10 @@ dirty files, last change, a process holding it), agents on the board with start 
 claude_agent.py runners with their pids, audits from the process list), landing.lock and owed WASM rebuilds,
 uncommitted trainworld paths in the main tree, open asks, unread agent reports (tools/reports.py), core claims, a running
 world run, the unpublished changelog count. notes/handoff.md keeps only the plan, her words and judgement; this prints
-the rest.
---wake prints about 10 lines for a routine wakeup (T-5500): what changed since the last status, the board count, agent
-runs, landing, unread reports and asks. Both modes write only that snapshot (artifacts/trainworld/orchestrator/).
+the rest. Both modes print each tree's health (T-5502): runs and agent hours on it (tools/run_history.py), trainworld files
+changed, commits behind master, and a RETRY LIMIT mark once tasks.py launch would need --diagnosis for it.
+--wake prints about 10 lines plus one per tree for a routine wakeup (T-5500): what changed since the last status, the board
+count, agent runs, landing, tree health, unread reports and asks. Both modes write only that snapshot (artifacts/trainworld/orchestrator/).
 A check that can't tell says unknown, never none or down: a sandboxed shell can't list processes or reach localhost.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
@@ -24,6 +25,7 @@ from datetime import date, datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import run_history  # noqa: E402
 import tasks  # noqa: E402
 
 
@@ -214,6 +216,32 @@ def _worktrees_mod():
         sys.path.insert(0, ops_dir)
     import worktrees
     return worktrees
+
+
+def tree_paths(main):
+    return [t["worktree"] for t in _worktrees_mod().parse_porcelain(git(main, "worktree", "list", "--porcelain") or "")
+            if "prunable" not in t and "/.tw-trees/" in t["worktree"].replace("\\", "/")]
+
+
+def tree_health(root, path, board, now=None):
+    """T-5502: one tree's cumulative cost, so a task on its third pass shows: runs and agent hours on the tree or its board
+    tasks (run_history), trainworld files changed against master, commits behind master."""
+    name = os.path.basename(path.rstrip("/\\"))
+    ids = [t.strip() for a in (board or {}).get("agents") or [] if (a.get("tree") or a.get("name") or "").lower() == name.lower()
+           for t in (a.get("task") or "").split(",") if t.strip()]
+    h = run_history.history(root, ids, name, now=now)
+    base = git(path, "merge-base", "master", "HEAD")
+    files = set((git(path, "diff", "--name-only", base, "--", "trainworld") or "").split("\n")) if base else set()
+    files |= set((git(path, "ls-files", "--others", "--exclude-standard", "--", "trainworld") or "").split("\n"))
+    files.discard("")
+    behind = git(path, "rev-list", "--count", "HEAD..master") or "?"
+    loud = " [RETRY LIMIT: launch needs --diagnosis]" if h["runs"] >= tasks.RETRY_RUNS or h["hours"] > tasks.RETRY_HOURS else ""
+    return f"{name}: runs {h['runs']}, {h['hours']:.1f} h, {len(files) if base else '?'} files changed, {behind} behind{loud}"
+
+
+def section_health(root, main, board, out, now=None):
+    paths = tree_paths(main)
+    out += [f"  {tree_health(root, p, board, now)}" for p in paths] or ["  no trees"]
 
 
 def section_trees(main, board, out, procs, *, now=None):
@@ -457,12 +485,16 @@ def main():
         out.append("agent runs:")
         out += worker_lines(rows, procs, t0, cap=6)
         out.append(landing)
+        out.append("tree health (runs, agent hours, files changed, commits behind):")
+        section_health(live_root, main_tree, board, out)
         out.append(f"{len(unread)} unread report(s) (reports.py list); {len(jload(os.path.join(live_root, 'notes', 'asks.json')) or [])} open ask(s)")
         print("\n".join(out))
         return
     out.append(changes_line(prev, snap))
     out.append("trees (.tw-trees):")
     section_trees(main_tree, board, out, procs)
+    out.append("tree health (runs, agent hours, files changed, commits behind):")
+    section_health(live_root, main_tree, board, out)
     out.append("agents on the board:")
     section_agents(board, out)
     out.append("agent runs (gemini_agent.py / claude_agent.py list; audits from the process list):")

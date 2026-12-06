@@ -7,7 +7,7 @@ Rule: **prefer script-enforced gates over prose-only rules**; retire any prose o
 | Trigger ("when X changes") | What must happen ("do Y") | Enforced by |
 |---|---|---|
 | Any UI string added or changed (`app/src/i18n/messages/en.json`) | Update `i18n/context.json` (and translations for publish); list old → new English strings for Anita | `checks/i18n.mjs` |
-| Any non-test source file edited | No file > 2,000 lines may grow; net branch delta fits `--change` (`fix`/`feature`/`delete`/`move`) or logs `--branches-why` | `checks/line-limit.mjs`, `checks/branch-delta.mjs` |
+| Any non-test source file edited | No file > 2,000 lines may grow; net branch delta fits `--change` (required on `finish`: `fix`/`feature`/`delete`/`refactor`/`docs`/`tooling`) or logs `--branches-why`; the landing's gross counts go to `notes/landings.jsonl` | `checks/line-limit.mjs`, `checks/branch-delta.mjs` |
 | Deletion-defined task (`--change delete`) | Zero whole-word hits on deleted symbols, listed files gone, net non-test lines meet target, no rename dodge | `checks/deletes.mjs` |
 | Any `sim/` constant or formula referenced by wiki | Rebuild `wiki/html` and verify figures match | `wiki_build` in `finish` |
 | Any `sim/` code changed | Full Rust suite passed on exact `sim/` tree (`tw-sim-tested`) + `cargo check` + main-tree WASM rebuilt | `agent_cargo.py tested/check`, `finish` |

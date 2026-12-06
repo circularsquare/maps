@@ -4,7 +4,8 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
-//        [--change fix|feature|delete|move] [--max-branches N] [--deletes <file with ## Deletes>] [--branches-why "<reason>"]   T-5471 gates
+//        --change fix|feature|delete|refactor|docs|tooling [--max-branches N] [--deletes <file with ## Deletes>] [--branches-why "<reason>"]
+//        T-5471 gates; --change is required (T-5502), and each landing adds a row to notes/landings.jsonl with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -39,7 +40,8 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { pinSelf } from './cores.mjs';
 import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
-import { CHANGES, branchDeltaIn, deltaFailures, deltaLine } from './branch-delta.mjs';
+import { CHANGES, branchDeltaIn, deltaFailures, deltaLine, grossBetween } from './branch-delta.mjs';
+import { appendLedger, dayLine, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { deletesIn } from './deletes.mjs';
 
@@ -589,7 +591,7 @@ function ruffOwn(dir, tw, ruff, into) {
 // notes/branch-overrides.jsonl; then the ## Deletes block of --deletes (required by --change delete). gate: finish's options, or null.
 function simplificationGates(dir, tw, into, gate) {
   const delta = branchDeltaIn(dir, tw, into);
-  const bad = deltaFailures(delta, gate ?? {});
+  const bad = deltaFailures(delta, { ...gate, files: tw });
   if (bad.length && gate?.why) {
     // kept on gate (overwritten per retry), written to the main root by finishRound once the landing succeeded
     gate.override = { t: new Date().toISOString(), tree: path.basename(dir), task: gate.task ?? '', delta, why: gate.why };
@@ -1333,7 +1335,7 @@ function parseFinish(args) {
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
   }
-  if (gate.change && !CHANGES.includes(gate.change)) bad(`finish ${name}: --change must be one of ${CHANGES.join('|')}`);
+  if (!CHANGES.includes(gate.change)) bad(`finish ${name}: --change ${CHANGES.join('|')} is required${gate.change ? ` (got "${gate.change}")` : ''}; it picks the branch-delta rule the landing must meet`);
   if (gate.maxBranches !== undefined) {
     if (!/^\d+$/.test(gate.maxBranches)) bad(`finish ${name}: --max-branches needs a whole number`);
     gate.maxBranches = Number(gate.maxBranches);
@@ -1413,7 +1415,8 @@ function finishRound(specs) {
         if (dry) {
           const wikiTrig = wikiTriggers(s.dir, pre.tw);
           const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
-          line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${wikiDry}`);
+          line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}" (--change ${s.gate.change})${wikiDry}`);
+          line(s, 2, `so far ${dayLine(readLedger(ledgerPath(maps)))}`);
           return { simChanged: false };
         }
         acquireLanding(wantsMainWasm(pre.tw, s.skipChecks), s.name);
@@ -1424,6 +1427,11 @@ function finishRound(specs) {
         if (s.gate.override) fs.appendFileSync(path.join(maps, 'trainworld', 'notes', 'branch-overrides.jsonl'), `${JSON.stringify(s.gate.override)}\n`);
         if (!s.keep) releaseBoard(s.name);
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
+        try {
+          const commit = git(maps, 'rev-parse', '--short', 'master');
+          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.gate.task, change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
+          line(s, 2, dayLine(readLedger(ledgerPath(maps))));
+        } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
         step = 1;
         const { moved, dup } = moveChangelog(s.dir);
         s.state.moved = moved;
