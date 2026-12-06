@@ -147,3 +147,69 @@ belong with T-5414/T-5416/T-5420.
 Caveat: the compile split (lib vs lib-test vs bins) is inferred from code volume and the target list, not from a
 `--timings` report. Stage 0 should start with
 `agent_cargo.py cargo test --profile agent --no-run --timings` to confirm the split before anyone edits tests.
+
+## Post-T-5414 Refresh (2026-12-06)
+
+Read-only audit at `HEAD` (`03983194c`, post-`T-5414` / `T-5476` / `T-5423` Batch 1), de-duplicated against
+`notes/T-5490-plan.md`, `notes/T-5490-pinning-audit.md`, `notes/T-5423-rust-prep.md`, `T-5472`, `T-5416`, and `T-5501`.
+No Rust/TS files were edited.
+
+### 1. Status of original Stages 0–5 at `03983194c`
+
+- **Already done:**
+  - Stage 0 (`agent_cargo.py` `--lib` test runs): landed.
+  - Stage 1–2 (`rust-test-trim-s1`, `notes/T-5423.md`): `transition_tests` 14→7, `t1071_tests` 23→16, `slot_tests::busy` `OnceLock` fixture.
+  - `T-5423` Batch 1 (`notes/T-5423-b1.md`): −596 lines in `sim/src/track/wasm/` (`gap_timing_tests.rs` and `station_limits_probe_tests.rs` deleted; `anchor_tests` 21→15, `conns_tests` 34→29, `lanes_tests` 37→27, `rebuild_tests` 23→15, `spread_tests` 56→46).
+  - `crossover_tests.rs` ladder pins (~37: `t4798`, `t3975`, `t5049`): already deleted (71→37 tests, 3,389→2,216 lines).
+  - `wasm/twin_tests.rs` (28 tests, 1,339 lines): deleted by `T-5476`.
+- **Owned elsewhere (do NOT duplicate here):**
+  - `notes/T-5423-rust-prep.md` (Batch 2): dead-code/unused warnings (`last_line_mut`, `nodes_of`, `plan_crossover`, `spot_on_piece*`, `near_track`, ~−30 lines).
+  - `T-5490` (`notes/T-5490-plan.md` + `notes/T-5490-pinning-audit.md` Bucket A): wasm test-helper dedup (~−1,250 lines) + 8 pinning tests/probes & 11 redundant `auto_turnbacks = true` (~−382 lines).
+  - `T-5472` (`notes/T-5490-pinning-audit.md` Bucket C): 7 more `exact_tests.rs` tests + `vias_tests.rs::find_hop_repeat_segment_guard_blocks_giant_loop` + `oneleg_tests.rs` legacy tail (~−614 lines beyond Bucket A).
+  - `T-5416`: remaining `exact_tests.rs` track-routing tests. *(Correction to §2/§3 above: `track/daily.rs`'s 7 `exact_daily_*` tests cover exact-departure daily timetables, not T-5416 track routing — **KEEP**.)*
+  - `T-5501`: `wasm/purpose_tests.rs` (5 tests).
+- **Remaining big wasm ticket files (`spread_tests` 46, `offset_tests` 29, `conns_tests` 29, `lanes_tests` 27, `trackflip_tests` 24, `bridge_tests` 25, `passloop_tests` 31, `bus_tests` 34):**
+  Each remaining test pins a distinct scenario (confirmed in `notes/T-5423.md` / `T-5423-b1.md`); bulk folding without behaviour changes risks dropping coverage. Leave further shrinking there to `T-5490` helper consolidation.
+
+### 2. Remaining safe deletions — non-`T-5490` `sim/src/track/` (`#[ignore]` one-off probes)
+
+None of these are referenced by open `TASKS.md` items or sole tests for any rule in `docs/track-rules.md`; all are `#[ignore]` one-off migration/timing/stdout probes (0 s test runtime saved, small compile-unit win of ~805 lines):
+
+| File | Test / Dead Harness | Lines (~removed) | Why Safe to Delete |
+|---|---|---:|---|
+| `sim/src/track/wasm/realwater_tests.rs` (+ `wasm/tests.rs:112–113`) | `t3553_real_save_water_cost` (whole file) | `1–30` + 2 (~32) | Zero assertions; hardcoded old `nyc.bin` byte offsets |
+| `sim/src/track/wasm/station_sweep_tests.rs` | `station_sweep_real_save`, `station_sweep_drawn`, + dead sweep harness (`joint_kind`, `joints_under`, `along`, `try_at`, `Sweep`, `sweep`, `report`, `drawn`) | `19–215`, `292–379` (~285) | One-off T-1964 sweep probes; keep `live`, `kinked`, and the 3 active tests (`:237–290`) |
+| `sim/src/track/wasm/beside_tests.rs` | `beside_sweep_real_save` | `329–442` (~114) | Print-only T-1895/T-1916 sweep (T-1916 closed) |
+| `sim/src/track/merc_tests.rs` | `t308_real_save_conversion_report` | `341–446` (~106) | Print-only T-308 legacy→Mercator report (also drop historical mention in `docs/world.md:121`) |
+| `sim/src/track/boarding/tests.rs` | `t309_real_save_runs_as_before` | `844–913` (~70) | One-off T-309 NYC local-time migration check |
+| `sim/src/track/legacy_merge_tests.rs` | `t3961_count` | `227–275` (~49) | One-off T-3961 stdout dump; keep `t5427_eased_pieces_merge_with_their_profiles` (`:280–337`) |
+| `sim/src/track/capacity/limits.rs` | `limits_on_the_real_save` | `212–251` (~40) | One-off T-4309 timing probe; incremental parity covered by `capacity/tests.rs` |
+| `sim/src/track/capacity/tests.rs` | `real_save_figures` | `20–56` (~37) | One-off T-2231 file writer (zero assertions) |
+| `sim/src/track/wasm/runrows_tests.rs` | `t4811_real_save` | `201–229` (~29) | One-off T-4811 NYC dump |
+| `sim/src/track/span/gaps/tests.rs` | `real_save_shared_stretches` | `129–146` (~18) | One-off T-4514 timing probe |
+| `sim/src/track/capacity/places.rs` | `update_on_the_real_save` | `224–237` (~14) | One-off T-4444 timing probe |
+| `sim/src/track/tests.rs` | `write_bench_save` | `993–1003` (~11) | One-off T-063 file writer |
+
+**Track subtotal:** **13 ignored probes, ~805 lines** (keep `mend_tests.rs::t5414_option_a_real_saves`, `regional_water_tests.rs::northeast_pack_water_crossings`, `water_gap_tests.rs::nyc_water_sweep`).
+
+### 3. Remaining safe deletions — `sim/src/demand/` (`#[ignore]` one-off A/B, dump & bench probes)
+
+Shrinks `--features demand --lib` compile unit by **~1,488 lines** (16 ignored probes + dead helpers; 0 s default-suite runtime, ~0 s demand test runtime). Keep standing real-pack checks (`api/tests.rs`, `api/islands_tests.rs`, `everyday/tests.rs`, `trip/tests.rs`, `intercity/tests.rs::{intercity_real_network_outputs, real_far_lines_share_rail_with_air}`) and active unit tests (`t4199.rs`, `t4632.rs`, `t4720.rs`):
+
+| File | Test / Dead Helper | Lines (~removed) | Why Safe to Delete |
+|---|---|---:|---|
+| `sim/src/demand/intercity/t2652.rs` (+ `intercity.rs:1220`) | `t2652_search`, `t2652_ab` (whole file) | `1–207` + 1 (~208) | One-off T-2652 A/B perf probes (`set_plain_search` still covered by active `kernel/tests.rs:2673`) |
+| `sim/src/demand/intercity/t2216.rs` | `net_world`, `net_on`, `t2216_ab`, `t2216_zones_ab`, `t2216_zones_places`, `t2216_rows`, `t2216_ferries` | `360–884` (~525) | 5 one-off T-2216 A/B & dump probes; keep 3 active unit tests (`:1–358`) |
+| `sim/src/demand/intercity/tests.rs` | `t761_market_bench` (`:1995–2031`), `t780_net` + `t780_net_with` (`:2109–2133`), `t2641_dump` (`:2257–2291`), `t1204_signature` (`:2344–2468`), `t1545_dump` (`:2765–2810`), `working_set` / `pass_figures` / `figures_differ` / `t2878_set` / `t2878_changed` / `t2878_ab` / `t2880_ab` / `t2653_ab` (`:2887–3188`) | ~570 | 7 one-off A/B, dump, signature & bench probes + their sole helpers (`ST_BY_ZONE_OFF` still covered by active `intercity/tests.rs:1633`) |
+| `sim/src/demand/everyday/lod_tests.rs` | `zone_net` (`:50–55`), `figures` (`:105–126`), `held_parts` (`:128–174`), `t1222_probe` (`:175–253`) | ~155 | One-off T-1222 JSONL probe; keep `open` and 3 active unit tests (`:255–512`) |
+| `sim/src/demand/api/tram_tests.rs` | `tram_solve_time` | `166–195` (~30) | Print-only timing probe (zero assertions) |
+
+### 4. Active heavy track test to fix or fold (runtime saving)
+
+- **`sim/src/track/invariants_tests.rs:290–303` (`synthetic_network_lines_hold_and_time`):** builds `synth(300.0, 120, 24, 7)` (the largest active `synth` in the default suite) on every `cargo test` run and **never asserts `breaks.is_empty()`** (pre-T-5414 timing-only comment). Post-T-5414: either assert `breaks.is_empty()` inside `tests.rs::synthetic_network_builds` (`synth(200.0, 50, 9, 3)`) and delete `synthetic_network_lines_hold_and_time`, or shrink it when `T-5490` enables `TrackWorld::drop` I1–I4 checks. **Estimated runtime saved: ~1–3 s per default `cargo test` run.**
+- Keep `capacity/tests.rs::incremental_equals_global` (6 seeds × 80 edits — sole randomized capacity property test) and `tests.rs::synthetic_network_builds`.
+
+### 5. Execution summary
+
+- **Combined remaining safe deletions (outside `T-5490` / `T-5472` / `T-5423-rust-prep.md`):** **29 ignored probes + 1 active unasserted timing test (~2,307 lines total: ~819 in `track/`, ~1,488 in `demand/`)**.
+- **Estimated savings:** ~1–3 s test runtime (from `synthetic_network_lines_hold_and_time`) + modest compile-time reduction on both default and `--features demand` builds. Can be executed by one worker cleanly after `T-5490` (or §2 + §4 folded into `T-5490`, leaving §3 as a standalone demand-only prune).
