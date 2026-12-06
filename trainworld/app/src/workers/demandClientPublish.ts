@@ -405,6 +405,7 @@ export class DemandClientPublish {
       for (const [unit, row] of s.unitMs) {
         if (row.every((v) => v >= 0) && row.some((v) => v > 0)) this.h.holding.noteMeasured(unit, { cost: row });
       }
+      this.h.holding.noteWork(this.h.memCtrl.solveWork());
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);
       if (!this.h.waiting && !this.h.memCtrl.solving() && !this.h.memCtrl.respawn.size && this.h.computeN > 1) {

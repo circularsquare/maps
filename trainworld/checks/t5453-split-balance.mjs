@@ -82,6 +82,67 @@ for (const [name, make] of saves) {
   ok(skew > 3, `Belgrade-like, guesses taken as measured (the old plan): busiest / least busy ${skew.toFixed(1)} (the 5.9x regression's shape)`);
 }
 
+{
+  // Belgrade's real shape. The network is nearly all in one zone with 23% of the reached trips, which did 72% of
+  // the passes; the other 8 zones' trips mostly cannot ride. Guessed by all their trips (the old guess) that zone fell
+  // under the hedge, solved all 5 periods on one worker and got market periods too (1022 / 199 / 142 s). Guessed by
+  // the trips the stations can serve (`guessTrips`, `servedShare`: here all of the big zone's, 5% of the others'),
+  // the busiest worker stays near the even share.
+  const others = [3.0, 3.0, 2.0, 3.08, 3.15, 1.66, 1.33, 0.24];
+  const real = (served) => [city('beg', 5.31e6, 0.7, 600), ...others.map((t, i) => city('rs' + i, t * 1e6 * served, 0.0025, 25)), city(MARKET_UNIT, 0, 0.28, 300)];
+  const n = 3, room = (u) => sum(u.map((x) => x.mem)) + 2.5 * GB;
+  const byAll = real(1), byServed = real(0.05);
+  const old = plan(byAll, n, ROOM, room(byAll), false), now = plan(byServed, n, ROOM, room(byServed), false);
+  const over = (p) => Math.max(...p.load) / (sum(p.load) / n);
+  ok(over(old) > 2, `Belgrade (1 dominant zone + 8 with few stations), guessed by all trips: busiest ${over(old).toFixed(2)}x the even share (the T-5504 skew)`);
+  ok(over(now) <= 1.3 && !sound(now, byServed, n), `Belgrade, guessed by the trips its stations serve: busiest ${over(now).toFixed(2)}x the even share (at most 1.3), every period solved once`);
+}
+
+{
+  // A copy costs its held bytes and the working memory of solving it. Belgrade's zone holds 6 MB and its
+  // solve takes about 650 MB on each worker solving it; counted by held bytes, Auto's cap let 3 copies through.
+  // The pool's room on an 8 GB budget and 3 workers (`DemandClient.planRoom`): Auto 25% of it less the workers'
+  // floors, 1.36 GB; a count picked on the Cores slider, all of it less the page, 6.76 GB.
+  const AUTO = 1.3625 * GB, MANUAL = 6.7625 * GB, n = 3;
+  const units = [city('beg', 5.31e6, 0.7, 6), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => city('rs' + i, 1.5e5, 0.0025, 2)), city(MARKET_UNIT, 0, 0.28, 300)];
+  const solveMB = (id) => (id === 'beg' ? 650 : id === MARKET_UNIT ? 60 : 5);
+  const specs = units.map((u) => ({ id: u.id, ...(u.id === MARKET_UNIT ? {} : { trips: u.trips }), mem: u.mem }));
+  const placed = (h) => Object.fromEntries(units.map((u) => [u.id, [...h.placedHolders(u.id)]]));
+  const loadOf = (h) => measure(units.map((u) => ({ id: u.id, cost: trueCost(u), mem: u.mem })), n, placed(h), Object.fromEntries(units.map((u) => [u.id, [...h.solver(u.id)]]))).load;
+  const over = (load) => Math.max(...load) / (sum(load) / n);
+
+  // the first load: costs measured (seeded), working memory not yet; the solve then measures it
+  const first = new Holding(n);
+  first.seed(Object.fromEntries(units.map((u) => [u.id, trueCost(u)])));
+  first.capped = true;
+  first.planAll(specs, n, ROOM, AUTO, byIndex(n));
+  ok(first.placedHolders('beg').length === 1, `T-5504 Auto, first load (working memory unmeasured): the zone is held once, not copied`);
+  const firstManual = new Holding(n);
+  firstManual.seed(Object.fromEntries(units.map((u) => [u.id, trueCost(u)])));
+  firstManual.planAll(specs, n, ROOM, MANUAL, byIndex(n));
+  ok(firstManual.placedHolders('beg').length === 3, `T-5504 Cores picked, first load: the zone is copied to all 3 workers`);
+  const work = [0, 1, 2].map((w) => Math.max(0, ...units.filter((u) => first.solver(u.id).includes(w)).map((u) => solveMB(u.id) * MB)));
+  first.noteWork(work);
+  units.forEach((u) => first.noteMeasured(u.id, { mem: u.mem }));
+  const saved = first.savedCosts();
+  ok(saved.beg?.[6] >= 600 && saved.beg[6] <= 660, `T-5504: the zone's saved copy bytes count its solve's working memory (${saved.beg?.[6]} MB, held 6)`);
+
+  // the save loaded again: its packs open (the held part measured), copies planned by whole bytes
+  const reload = (totalRoom) => {
+    const h = new Holding(n);
+    h.capped = totalRoom === AUTO;
+    h.seed(saved);
+    units.forEach((u) => h.noteMeasured(u.id, { mem: u.mem }));
+    h.planAll(specs, n, ROOM, totalRoom, byIndex(n));
+    return h;
+  };
+  const auto = reload(AUTO), manual = reload(MANUAL);
+  ok(auto.savedCosts().beg?.[6] === saved.beg[6], `T-5504: a reopened pack's held bytes leave the working part (${auto.savedCosts().beg?.[6]} MB)`);
+  const copyMB = (h) => { const c = h.savedCosts(); return sum(units.map((u) => h.placedHolders(u.id).length * c[u.id][6])); };
+  ok(auto.placedHolders('beg').length === 1 && copyMB(auto) <= AUTO / MB, `T-5504 Auto: the zone held once, the copies within the cap (${copyMB(auto).toFixed(0)} of ${(AUTO / MB).toFixed(0)} MB; busiest ${over(loadOf(auto)).toFixed(2)}x the even share)`);
+  ok(manual.placedHolders('beg').length === 3 && over(loadOf(manual)) <= 1.3, `T-5504 Cores picked: the zone on all 3 workers, busiest ${over(loadOf(manual)).toFixed(2)}x the even share (at most 1.3), ${copyMB(manual).toFixed(0)} MB of ${(MANUAL / MB).toFixed(0)}`);
+}
+
 /** the guess `Holding` makes for a unit with no measured costs (cities by trips, the market at 40% of the whole) */
 function guessCost(units, u) {
   const cities = units.filter((x) => x.id !== MARKET_UNIT), trips = sum(cities.map((x) => x.trips));

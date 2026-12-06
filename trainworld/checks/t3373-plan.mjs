@@ -150,7 +150,7 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
   const rd = hRe.maybeRedeal(1e9, 1e9);
   ok(rd !== null && (hRe.placedHolders('x') ?? []).length === 2, 'stage 8: maybeRedeal copies dominant unit when >25% imbalanced');
   // late-opened zone goes to least loaded worker
-  const lateW = hRe.holders('late', 10)[0];
+  const lateW = hRe.holders('late', () => 10)[0];
   ok(lateW === 0 || lateW === 1, 'stage 8: late-opened zone placed on a worker');
 }
 

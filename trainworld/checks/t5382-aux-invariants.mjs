@@ -13,7 +13,7 @@ import { layoutAt, layoutKeep, layoutMatches } from '../app/src/workers/demandLa
   assert.equal(h.placedHolders('bare-city'), undefined, 'placedHolders returns undefined');
   assert.deepEqual(h.loads(), [0, 0], 'placed() leaves worker loads untouched');
 
-  const ws = h.holders('solved-city', 10, 1e6);
+  const ws = h.holders('solved-city', () => 10, 1e6);
   assert.equal(ws.length, 1);
   assert.equal(h.placed('solved-city'), ws[0], 'placed() returns the primary holder once placed');
   assert.equal(h.placed('bare-city-2'), undefined, 'still does not place another bare city');

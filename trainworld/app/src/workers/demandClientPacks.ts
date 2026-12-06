@@ -222,7 +222,7 @@ export class DemandClientPacks {
       const mktZones = marketOff() ? [] : [...new Set([...reached, ...this.nearOf(svc).markets])];
       // T-3373 B stage 8: plan the save's units (with copies of dominant cities / market) before packs open
       if (this.h.holding && this.h.computeN > 1 && zones.length) {
-        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: cityById(id)?.localTrips ?? 1, mem: this.h.estUnitMem(id) }));
+        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: this.h.guessTrips(id, svc), mem: this.h.estUnitMem(id) }));
         if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.h.estUnitMem(MARKET_UNIT) });
         const { room, totalRoom } = this.h.planRoom(this.h.computeN);
         const changes = this.h.holding.planAll(specs, this.h.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));

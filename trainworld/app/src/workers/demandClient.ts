@@ -26,6 +26,7 @@
 
 import { batch, effect } from "@preact/signals";
 import { activeCity, cityById, HOME_CITY, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
+import { footprintOf, servedShare } from "./cityReach";
 import type { FrameSpec } from "../game/frame";
 import { rushRun } from "../game/days";
 import { display, marketOff, selection, shownDay, tool } from "../game/ui";
@@ -203,16 +204,23 @@ export class DemandClient {
   planRoom(n: number): { room: number; totalRoom: number } {
     const room = 3.5 * 2 ** 30 - MEM_BASE;
     const budget = memBudget();
+    this.holding!.capped =shareCapped(this.picked);
     const totalRoom = shareCapped(this.picked)
       ? Math.max(0, solvingShare() * budget - n * (MEM_WORKER + MEM_BASE))
       : Math.max(2 * 2 ** 30, budget - MEM_OTHER - n * (MEM_WORKER + MEM_BASE));
     return { room, totalRoom };
   }
+  /** a zone's cost for `holding` before its passes are measured: its local trips that `svc`'s stations can serve
+   * (`servedShare`; all of them while its footprint or the network is not in) */
+  guessTrips(id: CityId, svc: Service | null): number {
+    const trips = cityById(id)?.localTrips ?? 1, f = svc && footprintOf(id);
+    return f ? trips * servedShare(f, this.packs.nearOf(svc).ll) : trips;
+  }
   /** the solving workers holding `item` (a zone, or "market:<id>"), placing it if it has no holder yet */
   solvingHolders(item: string): number[] {
     if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
     const unit = isMarket(item) ? MARKET_UNIT : item;
-    return this.holding.holders(unit, isMarket(item) ? 1 : cityById(item as CityId)?.localTrips ?? 1, this.estUnitMem(unit));
+    return this.holding.holders(unit, isMarket(item) ? () => 1 : () => this.guessTrips(item as CityId, this.latest()), this.estUnitMem(unit));
   }
   /** solving workers already holding `item` (read-only; never places an unplaced/bare unit in `holding`) */
   placedHolders(item: string): readonly number[] {

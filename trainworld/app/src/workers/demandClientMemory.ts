@@ -336,6 +336,12 @@ export class DemandClientMemory {
     return m?.heap ? Math.max(m.heap[0] * MEM_NEED[0], m.solvePeak * MEM_NEED[1]) + MEM_BASE : null;
   }
 
+  /** each solving worker's working memory in its last solve, as the WASM it grows: its heap's peak over the heap the
+   * solve left */
+  solveWork(): number[] {
+    return Array.from({ length: this.h.computeN }, (_, i) => Math.max(0, (this.mem[i]?.heap?.[1] ?? 0) - (this.mem[i]?.heap?.[0] ?? 0)) * MEM_NEED[1]);
+  }
+
   /** The workers above their need by MEM_OVER and MEM_FREE; not one restarted since when neither its
    * memory nor its need has moved by MEM_FREE (a restart would give nothing back). */
   private overNeed(): { i: number; wasm: number; need: number }[] {

@@ -16,12 +16,15 @@ const MARKET_SHARE = 0.4;
 export const PERIOD_COST: readonly number[] = [126, 125, 120, 120, 67];
 const PERIOD_COST_SUM = PERIOD_COST.reduce((a, b) => a + b, 0);
 
-/** T-3373 B stage 8: per-population measured costs kept in the save header (`[p0..p4 pass ms, open ms?, mem MB?]`) */
+/** T-3373 B stage 8: per-population measured costs kept in the save header (`[p0..p4 pass ms, open ms?, mem MB?]`; mem
+ * is a copy's whole bytes, held and working) */
 export type SavedCosts = Record<string, number[]>;
 /** T-3373 B stage 8: a unit's holder diff from a plan or re-deal */
 export interface RedealChange { unit: string; remove: number[]; add: number[] }
-/** Measured cost/memory/opening for one unit */
-export interface UnitMeasure { cost?: number[]; mem?: number; open?: number }
+/** Measured cost/memory/opening for one unit. `mem`: the bytes its open held; `work`: the bytes a holder's solve of it
+ * takes on top (`noteWork`), which each copy costs too: a heavily built zone's solve took 640-670 MB on every worker
+ * solving it beside 6 MB held (Belgrade), so copies counted by held bytes passed the Auto cap */
+export interface UnitMeasure { cost?: number[]; mem?: number; open?: number; work?: number }
 
 /**
  * T-3373 B (`?split=1`): the page's holding plan. Each unit has one or more solving holders (`holders`) and a
@@ -34,6 +37,8 @@ export class Holding {
   private cost = new Map<string, number>();
   private memEst = new Map<string, number>();
   private measured = new Map<string, UnitMeasure>();
+  /** Auto's share cap is on (`planRoom`): a zone whose working bytes no solve has measured is not copied yet */
+  capped = false;
   private n: number;
   constructor(n: number) { this.n = n; }
   get workers() { return this.n; }
@@ -58,9 +63,34 @@ export class Holding {
   noteMeasured(unit: string, data: { cost?: readonly number[]; mem?: number; open?: number }) {
     const cur = this.measured.get(unit) ?? {};
     if (data.cost && data.cost.length === PERIOD_COST.length && sum(data.cost) > 0) cur.cost = data.cost.slice();
-    if (data.mem !== undefined && Number.isFinite(data.mem) && data.mem > 0) cur.mem = data.mem;
+    if (data.mem !== undefined && Number.isFinite(data.mem) && data.mem > 0) {
+      // a seeded mem is a copy's whole (`savedCosts`): what the open did not hold of it is the working part
+      cur.work ??= Math.max(0, (cur.mem ?? data.mem) - data.mem);
+      cur.mem = data.mem;
+    }
     if (data.open !== undefined && Number.isFinite(data.open) && data.open >= 0) cur.open = data.open;
     this.measured.set(unit, cur);
+  }
+
+  /** each solving worker's working bytes in its last solve (`work[w]`). A pass's tables are freed before the next, so
+   * a worker's peak is its costliest pass's: it goes to the unit with the costliest period there, the others solved
+   * there take none from it, and a unit keeps the most any worker gave it */
+  noteWork(work: readonly number[]) {
+    const top = new Array<string>(this.n).fill(""), most = new Map<string, number>();
+    const solved = [...this.solverMap].filter(([unit]) => this.measured.get(unit)?.cost);
+    const passes = solved.flatMap(([unit, sv]) => this.measured.get(unit)!.cost!.map((ms, q) => ({ ms, unit, w: sv[q] })));
+    // cheapest first, so each worker ends at its costliest pass's unit
+    for (const p of passes.sort((a, b) => a.ms - b.ms)) top[p.w] = p.unit;
+    top.forEach((unit, w) => most.set(unit, Math.max(most.get(unit) ?? 0, work[w] ?? 0)));
+    for (const [unit] of solved) this.measured.get(unit)!.work = most.get(unit) ?? 0;
+  }
+
+  private unsized(m?: UnitMeasure) { return this.capped && m?.work === undefined ? { unsized: Infinity } : {}; }
+
+  /** the bytes a copy of `unit` takes: held (measured, else `fallback`) and working */
+  private copyBytes(unit: string, fallback: number | undefined): number {
+    const m = this.measured.get(unit);
+    return (m?.mem ?? fallback ?? this.memEst.get(unit) ?? 0) + (m?.work ?? 0);
   }
 
   /** T-3373 B stage 8: measured costs for all placed units, compact integer form for the save header */
@@ -71,7 +101,7 @@ export class Holding {
       if (!m?.cost || sum(m.cost) <= 0) continue;
       const row = m.cost.map((x) => Math.max(0, Math.round(x)));
       const open = m.open !== undefined ? Math.max(0, Math.round(m.open)) : 0;
-      const memMB = m.mem !== undefined ? Math.max(0, Math.round(m.mem / 2 ** 20)) : 0;
+      const memMB = m.mem !== undefined ? Math.max(0, Math.round((m.mem + (m.work ?? 0)) / 2 ** 20)) : 0;
       if (memMB > 0) row.push(open, memMB);
       else if (open > 0) row.push(open);
       out[unit] = row;
@@ -97,8 +127,8 @@ export class Holding {
       const known = !!m?.cost && sum(m.cost) > 0;
       const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (t * msPerTrip * w) / PERIOD_COST_SUM);
       totalCityCost += sum(cost);
-      const mem = m?.mem ?? s.mem ?? this.memEst.get(s.id) ?? 0;
-      out.push({ id: s.id, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }) });
+      const mem = this.copyBytes(s.id, s.mem);
+      out.push({ id: s.id, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }), ...this.unsized(m) });
     }
     const mkt = specs.find((s) => s.id === MARKET_UNIT);
     if (mkt) {
@@ -106,8 +136,8 @@ export class Holding {
       const known = !!m?.cost && sum(m.cost) > 0;
       const estTotal = totalCityCost > 0 ? (totalCityCost * MARKET_SHARE) / (1 - MARKET_SHARE) : msPerTrip;
       const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (estTotal * w) / PERIOD_COST_SUM);
-      const mem = m?.mem ?? mkt.mem ?? this.memEst.get(MARKET_UNIT) ?? 0;
-      out.push({ id: MARKET_UNIT, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }) });
+      const mem = this.copyBytes(MARKET_UNIT, mkt.mem);
+      out.push({ id: MARKET_UNIT, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }), ...this.unsized(m) });
     }
     return out;
   }
@@ -166,11 +196,11 @@ export class Holding {
     return best;
   }
 
-  /** `unit`'s solving holders (ascending), placed on the least loaded worker if it has none */
-  holders(unit: string, cost = 1, mem = 0): number[] {
+  /** `unit`'s solving holders (ascending), placed on the least loaded worker if it has none (`cost` worked out only then) */
+  holders(unit: string, cost: () => number = () => 1, mem = 0): number[] {
     let hs = this.of.get(unit);
     if (!hs) {
-      const c = Math.max(1, cost);
+      const c = Math.max(1, cost());
       this.cost.set(unit, c);
       if (mem > 0) this.memEst.set(unit, mem);
       const w = unit === MARKET_UNIT ? this.marketAt() : this.place(unit, c, this.n);
@@ -182,7 +212,7 @@ export class Holding {
   }
 
   /** `unit`'s primary holder, placed now if it has none */
-  holder(unit: string, cost = 1): number { return this.holders(unit, cost)[0]; }
+  holder(unit: string, cost = 1): number { return this.holders(unit, () => cost)[0]; }
   /** `unit`'s primary holder if placed, else undefined */
   placed(unit: string): number | undefined { return this.of.get(unit)?.[0]; }
   /** all solving holders of `unit` if placed, else undefined */
@@ -338,6 +368,8 @@ export interface PlanUnit {
   open?: number;
   /** `cost` is worked out from trips (`MARKET_SHARE` for the market), none of its passes measured */
   guess?: boolean;
+  /** Infinity while no solve has measured the working bytes a copy takes: a capped plan then makes no copy of it */
+  unsized?: number;
 }
 
 export interface Plan {
@@ -365,7 +397,9 @@ export interface PlanInput {
 }
 
 const sum = (a: readonly number[]) => a.reduce((s, x) => s + x, 0);
-const byCost = (a: PlanUnit, b: PlanUnit) => sum(b.cost) - sum(a.cost) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const extra = ({ unsized = 0 }: PlanUnit) => unsized;
+const copyMem = (u: PlanUnit) => u.mem + extra(u);
+const byCost =(a: PlanUnit, b: PlanUnit) => sum(b.cost) - sum(a.cost) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** the plan's loads and memory, from its holders and solvers */
 export function measure(units: readonly PlanUnit[], workers: number, holders: Record<string, number[]>, solver: Record<string, number[]>, room = Infinity): Plan {
@@ -471,7 +505,7 @@ export function planHolding(input: PlanInput, periodsOf?: (w: number) => readonl
   if (!plan.fits) { const flat = laid(input, false); if (flat.fits) plan = flat; }
   if (periodsOf && units.length) {
     const today = everywhere(units, workers, periodsOf, room);
-    if (today.fits && sum(today.mem) <= totalRoom && spanOf(units, today) < spanOf(units, plan) - 1e-9) return today;
+    if (today.fits && sum(today.mem) + sum(units.map(extra)) <= totalRoom && spanOf(units, today) < spanOf(units, plan) - 1e-9) return today;
   }
   return plan;
 }
@@ -491,7 +525,7 @@ function laid({ units, workers, room, totalRoom = Infinity, over = 0.15 }: PlanI
     const hs = [w];
     if (hedge && u.guess && workers > 1 && sum(u.cost) >= even * HEDGE) {
       const most = Math.min(workers, u.cost.length);
-      for (let free = fit.filter((x) => x !== w); hs.length < most && free.length && totalMem + u.mem <= totalRoom; ) {
+      for (let free = fit.filter((x) => x !== w); hs.length < most && free.length && totalMem + copyMem(u) <= totalRoom; ) {
         const v = leastOf(free, load);
         hs.push(v);
         free = free.filter((x) => x !== v);
@@ -513,7 +547,7 @@ function laid({ units, workers, room, totalRoom = Infinity, over = 0.15 }: PlanI
     const mine = order.filter((u) => solver[u.id].includes(top)).sort((a, b) => onTop(b) - onTop(a) || byCost(a, b));
     let done = false;
     for (const u of mine) {
-      const free = all.filter((w) => !holders[u.id].includes(w) && mem[w] + u.mem <= room && totalMem + u.mem <= totalRoom);
+      const free = all.filter((w) => !holders[u.id].includes(w) && mem[w] + u.mem <= room && totalMem + copyMem(u) <= totalRoom);
       if (!free.length) continue;
       const v = leastOf(free, load);
       const hs = [...holders[u.id], v].sort((a, b) => a - b);

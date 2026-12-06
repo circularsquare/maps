@@ -12,10 +12,12 @@ import { CITIES, zoneBox, zonesNearBox, type CityId } from "../game/cities";
 import { cityBoundary } from "../game/boundaries";
 import { M_PER_DEG } from "../game/frame";
 
-/** The 3 km walk plus a margin: cell centres lie a little outside the boundary (blocks are spread
+/** the work or activity end's walk to a station (sim `walk_cutoff_m`) */
+const WALK_M = 3000;
+/** The walk plus a margin: cell centres lie a little outside the boundary (blocks are spread
  * over the H3 cells they touch) and the packs' equirectangular frames differ slightly from this
  * test's. */
-export const REACH_M = 4500;
+export const REACH_M = WALK_M + 1500;
 
 export interface Footprint {
   id: CityId;
@@ -426,6 +428,20 @@ export function touchesBox(f: Footprint, w: number, s: number, e: number, n: num
     }
   }
   return distanceTo(f, (w + e) / 2, (s + n) / 2) === 0;
+}
+
+/**
+ * The share of zone `f`'s local trips stations (lon, lat pairs) can serve: the stations that reach it, each a walk's
+ * circle of its area, capped at all of it. A zone's passes follow the trips that can ride, not all its trips
+ * (Belgrade: the zone holding the network did 72% of the passes with 23% of the trips). The area is the footprint's
+ * box, so the share is never overstated by it; overlapping circles overstate it, which the cap bounds.
+ */
+export function servedShare(f: Footprint, stations: ArrayLike<number>): number {
+  let n = 0;
+  for (let k = 0; k < stations.length; k += 2) if (reaches(f, stations[k], stations[k + 1])) n++;
+  const [w, s, e, north] = f.bbox;
+  const area = (e - w) * M_PER_DEG * Math.cos((((s + north) / 2) * Math.PI) / 180) * (north - s) * M_PER_DEG;
+  return Math.min(1, (n * Math.PI * WALK_M * WALK_M) / area);
 }
 
 /** The cities whose packs some station (lon, lat pairs) can change. */
