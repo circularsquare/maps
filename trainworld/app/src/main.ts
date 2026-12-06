@@ -15,7 +15,7 @@ import "./ui/zenmaru.css";
 import "./i18n/huninn.css";
 import "./i18n/hanziround.css";
 import { computed, effect } from "@preact/signals";
-import { h, render } from "preact";
+import { Fragment, h, render } from "preact";
 import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
@@ -120,7 +120,7 @@ import { MapSky, TopBar } from "./ui/TopBar";
 import { cycleDemandEnd, MapTopLeft } from "./ui/DemandSelector";
 import { diagramShown, startDiagramView } from "./diagram/view";
 import { BlueprintBar } from "./ui/Blueprint";
-import { MapToolBar } from "./ui/ToolBar";
+import { MapToolBar, ModeAura } from "./ui/ToolBar";
 import { startTroubleList } from "./ui/TroubleList";
 import { startZoomButtons } from "./ui/ZoomButtons";
 import { mountGuide } from "./ui/Guide";
@@ -238,29 +238,27 @@ if (!VIDEO) {
 const demandSelectorRoot = document.createElement("div");
 map.getContainer().appendChild(demandSelectorRoot);
 render(h(MapTopLeft, null), demandSelectorRoot); // the demand buttons and the stations full alert (T-231)
-// T-2657: demand stopped for good: the notice at the top centre; Reload writes the autosave first
-const demandStoppedRoot = document.createElement("div");
-map.getContainer().appendChild(demandStoppedRoot);
 // the notices below can fire before the clock client exists (the graphics lost while the game loads): nothing to save then
 let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
 // T-4408: through the slot switch's own save, which waits for the write and says if it failed
 retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again with fewer workers
-render(h(DemandStopped, { save: saveGame }), demandStoppedRoot);
 // T-3582: the browser refused the page graphics mid-game: the game is saved before the player restarts the browser
 onGraphicsGone(() => { void saveGame(); });
-// T-2962: a file of this tab gone from the server after a publish: a notice with Reload, which saves first
-const newVersionRoot = document.createElement("div");
-map.getContainer().appendChild(newVersionRoot);
-render(h(NewVersion, { save: saveGame }), newVersionRoot);
-// T-3314: the clock worker or the demand pool has gone quiet for minutes: a notice with Reload
-const figuresStoppedRoot = document.createElement("div");
-map.getContainer().appendChild(figuresStoppedRoot);
-render(h(FiguresStopped, { save: saveGame }), figuresStoppedRoot);
-// T-4109: the track model stopped: a notice with Reload
-const modelStoppedRoot = document.createElement("div");
-map.getContainer().appendChild(modelStoppedRoot);
-render(h(ModelStopped, null), modelStoppedRoot);
+// T-5512: single top-centre stack so tool bars, selection bar, and error notices (T-2657, T-2962, T-3314, T-4109) never overlap
+const topCenterRoot = document.createElement("div");
+topCenterRoot.className = "map-top-center";
+map.getContainer().appendChild(topCenterRoot);
+render(h(Fragment, null,
+  h(MapToolBar, null),
+  h(BlueprintBar, null),
+  h("div", { class: "map-top-notices" },
+    h(DemandStopped, { save: saveGame }),
+    h(NewVersion, { save: saveGame }),
+    h(FiguresStopped, { save: saveGame }),
+    h(ModelStopped, null),
+  ),
+), topCenterRoot);
 // T-5477: a runtime invariant of the track model broken (dev builds and 8800 only)
 if (INVARIANTS_ON) {
   const invariantRoot = document.createElement("div");
@@ -289,12 +287,9 @@ if (lastDied) {
   map.getContainer().appendChild(retryRoot);
   render(h(RetryNote, null), retryRoot);
 }
-const blueprintBarRoot = document.createElement("div");
-map.getContainer().appendChild(blueprintBarRoot);
-render(h(BlueprintBar, null), blueprintBarRoot); // T-353: the Select tool's Disable and Enable at the top centre
-const toolBarRoot = document.createElement("div");
-map.getContainer().appendChild(toolBarRoot);
-render(h(MapToolBar, null), toolBarRoot); // T-2282, T-2284: the track and station bars in its place, and the mode's aura
+const modeAuraRoot = document.createElement("div");
+map.getContainer().appendChild(modeAuraRoot);
+render(h(ModeAura, null), modeAuraRoot); // T-2284: the mode's aura round the whole map
 const skyRoot = document.createElement("div");
 map.getContainer().appendChild(skyRoot);
 render(h(MapSky, null), skyRoot); // T-1868: the day and night picture at the map's top right

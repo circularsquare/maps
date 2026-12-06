@@ -19,7 +19,7 @@ const TAG_PAD = 4;
 
 /** Place a map hover tag (`tw` x `th`) near pointer `(px, py)` inside a `cw` x `ch` container,
  * preferring below-right (or above-right when `above` is true), clamped to the container and
- * shifted clear of any `avoid` boxes (such as `.blueprint-bar` or `.tool-bar`). */
+ * shifted clear of any `avoid` boxes (such as `.blueprint-bar`, `.tool-bar`, or `.demand-stopped-note`). */
 export function placeMapTagRect(
   px: number, py: number, tw: number, th: number, cw: number, ch: number,
   above = false, avoid: readonly TagRect[] = [],
@@ -54,11 +54,11 @@ export function placeMapTagRect(
   return [Math.round(prefX), Math.round(prefY)];
 }
 
-/** Place a visible map hover tag near `(px, py)` inside `box`, keeping it clear of `.blueprint-bar` and `.tool-bar`. */
+/** Place a visible map hover tag near `(px, py)` inside `box`, keeping it clear of `.blueprint-bar`, `.tool-bar`, and `.demand-stopped-note`. */
 export function placeMapTag(tag: HTMLElement, box: HTMLElement, px: number, py: number, above = false, boxRect?: DOMRect) {
   const br = boxRect ?? box.getBoundingClientRect();
   const avoid: TagRect[] = [];
-  for (const bar of box.querySelectorAll<HTMLElement>(".blueprint-bar, .tool-bar")) {
+  for (const bar of box.querySelectorAll<HTMLElement>(".blueprint-bar, .tool-bar, .demand-stopped-note")) {
     const r = bar.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) avoid.push({ l: r.left - br.left, t: r.top - br.top, r: r.right - br.left, b: r.bottom - br.top });
   }

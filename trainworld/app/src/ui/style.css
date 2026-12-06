@@ -1514,13 +1514,18 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .map-top-row { max-width: calc(100cqw / var(--ui, 1) - var(--sky-w) - 30px); }
 .map-find { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 .demand-selector { display: flex; flex-wrap: wrap; max-width: 100%; }
-/* T-2657: demand stopped for good, top centre above the other bars; the error is the small line under it */
-.demand-stopped-note { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 8; zoom: var(--ui, 1);
-  width: max-content; max-width: calc(100% - 20px); padding: 8px 10px; background: var(--bg); border: 1px solid var(--bad);
-  color: var(--text); font-size: 13px; }
-@container map-column (max-width: 1350px) { .demand-stopped-note { top: 46px; } }
-@container map-column (max-width: 1000px) { .demand-stopped-note { top: 80px; } }
-@container map-column (max-width: 680px) { .demand-stopped-note { top: 148px; } }
+/* T-5512: single top-centre stack for tool bars, selection bar, and error notices so they never overlap */
+.map-top-center { position: absolute; left: 0; right: 0; top: calc(10px * var(--ui, 1));
+  display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--ui, 1)); pointer-events: none; }
+.map-top-center > *, .map-top-notices > * { pointer-events: auto; }
+.map-top-notices { display: contents; pointer-events: none; }
+@container map-column (max-width: 1350px) { .map-top-center { top: calc(46px * var(--ui, 1)); } }
+@container map-column (max-width: 1000px) { .map-top-center { top: calc(80px * var(--ui, 1)); } }
+@container map-column (max-width: 680px) { .map-top-center { top: calc(148px * var(--ui, 1)); } }
+@container map-column (max-width: 520px) { .map-top-center { top: calc(178px * var(--ui, 1)); } }
+/* T-2657: demand stopped for good, stacked under any top-centre bar; the error is the small line under it */
+.demand-stopped-note { position: relative; z-index: 8; zoom: var(--ui, 1); width: max-content; max-width: calc(100% - 20px);
+  padding: 8px 10px; background: var(--bg); border: 1px solid var(--bad); color: var(--text); font-size: 13px; }
 /* T-2802: low on the map and clear of the tutorial's card; taps go through the words, only the close button takes them */
 .no-market-note { position: absolute; left: 8px; right: 8px; bottom: 26px; z-index: 8; zoom: var(--ui, 1); display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 4px 4px 4px 10px; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-size: 13px; pointer-events: none; }
@@ -1532,8 +1537,8 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .install-acts { flex: none; display: flex; align-items: center; gap: 4px; }
 body:has(.guide.open) .install-banner { display: none; }
 @media not ((max-width: 600px) and (min-height: 560px)) { body:has(.guide) .install-banner { display: none; } }
-.dsn-row { display: flex; align-items: center; gap: 10px; }
-.dsn-row span { min-width: 0; }
+.dsn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dsn-row span { flex: 1 1 200px; min-width: 0; }
 .dsn-row .btn { flex: none; border-color: var(--bad); color: var(--bad); }
 .dsn-detail { margin-top: 4px; max-width: 460px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .demand-selector .btn { font-size: 12px; padding: 4px 8px; }
@@ -1817,9 +1822,8 @@ button.save-add:hover { color: var(--text); }
 .blueprint-items .val { flex: none; white-space: nowrap; }
 .blueprint-construct { width: 100%; }
 .blueprint-pick { margin-top: 14px; }
-/* T-353: the Select tool's bar at the map's top centre, level with the demand buttons. Lower on narrower
-   maps, where the demand buttons with the status tag (T-349) and the search box take the row. */
-.blueprint-bar, .tool-bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 6px 8px;
+/* T-353: the Select and tool bars inside .map-top-center */
+.blueprint-bar, .tool-bar { position: relative; z-index: 7; display: flex; align-items: center; gap: 6px 8px;
   padding: 6px 8px 6px 12px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
   /* T-841: 260 px kept clear each side (the tool panel, the debug panel); a narrower map wraps the bar's groups onto more rows */
   flex-wrap: wrap; justify-content: center; width: max-content; max-width: max(300px, calc(100% - 600px)); }
@@ -1839,9 +1843,6 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .bp-limit .stepper .btn { height: 28px; width: 28px; min-width: 28px; }
 .blueprint-bar .bp-limit .stepper .v { height: 28px; }
 .blueprint-bar .group.purpose-lines { flex: 1 1 100%; flex-wrap: wrap; max-height: 5.5em; overflow-y: auto; }
-@container map-column (max-width: 1350px) { .blueprint-bar, .tool-bar { top: 46px; } }
-@container map-column (max-width: 1000px) { .blueprint-bar, .tool-bar { top: 80px; } }
-@container map-column (max-width: 680px) { .blueprint-bar, .tool-bar { top: 148px; } }
 /* T-2282: the track and station tools' bars in the selection bar's box and place; the track bar's two
    rows, the level buttons as the Build tab had them */
 /* T-2600: the bars' text at the map controls' 12 px, the level numbers bigger (T-2522 had all at 14) */
@@ -1863,12 +1864,10 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .dim, .tool-bar .stepper.dim .v { color: var(--rule); }
 .tool-bar .btn.icon svg { width: 19px; height: 19px; }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
-/* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in
-   grey, the purple bubble; the selection bar under the bar (its 28 px buttons, 6 px padding, 3 px of border, a 6 px gap) */
+/* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in grey, the purple bubble */
 .select-bar .sm-blueprint { color: #2f62b3; }
 :root[data-shade="dark"] .select-bar .sm-blueprint { color: #8db6ee; }
 .select-bar .sm-track { color: var(--muted); }
-.blueprint-bar.under-bar { margin-top: 49px; }
 /* T-2284: the click mode's colour round the map, full at the edge and gone 8 px in; nothing at the
    map's edges sits within it (the tool notes, the attribution, the phone bars are 10 px in) */
 .mode-aura { position: absolute; inset: 0; z-index: 6; pointer-events: none;
@@ -2502,7 +2501,6 @@ html.no-blueprints .stn-label.plan { display: none; }
   padding: 8px 10px 10px; background: color-mix(in srgb, var(--yellow) 24%, var(--bg)); color: var(--text);
   zoom: var(--ui, 1); }
 :root[data-shade="dark"] .guide { background: color-mix(in srgb, var(--yellow) 14%, var(--bg)); }
-.choosing .guide { visibility: hidden; }
 .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .guide-title { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; text-align: left; cursor: default; }
 .guide-x { width: 22px; min-width: 22px; height: 22px; margin: -2px -4px 0 0; border-color: transparent; background: none; }
@@ -2524,7 +2522,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   background: #f2c200; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
 .keep-dot:hover::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 55%, transparent); }
 .map-find:has(.map-search:not(.closed)) .keep-dot { display: none; }
-.choosing .keep-dot { visibility: hidden; }
+.choosing :is(.guide, .keep-dot, .trouble, .map-zoom) { visibility: hidden; }
 /* a phone held upright (T-951): the heading and the step in hand, all six after a tap on the heading */
 @media (max-width: 600px) and (min-height: 560px) {
   .guide { width: 184px; }
@@ -2535,11 +2533,9 @@ html.no-blueprints .stn-label.plan { display: none; }
 /* T-1433: the trouble list in the map's lower right corner, as far in from the bottom as from the right (T-2571); quiet when shut */
 .trouble { position: absolute; right: 10px; bottom: 10px; z-index: 4; zoom: var(--ui, 1);
   display: flex; flex-direction: column; align-items: flex-end; max-width: calc(100% - 20px); }
-.choosing .trouble { visibility: hidden; }
 /* T-3268: zoom buttons stacked at the map's right edge, halfway down, clear of the corners' sky, trouble list and attribution */
 .map-zoom { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 3; zoom: var(--ui, 1);
   display: flex; flex-direction: column; gap: 4px; }
-.choosing .map-zoom { visibility: hidden; }
 /* T-2125: what the last edit did, under the view rows at the upper left: text on the map with a halo,
    no box, each figure after a green up or red down arrow; the passing note (the feedback's "sent", T-2166) in the same look */
 .edit-note { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; font-size: 12px; color: var(--text);
@@ -2582,8 +2578,6 @@ html.no-blueprints .stn-label.plan { display: none; }
   .sky-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 4px; }
   .sky-status .status-tag { width: max-content; max-width: calc(100cqw - 20px); }
   #map:has(.sky-status .status-tag) .guide { top: 66px; }
-  .blueprint-bar { top: 178px; }
-  .blueprint-bar.under-bar { top: 148px; }
 }
 /* T-1868: with no room for the picture beside the demand row, the purpose filter goes first */
 @container map-column (max-width: 460px) {
@@ -2597,8 +2591,13 @@ html.no-blueprints .stn-label.plan { display: none; }
    (names in the hovers); the tool notes sit right above it */
 .blueprint-bar .bp-level, .blueprint-bar .bp-ico, .blueprint-bar .bp-short, .blueprint-levels { display: none; }
 @media (max-width: 600px) and (min-height: 560px) {
+  /* T-5512: dissolve desktop stack so bars dock at bottom while notices stay stacked at top centre */
+  .map-top-center { display: contents; }
+  .map-top-notices { position: absolute; left: 0; right: 0; top: calc(148px * var(--ui, 1)); z-index: 8;
+    display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--ui, 1)); pointer-events: none; }
+  @container map-column (max-width: 520px) { .map-top-notices { top: calc(178px * var(--ui, 1)); } }
   /* T-2284: 10 px in from the map's edges, clear of the mode aura */
-  .blueprint-bar, .tool-bar { top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
+  .blueprint-bar, .tool-bar { position: absolute; top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
     flex-wrap: nowrap; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
   /* T-2282: the track bar in one row; the level, track type and target speed one button each, opening their choices above it */
   .tool-bar { flex-direction: row; align-items: center; }
@@ -2632,11 +2631,10 @@ html.no-blueprints .stn-label.plan { display: none; }
   }
   #main:has(.tool-bar-pop, .blueprint-levels) #tools { visibility: hidden; }
   .blueprint-bar > * { flex: none; }
-  .blueprint-bar .bp-label { display: none; }
+  .blueprint-bar .bp-label, .blueprint-bar .bp-levels { display: none; }
   .blueprint-bar .bp-short { display: inline; }
   .blueprint-bar .count { min-width: 0; display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
   .blueprint-bar .bp-ico { display: inline-flex; }
-  .blueprint-bar .bp-levels { display: none; }
   .blueprint-bar .btn, .blueprint-bar .btn.bp-level { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); padding: 0; }
   /* T-3746: the bar is the track's only controls, the speed limit included, so the row scrolls; buttons that are only words keep their padding */
   .blueprint-bar > .btn.text:not(:has(svg)), .blueprint-bar > .group > .btn:not(:has(svg)), .blueprint-bar .bp-limit > .btn { padding: 0 8px; }

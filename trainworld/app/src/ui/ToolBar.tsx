@@ -338,15 +338,14 @@ function DeleteBar() {
   );
 }
 
-/** The map's tool bar for the track, station, Delete and Select tools, and the aura while a click does anything
- * but select (the selection bar is `BlueprintBar`). */
-export function MapToolBar() {
+/** The click mode's colour border round the map; mounted directly in `#map` so `inset: 0` spans the whole map. */
+export function ModeAura() {
   const mode = clickMode.value;
+  return mode !== "select" ? <div class="mode-aura" style={{ "--mode": clickColour(mode) }} /> : null;
+}
+
+/** The map's tool bar for the track, station, Delete and Select tools (the selection bar is `BlueprintBar`). */
+export function MapToolBar() {
   const tl = tool.value;
-  return (
-    <>
-      {mode !== "select" && <div class="mode-aura" style={{ "--mode": clickColour(mode) }} />}
-      {tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null}
-    </>
-  );
+  return tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null;
 }
