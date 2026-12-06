@@ -55,3 +55,14 @@ export async function patientFetch(input: string, init: RequestInit = {}, stallM
   Object.defineProperty(out, "url", { value: r.url });
   return out;
 }
+
+/** Cache a promise by key, forgetting it on rejection (transient failure) while keeping resolved values (including null for a missing file). */
+export function keepUnlessRejected<K, V>(cache: Map<K, Promise<V>>, key: K, make: () => Promise<V>): Promise<V> {
+  let p = cache.get(key);
+  if (!p) {
+    p = make();
+    cache.set(key, p);
+    p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
+  }
+  return p;
+}

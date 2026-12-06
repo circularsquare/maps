@@ -21,7 +21,7 @@ import { SHADES } from "../game/shadeTable";
 import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
-import { patientFetch } from "../workers/patientFetch";
+import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { shadeColours } from "../game/shades";
 import { firstSymbolId } from "./basemap";
@@ -100,21 +100,19 @@ const cellKey = (lng: number, lat: number) => Math.floor((lat + 90) / CELL) * 40
 
 interface Region { cc: string; rings: number[][]; boxes: [number, number, number, number][] }
 type RegionList = { base: string; regions: Region[] };
-let regionList: Promise<RegionList | null> | null = null;
-const regions = () => {
-  if (regionList) return regionList;
-  const p: Promise<RegionList | null> = regionsJson().then((j) => j && {
-    base: j.base,
-    regions: Object.entries(j.regions).map(([cc, r]) => {
-      const rings = r.parts.map((ring) => ring.flat());
-      return { cc, rings, boxes: rings.map((ring) => ringBox(ring)) };
-    }),
-  });
-  regionList = p;
-  // T-4724: a failed load is forgotten, so the next pan or click asks again
-  void p.then((r) => { if (!r && regionList === p) regionList = null; });
-  return p;
-};
+const regionList = new Map<number, Promise<RegionList>>();
+const regions = () =>
+  keepUnlessRejected(regionList, 0, async () => {
+    const j = await regionsJson();
+    if (!j) throw new Error("regions.json unreachable");
+    return {
+      base: j.base,
+      regions: Object.entries(j.regions).map(([cc, r]) => {
+        const rings = r.parts.map((ring) => ring.flat());
+        return { cc, rings, boxes: rings.map((ring) => ringBox(ring)) };
+      }),
+    };
+  }).catch(() => null);
 
 const files = new Map<string, Promise<Stations | null>>();
 const ready = new Map<string, Stations>();
@@ -123,64 +121,54 @@ const extraFiles = new Map<string, Promise<Stations | null>>();
 const extraReady = new Map<string, Stations>();
 
 function extraStationsOf(base: string, cc: string): Promise<Stations | null> {
-  let p = extraFiles.get(cc);
-  if (!p) {
-    p = realExtraManifest(base).then(async (man) => {
-      const list = man._stations as Record<string, number> | undefined;
-      if (!list || !(cc in list)) return null;
-      const r = await patientFetch(`${realExtraBase(base)}${cc}_extra_stations.json`); // i18n-ignore: URL or file path
-      if (!r.ok) return null;
-      const raw = (await r.json()) as { stations?: { n?: string; e?: string; x: number; y: number; k?: string }[] };
-      const listSt = raw.stations ?? [];
-      const st: Stations = { lng: new Float64Array(listSt.length), lat: new Float64Array(listSt.length), name: [], english: [], local: [], lines: [], extraKind: [], grid: new Map() };
-      listSt.forEach((s, i) => {
-        st.lng[i] = s.x;
-        st.lat[i] = s.y;
-        const n = s.n ?? "", e = s.e ?? "";
-        st.name.push(shownName(n, e));
-        st.english.push(englishName(n, e));
-        st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
-        st.lines.push([]);
-        st.extraKind!.push(s.k === "construction" ? "construction" : "abandoned");
-        const k = cellKey(s.x, s.y);
-        (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
-      });
-      extraReady.set(cc, st);
-      return st;
+  return keepUnlessRejected(extraFiles, cc, async () => {
+    const man = await realExtraManifest(base);
+    const list = man._stations as Record<string, number> | undefined;
+    if (!list || !(cc in list)) return null;
+    const r = await patientFetch(`${realExtraBase(base)}${cc}_extra_stations.json`); // i18n-ignore: URL or file path
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`${r.status} ${r.url}`);
+    const raw = (await r.json()) as { stations?: { n?: string; e?: string; x: number; y: number; k?: string }[] };
+    const listSt = raw.stations ?? [];
+    const st: Stations = { lng: new Float64Array(listSt.length), lat: new Float64Array(listSt.length), name: [], english: [], local: [], lines: [], extraKind: [], grid: new Map() };
+    listSt.forEach((s, i) => {
+      st.lng[i] = s.x;
+      st.lat[i] = s.y;
+      const n = s.n ?? "", e = s.e ?? "";
+      st.name.push(shownName(n, e));
+      st.english.push(englishName(n, e));
+      st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
+      st.lines.push([]);
+      st.extraKind!.push(s.k === "construction" ? "construction" : "abandoned");
+      const k = cellKey(s.x, s.y);
+      (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
     });
-    extraFiles.set(cc, p);
-    p.catch(() => { if (extraFiles.get(cc) === p) extraFiles.delete(cc); });
-  }
-  return p.catch(() => null);
+    extraReady.set(cc, st);
+    return st;
+  }).catch(() => null);
 }
 
 function stationsOf(base: string, cc: string): Promise<Stations | null> {
-  let p = files.get(cc);
-  if (!p) {
-    p = patientFetch(`${base}data/${cc}/stations.json`).then(async (r) => { // i18n-ignore: URL or file path
-      if (!r.ok) throw new Error(`${r.status} ${r.url}`);
-      const raw = (await r.json()) as { stations: Record<string, { n?: string; e?: string; x: number; y: number; l?: string[]; j?: number }> };
-      const list = Object.values(raw.stations).filter((s) => !s.j);
-      const st: Stations = { lng: new Float64Array(list.length), lat: new Float64Array(list.length), name: [], english: [], local: [], lines: [], grid: new Map() };
-      list.forEach((s, i) => {
-        st.lng[i] = s.x;
-        st.lat[i] = s.y;
-        const n = s.n ?? "", e = s.e ?? "";
-        st.name.push(shownName(n, e));
-        st.english.push(englishName(n, e));
-        st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
-        st.lines.push(s.l ?? []);
-        const k = cellKey(s.x, s.y);
-        (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
-      });
-      ready.set(cc, st);
-      return st;
+  return keepUnlessRejected(files, cc, async () => {
+    const r = await patientFetch(`${base}data/${cc}/stations.json`); // i18n-ignore: URL or file path
+    if (!r.ok) throw new Error(`${r.status} ${r.url}`);
+    const raw = (await r.json()) as { stations: Record<string, { n?: string; e?: string; x: number; y: number; l?: string[]; j?: number }> };
+    const list = Object.values(raw.stations).filter((s) => !s.j);
+    const st: Stations = { lng: new Float64Array(list.length), lat: new Float64Array(list.length), name: [], english: [], local: [], lines: [], grid: new Map() };
+    list.forEach((s, i) => {
+      st.lng[i] = s.x;
+      st.lat[i] = s.y;
+      const n = s.n ?? "", e = s.e ?? "";
+      st.name.push(shownName(n, e));
+      st.english.push(englishName(n, e));
+      st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
+      st.lines.push(s.l ?? []);
+      const k = cellKey(s.x, s.y);
+      (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
     });
-    files.set(cc, p);
-    // a failed fetch is forgotten, so the next caller tries again
-    p.catch(() => { if (files.get(cc) === p) files.delete(cc); });
-  }
-  return p.catch(() => null);
+    ready.set(cc, st);
+    return st;
+  }).catch(() => null);
 }
 
 const inBox = (b: [number, number, number, number], lng: number, lat: number) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
@@ -252,20 +240,14 @@ export const realStationUnder = (lng: number, lat: number) => nameUnder(lng, lat
 
 export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
   /** line id -> kind, per region, read for the marks only */
-  const kinds = new Map<string, Promise<Map<string, string> | null>>();
-  const kindsOf = (base: string, cc: string) => {
-    let p = kinds.get(cc);
-    if (!p) {
-      p = patientFetch(`${base}data/${cc}/lines.json`) // i18n-ignore: URL or file path
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((j: { lines: { id: string; kind?: string }[] }) => new Map(j.lines.map((l) => [l.id, l.kind ?? ""])))
-        .catch(() => null);
-      kinds.set(cc, p);
-      // T-4724: a failed read is forgotten too (the marks then show every station until it is read)
-      void p.then((m) => { if (!m && kinds.get(cc) === p) kinds.delete(cc); });
-    }
-    return p;
-  };
+  const kinds = new Map<string, Promise<Map<string, string>>>();
+  const kindsOf = (base: string, cc: string) =>
+    keepUnlessRejected(kinds, cc, async () => {
+      const r = await patientFetch(`${base}data/${cc}/lines.json`); // i18n-ignore: URL or file path
+      if (!r.ok) throw new Error(String(r.status));
+      const j = (await r.json()) as { lines: { id: string; kind?: string }[] };
+      return new Map(j.lines.map((l) => [l.id, l.kind ?? ""]));
+    }).catch(() => null);
   /** the regions drawn, with the kinds of their lines (null: unknown, every station drawn) */
   const drawn = new Map<string, { st: Stations; kinds: Map<string, string> | null }>();
   /** T-4853: extra stations (abandoned and under construction) per region, drawn only under All */

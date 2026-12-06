@@ -23,6 +23,7 @@ import { NEW_GAME_FRAME } from "../game/cities";
 import { EARTH_R, frameKindNumber, type FrameSpec } from "../game/frame";
 import { inRing, ringBox } from "../game/rings";
 import { realGraph, type RealGraph } from "../game/realGraph";
+import { keepUnlessRejected, patientFetch } from "./patientFetch";
 import { followFor, isTramFollow, type SnapMode } from "../game/realFollow";
 
 export type ToRouter =
@@ -96,16 +97,20 @@ const post = (m: FromRouter, t: Transferable[] = []) => (self as unknown as Work
 interface Outline { cc: string; rings: Float64Array[]; boxes: [number, number, number, number][] }
 let outlines: Promise<Outline[]> | null = null;
 let graphBase = "";
+let regionsResolved = false;
 let gotRegions!: (r: Record<string, { parts: [number, number][][] }> | null) => void;
 const regionsIn = new Promise<Record<string, { parts: [number, number][][] }> | null>((res) => { gotRegions = res; });
 
+function parseOutlines(regions: Record<string, { parts: [number, number][][] }> | null): Outline[] {
+  return Object.entries(regions ?? {}).map(([cc, r]) => {
+    const rings = r.parts.map((ring) => Float64Array.from(ring.flat()));
+    const boxes = rings.map(ringBox);
+    return { cc, rings, boxes };
+  });
+}
+
 function regionOutlines(): Promise<Outline[]> {
-  return (outlines ??= regionsIn.then((regions) =>
-    Object.entries(regions ?? {}).map(([cc, r]) => {
-      const rings = r.parts.map((ring) => Float64Array.from(ring.flat()));
-      const boxes = rings.map(ringBox);
-      return { cc, rings, boxes };
-    })));
+  return (outlines ??= regionsIn.then(parseOutlines));
 }
 
 /** The regions whose outline holds the point, else those whose box comes within `pad` degrees. */
@@ -178,16 +183,20 @@ function ground(lon1: number, lat1: number, lon2: number, lat2: number) {
   return Math.hypot(x, y);
 }
 
-/** The regions with a graph (`index.json`, written by realgraph.py); null if the index is missing. */
-let built: Promise<Set<string> | null> | null = null;
-function builtRegions() {
-  return (built ??= fetch(graphBase + "index.json")
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j) => {
-      extraRegions = new Set<string>(Array.isArray(j?.extra) ? j.extra : []);
-      return Array.isArray(j?.regions) ? new Set<string>(j.regions) : null;
-    })
-    .catch(() => null));
+/** The regions with a graph (`index.json`, written by realgraph.py); null if the index is missing (404). */
+const builtCache = new Map<number, Promise<Set<string> | null>>();
+let coverFallback = false;
+function builtRegions(): Promise<Set<string> | null> {
+  return keepUnlessRejected(builtCache, 0, async () => {
+    const r = await patientFetch(graphBase + "index.json");
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`index.json: ${r.status}`);
+    const j = await r.json();
+    extraRegions = new Set<string>(Array.isArray(j?.extra) ? j.extra : []);
+    const set = Array.isArray(j?.regions) ? new Set<string>(j.regions) : null;
+    if (set && coverFallback) void sendCover();
+    return set;
+  }).catch(() => null);
 }
 /** the regions that have an extra file (`<cc>.x.rgr`), known once the index is read */
 let extraRegions = new Set<string>();
@@ -196,32 +205,31 @@ const extraTried = new Map<string, Promise<void>>();
 
 /** Join a region's extra graph (freight and abandoned track); its junctions meet the region's graph by OSM node id. */
 function loadExtra(cc: string): Promise<void> {
-  let p = extraTried.get(cc);
-  if (!p) {
-    p = realGraph(`${cc}.x`, graphBase).then((g) => { if (g) join(g); }, () => undefined);
-    extraTried.set(cc, p);
-  }
-  return p;
+  return keepUnlessRejected(extraTried, cc, async () => {
+    const g = await realGraph(`${cc}.x`, graphBase);
+    if (g) join(g);
+  }).catch(() => undefined);
 }
 
 /** Tell the page where graphs exist, so it snaps only there. */
 async function sendCover() {
+  coverFallback = false;
   const [all, have] = await Promise.all([regionOutlines(), builtRegions()]);
+  if (!have) coverFallback = true;
   const rings = have ? all.filter((o) => have.has(o.cc)).flatMap((o) => o.rings.map((r) => r.slice())) : [];
   post({ kind: "cover", rings, all: !have }, rings.map((r) => r.buffer));
 }
 
 /** Load a region's graph and join it in; false if it has none. */
 function loadRegion(cc: string): Promise<boolean> {
-  let p = tried.get(cc);
-  if (!p) {
-    p = builtRegions().then((have) => (have && !have.has(cc) ? false : realGraph(cc, graphBase).then((g) => {
-      if (!g) return false;
-      join(g);
-      return true;
-    }, () => false)));
-    tried.set(cc, p);
-  }
+  const p = keepUnlessRejected(tried, cc, async () => {
+    const have = await builtRegions();
+    if (have && !have.has(cc)) return false;
+    const g = await realGraph(cc, graphBase);
+    if (!g) return false;
+    join(g);
+    return true;
+  }).catch(() => false);
   return extraOn ? p.then(async (ok) => {
     if (ok && extraRegions.has(cc)) await loadExtra(cc);
     return ok;
@@ -368,7 +376,8 @@ const turn = (a: number, b: number) => {
 let latest = 0;
 
 async function search(seq: number, a: [number, number], b: [number, number], ra: number, rb: number, follow: readonly number[]): Promise<{ legs: Leg[] | null; why?: "off" | "none" | "limit"; states: number; waitMs?: number; start?: Cand; end?: Cand }> {
-  await Promise.all([...(await regionsAt(a[0], a[1], 0)), ...(await regionsAt(b[0], b[1], 0))].map(loadRegion));
+  const startRegions = [...(await regionsAt(a[0], a[1], 0)), ...(await regionsAt(b[0], b[1], 0))];
+  await Promise.all(startRegions.map(loadRegion));
   const outlinesNow = await regionOutlines();
   const fam = (c: number) => follow[net.kind[c]];
   const [ha, hb] = isTramFollow(follow) ? [net.ta, net.tb] : [net.ha, net.hb];
@@ -441,6 +450,7 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     try { return await p; } finally { waited += performance.now() - w; }
   };
   const checked = new Set<number>();
+  const asked = new Set<string>(startRegions);
   while (hn) {
     const [f, s] = pop();
     if (f >= best.total) break;
@@ -458,8 +468,9 @@ async function search(seq: number, a: [number, number], b: [number, number], ra:
     if (net.border[J] && !checked.has(J)) {
       // the search reached another region's file: join it before going on
       checked.add(J);
-      // only a region not fetched yet needs the wait; most border junctions have none near
-      const fresh = boxesNear(outlinesNow, net.jLon[J], net.jLat[J], BORDER_DEG).filter((o) => !tried.has(o.cc));
+      // only a region not fetched yet (nor already asked in this search) needs the wait; most border junctions have none near
+      const fresh = boxesNear(outlinesNow, net.jLon[J], net.jLat[J], BORDER_DEG).filter((o) => !tried.has(o.cc) && !asked.has(o.cc));
+      for (const o of fresh) asked.add(o.cc);
       const C0 = net.C;
       if (fresh.length) await idle(Promise.all(fresh.map((o) => loadRegion(o.cc))));
       if (seq !== latest) return { legs: null, states };
@@ -659,7 +670,16 @@ self.onmessage = (ev: MessageEvent<ToRouter>) => {
     if (latest === m.seq) latest = -1;
     return;
   }
-  if (m.kind === "regions") return gotRegions(m.regions);
+  if (m.kind === "regions") {
+    const retry = regionsResolved;
+    regionsResolved = true;
+    gotRegions(m.regions);
+    if (m.regions && retry) {
+      outlines = Promise.resolve(parseOutlines(m.regions));
+      if (graphBase) void sendCover();
+    }
+    return;
+  }
   if (m.kind === "route" || m.kind === "trace") latest = m.seq;
   if (m.kind === "reach") latestReach = m.seq;
   queue = queue.then(() => handle(m)).catch((err) => {
@@ -677,7 +697,7 @@ async function handle(m: ToRouter) {
   } else if (m.kind === "extra") {
     extraOn = m.on;
     // regions already loaded get their extra file; it stays joined if the setting goes back, ignored by the follow tables
-    if (extraOn) await builtRegions(), await Promise.all([...tried].map(([cc, p]) => p.then((ok) => ok && extraRegions.has(cc) ? loadExtra(cc) : undefined)));
+    if (extraOn) await builtRegions(), await Promise.all([...tried].map(([cc, p]) => p.then((ok) => ok && extraRegions.has(cc) ? loadExtra(cc) : undefined, () => undefined)));
   } else if (m.kind === "view") {
     const all = await regionOutlines();
     const cx = (m.w + m.e) / 2, cy = (m.s + m.n) / 2;

@@ -2,7 +2,7 @@
 // real-route worker, which gets the outlines in a message (T-2575).
 import { noritetsuBases } from "../game/rings";
 import { PUBLISHED } from "../game/dataBase";
-import { patientFetch } from "../workers/patientFetch";
+import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 
 export interface RegionsJson {
   /** the base that served it, which serves the regions' pmtiles too */
@@ -10,20 +10,27 @@ export interface RegionsJson {
   regions: Record<string, { parts: [number, number][][] }>;
 }
 
-let loading: Promise<RegionsJson | null> | null = null;
+const regionsCache = new Map<number, Promise<RegionsJson>>();
 
 /** Base URL for the extra real-network archives and extra stations (`?realExtra=<url prefix>` for tests). */
 export const realExtraBase = (base: string) => new URLSearchParams(location.search).get("realExtra") ?? `${base}data/`;
 
-let extraManifestP: Promise<Record<string, unknown>> | null = null;
+const extraManifestCache = new Map<number, Promise<Record<string, unknown>>>();
 /** `extra.json` manifest (fetched once, shared by realNetwork.ts and realStations.ts): region -> pmtiles size,
- * and optional `_stations`: region -> extra station count (T-4853). */
-export const realExtraManifest = (base: string): Promise<Record<string, unknown>> =>
-  (extraManifestP ??= fetch(`${realExtraBase(base)}extra.json`).then((r) => (r.ok ? r.json() : {}), () => ({})).catch(() => ({})));
+ * and optional `_stations`: region -> extra station count (T-4853). 404 resolves `{}` and is kept; transient
+ * failures reject and are forgotten so callers retry. */
+export function realExtraManifest(base: string): Promise<Record<string, unknown>> {
+  return keepUnlessRejected(extraManifestCache, 0, async () => {
+    const r = await patientFetch(`${realExtraBase(base)}extra.json`);
+    if (r.status === 404) return {};
+    if (!r.ok) throw new Error(`${r.status}`);
+    return await r.json();
+  });
+}
 
 export function regionsJson(): Promise<RegionsJson | null> {
-  if (loading) return loading;
-  const p: Promise<RegionsJson | null> = (async () => {
+  // T-4724: a failed load rejects and is forgotten, so the next caller asks again
+  return keepUnlessRejected(regionsCache, 0, async () => {
     for (const base of noritetsuBases(document.baseURI, PUBLISHED)) {
       try {
         const r = await patientFetch(base + "regions.json"); // T-3314: a held request gives up, and the next base is tried
@@ -33,10 +40,6 @@ export function regionsJson(): Promise<RegionsJson | null> {
         // not there, or not JSON: try the next
       }
     }
-    return null;
-  })();
-  loading = p;
-  // T-4724: a failed load is forgotten, so the next caller asks again (the real stations ask on every pan)
-  void p.then((j) => { if (!j && loading === p) loading = null; });
-  return p;
+    throw new Error("regions.json unreachable");
+  }).catch(() => null);
 }

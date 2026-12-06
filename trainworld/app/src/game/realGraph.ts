@@ -3,7 +3,7 @@
 // pipeline/realgraph.py (its docstring has the layout) into data/packs/realgraph/, served beside
 // the packs and copied by a production build (vite.config.ts). The track tool's router reads it.
 
-import { patientFetch } from "../workers/patientFetch";
+import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 
 export interface RealGraph {
   cc: string;
@@ -30,20 +30,21 @@ export interface RealGraph {
 
 const loaded = new Map<string, Promise<RealGraph | null>>();
 
-/** A region's graph, fetched once; null if there is none. `base`: the folder of the files
+/** A region's graph, fetched once; null if missing (404) or unreadable (decode error), kept in cache.
+ * Rejects on transient fetch errors so `keepUnlessRejected` forgets and retries later. `base`: the folder of the files
  * (`dataUrl("realgraph/")`, passed in since a worker has no document). */
 export function realGraph(cc: string, base: string): Promise<RealGraph | null> {
-  let p = loaded.get(cc);
-  if (!p) {
-    p = (async () => {
-      const r = await patientFetch(new URL(`${cc}.rgr`, base).href);
-      if (!r.ok || !r.body) return null;
-      const raw = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return keepUnlessRejected(loaded, cc, async () => {
+    const r = await patientFetch(new URL(`${cc}.rgr`, base).href);
+    if (r.status === 404) return null;
+    if (!r.ok || !r.body) throw new Error(`${cc}: ${r.status}`);
+    const raw = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    try {
       return decodeRealGraph(cc, raw);
-    })().catch(() => null);
-    loaded.set(cc, p);
-  }
-  return p;
+    } catch {
+      return null;
+    }
+  });
 }
 
 export function decodeRealGraph(cc: string, raw: ArrayBuffer): RealGraph {

@@ -29,6 +29,7 @@ import { followedKinds } from "../game/realFollow";
 import { firstSymbolId } from "./basemap";
 import { styleUp } from "./styleReady";
 import { ringBox } from "../game/rings";
+import { keepUnlessRejected } from "../workers/patientFetch";
 import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { REAL_STATIONS_LAYER } from "./realStations";
 
@@ -110,7 +111,7 @@ export function startRealNetwork(map: maplibregl.Map) {
   const added = new Set<string>();
   let regions: Region[] | null = null;
   let base = "";
-  let index: Promise<void> | null = null;
+  const indexCache = new Map<number, Promise<void>>();
   let on = false;
   let painted: "light" | "dark" | null = null;
   let opacity = SHADES[mapShade.peek()].realOpacity;
@@ -120,12 +121,15 @@ export function startRealNetwork(map: maplibregl.Map) {
 
   /** which regions exist and where, and which base serves them */
   const load = () =>
-    (index ??= (async () => {
+    keepUnlessRejected(indexCache, 0, async () => {
       const j = await regionsJson();
-      if (!j) return void console.warn("Real network: noritetsu's data is not reachable");
+      if (!j) {
+        console.warn("Real network: noritetsu's data is not reachable");
+        throw new Error("regions.json unreachable");
+      }
       base = j.base;
       regions = Object.entries(j.regions).map(([cc, r]) => ({ cc, parts: r.parts.map((ring) => ringBox(ring.flat())) }));
-    })());
+    }).catch(() => undefined);
 
   /** every region's layer ever added: a style restored after a lost context has them still (T-957), `added` starts over */
   const everAdded = new Set<string>();
@@ -135,8 +139,8 @@ export function startRealNetwork(map: maplibregl.Map) {
   /** adds the extra layer of every region in view's set that has one, under that region's passenger layer */
   const ensureExtra = async () => {
     if (!extraOn || !regions) return;
-    const list = await realExtraManifest(base);
-    if (!extraOn || !styleUp(map)) return;
+    const list = await realExtraManifest(base).catch(() => null);
+    if (!list || !extraOn || !styleUp(map)) return;
     const colours = extraColour(SHADES[mapShade.peek()]);
     for (const cc of added) {
       if (!(cc in list) || extraAdded.has(cc) || !map.getLayer(ID + cc)) continue;

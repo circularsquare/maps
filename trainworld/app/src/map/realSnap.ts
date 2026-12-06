@@ -119,6 +119,25 @@ export class RealSnap {
     });
   }
 
+  private regionsSent = false;
+  private regionsAsking = false;
+  private regionsNullSent = false;
+
+  private ensureRegions() {
+    if (this.regionsSent || this.regionsAsking || !this.worker) return;
+    this.regionsAsking = true;
+    void regionsJson().then((j) => {
+      this.regionsAsking = false;
+      if (j?.regions) {
+        this.regionsSent = true;
+        this.worker?.postMessage({ kind: "regions", regions: j.regions } satisfies ToRouter);
+      } else if (!this.regionsNullSent) {
+        this.regionsNullSent = true;
+        this.worker?.postMessage({ kind: "regions", regions: null } satisfies ToRouter);
+      }
+    });
+  }
+
   private router(): Worker {
     if (!this.worker) {
       this.worker = new Worker(new URL("../workers/realRoute.worker.ts", import.meta.url), { type: "module" });
@@ -126,7 +145,7 @@ export class RealSnap {
       this.post({ kind: "init", graphs: dataUrl("realgraph/") });
       // freight and abandoned track are in extra graph files, fetched only while the setting is All
       effect(() => this.worker?.postMessage({ kind: "extra", on: display.value.realNetwork === "all" } satisfies ToRouter));
-      void regionsJson().then((j) => this.worker?.postMessage({ kind: "regions", regions: j?.regions ?? null } satisfies ToRouter));
+      this.ensureRegions();
     }
     return this.worker;
   }
@@ -140,6 +159,7 @@ export class RealSnap {
     if (!this.on) return;
     const b = this.map.getBounds();
     this.post({ kind: "view", w: b.getWest(), s: b.getSouth(), e: b.getEast(), n: b.getNorth() });
+    this.ensureRegions();
   }
 
   private on = false;
