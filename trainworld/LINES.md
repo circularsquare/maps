@@ -12,7 +12,8 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - stops | Stops and stop order | Which stations a line stops at and in what order: stopping twice at one station, reordering, waypoints. | update:track-stations | done:2026-12-02
 - station-placement | Station placement | Placing stations: room on ramps, snapping to a good spot, clearer refusals, the name a new station shows. | update:track-stations
 - track-drawing | Track drawing tool | Drawing and dragging track: curves, ramps, bridges, snapping, and copying blueprints. | update:track-stations
-- track-rework | Track rework | Tracks, platforms and stations rebuilt as records: every track its own, stations that don't cut track, any count of tracks, on the tw/track branch (T-3444). | update:track-stations
+- track-rework | Track rework | 0.5 track rework bug fixes, invariant fixes, and waiting playtest checks for the stable point. | update:track-stations
+- track-simplify | Track simplification | Post-T-5414 core simplification chain (T-5490 -> T-5472 -> T-5484 -> T-5532 -> T-5486 -> T-5475), test trimming, and post-0.5 track model cleanup. | update:track-stations
 - rebuild-track | Rebuild built track | Changing built track's level or kind in place. Rebuilding landed; the preview before you pay is left. | update:track-stations | done:2026-11-28
 - trams | Trams | Trams after their release: snapping to real light rail, shorter ramps, crossing water on a road bridge.
 - buses | Buses, BRT and ferries | Bus balance against trams and a possible BRT upgrade, long distance buses, and small bus and ferry fixes.
@@ -90,4 +91,4 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-05
 - world-tooling | World build tooling | The world run and join: speed, failures, preflight checks.
 - wiki | Wiki | The player wiki that agents read instead of the docs. | done:2026-11-30
-- releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable. | done:2026-11-29
+- releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable.

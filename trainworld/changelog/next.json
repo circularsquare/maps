@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c388",
+      "text": "Thin land bridges and isthmuses like Panama on large country-scale schematic maps stay joined as continuous land instead of splitting into disconnected islands.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3872",
+      "by": "cefcf48e",
+      "at": "2026-12-06T15:17:01Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c387",
       "text": "Lines now require physical track to turn back; opening a pre-v0.5 save automatically mends turnbacks once on load and flags any line that still needs a crossover.",
       "edited": null,

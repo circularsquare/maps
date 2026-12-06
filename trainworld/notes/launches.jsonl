@@ -97,3 +97,39 @@
 {"t": "2026-12-06T14:44:52Z", "name": "t5521-track-rules-spec", "tasks": ["T-5521"], "tree": "t5521-track-rules-spec"}
 {"t": "2026-12-06T14:44:52Z", "name": "t5522-stable-track-refs", "tasks": ["T-5522"], "tree": "t5522-stable-track-refs"}
 {"t": "2026-12-06T14:56:10Z", "name": "t5524-rules-audit", "tasks": ["T-5524"], "tree": "t5524-rules-audit"}
+{"t": "2026-12-06T15:01:56Z", "name": "t5525-exit-a-invariants", "tasks": ["T-5525", "T-5526"], "tree": "t5525-exit-a-invariants"}
+{"t": "2026-12-06T15:05:36Z", "name": "t5523-verify-8-fixes", "tasks": ["T-5523"], "tree": "t5523-verify-8-fixes"}
+{"t": "2026-12-06T15:17:49Z", "name": "t5530-demand-mem-mend", "tasks": ["T-5530"], "tree": "t5530-demand-mem-mend"}
+{"t": "2026-12-06T15:31:10Z", "name": "t5531-i5-trace", "tasks": ["T-5531"], "tree": "t5531-i5-trace"}
+{"t": "2026-12-06T15:41:21Z", "name": "t5527-timing-nudge-trace", "tasks": ["T-5527", "T-5528", "T-5533"], "tree": "t5527-timing-nudge-trace"}
+{"t": "2026-12-06T15:44:34Z", "name": "t5534-frozen-save-levels", "tasks": ["T-5534"], "tree": "t5534-frozen-save-levels"}
+{"t": "2026-12-06T15:57:56Z", "name": "t5490-i14-helper-plan", "tasks": ["T-5490"], "tree": "t5490-i14-helper-plan"}
+{"t": "2026-12-06T16:03:46Z", "name": "t5511-screenshot-reconcile", "tasks": ["T-5511"], "tree": "t5511-screenshot-reconcile"}
+{"t": "2026-12-06T16:06:07Z", "name": "t5531-i5-i2-fixes", "tasks": ["T-5531", "T-5533"], "tree": "t5531-i5-i2-fixes", "diagnosis": "Prior 2 runs (0.1h total) were read-only diagnoses (t5531-i5-trace + t5527-timing-nudge-trace) that weren't launched with --review; this is the first implementation run fixing mend_one end_ops, node 615 auto_rank, and keep_plats/saves settle_auto."}
+{"t": "2026-12-06T16:11:48Z", "name": "t5535-handover-trace", "tasks": ["T-5535"], "tree": "t5535-handover-trace", "review": true}
+{"t": "2026-12-06T16:24:20Z", "name": "t5526-validate-trace", "tasks": ["T-5526"], "tree": "t5526-validate-trace", "review": true}
+{"t": "2026-12-06T16:24:20Z", "name": "t5496-post5414-trace", "tasks": ["T-5496"], "tree": "t5496-post5414-trace", "review": true}
+{"t": "2026-12-06T16:32:33Z", "name": "t5490-pinning-audit", "tasks": ["T-5490"], "tree": "t5490-pinning-audit", "review": true}
+{"t": "2026-12-06T16:32:33Z", "name": "t5484-blast-prep", "tasks": ["T-5484"], "tree": "t5484-blast-prep", "review": true}
+{"t": "2026-12-06T16:40:28Z", "name": "t5472-s1-s3-refresh", "tasks": ["T-5472"], "tree": "t5472-s1-s3-refresh", "review": true}
+{"t": "2026-12-06T16:41:25Z", "name": "t5501-purpose-trace", "tasks": ["T-5501"], "tree": "t5501-purpose-trace", "review": true}
+{"t": "2026-12-06T16:49:00Z", "name": "t5423-trim-refresh", "tasks": ["T-5423"], "tree": "t5423-trim-refresh", "review": true}
+{"t": "2026-12-06T16:56:03Z", "name": "t5486-proposer-refresh", "tasks": ["T-5486"], "tree": "t5486-proposer-refresh", "review": true}
+{"t": "2026-12-06T17:02:03Z", "name": "t5475-dryrun-refresh", "tasks": ["T-5475"], "tree": "t5475-dryrun-refresh", "review": true}
+{"t": "2026-12-06T17:08:18Z", "name": "t5532-remap-prep", "tasks": ["T-5532"], "tree": "t5532-remap-prep", "review": true}
+{"t": "2026-12-06T17:15:45Z", "name": "t5449-crowding-passing", "tasks": ["T-5449"], "tree": "t5449-crowding-passing"}
+{"t": "2026-12-06T17:24:06Z", "name": "t5449-crowding-passing", "tasks": ["T-5449"], "tree": "t5449-crowding-passing"}
+{"t": "2026-12-06T17:32:20Z", "name": "t4442-apply-rows-prep", "tasks": ["T-4442"], "tree": "t4442-apply-rows-prep", "review": true}
+{"t": "2026-12-06T17:37:52Z", "name": "t4442-apply-rows", "tasks": ["T-4442"], "tree": "t4442-apply-rows", "diagnosis": "Stage 6 landed cleanly (988bd6c66); fresh 2-file pure-TS Priority 1 cut mapped in notes/T-4442.md (stateRows.ts + stateRowsParts.ts, zero sim/WASM overlap)."}
+{"t": "2026-12-06T17:41:45Z", "name": "t5531-i5-i2-fixes", "tasks": ["T-5531", "T-5533"], "tree": "t5531-i5-i2-fixes", "diagnosis": "Opus finished all T-5531+T-5533 fixes and passed 1605 tests + 0 breaks on NYC/Tallinn right at 90m timeout; Gemini audit found 3 tiny items (drop 1 redundant guard in platgoal.rs, ends.rs tie-break, 1 non-ignored migrate_runs unit test)."}
+{"t": "2026-12-06T17:55:37Z", "name": "t4451-a2-a5-prep", "tasks": ["T-4451"], "tree": "t4451-a2-a5-prep", "review": true}
+{"t": "2026-12-06T17:55:57Z", "name": "t5535-t5527-t5528-fixes", "tasks": ["T-5535", "T-5527", "T-5528"], "tree": "t5535-t5527-t5528-fixes", "diagnosis": "Prior 2 runs on T-5527 were read-only diagnosis traces (pre---review habit); now launching the first actual Rust implementation run executing notes/T-5535.md and notes/T-5527.md."}
+{"t": "2026-12-06T18:01:31Z", "name": "t4451-ts1-fast-delete", "tasks": ["T-4451"], "tree": "t4451-ts1-fast-delete"}
+{"t": "2026-12-06T18:12:48Z", "name": "t4451-ts1-fast-delete", "tasks": ["T-4451"], "tree": "t4451-ts1-fast-delete", "diagnosis": "Claude Sonnet audit caught undo/redo drift when movedPaths diffs against stale posted.lines after a fast goneLines/broken patch; fixing by tracking patchedLines set cleared on full state post."}
+{"t": "2026-12-06T18:20:16Z", "name": "t4451-ts2-construct", "tasks": ["T-4451"], "tree": "t4451-ts2-construct", "diagnosis": "TS-1 landed cleanly (c86a87cde, boot-smoke + Sonnet re-audit PASS); now launching fresh pure-TS TS-2 slice (A4 Construct) from notes/T-4451-prep.md."}
+{"t": "2026-12-06T18:35:55Z", "name": "t4451-ts2-construct", "tasks": ["T-4451"], "tree": "t4451-ts2-construct", "diagnosis": "Claude Sonnet audit caught stale posted.edges baseline in clockWordPieces across rapid clicks and stale-state/combined-diff ChargeShareTracker fallback; fixing with incremental knownEdges map and gen-gated tracker."}
+{"t": "2026-12-06T18:49:13Z", "name": "t4352-t4358-check", "tasks": ["T-4352", "T-4358"], "tree": "t4352-t4358-check", "review": true}
+{"t": "2026-12-06T18:54:37Z", "name": "t4352-fast-click-trains", "tasks": ["T-4352"], "tree": "t4352-fast-click-trains"}
+{"t": "2026-12-06T19:00:19Z", "name": "t4352-fast-click-trains", "tasks": ["T-4352"], "tree": "t4352-fast-click-trains", "diagnosis": "Claude Sonnet audit caught kept E+3600 epoch replaying after overdue E+7200 flush and rewinding cs.epoch; fixing by dropping older kept epoch on overdue flush and adding ordering test."}
+{"t": "2026-12-06T19:23:54Z", "name": "t5525-exit-a-invariants", "tasks": ["T-5525", "T-5526", "T-5511"], "tree": "t5525-exit-a-invariants", "diagnosis": "Rebased parked T-5525 tree onto master 74dba94c6 after T-5535 and T-5527 landed (unblocking the failed Terminal handover and timing tests); batching tiny T-5526 and T-5511 fixes together on Gemini Neon per Anita 12-06 call."}
+{"t": "2026-12-06T19:24:21Z", "name": "t5472-s3a-note", "tasks": ["T-5472"], "tree": "t5472-s3a-note", "review": true}
