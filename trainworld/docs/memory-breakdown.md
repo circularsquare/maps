@@ -317,7 +317,7 @@ Newest last; MB are what the task recorded, not re-measured here. Where a row ha
 | 2026-12-04 | T-5382 stage 0 | the measuring harness and this document | `8c9236e83` | the scorecard above |
 | 2026-12-04 | T-5382 stage 6a | demFlat OffscreenCanvas leak, stale `tripView` `builtOn`, `waterFetches` LRU, `zones` `placed` cap | `62ec88383` | -276 MB on NYC (TASKS.md line) |
 | 2026-12-04 | T-5382 stage 2 | Map tile cache slider with Auto cap, demFlat abort cleanup | `620db8af3`, `29e9d9a34` (tooltip) | -125 MB GPU and -465 MB combined pan growth, as briefed for T-5452; the doc's own record is only the Settings range and Auto values |
-| 2026-12-05 | T-5382 stage 1 | Dedicated aux worker holds only zones on or near screen (swept like bare zones, lazy `cellModes` subzone setup) | (pending) | NYC `memory-breakdown.mjs`: aux WASM 65 MB settled (was 68), 65 MB after pan (was 102, -37 MB); far zones never opened in aux at load |
+| 2026-12-05 | T-5382 stage 1 | Dedicated aux worker holds only zones on or near screen (swept like bare zones, lazy `cellModes` subzone setup) | `1a55d995e`, `04c0301b6` | NYC `memory-breakdown.mjs` (vs `nyc-alone`): aux WASM 65 MB settled (was 65; live 21 -> 15 MB), 65 MB after pan (was 97, -32 MB; live 35 -> 27 MB); combined with Stage 2 + 6a, after-pan GPU 693 -> 573 MB (-120 MB), renderer 2,508 -> 2,335 MB (-173 MB, renderer `malloc` 301 -> 81 MB), all processes 3,289 -> 2,996 MB (-293 MB) |
 
 Measuring this again: `node trainworld/tools/perf_bench.mjs run <dist> --label L --saves nyc --pan na` records settled and
 after-pan MB by bucket (GPU, page, clock, solving, aux, native) in `notes/perf-ledger.jsonl`; `perf_bench.mjs trend`

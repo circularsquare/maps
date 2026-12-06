@@ -102,3 +102,24 @@ Questions
 - **Target:** Working toward **within ~1 GB of the focused city alone** sounds reasonable (maybe ambitious — work toward it without blindly sacrificing other things).
 - **Distant station clicks:** Waiting a few seconds to load detail makes sense.
 - **Timing:** Approved starting Stage 0 now and working on later phases in parallel alongside v0.5 track rework rather than waiting until after 0.5 publish.
+
+## Stage 1 + Stage 2 NYC pan verification (2026-12-05, master `193a191fe`)
+
+`perf-ledger.jsonl` had no `--pan` runs, so verification used the exact Stage 0 baseline harness: `node trainworld/checks/memory-breakdown.mjs nyc --focus nyc --pan na --label stage1-verify-nyc --port 6127` (dev server, 4 cores, 3 solving + 1 aux, `errors: 0`, 5m31s, artifact `artifacts/trainworld/t5382/stage1-verify-nyc.json`), compared via `memory-breakdown.mjs compare` against Stage 0 `nyc-alone` (2026-12-04) and Stage 2 `nyc-stage2-tilecache` (2026-12-04).
+
+| Bucket (MB) | Stage 0 settled -> pan (`nyc-alone`) | Stage 2 settled -> pan (`nyc-stage2-tilecache`) | Master post-Stage 1 (`stage1-verify-nyc`) | After-pan vs Stage 0 |
+|---|---|---|---|---|
+| **All processes** | 2,487 -> 3,289 (+802) | 2,321 -> 2,658 (+337) | 2,696 -> 2,996 (+300) | **-293 MB** |
+| Renderer (the tab) | 1,917 -> 2,508 (+591) | 1,766 -> 2,002 (+236) | 2,133 -> 2,335 (+202) | **-173 MB** |
+| GPU process | 495 -> 693 (+198) | 480 -> 568 (+88) | 488 -> 573 (+85) | **-120 MB** |
+| GPU `malloc/allocated_objects` | 52 -> 85 (+33) | — | 52 -> 64 (+12) | **-21 MB** |
+| Renderer `malloc/allocated_objects` | 80 -> 301 (+221) | — | 78 -> 81 (+3) | **-220 MB** |
+| Page ArrayBuffers | 145 -> 242 (+97) | 141 -> 163 (+22) | 141 -> 161 (+20) | **-81 MB** |
+| Aux WASM (live allocator) | 65 (21) -> 97 (35) | 65 (21) -> 65 (35) | 65 (15) -> 65 (27) | **-32 MB (-8 live)** |
+| Solving WASM (live allocator) | 701 (455) -> 701 (455) | 547 (357) -> 547 (357) | 874 (634) -> 874 (634) | +173 MB (+179 live) |
+| Renderer outside heaps (V8 used) | 496 -> 745 (+249) | 512 -> 523 (+11) | 500 -> 593 (+93) | **-152 MB** |
+
+- Stage 1 (`1a55d995e`, `04c0301b6`) holds aux WASM flat at 65 MB across the 6-city NA flight (vs 97 MB in Stage 0, -32 MB; live allocator 27 vs 35 MB) and preserves Stage 2 + 6a's pan drop (GPU pan growth +198 -> +85 MB, renderer pan growth +591 -> +202 MB, renderer `malloc` +221 -> +3 MB).
+- Note: solving WASM sits at 874 MB (same as pre-R2 `stage1-nyc`), +173 MB above `nyc-alone` (701 MB), which accounts for the settled total being +209 MB while after-pan total is still -293 MB.
+- `node trainworld/checks/t5382-aux-invariants.mjs --game --port 6127`: passed (`unit: ok`, `game: ok`, `placedBy: []`, `nowhere: false`, `auxReopenedBos: true`, 0 errors, 34 s).
+- `T-5382` stays open for Stages 3-5 (ghosting) after core cleanup.
