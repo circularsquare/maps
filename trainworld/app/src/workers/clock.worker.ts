@@ -700,7 +700,8 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // network is not drawn, a service edit's, a rename's or a stop click's: no click waits for a stop click, and its rows
   // follow at once)
   const tP = performance.now();
-  const patch = service || named || msg.rows ? undefined : mapPatch(a);
+  let settled = false;
+  const patch = service || named || msg.rows ? undefined : mapPatch(a, [], () => { settled = settleOwedNow(); });
   cs.timing.patch = performance.now() - tP;
   if (!patch) cs.timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
@@ -718,7 +719,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // (about 60 ms on New York's real save, more on shared track); T-1805: nor does the
   // junction it pays for when it branches off constructed track; T-4249: nor any edit that
   // rebuilt, rescheduled or re-timed no line (a station on track no line runs over)
-  const trips = moved && !((op.op === "route" || bpRemove || named) && !demand.length);
+  const trips = settled || (moved && !((op.op === "route" || bpRemove || named) && !demand.length));
   const effectiveAt = service ? a.edit_time() : undefined;
   // T-1407: the track tool's free segment is answered now (its next ghost needs only the model),
   // its state a moment later (a junction it pays for has its money's split read off that state)

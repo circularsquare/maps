@@ -669,7 +669,7 @@ function RailLineInspector({ id }: { id: string }) {
   // T-2919: no question, since an undo brings the line back (track and stations stay)
   const remove = () => {
     // T-4114: gone from the map at the click, back if refused (map/lineToolAhead.ts)
-    void edit({ op: "removeLine", line: l.num }).then(a => {
+    void edit({ op: "removeLine", line: l.num }, false, false, "click").then(a => {
       if (!a.ok) return;
       if (lineDraft.peek().line === l.num) live.tools?.exit();
       const selected = selection.peek();

@@ -133,8 +133,8 @@ function settleOwed(f?: FollowUp): boolean {
 /** T-4272: what answered edits owe worked out now, and what was worked out of it between edits (a reload, the Build tab's
  * quote) taken in, for a save, which then holds no edit without its services and no car off the ledger (autosave waits
  * for them; a game left while an edit waits for its ground does not) */
-export function settleOwedNow() {
-  if (cs.api?.owed_left()) settleOwed(followUp ?? undefined);
+export function settleOwedNow(): boolean {
+  return !!cs.api?.owed_left() && settleOwed(followUp ?? undefined);
 }
 /** a follow-up's steps a task each, then its state a piece a task (T-3803), outside the message queue: a message
  * that reads the model runs what is left of it first, and an edit may come between the pieces (`standAside`) */

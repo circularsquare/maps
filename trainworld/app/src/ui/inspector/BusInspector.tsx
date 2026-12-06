@@ -400,7 +400,7 @@ export function BusInspector({ id }: { id: string }) {
     const a = await edit({ op: "constructLine", line: l.num });
     if (a.ok) say(t("busInspector.constructed", { name: l.name, price: money(a.charge * 1e6), ferry }));
   };
-  const removeNow = () => void edit({ op: "removeLine", line: l.num }).then((a) => {
+  const removeNow = () => void edit({ op: "removeLine", line: l.num }, false, false, "click").then((a) => {
     if (!a.ok) return;
     const selected = selection.peek();
     if (selected?.kind === "line" && selected.line === l.id) selection.value = null;
@@ -411,11 +411,7 @@ export function BusInspector({ id }: { id: string }) {
     if (ferry || !bus.built || e.shiftKey) return removeNow();
     ask.value = { text: t("busInspector.deleteQuestion", { name: l.name, built: true }), yes: t("busInspector.deleteYes"), no: t("busInspector.deleteNo"), run: () => {
       ask.value = null;
-      void edit({ op: "removeLine", line: l.num }).then((a) => {
-        if (!a.ok) return;
-        const selected = selection.peek();
-        if (selected?.kind === "line" && selected.line === l.id) selection.value = null;
-      });
+      removeNow();
     }};
   };
   const copy = async () => {

@@ -675,8 +675,8 @@ export interface NewPiece { edge: number; pts: Float32Array; tracks: number; kin
  * (workers/clockPatch.ts): rows as the next state's, each live edge's points in local units at draw anchor `anchor`
  * (its version), and the ids gone. The page patches the map its tools click on with it until the next state. */
 /** `lines`: the paths of lines whose path the edits moved (a station on their track splits an edge), as their rows have them */
-export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; anchor: number; lines?: PatchLine[] }
-export interface PatchLine { id: number; path: number[]; planPath?: number[]; back?: number[] }
+export interface MapPatch { edges: ClockEdge[]; nodes: ClockNode[]; goneEdges: number[]; goneNodes: number[]; pts: Float32Array[]; anchor: number; lines?: PatchLine[]; goneLines?: number[] }
+export interface PatchLine { id: number; path: number[]; planPath?: number[]; back?: number[]; broken?: true }
 /** T-4145: what an applied edit changed, as the page draws it (ids are the ones drawn now unless said); every part optional */
 export interface EditWord {
   /** a rail line's strokes now draw these edges (its plan's path and its return run's); null: the line is gone */

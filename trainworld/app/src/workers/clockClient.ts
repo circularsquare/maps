@@ -36,6 +36,7 @@ import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
 import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
+import { applyLinePatch } from "./clockPatchLines";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet } from "../map/networkEval";
 import type { NetworkBuffers } from "../map/networkTypes";
@@ -764,7 +765,7 @@ export class ClockClient {
     const st = this.taken;
     if (!st || !world.peek() || p.anchor !== anchor().version) return false;
     // nothing on the map moved (a group or look edit): the tools' map holds the edit as it is
-    if (!p.edges.length && !p.nodes.length && !p.goneEdges.length && !p.goneNodes.length && !p.lines?.length) return true;
+    if (!(p.edges.length + p.nodes.length + p.goneEdges.length + p.goneNodes.length + (p.lines?.length ?? 0) + (p.goneLines?.length ?? 0))) return true;
     // (a station's name alone moves no edge: the drawn network's points stand)
     if ((p.edges.length || p.goneEdges.length) && !timed("patch.onPatch", () => this.onPatch(new Map(p.edges.map((e, i) => [e.id, p.pts[i]])), p.goneEdges, order, p.anchor))) return false;
     this.patchLog.push({ order, p });
@@ -775,14 +776,7 @@ export class ClockClient {
   private layPatch(p: MapPatch) {
     const st = this.taken!, base = this.patched ?? { edges: st.edges, nodes: st.nodes, lines: st.lines, n: 0 };
     // (a line's paths in place of its row's, which say what runs on the touched track: its other figures wait for the state)
-    const paths = new Map((p.lines ?? []).map((l) => [l.id, l]));
-    const lines = paths.size ? base.lines.map((l) => {
-      const q = paths.get(l.id);
-      if (!q) return l;
-      const back = q.back ? q.back.flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]) : [];
-      const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back, faded: [] } : undefined;
-      return { ...l, path: q.path, ...(q.planPath ? { planPath: q.planPath } : {}), ...(runRows ? { runRows } : {}) };
-    }) : base.lines;
+    const lines = applyLinePatch(base.lines, p.lines, p.goneLines);
     this.patched = timed("patch.rows", () => ({ edges: patchRows(base.edges, p.edges, p.goneEdges), nodes: patchRows(base.nodes, p.nodes, p.goneNodes), lines, n: base.n + 1 }));
     // (a version of its own: the tools' caches keyed on it are read again; the next state's is the next whole number)
     // T-4284: the rows it may differ by from the state's world (the patches laid since), for its views, the readers' diffs
@@ -806,9 +800,10 @@ export class ClockClient {
   private checkPatched(st: ClockState, order: number) {
     const before = this.patchLog.filter((x) => x.order < order);
     if (before.length && before.every((x) => x.p)) {
-      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, object>() };
+      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; planPath?: number[]; back: number[]; broken?: true; ok?: false; running?: false } | null>() };
       for (const { p } of before) {
-        for (const l of p!.lines ?? []) pr.lines.set(l.id, { path: l.path, planPath: l.planPath, back: l.back ?? [] });
+        for (const l of p!.lines ?? []) pr.lines.set(l.id, { path: l.path, planPath: l.planPath, back: l.back ?? [], ...(l.broken ? { broken: true as const, ok: false as const, running: false as const } : {}) });
+        for (const id of p!.goneLines ?? []) pr.lines.set(id, null);
         for (const r of p!.edges) pr.edges.set(r.id, r);
         for (const id of p!.goneEdges) pr.edges.set(id, null);
         for (const r of p!.nodes) pr.nodes.set(r.id, r);
@@ -827,7 +822,9 @@ export class ClockClient {
       }
       for (const [id, l] of pr.lines) {
         const s = st.lines.find((x) => x.id === id);
-        if (s && JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: backPathOf(s.runRows) })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
+        if (!s) continue;
+        if (!l) bad.push(`line ${id} patched out, in the state`); // i18n-ignore: diagnostics, not shown to players
+        else if (JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: backPathOf(s.runRows), ...(l.broken ? { broken: s.broken, ok: s.ok, running: s.running } : {}) })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
       }
       if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
     }

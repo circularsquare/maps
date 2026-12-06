@@ -234,7 +234,7 @@ export async function removeJoin(a: StationId, b: StationId, joins = drawnJoins.
   const passage = shownLinks().some(([x, y]) => pairKey(x, y) === pairKey(a, b));
   const apart = cutPairs(a, b, joins).flatMap(([x, y]) => [num.get(x)!, num.get(y)!]);
   if (!passage && !apart.length) return;
-  const r = await edit({ op: "separate", a: sa.num, b: sb.num, apart });
+  const r = await edit({ op: "separate", a: sa.num, b: sb.num, apart }, false, false, "click");
   if (r.ok) say(t(passage ? "links.removed" : "links.separated", { a: nameOf(sa.id), b: nameOf(sb.id) }));
 }
 

@@ -9,12 +9,12 @@
 
 import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
-import { backPathOf, runRowsOf } from "../map/runRows";
-import type { MapPatch, PatchLine } from "./protocol";
+import type { MapPatch } from "./protocol";
 import { drawnEdgeNow, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
 import { send } from "./clockState";
-import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE } from "./infoRows";
+import { EDGE_INFO_STRIDE } from "./infoRows";
+import { movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
 /** past this many records an edit's patch is not sent: the page waits for the network as before (a big Rebuild) */
 export const PATCH_MAX = 2000;
@@ -30,24 +30,27 @@ export function touchedSinceRead(api: TrackApi): boolean {
 
 /** The patch for the model as it is now, or undefined (why: `patchMiss`). `extra`: edges to carry besides those the edits
  * since the last state read touched (`patchOutside`'s, which the page may hold patched from before that read). */
-export function mapPatch(api: TrackApi, extra: readonly number[] = []): MapPatch | undefined {
+export function mapPatch(api: TrackApi, extra: readonly number[] = [], settle?: () => void): MapPatch | undefined {
   patchMiss = "";
   if (!rowsCanGo()) return void (patchMiss = "no network posted, or the anchor moving");
   const t = api.peek_touched();
   if (t[0] === ALL) return void (patchMiss = "everything touched");
   const ne = t[0];
   if (t.length - 1 + extra.length > PATCH_MAX) return void (patchMiss = `${t.length - 1 + extra.length} records`);
+  const held = laid();
   // (a line's other figures, a timetable a settle moved, stay the last state's in the page until its state, as before)
-  const lines = movedPaths(api);
-  if (typeof lines === "string") return void (patchMiss = lines);
+  let moved = movedPaths(api, posted.lines, patchedLines);
+  if (moved === NEED_SETTLE && settle) { settle(); moved = movedPaths(api, posted.lines, patchedLines); }
+  if (typeof moved === "string") return void (patchMiss = moved);
   const touchedE = t.subarray(1, 1 + ne), nodeIds = t.subarray(1 + ne);
   const edgeIds = extra.length ? Uint32Array.from(new Set([...touchedE, ...extra])).sort() : touchedE;
   const { edges, nodes } = stateRows.touchedRows(api, rowEnv, edgeIds, nodeIds);
   const liveE = new Set(edges.map((e) => e.id)), liveN = new Set(nodes.map((n) => n.id));
   const goneEdges = Array.from(edgeIds).filter((id) => !liveE.has(id));
-  const held = laid();
   for (const e of edges) held.set(e.id, e.cost);
   for (const id of goneEdges) held.delete(id);
+  for (const l of moved.lines) patchedLines.add(l.id);
+  for (const id of moved.goneLines) patchedLines.add(id);
   built++;
   return {
     edges, nodes,
@@ -55,57 +58,10 @@ export function mapPatch(api: TrackApi, extra: readonly number[] = []): MapPatch
     goneNodes: Array.from(nodeIds).filter((id) => !liveN.has(id)),
     pts: edges.map((e) => drawnEdgeNow(api, e.id).slice()),
     anchor: anchor().version,
-    ...(lines.length ? { lines } : {}),
+    ...(moved.lines.length ? { lines: moved.lines } : {}),
+    ...(moved.goneLines.length ? { goneLines: moved.goneLines } : {}),
   };
 }
-
-/** The paths of the lines noted since the last state read (`peek_changed_lines`) that differ from those the page holds
- * (`posted.lines`), made as the state's rows make them (stateRows.ts `heavy`); why not, when a line is new, gone, starts
- * or stops counting (its whole track is read again then), changes between one path and a plan's and a run's, or stops
- * elsewhere (a tool reads the stops: the line tool's next click works from them), or what its owed services would say
- * of it can differ (broken or mended, a partly built line's run, its return run's stops). A partly built line's run is its own
- * path: constructing its plan's track moves the run and leaves the plan. */
-function movedPaths(api: TrackApi): PatchLine[] | string {
-  const noted = api.peek_changed_lines();
-  if (noted[0] === ALL) return "every line noted";
-  if (!noted.length) return [];
-  const out: PatchLine[] = [];
-  let info: Map<number, [number, number]> | null = null;
-  // T-4272: while answered edits owe their services, what those say of a line (ok and running, a partly built line's run,
-  // its return run's stops) is from before the edits; what the track says (its path, stops and broken flag) is now
-  const owed = api.owes();
-  for (const id of noted) {
-    const row = posted.lines.get(id);
-    if (!row) return `line ${id} new`;
-    if (owed && (api.line_broken(id) !== row.broken || row.planPath || row.backStops?.length)) return `line ${id}'s services owed`;
-    const plan = api.line_path(id), at = api.line_part(id), part = at.length === 4;
-    // When services are owed, `line_run_rows` still holds pre-edit edge ids, while `line_back_path` reads the updated
-    // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `plan`).
-    const back = !owed ? backPathOf(runRowsOf(api.line_run_rows(id)))
-      : !row.running ? []
-      : (() => {
-        const bp = api.line_back_path(id);
-        return bp.length ? bp : row.runRows?.back.length ? Array.from(plan, (p) => p ^ 1).reverse() : [];
-      })();
-    const run = part ? api.line_run_path(id) : plan;
-    if (part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
-    if (!info) { info = new Map(); const li = api.lines_info(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) info.set(li[i], [li[i + 2], li[i + 3]]); }
-    const now = info.get(id);
-    if (!now) return `line ${id} gone`;
-    if ((now[0] === 1) !== row.ok || (now[1] === 1) !== row.running) return `line ${id} starts or stops running`;
-    if (part !== !!row.planPath) return `line ${id}'s plan`;
-    if (!same(api.line_stops(id), row.planStops ?? row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
-    // (the page reads a partly built line's run stops and where they start among its plan's, `toWorld`)
-    if (part && (!same(api.line_run_stops(id), row.stops) || at[0] !== row.stopStart)) return `line ${id}'s stops`;
-    out.push({ id, path: [...run], ...(part ? { planPath: [...plan] } : {}), ...(back.length ? { back: [...back] } : {}) });
-  }
-  return out;
-}
-const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-};
 
 /** why the last `mapPatch` gave none ("" when it gave one), for the edit's answer */
 export let patchMiss = "";
@@ -115,9 +71,12 @@ export let patchMiss = "";
  * its pieces, clockFollowUp.ts `standAside` and `later`) included, while the touched list and `patchedSince` start again
  * at every read */
 const laidCost = new Map<number, number>();
+/** Lines already mutated by a patch since the last posted state; cleared when `posted.posts` advances so undo/redo
+ * before the full state lands cannot drift against `posted.lines`. */
+const patchedLines = new Set<number>();
 let laidPosts = -1;
 function laid(): Map<number, number> {
-  if (laidPosts !== posted.posts) { laidCost.clear(); laidPosts = posted.posts; }
+  if (laidPosts !== posted.posts) { laidCost.clear(); patchedLines.clear(); laidPosts = posted.posts; }
   return laidCost;
 }
 

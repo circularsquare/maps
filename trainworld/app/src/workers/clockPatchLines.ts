@@ -1,0 +1,86 @@
+// Pure line-patch helpers shared by the worker (`clockPatch.ts`) and page (`clockClient.ts`):
+// decides which noted lines can be patched (moved paths, newly broken, or gone) and applies those patches.
+
+import type { TrackApi } from "../wasm/track/sim";
+import { backPathOf, runRowsOf } from "../map/runRows";
+import type { ClockLine, PatchLine } from "./protocol";
+import { LINE_INFO_STRIDE } from "./infoRows";
+
+const ALL = 0xffffffff;
+
+/** Returned by `movedPaths` when owed services must settle before patching a mended, partly-built, or return-run line. */
+export const NEED_SETTLE = "services owed";
+
+export interface MovedLines {
+  lines: PatchLine[];
+  goneLines: number[];
+}
+
+/** The paths of the lines noted since the last state read (`peek_changed_lines`) that differ from those the page holds
+ * (`postedLines`), plus deleted line ids (`goneLines`) and lines newly broken by a delete (`broken: true`). Returns a
+ * miss reason string when the page cannot take the patch (or `NEED_SETTLE` when settling owed services first can clear it),
+ * including when a noted line was already mutated by an earlier patch since the last full state (`patchedLines`). */
+export function movedPaths(api: TrackApi, postedLines: ReadonlyMap<number, ClockLine>, patchedLines?: ReadonlySet<number>): MovedLines | string {
+  const noted = api.peek_changed_lines();
+  if (noted[0] === ALL) return "every line noted";
+  if (!noted.length) return { lines: [], goneLines: [] };
+  const lines: PatchLine[] = [];
+  const goneLines: number[] = [];
+  const info = new Map<number, [number, number]>();
+  const li = api.lines_info();
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) info.set(li[i], [li[i + 2], li[i + 3]]);
+  // While answered edits owe their services, what those say of a line (ok and running, a partly built line's run,
+  // its return run's stops) is from before the edits; what the track says (its path, stops and broken flag) is now.
+  const owed = api.owes();
+  for (const id of noted) {
+    if (patchedLines?.has(id)) return `line ${id} already patched`;
+    const row = postedLines.get(id);
+    if (!row) return `line ${id} new`;
+    const now = info.get(id);
+    if (!now) { goneLines.push(id); continue; }
+    const broken = api.line_broken(id);
+    if (!row.broken && broken) { lines.push({ id, path: [...api.line_path(id)], broken: true }); continue; }
+    if (owed && (broken !== row.broken || row.planPath || row.backStops?.length)) return NEED_SETTLE;
+    const plan = api.line_path(id), at = api.line_part(id), part = at.length === 4;
+    // When services are owed, `line_run_rows` still holds pre-edit edge ids, while `line_back_path` reads the updated
+    // network directly (non-empty whenever the return path diverges at piece level, else mirrored or reversed `plan`).
+    const back = !owed ? backPathOf(runRowsOf(api.line_run_rows(id)))
+      : !row.running ? []
+      : (() => {
+        const bp = api.line_back_path(id);
+        return bp.length ? bp : row.runRows?.back.length ? Array.from(plan, (p) => p ^ 1).reverse() : [];
+      })();
+    const run = part ? api.line_run_path(id) : plan;
+    if (part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
+    if ((now[0] === 1) !== row.ok || (now[1] === 1) !== row.running) return `line ${id} starts or stops running`;
+    if (part !== !!row.planPath) return `line ${id}'s plan`;
+    if (!same(api.line_stops(id), row.planStops ?? row.stops) || !same(api.line_back_stops(id), row.backStops ?? [])) return `line ${id}'s stops`;
+    if (part && (!same(api.line_run_stops(id), row.stops) || at[0] !== row.stopStart)) return `line ${id}'s stops`;
+    lines.push({ id, path: [...run], ...(part ? { planPath: [...plan] } : {}), ...(back.length ? { back: [...back] } : {}) });
+  }
+  return { lines, goneLines };
+}
+
+/** Applies a `MapPatch`'s `lines` and `goneLines` onto `baseLines` for the page's click world. */
+export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] = [], goneLines?: number[]): ClockLine[] {
+  const gone = new Set(goneLines);
+  const paths = new Map(patchLines.map((l) => [l.id, l]));
+  if (!(gone.size + paths.size)) return baseLines;
+  const out: ClockLine[] = [];
+  for (const l of baseLines) {
+    if (gone.has(l.id)) continue;
+    const q = paths.get(l.id);
+    if (!q) { out.push(l); continue; }
+    if (q.broken) { out.push({ ...l, broken: true, ok: false, running: false, path: q.path, planPath: undefined, runRows: undefined }); continue; }
+    const back = (q.back ?? []).flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]);
+    const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back, faded: [] } : undefined;
+    out.push({ ...l, path: q.path, ...(q.planPath ? { planPath: q.planPath } : {}), ...(runRows ? { runRows } : {}) });
+  }
+  return out;
+}
+
+const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
