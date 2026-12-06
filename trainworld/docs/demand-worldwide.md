@@ -1355,12 +1355,15 @@ notes/T-420.md has the tables.
   both, else the country's admin-1 default (US 0.23, Japan 0.5), else the pack-line default 0.5
   (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders
   0.05 (US-Canada, judgement), Mexico-US 0.08 (fitted on the US border crossing counts, T-2578), 0 where a border is closed to crossings (Ukraine with Russia and Belarus,
-  T-2344). A line through one continuous city (10+ km of it with GHS-POP 1 km
-  pixels of 1,500+ people on both sides in one urban centre) eases up to 1 by that centre's people
-  on the smaller side, 50,000 to 200,000 (T-1192, `seamless`, `pipeline/seams.py`; 41 pairs, 38 in
-  China). Why it may not carry over: GHS-POP's 1 km grid and the 1,500 threshold find Chinese
-  cities cut by county lines but no suburb-to-suburb line in Europe or the US (Baltimore -
-  Washington has none); a country whose cities sprawl at lower density gets no lift.
+  T-2344). A line through one continuous city (more than 5 km of it with GHS-POP 1 km
+  pixels of 1,500+ people on both sides in one urban centre, bridging 1-pixel non-urban gaps such as rivers,
+  excluding US and `domestic_taper_off`) eases up to 1 by a 5-10 km length ramp times the smaller-side people ramp,
+  50,000 to 200,000 (T-1192, `seamless`, `pipeline/seams.py`, keeping 10+ km pairs at full length lift).
+  An optional near-line domestic commute taper (`borders.json` `domestic_taper_km`, 0 off by default until fitted;
+  US and `domestic_taper_off` off) smoothly eases domestic pack-line pairs near the boundary via
+  `base + (1 - base) * exp(-(d_g + d_h) / L)` and records `taper_km` in each solved pack's `gravity.joint`.
+  Why it may not carry over: GHS-POP's 1 km grid and the 1,500 threshold find dense
+  cities cut by county lines but no low-density suburb-to-suburb line; a country whose cities sprawl at lower density relies on the near-line taper once fitted.
   Checked, not fitted, against LODES jobs between packs (notes/T-268.md). Why it may not carry over: where
   commuting crosses national borders freely (Schengen: Basel, Geneva, Luxembourg) 0.05 is far too
   strong (the long trips' open area, T-809, does not apply to commutes; T-810); a country whose pack lines do not cut commuting as Japan's do would want a lower or

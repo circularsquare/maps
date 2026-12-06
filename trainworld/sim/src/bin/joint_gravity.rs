@@ -4,6 +4,7 @@
 //!       [--cut-km 150] [--tol 1e-8] [--threads 3] [--dry] [--check] [--report data/work/joint_report.json]
 //!       [--dump factors.json] [--anderson 12] [--max-iters 500]
 //!       [--admin1 F]  (F in place of borders.json's admin-1 default, for fitting it)
+//!       [--taper-km L]  (near-line domestic commute taper decay length in km, 0 disables; US off)
 //!       [--no-seamless]  (borders.json's `seamless` pairs take the ordinary factor, for comparing)
 //!       [--fixed c,d [--init F] [--hold-report F [--new a,b]]]
 //!
@@ -63,6 +64,9 @@ use trainworld_sim::track::frame::Frame;
 /// (`--long-share` replaces it; 0 leaves it out). The balanced layer keeps the rest.
 const LONG_SHARE: f64 = 0.01;
 const LONG_KM: [f64; 2] = [50.0, 150.0];
+/// Default decay length (km) for the smooth near-line domestic commute taper
+/// `base + (1 - base) * exp(-(d_g + d_h) / L)` across domestic pack lines (0 disables; US off).
+const DEFAULT_TAPER_KM: f64 = 0.0;
 
 struct Pk {
     id: String,
@@ -230,6 +234,11 @@ fn main() {
             }
         }
     }
+    let taper_km: f64 = get("--taper-km")
+        .map(|v| v.parse().unwrap())
+        .or(borders["domestic_taper_km"].as_f64())
+        .unwrap_or(DEFAULT_TAPER_KM);
+    let mut taper_eligible = vec![false; nr * nr];
     let mut table = vec![];
     for a in 0..nr {
         for b in 0..nr {
@@ -254,6 +263,15 @@ fn main() {
             } else {
                 cross::border(&borders, ca, cb) as f32
             };
+            // Taper applies to domestic pack-line pairs (admin1 default or partial seamless),
+            // never to named overrides, intra-pack region pairs, international borders, or
+            // countries with taper disabled (US).
+            taper_eligible[i] = a != b
+                && !named.contains_key(&(a, b))
+                && kn[i] == 0
+                && ca == cb
+                && kf[i] < 1.0
+                && taper_enabled(&borders, ca, taper_km);
             if a < b {
                 table.push(json!([format!("{}-{}", region_key[a].0, region_key[a].1), format!("{}-{}", region_key[b].0, region_key[b].1), kf[i]]));
             }
@@ -317,14 +335,23 @@ fn main() {
         })
         .collect();
     let cut2 = (cut_km * 1000.0).powi(2);
+    let pack_ranges: Vec<(usize, usize)> = packs.iter().map(|p| (p.off, p.z.n)).collect();
+    let pack_regions: Vec<&[usize]> = packs.iter().map(|p| p.regions.as_slice()).collect();
+    let taper = TaperTable::build(&pack_ranges, &pack_regions, &grids, &taper_eligible, nr, &px, &py, bucket_m, reach, cut2, taper_km, threads);
+    if taper.pairs > 0 {
+        eprintln!("domestic commute taper: L={taper_km} km on {} pack pairs, {:.0} ms", taper.pairs, now_ms() - t0);
+    }
     // for zone g, every cross-pack zone h within the cut, with w = f(d) x k (the home pack's curve
     // when `g_home`, else h's)
     let cross = |g: usize, g_home: bool, f: &mut dyn FnMut(usize, f64)| {
         let (bx, by) = bucket(g);
+        let p = zp[g] as usize;
         for (q, grid) in grids.iter().enumerate() {
-            if q == zp[g] as usize || bx < grid.x0 - reach || bx > grid.x1 + reach || by < grid.y0 - reach || by > grid.y1 + reach {
+            if q == p || bx < grid.x0 - reach || bx > grid.x1 + reach || by < grid.y0 - reach || by > grid.y1 + reach {
                 continue;
             }
+            let eg = taper.get(g, p, q);
+            let h_slot = taper.slot(q, p);
             for y in (by - reach).max(grid.y0)..=(by + reach).min(grid.y1) {
                 // buckets whose nearest point can be within the cut
                 let m = ((y - by).abs() - 1).max(0) as f64;
@@ -335,8 +362,15 @@ fn main() {
                     if d2 > cut2 {
                         continue;
                     }
-                    let tab = &cross_tab[if g_home { zp[g] } else { zp[h] } as usize];
-                    let w = tab[(d2.sqrt() / 1000.0 / step) as usize] * kf[zr[g] as usize * nr + zr[h] as usize];
+                    let tab = &cross_tab[if g_home { p } else { q }];
+                    let ki = zr[g] as usize * nr + zr[h] as usize;
+                    let base = kf[ki];
+                    let k = if taper_eligible[ki] {
+                        taper_factor(base, eg, taper.at_slot(h, h_slot))
+                    } else {
+                        base
+                    };
+                    let w = tab[(d2.sqrt() / 1000.0 / step) as usize] * k;
                     f(h, w as f64);
                 }
             }
@@ -803,7 +837,7 @@ fn main() {
         "solved": solved,
         "by_pack": by_pack,
         "commuters": tj, "within": total_within, "cross": total_cross,
-        "border_pairs": table, "iterations": iters, "max_error": err, "cut_km": cut_km,
+        "border_pairs": table, "taper_km": taper_km, "iterations": iters, "max_error": err, "cut_km": cut_km,
         "pull_cap": if cap.is_finite() { json!(cap) } else { Value::Null },
         "held": packs.iter().enumerate().filter(|(_, p)| !p.fixed).map(|(pi, p)| (p.id.clone(), json!(held[pi]))).collect::<serde_json::Map<_, _>>(),
         "long": {"share": long_share, "km": [r0, r1], "commuters": long_km.0, "mean_km": long_km.1 / long_km.0.max(1e-9), "within_pack": long_km.2},
@@ -842,6 +876,7 @@ fn main() {
             "long_share": long_share,
             "long_km": [r0, r1],
             "long_out": long_out[pi],
+            "taper_km": taper_km,
             // T-4692: the seamless factors this solve read for this pack, by the other pack's id (both were loaded)
             "seamless": seam_read.iter().filter_map(|(a, b, f)| match (a == &p.id, b == &p.id) {
                 (true, _) => Some((b.clone(), json!(f))),
@@ -1382,6 +1417,291 @@ mod tests {
         assert_eq!(read[1], ("nne".into(), "sgs".into(), 0.983f64));
         // confirm it did NOT round-trip through f32
         assert_ne!(read[0].2, 0.943f32 as f64);
+    }
+
+    #[test]
+    fn taper_distance_zero_approaches_one() {
+        let base = 0.5f32;
+        let l = 8.0f64;
+        assert_eq!(taper_factor(base, 1.0, 1.0), 1.0);
+        let e = (-0.001 / l).exp() as f32;
+        let f = taper_factor(base, e, e);
+        assert!((f - 1.0).abs() < 1e-3, "expected near 1.0 at tiny distance, got {f}");
+    }
+
+    #[test]
+    fn taper_large_distance_approaches_base() {
+        let base = 0.5f32;
+        let l = 8.0f64;
+        assert_eq!(taper_factor(base, 0.0, 0.0), base);
+        let e = (-100.0 / l).exp() as f32;
+        let f = taper_factor(base, e, e);
+        assert!((f - base).abs() < 1e-6, "expected near {base} at 100+100 km, got {f}");
+    }
+
+    #[test]
+    fn taper_us_stays_at_exact_base() {
+        let default_borders = json!({"admin1_default": {"US": 0.23, "JP": 0.5}, "pack_line_default": 0.5});
+        assert!(!taper_enabled(&default_borders, "US", 8.0));
+        assert!(taper_enabled(&default_borders, "JP", 8.0));
+        assert!(taper_enabled(&default_borders, "DE", 8.0));
+        assert!(taper_enabled(&default_borders, "CN", 8.0));
+        assert!(!taper_enabled(&default_borders, "DE", 0.0));
+
+        // Explicit borders.json override without US still keeps US off
+        let custom_borders = json!({"domestic_taper_off": ["CA"]});
+        assert!(!taper_enabled(&custom_borders, "US", 8.0));
+        assert!(!taper_enabled(&custom_borders, "CA", 8.0));
+        assert!(taper_enabled(&custom_borders, "DE", 8.0));
+
+        // Two adjacent US packs: taper_eligible is false, so TaperTable builds 0 pairs and factor stays exact 0.23
+        let px = vec![0.0, 2000.0];
+        let py = vec![0.0, 0.0];
+        let grids = vec![Grid::new(vec![(0, (0, 0))]), Grid::new(vec![(1, (0, 0))])];
+        let eligible = vec![false; 4];
+        let table = TaperTable::build(&[(0, 1), (1, 1)], &[&[0], &[1]], &grids, &eligible, 2, &px, &py, 10_000.0, 15, 150_000.0f64.powi(2), 8.0, 1);
+        assert_eq!(table.pairs, 0);
+        let base = 0.23f32;
+        let k = if eligible[1] { taper_factor(base, table.get(0, 0, 1), table.get(1, 1, 0)) } else { base };
+        assert_eq!(k.to_bits(), base.to_bits());
+    }
+
+    #[test]
+    fn taper_default_zero_leaves_all_pairs_at_exact_base() {
+        assert_eq!(DEFAULT_TAPER_KM, 0.0);
+        let borders = json!({"admin1_default": {"US": 0.23, "JP": 0.5}, "pack_line_default": 0.5});
+        for cc in ["US", "JP", "DE", "CN", "FR"] {
+            assert!(!taper_enabled(&borders, cc, DEFAULT_TAPER_KM), "{cc} should be off at default taper_km=0");
+        }
+        let px: Vec<f64> = vec![0.0, 2000.0];
+        let py: Vec<f64> = vec![0.0, 0.0];
+        let grids = vec![Grid::new(vec![(0, (0, 0))]), Grid::new(vec![(1, (0, 0))])];
+        // Even if eligible were passed as true, taper_km=0.0 builds 0 pairs and returns exact base
+        let eligible = vec![false, true, true, false];
+        let table = TaperTable::build(&[(0, 1), (1, 1)], &[&[0], &[1]], &grids, &eligible, 2, &px, &py, 10_000.0, 15, 150_000.0f64.powi(2), DEFAULT_TAPER_KM, 1);
+        assert_eq!(table.pairs, 0);
+        let base = 0.5f32;
+        let k = taper_factor(base, table.get(0, 0, 1), table.get(1, 1, 0));
+        assert_eq!(k.to_bits(), base.to_bits());
+    }
+
+    #[test]
+    fn taper_monotonic_smooth_decay() {
+        let base = 0.5f32;
+        let l = 8.0f64;
+        let dists = [0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0];
+        let mut prev = f32::INFINITY;
+        for &d in &dists {
+            let e = (-d / l).exp() as f32;
+            let got = taper_factor(base, e, e);
+            let want = (base as f64 + (1.0 - base as f64) * (-2.0 * d / l).exp()) as f32;
+            assert!((got - want).abs() < 1e-6, "d={d}: got {got}, want {want}");
+            assert!(got <= 1.0 && got >= base, "d={d}: out of range {got}");
+            assert!(got < prev, "d={d}: not strictly decreasing ({got} vs {prev})");
+            prev = got;
+        }
+    }
+
+    #[test]
+    fn taper_table_nearest_distance_matches_brute_force() {
+        // Pack 0: zones at x = -22km, -12km, -2km; Pack 1: zones at x = 0km, 8km, 25km (y spread across buckets)
+        let px: Vec<f64> = vec![-22_000.0, -12_000.0, -2_000.0, 0.0, 8_000.0, 25_000.0];
+        let py: Vec<f64> = vec![0.0, 15_000.0, 0.0, 0.0, 15_000.0, -12_000.0];
+        let bucket_m: f64 = 10_000.0;
+        let b = |g: usize| ((px[g] / bucket_m).floor() as i32, (py[g] / bucket_m).floor() as i32);
+        let grids = vec![
+            Grid::new((0..3).map(|g| (g as u32, b(g))).collect()),
+            Grid::new((3..6).map(|g| (g as u32, b(g))).collect()),
+        ];
+        let eligible = vec![false, true, true, false];
+        let l: f64 = 8.0;
+        let cut_km: f64 = 150.0;
+        let table = TaperTable::build(
+            &[(0, 3), (3, 3)],
+            &[&[0], &[1]],
+            &grids,
+            &eligible,
+            2,
+            &px,
+            &py,
+            bucket_m,
+            (cut_km * 1000.0 / bucket_m).ceil() as i32,
+            (cut_km * 1000.0).powi(2),
+            l,
+            2,
+        );
+        assert_eq!(table.pairs, 1);
+        for g in 0..3 {
+            let min_m = (3..6).map(|h| ((px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2)).sqrt()).fold(f64::INFINITY, f64::min);
+            let want = (-min_m / (l * 1000.0)).exp() as f32;
+            let got = table.get(g, 0, 1);
+            assert!((got - want).abs() < 1e-6, "g={g}: got {got}, want {want}");
+        }
+        for h in 3..6 {
+            let min_m = (0..3).map(|g| ((px[h] - px[g]).powi(2) + (py[h] - py[g]).powi(2)).sqrt()).fold(f64::INFINITY, f64::min);
+            let want = (-min_m / (l * 1000.0)).exp() as f32;
+            let got = table.get(h, 1, 0);
+            assert!((got - want).abs() < 1e-6, "h={h}: got {got}, want {want}");
+        }
+        // Symmetry of combined taper factor between (g, h) and (h, g)
+        let f_gh = taper_factor(0.5, table.get(2, 0, 1), table.get(3, 1, 0));
+        let f_hg = taper_factor(0.5, table.get(3, 1, 0), table.get(2, 0, 1));
+        assert_eq!(f_gh, f_hg);
+    }
+}
+
+/// Whether the near-line domestic commute taper applies to country `cc` (always off for US so
+/// state lines and NYC figures stay untouched, plus any country listed in `domestic_taper_off`).
+fn taper_enabled(borders: &Value, cc: &str, taper_km: f64) -> bool {
+    if taper_km <= 0.0 || cc == "US" {
+        return false;
+    }
+    match borders["domestic_taper_off"].as_array() {
+        Some(list) => !list.iter().any(|v| v.as_str() == Some(cc)),
+        None => true,
+    }
+}
+
+/// Smooth near-line domestic commute factor `base + (1 - base) * exp(-(d_g + d_h) / L)`,
+/// given precomputed `eg = exp(-d_g / L)` and `eh = exp(-d_h / L)`.
+#[inline]
+fn taper_factor(base: f32, eg: f32, eh: f32) -> f32 {
+    base + (1.0 - base) * (eg * eh)
+}
+
+/// Exact Euclidean distance (m) from `(gx, gy)` to the nearest zone in `grid` within `cut2` (m^2),
+/// scanning expanding bucket rows so close zones stop after a few rows.
+fn nearest_in_grid(gx: f64, gy: f64, grid: &Grid, px: &[f64], py: &[f64], bucket_m: f64, reach: i32, cut2: f64) -> Option<f64> {
+    let bx = (gx / bucket_m).floor() as i32;
+    let by = (gy / bucket_m).floor() as i32;
+    let mut best2 = cut2;
+    let mut found = false;
+    for dy in 0..=reach {
+        let min_dy = (dy - 1).max(0) as f64 * bucket_m;
+        if found && min_dy * min_dy >= best2 {
+            break;
+        }
+        let ys = if dy == 0 { [by, i32::MIN] } else { [by - dy, by + dy] };
+        for y in ys {
+            if y < grid.y0 || y > grid.y1 || (found && min_dy * min_dy >= best2) {
+                continue;
+            }
+            let r_f = best2.sqrt() / bucket_m;
+            let m = ((y - by).abs() - 1).max(0) as f64;
+            let dxr = 1 + (r_f * r_f - m * m).max(0.0).sqrt().floor() as i32;
+            for &h in grid.row(y, bx - dxr, bx + dxr) {
+                let h = h as usize;
+                let d2 = (px[h] - gx).powi(2) + (py[h] - gy).powi(2);
+                if d2 <= best2 {
+                    best2 = d2;
+                    found = true;
+                }
+            }
+        }
+    }
+    found.then(|| best2.sqrt())
+}
+
+/// Precomputed `exp(-d(g, q) / L)` per zone `g` and each taper-eligible domestic neighbour pack `q`
+/// within `cut_km`. Packs with no eligible neighbours store nothing.
+struct TaperTable {
+    slot: Vec<u16>,
+    np: usize,
+    zone_off: Vec<usize>,
+    exp_val: Vec<f32>,
+    pairs: usize,
+}
+
+impl TaperTable {
+    #[allow(clippy::too_many_arguments)]
+    fn build(
+        pack_ranges: &[(usize, usize)],
+        pack_regions: &[&[usize]],
+        grids: &[Grid],
+        taper_eligible: &[bool],
+        nr: usize,
+        px: &[f64],
+        py: &[f64],
+        bucket_m: f64,
+        reach: i32,
+        cut2: f64,
+        taper_km: f64,
+        threads: usize,
+    ) -> TaperTable {
+        let np = pack_ranges.len();
+        let nz = px.len();
+        let mut slot = vec![u16::MAX; np * np];
+        if taper_km <= 0.0 || np < 2 {
+            return TaperTable { slot, np, zone_off: vec![0; nz], exp_val: vec![], pairs: 0 };
+        }
+        let mut nbrs: Vec<Vec<usize>> = vec![vec![]; np];
+        for p in 0..np {
+            for q in 0..np {
+                if p == q {
+                    continue;
+                }
+                let near = grids[p].x0 - reach <= grids[q].x1
+                    && grids[q].x0 - reach <= grids[p].x1
+                    && grids[p].y0 - reach <= grids[q].y1
+                    && grids[q].y0 - reach <= grids[p].y1;
+                if !near {
+                    continue;
+                }
+                let elig = pack_regions[p].iter().any(|&ra| pack_regions[q].iter().any(|&rb| taper_eligible[ra * nr + rb]));
+                if elig {
+                    slot[p * np + q] = nbrs[p].len() as u16;
+                    nbrs[p].push(q);
+                }
+            }
+        }
+        let pairs = nbrs.iter().map(|v| v.len()).sum::<usize>() / 2;
+        if pairs == 0 {
+            return TaperTable { slot, np, zone_off: vec![0; nz], exp_val: vec![], pairs: 0 };
+        }
+        let mut zone_off = vec![0usize; nz];
+        let mut active: Vec<(usize, usize)> = vec![];
+        let mut cursor = 0usize;
+        for (p, &(off, n)) in pack_ranges.iter().enumerate() {
+            let deg = nbrs[p].len();
+            if deg == 0 {
+                continue;
+            }
+            for g in off..off + n {
+                zone_off[g] = cursor;
+                cursor += deg;
+                active.push((g, p));
+            }
+        }
+        let taper_m = taper_km * 1000.0;
+        let parts = par_blocks(active.len(), 32, threads, &|| (), &|_, r| {
+            let mut out = Vec::new();
+            for &(g, p) in &active[r] {
+                for &q in &nbrs[p] {
+                    let e = nearest_in_grid(px[g], py[g], &grids[q], px, py, bucket_m, reach, cut2)
+                        .map_or(0.0, |d| (-d / taper_m).exp() as f32);
+                    out.push(e);
+                }
+            }
+            out
+        });
+        let exp_val: Vec<f32> = parts.into_iter().flatten().collect();
+        debug_assert_eq!(exp_val.len(), cursor);
+        TaperTable { slot, np, zone_off, exp_val, pairs }
+    }
+
+    #[inline]
+    fn slot(&self, p: usize, q: usize) -> u16 {
+        self.slot[p * self.np + q]
+    }
+
+    #[inline]
+    fn at_slot(&self, g: usize, s: u16) -> f32 {
+        if s == u16::MAX { 0.0 } else { self.exp_val[self.zone_off[g] + s as usize] }
+    }
+
+    #[inline]
+    fn get(&self, g: usize, p: usize, q: usize) -> f32 {
+        self.at_slot(g, self.slot(p, q))
     }
 }
 

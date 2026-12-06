@@ -6,13 +6,15 @@ across each, written to `borders.json`'s `seamless` list for the joint gravity.
 
 Every join runs it first (world_run.py, T-2112). It prints the pairs whose factor moved, and a last RESULT line
 naming them.
-A pair of registered packs of one country is seamless when at least `MIN_KM` of the line between them
-runs through city: pairs of edge-neighbouring GHS-POP 2025 1 km pixels, one in each pack, both of
-`URBAN` people or more and in one urban centre (pixels of `URBAN`+ joined edge to edge, clusters of
-`CENTRE_MIN`+, GHSL's degree of urbanisation without its gap filling); each pixel pair is about 1 km
-of line. The factor eases from the line's ordinary one (the country's admin-1 default, else
-`pack_line_default`) at `SIDE_FLOOR` people of the shared centre on the smaller side up to 1 at
-`SIDE_FULL`, linearly. National lines are left out. Read-only on data; about 3 minutes on one core.
+A pair of registered packs of one country is seamless when more than `KM_FLOOR` km of the line
+between them runs through city: pairs of edge-neighbouring (or 1-pixel river-gap bridged) GHS-POP
+2025 1 km pixels, one in each pack, both of `URBAN` people or more and in one urban centre (pixels
+of `URBAN`+ joined edge to edge or across 1-pixel non-urban gaps, clusters of `CENTRE_MIN`+); each
+pixel pair is about 1 km of line. The factor eases from the line's ordinary one (the country's
+admin-1 default, else `pack_line_default`) up to 1 by the product of two linear ramps: line length
+from `KM_FLOOR` to `KM_FULL` km, and the smaller side's people of the shared centre from
+`SIDE_FLOOR` to `SIDE_FULL`. National lines and countries in `domestic_taper_off` (US always off)
+are left out. Read-only on data; about 3 minutes on one core.
 """
 import collections
 import json
@@ -33,9 +35,10 @@ import world_plan as wp  # noqa: E402
 BORDERS = wp.ROOT / "pipeline/borders.json"
 URBAN = 1500.0          # people a km2 (GHSL's urban centre)
 CENTRE_MIN = 50000.0    # people of an urban centre
-MIN_KM = 10             # km of line through one urban centre
+KM_FLOOR = 5.0          # km of line through one urban centre where the lift starts
+KM_FULL = 10.0          # ... and where the length ramp reaches 1 (keeps 10+ km pairs at full lift)
 SIDE_FLOOR = 50000.0    # the smaller side's people of that centre where the lift starts
-SIDE_FULL = 200000.0    # ... and where the factor reaches 1
+SIDE_FULL = 200000.0    # ... and where the population ramp reaches 1
 
 
 def boundary(pid):
@@ -74,16 +77,27 @@ def urban_pixels(reg, pop):
 
 
 def seams(key, ppl, pk, W):
-    """Per pack pair: km of line through one urban centre, and that centre's people on each side."""
+    """Per pack pair: km of line through one urban centre, and that centre's people on each side.
+    Bridges 1-pixel non-urban gaps (e.g. rivers) along cardinal axes before finding connected centres."""
     n = len(key)
+    if n == 0:
+        return collections.defaultdict(lambda: {"km": 0, "side": 0.0})
     ea, eb = [], []
+    col = key % W
     for off in (1, W):
-        j = np.minimum(np.searchsorted(key, key + off), n - 1)
-        ok = key[j] == key + off
+        j1 = np.minimum(np.searchsorted(key, key + off), n - 1)
+        ok1 = key[j1] == key + off
         if off == 1:
-            ok &= (key % W) != W - 1
-        ea.append(np.nonzero(ok)[0])
-        eb.append(j[ok])
+            ok1 &= col < W - 1
+        ea.append(np.nonzero(ok1)[0])
+        eb.append(j1[ok1])
+        # Close 1-pixel non-urban gaps (e.g. rivers) when the middle pixel is absent
+        j2 = np.minimum(np.searchsorted(key, key + 2 * off), n - 1)
+        ok2 = (~ok1) & (key[j2] == key + 2 * off)
+        if off == 1:
+            ok2 &= col < W - 2
+        ea.append(np.nonzero(ok2)[0])
+        eb.append(j2[ok2])
     ea, eb = np.concatenate(ea), np.concatenate(eb)
     _, lab = connected_components(coo_matrix((np.ones(len(ea)), (ea, eb)), shape=(n, n)), directed=False)
     cpop = np.bincount(lab, weights=ppl)
@@ -116,13 +130,17 @@ def pairs_from_seams(seam_map, meta, borders):
             for r in set(m["regions"]):
                 counts[(cc, r)] += 1
     shared = {k for k, n in counts.items() if n > 1}
+    off = {c.upper() for c in borders.get("domestic_taper_off", ["US"])} | {"US"}
     pairs = []
     for (a, b), s in seam_map.items():
         A, B = meta[a], meta[b]
-        if A["country"] != B["country"] or s["km"] < MIN_KM or s["side"] <= SIDE_FLOOR:
+        cc = (A["country"] or "").upper()
+        if A["country"] != B["country"] or cc in off or s["km"] <= KM_FLOOR or s["side"] <= SIDE_FLOOR:
             continue
         base = borders["admin1_default"].get(A["country"], borders["pack_line_default"])
-        t = min(1.0, (s["side"] - SIDE_FLOOR) / (SIDE_FULL - SIDE_FLOOR))
+        t_km = min(1.0, (s["km"] - KM_FLOOR) / (KM_FULL - KM_FLOOR))
+        t_side = min(1.0, (s["side"] - SIDE_FLOOR) / (SIDE_FULL - SIDE_FLOOR))
+        t = t_km * t_side
         factor = round(base + t * (1 - base), 3)
         side = int(round(s["side"], -3))
         for ka in _pack_keys(A, shared):

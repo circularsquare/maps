@@ -19,24 +19,28 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _joint(packs, pid):
-    """(packs loaded, {other: factor} or None before T-4692) of the pack's last solve; None for no pack or no joint solve."""
+    """(packs loaded, {other: factor} or None, country, taper_km) of the pack's last solve; None for no pack or no joint solve."""
     try:
-        g = json.loads((packs / f"{pid}.json").read_text(encoding="utf-8")).get("gravity") or {}
+        h = json.loads((packs / f"{pid}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    g = h.get("gravity") or {}
     j = g.get("joint")
     if not j:
         return None
-    return set(j.get("packs", ())), j.get("seamless")
+    return set(j.get("packs", ())), j.get("seamless"), (h.get("country") or "").upper(), float(j.get("taper_km") or 0.0)
 
 
 def check(packs, borders, ids=None):
     """{"stale": {pack: [(other, was, now)]}, "unrecorded": [pack], "unjoined": [(pack, other)]} over the packs of
     `ids` (default every pack file in `packs`). A factor of None is the line's ordinary one."""
     packs = Path(packs)
+    bdata = json.loads(Path(borders).read_text(encoding="utf-8"))
     now = {}
-    for p in json.loads(Path(borders).read_text(encoding="utf-8")).get("seamless", []):
+    for p in bdata.get("seamless", []):
         now[(p["a"], p["b"])] = now[(p["b"], p["a"])] = p["factor"]
+    want_taper = float(bdata.get("domestic_taper_km") or 0.0)
+    taper_off = {c.upper() for c in bdata.get("domestic_taper_off", ["US"])} | {"US"}
     have = {p.stem for p in packs.glob("*.json") if "." not in p.stem}
     mine = sorted(have if ids is None else set(ids) & have)
     out = {"stale": {}, "unrecorded": [], "unjoined": []}
@@ -46,7 +50,9 @@ def check(packs, borders, ids=None):
         if j is None:
             out["unrecorded"] += [x] if partners else []
             continue
-        loaded, rec = j
+        loaded, rec, cc, pack_taper = j
+        if cc not in taper_off and abs(pack_taper - want_taper) > 1e-6:
+            out["stale"].setdefault(x, []).append(("taper_km", pack_taper, want_taper))
         if rec is None:
             if partners:
                 out["unrecorded"].append(x)
@@ -71,7 +77,13 @@ def stale_ids(res):
 
 def lines(res):
     fmt = lambda v: "ordinary" if v is None else f"{v:g}"  # noqa: E731
-    out = [f"STALE {x}: " + ", ".join(f"{x}-{y} solved at {fmt(w)}, now {fmt(f)}" for y, w, f in rows) for x, rows in res["stale"].items()]
+    out = [
+        f"STALE {x}: " + ", ".join(
+            f"taper_km solved at {fmt(w)}, now {fmt(f)}" if y == "taper_km" else f"{x}-{y} solved at {fmt(w)}, now {fmt(f)}"
+            for y, w, f in rows
+        )
+        for x, rows in res["stale"].items()
+    ]
     if res["unrecorded"]:
         out.append(f"unrecorded ({len(res['unrecorded'])} packs solved before the factors were written): {' '.join(res['unrecorded'])}")
     if res["unjoined"]:
