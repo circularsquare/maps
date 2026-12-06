@@ -6,6 +6,7 @@ import type { FareArea } from "../game/fareCurve";
 import type { Achieved, GuideSave, NewGameSpec, NewHeadways, PendingLoad } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { PackedOutlines } from "../map/coarseOutlines";
+import type { DemandFeed } from "./protocolWorked";
 
 /** A point of intersection (PI), pack metres: a point the player clicked, where the track turns
  * with a circular curve that cuts the corner (SPEC 6.1, T-092). */
@@ -498,6 +499,7 @@ export type ToClock =
   /** T-685: region `zone`'s rail share has reached the star's mark, or with `share` (T-1437) that
    * higher goal; kept from the first time */
   | { kind: "star"; zone: string; share?: number }
+  | DemandFeed
   /** T-2124: achievement steps met (game/achievements.ts keys), each kept from the first time at the
    * game second it lands; the first of an older save marks its achievements worked out */
   | { kind: "achieve"; got: Record<string, Omit<Achieved, "at">> }

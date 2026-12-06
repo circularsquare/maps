@@ -14,6 +14,7 @@ import { followUpState } from "./clockFollowUp";
 import { game } from "./clockMain";
 import { kept } from "./clockPanic";
 import { moneyPost, postCfg } from "./clockPost";
+import { workedInputs } from "./clockWorked";
 import { copyOf, costHour, cs, dayShift, fareHour, gameNow, heldCharges, holidayData, hourShape, kindOfLine, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, mode, moneyNow, NP, peakC, rideHour, rowOfLine, runTail, send, syncHolidays, TEN } from "./clockState";
 import { LINE_INFO_STRIDE } from "./infoRows";
 import { sameNumbers } from "../same";
@@ -321,6 +322,7 @@ export function moneyState(): MoneyState {
     dayShift,
     mode,
     ...(copyOf ? { copy: true } : {}),
+    inputs: workedInputs(),
     ...(cs.modded ? { modded: true } : {}),
     ...(Object.keys(cs.borders).length ? { borders: { ...cs.borders } } : {}),
     game,

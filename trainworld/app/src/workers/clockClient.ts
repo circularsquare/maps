@@ -30,7 +30,7 @@ import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
 import { money } from "../game/format";
-import { checkPatches, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
+import { checkPatches, noteSide, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
@@ -57,12 +57,14 @@ import { addTerrainGrid, dropTerrainGrids, groundNet, setTerrainIndex } from "..
 import { addTownOutline, clearTownOutlines } from "../map/townArea";
 import { breakRun, pendingAnswer, pendingClear, pendingPatchIn, pendingSent, pendingTaken, pendingWord } from "../game/pending";
 import { clickNetClear, setClickWorld } from "../map/clickMap";
-import { laidRows, lastEdgeLinesMoved, patchRows, sameObjects, toWorld } from "./clockSnapshot";
+import { laidRows, nextWorld, patchRows, sameObjects, toWorld } from "./clockSnapshot";
 import {
   downloadSave, gameStamp, resolveCopy, resolveShareExport, savedByHand, saveSlotsState, setClockHost, toStartMenu,
   type GameChoice,
 } from "./clockSaves";
 import { attachClockFeeds } from "../game/clockFeeds";
+import { attachDemandFeed } from "../game/demandFeed";
+import type { WorkedFigures } from "./protocolWorked";
 
 export {
   backupChoice, calculateTrips, canReloadIntoGame, CHOICE_PARAMS, copyTo, downloadSave, exportForShare, exportGame,
@@ -559,8 +561,10 @@ export class ClockClient {
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
     if (tripsOff.peek()) this.post({ kind: "moneyFrozen" }); // T-3851
     const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), () => gameStamp.peek());
-    this.forgetSent = feeds.forgetSent;
-    this.resendFigures = feeds.resendFigures;
+    const fed = import.meta.env.DEV ? attachDemandFeed((msg) => this.post(msg), gameStamp, feeds.paid) : null;
+    this.forgetSent = () => { feeds.forgetSent(); fed?.forget(); };
+    this.resendFigures = () => { feeds.resendFigures(); fed?.resend(); };
+    if (fed) this.onWorked = fed.onWorked;
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
     addEventListener("pagehide", () => {
@@ -596,6 +600,7 @@ export class ClockClient {
   private testPage = false;
   private forgetSent = () => {};
   private resendFigures = () => {};
+  private onWorked = (_msg: WorkedFigures) => {};
   /** T-895: the next game loaded was opened by the player, so the camera fits its network (`fitView`) */
   private fitNext = false;
   private fitState = false;
@@ -945,11 +950,8 @@ export class ClockClient {
       if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
       if (invariantsOn) timed("dev.invariants", () => invariants.snapshot("state", stateViolations(msg.state)));
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
-      const ids = this.since, next = timed("take.toWorld", () => toWorld(msg.state, true, ids));
+      const next = nextWorld(this.worldBefore, msg.state, this.since);
       this.since = { edges: new Set(), nodes: new Set() };
-      const movedLines = lastEdgeLinesMoved();
-      if (ids && movedLines) for (const p of movedLines) ids.edges.add(p);
-      noteStep(this.worldBefore, next, ids && { edges: movedLines ? ids.edges : null, nodes: ids.nodes });
       world.value = next;
       this.taken = msg.state;
       this.patched = null;
@@ -1067,6 +1069,9 @@ export class ClockClient {
         } else this.takeState(msg);
         break;
       }
+      case "workedFigures":
+        this.onWorked(msg);
+        break;
       case "money":
         if (!this.takeMoney(msg)) {
           console.error("T-3803: a money record could not be taken as changes to the last; asking for a whole state");
@@ -1168,9 +1173,10 @@ export class ClockClient {
         tool.value = "select";
         lineDraft.value = { line: null, stops: [] };
         this.forgetSent();
-        if (msg.reason === "rebuilt") this.resendFigures(); // T-2848: only here; a real load would send the last game's
-        // T-715: the clock the hold above sent is the old game's, which the worker ignores
+        // T-715: the clock the hold above sent is the old game's, which the worker ignores; T-5494: the figures sent again
+        // after it carry the new game's stamp
         gameStamp.value = msg.game;
+        if (msg.reason === "rebuilt") this.resendFigures(); // T-2848: only here; a real load would send the last game's
         pendingClear();
         clock.set(msg.clock);
         if (msg.from === "file") say(t("clockClient.loaded", { day: Math.floor(msg.clock / 86400) }));

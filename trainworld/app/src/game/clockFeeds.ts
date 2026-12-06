@@ -33,7 +33,7 @@ const starViews = new WeakMap<object, { intercity: unknown; views: ReturnType<ty
 export function attachClockFeeds(
   post: (msg: ToClock, transfer?: Transferable[]) => void,
   getGameStamp: () => number,
-): { forgetSent: () => void; resendFigures: () => void } {
+): { forgetSent: () => void; resendFigures: () => void; paid: () => { per: number[][]; rides: number[][]; lines: IncomePost[] } | null } {
   setDemandCostsSink((costs) => post({ kind: "demandCosts", costs }));
   // The worker settles money from the clock (T-028, T-284): tell it each time the
   // clock is set, paused, resumed or sped up.
@@ -203,5 +203,5 @@ export function attachClockFeeds(
     if (demandView.value) askTransfers();
   });
   const resendFigures = () => { xferAsked = null; resend.value++; };
-  return { forgetSent, resendFigures };
+  return { forgetSent, resendFigures, paid: () => lastIncome };
 }

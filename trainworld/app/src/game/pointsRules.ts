@@ -146,6 +146,7 @@ function regsOf(loc: NonNullable<PointsLine["local"]>, pbs: number[]): Map<strin
   return regs;
 }
 export type RunPrices = Pick<MoneyState, "runCostTrainKm" | "runCostCarKm" | "hsRunCostTrainKm" | "hsRunCostCarKm" | "runCostBusKm" | "runCostBoatKm" | "runCostSmallBoatKm" | "runCostLargeBoatKm" | "economy">;
+export const runPricesOf = (m: RunPrices): RunPrices => ({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy });
 /** T-3657: each running line's cover, by line number: its fare income on the forecast weekday over its running cost
  * that day, at the trains and cars its riders were solved with (the running cost the line's money chart counts, no
  * upkeep), at most 1; 1 with no running cost. A line run on parallel tracks and its shares share one,
@@ -205,6 +206,8 @@ export function covered(full: LinePoints, cover: ReadonlyMap<number, number>): L
 }
 /** T-4150: each line's entry, kept while its days' points are the same objects (T-4284: compared one by one) */
 let assembledLast = new Map<number, { base: number; has: boolean[]; per: (Map<string, number[]> | undefined)[]; out: LinePoints[number] }>();
+/** as `forgetIncomeLines` */
+export function forgetPointLines() { pointsLinesBy.clear(); coveredLast = new Map(); assembledLast = new Map(); }
 /** Each line's entry from each kind of day's points (`per`); a kind of day with no figures yet takes day `base`'s. */
 export function assemble(days: readonly { view: unknown }[], per: Map<number, Map<string, number[]>>[], base: number): LinePoints {
   const lines = new Set<number>();

@@ -69,23 +69,6 @@ export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses
   }
 }
 
-/** T-4038, T-4024, T-5140, T-5186: the way (1 a to b, 2 b to a, 3 both) track `slot` of a piece of `n` tracks
- * runs by the running side (`rightHand`): doubles side by side, 4 tracks grouped by direction (`[W, W, E, E]`),
- * and for odd `n >= 3` the middle track runs both ways. */
-export function defaultWayFor(slot: number, n: number, rightHand: boolean): 1 | 2 | 3 {
-  const right: 1 | 2 = rightHand ? 1 : 2;
-  const left: 1 | 2 = right === 1 ? 2 : 1;
-  if (n % 2 === 1) {
-    const mid = Math.floor(n / 2);
-    if (slot === mid) return 3;
-    const idx = slot > mid ? slot - 1 : slot;
-    return idx % 2 === 0 ? left : right;
-  }
-  if (n === 4) return slot < 2 ? left : right;
-  const s = n - 1 - slot;
-  return s % 2 === 0 ? right : left;
-}
-
 /** One individual one-way track of a segment, for `oneWayTrackSegments` (T-5264). */
 export interface OneWayTrack {
   /** track polyline: x, y, z triples in local units */

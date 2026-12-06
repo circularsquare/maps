@@ -25,6 +25,10 @@ export const pendingLabel = (_k: PendingKind) => t("lineFigures.pendingNew");
 
 /** T-2658: the world version each pending line's last change was seen at */
 const since = new Map<string, number>();
+/** T-5494: the world version each pending line first became pending at, kept through its later changes while it stays
+ * pending: the clock worker pays a held line what it earned before then */
+const first = new Map<string, number>();
+export const pendingFirst = (id: string): number | undefined => first.get(id);
 
 /** T-1733: these lines' riders have landed (a cluster's result, local or whole), solved for the world
  * as it was at version `at` (T-2658): a line changed after it stays pending */
@@ -34,6 +38,7 @@ export function linesSettled(ids: Iterable<string>, at = Infinity) {
   for (const id of ids) {
     if ((since.get(id) ?? -1) > at) continue;
     since.delete(id);
+    first.delete(id);
     changed = set.delete(id) || changed;
   }
   if (changed) linesPending.value = set;
@@ -102,11 +107,12 @@ export function startLineFigures() {
     if (prev && !loading) for (const [id, was] of prev) if (was.running && !next.get(id)?.running) { lineStopped(); break; }
     prev = next;
     // a loaded game starts with nothing pending (its world versions are its own)
-    if (loading) { since.clear(); if (linesPending.peek().size) linesPending.value = new Map(); }
+    if (loading) { since.clear(); first.clear(); if (linesPending.peek().size) linesPending.value = new Map(); }
     if (loading || !changed.length) return;
     const set = new Map(linesPending.peek());
     // a line still constructing stays so until its riders land
     for (const [id, k] of changed) {
+      if (!set.has(id)) first.set(id, w.version);
       if (set.get(id) !== "build") set.set(id, k);
       since.set(id, w.version);
     }

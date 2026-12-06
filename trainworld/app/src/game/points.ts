@@ -24,7 +24,8 @@ import { PERIODS } from "./periods";
 import { lineShares } from "./regionMoney";
 import { zonesLoaded } from "./zones";
 import type { WorldView } from "./types";
-import { assemble, coverFor, covered, dayPoints, railTripsByRegion, type CoverLine, type LinePoints, type RunPrices } from "./pointsRules";
+import { assemble, coverFor, covered, dayPoints, railTripsByRegion, runPricesOf, type CoverLine, type LinePoints, type RunPrices } from "./pointsRules";
+import { keptEqual } from "./moneyRules";
 import { GOAL_SHARES, STAR_SHARE } from "./goalRules";
 
 export { GOAL_SHARES, STAR_SHARE };
@@ -43,16 +44,9 @@ export function pointsShort(n: number): string {
   return shorten(n, sig3);
 }
 
-let runKey = "", runSame: RunPrices | null = null;
+const keptRun = keptEqual(runPricesOf);
 /** The running cost prices, the same object while they are the same (the money state changes every settle). */
-const runPrices = computed<RunPrices | null>(() => {
-  const m = moneyState.value;
-  if (!m) return (runKey = "", runSame = null);
-  const p: RunPrices = { runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy };
-  const key = JSON.stringify(p);
-  if (key !== runKey || !runSame) { runKey = key; runSame = p; }
-  return runSame;
-});
+const runPrices = computed<RunPrices | null>(() => keptRun(moneyState.value));
 
 /** T-3657: each running line's cover, by line number (`coverFor`). */
 export const lineCover = computed<Map<number, number>>(() => {

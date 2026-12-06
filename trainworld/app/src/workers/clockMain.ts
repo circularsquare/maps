@@ -19,6 +19,7 @@ import { publishSlots, saves } from "./slots";
 import { META_PER_LINE, profileOf } from "../map/profiles";
 import { buildSnapshot, busRow, complexInputs, complexOfNodes, demandState, forgetKeeps, groundK, loadsLater, keptStops, sendTrips, shownBuildings, snapTimer, takeSnapWhy } from "./clockDemand";
 import { pinFareRef } from "./clockFares";
+import { forgetWorked } from "./clockWorked";
 import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
@@ -742,6 +743,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   cs.lineIncome = new Map(); // T-715: the old game's per line, which regions' fares were paid from
   cs.lineRides = new Map();
   cs.linePoints = new Map();
+  forgetWorked();
   cs.api!.clear_riders(); // and its riders (T-164)
   demandState.xferSet = null;
   forget(true);

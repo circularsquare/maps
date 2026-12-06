@@ -5,7 +5,8 @@ import type { MoneyState } from "../workers/protocol";
 import { edgeUpkeep } from "../game/regionMoney";
 import type { Level } from "../game/types";
 import { kindLevelMult, TRACK_SPECS } from "../game/trackKinds";
-import { tracksShare } from "../game/oneTrack";
+import { tracksShare } from "../game/trackShare";
+import { rightHand } from "../game/world";
 import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
 import { levelKeyName } from "./toolKeys";
 import { t, tNumber } from "../i18n";
@@ -23,7 +24,7 @@ export const WATER_COST = 2;
 /** The cost multiplier at a level for `tracks` side by side as the track tool lays them, high-speed track's included: each
  * track half a double's (T-3968, `tracksShare`; 4 tracks two doubles', T-2931), single 0.6x. */
 export const trackMult = (l: Level, t: TrackType, tracks = 2) =>
-  kindLevelMult(t === "busway" ? "busway" : t === "tram" ? tramKind() : t === "hsr" ? "highSpeed" : "regular", l) * tracksShare(tracks, undefined, SINGLE_TRACK_COST);
+  kindLevelMult(t === "busway" ? "busway" : t === "tram" ? tramKind() : t === "hsr" ? "highSpeed" : "regular", l) * tracksShare(tracks, undefined, SINGLE_TRACK_COST, rightHand.peek());
 /** T-2927: the tram track the tool lays: on streets while the street snap is on */
 export const tramKind = () => (snapStreets.value && !snapRealTram.value ? "streetTram" : "tram") as "streetTram" | "tram";
 /** "1.0x", "1.50x" for high-speed track */

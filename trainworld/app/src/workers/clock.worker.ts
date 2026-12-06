@@ -47,6 +47,7 @@ import { applyRunFactors, AUTOSAVE_MS, cs, lapped, lappedAsync, waitedFor, wallN
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 import { startInvariants } from "./clockInvariants";
+import { takeFeed } from "./clockWorked";
 
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
 bindSlots({ api: () => cs.api, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(f).catch((err) => send({ kind: "error", message: String(err) }))), isPanic, panicLater, openFailed: failInPlace });
@@ -413,7 +414,7 @@ async function processMessage(msg: ToClock) {
   }
   // T-3734: a message made in a game no longer in hand (T-715's clock, a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
-  if ((msg.kind === "clock" || msg.kind === "edit") && msg.game !== undefined && msg.game !== game) {
+  if ((msg.kind === "clock" || msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     return;
   }
@@ -952,6 +953,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       sendMoney();
     }
   },
+  demandFeed: takeFeed,
   achieve: (msg) => {
     // T-2124: a sandbox earns none
     if (mode !== "sandbox") {

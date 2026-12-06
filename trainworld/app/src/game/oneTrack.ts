@@ -6,7 +6,7 @@ import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
 import { slotOffsets } from "../map/trackStrokes";
-import { defaultWayFor } from "../map/oneWayMarks";
+import { defaultWayFor } from "./trackShare";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
@@ -76,24 +76,4 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
 /** Whether `t` is a track picked: on a pick narrowed to tracks (`tracks`) one of them, else any track of a picked piece. */
 export function isPicked(t: PlaceTrack, tracks: readonly OneTrack[] | null, edges: readonly number[]): boolean {
   return tracks ? tracks.some((o) => o.edge === t.edge && o.slot === t.slot) : edges.includes(t.edge);
-}
-
-/** T-4024 (the sim's `cost::tracks_share`): what a piece's `n` tracks cost against double track: single track `single`
- * (0.6); else each track half a double beside a track running the other way (a two-way track counts as the other
- * way), `single` of one otherwise. `ways` are its own ways by slot (`TrackEdge.ways`), else the running side's. */
-export function tracksShare(n: number, ways: readonly number[] | undefined, single: number): number {
-  if (n < 2) return single;
-  const w = Array.from({ length: n }, (_, s) => ways?.[s] || defaultWay(s, n));
-  const other = (a: number, b: number) => (a | b) === 3;
-  let sum = 0;
-  for (let s = 0; s < n; s++) sum += (s > 0 && other(w[s - 1], w[s])) || (s + 1 < n && other(w[s], w[s + 1])) ? 0.5 : single;
-  return sum;
-}
-
-/** T-4085 (the sim's `Network::built_share`): `tracksShare` of the tracks not in `planned` (slots still in the
- * blueprint on constructed track). */
-export function builtShare(n: number, ways: readonly number[] | undefined, planned: readonly number[] | undefined, single: number): number {
-  if (!planned?.length) return tracksShare(n, ways, single);
-  const w = Array.from({ length: n }, (_, s) => ways?.[s] || defaultWay(s, n)).filter((_, s) => !planned.includes(s));
-  return tracksShare(w.length, w, single);
 }

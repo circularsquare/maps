@@ -88,7 +88,7 @@ The worker answers **every** `demandFeed` with a `workedFigures`. That includes 
 
 The same three readers wait for it as before (`scoreSettled`, `editNote.ts:220`, `fareEstimate.ts:104`). This also fixes the ambiguous citation: the latch is `points.ts:392-395`.
 
-**Trains charge split.** The worker does it, and the page's `chargeShares` carries `build` only. When it arrives, the worker splits the held trains charge (`clock.worker.ts:992`) by the line's run shares on its own world for that edit. If the line was built in that edit, the worker works them out on the spot. `build` is the fallback only for a line that isn't running. The page's read at `regionMoney.ts:308` goes.
+**Trains charge split (Stage 3).** The worker does it, and the page's `chargeShares` carries `build` only. `heldCharges` (`clockState.ts`, `clockDemand.ts`) stores the line number alongside each held trains charge; when `chargeShares` arrives, the worker splits the held trains charge (`clock.worker.ts:992`) by the line's run shares on its own world for that edit. If the line was built in that edit, the worker works them out on the spot. `build` is the fallback only for a line that isn't running. The page's read at `regionMoney.ts:308` goes.
 
 **Display readers accept a round trip's lag**, since none of them feeds money or a save: `profitEstimate.ts:59,68,84`, `stretchMoney.ts:69`, `today.ts:242`, `LineInspector.tsx:405`.
 
@@ -116,8 +116,8 @@ The Asia save is measured only if the brief names it. The old "about 50 lines le
 ## 7. Stages and verification
 
 1. **Pull out the rules, with no change in behaviour.** Add the context argument, make `placeAt` signal-free, and get `toWorld` running in a worker. Typecheck, and the DEV `checkPatches` checks pass.
-2. **Worker alongside (DEV).** The page still pays. Once `moneyCaughtUp` is true, the page compares every value within `SNAP_CHECK` (1e-5 relative). That is the target everywhere: `BASE_SNAP` (`money.ts:358-366`) makes results depend on call history, so 1e-9 can't hold. A DEV switch `?workerMoney=1`, removed in stage 3, makes the worker pay instead for the cash runs.
-3. **Switch and delete** the page bodies, `settledIncome`, the star effect, the idle callback, and `checkMerged` for income and points.
+2. **Worker alongside (DEV).** The page still pays. Once `moneyCaughtUp` is true, the page compares every value within `SNAP_CHECK` (1e-5 relative). That is the target everywhere: `BASE_SNAP` (`money.ts:358-366`) makes results depend on call history, so 1e-9 can't hold.
+3. **Switch and delete.** Switch the worker to pay directly (no `?workerMoney=1` switch needed in Stage 2; run the cash and scenario checks below against the pre-switch build or before deleting the page bodies), move the trains charge split (`heldCharges` line tracking) to the worker, and delete the page bodies, `settledIncome`, the star effect, the idle callback, and `checkMerged` for income and points.
 
 Runs, in the same build, page paying against worker paying, with the clock paused until `wait.final()` before each timed stretch:
 - **NYC (`T-007-real-nyc.save`).** Values match after the final. Then over 3 game days, cash, the day and hour ledgers (fares, rides, points, every region) and `lineDays` match within 1e-5.

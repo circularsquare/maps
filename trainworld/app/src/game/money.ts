@@ -19,7 +19,7 @@ import { zonesLoaded } from "./zones";
 import type { LineId, LineStats, WorldView } from "./types";
 import { checkPatches, freshly, sameBuilt } from "./worldDiff";
 import { timed } from "./stepTimes";
-import { incomeFor, SNAP_CHECK, type Income, type MoneyTerms } from "./moneyRules";
+import { incomeFor, keptEqual, SNAP_CHECK, termsOf, type Income, type MoneyTerms } from "./moneyRules";
 import type { MoneyState, RegionNow } from "../workers/protocol";
 import type { DayLedger, HourLedger } from "../workers/saveFile";
 
@@ -62,15 +62,8 @@ setCarBuyCheck(carShortfall);
 /** When the last autosave was written (Date.now()), null before the first. */
 export const lastSaved = signal<number | null>(null);
 
-let termsKey = "", terms: MoneyTerms | null = null;
-export const moneyTerms = computed<MoneyTerms | null>(() => {
-  const m = moneyState.value;
-  if (!m) return (termsKey = "", terms = null);
-  const t: MoneyTerms = { fares: m.fares, economy: m.economy, upkeepTrackKm: m.upkeepTrackKm, upkeepViaductKm: m.upkeepViaductKm, upkeepCutKm: m.upkeepCutKm, upkeepBoredKm: m.upkeepBoredKm, upkeepStation: m.upkeepStation, upkeepStationUnder: m.upkeepStationUnder, upkeepOnePlatform: m.upkeepOnePlatform, upkeepSingle: m.upkeepSingle, upkeepHsr: m.upkeepHsr, upkeepBusKm: m.upkeepBusKm, upkeepBrtKm: m.upkeepBrtKm, upkeepPort: m.upkeepPort };
-  const key = JSON.stringify(t);
-  if (key !== termsKey || !terms) { termsKey = key; terms = t; }
-  return terms;
-});
+const keptTerms = keptEqual(termsOf);
+export const moneyTerms = computed<MoneyTerms | null>(() => keptTerms(moneyState.value));
 
 const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) => {
   if (a === b) return true;

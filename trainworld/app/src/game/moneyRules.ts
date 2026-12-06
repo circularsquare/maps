@@ -51,6 +51,18 @@ export const busUpkeepDay = (t: { upkeepBusKm?: number; upkeepBrtKm?: number }, 
 /** What the money, points and region figures read of `moneyState`: the same object while these are
  * the same, so a state or an hour's money that leaves them alone redoes no sums (T-1209). */
 export type MoneyTerms = Pick<MoneyState, "fares" | "economy" | "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepSingle" | "upkeepHsr" | "upkeepBusKm" | "upkeepBrtKm" | "upkeepPort">;
+export const termsOf = (m: MoneyTerms): MoneyTerms => ({ fares: m.fares, economy: m.economy, upkeepTrackKm: m.upkeepTrackKm, upkeepViaductKm: m.upkeepViaductKm, upkeepCutKm: m.upkeepCutKm, upkeepBoredKm: m.upkeepBoredKm, upkeepStation: m.upkeepStation, upkeepStationUnder: m.upkeepStationUnder, upkeepOnePlatform: m.upkeepOnePlatform, upkeepSingle: m.upkeepSingle, upkeepHsr: m.upkeepHsr, upkeepBusKm: m.upkeepBusKm, upkeepBrtKm: m.upkeepBrtKm, upkeepPort: m.upkeepPort });
+/** `pick` of a money state, the same object while its JSON is the same (the money state is a new object every settle, and
+ * the rules keep their sums while these are the same objects) */
+export function keptEqual<A, T>(pick: (m: A) => T): (m: A | null) => T | null {
+  let key = "", last: T | null = null;
+  return (m) => {
+    if (!m) return (key = "", last = null);
+    const v = pick(m), k = JSON.stringify(v);
+    if (k !== key || !last) { key = k; last = v; }
+    return last;
+  };
+}
 
 /** `faresOf` of each fares object priced at (the same object, the same curve) */
 const curves = new WeakMap<Fares, Fares>();
@@ -178,6 +190,8 @@ type BasePart = { extra: number[]; pk: number; sc: number; b: number; own: numbe
 const baseLinesBy = new Map<unknown, PerLine<BasePart | null>>();
 /** T-4284: the part of the base fares last given to each line, by kind (see `baseTrips`) */
 const snappedLast = new Map<unknown, Map<string, number>>();
+/** a game's line ids are used again by the next game's: what is kept per line goes with a load */
+export function forgetIncomeLines() { incomeLinesBy.clear(); baseLinesBy.clear(); snappedLast.clear(); }
 /** a line's part of the base fares counts as unmoved within this fraction of itself: far under what any figure shows */
 const BASE_SNAP = 1e-6;
 /** what the DEV checks of the figures made from those parts allow between a kept build and a whole one */

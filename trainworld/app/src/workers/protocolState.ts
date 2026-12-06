@@ -13,6 +13,7 @@ import type { RunRows } from "../map/runRows";
 import type { DiagramGraph } from "../diagram/graph";
 import type { ValuePatch } from "./valuePatch";
 import type { NetworkSnapshot } from "./protocolDemand";
+import type { WorkedFigures } from "./protocolWorked";
 
 export type { DayLedger, HourLedger };
 
@@ -28,6 +29,8 @@ export interface MoneyState {
   mode: GameMode;
   /** T-3115: a copy of a shared network: it plays as normal and never ranks */
   copy?: boolean;
+  /** T-5494: the worker's count of its own inputs to the money figures (`WorkedFigures.inputs`) */
+  inputs?: number;
   /** T-3707: played in a page that is not the published game, or with a mod (`SaveHeader.modded`): never ranks */
   modded?: boolean;
   /** T-4617: a sandbox's border multipliers (`SaveHeader.borders`), absent for none */
@@ -707,6 +710,7 @@ export interface InvariantBreak { inv: string; line: number | null; node: number
 
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }
+  | WorkedFigures
   /** T-5477: runtime invariants broken (only sent when the page asked for them on `init`) */
   | { kind: "invariants"; breaks: InvariantBreak[] }
   /** an edit's answer; `issues` are the track model's problem kinds (`TrackApi.issue_kinds`);

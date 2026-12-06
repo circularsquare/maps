@@ -20,6 +20,7 @@ import { sameBytes } from "../same";
 import { complexOfNodes } from "./clockDemand";
 import { diagramIn, drawnAllMoved, edgeMerc, pathsAllMoved, pathsMoved, pathsPosted, rowEnv, stateRows } from "./clockMain";
 import { cs, send } from "./clockState";
+import { workedState } from "./clockWorked";
 
 // ---------------------------------------------------------------- the network diagram's graph (T-2159)
 
@@ -521,6 +522,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
     posted.edgeIds = s.edges.map((e) => e.id); posted.nodeIds = s.nodes.map((n) => n.id); posted.lineIds = s.lines.map((l) => l.id);
     posted.read = read === undefined ? undefined : read + 1;
     listsPosted(s);
+    workedState(s, null);
     send({ kind: "state", state: { ...s, ...moneyPost(s.money!), touched: touchedAll() } }, transfer);
     return;
   }
@@ -539,6 +541,7 @@ export function postState(s: ClockState, transfer: Transferable[]) {
   if (dl.ids) posted.lineIds = dl.ids;
   const full = postCfg.patchMode === "check" ? { edges: s.edges, nodes: s.nodes, lines: s.lines } : undefined;
   const touched = touchedOf(s, de, dn, dl);
+  workedState(s, { edges: [...de.rows.map((r) => r.id), ...de.gone], nodes: [...dn.rows.map((r) => r.id), ...dn.gone] });
   const t1 = performance.now(), money = moneyPost(s.money!), t2 = performance.now();
   // T-4149: the post's parts, for the edit's answer
   cs.timing.pRows = t1 - t0; cs.timing.pMoney = t2 - t1;

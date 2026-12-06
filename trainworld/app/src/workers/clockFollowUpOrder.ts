@@ -22,7 +22,7 @@ export const passesFollowUp = (m: ToClock) => PASS_KINDS.has(m.kind);
 
 /** T-4272 / T-4281: demand's results, questions not answered ahead, and the page's new hour wait until no follow-up waits. */
 export const waitsFollowUp = (m: ToClock) =>
-  m.kind === "riders" || m.kind === "transfers" || m.kind === "epoch" || (m.kind === "query" && !jumpsAhead(m));
+  m.kind === "riders" || m.kind === "transfers" || m.kind === "demandFeed" || m.kind === "epoch" || (m.kind === "query" && !jumpsAhead(m));
 
 export interface GoesAheadEnv {
   net: boolean;

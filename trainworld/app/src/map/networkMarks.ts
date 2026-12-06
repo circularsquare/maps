@@ -12,7 +12,8 @@ import { backSlotOf } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
-import { defaultWayFor, oneWayTrackSegments, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { oneWayTrackSegments, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { defaultWayFor } from "../game/trackShare";
 import { backPathOf } from "./runRows";
 import { HALF_GAP_M, slotOrder } from "./trackStrokes";
 

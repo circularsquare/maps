@@ -1,7 +1,7 @@
 // Builds the UI's `WorldView` from the clock worker's `ClockState` (extracted from clockClient.ts, T-5109),
 // reusing unchanged station, node, edge and line views and incrementally patching rows.
 
-import { ascendingBy, checkPatches, freshNow, sameBuilt } from "../game/worldDiff";
+import { ascendingBy, checkPatches, freshNow, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
@@ -609,4 +609,14 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     canRedo: s.canRedo,
     ...(s.movePlanRows?.length ? { movePlan: parseMovePlan(s.movePlanRows, s.movePlanSpreads) } : {}),
   };
+}
+
+/** The world kept from state `s`, built on this thread's last kept world `before` with `ids` the edges and nodes the states
+ * since may differ by (null: any), its step noted for the readers' diffs (`noteStep`). */
+export function nextWorld(before: WorldView | null, s: ClockState, ids: { edges: Set<number>; nodes: Set<number> } | null): WorldView {
+  const next = timed("take.toWorld", () => toWorld(s, true, ids));
+  const movedLines = lastEdgeLinesMoved();
+  if (ids && movedLines) for (const p of movedLines) ids.edges.add(p);
+  noteStep(before, next, ids && { edges: movedLines ? ids.edges : null, nodes: ids.nodes });
+  return next;
 }

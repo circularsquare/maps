@@ -4,7 +4,10 @@
 // running cost by its route km the same way.
 
 import type { DemandView, LineDemand } from "./demand";
-import { baseTrips, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
+import { baseTrips, busUpkeepDay, lineGeo, scalesOf, SNAP_CHECK, type LineGeo, type MoneyTerms } from "./moneyRules";
+import { blendLevels, TRACK_SPECS, TRAM_STOP_UPKEEP } from "./trackKinds";
+import { builtShare } from "./trackShare";
+import type { MoneyState } from "../workers/protocol";
 import { placeAt, stationZone, zonesIn } from "./zonePlace";
 import { groundDist } from "./coords";
 import { lineFareMul } from "./fareCurve";
@@ -29,6 +32,8 @@ type Parts = { run: Shares; ride: Shares; byPaid: Shares | null; pkm: Shares; pe
 /** T-4284: a running line's parts and its split at the base share it was made with, per demand view; null: not running */
 type SharesLine = { parts: Parts; based: number; split: { fare: Shares; ride: Shares; run: Shares } };
 const sharesLinesBy = new Map<unknown, PerLine<SharesLine | null>>();
+/** as `forgetIncomeLines` */
+export function forgetShareLines() { sharesLinesBy.clear(); }
 
 /** Each running line's split of its fares, its train rides (by where they board, T-565) and its running cost between
  * regions, by line number, on the weekday's figures `dv`. */
@@ -152,6 +157,49 @@ export function busKmByRegion(w: WorldView, line: string): Map<string, number> {
   }
   return out;
 }
+type UpkeepTerms = Pick<MoneyState, "upkeepTrackKm" | "upkeepViaductKm" | "upkeepCutKm" | "upkeepBoredKm" | "upkeepSingle" | "upkeepHsr" | "economy">;
+/** T-867: a constructed edge's upkeep a game day, US$ (0 for blueprint; T-4085: its tracks still in the blueprint,
+ * `plannedSlots`, left out), on the side the game runs on (`rightHand`). */
+export function edgeUpkeepAt(e: { built: boolean; tracks: number; ways?: number[]; plannedSlots?: number[]; hsr?: boolean; kind?: number; lengthM: number; levelMin: number; levelMax: number }, m: UpkeepTerms, rightHand: boolean): number {
+  if (!e.built) return 0;
+  // T-1931: the dearest structure the edge touches, as the track model counts it (`cost::upkeep_km_along`); T-4754: a height
+  // between two levels pays the two either side blended. The rate only falls toward the ground and rises away from it, so the
+  // dearest height is one of the edge's two ends.
+  const at = (l: number) => blendLevels(l, (w) => w <= -2 ? m.upkeepBoredKm : w === -1 ? m.upkeepCutKm : w > 0 ? m.upkeepViaductKm : m.upkeepTrackKm);
+  const rate = Math.max(at(e.levelMin), at(e.levelMax), m.upkeepTrackKm);
+  return (e.lengthM / 1000) * rate * builtShare(e.tracks, e.ways, e.plannedSlots, m.upkeepSingle, rightHand) * (e.hsr ? m.upkeepHsr : e.kind ? TRACK_SPECS[e.kind === 4 ? "busway" : e.kind === 2 ? "streetTram" : "tram"].upkeep : 1) * m.economy;
+}
+/** T-867: a station's upkeep a day: a tram stop's is its own figure (T-2926), and a BRT station's the same (T-3378, sim
+ * `UPKEEP_BRT_STATION`), without what is bought on it; T-2619: dearer below ground, as the track model counts it
+ * (`cost::station_upkeep`) */
+export const stationUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "economy">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean }) =>
+  s.tram || s.brt ? TRAM_STOP_UPKEEP * m.economy : stationUpkeep(m, s.level) * (s.onePlatform ? m.upkeepOnePlatform : 1);
+/** T-3922: a station's or port's whole upkeep a day, US$, what is bought on it included (as the track model's
+ * `upkeep_shares` counts it) */
+export const nodeUpkeepOf = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "upkeepOnePlatform" | "upkeepPort" | "economy">, s: { level: number; tram?: boolean; brt?: boolean; onePlatform?: boolean; port?: unknown; upgradeUpkeep?: number }) =>
+  (s.port ? (m.upkeepPort ?? 0) * m.economy : stationUpkeepOf(m, s)) + (s.upgradeUpkeep ?? 0);
+export const stationUpkeep = (m: Pick<MoneyState, "upkeepStation" | "upkeepStationUnder" | "economy">, level: number) =>
+  blendLevels(level, (w) => (w < 0 ? m.upkeepStationUnder : m.upkeepStation)) * m.economy;
+
+/** T-867: how the network's upkeep divides between regions: each constructed edge by its midpoint, each constructed
+ * station by its own region, each bus route's by its road km. */
+export function upkeepSharesFor(w: WorldView, m: MoneyTerms, rightHand: boolean): Shares {
+  const out = new Map<string, number>();
+  for (const e of w.edges) {
+    const u = edgeUpkeepAt(e, m, rightHand);
+    const a = u > 0 && w.nodes.get(e.a), b = u > 0 && w.nodes.get(e.b);
+    if (a && b) add(out, midZone(e.id, (a.lng + b.lng) / 2, (a.lat + b.lat) / 2), u);
+  }
+  for (const s of w.save.stations) if (s.built) add(out, stationZone(s) ?? "", nodeUpkeepOf(m, s));
+  for (const l of w.save.lines) {
+    if (!w.lineStats[l.id]?.bus?.built || w.lineStats[l.id]?.bus?.ferry) continue; // T-2194: a ferry route has no upkeep
+    // T-3907: a BRT route's upkeep spread over its road as an average a km
+    const b = w.lineStats[l.id]!.bus!, perKm = b.roadM > 0 ? busUpkeepDay(m, b) / (b.roadM / 1000) : 0;
+    for (const [z, km] of busKmByRegion(w, l.id)) add(out, z, km * perKm * m.economy);
+  }
+  return norm(out);
+}
+
 /** Each edge midpoint's zone, kept while the edge's ends and the zone boundaries stay (T-1209). */
 const midZones = new Map<number, { lng: number; lat: number; zone: string }>();
 let midZonesAt = -1;
