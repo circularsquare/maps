@@ -110,8 +110,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come. Still so on master (clockFollowUp.ts waitsFollowUp).
   - Goal: No trains vanish while clicking nonstop at the fastest clock; the hour turns on time.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-06, agent t4442-apply-audit)
-  - Context: networkLines bandIn cache landed (Asia later clicks 998->918 ms). Left: scope own_ends settle_unpaced and settle_counts in sim/ (notes/T-4442-retime-plan.md) after T-5414 lands.
+- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms
+  - Context: networkLines bandIn cache landed (Asia later clicks 998->918 ms); apply/rows audit in notes/T-4442-apply-plan.md. Left: scope own_ends/settle_counts (notes/T-4442-retime-plan.md) + apply/rows Priority 1 after T-5414.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -179,9 +179,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
   - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
-- T-3457 [P3] {L:checks} Slim the standing checks
-  - Context: Stage 1 audit and INDEX.md sync landed (103 dead/superseded scripts listed in notes/T-3457.md), remaining: Stage 2 git rm of checks/old plus 31 dead scripts and 15 smoke renames.
-  - Goal: Checks that no longer guard anything are deleted, the rest named by what they check; smoke and the standing set still pass.
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -501,6 +498,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
+- T-5520 [P3] {L:community} Investigate repeated network too big to share errors
+  - Context: Traced 6 share refusals (1 MiB drawing / 4 MiB save / 2M path caps) and options A-E in notes/T-5520.md; waits on Anita (a-2026-12-06-8).
+  - Goal: Check current share size limit vs typical large player saves and identify cause/options without breaking server limits.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -537,6 +537,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
+- T-5513 [P3] {L:track-drawing} Surface CapsLock keepPlacing toggle instead of silent persistence
+  - Context: Root cause and options traced in notes/T-5513.md; waits on Anita (a-2026-12-06-6) whether saved keepPlacing stays.
+  - Goal: Prevent silent persistent keepPlacing lockouts from accidental CapsLock without breaking track-drawing ergonomics.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -591,7 +594,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-stage-e)
+- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-fix)
   - Context: Stage D done (1582/1582 pass; oneleg & exact :127/t5420 fixed; saves.rs:216 kept). Left (Stage E): passloop impact.rs re-route, remaining ~9 test-audit items, check, NYC 109/109, Tallinn mend, NYC figure diff. Notes: notes/T-5414.md.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
@@ -643,6 +646,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: P17 fixed (broken no-route lines show stops and Remove buttons in RelatedStops/CrowdingPanel via layoutStopS). Left (P5, after T-5414): branch stop clicked onto an exact line can go on the return leg (route_search.rs best_slot_among).
   - Goal: Clicked branch stop lands on the intended leg.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
+- T-5511 [P2] {L:track-rework} {after:T-5414} Fix single-track 12/11 throughput error with no junctions
+  - Context: Root causes traced in notes/T-5511.md (held train, separate rounding in tphRow, lone-train margin). Left: fix capacity.rs/tphRow and test after T-5414 lands.
+  - Goal: Trace and fix why SingleTrack reports rho > 1 with no junctions, preserving capacity invariants across lone and multi-train edges.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

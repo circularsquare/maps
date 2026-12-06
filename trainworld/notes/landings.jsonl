@@ -24,3 +24,17 @@
 {"t":"2026-12-06T09:54:36.651Z","tree":"editbench-doubleup-fix","task":"T-5507","tasks":["T-5507"],"change":"tooling","commit":"1010a2054","decisions":{"added":2,"removed":0},"lines":{"added":7,"removed":7}}
 {"t":"2026-12-06T10:22:37.072Z","tree":"t4170-doubleup-fix","task":"T-5508","tasks":["T-5508"],"change":"tooling","commit":"4a0825433","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
 {"t":"2026-12-06T10:33:20.198Z","tree":"rebuild-ahead-fix","task":"T-5509","tasks":["T-5509"],"change":"fix","commit":"0dbc35c60","decisions":{"added":0,"removed":9},"lines":{"added":6,"removed":20}}
+{"t":"2026-12-06T10:46:09.732Z","tree":"t4442-apply-audit","task":"T-4442","tasks":["T-4442"],"change":"docs","commit":"df4a2875b","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T11:05:37.951Z","tree":"smoke-checks-fix","task":"T-5510","tasks":["T-5510"],"change":"fix","commit":"7eb1e5057","decisions":{"added":1,"removed":0},"lines":{"added":6,"removed":4}}
+{"t":"2026-12-06T11:09:52.984Z","tree":"t5511-thruput-trace","task":"T-5511","tasks":["T-5511"],"change":"docs","commit":"b9593e41c","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T11:20:57.575Z","tree":"checks-smoke-renames","task":"T-3457","tasks":["T-3457"],"change":"refactor","commit":"93cb60379","decisions":{"added":0,"removed":0},"lines":{"added":41,"removed":41}}
+{"t":"2026-12-06T11:22:26.671Z","tree":"demand-stopped-overlap","task":"T-5512","tasks":["T-5512"],"change":"fix","commit":"3622775f9","decisions":{"added":0,"removed":0},"lines":{"added":56,"removed":64}}
+{"t":"2026-12-06T11:25:03.200Z","tree":"t5513-caps-audit","task":"T-5513","tasks":["T-5513"],"change":"docs","commit":"39f7a858d","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T11:38:15.843Z","tree":"busfare-tip","task":"T-5515","tasks":["T-5515"],"change":"fix","commit":"08a5a2c52","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T11:45:25.262Z","tree":"tripview-snap","task":"T-5514","tasks":["T-5514"],"change":"fix","commit":"70fc1d4d5","decisions":{"added":16,"removed":13},"lines":{"added":93,"removed":48}}
+{"t":"2026-12-06T11:50:01.374Z","tree":"checks-prune-t1964","task":"T-5516","tasks":["T-5516"],"change":"tooling","commit":"0b9d0c58c","decisions":{"added":0,"removed":0},"lines":{"added":2,"removed":2}}
+{"t":"2026-12-06T12:03:00.893Z","tree":"detail-view-lockout","task":"T-5517","tasks":["T-5517"],"change":"docs","commit":"1361be56e","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T12:16:12.842Z","tree":"moneytab-stats-trace","task":"T-5518","tasks":["T-5518"],"change":"docs","commit":"766b98328","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T12:32:59.049Z","tree":"t5520-share-size-trace","task":"T-5520","tasks":["T-5520"],"change":"docs","commit":"10a2c3f08","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T13:08:02.335Z","tree":"snap-real-japan","task":"T-5519","tasks":["T-5519"],"change":"fix","commit":"80aa05362","decisions":{"added":14,"removed":11},"lines":{"added":193,"removed":152}}
+{"t":"2026-12-06T13:08:55.475Z","tree":"t5490-t4442-reconcile","task":"","tasks":[],"change":"docs","commit":"180963b10","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}

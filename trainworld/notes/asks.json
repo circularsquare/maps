@@ -26,5 +26,40 @@
     "text": "Ask Anita: should the new 0.1% \"same speed limit\" rule stand? It merges curve limits that differ only in the 4th digit, so a curve runs the same however it's cut, at most about 0.1 km/h over at 100 km/h. (from r-14512b6a T-5414, report)",
     "since": "2026-12-06",
     "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-5",
+    "title": "can you attach the save from report `1796531446-3f18fa00`?",
+    "text": "Ask Anita: can you attach the save from report `1796531446-3f18fa00`? It would show whether the 12/11 is the held-train step, rounding, or the lone-train margin. (from r-f9f37a3f T-5511, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-6",
+    "title": "should the saved per-browser value stay, or reset",
+    "text": "Ask Anita: should the saved per-browser value stay, or reset to on each session so a stale \"off\" can't carry over? I recommend keeping it saved and adding the feedback above (1 and 2). (from r-eb418986 T-5513, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-7",
+    "title": "is the timing case (an express overtaking its",
+    "text": "Ask Anita: is the timing case (an express overtaking its local on the first leg out of the far terminus) a known effect of turnback timing, or a bug to chase before landing? (from r-4409b8d1 T-5414, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-8",
+    "title": "can you get one failing save, or its",
+    "text": "Ask Anita: can you get one failing save, or its game id, from the road-network report? Without it, A is the next step. C and D need that number. (from r-827ba79a T-5520, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-9",
+    "title": "should T-5490 try to remove the `set_auto_crossovers(false)` opt-outs",
+    "text": "Ask Anita: should T-5490 try to remove the `set_auto_crossovers(false)` opt-outs at all, or only consolidate the helpers and leave them? T-5414 didn't make them unnecessary, and removing one changes what that test builds. (from r-a0bcd657 t5490-t4442-reconcile, report)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
   }
 ]

@@ -53,3 +53,28 @@
 {"t": "2026-12-06T10:06:48Z", "name": "t5414-opus-stage-e", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage D hit 1582 pass / 0 fail (oneleg, exact :127, t5420) in 42 min and traced passloop to impact.rs:262; launching Stage E for passloop impact.rs re-route, remaining ~9 audit items, and final check/NYC/Tallinn/figure-diff"}
 {"t": "2026-12-06T10:23:02Z", "name": "rebuild-ahead-fix", "tasks": ["T-5509"], "tree": "rebuild-ahead-fix"}
 {"t": "2026-12-06T10:34:01Z", "name": "t4442-apply-audit", "tasks": ["T-4442"], "tree": "t4442-apply-audit"}
+{"t": "2026-12-06T10:47:28Z", "name": "smoke-checks-fix", "tasks": ["T-5510"], "tree": "smoke-checks-fix"}
+{"t": "2026-12-06T11:02:26Z", "name": "smoke-checks-fix-r2", "tasks": ["T-5510"], "tree": "smoke-checks-fix"}
+{"t": "2026-12-06T11:06:53Z", "name": "demand-stopped-overlap", "tasks": ["T-5512"], "tree": "demand-stopped-overlap"}
+{"t": "2026-12-06T11:06:53Z", "name": "t5511-thruput-trace", "tasks": ["T-5511"], "tree": "t5511-thruput-trace"}
+{"t": "2026-12-06T11:07:00Z", "name": "checks-smoke-renames", "tasks": ["T-3457"], "tree": "checks-smoke-renames", "diagnosis": "Prior T-3457 runs on checks-slim-s2 stalled when git rm was blocked (pre-T-5503) and T-5423 superseded checks/old/ leaving it 482 commits behind. Changed: fresh tree off master, scoped only to remaining 15 smoke renames + docs/settings cleanup using guarded git rm."}
+{"t": "2026-12-06T11:19:15Z", "name": "demand-stopped-overlap-r2", "tasks": ["T-5512"], "tree": "demand-stopped-overlap"}
+{"t": "2026-12-06T11:22:40Z", "name": "t5513-caps-audit", "tasks": ["T-5513"], "tree": "t5513-caps-audit"}
+{"t": "2026-12-06T11:22:40Z", "name": "tripview-snap", "tasks": ["T-5514"], "tree": "tripview-snap"}
+{"t": "2026-12-06T11:31:14Z", "name": "busfare-tip", "tasks": ["T-5515"], "tree": "busfare-tip"}
+{"t": "2026-12-06T11:33:37Z", "name": "tripview-snap-r2", "tasks": ["T-5514"], "tree": "tripview-snap"}
+{"t": "2026-12-06T11:39:01Z", "name": "t5414-opus-stage-e2", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage E finished passloop and 4/9 test-audit fixes (ground, blueprint, anchor, vias) before hitting 90m timeout. Changed: verify completed 8 files with filtered test first, finish only remaining 5 audit items (merc, gap_pass, timing, quad_edit, lanes t3647), then run final test/check/NYC/Tallinn."}
+{"t": "2026-12-06T11:45:37Z", "name": "checks-prune-t1964", "tasks": ["T-5516"], "tree": "checks-prune-t1964"}
+{"t": "2026-12-06T11:45:37Z", "name": "detail-view-lockout", "tasks": ["T-5517"], "tree": "detail-view-lockout"}
+{"t": "2026-12-06T12:03:27Z", "name": "moneytab-stats-trace", "tasks": ["T-5518"], "tree": "moneytab-stats-trace"}
+{"t": "2026-12-06T12:17:04Z", "name": "requests-sort-1206", "tasks": [], "tree": "requests-sort-1206"}
+{"t": "2026-12-06T12:21:12Z", "name": "t5414-opus-stage-f", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Stage E2 passed 1582/1582 tests and NYC/Tallinn saves, leaving line-limit.mjs failures on capacity.rs (+29L) and wasm/crossovers.rs (+12L), plus gap_pass mean 35.6s, merc antimeridian, and same_line_every_order. Changed: scoped Stage F strictly to shrinking those 2 files under line-limit, resolving/documenting the 3 remaining test-audit items, and final Cargo check/test."}
+{"t": "2026-12-06T12:22:15Z", "name": "snap-real-japan", "tasks": ["T-5519"], "tree": "snap-real-japan"}
+{"t": "2026-12-06T12:28:57Z", "name": "t5520-share-size-trace", "tasks": ["T-5520"], "tree": "t5520-share-size-trace"}
+{"t": "2026-12-06T12:38:25Z", "name": "snap-real-japan-r2", "tasks": ["T-5519"], "tree": "snap-real-japan"}
+{"t": "2026-12-06T12:53:52Z", "name": "t5414-neon-review", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "review": true}
+{"t": "2026-12-06T13:00:44Z", "name": "t5414-opus-fix", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "R1 Neon review (t5414-review.md) caught 2 sim bugs (capacity.rs:485, validate.rs:432) and 3 test weakenings (fleet_tests.rs, nudge/tests.rs, tracksel_tests.rs), plus NYC figure diff still needed; Claude Opus fix round targets those 5 items and figure diff."}
+{"t": "2026-12-06T13:00:44Z", "name": "t5490-t4442-reconcile", "tasks": [], "tree": "t5490-t4442-reconcile"}
+{"t": "2026-12-06T13:00:45Z", "name": "t1992-outlines-bench", "tasks": ["T-1992"], "tree": "t1992-outlines-bench"}
+{"t": "2026-12-06T13:01:39Z", "name": "snap-real-japan-r3", "tasks": ["T-5519"], "tree": "snap-real-japan", "diagnosis": "R2 completed all 5 code fixes and passed tsc/branch-delta/line-limit, then burned its 20 min wall clock iterating on play.mjs jp.rgr waitFor probes; R3 skips probe loops (1 single script with context.route or pure unit test for worker cache) and verifies git status + notes/T-5519.md."}
+{"t": "2026-12-06T13:01:40Z", "name": "t5059-exclave-dryruns", "tasks": ["T-5059"], "tree": "t5059-exclave-dryruns"}

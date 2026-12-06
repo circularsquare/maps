@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c384",
+      "text": "Real-network reference track and snap to real network now retry loading region data and routing graphs after a failed network request instead of staying empty for the rest of the session.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5519",
+      "by": "snap-real-japan",
+      "at": "2026-12-06T13:08:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c383",
+      "text": "Clicking an empty or zero-demand spot with the trip tool now snaps to the nearest cell with trips within 1 km.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5514",
+      "by": "tripview-snap",
+      "at": "2026-12-06T11:45:25Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
+      "id": "c382",
+      "text": "Stopped-demand and reload notices at the top of the map now stack cleanly below the active tool bar instead of overlapping it.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5512",
+      "by": "demand-stopped-overlap",
+      "at": "2026-12-06T11:22:26Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c381",
       "text": "Removing track or a twin station now always lists lines that lose a stop in the confirmation dialog instead of dropping them. If the game cannot check which lines a removal affects, it now asks for confirmation with a warning instead of deleting without asking.",
       "edited": null,

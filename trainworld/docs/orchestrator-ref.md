@@ -93,7 +93,7 @@ Anita + Fable 12-05:
 - **Player requests**: once a day and when she pastes reports, `board/requests.py fetch`, then `requests.py
   sort-brief` to a scratch file for a Sonnet sorting agent (procedure, her Accept, Merge, Dismiss and Comment:
   notes/T-3391.md "Stage 3"). Groups clearly done or duplicates are settled without her (a new design decision still
-  goes to her); say which. Last run: 2026-11-28 04:05 UTC; update it when you run it.
+  goes to her); say which. Last run: 2026-12-06 12:16 UTC; update it when you run it.
 - Images she should look at now (one or two): copy to `artifacts/trainworld/review/`, short names, older copies
   deleted, and give her that full path.
 
@@ -190,7 +190,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
-  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-06 00:13 UTC; update it
+  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-06 12:17 UTC; update it
   when you run it.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`
