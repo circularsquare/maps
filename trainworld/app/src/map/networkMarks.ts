@@ -6,21 +6,34 @@ import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import type { EntryRow } from "./lineRows";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
-import { railLane, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
-import { sameNumbers } from "../same";
+import { railLane, type EdgeEntry, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
-import { oneWayTrackSegments, trainChevrons, type OneWayTrack } from "./oneWayMarks";
+import { assignPeerClearance, BUNDLES_SCALES, CELL_KEY_STRIDE, CHEVRON_STRIDE, PeerGrid, rankGroup, sampleOneWayTracks, SINGLES_SCALES, STOP_CELL, stopGridFlat, trainChevrons, type OneWayTrack, type StopGrid } from "./oneWayMarks";
 import { defaultWayFor } from "../game/trackShare";
 import { backPathOf } from "./runRows";
 import { HALF_GAP_M, slotOrder } from "./trackStrokes";
 
+export interface OneWayEdgeCache {
+  /** Exact float64 chevron data (stride CHEVRON_STRIDE) with final peerM. */
+  data: Float64Array;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
 export interface OneWayCache {
-  tracks: OneWayTrack[];
-  clear: number[];
-  out: number[];
+  rightHand: boolean;
+  k0: number;
+  clearFlat: number[];
+  byEdge: Map<number, OneWayEdgeCache>;
+  singleGrid: PeerGrid;
+  bundleGrid: PeerGrid;
+  spans: Map<number, [number, number]>;
+  out: Float32Array;
 }
 
 export interface RepeatCacheEntry {
@@ -40,13 +53,354 @@ export interface MarksBuildResult {
   junctions: Float32Array;
   marks: number[];
   repeatsSeen: Map<number, RepeatCacheEntry>;
-  oneWayTrack: number[];
+  oneWayTrack: Float32Array | undefined;
   oneWaySeen: OneWayCache | null;
   pathTable: Int32Array;
   pathEntry: Int32Array;
   pathTrack: Uint8Array;
   pathFrom: Float32Array;
   pathLen: Float32Array;
+}
+
+function tracksBBox(tracks: readonly OneWayTrack[]): [number, number, number, number] {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const tr of tracks) {
+    const pts = tr.pts;
+    for (let k = 0; k < pts.length; k += 3) {
+      const x = pts[k], y = pts[k + 1];
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+/** Return flat `[x, y, ...]` of clear points whose presence/count changed between `prev` and `next`. */
+function diffClear(prev: readonly number[], next: readonly number[]): number[] {
+  const pn = prev.length, nn = next.length;
+  let pre = 0;
+  const minLen = Math.min(pn, nn);
+  while (pre + 1 < minLen && Object.is(prev[pre], next[pre]) && Object.is(prev[pre + 1], next[pre + 1])) pre += 2;
+  if (pre === pn && pre === nn) return [];
+  let pEnd = pn, nEnd = nn;
+  while (pEnd - 2 >= pre && nEnd - 2 >= pre && Object.is(prev[pEnd - 2], next[nEnd - 2]) && Object.is(prev[pEnd - 1], next[nEnd - 1])) {
+    pEnd -= 2;
+    nEnd -= 2;
+  }
+  const counts = new Map<string, [number, number, number]>();
+  const bump = (x: number, y: number, d: number) => {
+    const k = `${x},${y}`, e = counts.get(k);
+    if (e) e[2] += d;
+    else counts.set(k, [x, y, d]);
+  };
+  for (let i = pre; i < pEnd; i += 2) bump(prev[i], prev[i + 1], -1);
+  for (let i = pre; i < nEnd; i += 2) bump(next[i], next[i + 1], 1);
+  const moved: number[] = [];
+  for (const e of counts.values()) if (e[2] !== 0) moved.push(e[0], e[1]);
+  return moved;
+}
+
+/** Add every cached edge whose `STOP_CELL`-padded bbox contains any point in `movedClear` (stopping past `maxDirty`). */
+function addClearDirty(
+  movedClear: readonly number[],
+  byEdge: ReadonlyMap<number, OneWayEdgeCache>,
+  gone: ReadonlySet<number>,
+  dirtyIds: Set<number>,
+  maxDirty: number,
+): void {
+  const cells = new Map<number, number[]>();
+  let mMinX = Infinity, mMinY = Infinity, mMaxX = -Infinity, mMaxY = -Infinity;
+  for (let i = 0; i < movedClear.length; i += 2) {
+    const x = movedClear[i], y = movedClear[i + 1];
+    mMinX = Math.min(mMinX, x);
+    mMaxX = Math.max(mMaxX, x);
+    mMinY = Math.min(mMinY, y);
+    mMaxY = Math.max(mMaxY, y);
+    const k = Math.floor(x / STOP_CELL) * CELL_KEY_STRIDE + Math.floor(y / STOP_CELL);
+    let list = cells.get(k);
+    if (!list) cells.set(k, (list = []));
+    list.push(x, y);
+  }
+  const mCx0 = Math.floor(mMinX / STOP_CELL), mCx1 = Math.floor(mMaxX / STOP_CELL);
+  const mCy0 = Math.floor(mMinY / STOP_CELL), mCy1 = Math.floor(mMaxY / STOP_CELL);
+  for (const [eid, ec] of byEdge) {
+    if (dirtyIds.size + gone.size > maxDirty) break;
+    if (dirtyIds.has(eid) || gone.has(eid)) continue;
+    const x0 = ec.minX - STOP_CELL, x1 = ec.maxX + STOP_CELL, y0 = ec.minY - STOP_CELL, y1 = ec.maxY + STOP_CELL;
+    if (x1 < mMinX || x0 > mMaxX || y1 < mMinY || y0 > mMaxY) continue;
+    const cx0 = Math.max(mCx0, Math.floor(x0 / STOP_CELL)), cx1 = Math.min(mCx1, Math.floor(x1 / STOP_CELL));
+    const cy0 = Math.max(mCy0, Math.floor(y0 / STOP_CELL)), cy1 = Math.min(mCy1, Math.floor(y1 / STOP_CELL));
+    outer: for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const list = cells.get(cx * CELL_KEY_STRIDE + cy);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i += 2) {
+          const px = list[i], py = list[i + 1];
+          if (px >= x0 && px <= x1 && py >= y0 && py <= y1) { dirtyIds.add(eid); break outer; }
+        }
+      }
+    }
+  }
+}
+
+function buildOneWayTrack(
+  s: ClockState,
+  prev: OneWayCache | null,
+  side: EdgeSide,
+  eb: EdgesBuildResult,
+  nodeLocal: { get(id: number): readonly [number, number] | undefined },
+  marks: readonly number[],
+): { oneWayTrack: Float32Array | undefined; oneWaySeen: OneWayCache | null } {
+  const { edgeEnds } = side;
+  const { edgesSeen } = eb;
+  const rightHand = s.rightHand !== false;
+  const k0 = kAtY(0) || 1;
+  const tracksForEdge = (e: ClockState["edges"][number], c: EdgeEntry, out: OneWayTrack[]): void => {
+    if (e.kind === 4) return;
+    if (e.tracks === 1) {
+      if (!e.oneWay) return;
+      const bpCode = e.built ? 0 : e.off ? 2 : 1;
+      out.push({ pts: c.lpts, way: e.oneWay as 1 | 2, sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
+    } else if (e.tracks >= 2) {
+      const order = slotOrder(c.offs);
+      for (let slot = 0; slot < e.tracks; slot++) {
+        const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
+        if (way !== 1 && way !== 2) continue;
+        const t = order[slot];
+        const pts = railLane(c, t).lpts;
+        let sepM = Infinity;
+        if (slot > 0) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot - 1] * 3]));
+        if (slot + 1 < e.tracks) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot + 1] * 3]));
+        if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
+        const planned = !e.built || (e.planned?.includes(t) ?? false);
+        const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
+        out.push({ pts, way, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
+      }
+    }
+  };
+
+  // T-3117: clear of junctions too, where two legs leaving one node would put their arrows side by side;
+  // T-3189: and of every mark (ramps, flat crossings and junctions, unusable track), which they hid
+  const clearFlat: number[] = [];
+  for (const n of s.nodes) {
+    if (n.platform > 0 || n.ports >= 3) {
+      const p = nodeLocal.get(n.id);
+      if (p !== undefined) clearFlat.push(p[0], p[1]);
+    }
+  }
+  for (let k = 0; k < marks.length; k += MARK_STRIDE) {
+    if (marks[k + 2] !== M_RAMPEND) clearFlat.push(marks[k], marks[k + 1]);
+  }
+
+  // Incremental path when the previous cache matches the anchor/handedness and `buildEdges` produced a diff.
+  if (prev && eb.dirty !== null && prev.rightHand === rightHand && prev.k0 === k0) {
+    const movedClear = diffClear(prev.clearFlat, clearFlat);
+    if (movedClear.length + eb.rowsNew.size + eb.fresh.size + eb.gone.size === 0) {
+      return { oneWayTrack: prev.out, oneWaySeen: prev };
+    }
+    const dirtyIds = new Set<number>();
+    for (const id of eb.rowsNew) dirtyIds.add(id);
+    for (const id of eb.fresh) dirtyIds.add(id);
+    const maxDirty = Math.max(8, prev.byEdge.size >> 2);
+    if (movedClear.length) addClearDirty(movedClear, prev.byEdge, eb.gone, dirtyIds, maxDirty);
+    if (dirtyIds.size + eb.gone.size === 0) {
+      return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat } };
+    }
+    // Check that unchanged edges stayed in the same relative order and the diff is small enough to patch.
+    let canPatch = dirtyIds.size + eb.gone.size <= maxDirty;
+    if (canPatch) {
+      let prevLast = -1;
+      for (const e of s.edges) {
+        if (dirtyIds.has(e.id)) continue;
+        const sp = prev.spans.get(e.id);
+        if (sp) {
+          if (sp[0] < prevLast) { canPatch = false; break; }
+          prevLast = sp[0];
+        }
+      }
+    }
+    if (canPatch) {
+      const { byEdge, singleGrid, bundleGrid } = prev;
+      const removedSingles: number[] = [], removedBundles: number[] = [];
+      const removeOld = (eid: number) => {
+        const old = byEdge.get(eid);
+        if (!old) return;
+        const d = old.data;
+        for (let lo = 0; lo < d.length; lo += CHEVRON_STRIDE) {
+          const x = d[lo], y = d[lo + 1];
+          if (d[lo + 4] >= 1e6) {
+            singleGrid.remove(eid, lo, x, y);
+            removedSingles.push(x, y);
+          } else {
+            bundleGrid.remove(eid, lo, x, y);
+            removedBundles.push(x, y);
+          }
+        }
+        byEdge.delete(eid);
+      };
+      for (const eid of eb.gone) removeOld(eid);
+      for (const eid of dirtyIds) removeOld(eid);
+
+      // Extract tracks for dirty edges and build a local StopGrid covering only their padded bbox.
+      const dirtyWork: { eid: number; tracks: OneWayTrack[]; bbox: [number, number, number, number] }[] = [];
+      let dMinX = Infinity, dMinY = Infinity, dMaxX = -Infinity, dMaxY = -Infinity;
+      for (const eid of dirtyIds) {
+        const e = edgeEnds.get(eid), c = edgesSeen.get(eid);
+        if (!e || !c) continue;
+        const tracks: OneWayTrack[] = [];
+        tracksForEdge(e, c, tracks);
+        if (!tracks.length) continue;
+        const bbox = tracksBBox(tracks);
+        dMinX = Math.min(dMinX, bbox[0]);
+        dMinY = Math.min(dMinY, bbox[1]);
+        dMaxX = Math.max(dMaxX, bbox[2]);
+        dMaxY = Math.max(dMaxY, bbox[3]);
+        dirtyWork.push({ eid, tracks, bbox });
+      }
+      const addedSingles: number[] = [], addedBundles: number[] = [];
+      if (dirtyWork.length) {
+        const nearClear: number[] = [];
+        const x0 = dMinX - STOP_CELL, x1 = dMaxX + STOP_CELL, y0 = dMinY - STOP_CELL, y1 = dMaxY + STOP_CELL;
+        for (let i = 0; i < clearFlat.length; i += 2) {
+          const x = clearFlat[i], y = clearFlat[i + 1];
+          if (x >= x0 && x <= x1 && y >= y0 && y <= y1) nearClear.push(x, y);
+        }
+        const stops = stopGridFlat(nearClear);
+        const raw: number[] = [];
+        for (const w of dirtyWork) {
+          raw.length = 0;
+          sampleOneWayTracks(w.tracks, stops, raw);
+          if (!raw.length) continue;
+          const data = Float64Array.from(raw);
+          byEdge.set(w.eid, { data, minX: w.bbox[0], minY: w.bbox[1], maxX: w.bbox[2], maxY: w.bbox[3] });
+          for (let lo = 0; lo < data.length; lo += CHEVRON_STRIDE) {
+            if (data[lo + 4] >= 1e6) {
+              singleGrid.add(w.eid, lo, data[lo], data[lo + 1]);
+              addedSingles.push(w.eid, lo);
+            } else {
+              bundleGrid.add(w.eid, lo, data[lo], data[lo + 1]);
+              addedBundles.push(w.eid, lo);
+            }
+          }
+        }
+      }
+
+      if (removedSingles.length + removedBundles.length + addedSingles.length + addedBundles.length === 0) {
+        return { oneWayTrack: prev.out, oneWaySeen: { ...prev, clearFlat } };
+      }
+
+      const edgeStart = new Map<number, number>();
+      let totalFloats = 0;
+      for (const e of s.edges) {
+        const ec = byEdge.get(e.id);
+        if (!ec) continue;
+        edgeStart.set(e.id, totalFloats);
+        totalFloats += ec.data.length;
+      }
+      if (!totalFloats) return { oneWayTrack: undefined, oneWaySeen: null };
+
+      const updatedEdges = new Set<number>(dirtyIds);
+      const rankComp = (comp: number[], scales: readonly number[]) => {
+        const count = comp.length >> 1;
+        if (!count) return;
+        const items: { eid: number; lo: number; gOff: number }[] = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const eid = comp[i * 2], lo = comp[i * 2 + 1];
+          items[i] = { eid, lo, gOff: edgeStart.get(eid)! + lo };
+          updatedEdges.add(eid);
+        }
+        items.sort((a, b) => a.gOff - b.gOff);
+        const tmp: number[] = new Array(count * CHEVRON_STRIDE);
+        const offsets: number[] = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const d = byEdge.get(items[i].eid)!.data, lo = items[i].lo, dst = i * CHEVRON_STRIDE;
+          for (let j = 0; j < CHEVRON_STRIDE; j++) tmp[dst + j] = d[lo + j];
+          tmp[dst + 5] = 1e9;
+          offsets[i] = dst;
+        }
+        rankGroup(tmp, offsets, scales, k0);
+        for (let i = 0; i < count; i++) {
+          byEdge.get(items[i].eid)!.data[items[i].lo + 5] = tmp[i * CHEVRON_STRIDE + 5];
+        }
+      };
+
+      rankComp(singleGrid.affectedComponent(addedSingles, removedSingles, byEdge), SINGLES_SCALES);
+      rankComp(bundleGrid.affectedComponent(addedBundles, removedBundles, byEdge), BUNDLES_SCALES);
+
+      const out = new Float32Array(totalFloats);
+      const spans = new Map<number, [number, number]>();
+      let runOldStart = -1, runOldEnd = -1, runNewStart = -1;
+      const flush = () => {
+        if (runOldStart >= 0) {
+          out.set(prev.out.subarray(runOldStart, runOldEnd), runNewStart);
+          runOldStart = -1;
+        }
+      };
+      let at = 0;
+      for (const e of s.edges) {
+        const ec = byEdge.get(e.id);
+        if (!ec) continue;
+        const len = ec.data.length;
+        spans.set(e.id, [at, len]);
+        const oldSpan = !updatedEdges.has(e.id) ? prev.spans.get(e.id) : undefined;
+        if (oldSpan && oldSpan[1] === len) {
+          if (runOldStart >= 0 && oldSpan[0] === runOldEnd) {
+            runOldEnd += len;
+          } else {
+            flush();
+            runOldStart = oldSpan[0];
+            runOldEnd = oldSpan[0] + len;
+            runNewStart = at;
+          }
+        } else {
+          flush();
+          out.set(ec.data, at);
+        }
+        at += len;
+      }
+      flush();
+      return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, spans, out } };
+    }
+  }
+
+  // Full build path.
+  let stops: StopGrid | null = null;
+  const all: number[] = [];
+  const edgeMeta: { eid: number; start: number; len: number; bbox: [number, number, number, number] }[] = [];
+  const tracks: OneWayTrack[] = [];
+  for (const e of s.edges) {
+    if (e.kind === 4) continue;
+    const c = edgesSeen.get(e.id);
+    if (!c) continue;
+    tracks.length = 0;
+    tracksForEdge(e, c, tracks);
+    if (!tracks.length) continue;
+    if (!stops) stops = stopGridFlat(clearFlat);
+    const start = all.length;
+    sampleOneWayTracks(tracks, stops, all);
+    const len = all.length - start;
+    if (len > 0) edgeMeta.push({ eid: e.id, start, len, bbox: tracksBBox(tracks) });
+  }
+  if (!all.length) return { oneWayTrack: undefined, oneWaySeen: null };
+  assignPeerClearance(all, 0);
+  const byEdge = new Map<number, OneWayEdgeCache>();
+  const spans = new Map<number, [number, number]>();
+  const singleGrid = new PeerGrid(SINGLES_SCALES[0] * k0);
+  const bundleGrid = new PeerGrid(BUNDLES_SCALES[0] * k0);
+  for (const m of edgeMeta) {
+    const data = new Float64Array(m.len);
+    for (let j = 0; j < m.len; j++) data[j] = all[m.start + j];
+    byEdge.set(m.eid, { data, minX: m.bbox[0], minY: m.bbox[1], maxX: m.bbox[2], maxY: m.bbox[3] });
+    spans.set(m.eid, [m.start, m.len]);
+    for (let lo = 0; lo < m.len; lo += CHEVRON_STRIDE) {
+      if (data[lo + 4] >= 1e6) singleGrid.add(m.eid, lo, data[lo], data[lo + 1]);
+      else bundleGrid.add(m.eid, lo, data[lo], data[lo + 1]);
+    }
+  }
+  const out = new Float32Array(all);
+  return { oneWayTrack: out, oneWaySeen: { rightHand, k0, clearFlat, byEdge, singleGrid, bundleGrid, spans, out } };
 }
 
 /** Build one-way chevrons, junction/crossing/repeat marks, and train-guard path tables (`networkSteps` marks stage). */
@@ -62,7 +416,7 @@ export function buildMarks(
 ): MarksBuildResult {
   const r = s.render;
   const { edgeEnds } = side;
-  const { edgePts, ramps, edgesSeen } = eb;
+  const { edgePts, ramps } = eb;
   const { allLines, maxLine, linesSeen, samplesSeen, lrByLine } = lb;
   const { nodeLocal } = sb;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
@@ -119,71 +473,8 @@ export function buildMarks(
     marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / 8))));
   }
   lap("rest.marks");
-  // T-3094, T-5264: chevrons along one-way track (single track and each one-way individual track in bundles), clear of stations/junctions/marks
-  let oneWayTrack: number[] = [];
-  let oneWaySeen: OneWayCache | null = null;
-  if (s.edges.some((e) => e.kind !== 4 && (e.oneWay || e.tracks >= 2))) {
-    // T-3117: clear of junctions too, where two legs leaving one node would put their arrows side by side;
-    // T-3189: and of every mark (ramps, flat crossings and junctions, unusable track), which they hid
-    const clear: (readonly [number, number])[] = s.nodes.filter((n) => n.platform > 0 || n.ports >= 3).map((n) => nodeLocal.get(n.id)).filter((p) => p !== undefined);
-    const box = [Infinity, Infinity, -Infinity, -Infinity];
-    const rightHand = s.rightHand !== false;
-    const tracks: OneWayTrack[] = [];
-    for (const e of s.edges) {
-      if (e.kind === 4) continue;
-      const c = edgesSeen.get(e.id);
-      if (!c) continue;
-      const expandBox = () => {
-        for (let k = 0; k < c.pts.length; k += 3) {
-          box[0] = Math.min(box[0], c.pts[k]); box[1] = Math.min(box[1], c.pts[k + 1]);
-          box[2] = Math.max(box[2], c.pts[k]); box[3] = Math.max(box[3], c.pts[k + 1]);
-        }
-      };
-      if (e.tracks === 1) {
-        if (!e.oneWay) continue;
-        expandBox();
-        const bpCode = e.built ? 0 : e.off ? 2 : 1;
-        tracks.push({ pts: c.lpts, way: e.oneWay as 1 | 2, sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
-      } else if (e.tracks >= 2) {
-        const order = slotOrder(c.offs);
-        let added = false;
-        for (let slot = 0; slot < e.tracks; slot++) {
-          const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
-          if (way !== 1 && way !== 2) continue;
-          const t = order[slot];
-          const pts = railLane(c, t).lpts;
-          // Nearest parallel track distance in this bundle (ground metres)
-          let sepM = Infinity;
-          if (slot > 0) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot - 1] * 3]));
-          if (slot + 1 < e.tracks) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot + 1] * 3]));
-          if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
-          const planned = !e.built || (e.planned?.includes(t) ?? false);
-          const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
-          tracks.push({ pts, way, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
-          added = true;
-        }
-        if (added) expandBox();
-      }
-    }
-    if (tracks.length) {
-      const pad = 50 * kAtY(box[1]);
-      for (let k = 0; k < marks.length; k += MARK_STRIDE) {
-        const x = marks[k], y = marks[k + 1];
-        if (marks[k + 2] === M_RAMPEND) continue;
-        if (x >= box[0] - pad && x <= box[2] + pad && y >= box[1] - pad && y <= box[3] + pad) clear.push([x, y]);
-      }
-      // (T-3966: reuse the last build's chevrons while every one-way track and clear point is unchanged)
-      const flat: number[] = [];
-      for (const p of clear) flat.push(p[0], p[1]);
-      const k = cache.oneWay;
-      if (k && sameNumbers(k.clear, flat) && k.tracks.length === tracks.length && k.tracks.every((x, i) => {
-        const y = tracks[i];
-        return x.pts === y.pts && x.way === y.way && x.sepM === y.sepM && x.bpCode === y.bpCode && x.edgeId === y.edgeId && x.speed === y.speed;
-      })) oneWayTrack = k.out;
-      else oneWayTrackSegments(tracks, clear, oneWayTrack);
-      oneWaySeen = { tracks, clear: flat, out: oneWayTrack };
-    }
-  }
+  // T-3094, T-5264: chevrons along one-way track, incrementally cached per edge with local-component peer clearance
+  const { oneWayTrack, oneWaySeen } = buildOneWayTrack(s, cache.oneWay, side, eb, nodeLocal, marks);
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
   // (with its row key, which its samples are kept by)

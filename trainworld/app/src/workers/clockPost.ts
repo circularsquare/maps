@@ -157,7 +157,7 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
 // ---------------------------------------------------------------- posting only what changed (T-1029)
 
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
-export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
+export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineTail", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks", "oneWay", "oneWayTrack"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
 /** What the client holds: the last network posted (its serial, draw anchor, a copy of each
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
@@ -218,10 +218,10 @@ export function keepPosted(k: string, v: ArrayBufferView) {
   posted.arrays.set(k, (v as Float32Array).slice());
 }
 /** arrays kept by reference and posted as a copy, their makers handing out the same array while unchanged: the rows' phase
- * tables (`StateRows.phases`) and the bands' Traffic table (T-4187, `LineBands.corridor`, which the bands read again), never
- * changed in place, and the train samples' tables (T-4153, `NetCache.tables`), which the next build writes in place where
- * they differ, counting it (`writesOf`) */
-const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch"]);
+ * tables (`StateRows.phases`), the bands' Traffic table (T-4187, `LineBands.corridor`, which the bands read again), and the
+ * one-way track chevrons (`OneWayCache.out`), never changed in place, and the train samples' tables (T-4153, `NetCache.tables`),
+ * which the next build writes in place where they differ, counting it (`writesOf`) */
+const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "oneWayTrack"]);
 /** the train samples' tables, which `?patch=check` follows as the page holds them (`checkPosted`) */
 const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleStretch"] as const;
 function keepPostedField(out: NetworkBuffers, k: SameField, v: ArrayBufferView) {

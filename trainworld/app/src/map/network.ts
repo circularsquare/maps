@@ -120,7 +120,7 @@ export interface NetCache {
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
   /** T-4153: the last build's pieces of track as a whole, and what they were made from */
   loop: LoopKept | null;
-  /** T-3966: the one-way track's chevrons (`oneWayTrackRuns`) and the edges and clear points they were made from */
+  /** T-3966: the one-way track's chevrons (`OneWayCache`) and the edges and clear points they were made from */
   oneWay: OneWayCache | null;
   /** T-3966: per line, the piece its run goes over twice (`repeatedEdge`) and the row it is of */
   repeats: Map<number, RepeatCacheEntry>;
@@ -409,7 +409,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     keep: s.rightHand === false ? -1 : 1,
     turnbacks: sb.turnbacks,
     ...(mb.oneWay.length ? { oneWay: new Float32Array(mb.oneWay) } : {}),
-    ...(mb.oneWayTrack.length ? { oneWayTrack: new Float32Array(mb.oneWayTrack) } : {}),
+    ...(mb.oneWayTrack?.length ? { oneWayTrack: mb.oneWayTrack } : {}),
     edgePts: eb.edgePts,
     ...(eb.edgeDraw.size ? { edgeDraw: eb.edgeDraw } : {}),
     anchor: anchor(),

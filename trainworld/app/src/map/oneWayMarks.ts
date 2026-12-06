@@ -69,7 +69,7 @@ export function trainChevrons(s: Omit<Strokes, "colour">, line: number, edgeUses
   }
 }
 
-/** One individual one-way track of a segment, for `oneWayTrackSegments` (T-5264). */
+/** One individual one-way track of a segment, for `sampleOneWayTracks` (T-5264). */
 export interface OneWayTrack {
   /** track polyline: x, y, z triples in local units */
   pts: Float32Array;
@@ -100,11 +100,11 @@ function samplePolyline(pts: Float32Array, cum: Float64Array, n: number, d: numb
   return [x0 + t * dx, y0 + t * dy, (z0 + t * dz) / 8, sign * dx / len, sign * dy / len];
 }
 
-/** T-5264: one-way track chevrons, at least 1 per track segment and per individual track in bundles,
- * with spatial non-overlap (`peerM` in `a_band.y`) and per-track colour metadata. */
-export function oneWayTrackSegments(tracks: readonly OneWayTrack[], stopList: readonly (readonly [number, number])[], out: number[]) {
-  const stops = stopGrid(stopList);
-  const before = out.length;
+export const SINGLES_SCALES = [160, 80, 40, 20, 10, 5] as const;
+export const BUNDLES_SCALES = [40, 20, 10, 5, 2.5] as const;
+
+/** Sample chevrons for `tracks` into `out` (with `peerM = 1e9`), without running peer clearance. */
+export function sampleOneWayTracks(tracks: readonly OneWayTrack[], stops: StopGrid, out: number[]) {
   for (const tr of tracks) {
     const pts = tr.pts, n = pts.length / 3;
     if (n < 2) continue;
@@ -137,30 +137,108 @@ export function oneWayTrackSegments(tracks: readonly OneWayTrack[], stopList: re
       }
     }
   }
-  assignPeerClearance(out, before);
 }
 
 /** Assign `peerM` (`a_band.y`) to each one-way track chevron in `out[start..]` via a greedy spatial hierarchy
  * so no two visible chevrons overlap at any zoom. Standalone single-track chevrons are ranked first so hidden
  * bundle chevrons never suppress them zoomed out. */
-function assignPeerClearance(out: number[], start: number) {
+export function assignPeerClearance(out: number[], start: number) {
   const total = (out.length - start) / CHEVRON_STRIDE;
   if (total <= 1) return;
-  const k0 = kAtY(out[start + 1]) || 1;
+  const k0 = kAtY(0) || 1;
   const singles: number[] = [], bundles: number[] = [];
   for (let i = 0; i < total; i++) {
     const o = start + i * CHEVRON_STRIDE;
     if (out[o + 4] >= 1e6) singles.push(o);
     else bundles.push(o);
   }
-  rankGroup(out, singles, [160, 80, 40, 20, 10, 5], k0);
-  rankGroup(out, bundles, [40, 20, 10, 5, 2.5], k0);
+  rankGroup(out, singles, SINGLES_SCALES, k0);
+  rankGroup(out, bundles, BUNDLES_SCALES, k0);
 }
 
 /** Cell key stride (2^26): collision-free across the whole planet for any cell >= 2.5 local units. */
-const CELL_KEY_STRIDE = 67108864;
+export const CELL_KEY_STRIDE = 67108864;
 
-function rankGroup(out: number[], offsets: readonly number[], scales: readonly number[], k0: number) {
+/** Persistent spatial index of chevrons at cell size `R = scales[0] * k0`, for incremental local-component
+ * peer clearance. Each cell stores flat `[edgeId, localOff]` pairs. */
+export class PeerGrid {
+  readonly cell: number;
+  readonly cells = new Map<number, number[]>();
+
+  constructor(cell: number) {
+    this.cell = cell;
+  }
+
+  private key(x: number, y: number): number {
+    return Math.floor(x / this.cell) * CELL_KEY_STRIDE + Math.floor(y / this.cell);
+  }
+
+  add(eid: number, lo: number, x: number, y: number): void {
+    const k = this.key(x, y);
+    let list = this.cells.get(k);
+    if (!list) this.cells.set(k, (list = []));
+    list.push(eid, lo);
+  }
+
+  remove(eid: number, lo: number, x: number, y: number): void {
+    const k = this.key(x, y);
+    const list = this.cells.get(k);
+    if (!list) return;
+    for (let i = 0; i < list.length; i += 2) {
+      if (list[i] === eid && list[i + 1] === lo) {
+        const last = list.length - 2;
+        if (i !== last) { list[i] = list[last]; list[i + 1] = list[last + 1]; }
+        list.length = last;
+        if (!last) this.cells.delete(k);
+        return;
+      }
+    }
+  }
+
+  /** Flood-fill connected components in the `<= cell` proximity graph seeded from `added` (`[eid, lo, ...]`)
+   * and `removed` (`[x, y, ...]`), returning flat `[eid, lo, ...]` of every chevron in the affected components. */
+  affectedComponent(
+    added: readonly number[],
+    removed: readonly number[],
+    byEdge: ReadonlyMap<number, { data: Float64Array }>,
+  ): number[] {
+    if (added.length + removed.length === 0) return [];
+    const r2 = this.cell * this.cell * (1 + 1e-9);
+    const seen = new Map<number, Set<number>>();
+    const comp: number[] = [];
+    const visit = (eid: number, lo: number) => {
+      let s = seen.get(eid);
+      if (s?.has(lo)) return;
+      if (!s) seen.set(eid, (s = new Set()));
+      s.add(lo);
+      comp.push(eid, lo);
+    };
+    const scanNear = (x: number, y: number) => {
+      const cx = Math.floor(x / this.cell), cy = Math.floor(y / this.cell);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const list = this.cells.get((cx + dx) * CELL_KEY_STRIDE + (cy + dy));
+          if (!list) continue;
+          for (let i = 0; i < list.length; i += 2) {
+            const nid = list[i], nlo = list[i + 1];
+            const nd = byEdge.get(nid)!.data;
+            const vx = nd[nlo] - x, vy = nd[nlo + 1] - y;
+            if (vx * vx + vy * vy <= r2) visit(nid, nlo);
+          }
+        }
+      }
+    };
+    for (let i = 0; i < added.length; i += 2) visit(added[i], added[i + 1]);
+    for (let i = 0; i < removed.length; i += 2) scanNear(removed[i], removed[i + 1]);
+    for (let head = 0; head < comp.length; head += 2) {
+      const d = byEdge.get(comp[head])!.data, lo = comp[head + 1];
+      scanNear(d[lo], d[lo + 1]);
+    }
+    return comp;
+  }
+}
+
+export function rankGroup(out: number[], offsets: readonly number[], scales: readonly number[], k0: number) {
   if (offsets.length <= 1) return;
   const accepted: number[] = [];
   const pending = new Set<number>(offsets);
@@ -471,7 +549,9 @@ export class OneWayChevrons {
 
   /** The network's chevrons (`NetworkBuffers.oneWay`). */
   setNetwork(data: Float32Array | undefined) {
-    this.data = data ?? null;
+    const next = data ?? null;
+    if (next === this.data && (this.buf || !next)) return;
+    this.data = next;
     const gl = this.gl;
     if (!gl || !this.prog) return;
     const n = data ? data.length / CHEVRON_STRIDE : 0;
@@ -547,13 +627,14 @@ export class OneWayChevrons {
  * `STOP_CELL` local units and `1e9` beyond. Both `LONE_CLEAR_M` (100 m ground) and the shader's
  * 14 px stop clearance at `CHEVRON_ZOOM` (~134 local units) lie well inside `STOP_CELL`, so a
  * fixed 3x3 cell check is exact where it matters and O(1) on long intercity lines. */
-interface StopGrid { nearest(x: number, y: number): number }
-const STOP_CELL = 1000;
-function stopGrid(stops: readonly (readonly [number, number])[]): StopGrid {
+export interface StopGrid { nearest(x: number, y: number): number }
+export const STOP_CELL = 1000;
+export function stopGridFlat(xy: readonly number[]): StopGrid {
   const cells = new Map<number, number[]>();
   const key = (cx: number, cy: number) => cx * CELL_KEY_STRIDE + cy;
-  for (const [x, y] of stops) {
-    const cx = Math.floor(x / STOP_CELL), cy = Math.floor(y / STOP_CELL), k = key(cx, cy);
+  for (let i = 0; i < xy.length; i += 2) {
+    const x = xy[i], y = xy[i + 1];
+    const k = key(Math.floor(x / STOP_CELL), Math.floor(y / STOP_CELL));
     let c = cells.get(k);
     if (!c) cells.set(k, (c = []));
     c.push(x, y);
@@ -578,4 +659,9 @@ function stopGrid(stops: readonly (readonly [number, number])[]): StopGrid {
       return found ? Math.sqrt(near2) : 1e9;
     },
   };
+}
+function stopGrid(stops: readonly (readonly [number, number])[]): StopGrid {
+  const xy: number[] = new Array(stops.length * 2);
+  for (let i = 0; i < stops.length; i++) { xy[i * 2] = stops[i][0]; xy[i * 2 + 1] = stops[i][1]; }
+  return stopGridFlat(xy);
 }
