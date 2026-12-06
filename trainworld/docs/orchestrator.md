@@ -8,10 +8,10 @@ For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, wh
 - **Scope:** Code deletion & simplification (Fable 2026-12-05 roadmap: `T-5414`/`T-5417`/`T-5422` → `T-5476`/`T-5490` → `T-5472` → `T-5484` → `T-5486`/`T-5475`, parallel `T-5473` → `T-5474`, `T-5477` invariants, `T-5470` v0.4.7.2 hotfix). No new v0.5 features; queue look/behavior tweaks during core cleanup.
 - **Agent floor (lane-aware, Anita 12-05):** target `5`, hard floor `3` (`tasks.py`: `MIN_AGENTS = 3, TARGET_AGENTS = 5, MAX_AGENTS = 8, SPARE_CORES = 6, UPNEXT_MIN = 0`). The floor counts **lanes** — Track core holds strictly 1 writer, Map/geometry 1, Checks/tools 1–2, plus read-only specs/triage. Never start a 2nd writer in a lane just to hit the floor; say `"lanes full"` with `tasks.py allow-fewer`. The honest extra agent for Track core is a read-only test-triage or design/spec agent.
 - **Model split (Anita 12-05 — Gemini quota reset!):**
-  - **Fable:** automatically consult for high-level architecture questions Anita asks directly and major architectural planning.
+  - **Fable ↔ Carbon for major designs & architecture:** Automatically consult **Fable** for high-level architecture questions Anita asks directly AND have **Fable** review every major design before presenting it to Anita (with Fable's thoughts + open questions). If **Fable** wrote the design, have **Carbon** (`gemini_audit.py --model gemini-4-carbon-high`) review it before presenting to Anita.
   - **Claude Opus** (`claude_agent.py --model opus --account 2`, `claude_audit.py --model opus`): default implementation, nontrivial planning/specs, and adversarial review of Gemini work.
   - **Gemini Neon (`gemini-4-neon-medium`)** (`gemini_agent.py`, `gemini_audit.py`): fast implementation/deletions, **all player-facing text & changelog work**, and adversarial review of Claude work.
-  - **Hydrogen vs Sonnet:** try Hydrogen on trivial edits and compare with Sonnet; balance overall active workers ~50/50 between Claude and Gemini.
+  - **Hydrogen vs Sonnet:** try Hydrogen (`gemini-4-hydrogen-medium`) on trivial edits and compare with Sonnet; balance overall active workers ~50/50 between Claude and Gemini.
 - **Core cap:** Whatever `python cores.py list` says (changes only on Anita's explicit word).
 - **`8800` rebuilds:** Keep `8800` reasonably up to date right after landings so Anita can playtest and catch issues quickly (Anita 12-05: do NOT block `8800` rebuilds behind automated browser checks; run real-browser playtesting alongside, not as a gate on `8800`).
 

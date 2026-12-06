@@ -146,7 +146,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
 - T-5493 [P2] {L:loading} Deduplicate concurrent pack fetches caught by load-invariants on load
-  - Context: Per-worker packHeader() dedup landed; remaining duplicates in load-invariants are bare-to-full downloadPack re-downloads and T-484 header consistency double-reads under static-serve no-store (notes/T-5493.md).
+  - Context: Pass 2 landed (demandClientPacks concurrent download dedup + walks.ts packHeader reuse, decisions +1); remaining: T-484 header re-read decision and bare-to-full re-download (notes/T-5493.md).
   - Goal: Find why save load fetches the same pack JSON/bin 3-7 times (and the 2 page errors), fix without adding bloat, and pass load-invariants.mjs with 0 duplicate fetches.
 - T-4053 [P3] {L:borders} Border factors where crossing is easy
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
@@ -606,11 +606,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
 - T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-05, agent strict-cycle-option-a)
-  - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
+  - Context: App UI slice landed (noTurn inspector/trouble copy + one-time load notice, Anita's wording); Pass 8 running in strict-cycle-option-a (E7 Terminal pooling done; remaining: burn down failures + expose line_issue/load_stopped filtered to NoWayBack).
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
-  - Context: Batch 1 landed (-596 net lines, -43 tests, 2 probe files deleted; 1,561/0 pass); Batch 2 awaits T-5417/T-5467, Batch 3 awaits T-5414.
+  - Context: Tools dedup (-612L, -134 dec) + checks waves 1-2 (-26.5kL, 190 files) landed; wave 3 running + Rust Batches 2-3 after T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
 - T-5425 [P1] {L:track-rework} Live claude_play recreation of full London Piccadilly Line
@@ -632,8 +632,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
   - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
 - T-5475 [P1] {L:track-rework} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
-  - Context: Fable 2026-12-05 Stage 7 ({after:T-5484}, runs side-by-side with T-5486): previews as dry runs of the real edit.
-  - Goal: Delete can_platform_stop body and leftover removal_lines_for/way_lines/clear_lines preview duplicates; net -600 to -900 non-test Rust lines.
+  - Context: Fable 2026-12-05 Stage 7 ({after:T-5484}), widened by Anita 2026-12-05 (notes/fable-arch-encapsulation-2026-12-05.md move 3): make sim edit previews dry runs, measure click-to-word latency first, reuse dry-run output for page draw-ahead, and shrink editGuess.ts to only what feels laggy without it.
+  - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
 - T-5472 [P1] {L:track-rework} {after:T-5476 and T-5490} One line writer, stored cycle, one router (Stages 1-3)
   - Context: Fable 2026-12-05 integration tree (<=3 days, served beside 8800; {after:T-5417, T-5476, T-5490}). Stages: S1 one writer (-300..-500), S2 delete derived return/exact_asymmetric (-1k..-1.3k), S3 delete old hop router + NYC edit_bench (-1.2k..-1.7k). Per-stage ## Deletes in notes/T-5472-s1..s3.md; union in notes/T-5472.md.
   - Goal: Delete hop-first build_pending_line, route_runs, partner_back/exact_asymmetric, route_hops*, search_hop*, Arrived; net -2,500 to -3,500 non-test Rust lines with no NYC edit_bench regression.
@@ -679,9 +679,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5470 [P1] {L:cleanup} Prepare v0.4.7.2 hotfix off v0.4.7.1
-  - Context: Anita 12-05: while v0.5 focuses on deletion/simplification, prep a v0.4.7.2 hotfix off 6692949a3 with crash/lost-work fixes (Group 1), low-risk app fixes (Group 2), T-4501 linked city-bubble set (pending perf_bench), missing translations (e.g. busway), and removing the BRT lane limit; leave out track rework and figure-moving demand fixes.
-  - Goal: Clean hotfix branch off 6692949a3 with all approved fixes, full locale translations, BRT lane limit removed, smoke + 3-save perf_bench clean, ready for Anita's publish word.
+- T-5495 [P3] {L:cleanup} Design a declared scheduler for the clock worker
+  - Context: Anita 2026-12-05 (Fable arch audit notes/fable-arch-encapsulation-2026-12-05.md move 2): replace ~300 lines of implicit message-ordering holds across clock*.ts with one declared table of message classes grown from editTraits.ts and PASS_KINDS. Design-first: send short design to Anita before any code.
+  - Goal: Write a short declared-scheduler design for Anita's sign-off, then replace hand-wired clock-worker ordering holds with one table.
+- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page
+  - Context: Anita 2026-12-05 (Fable arch audit notes/fable-arch-encapsulation-2026-12-05.md move 1): money loops clock worker -> page -> demand -> page signals/idle callback (clockFeeds.ts) -> clock worker. Self-contained and low risk; verify NYC figures unchanged.
+  - Goal: Compute fare income, points, region shares, and stars off the page (in clock or demand worker), deleting most of clockFeeds.ts while keeping NYC figures unchanged.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
