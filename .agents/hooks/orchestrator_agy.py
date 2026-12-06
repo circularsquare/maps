@@ -56,25 +56,31 @@ _HARD_DENY_RE = re.compile(
 )
 
 # Narrow allowlist of ONLY BypassSandbox commands confirmed Always-Allowed in Antigravity UI (Anita 2026-12-03).
-# Anything else with BypassSandbox=true is auto-denied here before it can hang overnight on a UI modal.
-# Sandboxed commands (BypassSandbox=false) don't use this regex; ask Anita before adding new unsandboxed prefixes.
+# Anything else with BypassSandbox=true is auto-denied here before it can hang overnight on a UI modal, and the deny
+# reason names these families, so the skill keeps no copy (T-5500). Sandboxed commands (BypassSandbox=false) don't
+# use this list; ask Anita before adding new unsandboxed prefixes.
 _SHELL_CHAIN_RE = re.compile(r"[;&|`<>]|\$\(")
-_ORCH_ALLOW_RE = re.compile(
-    r"^\s*(?:"
-    r"(?:venv[/\\]Scripts[/\\]python(?:\.exe)?|python(?:\.exe)?)\s+"
-    r"(?:"
-    r"trainworld[/\\]tools[/\\](?:gemini_agent|gemini_audit|claude_agent|claude_audit|claude_play|agent_cargo)\.py\b|"
-    r"\.tw-trees[/\\][a-zA-Z0-9_-]+[/\\]trainworld[/\\]tools[/\\]agent_cargo\.py\b|"
-    r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|next_gemini_orch)\.py\b|"
-    r"trainworld[/\\]board[/\\]watch\.py\b"
-    r")|"
-    r"node\s+trainworld[/\\]checks[/\\](?:agent-tree|smoke|settings-matrix)\.mjs\b|"
-    r"powershell(?:\.exe)?\s+(?:-NoProfile\s+)?(?:-ExecutionPolicy\s+Bypass\s+)?-File\s+trainworld[/\\]tools[/\\]ops[/\\](?:reserve_cores|bench_hold)\.ps1\b|"
-    r"schtasks(?:\.exe)?\s+/(?:Query|Change)\s+/TN\s+\"?trainworld orchestrator watchdog\"?(?:\s|$)|"
-    r"git(?:\.exe)?\s+(?:-C\s+\S+\s+)?(?:add|commit|rm|worktree\s+prune)\b"
-    r")",
-    re.I,
-)
+_PY = r"(?:venv[/\\]Scripts[/\\]python(?:\.exe)?|python(?:\.exe)?)\s+"
+_ORCH_ALLOW = [
+    ("python trainworld/tools/{gemini_agent,gemini_audit,claude_agent,claude_audit,claude_play,agent_cargo}.py",
+     _PY + r"trainworld[/\\]tools[/\\](?:gemini_agent|gemini_audit|claude_agent|claude_audit|claude_play|agent_cargo)\.py\b"),
+    ("python .tw-trees/<tree>/trainworld/tools/agent_cargo.py",
+     _PY + r"\.tw-trees[/\\][a-zA-Z0-9_-]+[/\\]trainworld[/\\]tools[/\\]agent_cargo\.py\b"),
+    ("python trainworld/tools/ops/{snap8800,check_resources,next_gemini_orch}.py",
+     _PY + r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|next_gemini_orch)\.py\b"),
+    ("python trainworld/board/watch.py", _PY + r"trainworld[/\\]board[/\\]watch\.py\b"),
+    ("node trainworld/checks/{agent-tree,smoke,settings-matrix}.mjs",
+     r"node\s+trainworld[/\\]checks[/\\](?:agent-tree|smoke|settings-matrix)\.mjs\b"),
+    ("powershell [-NoProfile] [-ExecutionPolicy Bypass] -File trainworld/tools/ops/{reserve_cores,bench_hold}.ps1",
+     r"powershell(?:\.exe)?\s+(?:-NoProfile\s+)?(?:-ExecutionPolicy\s+Bypass\s+)?-File\s+trainworld[/\\]tools[/\\]ops[/\\]"
+     r"(?:reserve_cores|bench_hold)\.ps1\b"),
+    ('schtasks /Query|/Change /TN "trainworld orchestrator watchdog"',
+     r"schtasks(?:\.exe)?\s+/(?:Query|Change)\s+/TN\s+\"?trainworld orchestrator watchdog\"?(?:\s|$)"),
+    ("git [-C <dir>] add|commit|rm|worktree prune", r"git(?:\.exe)?\s+(?:-C\s+\S+\s+)?(?:add|commit|rm|worktree\s+prune)\b"),
+]
+_ORCH_ALLOW_RE = re.compile(r"^\s*(?:" + "|".join(rx for _, rx in _ORCH_ALLOW) + ")", re.I)
+_ALLOW_TEXT = ("Allowed unsandboxed: " + "; ".join(d for d, _ in _ORCH_ALLOW)
+               + ". One command per call, no ; & | ` < > or $( ). Anything else runs sandboxed (BypassSandbox false).")
 
 
 def _default_pre_decision(data):
@@ -209,7 +215,8 @@ def pre_tool_use(orch, data):
             return {"decision": "allow"}
         return {
             "decision": "deny",
-            "reason": "Unsandboxed command not on the pre-approved orchestrator allowlist (auto-rejected instead of prompting Anita).",
+            "reason": "Unsandboxed command not on the pre-approved orchestrator allowlist (auto-rejected instead of prompting "
+                      "Anita). " + _ALLOW_TEXT,
         }
 
     return {"decision": "allow"}
@@ -217,8 +224,9 @@ def pre_tool_use(orch, data):
 
 DISK_WARN_GB = 30.0
 DISK_TARGET_GB = 60.0
-EARLY_AT = 200_000
-FAST_BURN_AT = 120_000
+EARLY_AT = 200_000            # the Stop hook's one early check, a whole extra turn
+NUDGE_AT = 100_000            # PreInvocation's early nudge, injected without a turn (T-5500)
+FAST_BURN_AT = 80_000
 FAST_BURN_RATE_PER_HR = 140_000
 CYCLE_AT = 500_000
 BAND = 100_000
@@ -226,9 +234,11 @@ INTAKE_LIMIT = 40_000
 INTAKE_GAP = 300
 READ_GAP = 300
 POLL_GAP = 180
+BIG_CALL_CHARS = 10_000       # one tool output this long is named once; handoff.py status stays under it
 REPLY_AFTER = 60
 _READ_CODE_RE = re.compile(
-    r"(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|checks|tools)[/\\].+\.(?:ts|tsx|rs|py|mjs|js|css)$",
+    r"(?:(?:trainworld|isochrone)[/\\](?:app|sim|pipeline|checks|tools)|\.(?:claude|agents)[/\\]hooks)[/\\].+"
+    r"\.(?:ts|tsx|rs|py|mjs|js|css)$",
     re.I,
 )
 
@@ -266,6 +276,15 @@ def _session_age_mins(transcript_path):
         return max(0.5, (time.time() - os.path.getctime(transcript_path)) / 60.0)
     except OSError:
         return 0.0
+
+
+def _call_text(tc):
+    """'<tool> <command or path>' of a transcript tool call, whose args are JSON-quoted strings."""
+    if not isinstance(tc, dict):
+        return "tool unknown"
+    args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+    what = next((args[k] for k in ("CommandLine", "Path", "AbsolutePath", "TargetFile") if args.get(k)), "")
+    return f"{tc.get('name') or '?'} {str(what).strip().strip(chr(34))[:90]}".strip()
 
 
 def _load_state(path):
@@ -317,7 +336,11 @@ def pre_invocation(orch, data):
                 pass
 
     age_min = _session_age_mins(tp)
-    rate_hr = int(tokens * 60.0 / age_min) if age_min >= 3.0 else 0
+    changed = False
+    if tokens and "base_tokens" not in st:
+        st["base_tokens"], st["base_at"], changed = tokens, now, True
+    grow_min = (now - float(st.get("base_at") or now)) / 60.0
+    rate_hr = int((tokens - int(st.get("base_tokens") or 0)) * 60.0 / grow_min) if grow_min >= 5.0 else 0
 
     if tokens >= CYCLE_AT:
         band = tokens // BAND
@@ -328,16 +351,18 @@ def pre_invocation(orch, data):
                 "Finish any mid-flight landing, update notes/handoff.md, cancel schedule wakeups, and run "
                 "`venv\\Scripts\\python.exe trainworld/tools/ops/next_gemini_orch.py trainworld`."
             )
-    elif tokens >= EARLY_AT and not st.get("early_200k"):
-        st["early_200k"] = 1
+    elif tokens >= NUDGE_AT and not st.get("early_nudge"):
+        st["early_nudge"] = 1
         notes.append(
-            f"Context is at {tokens // 1000}k tokens after {int(age_min)} min (~{rate_hr // 1000}k/hr; target 2.5-5 h/session). "
+            f"Context is at {tokens // 1000}k tokens after {int(age_min)} min (~{rate_hr // 1000}k/hr since the first "
+            "reading; target 2.5-5 h/session). "
             "Check what filled it: delegate reading/triage/diffs to `research` (`flash`/`flash_lite`), never poll `manage_task`, read verdicts only."
         )
-    elif tokens >= FAST_BURN_AT and age_min >= 5.0 and rate_hr >= FAST_BURN_RATE_PER_HR and not st.get("fast_burn"):
+    elif tokens >= FAST_BURN_AT and rate_hr >= FAST_BURN_RATE_PER_HR and not st.get("fast_burn"):
         st["fast_burn"] = 1
         notes.append(
-            f"Fast context burn: {tokens // 1000}k tokens in {int(age_min)} min (~{rate_hr // 1000}k/hr, on track to miss 2.5-5 h target). "
+            f"Fast context burn: {tokens // 1000}k tokens after {int(age_min)} min, growing ~{rate_hr // 1000}k/hr since "
+            "the first reading (on track to miss the 2.5-5 h target). "
             "Delegate file/notes/log reading to `research` (`flash`), stop polling `manage_task`, and stay strictly on board/launch/land/Anita replies."
         )
 
@@ -356,13 +381,26 @@ def pre_invocation(orch, data):
         if d.get("type") == "USER_INPUT":
             last_user_idx = idx
     window = entries[last_user_idx + 1 :] if last_user_idx >= 0 else entries
+    calls, k, big = [], 0, None   # a model step's tool calls; their outputs follow it in order
     for d in window:
         t = d.get("type") or ""
-        if t == "GENERIC":
+        if d.get("tool_calls"):
+            calls, k = d["tool_calls"], 0
+        elif t == "GENERIC":
             content = str(d.get("content") or "")
             since_user_chars += len(content)
             if _READ_CODE_RE.search(content[:400]):
                 code_read_hit = True
+            step = d.get("step_index")
+            if len(content) >= BIG_CALL_CHARS and isinstance(step, int) and step > int(st.get("big_step", -1)):
+                big = (len(content), step, calls[k] if k < len(calls) else None)
+            k += 1
+    if big:
+        st["big_step"] = big[1]
+        notes.append(
+            f"One tool output was ~{big[0] // 1000}k chars ({_call_text(big[2])}). Ask for less next time: "
+            "`handoff.py status --wake`, verdict lines, `git diff --stat`, or a `research` subagent."
+        )
     for d in window[-8:]:
         raw_s = json.dumps(d)
         if '"manage_task"' in raw_s and '"status"' in raw_s:
@@ -391,9 +429,10 @@ def pre_invocation(orch, data):
             "Avoid polling `manage_task status` in a loop: end the turn with `schedule(..., TimerCondition: 'any')` and let reactive wakeup notify you."
         )
 
+    if notes or changed:
+        _save_state(state_path, st)
     if not notes:
         return {}
-    _save_state(state_path, st)
     return {"injectSteps": [{"systemMessage": {"systemMessage": " ".join(notes)}}]}
 
 

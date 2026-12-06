@@ -11,7 +11,7 @@ says yes to that action. Commands run from the maps root.
 ## Before asking for the yes
 
 0. **Release review.** Run one Gemini adversarial pass over everything since the last publish, plus every line in
-   `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator.md "Landing, commits, 8800"); one fix round; clear
+   `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator-ref.md "Landing, commits, 8800"); one fix round; clear
    the list after the publish.
 
 1. **Changelog review (3-pass Neon + blind railfan audit, `docs/changelog-style.md`).**

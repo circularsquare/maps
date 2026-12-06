@@ -177,6 +177,8 @@ def early(data, tokens):
 FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
 FLOOR_BLOCKS = 3              # consecutive blocks with nothing changing before the turn is let through
 FLOOR_WINDOW = 1800           # seconds; blocks further apart than this are not consecutive
+FLOOR_COOLDOWN = 300          # seconds the same reason stays quiet after a block: every wakeup and subagent
+                              # notification starts a turn, and blocking each cost ~8 extra turns (T-5500)
 QUIET_BUDGET = 6              # seconds the quiet check may take (a quiet agent costs a git call); the Stop hook times out at 10
 
 
@@ -230,8 +232,8 @@ def floor_block(data):
         start the top of Up next, or fill it; or more than SPARE_CORES cores free under MAX_AGENTS: start the top one;
       - else when Up next holds fewer than UPNEXT_MIN startable tasks: unblock or refill it.
     After FLOOR_BLOCKS blocks in a row that changed nothing (same message state) it lets the turn through with a
-    systemMessage to Anita, so a floor that can't be met doesn't trap the session. A cores.py that can't be read counts
-    as no spare cores."""
+    systemMessage to Anita, so a floor that can't be met doesn't trap the session. The same reason is not repeated
+    within FLOOR_COOLDOWN of its last block. A cores.py that can't be read counts as no spare cores."""
     sid = data.get("session_id", "")
     if data.get("agent_id") or not sid:
         return None
@@ -273,7 +275,10 @@ def floor_block(data):
     count = 0
     try:
         st = json.loads(state.read_text())
-        if st.get("sig") == sig and time.time() - st.get("at", 0) < FLOOR_WINDOW:
+        age = time.time() - st.get("at", 0) if st.get("sig") == sig else FLOOR_WINDOW
+        if age < FLOOR_COOLDOWN:
+            return None
+        if age < FLOOR_WINDOW:
             count = st.get("count", 0)
     except (OSError, ValueError):
         pass

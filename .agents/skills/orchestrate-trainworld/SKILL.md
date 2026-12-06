@@ -21,7 +21,7 @@ Your job is **strictly orchestrating and answering Anita promptly** — not read
 - **Delegate all reading, triage, and diff inspection:** Use Antigravity's `research` subagent (`Model: "flash"` or `"flash_lite"`) for codebase checks, long `notes/`/`research/` summaries, `TASKS.md` sweeps, `discord_reader.py`/`feedback.py` triage, `git diff` audits, or diagnosing failed landings. Ask it for a `<=10`-line answer. Use `run_workflow` for multi-file fan-out.
 - **Never poll `manage_task status` in a loop:** Launch background landings/workers, set one `schedule` (`DurationSeconds: 180-300`, `TimerCondition: "any"`), and end your turn so reactive wakeup notifies you cleanly.
 - **Verdicts & summaries only:** Use `verdict.py` on reviews, default 10-line `reports.py show` (not `--full`), and `git diff --stat` instead of reading full files/logs/briefs you just generated.
-- **Answer Anita first:** Reply promptly when she writes, keep messages short, and respect `PreInvocation` fast-burn/200k/40k nudges.
+- **Answer Anita first:** Reply promptly when she writes, keep messages short, and respect the `PreInvocation` nudges (100k context, fast burn from 80k, 40k chars of output since her last message, one tool output over 10k chars).
 
 ## 1. Workers & Reviews (Swapped Roles)
 - **Dev workers:** Spawn Gemini workers via `trainworld/tools/gemini_agent.py run` as Antigravity background tasks (`WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`, `BypassSandbox: true`) — do **not** use `start` from Antigravity (`run_command`'s Windows Job Object forbids breakaway and kills detached children when `start` exits!):
@@ -39,8 +39,8 @@ Your job is **strictly orchestrating and answering Anita promptly** — not read
   Use `--account 2` if account 1 hits limits. Pass the review path to a fix worker on `FAIL`.
 
 ## 2. Hooks & Cycling Differences
-- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep 3–10 agents running and `Up next` filled.
-- **Waking up:** Use Antigravity's `schedule` tool (e.g., every 5–10 min while workers run) to check `handoff.py status`, `reports.py list`, and `gemini_agent.py list`.
+- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep the agent count `docs/orchestrator.md` "Current settings" gives and `Up next` filled. An unsandboxed command off the allowlist is refused with the allowed command families in the reason.
+- **Waking up:** Use Antigravity's `schedule` tool (e.g., every 5–10 min while workers run) to run `handoff.py status --wake` (about 10 lines: what changed, agent runs, landing, unread count). Open `reports.py list`, `gemini_agent.py list` or the full `handoff.py status` only when it shows something to act on. Sandboxed, its 8800 and process checks can say `unknown`: that is not down, so don't repair on it.
 - **Context cycling:** At ~500k tokens, finish any mid-flight landing, bring `notes/handoff.md` current, set `Previous:` in `notes/handoff.md` to your session, cancel your `schedule` wakeups, and spawn the fresh successor automatically:
   ```powershell
   venv\Scripts\python.exe trainworld/tools/ops/next_gemini_orch.py trainworld

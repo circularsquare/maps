@@ -552,6 +552,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-05 (T-5500): docs/orchestrator.md is the orchestrator's hot sheet; the rest lives in docs/orchestrator-ref.md, read by section at the moments the sheet names (notes/T-5500.md).
 - 2026-12-04 (Anita, T-3523): Move trainworld into its own public repo later, after v0.5 and the post-0.5/beta bug-fixing wave. Keep on disk at `maps\trainworld` with private files in a nested `trainworld\private\` git repo (backed up to a private `trainsworld-private` GitHub repo), continue the existing public repo history, and rename its `main` branch to `master` (notes/T-3523-plan.md).
 - 2026-12-02 (Anita, T-5213): Ship v0.5 first as opt-in beta at `/trainsworld/beta/` (0.4.7.2 banner gated by `beta.json`): on-demand save cloning with fresh cloud IDs (kept separate at 0.5 launch), shared UI settings, unranked leaderboards, Community features disabled, beta-tagged feedback. notes/T-4706.md
 - 2026-12-02 (Anita): Run a general text and translation sweep (all locales, missing/stale keys, i18n check, and player-facing wording) as standard pre-release prep before every big update.
