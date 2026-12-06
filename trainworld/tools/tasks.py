@@ -19,7 +19,7 @@ launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."] [--diagnosi
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put
 task-less agents on the board. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
-without --diagnosis "<trend + root cause + what changed>", and with one prints NOTIFY ANITA lines. --review (a read-only
+without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. --review (a read-only
 review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
@@ -473,7 +473,7 @@ def cmd_launch(r, a):
 
 def retry_gate(r, ids, tree, diagnosis):
     """False (launch refused) when this would be run RETRY_RUNS + 1 or later, or the runs so far passed RETRY_HOURS,
-    and no --diagnosis of DIAGNOSIS_MIN_CHARS or more is given; with one, a NOTIFY ANITA line and True."""
+    and no --diagnosis of DIAGNOSIS_MIN_CHARS or more is given; with one, RECONSIDER WORKFLOW + NOTIFY ANITA lines and True."""
     h = run_history.history(r.root, ids, tree)
     if h["runs"] < RETRY_RUNS and h["hours"] <= RETRY_HOURS:
         return True
@@ -483,8 +483,9 @@ def retry_gate(r, ids, tree, diagnosis):
               f"Relaunch only with --diagnosis \"<trend across the runs + root cause + what changed in this brief>\" "
               f"({DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
         return False
-    print(f"NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
-          "NOTIFY ANITA: tell her this in your next reply (and repeat it until she answers); the launch goes ahead.")
+    print(f"RECONSIDER WORKFLOW + NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
+          "RECONSIDER WORKFLOW + NOTIFY ANITA: reconsider whether a workflow/tooling change is needed, and report to Anita "
+          "what triggered it, what workflow change to consider, and what was changed (repeat until she answers); the launch goes ahead.")
     return True
 
 

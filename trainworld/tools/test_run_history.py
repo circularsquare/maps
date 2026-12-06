@@ -105,7 +105,7 @@ class RetryGate(Fixture):
         why = "runs 1-2 timed out in the solver; root cause is the O(n^2) join; brief now scopes the join only"
         code, out = self.launch(diagnosis=why)
         self.assertEqual(code, 0)
-        self.assertIn("NOTIFY ANITA:", out)
+        self.assertIn("RECONSIDER WORKFLOW + NOTIFY ANITA:", out)
         self.assertIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
         self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["diagnosis"], why)
 
