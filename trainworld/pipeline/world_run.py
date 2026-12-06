@@ -1587,22 +1587,21 @@ class Run:
         raise SystemExit(f"Vite on {self.port} did not answer in 2 minutes")
 
     def freeze_app(self, L):
-        """T-2298: the gate's Vite serves a copy of app/ made now (after the rows are registered, so it holds
-        their registry entries), so a WASM or UI landing in the tree mid-gate cannot change the page under the
-        browser check (72 of Russia's rows parked on a half-rebuilt sim). It waits while a landing merges or the
-        main tree's WASM is rebuilt after a sim/ landing (T-4571, T-4881: app/ and its WASM are out of step then).
-        The copy's node_modules and its sibling data are junctions: vite.config.ts reads ../data/packs, terrain
-        and the rest from there."""
+        """T-2298: serve a copy of app/ made after registration so mid-gate WASM/UI landings cannot change the page
+        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). node_modules and data are junctions (vite.config.ts
+        reads ../data/*); sim/save-levels is copied alongside app/ so saveLevel() stays frozen with its WASM (T-5534)."""
         import tempfile
         shared().wait_app(REAL)
         self.drop_frozen()
         src = self.root / "app"
         top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
         shutil.copytree(src, top / "app", ignore=shutil.ignore_patterns("node_modules", "dist"))
+        shutil.copytree(self.root / "sim" / "save-levels", top / "sim" / "save-levels")
         for name, target in (("app/node_modules", src / "node_modules"), ("data", self.root / "data")):
             target = target.resolve()
             if os.name == "nt":
-                r = subprocess.run(["cmd", "/c", "mklink", "/J", str(top / name), str(target)], capture_output=True, text=True)
+                r = subprocess.run(["cmd", "/c", "mklink", "/J", str(top / name), str(target)],
+                                   capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
                 if r.returncode:
                     raise RunFault(f"could not link {name} into the gate's app copy: {r.stdout}{r.stderr}")
             else:

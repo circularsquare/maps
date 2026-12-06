@@ -2,8 +2,8 @@
 // do not reload the page mid-check. Modules are read once, when first asked for: restart it after
 // editing the app.
 //   node trainworld/checks/dev-nowatch.mjs <port>      (pick a port 6100-6199 nobody else uses)
-// TW_APP_DIR serves a copy of app/ instead (the world run's gate freezes one, T-2298); the copy needs node_modules
-// and a sibling `data` folder, since vite.config.ts reads ../data/packs.
+// TW_APP_DIR serves a copy of app/ instead (the world run's gate freezes one, T-2298); the copy needs node_modules,
+// a sibling `data` folder, and `sim/save-levels`, since vite.config.ts reads ../data/* and ../sim/save-levels.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';

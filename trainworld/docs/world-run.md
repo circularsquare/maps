@@ -191,7 +191,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   refuses them. That heal runs after the registry lock is let go, so `market_zones.py` itself also adds every
   zone naming a place no registered zone holds to the zones it rewrites, under the lock (T-2776, a scan of
   about 9 s): a register racing another region's unregister no longer parks. The browser check serves a copy of app/ made after the
-  registration (T-2298; `world_run.freeze_app`, a temp folder with node_modules and data as junctions, removed when the
+  registration (T-2298; `world_run.freeze_app`, a temp folder copying `app/` and `sim/save-levels/` with `node_modules` and `data` as junctions, removed when the
   gate's Vite stops), so a WASM or UI landing in the tree mid-gate changes nothing under it; the next chunk's copy takes
   the new app, once no landing is merging and no WASM rebuild after a sim/ landing is under way (T-4571, T-4881). Nothing
   needs holding still for it.
