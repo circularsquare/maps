@@ -301,7 +301,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `northUp.ts`, `relatedLines.ts`, `relatedLayout.ts`, `turnedLine.ts`, `repeatTrack.ts`: diagram orientation, related/looped/repeated lines
 - `carryLoads.ts`, `openingDay.ts`, `capLoad.ts`: load carryover, opening day, fleet cap on load
 - `nudge.ts`, `trainMove.ts`: departure nudge and single-train move helpers
-- `vehicle.ts`, `boats.ts`, `trackKinds.ts`, `trackPurpose.ts`: vehicle/track metadata and purpose filters
+- `vehicle.ts`, `boats.ts`, `trackKinds.ts`: vehicle and track metadata
 - `oneTrack.ts`, `oneWay.ts`, `pieceLimit.ts`, `pickParts.ts`: single/one-way track, speed limits, sub-piece picks
 - `blueprintPick.ts`, `rebuild.ts`, `clips.ts`: Select pick, rebuild checks, copy clipboard
 - `remove.ts`, `deleteHint.ts`, `issues.ts`: item removal, hints, refusal text

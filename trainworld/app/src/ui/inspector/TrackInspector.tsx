@@ -11,7 +11,6 @@ import { edgeUpkeep } from "../../game/regionMoney";
 import { trackBuilt } from "../../game/remove";
 import { PieceLimit } from "./PieceLimit";
 import { bpPicked, pickedTracks, pickPlace } from "../../game/blueprintPick";
-import { purposeOf } from "../../game/trackPurpose";
 import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
 import type { Level, TrackEdge } from "../../game/types";
 import { pairedIn, type OneTrack } from "../../map/trackPick";
@@ -84,6 +83,13 @@ export function TrackInspector({ edge }: { edge: number }) {
       </ul>
     </>
   );
+}
+
+/** The lines (their sim numbers) track `slot` of `e` is open only to; null: open to any line. */
+function purposeOf(e: TrackEdge, slot: number): number[] | null {
+  const p = e.purpose;
+  for (let k = 0; p && k + 1 < p.length; k += 2 + p[k + 1]) if (p[k] === slot) return p.slice(k + 2, k + 2 + p[k + 1]);
+  return null;
 }
 
 /** T-3973: "Only for Line 4 and Line 5" where some of the tracks shown (`tracks`, else all of `rows`') are open only to some lines. */
