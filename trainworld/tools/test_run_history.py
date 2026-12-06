@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,7 +40,7 @@ class Fixture(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def runner(self, kind, name, task, tree, minutes, status="done"):
+    def runner(self, kind, name, task, tree, minutes, status="done", launch=False):
         d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
         d.mkdir(parents=True)
         t0 = time.time() - minutes * 60 - 60
@@ -47,6 +48,10 @@ class Fixture(unittest.TestCase):
         if status != "running":
             st["ended"] = time.strftime(LOCAL, time.localtime(t0 + minutes * 60))
         (d / "state.json").write_text(json.dumps(st), encoding="utf-8")
+        if launch:
+            row = {"t": datetime.fromtimestamp(t0 - 5, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                   "name": name, "tasks": [task] if task else [], "tree": tree or name}
+            run_history.append(str(self.root / run_history.LAUNCHES), row)
 
     def tokens(self, task, name, minutes):
         with open(self.root / "notes" / "agent-tokens.jsonl", "a", encoding="utf-8") as f:
@@ -72,6 +77,17 @@ class History(Fixture):
         for _ in range(3):
             run_history.record_launch(str(self.root), "slow", ["T-2"], "slow")
         self.assertEqual(run_history.history(str(self.root), ["T-2"], None)["runs"], 3)
+
+    def test_stopped_runs_and_their_launches_are_excluded(self):
+        self.runner("claude", "fix-a", "T-1", "fix-a", 60, status="stopped", launch=True)
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 45, status="stopped", launch=True)
+        self.runner("claude", "fix-a", "T-1", "fix-a", 30, status="done", launch=True)
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 15, status="failed", launch=False)
+        self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="timeout", launch=False)
+        h = run_history.history(str(self.root), ["T-1"], "fix-a")
+        self.assertEqual(h["runs"], 3)
+        self.assertEqual(h["launches"], 1)
+        self.assertAlmostEqual(h["hours"], 1.0, delta=0.05)
 
 
 class RetryGate(Fixture):
@@ -172,6 +188,27 @@ class RetryGate(Fixture):
             code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a", "b"], task=None, tree=None, model=None, what=None,
                                                             diagnosis=None))
         self.assertEqual(code, 0)
+
+    def test_stopped_runs_do_not_trip_retry_gate(self):
+        self.runner("claude", "fix-a", "T-1", "fix-a", 90, status="stopped", launch=True)
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 90, status="stopped", launch=True)
+        code, out = self.launch()
+        self.assertEqual(code, 0)
+        self.assertNotIn("RECONSIDER WORKFLOW", out)
+        self.assertNotIn("retry circuit-breaker", out)
+
+    def test_failed_timeout_done_runs_still_trip_retry_gate(self):
+        self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="failed", launch=True)
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 15, status="timeout", launch=True)
+        code, out = self.launch()
+        self.assertEqual(code, 2)
+        self.assertIn("retry circuit-breaker", out)
+
+        self.runner("claude", "fix-b", "T-2", "fix-b", 15, status="done", launch=True)
+        self.runner("gemini", "fix-b", "T-2", "fix-b", 15, status="failed", launch=True)
+        code, out = self.launch(task="T-2", name="fix-b")
+        self.assertEqual(code, 2)
+        self.assertIn("retry circuit-breaker", out)
 
 
 class TreeHealth(Fixture):

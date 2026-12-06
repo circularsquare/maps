@@ -10,7 +10,7 @@ Sources, all read-only here:
                              the count for its tasks and tree
 Review runs ("review": true on a row, tasks.py launch --review) are read-only and never count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
-asked for. runs = the larger of the launches and the finished-or-running runs; hours sum the runs' durations."""
+asked for. runs = the larger of the launches and the finished-or-running runs (excluding "stopped" runs); hours sum the runs' durations."""
 import glob
 import json
 import os
@@ -77,6 +77,43 @@ def _landing_tasks(row):
     return out
 
 
+def _drop_stopped_launches(launches, stopped):
+    """Exclude launches.jsonl entries whose corresponding state.json run ended 'stopped'."""
+    if not stopped or not launches:
+        return launches
+    used = set()
+    for r, t0 in stopped:
+        if t0 is None:
+            continue
+        t1 = local_epoch(r.get("ended"))
+        hi = max(t1 if t1 is not None else t0 + 5, t0 + 5)
+        lo = t0 - 3600
+        name = (r.get("name") or "").lower()
+        tree = (r.get("tree") or "").lower()
+        r_tasks = {t.strip() for t in str(r.get("task") or "").split(",") if t.strip()}
+        best_i, best_d = None, None
+        for i, launch in enumerate(launches):
+            if i in used:
+                continue
+            tl = iso_epoch(launch.get("t"))
+            if tl is None or not (lo <= tl <= hi):
+                continue
+            if (launch.get("name") or "").lower() != name:
+                continue
+            l_tree = (launch.get("tree") or "").lower()
+            if tree and l_tree and l_tree != tree:
+                continue
+            l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
+            if r_tasks and l_tasks and not (r_tasks & l_tasks):
+                continue
+            d = abs(tl - t0)
+            if best_d is None or d < best_d:
+                best_i, best_d = i, d
+        if best_i is not None:
+            used.add(best_i)
+    return [launch for i, launch in enumerate(launches) if i not in used]
+
+
 def history(root, tasks=(), tree=None, now=None):
     """{"runs", "hours", "launches"} for the given task ids and/or tree."""
     now = time.time() if now is None else now
@@ -96,9 +133,13 @@ def history(root, tasks=(), tree=None, now=None):
         return by_task or by_tree
 
     secs, done = 0.0, 0
+    stopped = []
     for r in runner_runs(root):
         t0 = local_epoch(r.get("started"))
         if not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
+            continue
+        if r.get("status") == "stopped":
+            stopped.append((r, t0))
             continue
         t1 = local_epoch(r.get("ended")) or (now if r.get("status") == "running" else t0)
         done += 1
@@ -110,6 +151,7 @@ def history(root, tasks=(), tree=None, now=None):
         secs += (r.get("minutes") or 0) * 60
     launches = [r for r in jsonl(os.path.join(root, LAUNCHES))
                 if hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t")))]
+    launches = _drop_stopped_launches(launches, stopped)
     return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches)}
 
 
