@@ -110,8 +110,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come. Still so on master (clockFollowUp.ts waitsFollowUp).
   - Goal: No trains vanish while clicking nonstop at the fastest clock; the hour turns on time.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms
-  - Context: Stage 5 landed (own_ends rests across edits with 5% hysteresis, stopping lines 33 and 69 stand flips). Left: re-time Asia clickrun via edit_bench and check if C4/T-4785 is still needed under 100 ms.
+- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-06, agent t4442-rest-post-audit)
+  - Context: Pinned Asia clickrun edit_bench on 329515d69: first click confirm 225 ms, apply 79-98 ms, but later clicks confirm 10.6 s (p90 14.9 s) due to 2.0-3.3 s worker queue behind network: rest and post (1.9-2.4 s) and blueprintQuote (0.3-0.6 s).
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -141,6 +141,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
+- T-5505 [P2] {L:loading} Batch lowerOverCap settles in Rust on save load
+  - Context: Part 1 landed (centreOffsetWalker cuts NYC sendState -10.7s, Tokyo -3.6s). Left: Part 2 Rust-side fixed-point lower_over_cap() for Tokyo's 39-settle load cost (-5.8s) after T-5414.
+  - Goal: Cut Tokyo lowerOverCap load cost (~6 s across 39 settles) via a Rust fixed-point pass with exact sequential parity.
 - T-4053 [P3] {L:borders} Border factors where crossing is easy
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
@@ -200,11 +203,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
-  - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
+  - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5503 [P2] {L:checks} Allow guarded git rm in workers and refine retries (taking, 2026-12-05, agent t5503-wire-landings)
-  - Context: Anita 12-05 approved allowing guarded git rm inside worker .tw-trees/<name>/trainworld/ (unblocking deletion wave) and excluding read-only --review launches and landed stages from the retry circuit-breaker.
-  - Goal: Workers can run git rm on safe trainworld/ paths in their own tree; tasks.py launch --review and landed stages do not trip retries; unit tests pass.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -213,14 +213,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Reclaimed coastal land step and 5 unit tests landed in japan.py and osm_units.py (notes/T-3530.md). Remaining: rebuild and join tyo with Haneda inside.
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
   - Other: notes/T-3455.md
-- T-4310 [P3] {L:memory} The bands' kept work as typed columns
-  - Context: Typed-column BandMemo rewrite landed with unit and worker checks passing, measure NYC perf_bench and emulated-iPhone t9gksxmu memory on master.
-  - Goal: Those as typed columns, the drawn map identical, measured on t9gksxmu on an emulated iPhone.
-  - Other: notes/T-4187.md
-- T-2762 [P3] {L:solve-speed} Faster longer-trips answer for a bubble
-  - Context: Market zone_row_each and selection_all/selection_rail cache landed (1,541 Rust tests pass), measure North America vs NYC bubble answer on master before closing.
-  - Goal: Bring the North America answer close to NYC.
-  - Other: Plan: a rail-only pass per part and a cache of zone rows. notes/T-2747.md
+- T-5504 [P2] {L:solve-speed} Fix Belgrade split-pool thread skew in demand workers
+  - Context: T-5270 bisect found Belgrade still puts 90% of solve time on one demand worker (threads 1022/199/142 s, demandWasm 353/353/1025 MB, total 1134 s vs 967 s pre-T-5453).
+  - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -597,7 +592,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend
+- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-q1-q3)
   - Context: App UI slice landed (noTurn inspector/trouble copy + one-time load notice, Anita's wording); Pass 8 running in strict-cycle-option-a (E7 Terminal pooling done; remaining: burn down failures + expose line_issue/load_stopped filtered to NoWayBack).
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
@@ -616,13 +611,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5456 [P3] {L:track-rework} {after:v0.5} Redesign multi-platform terminal and parallel-track lines post-0.5
   - Context: Anita 12-04: dropped phantom-service-line parallel-tracks UI for v0.5; revisit unifying Terminal multi-platform turns (2/3/4+ platforms) and parallel-track alternating paths into one clean system post-0.5.
   - Goal: Unified post-0.5 design where a single line's departures cleanly alternate across multiple platforms or parallel tracks without phantom service line hacks.
-- T-5476 [P1] {L:track-rework} {after:T-5414} Delete hidden parallel-track twin-line backend (Stage 8) (taking, 2026-12-05, agent t5476-ts-finish)
-  - Context: Anita 2026-12-05 approved deleting hidden twin lines; old twin saves load as one plain line.
-  - Goal: Delete sync_shares, share_rescale_ops, shares module, and twin_tests (1,339 lines).
 - T-5475 [P1] {L:track-rework} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
   - Context: S1 sim dry-run + NYC click-to-word measurement (notes/T-5475.md, ~-110..-160L), then S2 page draw-ahead + editGuess.ts trim (notes/T-5475-s2.md, ~-500L); launch S1 with T-5486 after T-5484.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5472 [P1] {L:track-rework} {after:T-5476 and T-5490} One line writer, stored cycle, one router (Stages 1-3)
+- T-5472 [P1] {L:track-rework} {after:T-5490} One line writer, stored cycle, one router (Stages 1-3)
   - Context: Fable 2026-12-05 integration tree (<=3 days, served beside 8800; {after:T-5417, T-5476, T-5490}). Stages: S1 one writer (-300..-500), S2 delete derived return/exact_asymmetric (-1k..-1.3k), S3 delete old hop router + NYC edit_bench (-1.2k..-1.7k). Per-stage ## Deletes in notes/T-5472-s1..s3.md; union in notes/T-5472.md.
   - Goal: Delete hop-first build_pending_line, route_runs, partner_back/exact_asymmetric, route_hops*, search_hop*, Arrived; net -2,500 to -3,500 non-test Rust lines with no NYC edit_bench regression.
 - T-5481 [P3] {L:track-rework} {after:0.5} Unify PlatformAt Slot and On into one station model
@@ -679,12 +671,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5495 [P3] {L:cleanup} Design a declared scheduler for the clock worker
-  - Context: Anita 12-05 approved Slice 1 only (after T-5494): typed clock-worker message class table + exhaustive test, timing identical; Slices 2-4 dropped per Fable review (notes/T-5495-fable-review.md).
-  - Goal: Add typed clock-worker message class table (as a function with stationName cap split out) and exhaustive Node test with zero behavior change.
-- T-5494 [P2] {L:cleanup} Make money, points, and stars one-way off the page (taking, 2026-12-05, agent t5494-s2-fix)
-  - Context: Stage 1 done: rules load in a worker, NYC figures unchanged, Neon R2 PASS. Stages 2 (worker alongside, compare, edit-gap measure) and 3 (switch, delete clockFeeds) remain. Notes: notes/T-5494.md.
-  - Goal: Compute fare income, points, region shares, and stars off the page (in clock or demand worker), deleting most of clockFeeds.ts while keeping NYC figures unchanged.
 - T-5501 [P2] {L:cleanup} {after:T-5414} Retire dead track-purpose feature keeping old saves loadable
   - Context: App slice done (trackPurpose.ts deleted, TrackInspector inlines read-only purposeOf). Left: delete unused sim track_open/purpose code and tests plus clock/protocol/i18n wiring after T-5414 while keeping old saves loadable.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.

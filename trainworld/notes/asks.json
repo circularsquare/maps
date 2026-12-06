@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "id": "a-2026-12-06-1",
+    "title": "T-5504 Belgrade speed vs memory trade-off (measured)",
+    "text": "Measured T-5504 (belgrade-pool-balance, 45/45 unit checks pass) on belgrade-df9whrkk-r1-converted (4c bench_hold): trips dropped 26.5% (1133.9 s -> 834.0 s, -5.0 min; faster than v0.4.7.2-rc1 1113 s and pre-T-5453 967 s), rail/day bit-exact (1,312,237). Trade-off: tabPeak +457 MB (+13.4%, 3421 -> 3878 MB, still 1.5 GB below v0.4.7's 5383 MB), demandWasm +640 MB (1796 -> 2436 MB). OK to land? (Recommended: yes.)",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-06-2",
+    "title": "T-5505 Part 2 lowerOverCap: fixed-point (~0.3s) vs exact (~5-6s)",
+    "text": "Opus design (notes/T-5505-p2-design.md) found exact one-by-one lowering on save load cannot be sped up because each commit runs full settle+retime (~110-127 ms x 39 = ~5-6 s on Tokyo, paid once per unlowered save), and one-by-one can even reload unstably. Option A: keep exact one-by-one (~5-6 s first load on Tokyo, close T-5505). Option B (Rec): batch all over-cap lines per pass and repeat to a fixed point (~0.3 s on Tokyo, reload-stable, ~45 lines of Rust, though a line may end 1 train lower than sequential). Which do you prefer?",
+    "since": "2026-12-06",
+    "by": "gemini-orch"
+  }
+]
