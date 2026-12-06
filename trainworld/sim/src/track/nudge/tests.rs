@@ -1,6 +1,8 @@
 use super::super::params::{HIGH, LOW, SLOTS};
 use super::super::service::Trip;
 use super::super::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
+use super::super::net::EdgeData;
+use super::super::tracks::Tracks;
 use super::super::world::{Op, TrackWorld};
 
 /// A line's departures on run `run` from 07:40 to 09:20 of day 1.
@@ -118,10 +120,18 @@ fn held_rows_last_through_a_save_and_a_removal_undone() {
 }
 
 /// The 11-28 sync (T-3444): a save by master's build at level 43 (the network as the old model, held rows in `LOF1`
-/// and a separated pair in `LAP1`, no `LBN1`) opens on this build with both, its departures as they were.
+/// and a separated pair in `LAP1`, no `LBN1`) opens on this build with both, its departures as they were. T-5528: on
+/// single track, where the lines turn at the track's ends with no crossover laid, so the network is one the old model
+/// had too (no station between its ends, which the old model's two platforms would make a passing loop on load).
 #[test]
 fn a_master_save_with_held_rows_opens_here() {
-    let (mut w, n, _, b, _) = two_on_one_track();
+    let mut w = world();
+    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0)];
+    let e = edge(&mut w, n[0], n[1], &[], 0).unwrap();
+    w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks: Tracks::new(1), ..w.net.edge_data(e).unwrap() }) }).unwrap();
+    for &x in &n { station(&mut w, x, 200); }
+    headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
+    let b = headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     nudge(&mut w, b, 0, -75.0);
     w.net.set_pair(true, [n[0], n[1]], true);
     let old = super::super::save::encode_old(&w.net);
@@ -132,6 +142,9 @@ fn a_master_save_with_held_rows_opens_here() {
     let back = TrackWorld::new(net);
     assert_eq!(back.net.offset_at(b, HIGH), Some(-75.0));
     assert!(back.net.is_apart(n[0], n[1]));
+    let held = deps(&w, b, 0);
+    assert!(!held.is_empty());
+    assert_eq!(deps(&back, b, 0), held);
 }
 
 /// Weekends are nudged on their own: a weekday nudge leaves the weekend row where it was, a weekend nudge moves only it,

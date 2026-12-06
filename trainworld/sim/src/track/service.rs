@@ -4,6 +4,8 @@
 //!
 //! Split into `service/{build,eras,lattice}.rs` (T-5111) plus `bends`, `check` and `tripkey`.
 
+use std::collections::VecDeque;
+
 use super::capacity::Capacity;
 use super::derived::DEntry;
 use super::geom;
@@ -18,6 +20,8 @@ pub mod tripkey;
 
 mod build;
 mod eras;
+#[cfg(test)]
+mod handover_tests;
 mod lattice;
 
 pub use eras::{Before, Era, InFlight};
@@ -319,6 +323,14 @@ impl LineSvc {
     }
     pub fn is_loop(&self) -> bool {
         self.kind != LoopKind::None
+    }
+    /// T-5535: the trains that can stand waiting at the end of each run (`capacity::turn_places`); 1 on a circle or
+    /// with no track.
+    pub(crate) fn end_places(&self, net: &Network) -> [u8; 2] {
+        if self.kind == LoopKind::Circle || self.is_bus() {
+            return [1, 1];
+        }
+        std::array::from_fn(|r| self.runs[r].nodes.last().map_or(1, |&n| super::capacity::turn_places(net, n).max(1)))
     }
     /// A loop run both ways: its trains are half each way, so its count is even (T-798).
     pub fn paired(&self) -> bool {
@@ -741,7 +753,8 @@ impl Service {
                 }
             }
         }
-        (dur, hw.min(HANDOVER_MAX_S))
+        let places = ls.end_places(net).into_iter().max().unwrap_or(1) as f64;
+        (dur, ((places + MIN_GAP_SHARE) * hw).min(HANDOVER_MAX_S))
     }
 
     /// One direction's departures in `[a, b)` (T-164, T-206), unsorted, appended to `out` with
@@ -838,7 +851,9 @@ impl Service {
     /// a whole-line fleet every train is ready exactly at its next departure, so nothing changes.
     /// On a loop (T-798) a train finishing a run takes that run's next departure, which is where
     /// it stands; its stand there is the timing hold.
-    fn hand_over(trips: &mut [Trip], eras: &[Era], is_loop: bool) {
+    /// T-5535: up to `places[r]` trains (`LineSvc::end_places`) wait at the end of run `r`, taking its
+    /// next departures in the order they came.
+    fn hand_over(trips: &mut [Trip], eras: &[Era], is_loop: bool, places: [u8; 2]) {
         // T-4545: trains are paired by the departures' unmoved times and the trains' unmoved readiness, so moving a departure
         // brings no train into service and sends none away; the move shows in each trip's own `end` and `next`
         let ready: Vec<f64> = trips.iter().map(|t| t.ready).collect();
@@ -854,9 +869,9 @@ impl Service {
             .collect();
         // whether train `w` may stand until `d`: within the departure's headway, and not across a
         // change unless it was drawn then
-        let can = |trips: &[Trip], w: usize, d: f64, hw: f64| {
-            let span = if from[w] > ready[w] { 1.0 + MIN_GAP_SHARE } else { 1.0 };
-            d >= ready[w] - HANDOVER_TOL_S
+        let can = |trips: &[Trip], w: usize, d: f64, hw: f64, cap: usize| {
+            let span = if from[w] > ready[w] { cap as f64 + MIN_GAP_SHARE } else { 1.0 };
+            d >= from[w] - HANDOVER_TOL_S
                 && d - from[w] <= HANDOVER_MAX_S.min(span * hw.max(1.0)) + HANDOVER_TOL_S
                 && eras.iter().all(|e| !(ready[w] < e.until && d > e.until) || e.drawn.contains(&(trips[w].run, trips[w].dep)))
         };
@@ -864,12 +879,14 @@ impl Service {
             t.end = f.max(t.end);
         }
         for r in 0..2u8 {
+            let cap = places[r as usize].max(1) as usize;
             // trains finishing run r stand at the first stop of the other run, or of run r on a loop
             let mut ev: Vec<(f64, u8, usize)> = vec![];
             let mut deps: Vec<(f64, f64)> = vec![];
             for (i, t) in trips.iter().enumerate() {
                 if t.run == r {
-                    ev.push((ready[i] - HANDOVER_TOL_S, 0, i));
+                    // a train standing across a change waits from it, after the departures before it
+                    ev.push((from[i] - HANDOVER_TOL_S, 0, i));
                 }
                 // a train running at a change and drawn on from where it was (`shifts`) is that
                 // train still, even drawn from its first stop: no train standing there takes it
@@ -880,27 +897,30 @@ impl Service {
                     deps.push((at(t), t.hw));
                 }
             }
-            ev.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            // trains lifted to the same change queue in the order they were ready
+            ev.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(ready[a.2].total_cmp(&ready[b.2])));
             deps.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let mut wait: Option<usize> = None;
+            let mut wait: VecDeque<usize> = VecDeque::with_capacity(cap);
             for &(_, kind, i) in &ev {
                 if kind == 0 {
-                    // two trains here: the first keeps its place unless it could not take the
-                    // next departure anyway
-                    if let Some(w) = wait {
-                        let next = deps.get(deps.partition_point(|d| d.0 < ready[i] - HANDOVER_TOL_S)).copied();
-                        if !next.is_some_and(|(d, hw)| can(trips, w, d, hw)) {
-                            wait = Some(i);
-                        }
-                    } else {
-                        wait = Some(i);
+                    // the first keep their places unless they could not take the next departure anyway; only
+                    // trains standing across a change fill more than one (a fleet cut still sends its extra trains away)
+                    let next = deps.get(deps.partition_point(|d| d.0 < from[i] - HANDOVER_TOL_S)).copied();
+                    while wait.front().is_some_and(|&w| !next.is_some_and(|(d, hw)| can(trips, w, d, hw, cap))) {
+                        wait.pop_front();
                     }
-                } else if let Some(w) = wait.take() {
+                    if wait.is_empty() || (wait.len() < cap && from[i] > ready[i]) {
+                        wait.push_back(i);
+                    }
+                } else {
                     let (d, hw) = (at(&trips[i]), trips[i].hw);
-                    if can(trips, w, d, hw) {
-                        let draw = trips[i].draw;
-                        trips[w].end = draw.max(own_end[w]);
-                        trips[w].next = Some(draw);
+                    while let Some(w) = wait.pop_front() {
+                        if can(trips, w, d, hw, cap) {
+                            let draw = trips[i].draw;
+                            trips[w].end = draw.max(own_end[w]);
+                            trips[w].next = Some(draw);
+                            break;
+                        }
                     }
                 }
             }
@@ -961,7 +981,7 @@ impl Service {
             self.run_deps_with(net, l, r, a, b, None, plain, buf);
         }
         let eras = self.eras_of(l);
-        Self::hand_over(buf, eras, ls.is_loop());
+        Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net));
         // a train that had left service before a change stays gone, whatever the new profile
         // says about how long its trip would have taken
         let gone = |t: &Trip| eras.iter().any(|e| t.draw < e.until && t.end > e.until && !e.drawn.contains(&(t.run, t.dep)));

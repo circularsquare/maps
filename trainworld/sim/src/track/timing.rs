@@ -987,20 +987,26 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
             // the slower trains leaving each node, and at the passing station their arrival and
             // `LEAD_IN_CLEAR_S` (in `follow_one`'s terms, less the spacing it adds); no spacing at
             // the stretch's start, as in the plan (`Plan::sweep`), so its offsets time no one
-            let mut slow: Vec<(f64, Vec<f64>, Train)> = vec![];
+            let mut slow: Vec<Slow> = vec![];
             for (&(su, plan, p1), slow_deps) in items.iter().zip(&slow_deps_all) {
                 let slat = lats[su.line as usize].as_ref().unwrap();
                 if slat.tph[lev] <= 0.0 {
                     continue;
                 }
-                let srun = &svc.lines[su.line as usize].runs[su.run as usize];
+                let sl = &svc.lines[su.line as usize];
+                let srun = &sl.runs[su.run as usize];
                 let delta = plan.at[0] - plan.at[1];
+                // T-5527: from a terminal both leave with no stop before `a`, the order they leave in (they part only over its
+                // scissors, where the quicker way through could put the later train first)
+                let throat = sl.stop_node(su.run as usize, 0) == fl.stop_node(fr as usize, 0)
+                    && frun.stop_s.get(1).is_some_and(|&s| a < s)
+                    && srun.stop_s.get(1).is_some_and(|&s| a + delta < s);
                 for &(d, slev, _, place) in slow_deps.iter().filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi) {
                     let p = &srun.prof[slev as usize];
                     let mut t: Vec<f64> = xs.iter().map(|&x| d + leave(p, x + delta)).collect();
                     t[0] = f64::NEG_INFINITY;
                     *t.last_mut().unwrap() = d + reach(p, p1.at) + LEAD_IN_CLEAR_S - spacing;
-                    slow.push((d + reach(p, a + delta), t, Train { line: su.line, run: su.run, lev: slev, place }));
+                    slow.push((d + reach(p, a + delta), t, Train { line: su.line, run: su.run, lev: slev, place }, if throat { d } else { f64::INFINITY }));
                 }
             }
             slow.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -1010,7 +1016,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                 .enumerate()
                 .map(|(n, &(d, _, _))| {
                     let e: Vec<f64> = e_at.iter().map(|t| d + t).collect();
-                    let i = slow.partition_point(|s| s.0 <= e[0]);
+                    let i = slow_ahead(&slow, e[0], d);
                     if i == 0 {
                         return (0.0, a, 0.0);
                     }
@@ -1041,6 +1047,9 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                     let (mut stand, x0, mut d) = (k[0] as f64 * STEP_S, starts[k[1] as usize], k[2] as f64 * STEP_S);
                     let slack = (slack - k[3] as f64 * STEP_S).max(0.0);
                     let mut tries = 0;
+                    // T-5527: what the train must have lost by `p1`. The spread hold is timed over the whole hop, so a train
+                    // slowed to `p1` and gaining speed again after it loses part of `d` past `p1`; that part stands at `a`.
+                    let mut want = stand + d;
                     loop {
                         let mut h = frun.holds[lev].clone();
                         if stand > 0.0 {
@@ -1052,13 +1061,19 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                         h.sort_by(|x, y| x.s.total_cmp(&y.s).then(x.delay.total_cmp(&y.delay)));
                         let prof = built.prof(net, f, fr as usize, frun, &frun.stop_holds[lev], &h);
                         let over = prof.duration - e0.duration - slack + 1.0;
+                        let short = want - (reach(&prof, p1_fat) - reach(e0, p1_fat));
                         tries += 1;
-                        if over <= 0.0 || tries > 4 || stand + d <= 0.0 {
+                        if short > 0.5 && -over > 0.5 && tries <= 8 {
+                            stand += short.min(-over);
+                            continue;
+                        }
+                        if over <= 0.0 || tries > 8 || stand + d <= 0.0 {
                             break Variant { stop_holds: frun.stop_holds[lev].clone(), holds: h, prof };
                         }
                         let d2 = (d - over).max(0.0);
                         stand = (stand - (over - (d - d2))).max(0.0);
                         d = d2;
+                        want = want.min(stand + d);
                     }
                 })
                 .collect();
@@ -1167,13 +1182,13 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
             // the faster train reaching each node, the slower one leaving it
             let e_at: Vec<f64> = xs.iter().map(|&x| reach(&e0, x)).collect();
             // the slower trains as they run (their own variants included), by when they reach the start
-            let mut slow: Vec<(f64, Vec<f64>, Train)> = slow_deps
+            let mut slow: Vec<Slow> = slow_deps
                 .iter()
                 .filter(|x| x.0 >= lo - srun.prof[x.1 as usize].duration && x.0 < hi)
                 .map(|&(d, slev, _, place)| {
                     let var = if slow_timed { srun.var_at(slev as usize, place) } else { 0 };
                     let p = sl.prof_of(su.run as usize, slev as usize, var);
-                    (d + reach(p, a + delta), xs.iter().map(|&x| d + leave(p, x + delta)).collect(), Train { line: su.line, run: su.run, lev: slev, place })
+                    (d + reach(p, a + delta), xs.iter().map(|&x| d + leave(p, x + delta)).collect(), Train { line: su.line, run: su.run, lev: slev, place }, f64::INFINITY)
                 })
                 .collect();
             slow.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -1442,15 +1457,27 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
     out
 }
 
+/// A slower train a faster one is timed behind (`lead_in`, `following`): when it reaches the stretch's start, its times at
+/// the nodes checked, the train, and when it left a terminal it shares with the faster one with no stop between (infinite
+/// for none).
+type Slow = (f64, Vec<f64>, Train, f64);
+
+/// How many of `slow` (sorted by when they reach the stretch's start) are ahead of a faster train reaching it at `at`,
+/// having left at `d`: those there before it, and any later one that left a shared terminal no later.
+fn slow_ahead(slow: &[Slow], at: f64, d: f64) -> usize {
+    let i = slow.partition_point(|s| s.0 <= at);
+    slow[i..].iter().rposition(|s| s.3 <= d).map_or(i, |j| i + j + 1)
+}
+
 /// T-4548: the pairs of faster trains timed behind the slower train ahead of them (`follow_one`'s stand and loss, `each`, per
 /// departure of `deps`), each with that train: `slow` by when its train reaches the stretch, `e0` when a faster one with no
 /// departure delay does.
-fn note_follow(out: &mut Vec<(u32, Pair)>, (f, fr, lev): (u32, u8, u8), deps: &[(f64, f64, u32)], each: &[(f64, f64, f64)], e0: f64, slow: &[(f64, Vec<f64>, Train)]) {
+fn note_follow(out: &mut Vec<(u32, Pair)>, (f, fr, lev): (u32, u8, u8), deps: &[(f64, f64, u32)], each: &[(f64, f64, f64)], e0: f64, slow: &[Slow]) {
     for (&(d, _, place), &(st, _, dl)) in deps.iter().zip(each) {
         if step(st) == 0 && step(dl) == 0 || place == NO_PLACE {
             continue;
         }
-        let i = slow.partition_point(|s| s.0 <= d + e0);
+        let i = slow_ahead(slow, d + e0, d);
         if let Some(s) = i.checked_sub(1).map(|i| slow[i].2).filter(|s| s.place != NO_PLACE) {
             out.push((f, Pair { timed: Train { line: f, run: fr, lev, place }, other: s, alike: false }));
         }
