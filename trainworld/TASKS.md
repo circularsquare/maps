@@ -528,8 +528,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
   - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
 - T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track
-  - Context: Traffic-view tram/HSR band width vs slot mismatch landed (lineK=1 in STROKE_VS, 640 new tests, Neon-low PASS). Remaining: reproduce and fix Line-view thin/split tram lines around Kaubamaja using Anita's current Tallinn save.
-  - Goal: Lines sharing single-track tram/rail loops draw at proper band width flush together on the track with no exposed bare track down the middle or joint jumps.
+  - Context: Line-view cause found: lineBands gives the loop's 2 lines a 3-line ribbon's outer slots with the middle empty, and swaps their order at the 46->48 joint.
+  - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -551,8 +551,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
-- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
-  - Context: Stage 0 reference doc, Stage 6a pan-leak fixes (-276 MB on NYC), and Stage 2 map tile cache slider (Auto 12 mobile / 28 desktop, range 8-60, Neon PASS) landed. Next: verify GPU drop on NYC pan when cores free, Stage 1 aux worker near-screen only, and Stages 3-5 opt-in ghosting.
+- T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory (taking, 2026-12-05, agent aux-span-followup)
+  - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux worker holds near-screen zones only, -37 MB NA pan, Opus R2 PASS) landed. Next: fix out-of-order span stretch follow-up (demandWorkerState.ts:126,130), verify NYC GPU pan drop, and Stages 3-5 opt-in ghosting.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
   - Other: notes/T-5382-plan.md
 - T-3523 [P3] {L:open-source} {after:0.5 publish and post-0.5 bug-fixing wave} Make the public repo the real one
@@ -609,11 +609,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App UI slice landed (noTurn inspector/trouble copy + one-time load notice, Anita's wording); Pass 8 running in strict-cycle-option-a (E7 Terminal pooling done; remaining: burn down failures + expose line_issue/load_stopped filtered to NoWayBack).
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
+- T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests (taking, 2026-12-05, agent t5423-checks-wave3)
   - Context: Tools dedup (-612L, -134 dec) + checks waves 1-2 (-26.5kL, 190 files) landed; wave 3 running + Rust Batches 2-3 after T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5425 [P1] {L:track-rework} Live claude_play recreation of full London Piccadilly Line
+- T-5425 [P1] {L:track-rework} Live claude_play recreation of full London Piccadilly Line (taking, 2026-12-05, agent piccadilly-playtest)
   - Context: Playtest blueprint (a68f86c4d) and MCP safe screenshot PNG + export_save tools landed (Neon PASS). Run full London Piccadilly Line live playtest after T-5422 lands.
   - Goal: Complete Piccadilly Line topology built and running in live browser via claude_play.py with .save, screenshots, and bug list.
   - Other: notes/handoff.md
