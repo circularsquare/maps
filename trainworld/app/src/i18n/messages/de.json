@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Weiter Gleis legen",
   "toolBar.keepPlacingTip": "Lege nach jedem Klick weiter Gleis (Caps Lock). Zum Beenden: Doppelklick oder Esc.",
   "toolBar.keepPlacingTipTouch": "Lege nach jedem Tippen weiter Gleis",
+  "toolBar.keepPlacingNotice": "{on, select, true {Weiter Gleis legen ist an} other {Weiter Gleis legen ist aus}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Weiter Gleis legen ist aus} other {Weiter Gleis legen ist aus (Caps Lock)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Station",
   "toolBar.kindTram": "Haltestelle",

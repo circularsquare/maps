@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "连续放置轨道",
   "toolBar.keepPlacingTip": "点击后继续放置轨道（Caps Lock）。双击或按Esc停止。",
   "toolBar.keepPlacingTipTouch": "点按后继续放置轨道",
+  "toolBar.keepPlacingNotice": "{on, select, true {连续放置已开启} other {连续放置已关闭}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {连续放置已关闭} other {连续放置已关闭（Caps Lock）}}",
   "toolBar.kindAuto": "自动",
   "toolBar.kindRail": "铁路车站",
   "toolBar.kindTram": "电车站",

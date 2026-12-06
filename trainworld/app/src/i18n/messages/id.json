@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Terus pasang rel",
   "toolBar.keepPlacingTip": "Terus pasang rel setelah klik (Caps Lock). Klik dua kali atau tekan Esc untuk berhenti.",
   "toolBar.keepPlacingTipTouch": "Terus pasang rel setelah ketuk",
+  "toolBar.keepPlacingNotice": "{on, select, true {Terus pasang rel aktif} other {Terus pasang rel nonaktif}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Terus pasang rel nonaktif} other {Terus pasang rel nonaktif (Caps Lock)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Stasiun kereta",
   "toolBar.kindTram": "Halte trem",

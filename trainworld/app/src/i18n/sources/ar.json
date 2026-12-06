@@ -2604,6 +2604,8 @@
   "toolBar.keepPlacing": "Keep placing track",
   "toolBar.keepPlacingTip": "Keep placing track after a click (Caps Lock). Double click or press Esc to stop.",
   "toolBar.keepPlacingTipTouch": "Keep placing track after a tap",
+  "toolBar.keepPlacingNotice": "{on, select, true {Keep placing is on} other {Keep placing is off}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Keep placing is off} other {Keep placing is off (Caps Lock)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Train station",
   "toolBar.kindTram": "Tram stop",

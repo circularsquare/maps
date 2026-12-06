@@ -305,7 +305,10 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   places the segment and starts the next one at its end; without Shift the tool is ready for a new
   start. The **keep placing** button (an icon beside the Regular and High speed choice) does the
   same for every click until it is switched off; it is on by default, and each press of Caps Lock
-  flips it, whatever the lock's own light shows (the button shows the switch) [T-445, T-942]. A
+  (outside an input, textarea, select, or editable field) or click on the button flips it, whatever
+  the lock's own light shows, announcing the new state via `say()`. While the track tool is active
+  and keep placing is off, a muted indicator chip under the track bar shows `"Keep placing is off
+  (Caps Lock)"` (omitting the key on touch devices) [T-445, T-942, T-5513]. A
   segment that joins track (a loose end or other node, or the middle of a piece of track or
   blueprint) ends the run whatever keep placing says; Shift held on that click still carries on from
   the join [T-1811]. A double click, Escape, Enter or a right click on the map (T-3441; not after a right drag, nor by touch) ends the run (the first click of

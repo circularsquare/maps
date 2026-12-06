@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Poser la voie en continu",
   "toolBar.keepPlacingTip": "Continuer à poser de la voie après un clic (Verr. maj). Double-clic ou Échap pour arrêter.",
   "toolBar.keepPlacingTipTouch": "Continuer à poser de la voie après un appui",
+  "toolBar.keepPlacingNotice": "{on, select, true {Pose en continu activée} other {Pose en continu désactivée}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Pose en continu désactivée} other {Pose en continu désactivée (Verr. maj)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Station de train",
   "toolBar.kindTram": "Arrêt de tram",

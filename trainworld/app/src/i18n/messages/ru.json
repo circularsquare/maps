@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Продолжать укладку пути",
   "toolBar.keepPlacingTip": "Продолжать укладку пути после щелчка (Caps Lock). Чтобы остановить, дважды щёлкните или нажмите Esc.",
   "toolBar.keepPlacingTipTouch": "Продолжать укладку пути после касания",
+  "toolBar.keepPlacingNotice": "{on, select, true {Непрерывная укладка включена} other {Непрерывная укладка выключена}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Непрерывная укладка выключена} other {Непрерывная укладка выключена (Caps Lock)}}",
   "toolBar.kindAuto": "Авто",
   "toolBar.kindRail": "Станция",
   "toolBar.kindTram": "Остановка",

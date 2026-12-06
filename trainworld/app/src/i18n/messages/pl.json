@@ -2604,6 +2604,8 @@
   "toolBar.keepPlacing": "Stawiaj tory ciągle",
   "toolBar.keepPlacingTip": "Kontynuuj stawianie torów po kliknięciu (Caps Lock). Kliknij dwukrotnie lub naciśnij Esc, aby przerwać.",
   "toolBar.keepPlacingTipTouch": "Kontynuuj stawianie torów po stuknięciu",
+  "toolBar.keepPlacingNotice": "{on, select, true {Ciągłe stawianie włączone} other {Ciągłe stawianie wyłączone}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Ciągłe stawianie wyłączone} other {Ciągłe stawianie wyłączone (Caps Lock)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Stacja kolejowa",
   "toolBar.kindTram": "Przystanek tramwajowy",

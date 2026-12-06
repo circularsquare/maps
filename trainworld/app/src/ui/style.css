@@ -1744,7 +1744,7 @@ button.save-add:hover { color: var(--text); }
 .game-mode { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* T-927: the dock and top bar take no room either, so the world map fills the page behind the menu */
 .choosing #dock-root, .choosing #topbar-root, .choosing #tools-root { display: none; }
-.choosing .map-top-left, .choosing .map-sky, .choosing .blueprint-bar, .choosing .tool-bar, .choosing .mode-aura, .choosing .maplibregl-ctrl-bottom-right { visibility: hidden; }
+.choosing .map-top-left, .choosing .map-sky, .choosing .blueprint-bar, .choosing .tool-bar, .choosing .tool-chip, .choosing .mode-aura, .choosing .maplibregl-ctrl-bottom-right { visibility: hidden; }
 /* T-243: the load's progress as a filling bar (its percentage on hover); the fill jumps, no transition */
 .load-bar { display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); pointer-events: auto; }
 .load-fill { display: block; height: 100%; background: var(--accent); }
@@ -1843,10 +1843,8 @@ button.save-add:hover { color: var(--text); }
 .blueprint-bar .bp-limit .stepper .btn { height: 28px; width: 28px; min-width: 28px; }
 .blueprint-bar .bp-limit .stepper .v { height: 28px; }
 .blueprint-bar .group.purpose-lines { flex: 1 1 100%; flex-wrap: wrap; max-height: 5.5em; overflow-y: auto; }
-/* T-2282: the track and station tools' bars in the selection bar's box and place; the track bar's two
-   rows, the level buttons as the Build tab had them */
-/* T-2600: the bars' text at the map controls' 12 px, the level numbers bigger (T-2522 had all at 14) */
-.tool-bar, .tool-bar-pop { font: 12px/1.45 var(--font); }
+/* T-2282: track/station tool bars (in the selection bar's box/place); T-2600: 12 px bar text, bigger level numbers */
+.tool-bar, .tool-bar-pop, .tool-chip { font: 12px/1.45 var(--font); }
 .tool-bar .btn.lv, .tool-bar-pop .btn.lv { font-size: 15px; }
 .tool-bar { flex-direction: column; align-items: stretch; padding: 6px 10px; border-top: 2px solid var(--mode); } /* T-2446: the mode's colour, 2 px */
 .tool-bar .tb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -1864,6 +1862,7 @@ button.save-add:hover { color: var(--text); }
 .tool-bar .dim, .tool-bar .stepper.dim .v { color: var(--rule); }
 .tool-bar .btn.icon svg { width: 19px; height: 19px; }
 .tool-bar .tb-narrow, .tool-bar-pop { display: none; }
+.tool-chip { position: relative; z-index: 7; padding: 2px 8px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); white-space: nowrap; }
 /* T-4330: the Select tool's modes, her icons: track in the blueprint blue (game/shadeTable.ts markBlueprint), track in grey, the purple bubble */
 .select-bar .sm-blueprint { color: #2f62b3; }
 :root[data-shade="dark"] .select-bar .sm-blueprint { color: #8db6ee; }
@@ -2615,6 +2614,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   .tool-bar .tb-speed-btn { order: 4; }
   .station-bar { gap: 8px; padding-left: 10px; }
   .tool-bar-pop { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
+  .tool-chip { position: absolute; left: 50%; top: calc(10px * var(--ui, 1)); transform: translateX(-50%); }
   .tool-bar-pop .btn { height: calc(36px / var(--ui, 1)); }
   .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
@@ -2660,12 +2660,12 @@ html.no-blueprints .stn-label.plan { display: none; }
 /* T-247: the UI scale (Settings, --ui from game/ui.ts). Panels are zoomed whole (every size here is
    px); the map's own DOM tags keep their placement and only their text is sized, since their
    positions come from the map. The WebGL map is never scaled. Dock.tsx divides its drags by it. */
-#dock, #topbar, .save-notice, #tools, .map-top-left, .map-sky, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .loading-card, .loading-box, #debug { zoom: var(--ui, 1); }
+#dock, #topbar, .save-notice, #tools, .map-top-left, .map-sky, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .loading-card, .loading-box, #debug { zoom: var(--ui, 1); }
 .loading-card-wrap { top: calc(var(--bar-h) * var(--ui, 1)); }
 .stn-label, .pi-label, .tool-tag, .intercity-label { font-size: calc(12px * var(--ui, 1)); }
 
 /* T-1491: F2 hides the interface for screenshots (ui/hideUi.ts); the map, network, bubbles, labels and hover tags stay */
-html.ui-hidden :is(#dock, #topbar, #tools, #tool-notes, #debug, .save-notice, .map-top-left, .map-search, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .mode-aura, .trouble, .map-zoom, .guide, .keep-dot, .help-panel, .touch-bar-host, .loading-card-wrap, .map-sky, #map .maplibregl-control-container) { display: none !important; }
+html.ui-hidden :is(#dock, #topbar, #tools, #tool-notes, #debug, .save-notice, .map-top-left, .map-search, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .mode-aura, .trouble, .map-zoom, .guide, .keep-dot, .help-panel, .touch-bar-host, .loading-card-wrap, .map-sky, #map .maplibregl-control-container) { display: none !important; }
 /* T-1548: the reminder at the top centre while the mouse moves (ui/hideUi.ts); no transition */
 .ui-hint { display: none; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 1000; pointer-events: none;
   font-size: 12px; color: var(--map-ink); background: color-mix(in srgb, var(--map-land) 88%, transparent);

@@ -11,6 +11,8 @@
 
 import { MODE_KEYS } from "./modes";
 import { keepPlacing } from "./ui";
+import { say } from "./world";
+import { t } from "../i18n";
 
 /** Input types that are buttons: they keep no keys, like a <button>. */
 const BUTTONS = new Set(["button", "submit", "reset", "image"]);
@@ -61,11 +63,21 @@ export function blockKeysOutside(root: Element, blocking: () => boolean): () => 
   };
 }
 
+/** Selector matching form controls and editable elements where Caps Lock is for typing. */
+const TYPING_TARGET = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+
+/** Flip keep-placing from Caps Lock or the track bar button, announcing the new state. */
+export function toggleKeepPlacing() {
+  const on = !keepPlacing.peek();
+  keepPlacing.value = on;
+  say(t("toolBar.keepPlacingNotice", { on }));
+}
+
 /** Caps Lock flips the Build tab's keep-placing switch (T-445), whatever the lock's own state: keep
  * placing is on by default (T-942), so mirroring the lock would make an unlit Caps Lock mean on. */
 export function followCapsLock() {
   window.addEventListener("keydown", (e) => {
-    if (e.key === "CapsLock" && !e.repeat) keepPlacing.value = !keepPlacing.peek();
+    if (e.key === "CapsLock" && !e.repeat && !(e.target instanceof Element && e.target.closest(TYPING_TARGET))) toggleKeepPlacing();
   }, true);
 }
 

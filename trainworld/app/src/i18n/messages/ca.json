@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Continua posant via",
   "toolBar.keepPlacingTip": "Continua posant via després de cada clic (Bloq Maj). Fes doble clic o prem Esc per parar.",
   "toolBar.keepPlacingTipTouch": "Continua posant via després de cada toc",
+  "toolBar.keepPlacingNotice": "{on, select, true {Continua posant via activat} other {Continua posant via desactivat}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Continua posant via desactivat} other {Continua posant via desactivat (Bloq Maj)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Estació",
   "toolBar.kindTram": "Parada",

@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "선로 연속 배치",
   "toolBar.keepPlacingTip": "클릭 후에도 선로를 계속 놓아요 (Caps Lock). 멈추려면 더블 클릭하거나 Esc를 누르세요.",
   "toolBar.keepPlacingTipTouch": "탭 후에도 선로를 계속 놓아요",
+  "toolBar.keepPlacingNotice": "{on, select, true {연속 배치 켜짐} other {연속 배치 꺼짐}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {연속 배치 꺼짐} other {연속 배치 꺼짐 (Caps Lock)}}",
   "toolBar.kindAuto": "자동",
   "toolBar.kindRail": "열차 역",
   "toolBar.kindTram": "트램 정류장",

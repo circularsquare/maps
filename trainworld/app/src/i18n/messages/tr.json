@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Ray koymaya devam et",
   "toolBar.keepPlacingTip": "Tıkladıktan sonra ray koymaya devam et (Caps Lock). Durmak için çift tıkla ya da Esc tuşuna bas.",
   "toolBar.keepPlacingTipTouch": "Dokunduktan sonra ray koymaya devam et",
+  "toolBar.keepPlacingNotice": "{on, select, true {Ray koymaya devam et açık} other {Ray koymaya devam et kapalı}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Ray koymaya devam et kapalı} other {Ray koymaya devam et kapalı (Caps Lock)}}",
   "toolBar.kindAuto": "Oto",
   "toolBar.kindRail": "Tren istasyonu",
   "toolBar.kindTram": "Tramvay durağı",

@@ -2536,6 +2536,8 @@
   "toolBar.keepPlacing": "Screen reader name of the keep placing switch in the track tool's bar.",
   "toolBar.keepPlacingTip": "Hover on the keep placing switch in the track tool's bar. Caps Lock and Esc are key names.",
   "toolBar.keepPlacingTipTouch": "Hover on the keep placing switch in the track tool's bar, on a phone or tablet.",
+  "toolBar.keepPlacingNotice": "Short notice shown when the player turns keep placing track on or off (via Caps Lock or the track bar button). {on} is true when turned on.",
+  "toolBar.keepPlacingOffChip": "Muted chip shown under the track bar while the track tool is active and keep placing track is off. {touch} is true on a phone or tablet (no key name); Caps Lock is a key name.",
   "toolBar.level": "Label and screen reader name for the track level (tunnel, ground, viaduct...) in the track tool's bar.",
   "toolBar.platformLength": "Label of the platform length setting in the station tool's bar.",
   "toolBar.platformLengthLabel": "Screen reader name of the stepper that sets the platform length.",

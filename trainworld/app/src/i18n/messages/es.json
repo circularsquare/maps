@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "Sigue colocando vía",
   "toolBar.keepPlacingTip": "Sigue colocando vía tras cada clic (Caps Lock). Haz doble clic o pulsa Esc para terminar.",
   "toolBar.keepPlacingTipTouch": "Sigue colocando vía tras cada toque",
+  "toolBar.keepPlacingNotice": "{on, select, true {Seguir colocando vía activado} other {Seguir colocando vía desactivado}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Seguir colocando vía desactivado} other {Seguir colocando vía desactivado (Caps Lock)}}",
   "toolBar.kindAuto": "Autom.",
   "toolBar.kindRail": "Estación de tren",
   "toolBar.kindTram": "Parada de tranvía",

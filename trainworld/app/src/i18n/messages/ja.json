@@ -2467,6 +2467,8 @@
   "toolBar.keepPlacing": "線路を連続配置",
   "toolBar.keepPlacingTip": "クリックした後も線路を置き続けます（Caps Lock）。ダブルクリックかEscで止めます。",
   "toolBar.keepPlacingTipTouch": "タップした後も線路を置き続けます",
+  "toolBar.keepPlacingNotice": "{on, select, true {連続配置オン} other {連続配置オフ}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {連続配置オフ} other {連続配置オフ（Caps Lock）}}",
   "toolBar.kindAuto": "自動",
   "toolBar.kindRail": "鉄道駅",
   "toolBar.kindTram": "トラム停留場",

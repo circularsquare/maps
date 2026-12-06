@@ -2604,6 +2604,8 @@
   "toolBar.keepPlacing": "مواصلة وضع السكة",
   "toolBar.keepPlacingTip": "مواصلة وضع السكة بعد النقر (Caps Lock). انقر مرتين أو اضغط Esc للتوقف.",
   "toolBar.keepPlacingTipTouch": "مواصلة وضع السكة بعد اللمس",
+  "toolBar.keepPlacingNotice": "{on, select, true {مواصلة وضع السكة مفعّلة} other {مواصلة وضع السكة متوقفة}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {مواصلة وضع السكة متوقفة} other {مواصلة وضع السكة متوقفة (Caps Lock)}}",
   "toolBar.kindAuto": "تلقائي",
   "toolBar.kindRail": "محطة قطار",
   "toolBar.kindTram": "موقف ترام",

@@ -22,6 +22,7 @@ import { levelTip, multText, trackMult, unitPrice, upkeepAt } from "./trackPrice
 import { Icon, LevelButtons, Segmented, Stepper, TrackCountButtons } from "./widgets";
 import { t, tNumber, tRich } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
+import { toggleKeepPlacing } from "../game/keys";
 import { FareBar } from "./FareZoneParts";
 
 export type ClickMode = keyof typeof CLICK_MODE_COLOURS | "select";
@@ -158,7 +159,7 @@ function TrackBar() {
           <span class="build-toggles">
             <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
               data-tip={t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip")}
-              onClick={() => (keepPlacing.value = !keepPlacing.peek())}><Icon.keepPlacing /></button>
+              onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
             {busway ? null : tram ? (
               <>
                 {/* T-3069: tram track's own real network snap (tram and light rail), beside Snap to streets; the two exclude each other */}
@@ -193,6 +194,7 @@ function TrackBar() {
           <AdvancedSettings />
         </div>}
       </div>
+      {!keepPlacing.value && <div class="tool-chip" role="status">{t("toolBar.keepPlacingOffChip", { touch: mobileDevice() })}</div>}
       {open === "level" && (
         <div class="tool-bar-pop touch-levels">
           <LevelButtons value={lv} tip={(l) => levelTip(l, tt, m, n)} onPick={(l) => (buildLevel.value = l)} close={() => setOpen(null)} />

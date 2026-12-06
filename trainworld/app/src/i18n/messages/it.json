@@ -2602,6 +2602,8 @@
   "toolBar.keepPlacing": "Continua a posizionare binari",
   "toolBar.keepPlacingTip": "Continua a posizionare binari dopo un clic (Bloc Maiusc). Doppio clic o Esc per fermarti.",
   "toolBar.keepPlacingTipTouch": "Continua a posizionare binari dopo un tocco",
+  "toolBar.keepPlacingNotice": "{on, select, true {Posizionamento continuo attivo} other {Posizionamento continuo disattivo}}",
+  "toolBar.keepPlacingOffChip": "{touch, select, true {Posizionamento continuo disattivo} other {Posizionamento continuo disattivo (Bloc Maiusc)}}",
   "toolBar.kindAuto": "Auto",
   "toolBar.kindRail": "Stazione ferroviaria",
   "toolBar.kindTram": "Fermata tram",
