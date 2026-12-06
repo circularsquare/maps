@@ -2256,31 +2256,21 @@ fn majority_clean_impl<T: GridCell>(d: &mut [T], pill: &[u8], gw: usize, gh: usi
                 if old[base] == zero_t { w += 1; }
                 if old[base + 1] == zero_t { w += 1; }
             }
-            if o0 == zero_t && w <= 3 {
-                let mut runs = 0u8;
+            if (o0 == zero_t && w <= 3) || (o0 != zero_t && w >= 6) {
                 let ci = c as isize;
-                for q in 0..8 {
-                    let a0 = old[(ci + ring[q]) as usize] == zero_t;
-                    let a1 = old[(ci + ring[(q + 1) & 7]) as usize] == zero_t;
-                    if a0 != a1 {
-                        runs += 1;
-                    }
-                }
-                if runs >= 4 {
-                    continue;
-                }
+                let runs: u8 = (0..8)
+                    .map(|q| ((old[(ci + ring[q]) as usize] == zero_t) != (old[(ci + ring[(q + 1) & 7]) as usize] == zero_t)) as u8)
+                    .sum();
+                if runs >= 4 { continue; }
+                if o0 != zero_t { d[c] = zero_t; continue; }
                 let mut m = 0usize;
                 for b in [-gwi, 0, gwi] {
                     let base = (c as isize + b) as usize;
                     for a in [base - 1, base, base + 1] {
                         let v = old[a];
-                        if v == zero_t || v == out_t {
-                            continue;
-                        }
+                        if v == zero_t || v == out_t { continue; }
                         let mut k = 0;
-                        while k < m && lab[k] != v {
-                            k += 1;
-                        }
+                        while k < m && lab[k] != v { k += 1; }
                         if k == m {
                             lab[m] = v;
                             cnt[m] = 0;
@@ -2300,8 +2290,6 @@ fn majority_clean_impl<T: GridCell>(d: &mut [T], pill: &[u8], gw: usize, gh: usi
                     }
                     d[c] = bv;
                 }
-            } else if o0 != zero_t && w >= 6 {
-                d[c] = zero_t;
             }
         }
     }
@@ -4907,12 +4895,21 @@ mod tests {
 
     #[test]
     fn grid_clean_drop_smooth_and_skeleton() {
-        // majority_clean: isolated land speck in water becomes water; isolated water speck in land becomes land
+        // majority_clean: isolated water speck in land becomes land; 1-cell-wide land isthmus stays land while isolated land speck becomes water
         let mut d = vec![1u8; 25];
         d[12] = 0; // isolated water in land
         let pill = vec![0u8; 25];
         majority_clean_u8(&mut d, &pill, 5, 5, 254);
         assert_eq!(d[12], 1);
+
+        let mut d_isth = vec![0u8; 25];
+        d_isth[10..15].fill(1); // 1-cell-wide horizontal isthmus stays land
+        majority_clean_u8(&mut d_isth, &pill, 5, 5, 254);
+        assert_eq!(d_isth[12], 1);
+        let mut d_speck = vec![0u8; 25];
+        d_speck[12] = 1; // isolated land speck in water becomes water
+        majority_clean_u8(&mut d_speck, &pill, 5, 5, 254);
+        assert_eq!(d_speck[12], 0);
 
         // drop_small: tiny 2-cell land island (area = 2 * 1.0 < 30) with no pill becomes water
         let mut d2 = vec![0u8; 100];

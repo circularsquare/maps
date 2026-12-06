@@ -64,11 +64,13 @@ export interface SheetOptions {
   sWater: number;
   /** the cut, on a map 600 km across or more: the map's columns (rows) farther than cutKm across from every network
    * station (one with cutN others within cutKm; 0: off) are drawn narrow, past cutKm the width halving every cutD drawn
-   * pitches at the floor's scale, to cutMin at least (T-2609, T-2629) */
+   * pitches at the floor's scale, to cutMin at least; rows/columns near any station keep at least cutLine so thin land
+   * along an intercity line is not crushed below grid resolution */
   cutKm: number;
   cutN: number;
   cutD: number;
   cutMin: number;
+  cutLine: number;
   /** on such a map, land farther than freeKm from every network station costs aWater to stretch unevenly (0: off) */
   freeKm: number;
   /** on such a map, the floor falls away from the networks: each node's the best of the network stations' scales times
@@ -150,7 +152,7 @@ export interface SheetOptions {
 export const SHEET: SheetOptions = {
   dial: 0.5, D: 40, maxStep: 1.6, gap: 4, core: 1.8, coreCountry: 2.1,
   aLine: 4, sLine: 1, sMax: 6, aLand: 2, sLand: 0.1, aWater: 0.1, sWater: 0.1,
-  cutKm: 10, cutN: 2, cutD: 20, cutMin: 0.02, freeKm: 25, farP: 0.5, farKm: 2, farMin: 0.1, farS: 3,
+  cutKm: 10, cutN: 2, cutD: 20, cutMin: 0.02, cutLine: 0.2, freeKm: 25, farP: 0.5, farKm: 2, farMin: 0.1, farS: 3,
   wFold: 10, lo: 0.3, nearKm: 3, landShare: 0.4,
   islandKm2: 300, islandQ: 0.75, islandBoost: 2, aIsland: 80,
   nCity: 512, nCountry: 1024, cityRaster: 50, refN: 256, floorCountry: 1.2, flat: 1.15, flatCountry: 1.4, drawn: 12, coarse: 16, nearMax: 0, drift: 0, coastCity: 1, coastCountry: 4, uniform: false,
@@ -521,17 +523,21 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
       if (c >= o.cutN) xs.push(PX[s]), ys.push(PY[s]), (netSt[s] = 1);
     }
     const rate = (sFloor * Math.LN2) / o.cutD;
-    const band = (v: number[], k: Float64Array, o0: number) => {
+    const band = (v: number[], k: Float64Array, o0: number, peak = 1, reach = cutM) => {
       if (!v.length) return;
       v.sort((a, b) => a - b);
       for (let i = 0, p = 0; i < k.length; i++) {
         const c = o0 + (i + 0.5) * h;
         while (p + 1 < v.length && v[p + 1] <= c) p++;
         const d = Math.min(Math.abs(c - v[p]), p + 1 < v.length ? Math.abs(v[p + 1] - c) : Infinity);
-        k[i] = d <= cutM ? 1 : Math.max(o.cutMin, 1 / (1 + (d - cutM) * rate));
+        k[i] = Math.max(k[i], d <= reach ? peak : Math.max(o.cutMin, peak / (1 + (d - reach) * rate)));
       }
     };
-    band(xs.slice(), kxF, bx0), band(ys.slice(), kyF, by0);
+    if (xs.length) {
+      kxF.fill(o.cutMin), kyF.fill(o.cutMin);
+      band(xs.slice(), kxF, bx0), band(ys.slice(), kyF, by0);
+      band(Array.from(PX), kxF, bx0, o.cutLine, 3 * cutM), band(Array.from(PY), kyF, by0, o.cutLine, 3 * cutM);
+    }
   }
   /** prefix sums of the columns' and rows' rest sizes, so a cell's is its finest cells' mean */
   const kxS = new Float64Array(GX + 1), kyS = new Float64Array(GY + 1);

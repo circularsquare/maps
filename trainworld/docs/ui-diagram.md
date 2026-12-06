@@ -574,7 +574,9 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   station is one with 2 others within 10 km (a lonely stop on a long line is not). Each column of the lattice whose
   middle is more than 10 km across from every network station has a rest width under its real width: past 10 km, 1 over
   it grows linearly with the distance, so the width halves every 20 drawn pitches at the floor's scale (twice the
-  field's own rate; T-2629), to 0.02 at least. Rows the same. Each cell's rest shape is its columns' width by its rows' height, and the
+  field's own rate; T-2629), to 0.02 at least; columns and rows within 30 km of a lonely station or its track keep at
+  least 0.2 so thin land along an intercity line (an isthmus like Panama) is not crushed below grid resolution
+  (T-3872). Rows the same. Each cell's rest shape is its columns' width by its rows' height, and the
   rounds below measure every cell's stretch and size against that shape, not the real square. Places, the lattice and
   the warp stay in real metres, so what follows the sheet is unchanged. On such a map, land farther than 25 km from
   every network station costs as little as water to stretch unevenly, even beside a lonely line or inside a zone with
@@ -642,8 +644,9 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
   another country's coast where its masks stop (Korea and China round all Japan), which would show as land ending in
   straight lines; land the masks hold whole stays, of any size and with or without a station (Pennsylvania past the
   Delaware, Sado, Kunashir, Governors Island). Each station's pill and 1.5 pitches around it (at least half a pitch more than a cell) are land of its
-  own zone; a station still off its own land has its land carried to it a pill wide, from at most 8 pitches. Cleaned (water
-  meeting water only at a corner joined by a side; a 3 by 3 majority, which keeps a water cell joining water round it;
+  own zone; a station still off its own land has its land carried to it a pill wide, from at most 8 pitches. Cleaned
+  (corner-only water joined by a side only where the dry cell is backed by land, so a thin diagonal isthmus is not cut;
+  a 3 by 3 majority, which keeps both a water cell joining water around it and a land cell joining land around it;
   water under 40 square pitches and land with no station under 30 dropped, before the bands below and again after them).
   **The water stays joined** (T-3839, `sheetThin.ts` `rejoinWater`): water as carried that the pills and the cleaning
   took out where it joined two pieces of water (a pill's land across a narrow river, a thin piece's band falling short)

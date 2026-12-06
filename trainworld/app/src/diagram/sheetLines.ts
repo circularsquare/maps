@@ -743,15 +743,14 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
     }
     bent++;
   }
-  // T-3839: water meeting water only at a corner (a river a cell wide on a diagonal, as a narrow river carried onto a
-  // coarse grid comes out) is joined by a side, so what goes by sides (the cleaning, the drop of small water, the coast)
-  // keeps it one water
+  // corner-only water joined by a side only where the dry cell is backed by land (not a thin isthmus)
   if (withWater) {
-    const wetC = (v: number) => v === 0 || v === OUT, dryC = (c: number) => !pill[c] && D[c] !== 0 && D[c] !== OUT;
-    for (let j = 0; j + 1 < GH; j++) for (let i = 0; i + 1 < GW; i++) {
+    const wetC = (v: number) => v === 0 || v === OUT;
+    const bank = (c: number) => !pill[c] && !wetC(D[c]) && +!wetC(D[c - 1]) + +!wetC(D[c + 1]) + +!wetC(D[c - GW]) + +!wetC(D[c + GW]) >= 2;
+    for (let j = 1; j + 2 < GH; j++) for (let i = 1; i + 2 < GW; i++) {
       const a = j * GW + i, b = a + 1, c = a + GW, d = c + 1;
-      if (wetC(D[a]) && wetC(D[d]) && !wetC(D[b]) && !wetC(D[c])) { if (dryC(b)) D[b] = 0; else if (dryC(c)) D[c] = 0; }
-      else if (wetC(D[b]) && wetC(D[c]) && !wetC(D[a]) && !wetC(D[d])) { if (dryC(a)) D[a] = 0; else if (dryC(d)) D[d] = 0; }
+      if (wetC(D[a]) && wetC(D[d]) && !wetC(D[b]) && !wetC(D[c])) { if (bank(b)) D[b] = 0; else if (bank(c)) D[c] = 0; }
+      else if (wetC(D[b]) && wetC(D[c]) && !wetC(D[a]) && !wetC(D[d])) { if (bank(a)) D[a] = 0; else if (bank(d)) D[d] = 0; }
     }
   }
   // cleaned: a 3 by 3 majority; water joining water round it (a river a cell wide) is kept (T-3839)
@@ -776,10 +775,11 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
         }
         let w = 0;
         for (let b = -GW; b <= GW; b += GW) for (let a = -1; a <= 1; a++) if (old[c + b + a] === 0) w++;
-        if (o0 === 0 && w <= 3) {
+        if ((o0 === 0 && w <= 3) || (o0 !== 0 && w >= 6)) {
           let runs = 0;
           for (let q = 0; q < 8; q++) if ((old[c + RING[q]] === 0) !== (old[c + RING[(q + 1) % 8]] === 0)) runs++;
           if (runs >= 4) continue;
+          if (o0 !== 0) { D[c] = 0; continue; }
           let m = 0;
           for (let b = -GW; b <= GW; b += GW) for (let a = -1; a <= 1; a++) {
             const v = old[c + b + a];
@@ -790,7 +790,7 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
             cnt[k]++;
           }
           if (m) { let bv = 0, bc = -1; for (let k = 0; k < m; k++) if (cnt[k] > bc) (bc = cnt[k]), (bv = lab[k]); D[c] = bv; }
-        } else if (o0 !== 0 && w >= 6) D[c] = 0;
+        }
       }
     }
   }
