@@ -257,7 +257,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
-  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-03 21:20 UTC; update it
+  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-06 00:13 UTC; update it
   when you run it.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`

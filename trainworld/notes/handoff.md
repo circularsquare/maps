@@ -1,15 +1,15 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session d84276ac-2e83-41b6-a915-1843d47a056a, name gemini-orch, active since 2026-12-04 14:48 UTC
-Previous: session d84276ac-2e83-41b6-a915-1843d47a056a, name gemini-orch, handing over 2026-12-06 00:07 UTC (wrapping sim-demand-api-split WASM rebuild)
-Updated: 2026-12-06 00:07 UTC. Master at `e8e81031a` (`LEVEL 72` `LRS1`); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 3, TARGET_AGENTS = 5`, model split, `8800` policy): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Orchestrator: session 23939a83-4c29-4e2a-89ba-2e5025d3afcf, name gemini-orch, active since 2026-12-06 00:09 UTC
+Updated: 2026-12-06 00:24 UTC. Master at `3618b00a7` (`LEVEL 72` `LRS1`); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 3, TARGET_AGENTS = 5`, model split, `8800` policy): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
 
 ## Next
-1. **Immediate in-flight items (keep previous tab open until its 2 running workers finish):**
-   - **Rebuild `8800`** via `snap8800.py` once `sim-demand-api-split` (`e8e81031a`) finishes its WASM rebuild (`8800` is 18 commits behind master; includes `app-deadcode-cleanup`, `map-dead-exports-m1`, `app-map-ui-layer-fix`, `demand-host-collapse`, `clock-state-owned`, `t5414-ui-noturn`, `sim-demand-api-split`).
-   - **`T-5494` design (`notes/T-5494-design.md`, Opus DONE):** Launch **Fable review** (`claude_audit.py --model fable --account 2`, register via `tasks.py launch fable-review-t5494`) per Anita's major-design rule, then present Fable's verdict + open questions to Anita before coding `T-5494` [P2].
-   - **Pre-rework save boundary design (`notes/save-upgrade-boundary-design.md`, Opus `save-upgrade-design` still running):** When it finishes, release `save-upgrade-design`, launch **Fable review**, then present to Anita.
-   - **`T-5414` (`strict-cycle-option-a`, Neon Pass 9 still running; was 1,429 pass / 145 fail with `E7` Terminal scissors pooling done):** When report lands in `reports.py`, check remaining failures. Run Pass 10 if needed (restore `T-2972` in `spacing.rs` by nudging fixture length slightly; verify `TrackApi::line_issue(id)` / `load_stopped()` match `t5414-ui-noturn`). At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, run Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
+1. **Immediate in-flight items:**
+   - **Rebuild `8800`** via `snap8800.py` (`sim-demand-api-split` WASM rebuild finished `00:21 UTC` on `3618b00a7`; includes `app-deadcode-cleanup`, `map-dead-exports-m1`, `app-map-ui-layer-fix`, `demand-host-collapse`, `clock-state-owned`, `t5414-ui-noturn`, `sim-demand-api-split`), then run `load-invariants.mjs` (`T-5493`).
+   - **`T-5494` design (`notes/T-5494-design-v2.md`, Opus PASS):** `fable-review-t5494-r2` running for Fable sign-off before presenting to Anita.
+   - **Pre-rework save boundary design (`notes/save-upgrade-boundary-design.md`, `notes/save-upgrade-boundary-fable-review.md`):** Fable returned `FAIL`; ask `a-2026-12-05-1` filed for Anita (old-save floor + timing after `T-5476`/`T-5472`/`T-5484`).
+   - **`T-5414` (`strict-cycle-option-a-p9`, Neon running):** When report lands in `reports.py`, check remaining failures. At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, run Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
+   - **Active non-colliding lanes:** `line-view-tram-split` (`T-5464`, Opus, Map/geometry); `aux-near-screen` (`T-5382` Stage 1, Neon, App/workers); launching `T-5425` (Piccadilly Line `claude_play.py`).
 2. **Core deletion wave immediately after `T-5414` lands (~40k v0.5 target, `notes/bloat-ceiling-audit-2026-12-05.md`):**
    - **`T-5476`** (Stage 8 twin-line deletion, `notes/T-5476.md`, ~-3.4k) + **`T-5490`** (`notes/T-5490-plan.md`, test helper dedup across 84 files, ~-1.25k; check file overlap / run `T-5476` first).
    - **`T-5472`** integration tree (`<= 3 days`, served beside `8800`, 1 writer in Track core): Stages 1-3 (`notes/T-5472-s1..s3.md`, all 90 symbols `deletes.mjs`-verified, ~-2.6k..-3.15k).

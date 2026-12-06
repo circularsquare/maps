@@ -3,6 +3,66 @@
   "line": "",
   "items": [
     {
+      "id": "c378",
+      "text": "Changing selected track to single, double or more tracks, a level or a track type now counts pieces that already had it as set, instead of saying none of the pieces can change. A piece that stays as it was says why. One-way single track made double now becomes ordinary double track, unless it is a flyover's leg or a lane beside double track.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5439",
+      "by": "double-track-upgrade-fix",
+      "at": "2026-12-04T19:48:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c377",
+      "text": "New achievements: Transit paradise, for a city with 50% of its trips by transit, shown beside Transit city. New hidden achievements for Singapore, Russia, India, Vietnam, the Philippines, Argentina and Malaysia, and for a rail line crossing the Darién Gap. The Bering Strait achievement is removed until lines can cross 180 degrees longitude.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5450",
+      "by": "minor-achievements",
+      "at": "2026-12-04T17:48:28Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c376",
+      "text": "Stations inside a track piece now move with box-select drags, slide clear automatically when placing another station nearby, and show accurate trimmed length and line warnings when deleting track from the Track Inspector.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5446",
+      "by": "unify-station-map-actions",
+      "at": "2026-12-04T17:29:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c375",
+      "text": "Platform dragging in the station view now works consistently across normal 2-track stations at track joints, shows the middle drop gap on slot-based stations, and matches track eligibility on 1-track stations.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5444",
+      "by": "unify-platform-drag",
+      "at": "2026-12-04T17:03:52Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c374",
+      "text": "Snap beside track keeps the first clicked point still while you move the second point, and keeps one spacing from the track. Beside a station whose tracks spread apart, the new track curves out round it and back.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5437",
+      "by": "snap-beside-track-wobble",
+      "at": "2026-12-04T17:02:39Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c373",
       "text": "The track ghost no longer bends into an S behind the pointer while you draw: between checks it is drawn as the segment that will be built, from any start and for every kind and width of track, and from the middle of track it turns the way you point",
       "edited": null,
