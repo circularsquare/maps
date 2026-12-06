@@ -1,5 +1,5 @@
 // T-5502: the landings ledger. agent-tree.mjs finish appends one row per landing to the main tree's notes/landings.jsonl
-// ({t, tree, task, change, commit, decisions: {added, removed}, lines: {added, removed}}, gross over gated source, from
+// ({t, tree, task, tasks, change, commit, decisions: {added, removed}, lines: {added, removed}}, gross over gated source, from
 // branch-delta.mjs grossBetween on the landed commit) and prints the UTC day's totals, so a day that adds far more
 // decisions than it removes shows at every finish.
 // Run: node trainworld/checks/landings.mjs [<YYYY-MM-DD>]   that day's totals (default today, UTC)

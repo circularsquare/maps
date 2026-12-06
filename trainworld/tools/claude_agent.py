@@ -75,6 +75,7 @@ def worker_allow_rules():
         "Grep",
         "Glob",
         *[f"Bash(git {sub}:*)" for sub in _GIT_READ_SUBCOMMANDS],
+        "Bash(git rm:*)",   # only what git_rm_guard.verdict passes, enforced by the tree_guard.py hook
         "Bash(npm run check --prefix trainworld/app)",
         "Bash(npm run check:*)",
         "Bash(npm run check)",

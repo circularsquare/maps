@@ -64,6 +64,7 @@ from pathlib import Path
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
+import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
 import win_pin  # noqa: E402
 
@@ -102,7 +103,7 @@ def settings():
         "agentMode": "accept-edits",
         "toolPermission": "request-review",
         "permissions": {
-            "allow": agy_session.read_rules() + [
+            "allow": agy_session.read_rules() + [git_rm_guard.agy_allow_rule(),
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
                 r"command(regex:%s trainworld%stools%s(agent_cargo\.py (test|wasm)|changelog\.py (add|list|reword))( %s*)?)"
                 % (py, SEP, SEP, SAFE),
@@ -111,7 +112,7 @@ def settings():
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % MAPS.as_posix(),
             ],
-            "deny": agy_session.backstop_rules() + [r"command(regex:cargo( .*)?)"]
+            "deny": agy_session.backstop_rules() + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
     }

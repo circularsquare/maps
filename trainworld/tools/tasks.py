@@ -19,7 +19,9 @@ launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."] [--diagnosi
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put
 task-less agents on the board. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
-without --diagnosis "<trend + root cause + what changed>", and with one prints NOTIFY ANITA lines.
+without --diagnosis "<trend + root cause + what changed>", and with one prints NOTIFY ANITA lines. --review (a read-only
+review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
+agent-tree.mjs finish) don't count.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 allow-fewer "<reason>": with MIN_AGENTS..TARGET_AGENTS-1 agents on the board, lets the Stop hook end the turn below the
@@ -454,7 +456,8 @@ def cmd_launch(r, a):
     if len(a.names) > 1 and (ids or a.tree):
         print("--task and --tree go with one agent name")
         return 2
-    if ids or a.tree:
+    review = bool(getattr(a, "review", False))   # read-only: no gate, never counted (T-5503)
+    if (ids or a.tree) and not review:
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis):
             return 2
     code = 0
@@ -463,7 +466,7 @@ def cmd_launch(r, a):
             print(f"board: {name} already there")
             continue
         code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
-        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis)
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, review)
     clear_allow_fewer(r)
     return code
 
@@ -1165,6 +1168,7 @@ def main():
     l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
     l.add_argument("--model")
     l.add_argument("--what")
+    l.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs or {RETRY_HOURS:g} h on the task or tree: "
                                        "trend + root cause + what changed")
     x = sub.add_parser("release")

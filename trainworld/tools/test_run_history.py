@@ -109,6 +109,62 @@ class RetryGate(Fixture):
         self.assertIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
         self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["diagnosis"], why)
 
+    def test_review_launch_needs_no_diagnosis_and_is_not_counted(self):
+        self.tokens("T-1", "fix-a: one", 100)
+        self.tokens("T-1", "fix-a: two", 100)
+        self.assertEqual(self.launch()[0], 2)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None, what=None,
+                                                            diagnosis=None, review=True))
+        self.assertEqual(code, 0)
+        self.assertNotIn("NOTIFY", buf.getvalue())
+        rows = run_history.jsonl(str(self.root / run_history.LAUNCHES))
+        self.assertTrue(rows[-1]["review"])
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["launches"], 0)
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["runs"], 2)
+
+    def test_landing_resets_the_task_count_but_an_unlanded_tree_keeps_it(self):
+        def row(task, name, start):
+            return {"task": task, "name": name + ": x", "minutes": 60, "start": start}
+        old, new = "2026-12-01T10:00:00Z", "2026-12-04T10:00:00Z"
+        with open(self.root / "notes" / "agent-tokens.jsonl", "w", encoding="utf-8") as f:
+            for r in (row("T-1", "tree-a", old), row("T-1", "tree-a", old), row("T-1", "tree-b", new)):
+                f.write(json.dumps(r) + "\n")
+        # Exact schema written by agent-tree.mjs finish via landings.mjs
+        landing = {"t": "2026-12-02T00:00:00Z", "tree": "tree-a", "task": "T-1", "tasks": ["T-1"],
+                   "change": "fix", "commit": "abc1234", "decisions": {"added": 1, "removed": 0}, "lines": {"added": 5, "removed": 2}}
+        with open(self.root / run_history.LANDINGS, "w", encoding="utf-8") as f:
+            f.write(json.dumps(landing) + "\n")
+        h = run_history.history(str(self.root), ["T-1"], "tree-b")
+        self.assertEqual((h["runs"], h["hours"]), (1, 1.0))                      # only the post-landing run counts
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "tree-b")["runs"], 1)
+        # the same unlanded tree before any landing: thrashing still counts every run
+        self.assertEqual(run_history.history(str(self.root), [], "tree-a")["runs"], 0)    # tree-a landed: reset
+        self.assertEqual(run_history.history(str(self.root), [], "tree-b")["runs"], 1)
+        with open(self.root / "notes" / "agent-tokens.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row(None, "tree-b", new)) + "\n")
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "tree-b")["runs"], 2)
+
+    def test_landing_schema_variants_task_string_list_and_at(self):
+        old, after = "2026-12-01T10:00:00Z", "2026-12-04T10:00:00Z"
+        with open(self.root / "notes" / "agent-tokens.jsonl", "w", encoding="utf-8") as f:
+            for r in (
+                {"task": "T-1", "name": "t1: a", "minutes": 30, "start": old},
+                {"task": "T-2", "name": "t1: b", "minutes": 30, "start": old},
+                {"task": "T-3", "name": "t3: a", "minutes": 30, "start": old},
+                {"task": "T-3", "name": "t3: b", "minutes": 30, "start": after},
+            ):
+                f.write(json.dumps(r) + "\n")
+        with open(self.root / run_history.LANDINGS, "w", encoding="utf-8") as f:
+            # Older landings.mjs row with comma-separated `task` string only
+            f.write(json.dumps({"t": "2026-12-02T00:00:00Z", "tree": "t1", "task": "T-1, T-2", "change": "fix"}) + "\n")
+            # Alternative `at` timestamp and `task` as list
+            f.write(json.dumps({"at": "2026-12-03T00:00:00Z", "tree": "t3", "task": ["T-3"]}) + "\n")
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "t1")["runs"], 0)
+        self.assertEqual(run_history.history(str(self.root), ["T-2"], None)["runs"], 0)
+        self.assertEqual(run_history.history(str(self.root), ["T-3"], "t3")["runs"], 1)
+
     def test_taskless_launch_of_several_names_skips_the_gate(self):
         self.tokens(None, "a: x", 500)
         buf = io.StringIO()

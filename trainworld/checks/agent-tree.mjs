@@ -1429,7 +1429,8 @@ function finishRound(specs) {
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {
           const commit = git(maps, 'rev-parse', '--short', 'master');
-          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.gate.task, change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
+          const landedTasks = [...s.tasks, ...s.left.map((l) => l.id)];
+          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: landedTasks.join(','), tasks: landedTasks, change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
           line(s, 2, dayLine(readLedger(ledgerPath(maps))));
         } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
         step = 1;

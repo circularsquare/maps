@@ -1,4 +1,5 @@
-"""PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree.
+"""PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree, and any Bash `git rm`
+that git_rm_guard.py does not allow (T-5503).
 
 TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are edited in the main tree only; an edit made under
 maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2026-11-17/18). Reads the hook JSON on
@@ -10,6 +11,9 @@ import re
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import git_rm_guard  # noqa: E402
 
 DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md")
 TREE = re.compile(r"^(.*?)[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](trainworld[\\/](?:TASKS|DECISIONS|ARCHIVE|LINES)\.md)$", re.I)
@@ -34,7 +38,7 @@ def main():
     except Exception:
         return 0                                   # never block on a malformed call
     ti = data.get("tool_input") or {}
-    msg = verdict(ti.get("file_path") or ti.get("notebook_path") or "")
+    msg = verdict(ti.get("file_path") or ti.get("notebook_path") or "") or git_rm_guard.verdict(ti.get("command"))
     if msg:
         sys.stderr.write(msg + "\n")
         return 2
