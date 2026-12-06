@@ -92,21 +92,13 @@ new standing process.
 - **DECISIONS.md** holds the reasons for lasting choices; what qualifies, and where the rule and its working-out go
   instead, is at its top.
 - **Tasks**: written to her and very short; leave out what you're unsure of. Examples: notes/T-3394.md.
-  - Head line `- T-012 [P2] {L:slug} Title`: a 2-10 word title, no full stop or colon; `{L:<slug>}` from `LINES.md`
-    right after the priority, plus `{waits:Anita}` or `{after:<task id or phrase>}` when it waits.
-  - Fields, indented, one line each, in order: `  - Need from Anita:` (exactly when the head has `{waits:Anita}`:
-    one sentence she can act on, with the recommended answer); `  - Context:` where things stand and why;
-    `  - Goal:` what done is, with the deciding number (left out when the title says it; never "these items are
-    done"); `  - Other:` optional, the notes link last.
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
   - Use only the ids your brief gives you. A new task joins an existing line or adds one. File it with `tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "..."] [--other "..."] [--section "..."]`
     (from a tree too: it writes the main tree's TASKS.md beside the line's other tasks, checks the format and word limits, and refuses a used id; `--dry-run` shows the result).
   - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
     --outcome "..."` when done (it also sets the line's `done:` and takes the id out of other tasks' `{after:}` tags), `check` for malformed lines and an `{after:}` naming a task that is no longer open.
-  - Word limits per field, which `tasks.py check` flags: Need from Anita 30, Context 60, Goal 30. Anita reads these on
-    the board; the middle task's Context is 23 words and 90% of tasks fit 60, so the limit cuts only the sprawl.
-    Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
+  - Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
     its title, Context and Goal to the part that's left, with `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
     (edits the main tree's TASKS.md from a tree too, checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
@@ -117,9 +109,7 @@ new standing process.
   the id, close a parent whose last stage this was, and name any other open task your work also did. New work found
   on the way is a new task.
 - **Shared files**: re-read right before editing, small edits, never rewrite TASKS, DECISIONS or ARCHIVE wholesale.
-  In a tree, TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are never edited (a hook refuses): edit the main tree's,
-  and run tasks.py from the maps root. Changelog items made in a tree are `<tree>-1`, `<tree>-2` until landing
-  numbers them. Never edit docs with PowerShell 5.1 Get-Content/Set-Content (it garbles non-ASCII): use Edit.
+  Never edit docs with PowerShell 5.1 Get-Content/Set-Content (it garbles non-ASCII): use Edit.
 - **notes/** is the agents': move, merge, delete. Check outputs and screenshots go in `../artifacts/trainworld/`. A
   notes link that doesn't resolve is in `notes/archive/<band>/`.
 - **Data register**: a task that uses, finds or rules out a source updates that country's cell in
@@ -132,11 +122,10 @@ new standing process.
   restarted after app edits. 8800 is Anita's; no long sweeps against it. If your brief gives you a worktree, run
   everything from it.
 - **Git worktrees** only through `checks/agent-tree.mjs` (new, rebase, continue, remove): a tree links the shared `app/node_modules` and
-  `data`, and `git worktree remove --force` or deleting the folder deletes through those links for everyone. A tree holds
-  only `trainworld/`, `.claude/` and the root files (sparse checkout, T-4672); its Rust build folder appears at the first
-  `agent_cargo.py` run, copied from the warm one, and is never shared between trees. A rebase or merge in your tree that
+  `data`, and `git worktree remove --force` or deleting the folder deletes through those links for everyone. A rebase or merge in your tree that
   stopped on a conflict: decide the text, `git add`, then `node trainworld/checks/agent-tree.mjs continue <name>` (no
   `git commit` or `rebase --continue` of your own).
+- **Git stash** is shared across all worktrees: stash with a unique name (`git stash push -m <name>`), apply by its SHA (`git stash apply <sha>`), and drop it by name (never a bare `git stash pop`).
 - **Playing the game**: probe with `node trainworld/checks/play.mjs` (how-to at its top). A standing check makes the
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the
   player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
@@ -145,32 +134,26 @@ new standing process.
   (a brief that touches shonei-server may say to commit there; pushing and deploying stay the orchestrator's).
 - **Rust**: keep the crate compiling between edits. After a sim/ change, `python trainworld/tools/agent_cargo.py
   test` (skips `--features demand` when `sim/src/demand` and `sim/Cargo.toml` are untouched; pass `--demand` to run both; `check` is the quick compile of every target and feature set that landing runs); build your tree's WASM with `agent_cargo.py wasm` only when `app/` typecheck or game checks need it (not `npm run wasm`, the shipped build for landing).
-  Your tests link differently from the shipped build (DECISIONS 2026-11-18). Add a function to the WASM interface in
+  Add a function to the WASM interface in
   Rust before any app code calls it.
-- **CPU**: the cap is the ledger's (`python cores.py list`); a claim waits at the cap, never goes over it (`cores.py
-  --help`). Playwright checks claim for themselves (`checks/cores.mjs`); claim by hand for the pipeline, Rust and
-  scripts that launch their own browser. A page's demand workers take about a core each: cap them to your claim.
+- **CPU**: the cap is the ledger's (`python cores.py list`). Playwright checks claim for themselves (`checks/cores.mjs`) and `agent_cargo.py` claims its own cores; claim by hand for the pipeline and scripts that launch their own browser. A page's demand workers take about a core each: cap them to your claim.
 - **Data runs, packs, joins, AWS**: read the rules at the top of `docs/world-run.md` first.
-- **Shell**: pin processes from PowerShell or a `.cmd`, never `cmd /c start ...
-  /b` through Git Bash. Nothing may open a window on her screen: a process you start from code gets `windowsHide:
+- **Shell**: nothing may open a window on her screen: a process you start from code gets `windowsHide:
   true` (Node) or `creationflags=subprocess.CREATE_NO_WINDOW` (Python), never `DETACHED_PROCESS` (with no console,
   the venv's python.exe and every console program under it each open a window; her 11-25).
 - **One copy per rule**: a list, format or table used in more than one place lives once (a table the typecheck checks,
   a shared helper, `--json` output); a second hand-kept copy is a slip. Where copies already exist and your task adds
   to them, name them in your report; the code health review files the fold.
-- **Advisor** (when your session has one): only for a big design decision nobody has made (her 11-23). Not when
+- **Advisor** (when your session has one): don't call the advisor unless your brief says so; only for a big design decision nobody has made (her 11-23). Not when
   stuck, not to confirm a cause, not for routine steps, wording, small UI, or a choice already going to Anita. Say in
   your report whether you called it and what changed.
 - **A refused permission check**: make the step safer and retry; don't wait for Anita.
-- **Stop at a clean point** if the work outgrows one context: finish the stage, file the rest, hand back. A hook
-  note at 400k tokens of context (her 11-28; a task is at most 500k) means finish the step you're in, write your state
-  to the task's notes and report.
+- **Stop at a clean point** if the work outgrows one context: finish the stage, file the rest, hand back.
 - **Read before you run** (her 11-24: agents "get a lot more mileage by thinking about actual code than by trying to
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a
   player could hit, and fix the cause so its cousins are covered too. Before coding, state the general rule/invariant
   that should hold; if your fix would stack another special-case branch on top of existing ones, stop and unify/simplify
-  the underlying rule instead (her 12-03). The report leads with that reasoning and invariant. A test
-  confirms a specific claim; it never hunts (no trying 20 shapes to see what breaks).
+  the underlying rule instead (her 12-03). The report leads with that reasoning and invariant. A test confirms a specific claim and never hunts for new failures (no trying 20 shapes to see what breaks); a generated property test is allowed only as the invariant-fix step, written after the fix, checking the stated invariant.
 - **Waiting**: no `sleep` or polling loops of your own: `node trainworld/checks/wait.mjs` for a log or build (at most
   170 s a call; wait again if it times out), `play.mjs do 'wait.final()'` for the game. Never end your turn while
   something you need is running (a watch on a background process doesn't hold the turn open). Work that needs no
@@ -190,7 +173,7 @@ new standing process.
   compare against master's stored numbers. Timing runs use the core hold (her 11-28), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`; it pins the run to 2 physical cores, moves everything else off, T-4603). Big saves (her Asia save, Tokyo, Belgrade) only when
-  your brief names the save and why, 1 run. Breadth is the batch review's and the release's (docs/orchestrator.md).
+  your brief names the save and why, 1 run.
   No smoke or standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.

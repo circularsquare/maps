@@ -102,7 +102,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 14 CellLevels.carry optimization landed with 0 checkPatch errors on NYC, remaining: measure combined gain on Asia and NYC edit_bench plus optional edgeLinesPatched or setLayers wm buffer cuts.
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
-- T-4358 [P3] {L:edit-speed} {after:T-4442} Trips dropped when an edit settles a click's services
+- T-4358 [P3] {L:edit-speed} {after:T-4442} Trips dropped when an edit settles a click's services (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
   - Context: Still live; 1-line Rust + 1 TS expression fix plan ready in notes/T-4352-T-4358-check.md (drop settled_running clear in edits.rs:339 + OR take_settled_running into trips).
   - Goal: Those lines' trains drawn on their new runs right after the edit, not at the next hour.
   - Other: artifacts/trainworld/reviews/review31-buyfix.md
@@ -133,7 +133,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-4053 [P3] {L:borders} Border factors where crossing is easy
+- T-4053 [P3] {L:borders} Border factors where crossing is easy (taking, 2026-12-06, agent t4053-b1-border-table)
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
@@ -449,7 +449,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-5536 [P2] {L:passing-tracks} Investigate Shinkansen passing-timing failures at 11-12 and 30-10
+- T-5536 [P2] {L:passing-tracks} Investigate Shinkansen passing-timing failures at 11-12 and 30-10 (taking, 2026-12-06, agent t5536-shinkansen-trace)
   - Context: Opus review of T-5525 (artifacts/trainworld/claude-reviews/t5525-t5526-t5511-opus-review.md): raising Terminal arrival stub capacity 15->30 tph shifted 3 Shinkansen timing cases ((11,12) counts, 30/10 and 24/10 headways) in timing/tests.rs.
   - Goal: Trace whether (11,12), 30/10, and 24/10 expose a real passing-timing bug or stale fixture limits and restore strict coverage.
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
@@ -583,7 +583,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Post-T-5414 refresh in notes/rust-test-trim-2026-12-03.md: ~2,307 lines of dead ignored probes remaining (~1,488 demand, ~805 track) outside T-5490/T-5472.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
+- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
   - Context: Stage 0 (edit_bench constructAll/deleteTracks) and Construct extra-quote cut landed. Left: Remove track R1 (delete_station_track run_answered after T-5414 + T-5496) and timed NYC edit_bench run. Notes: notes/T-5442.md.
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
   - Other: Complements T-4451; notes/T-5442.md
@@ -597,15 +597,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5475 [P1] {L:track-simplify} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5472 [P1] {L:track-simplify} {after:T-5490} One line writer, stored cycle, one router (Stages 1-3)
-  - Context: Fable blueprint ready (t5472-fable-plan.md); split S3 into S3a (notes/T-5472-s3a.md, union net <= -1700) + S3b design in flight.
-  - Goal: Delete hop-first build_pending_line, route_runs, partner_back/exact_asymmetric, route_hops*, search_hop*, Arrived; net -2,500 to -3,500 non-test Rust lines with no NYC edit_bench regression.
+- T-5472 [P1] {L:track-simplify} {after:T-5490} One line writer, stored cycle, one router (Stages 1-3a)
+  - Context: Fable blueprint ready (t5472-fable-plan.md + code-verified symbol moves in notes/T-5472.md); Stage 3b split into T-5537.
+  - Goal: Delete hop-first build_pending_line, route_runs, exact_asymmetric, and fallback_route (after Step 0 balloon laps); union gate <= -1,700 non-test Rust lines with no NYC edit_bench regression.
 - T-5481 [P3] {L:track-simplify} {after:0.5} Unify PlatformAt Slot and On into one station model
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): unify PlatformAt::Slot and PlatformAt::On into one station model.
   - Goal: Replace dual PlatformAt::Slot and PlatformAt::On representations with a single station platform model.
 - T-5484 [P1] {L:track-simplify} {after:T-5472} One closed stop list and delete perdir sync_views (Stage 4)
-  - Context: Blast-radius & test audit ready in notes/T-5484-prep.md (found missed callers + 25 comment hits + R24/R29 docs update with T-5472 Stage 3).
-  - Goal: Delete views stops/ones/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, pick_ops, plat_ops, old autofill_with_path; net -1,200 to -1,800 non-test Rust lines.
+  - Context: Fable two-checkpoint plan folded into notes/T-5484.md and notes/T-5484-c1.md (C1 <= -250, C2 Option A resolver + fixed-point re-split).
+  - Goal: Delete views stops/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, and old autofill_with_path; net <= -700 non-test Rust lines.
 - T-5486 [P1] {L:track-simplify} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
   - Context: Post-T-5414 refresh in notes/T-5486.md: caught Cycle::laid grep conflict, confirmed wasm/crossovers.rs 0 net lines, updated R30/D1 checklist.
   - Goal: Remove auto-crossover logic from validators and after-edit passes; invoke proposer only after plain cycle search fails.
@@ -615,7 +615,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5490 [P1] {L:track-simplify} Enable I1-I4 in test helpers and consolidate wasm test_util
   - Context: All 6 Fable corrections folded into notes/T-5490-plan.md; ready for Gemini Neon after stable-point batch.
   - Goal: Enable I1-I4 in shared helpers, deduplicate 152 helper copies into wasm/tests/util.rs, delete whole_line_count_edit_timing and redundant pinning tests; net -1,200+ test lines.
-- T-5496 [P1] {L:track-rework} Warn and keep routes when deleting track used by lines
+- T-5496 [P1] {L:track-rework} Warn and keep routes when deleting track used by lines (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
   - Context: Post-T-5414 1-shot plan ready in notes/T-5496.md (batch with T-5442 R1 in one small Track-core branch).
   - Goal: Removal confirm lists affected lines (app/src/game/remove.ts) and removing track never silently orphans lines (sim/src/track/wasm/{links,oneway}.rs).
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
@@ -623,8 +623,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5498 [P2] {L:track-rework} {after:T-5472} Keep broken line stops editable and fix insert order
-  - Context: P17 fixed (broken no-route lines show stops and Remove buttons in RelatedStops/CrowdingPanel via layoutStopS). Left (P5, absorbed by T-5472 Stage 3 route_cycle stop-insert rewrite per notes/T-5472-prep.md): branch stop clicked onto an exact line can go on the return leg (route_search.rs best_slot_among).
+- T-5498 [P2] {L:track-rework} {after:T-5537} Keep broken line stops editable and fix insert order
+  - Context: P17 fixed (broken no-route lines show stops and Remove buttons in RelatedStops/CrowdingPanel via layoutStopS). Left (P5, absorbed by T-5537 Stage 3b stop-insert rewrite per notes/T-5472-s3b.md): branch stop clicked onto an exact line can go on the return leg (route_search.rs best_slot_among).
   - Goal: Clicked branch stop lands on the intended leg.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
@@ -633,6 +633,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
+- T-5537 [P1] {L:track-simplify} {after:T-5484} Move stop insertion and markers onto one router
+  - Context: T-5472 Stage 3b, split off: stop clicks, stop markers and loop turns still use the old router. Design ready.
+  - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
+  - Other: notes/T-5472-s3b.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -663,9 +667,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
   - Context: Post-T-5414 1-shot deletion plan (~ -730 net lines, keeping save-decode skip) ready in notes/T-5501-prep.md.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
-- T-5524 [P1] {L:cleanup} Audit and prune rules across CLAUDE, orchestrator, and Gemini docs
-  - Context: All 47 deletions and K1-K11 answered by Anita in notes/T-5524-answers.md; ready to apply cleanly at the next orchestrator handover.
-  - Goal: Apply Anita's approved rule deletions and conflict picks at one orchestrator handover.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
