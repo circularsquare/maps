@@ -1,8 +1,9 @@
-// T-2766: stop clicks on a big line, on the real New York save. The busiest line (most stops) has five of its stops
-// clicked off and then back on, first slowly (each click waits for its world), then the same clicks quickly, 150 ms
-// apart. The quick clicks all land, in order, with the same stops as the slow ones and one network built for them;
-// each click's marker and stop list row change soon after it (timed, with the click's edit sent and answered); a click
-// the cash cannot pay for is refused at that click, and the cash shown matches the worker's after paid clicks.
+// T-2766 / T-4463: stop clicks on a big line, on the real New York save. The busiest line (most stops) has five of its
+// stops clicked off and then back on, first slowly (each click waits for its world), then the same clicks quickly, 150 ms
+// apart. The quick clicks all land, in order, with the same stops, route and drawn line/stations as the slow ones, and a
+// final network built after the last click is answered (no 500 ms hold since T-4463, so 1..N networks may emit); each
+// click's marker and stop list row change soon after it (timed, with the click's edit sent and answered); a click the
+// cash cannot pay for is refused at that click, and the cash shown matches the worker's after paid clicks.
 // From the maps root, on a Vite of your own:   node trainworld/checks/t2766-stopwait.mjs [dev url]
 //   GAP=150 (ms between quick clicks)   MEASURE=1 (timings only, no pass or fail on them)
 // About four minutes. Writes artifacts/trainworld/t2766-stopwait.json.
@@ -134,9 +135,20 @@ try {
         await sleep(1200);
       }
     }
-    // everything answered, the last state in, and a moment for its trips
+    // everything answered, the last state (including its network) in, and a moment for its trips
+    const ansOf = (i) => posts[i] && answers.find((x) => x.seq === posts[i].seq);
+    const settled = () => {
+      if (c.pending.size || answers.length < clicks.length) return false;
+      if (clicks.some((k, i) => ansOf(i)?.ok && k.world === undefined)) return false;
+      const okAns = answers.filter((a) => a.ok);
+      if (okAns.length) {
+        const lastOk = Math.max(...okAns.map((a) => a.t));
+        if (!states.some((s) => s.net && s.t >= lastOk)) return false;
+      }
+      return true;
+    };
     const until = performance.now() + 60000;
-    while (performance.now() < until && (c.pending.size || clicks.some((k) => k.world === undefined))) await sleep(20);
+    while (performance.now() < until && !settled()) await sleep(20);
     await sleep(3000);
     watching = false;
     obs.disconnect();
@@ -149,7 +161,18 @@ try {
       const p = posts[i], a = p && answers.find((x) => x.seq === p.seq);
       return { id: k.id, add: k.add, at: Math.round(k.t), sent: p ? Math.round(p.t - k.t) : null, op: p?.op, answered: a ? Math.round(a.t - k.t) : null, ok: a?.ok, early: a?.early, charge: a?.charge, issues: a?.issues, ms: a?.ms && Object.fromEntries(Object.entries(a.ms).map(([k, v]) => [k, Math.round(v)])), mark: k.mark === undefined ? null : Math.round(k.mark), row: k.row === undefined ? null : Math.round(k.row), world: k.world === undefined ? null : Math.round(k.world), cash: k.cashAt === undefined ? null : Math.round(k.cashAt) };
     });
-    return { clicks: r, markers: Object.fromEntries(seq.map((id) => [id, isOn(mark(id))])), rowsEnd: Object.fromEntries(seq.map((id) => [id, rows(id)])), leftover: document.querySelectorAll('.guess-out, li[data-guess]').length, edits: posts.length, renders, states, bad, stops: line().stops, cash: cashOf(), stateCash: money.moneyState.peek()?.cash, ...(TL ? { tl } : {}) };
+    const l = line(), st = tw.world.value.lineStats[l.id], net = tw.renderer.net;
+    const li = net?.lineIds?.indexOf(l.id) ?? -1, drawnSegs = [];
+    if (net && li >= 0) {
+      const col = net.lines.colour, edge = net.lines.edge, stretch = net.lines.stretch;
+      for (let i = 0; i < net.lines.count; i++) if (col[i] === li) drawnSegs.push([edge[i], stretch ? stretch[i] : -1]);
+    }
+    const stFlags = Object.fromEntries(seq.map((id) => {
+      const idx = net?.stationIds?.indexOf(id) ?? -1;
+      return [id, idx >= 0 ? net.stations[idx * 3 + 2] : null];
+    }));
+    const route = { path: st.path, back: st.back ?? null, stopS: st.stopS, passed: st.passed };
+    return { clicks: r, markers: Object.fromEntries(seq.map((id) => [id, isOn(mark(id))])), rowsEnd: Object.fromEntries(seq.map((id) => [id, rows(id)])), leftover: document.querySelectorAll('.guess-out, li[data-guess]').length, edits: posts.length, renders, states, bad, stops: l.stops, route, drawnSegs, stFlags, cash: cashOf(), stateCash: money.moneyState.peek()?.cash, ...(TL ? { tl } : {}) };
   }, [seq, gap, pick.num, TL]);
   const undoAll = (n) => page.evaluate(async (n) => { for (let i = 0; i < n; i++) await window.tw.client.edit({ op: 'undo' }); await new Promise((r) => setTimeout(r, 2500)); }, n);
   const stopsNow = () => page.evaluate((num) => window.tw.world.value.save.lines.find((l) => l.num === num).stops, pick.num);
@@ -185,8 +208,10 @@ try {
     check(q.edits === pick.ids.length && q.clicks.every((k) => k.ok), `quick clicks ${label}: each sent one edit and was taken`, `${q.edits} edits`);
     check(q.clicks.every((k, i) => i === 0 || k.at + k.sent >= q.clicks[i - 1].at + q.clicks[i - 1].sent), `quick clicks ${label}: sent in the order clicked`);
     check(same(q.stops, s.stops), `quick clicks ${label}: the same stops as the slow clicks`, `${q.stops.length} and ${s.stops.length} stops`);
+    check(same(q.route, s.route), `quick clicks ${label}: the same route and stop distances as the slow clicks`, `${q.route.path.length} and ${s.route.path.length} edges`);
+    check(q.drawnSegs.length > 0 && same(q.drawnSegs, s.drawnSegs) && same(q.stFlags, s.stFlags), `quick clicks ${label}: drawn line and station flags match the slow clicks`, `${q.drawnSegs.length} and ${s.drawnSegs.length} strokes`);
     const lastAnswer = Math.max(...q.clicks.map((k) => k.at + (k.answered ?? 0))), nets = q.states.filter((s) => s.net);
-    check(nets.length === 1 && nets[0].t > lastAnswer, `quick clicks ${label}: one network built for the run, after the last click was answered`, `${nets.map((s) => s.t).join(" ")} ms; last answer ${lastAnswer} ms; ${q.states.length} states`);
+    check(nets.length >= 1 && nets.length <= pick.ids.length && nets.at(-1).t > lastAnswer, `quick clicks ${label}: final network built after the last click was answered`, `${nets.map((s) => s.t).join(" ")} ms; last answer ${lastAnswer} ms; ${q.states.length} states`);
     const late = q.clicks.filter((k) => k.mark === null || k.row === null || k.mark > SHOWN_MS || k.row > SHOWN_MS);
     if (!MEASURE) check(late.length === 0, `quick clicks ${label}: every marker and list row changed within ${SHOWN_MS} ms`, late.map((k) => `${k.mark}/${k.row}`).join(' '));
     const slowMarks = q.clicks.filter((k) => k.mark === null || k.mark > MARKER_MS);
@@ -203,7 +228,10 @@ try {
   check(Math.abs(sum(quickOn) - sum(slowOn)) < 1e-6, 'quick clicks pay what slow ones did', `${sum(quickOn).toFixed(3)} and ${sum(slowOn).toFixed(3)} US$M`);
   check(Math.abs(quickOn.cash - quickOn.stateCash) < 1e-6 && Math.abs(slowOn.cash - quickOn.cash) < 1e-6, 'the cash shown after the quick clicks is the worker\'s, and the slow clicks\'', `${quickOn.cash} shown, ${quickOn.stateCash} in the money state, ${slowOn.cash} slow`);
   const paidQuick = quickOn.clicks.filter((k) => k.charge > 0);
-  if (!MEASURE && paidQuick.length) check(paidQuick.every((k) => k.cash !== null && k.cash < SHOWN_MS), 'a paid quick click\'s cash shown soon after it', paidQuick.map((k) => k.cash).join(' '));
+  const finalNetOn = quickOn.states.filter((s) => s.net).at(-1)?.t ?? Infinity;
+  // Without STOP_REST_MS (T-4463), an earlier click's network post can run during the burst; cash still updates with
+  // the paid click's own rows/answer rather than waiting for the burst's final network.
+  if (!MEASURE && paidQuick.length) check(paidQuick.every((k) => k.cash !== null && k.cash <= (k.answered ?? 0) + 50 && k.at + k.cash < finalNetOn), 'a paid quick click\'s cash shown with its answer, before the final network', paidQuick.map((k) => `${k.cash}/${k.answered} ms (net ${finalNetOn})`).join(' '));
 
   // ---- the stops put back quickly again with the cash short: the first click that buys trains is refused at that
   // click, the free ones before it taken
