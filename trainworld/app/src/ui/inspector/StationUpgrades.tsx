@@ -15,7 +15,7 @@ import { live } from "../../map/live";
 import { cancelLink, linking, linksAmong, oneEach, startLink } from "../../game/links";
 import type { StationInput } from "../../game/types";
 import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
-import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
+import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, passingFromStationCost, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
 import { edit, say, stationsById, world } from "../../game/world";
 import { useClockQuery } from "../useClockQuery";
@@ -60,14 +60,13 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   const housed = inBuilding([s.id]);
   const oneTrack = oneTrackAny(s, w);
   // T-3972: passing tracks only where the sim can lay them (it prices the rest NaN), or where already laid (1 = planned, 2 = built)
+  const passing = passingFromStationCost(prices);
   const priceOf = (bit: number) => prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0;
-  const passingState = prices?.[UPGRADE_BITS.length] ?? 0;
-  const passingBarred = passingState === 0 && Number.isNaN(priceOf(UPGRADE.passing));
-  const ctx = { oneTrack, housed, passingBarred, passingState };
+  const ctx = { oneTrack, housed, passingBarred: passing.passingBarred, passingState: passing.passingState };
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
       {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
-        <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} passingState={u.bit === UPGRADE.passing ? passingState : 0} />
+        <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} passingState={u.bit === UPGRADE.passing ? passing.passingState : 0} />
       ))}
       {!s.port && <PassageButton s={s} />}
       {!s.tram && !s.port && !s.brt && <BuildingButton s={s} />}

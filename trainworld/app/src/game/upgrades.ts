@@ -1,10 +1,19 @@
 import { t } from "../i18n";
+import { UPGRADE } from "./upgradeRules";
 // Station upgrades (T-1281, notes/T-1281.md): the bits are `sim/src/track/upgrades.rs`'s.
 
-export const UPGRADE = { terminal: 1, parkRide: 2, waitingRoom: 4, passing: 8 } as const;
-
-/** In the station panel's order; the clock worker's `upgradeCost` answer follows it too. */
-export const UPGRADE_BITS: number[] = [UPGRADE.terminal, UPGRADE.parkRide, UPGRADE.waitingRoom, UPGRADE.passing];
+export {
+  hasUpgrade,
+  NO_PASSING,
+  packStationUpgradeCost,
+  packUpgradeCosts,
+  passingFromBatchCosts,
+  passingFromStationCost,
+  resolvePassingInfo,
+  UPGRADE,
+  UPGRADE_BITS,
+  type PassingInfo,
+} from "./upgradeRules";
 
 /** Set on a station building's members in demand's snapshot only, never bought or saved (T-2220,
  * `upgrades::IN_BUILDING`): a change there counts 0.8. */
@@ -40,5 +49,3 @@ export const passagePrice = (m: number) => PASSAGE_BASE + PASSAGE_PER_KM * m / 1
  * before the money has come. */
 export const upgradeUpkeep = (priceM: number, m: { upkeepUpgradeShare: number } | null | undefined) =>
   m ? priceM * 1e6 * (m.upkeepUpgradeShare ?? 0) : 0;
-
-export const hasUpgrade =(bits: number | undefined, bit: number) => ((bits ?? 0) & bit) !== 0;

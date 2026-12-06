@@ -8,8 +8,8 @@ import { moneyState } from "../../game/money";
 import { ahead } from "../../game/pending";
 import type { StationInput, WorldView } from "../../game/types";
 import { ask } from "../../game/ui";
-import { housedStationIds, oneTrackAny, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
-import { UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
+import { housedStationIds, oneTrackAny, upgradeBulkLists, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
+import { passingFromBatchCosts, UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type PassingInfo, type UpgradeText } from "../../game/upgrades";
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { shownStation } from "../../map/stationAhead";
@@ -31,10 +31,11 @@ interface RowProps {
   toRemove: StationInput[];
   stateOf: (s: StationInput) => UpgradeCellState;
   priceOf: (s: StationInput) => number;
+  passingStateOf: (s: StationInput) => number;
   housedSet: Set<string>;
 }
 
-function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, housedSet }: RowProps) {
+function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, passingStateOf, housedSet }: RowProps) {
   const Ic = UPGRADE_ICONS[u.bit];
   const busy = useRef(false);
   const buildBtn = useRef<HTMLButtonElement>(null);
@@ -160,7 +161,15 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
         const show = !!s && stateOf(s) !== "ineligible";
         return (
           <div key={`upg-${u.bit}-${c}`} class="cp-upg-cell">
-            {show && s && <UpgradeButton s={s} u={u} price={priceOf(s)} housed={housedSet.has(s.id)} />}
+            {show && s && (
+              <UpgradeButton
+                s={s}
+                u={u}
+                price={priceOf(s)}
+                housed={housedSet.has(s.id)}
+                passingState={passingStateOf(s)}
+              />
+            )}
           </div>
         );
       })}
@@ -218,22 +227,18 @@ export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: Upgrad
     [UPGRADE.terminal]: termCosts,
     [UPGRADE.parkRide]: parkCosts,
     [UPGRADE.waitingRoom]: waitCosts,
-    [UPGRADE.passing]: passCosts,
   };
 
-  const rawPrice = (bit: number, s: StationInput): number | undefined => {
+  const infoOf = (bit: number, s: StationInput): PassingInfo => {
     const idx = keyToIdx.get(stationNodes(s.id)[0]);
-    return idx === undefined ? undefined : costsByBit[bit]?.[idx];
+    if (bit === UPGRADE.passing) return passingFromBatchCosts(passCosts, idx ?? -1, uniqueStations.length);
+    const p = costsByBit[bit]?.[idx ?? -1];
+    return { passingState: 0, passingBarred: false, price: Number.isFinite(p) ? p! : 0 };
   };
-  const priceOf = (bit: number, s: StationInput): number => {
-    const p = rawPrice(bit, s);
-    return p === undefined || Number.isNaN(p) ? 0 : p;
+  const stateOf = (s: StationInput, bit: number): UpgradeCellState => {
+    const { passingBarred, passingState } = infoOf(bit, s);
+    return upgradeCellState(s, bit, { ...geoOf(s), passingBarred, passingState });
   };
-  const stateOf = (s: StationInput, bit: number): UpgradeCellState =>
-    upgradeCellState(s, bit, {
-      ...geoOf(s),
-      passingBarred: bit === UPGRADE.passing && Number.isNaN(rawPrice(UPGRADE.passing, s)),
-    });
 
   const visibleRows = UPGRADE_TEXT.filter((u) => uniqueStations.some((s) => stateOf(s, u.bit) !== "ineligible"));
   if (!visibleRows.length) return null;
@@ -253,8 +258,7 @@ export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: Upgrad
       <div class="cp-upg-rule" style={{ gridColumn: "2 / -1" }} />
       {visibleRows.map((u) => {
         const buildPool = u.bit === UPGRADE.terminal ? endStations : uniqueStations;
-        const toBuild = buildPool.filter((s) => stateOf(s, u.bit) === "available");
-        const toRemove = uniqueStations.filter((s) => stateOf(s, u.bit) === "on");
+        const { toBuild, toRemove } = upgradeBulkLists(buildPool, uniqueStations, u.bit, (s) => stateOf(s, u.bit), passCosts);
         return (
           <UpgradeMatrixRow
             key={u.bit}
@@ -263,7 +267,8 @@ export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: Upgrad
             toBuild={toBuild}
             toRemove={toRemove}
             stateOf={(s) => stateOf(s, u.bit)}
-            priceOf={(s) => priceOf(u.bit, s)}
+            priceOf={(s) => infoOf(u.bit, s).price}
+            passingStateOf={(s) => infoOf(u.bit, s).passingState}
             housedSet={housedSet}
           />
         );

@@ -4,22 +4,14 @@
 import { buildingMembersById } from "./buildingView";
 import { stationNodes } from "./links";
 import type { StationInput, WorldView } from "./types";
-import { hasUpgrade, UPGRADE } from "./upgrades";
 import { stationsById } from "./world";
 
-export type UpgradeCellState =
-  | "ineligible"
-  | "brtBuiltIn"
-  | "housedDisabled"
-  | "available"
-  | "on";
-
-export interface UpgradeEligibilityContext {
-  oneTrack: boolean;
-  housed: boolean;
-  passingBarred: boolean;
-  passingState?: number;
-}
+export {
+  upgradeBulkLists,
+  upgradeCellState,
+  type UpgradeCellState,
+  type UpgradeEligibilityContext,
+} from "./upgradeRules";
 
 /** Whether any of `ids` (`every`: each of them) is a station building's member. */
 export function inBuilding(ids: readonly string[], every = false): boolean {
@@ -38,39 +30,4 @@ export function oneTrackAny(s: StationInput, w: WorldView | null | undefined): b
   if (nodes.length < 2 || !w) return !!s.one;
   const byId = stationsById(w);
   return nodes.some((id) => byId.get(id)?.one);
-}
-
-/** Classify one `(station, bit)` upgrade toggle.
- *  - BRT station (T-4012): waiting room is built-in (shown filled/disabled); legacy park & ride from an older save is removable (`"on"`).
- *  - Ferry port (T-3419): waiting room only.
- *  - Rail / tram (T-3332, T-3574, T-4247, T-3972, T-4796): all 4 upgrades subject to one-track, sim passing eligibility (`passingBarred` / `passingState`), and building housing. */
-export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligibilityContext): UpgradeCellState {
-  const on = hasUpgrade(s.upgrades, bit);
-  if (s.brt) {
-    if (bit === UPGRADE.waitingRoom) return "brtBuiltIn";
-    if (bit === UPGRADE.parkRide && on) return "on";
-    return "ineligible";
-  }
-  if (s.port) {
-    if (bit !== UPGRADE.waitingRoom) return "ineligible";
-    if (on) return "on";
-    return ctx.housed ? "housedDisabled" : "available";
-  }
-  // Rail or tram station.
-  if (bit === UPGRADE.terminal) {
-    if (on) return "on";
-    return ctx.oneTrack ? "ineligible" : "available";
-  }
-  if (bit === UPGRADE.parkRide) {
-    return on ? "on" : "available";
-  }
-  if (bit === UPGRADE.waitingRoom) {
-    if (on) return "on";
-    return ctx.housed ? "housedDisabled" : "available";
-  }
-  if (bit === UPGRADE.passing) {
-    if (on || (ctx.passingState ?? 0) > 0) return "on";
-    return ctx.oneTrack || ctx.passingBarred ? "ineligible" : "available";
-  }
-  return "ineligible";
 }

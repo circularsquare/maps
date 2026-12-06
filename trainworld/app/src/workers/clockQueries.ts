@@ -1,6 +1,6 @@
 // Inspector query dispatch extracted from workers/clock.worker.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
-import { UPGRADE, UPGRADE_BITS } from "../game/upgrades";
+import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
 import { lineProfile } from "./lineProfile";
 import type { ToClock } from "./protocol";
 import { busQuoteLL, complexOfNodes } from "./clockDemand";
@@ -28,15 +28,12 @@ const QUERY_HANDLERS: QueryHandlers = {
   junction: (a, q) => a.junction_info(q.node),
   edgePis: (a, q) => a.edge_pis(q.edge),
   flyover: (a, q) => new Float64Array([a.flyover_cost(q.node)]),
-  upgradeCosts: (a, q) => new Float64Array(q.nodes.map((n) => a.station_upgrade_cost(n, q.bit))),
+  upgradeCosts: (a, q) => packUpgradeCosts(q.nodes, q.bit, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
   // T-3964: the station panel's platform picture (`TrackApi.station_picture`)
   stationPicture: (a, q) => new Float64Array(a.station_picture(q.node)),
   // T-3982: Copy layout (`TrackApi.station_layout`)
   stationLayout: (a, q) => new Float64Array(a.station_layout(q.node)),
-  upgradeCost: (a, q) => {
-    const ps = a.station_passing_state(q.node);
-    return new Float64Array([...UPGRADE_BITS.map((b) => (b === UPGRADE.passing && ps > 0 ? 0 : a.station_upgrade_cost(q.node, b))), ps]);
-  },
+  upgradeCost: (a, q) => packStationUpgradeCost(q.node, (n, b) => a.station_upgrade_cost(n, b), (n) => a.station_passing_state(n)),
   platformCost: (a, q) => new Float64Array([a.platform_cost(new Uint32Array(q.nodes), q.platform)]),
   addTrack: (_a, q) => addTrackAnswer(q.edges, q.side),
   oneWays: (a, q) => new Float64Array(a.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs))),
