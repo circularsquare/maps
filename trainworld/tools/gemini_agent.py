@@ -3,8 +3,11 @@
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
         [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
-    venv\Scripts\python.exe trainworld/tools/gemini_agent.py list
+    venv\Scripts\python.exe trainworld/tools/gemini_agent.py list [--all]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
+
+list shows live runs and runs started in the last 24 h (local time), oldest first; a "running" run whose runner process is
+gone shows as dead?. --all lists every run.
 
 start returns at once and the run goes on detached (one agy process, up to --timeout minutes). Its tree is
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
@@ -458,15 +461,55 @@ def runs():
     return runs_in(RUNS)
 
 
-def list_runs(runs_dir):
+RECENT_H = 24      # `list` without --all: live runs and those started this long ago at most (T-5500)
+LIST_CAP = 40      # lines `list` prints without --all, newest kept
+
+
+def started_at(r):
+    """Epoch of state.json's `started`, which now() writes in local time with no zone; None when unreadable."""
+    try:
+        return time.mktime(time.strptime(r.get("started") or "", "%Y-%m-%d %H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
+def run_rows(runs_dir, all_=False, now_t=None):
+    """(rows in start order, count left out). Each row's "state" is state.json's status, except "dead?" for a "running"
+    one whose runner pid is gone (a killed runner never writes its end). Without all_, only live runs and runs started in
+    the last RECENT_H hours."""
+    now_t = time.time() if now_t is None else now_t
+    rows, left = [], 0
     for r in runs_in(runs_dir):
-        print("%-14s %-8s %s  tree %s  %s  %s" % (r.get("name"), r.get("status"), r.get("started", ""),
+        t = started_at(r)
+        live = r.get("status") == "running" and bool(r.get("pid")) and alive(r["pid"])
+        if not (all_ or live or (t is not None and now_t - t < RECENT_H * 3600)):
+            left += 1
+            continue
+        r["state"] = "dead?" if r.get("status") == "running" and not live else r.get("status")
+        r["t"] = t or 0.0
+        rows.append(r)
+    rows.sort(key=lambda r: r["t"])
+    return rows, left
+
+
+def list_runs(runs_dir, all_=False):
+    rows, left = run_rows(runs_dir, all_)
+    if not all_ and len(rows) > LIST_CAP:
+        left, rows = left + len(rows) - LIST_CAP, rows[-LIST_CAP:]
+    for r in rows:
+        print("%-14s %-8s %s  tree %s  %s  %s" % (r.get("name"), r["state"], r.get("started", ""),
                                                   r.get("tree"), r.get("task") or "", r.get("report") or ""))
+    if not rows:
+        print("no runs" + ("" if all_ else " running or started in the last %d h" % RECENT_H))
+    if left:
+        print("%d older run(s) not shown: list --all" % left)
 
 
 def alive(pid):
-    code, out = sh(["tasklist", "/FI", "PID eq %d" % int(pid), "/NH"], timeout=30)
-    return str(pid) in out
+    if str(MAPS) not in sys.path:
+        sys.path.append(str(MAPS))
+    import cores
+    return cores.alive(int(pid))
 
 
 def spawn_detached(run_dir, args):
@@ -547,7 +590,8 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         if add_extra:
             add_extra(s)
         s.add_argument("--run-dir", help=argparse.SUPPRESS)
-    sub.add_parser("list")
+    sub.add_parser("list").add_argument("--all", action="store_true",
+                                        help="every run, not only live ones and the last %d h" % RECENT_H)
     t = sub.add_parser("stop")
     t.add_argument("name")
     a = ap.parse_args()
@@ -572,7 +616,7 @@ def main():
         return start(a) if a.cmd == "start" else run(a)
     if a.cmd == "stop":
         return stop(a)
-    list_runs(RUNS)
+    list_runs(RUNS, a.all)
     return 0
 
 

@@ -7,7 +7,7 @@ dirty only while a run is going.
 OUTPUTS is the one list of tracked files the pipeline writes. world_run.py calls commit() at the start of its freeze (so a
 freeze always matches a commit) and at the end of a run, a join, a market step and a reseam; tools/rebuildq.py after a job
 that wrote data and ended clean. It commits the changed files of the list with explicit paths and one sentence
-(docs/orchestrator.md "Commit without asking"), under data/work/landing.lock, the file landings take (an exclusive create of
+(docs/orchestrator-ref.md "Commit without asking"), under data/work/landing.lock, the file landings take (an exclusive create of
 {pid, since}), so it never meets a landing's merge. Nothing is committed (the files stay dirty, and it says why):
 
 - another world run is live (its rows may be registered and not yet joined): the last run to end commits them all;

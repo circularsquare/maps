@@ -209,9 +209,8 @@ class HandoffSectionTreesTests(unittest.TestCase):
 
             out = []
             board = {"agents": [{"name": "ag1", "tree": "owned-tree"}]}
-            with mock.patch.object(handoff, "git", side_effect=fake_git), \
-                 mock.patch.object(handoff, "process_lines", return_value=[]):
-                handoff.section_trees(str(root), board, out, now=now)
+            with mock.patch.object(handoff, "git", side_effect=fake_git):
+                handoff.section_trees(str(root), board, out, [], now=now)
 
             text = "\n".join(out)
             # Owned, kept, and fresh trees must not be tagged [STALE].

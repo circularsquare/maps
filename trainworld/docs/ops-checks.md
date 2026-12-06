@@ -3,7 +3,7 @@
 `venv\Scripts\python.exe trainworld/tools/ops/check_resources.py` from the maps root (plain `python` works too;
 `--no-r2` skips the minute-long bucket listing). Read-only everywhere: one ssh to the box running a probe from
 stdin, `rclone lsjson` on R2, `gh api`, HEAD requests. The orchestrator runs it daily for now and reports every
-flagged line (docs/orchestrator.md, Tools). Measurements and how the figures were reached: notes/T-3243.md.
+flagged line (docs/orchestrator-ref.md, Tools). Measurements and how the figures were reached: notes/T-3243.md.
 
 ## Reading a line
 

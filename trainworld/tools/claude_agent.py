@@ -4,7 +4,7 @@
         [--tree <tree>] [--new-tree] [--model opus|sonnet] [--account 1|2] [--effort low|medium|high]
         [--game <city|file.save>] [--timeout 90] [--dry-run]
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py start <name> --brief <file> ...
-    venv\\Scripts\\python.exe trainworld/tools/claude_agent.py list
+    venv\\Scripts\\python.exe trainworld/tools/claude_agent.py list [--all]   (as gemini_agent.py list)
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py stop <name>
 
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
@@ -574,7 +574,7 @@ def main():
         return start(a) if a.cmd == "start" else run(a)
     if a.cmd == "stop":
         return stop(a)
-    gemini_agent.list_runs(RUNS)
+    gemini_agent.list_runs(RUNS, a.all)
     return 0
 
 

@@ -30,7 +30,7 @@ line's last open task, drops the agent from board-live.json when it has no other
 agent reports read (tools/reports.py).
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
 ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
-anything.
+anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
 import glob
@@ -52,6 +52,10 @@ TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
 LTAG = re.compile(r"\{L:([^}]*)\}")
 ARCHIVE_ANCHOR = "New entries go at the top, under this line."
 DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
+# Long entries dated before this predate the check and stay as written (T-5500): `check` counts them on one line outside
+# its exit status, so a new long entry still fails it; `check --all` lists them. A date, not a count, so shortening an old
+# entry can't hide a new one.
+DECISIONS_LEGACY_BEFORE = "2026-12-05"
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
 STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
@@ -1085,13 +1089,20 @@ def cmd_check(r, a):
         n = len(read(r.handoff)[0].split("\n"))
         if n > 60:
             problems.append(f"notes/handoff.md is {n} lines (keep it under 60)")
+    legacy = 0
     if os.path.exists(r.decisions):
         for n, l in enumerate(read(r.decisions)[0].split("\n"), 1):
             words = len(l[2:].split())
             if l.startswith("- ") and words > DECISION_WORDS:
-                problems.append(f"DECISIONS.md:{n}: {words} words (an entry is one or two sentences, at most {DECISION_WORDS})")
+                if l[2:12] < DECISIONS_LEGACY_BEFORE and not getattr(a, "all", False):
+                    legacy += 1
+                else:
+                    problems.append(f"DECISIONS.md:{n}: {words} words (an entry is one or two sentences, at most {DECISION_WORDS})")
     for p in problems:
         print(p)
+    if legacy:
+        print(f"{legacy} DECISIONS.md entries dated before {DECISIONS_LEGACY_BEFORE} are over {DECISION_WORDS} words "
+              "(not counted; check --all lists them)")
     print(f"{len(problems)} problem(s), {len(seen)} open tasks")
     return 1 if problems else 0
 
@@ -1148,7 +1159,8 @@ def main():
     ad.add_argument("--other", help="notes link last")
     ad.add_argument("--section", help="heading in TASKS.md; default: beside the line's other open tasks")
     ad.add_argument("--dry-run", action="store_true", help="check and print; change nothing")
-    sub.add_parser("check")
+    sub.add_parser("check").add_argument("--all", action="store_true",
+                                         help=f"also list DECISIONS.md entries dated before {DECISIONS_LEGACY_BEFORE} over {DECISION_WORDS} words")
     af = sub.add_parser("allow-fewer")
     af.add_argument("reason", help="why fewer than TARGET_AGENTS agents is right for now")
     a = ap.parse_args()
