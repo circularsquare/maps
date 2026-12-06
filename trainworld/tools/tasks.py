@@ -19,7 +19,8 @@ launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."] [--diagnosi
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put
 task-less agents on the board. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
-without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. --review (a read-only
+without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At 6 runs or 6 h even
+--diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --review (a read-only
 review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
@@ -75,6 +76,8 @@ ALLOW_FEWER_MIN_CHARS = 5
 # than RETRY_HOURS of agent time, needs --diagnosis (trend, root cause, what changed); it then tells the orchestrator to
 # notify Anita, and is not held for her answer.
 RETRY_RUNS, RETRY_HOURS, DIAGNOSIS_MIN_CHARS = 2, 2.0, 40
+# Hard ceiling (Anita 12-06): --diagnosis alone no longer opens the breaker at this point; her explicit words (--anita-ok) do.
+HARD_RETRY_RUNS, HARD_RETRY_HOURS = 6, 6.0
 HANDOFF_LINES = 240   # check flags a longer notes/handoff.md (Anita 12-05: up to ~240 lines)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
@@ -458,7 +461,7 @@ def cmd_launch(r, a):
         return 2
     review = bool(getattr(a, "review", False))   # read-only: no gate, never counted (T-5503)
     if (ids or a.tree) and not review:
-        if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis):
+        if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
     code = 0
     for name in a.names:
@@ -471,13 +474,20 @@ def cmd_launch(r, a):
     return code
 
 
-def retry_gate(r, ids, tree, diagnosis):
+def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
     """False (launch refused) when this would be run RETRY_RUNS + 1 or later, or the runs so far passed RETRY_HOURS,
-    and no --diagnosis of DIAGNOSIS_MIN_CHARS or more is given; with one, RECONSIDER WORKFLOW + NOTIFY ANITA lines and True."""
+    and no --diagnosis of DIAGNOSIS_MIN_CHARS or more is given; with one, RECONSIDER WORKFLOW + NOTIFY ANITA lines and True.
+    At HARD_RETRY_RUNS runs or HARD_RETRY_HOURS h, False even with a diagnosis unless anita_ok has her words."""
     h = run_history.history(r.root, ids, tree)
     if h["runs"] < RETRY_RUNS and h["hours"] <= RETRY_HOURS:
         return True
     what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
+    if (h["runs"] >= HARD_RETRY_RUNS or h["hours"] >= HARD_RETRY_HOURS) and not (anita_ok or "").strip():
+        print(f"launch refused (hard retry ceiling): {what}; the ceiling is {HARD_RETRY_RUNS} runs or {HARD_RETRY_HOURS:g} h, "
+              f"and --diagnosis alone does not lift it.\n"
+              f"STOP and step back: do not relaunch. Get Anita's explicit sign-off and relaunch with --anita-ok \"<her words>\" "
+              f"(plus --diagnosis), or split, re-scope or close the task.")
+        return False
     if len((diagnosis or "").strip()) < DIAGNOSIS_MIN_CHARS:
         print(f"launch refused (retry circuit-breaker): {what}; the limit is {RETRY_RUNS} runs or {RETRY_HOURS:g} h.\n"
               f"Relaunch only with --diagnosis \"<trend across the runs + root cause + what changed in this brief>\" "
@@ -1172,6 +1182,8 @@ def main():
     l.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs or {RETRY_HOURS:g} h on the task or tree: "
                                        "trend + root cause + what changed")
+    l.add_argument("--anita-ok", help=f"Anita's own words approving a launch at {HARD_RETRY_RUNS} runs or {HARD_RETRY_HOURS:g} h "
+                                      "on the task or tree (the hard ceiling); --diagnosis is still needed too")
     x = sub.add_parser("release")
     x.add_argument("keys", nargs="+", help="agent names or trees")
     t = sub.add_parser("set")

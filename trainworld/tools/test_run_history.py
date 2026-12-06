@@ -91,11 +91,11 @@ class History(Fixture):
 
 
 class RetryGate(Fixture):
-    def launch(self, diagnosis=None, task="T-1", name="fix-a"):
+    def launch(self, diagnosis=None, task="T-1", name="fix-a", anita_ok=None):
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=task, tree=None, model=None, what=None,
-                                                            diagnosis=diagnosis))
+                                                            diagnosis=diagnosis, anita_ok=anita_ok))
         return code, buf.getvalue()
 
     def test_first_two_launches_pass_and_are_logged(self):
@@ -139,6 +139,54 @@ class RetryGate(Fixture):
         self.assertTrue(rows[-1]["review"])
         self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["launches"], 0)
         self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["runs"], 2)
+
+    WHY = "runs timed out in the solver; root cause is the O(n^2) join; brief now scopes the join only"
+
+    def prior_runs(self, n, minutes=10):
+        for i in range(n):
+            self.tokens("T-1", f"fix-a: run {i}", minutes)
+
+    def test_hard_ceiling_allows_two_to_five_runs_with_diagnosis(self):
+        for n in range(2, 6):
+            with self.subTest(runs=n):
+                self.tearDown()
+                self.setUp()
+                self.prior_runs(n)
+                self.assertEqual(self.launch(diagnosis=self.WHY)[0], 0)
+
+    def test_hard_ceiling_refuses_six_runs_even_with_diagnosis(self):
+        self.prior_runs(6)
+        code, out = self.launch(diagnosis=self.WHY)
+        self.assertEqual(code, 2)
+        self.assertIn("hard retry ceiling", out)
+        self.assertIn("--anita-ok", out)
+        self.assertNotIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
+
+    def test_hard_ceiling_refuses_six_hours_even_with_diagnosis(self):
+        self.tokens("T-1", "fix-a: long", 360)
+        code, out = self.launch(diagnosis=self.WHY)
+        self.assertEqual(code, 2)
+        self.assertIn("hard retry ceiling", out)
+
+    def test_hard_ceiling_allowed_with_anita_ok(self):
+        self.prior_runs(6)
+        code, out = self.launch(diagnosis=self.WHY, anita_ok="Anita: yes, one more go")
+        self.assertEqual(code, 0)
+        self.assertIn("RECONSIDER WORKFLOW + NOTIFY ANITA:", out)
+        self.assertIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
+
+    def test_anita_ok_without_diagnosis_still_refused(self):
+        self.prior_runs(6)
+        self.assertEqual(self.launch(anita_ok="Anita: yes")[0], 2)
+
+    def test_hard_ceiling_review_still_exempt(self):
+        self.prior_runs(6)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=["rev"], task="T-1", tree="fix-a", model=None, what=None,
+                                                            diagnosis=None, review=True))
+        self.assertEqual(code, 0)
+        self.assertNotIn("refused", buf.getvalue())
 
     def test_landing_resets_the_task_count_but_an_unlanded_tree_keeps_it(self):
         def row(task, name, start):
