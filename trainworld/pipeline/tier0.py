@@ -1928,19 +1928,10 @@ def airport_counts(cfg, aps):
     return counts
 
 
-_borders = None
-
-
 def border(a, c):
     """The border factor between two countries, as cross.rs `border` reads pipeline/borders.json: 1 inside one."""
-    global _borders
-    if a == c:
-        return 1.0
-    if _borders is None:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "borders.json"), encoding="utf-8") as f:
-            _borders = json.load(f)
-    key = "|".join(sorted((a, c)))
-    return float(_borders["national"].get(key, _borders.get("national_default", 1.0)))
+    import borders
+    return borders.national(a, c)
 
 
 def border_factors(lon, lat, ins, home):

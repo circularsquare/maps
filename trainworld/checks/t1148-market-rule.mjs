@@ -97,6 +97,16 @@ if (reg.market.rule.pull_gamma === undefined) {
   open(pulled);
   compare(' with the pull (market_pull.json on the rows as they are)');
 }
+// T-5538: per-pair border_floors on both sides (overrides open_area_border for FR|GB and DE|FR)
+{
+  const lh = JSON.parse(readFileSync(new URL('../pipeline/longhaul.json', import.meta.url), 'utf8'));
+  const prev = { open_area: rule.REGISTRY.market.rule.open_area, open_area_border: rule.REGISTRY.market.rule.open_area_border, border_floors: rule.REGISTRY.market.rule.border_floors };
+  Object.assign(rule.REGISTRY.market.rule, { open_area: lh.open_area, open_area_border: lh.open_area_border, border_floors: { 'FR|GB': 0.75, 'DE|FR': 0.8 } });
+  open(rows);
+  compare(' with border_floors (FR|GB=0.75, DE|FR=0.8)');
+  for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete rule.REGISTRY.market.rule[k]; else rule.REGISTRY.market.rule[k] = v; }
+  open(rows);
+}
 
 // the longer trips' period shares (days.rs share_out = SHARES x load factor for them)
 // day_factors is [7 days][purposes][5 periods] then [7 days][purposes] rates (weekday, Saturday, Sunday, away, going out, coming back, average: days.rs DAY_KINDS); the longer trips are the last purpose

@@ -66,8 +66,10 @@ pub(super) fn src_key() -> u64 {
 pub(super) struct TripPrep {
     /// the border factor's general part, as `pair_trip_rule`'s
     general: Vec<f64>,
-    /// by country (ids name one country each): in the open area; its residents see no pull
-    open_area: Vec<bool>,
+    /// dense nc x nc country-pair border floor matrix (`pair_floor`)
+    floor: Vec<f64>,
+    nc: usize,
+    /// by country (ids name one country each): its residents see no pull
     off: Vec<bool>,
     /// T-3240: a place's pull as a destination from its own country and from abroad, and its unfaded local pull
     pull_home: Vec<f64>,
@@ -81,7 +83,15 @@ impl TripPrep {
     pub(super) fn of(m: &Market) -> TripPrep {
         let rule = &m.rule;
         let general: Vec<f64> = m.places.iter().map(|p| rule.border * p.inc.powf(rule.border_eps)).collect();
-        let open_area: Vec<bool> = m.countries.iter().map(|c| OPEN_AREA.contains(&c.as_str())).collect();
+        let nc = m.countries.len();
+        let mut floor = vec![0.0; nc * nc];
+        for i in 0..nc {
+            for j in 0..nc {
+                if i != j {
+                    floor[i * nc + j] = pair_floor(rule, &m.countries[i], &m.countries[j]);
+                }
+            }
+        }
         let home_gamma: Vec<f64> = m.countries.iter().map(|c| rule.pull_gamma_of(c, c)).collect();
         let near_gamma: Vec<f64> = m.countries.iter().map(|c| rule.pull_near_gamma_of(c, c)).collect();
         let off: Vec<bool> = m.countries.iter().map(|c| rule.pull_off.contains(c)).collect();
@@ -106,7 +116,7 @@ impl TripPrep {
                 }
             })
             .collect();
-        TripPrep { general, open_area, off, pull_home, pull_abroad, pull_near_home, inc_id, rels, ni }
+        TripPrep { general, floor, nc, off, pull_home, pull_abroad, pull_near_home, inc_id, rels, ni }
     }
     /// `pair_trip_rule`'s factors from place i to place j: border, income ratio, pull, local pull; `tabled`: the border
     /// factor with the market's `Borders` (as `pair_trip_rule`'s), else the rule's.
@@ -116,10 +126,8 @@ impl TripPrep {
         let same = p.country == q.country;
         let b = if same {
             1.
-        } else if self.open_area[p.country as usize] && self.open_area[q.country as usize] {
-            OPEN_AREA_BORDER.max(self.general[i])
         } else {
-            self.general[i]
+            self.floor[p.country as usize * self.nc + q.country as usize].max(self.general[i])
         };
         let b = if tabled { m.borders.long_b(b, p.country, q.country) } else { b };
         let rel = self.rels[self.inc_id[i] as usize * self.ni + self.inc_id[j] as usize];

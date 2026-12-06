@@ -653,7 +653,7 @@ fn zone_distances_are_on_the_ground_when_the_pack_names_its_frame() {
 
 // ---- T-377: the world market
 
-pub(super) const RULE: &str = r#"{"R":0.107,"A":2.37,"onset_km":[25,50],"d0_km":25,"eps":0.7,"G":0.703,"D1_km":171.2,"TH":0.75,"eps_t":1.0,"THo":0.503,"tail_onset_km":[300,700],"border_eps":1.503,"u_mean_us":1.2413,"u_ref_people":100000,"border":0.26,"y_us":76931.3,"Rt":0.00473,"near_km":250,"min_trips":0.01}"#;
+pub(super) const RULE: &str = r#"{"R":0.107,"A":2.37,"onset_km":[25,50],"d0_km":25,"eps":0.7,"G":0.703,"D1_km":171.2,"TH":0.75,"eps_t":1.0,"THo":0.503,"tail_onset_km":[300,700],"border_eps":1.503,"u_mean_us":1.2413,"u_ref_people":100000,"border":0.26,"open_area":["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","NO","IS","CH","LI","GB"],"open_area_border":0.5,"border_floors":{},"y_us":76931.3,"Rt":0.00473,"near_km":250,"min_trips":0.01}"#;
 /// A place's pack: sites at (km east, km north, people, jobs) of its own equirect origin, each
 /// 6 km square a zone, made-up normalisers.
 fn zpack(place: usize, (lon0, lat0): (f64, f64), country: &str, inc: f64, road: i64, sites: &[(f64, f64, f64, f64)]) -> String {
@@ -790,12 +790,100 @@ fn open_border_area_takes_its_own_factor() {
         (w.m.pr(2, 0).b, w.m.pr(0, 2).b, w.m.pr(0, 1).b)
     };
     let general = (0.26 * 0.6f64.powf(1.503), 0.26);
-    assert_eq!(b("FR", "GB"), (OPEN_AREA_BORDER, OPEN_AREA_BORDER, 1.));
-    assert_eq!(b("CH", "DE"), (OPEN_AREA_BORDER, OPEN_AREA_BORDER, 1.));
+    assert_eq!(b("FR", "GB"), (0.5, 0.5, 1.));
+    assert_eq!(b("CH", "DE"), (0.5, 0.5, 1.));
+    assert_eq!(b("LI", "CH"), (0.5, 0.5, 1.));
     for (aa, bb) in [("US", "GB"), ("MA", "FR"), ("FR", "TR")] {
         let (x, y, z) = b(aa, bb);
         assert!((x - general.0).abs() < 1e-12 && (y - general.1).abs() < 1e-12 && z == 1., "{aa}-{bb}: {x} {y}");
     }
+}
+#[test]
+fn border_floors_override_open_area_in_rule_and_trip_prep() {
+    let rule_with_floor = RULE.replace(r#""border_floors":{}"#, r#""border_floors":{"DE|FR":0.75}"#);
+    let comp = |aa: &str, bb: &str| {
+        let packs: Vec<String> = world_packs().iter().map(|p| p.replace("\"AA\"", &format!("\"{aa}\"")).replace("\"BB\"", &format!("\"{bb}\""))).collect();
+        let c = composition(&packs, None).replace(RULE, &rule_with_floor);
+        let rows = serde_json::to_string(&world_rows(&c).unwrap()).unwrap();
+        let with_rows = composition(&packs, Some(&rows)).replace(RULE, &rule_with_floor);
+        IntercityApi::new(&with_rows).unwrap()
+    };
+    // DE|FR takes its per-pair floor in both border_factor and TripPrep (corridor_trips)
+    let df = comp("DE", "FR");
+    assert_eq!((df.m.pr(2, 0).b, df.m.pr(0, 2).b, df.m.pr(0, 1).b), (0.75, 0.75, 1.));
+    let prep = corridor_file::TripPrep::of(&df.m);
+    assert!((prep.trip(&df.m, 0, 2) - df.m.place_eachway(0, 2)).abs() < 1e-9);
+    // FR|GB keeps open_area_border = 0.5; US|GB keeps general
+    let fg = comp("FR", "GB");
+    assert_eq!((fg.m.pr(2, 0).b, fg.m.pr(0, 2).b), (0.5, 0.5));
+    let ug = comp("US", "GB");
+    assert!((ug.m.pr(0, 2).b - 0.26).abs() < 1e-12);
+    assert!((ug.m.pr(2, 0).b - 0.26 * 0.6f64.powf(1.503)).abs() < 1e-12);
+}
+#[test]
+fn pipeline_longhaul_and_borders_json_zero_drift_and_fi_ru_closed() {
+    let root = format!("{}/..", env!("CARGO_MANIFEST_DIR"));
+    let mut lh: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/longhaul.json")).unwrap()).unwrap();
+    lh["near_km"] = serde_json::json!(250.0);
+    lh["min_trips"] = serde_json::json!(0.01);
+    let rule: Rule = serde_json::from_value(lh.clone()).unwrap();
+    assert!(rule.ok());
+    assert_eq!(rule.open_area.len(), 32);
+    assert!(rule.open_area.iter().any(|c| c == "LI"));
+    assert_eq!(rule.open_area_border, 0.5);
+    assert!(rule.border_floors.is_empty());
+    // Zero drift on existing pairs
+    assert_eq!(border_factor(&rule, "FR", 0.7, "GB"), 0.5);
+    assert_eq!(border_factor(&rule, "DK", 0.8, "SE"), 0.5);
+    assert_eq!(border_factor(&rule, "LI", 0.9, "CH"), 0.5);
+    assert_eq!(border_factor(&rule, "US", 1.0, "US"), 1.0);
+    let gen = |inc: f64| rule.border * inc.powf(rule.border_eps);
+    assert!((border_factor(&rule, "US", 1.0, "CA") - gen(1.0)).abs() < 1e-12);
+    assert!((border_factor(&rule, "MX", 0.35, "US") - gen(0.35)).abs() < 1e-12);
+    assert!((border_factor(&rule, "JP", 0.7, "KR") - gen(0.7)).abs() < 1e-12);
+    // borders.json closes FI|RU for long trips via closed_borders while leaving open pairs intact
+    let bjson: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
+    let market = serde_json::json!({"national": {"pairs": bjson["national"]}});
+    let closed = closed_borders(&market);
+    assert!(closed.iter().any(|k| k == "FI|RU"), "FI|RU must be closed: {closed:?}");
+    for kept in ["AM|AZ", "AM|TR", "AZ|GE", "AZ|RU", "BY|UA", "DZ|MA", "IN|PK", "KP|KR", "RU|UA"] {
+        assert!(closed.iter().any(|k| k == kept), "{kept} must stay closed");
+    }
+    for open in ["CA|US", "MX|US", "MY|SG", "CN|HK", "FR|GB"] {
+        assert!(!closed.iter().any(|k| k == open), "{open} must stay open");
+    }
+    // End-to-end market_pack composition path: FI|RU long trips are 0
+    let packs: Vec<String> = world_packs().iter().map(|p| p.replace("\"AA\"", "\"FI\"").replace("\"BB\"", "\"RU\"")).collect();
+    let rule_str = serde_json::to_string(&lh).unwrap();
+    let rows = serde_json::to_string(&world_rows(&format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule_str},"places":5}},"zones":[{}]}}"#, packs.join(","))).unwrap()).unwrap();
+    let closed_str = serde_json::to_string(&closed).unwrap();
+    let w = IntercityApi::new(&format!(r#"{{"world":{{"frame":{{"kind":"equirect","lon":0,"lat":50}},"rule":{rule_str},"places":5,"rows":{rows},"closed":{closed_str}}},"zones":[{}]}}"#, packs.join(","))).unwrap();
+    assert_eq!(w.m.pr(0, 2).b, 0.0);
+    assert_eq!(w.m.pr(2, 0).b, 0.0);
+    assert_eq!(w.m.place_eachway(0, 2), 0.0);
+    assert_eq!(corridor_file::TripPrep::of(&w.m).trip(&w.m, 0, 2), 0.0);
+}
+#[test]
+fn legacy_registry_rule_without_open_area_keeps_eu_floor() {
+    // Strip the three new keys to mimic an existing registry.json market.rule before regeneration
+    let mut val: serde_json::Value = serde_json::from_str(RULE).unwrap();
+    let obj = val.as_object_mut().unwrap();
+    obj.remove("open_area");
+    obj.remove("open_area_border");
+    obj.remove("border_floors");
+    let rule: Rule = serde_json::from_value(val).unwrap();
+    assert!(rule.ok());
+    assert_eq!(rule.open_area.len(), 32);
+    assert_eq!(rule.open_area_border, 0.5);
+    assert_eq!(border_factor(&rule, "FR", 0.7, "GB"), 0.5);
+    assert_eq!(border_factor(&rule, "DE", 0.7, "FR"), 0.5);
+    assert!((border_factor(&rule, "US", 0.7, "CA") - 0.26 * 0.7f64.powf(1.503)).abs() < 1e-12);
+    // Explicit empty open_area / 0 floor still overrides defaults
+    let mut off: serde_json::Value = serde_json::from_str(RULE).unwrap();
+    off["open_area"] = serde_json::json!([]);
+    off["open_area_border"] = serde_json::json!(0.0);
+    let rule_off: Rule = serde_json::from_value(off).unwrap();
+    assert_eq!(pair_floor(&rule_off, "FR", "GB"), 0.0);
 }
 /// Lines in place 0 and place 1 (joined) and in place 2 (apart); stations as longitude and
 /// latitude, each place in its own frame.

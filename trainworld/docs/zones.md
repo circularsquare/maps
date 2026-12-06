@@ -414,7 +414,12 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   than from the pack's total trips over its people (which assumed every commute stays in the pack).
 - The cross-pack part is spread from gravity zones to the market's 6 km zones by each gravity zone's
   homes (at the home end) and jobs (at the work end) in each, and shipped in the market pack as a
-  list of home zone, work zone and commuters a day.
+  list of home zone, work zone and commuters a day. When a newer neighbour unit's solve overwrites
+  some cross-pack pairs of a home pack `h` (`market_zones.Groups`), those other-unit pairs are
+  rescaled by `(K_h - O_h) / N_h` (using `h`'s own solve's post-`keep_pairs` cross-pack total `K_h`,
+  guarded to `[0.5, 2]`, else left unscaled and flagged stale) so `h`'s total out-commuters stay
+  consistent with its own balanced within-pack trips; `pair_files.stale_units()` flags any solve
+  unit whose latest joint file disagrees with `intercity.solve_units()`.
 - **Long commutes are set, not emergent** (T-1000, Anita 2026-10-23). 1% of every gravity zone's
   workers (`joint_gravity` `LONG_SHARE`) commute to jobs 50-150 km from home (`LONG_KM`; 50 km is
   about where a daily commute becomes a trip between towns, 150 km the cut), shared over the jobs

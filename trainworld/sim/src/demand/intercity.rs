@@ -88,6 +88,37 @@ struct Rule {
     /// `exp(gamma x px)` at every distance (no fade), for trips under the pull's window (Poland's big-city pairs).
     #[serde(default)]
     pull_near_gamma: BTreeMap<String, f64>,
+    /// Countries in the open-border area (pipeline/longhaul.json); pairs of two member countries
+    /// take at least `open_area_border`. Defaults from `pipeline/longhaul.json` so an older
+    /// `registry.market.rule` that predates these fields keeps the 0.5 open-area floor.
+    #[serde(default = "default_open_area")]
+    open_area: Vec<String>,
+    #[serde(default = "default_open_area_border")]
+    open_area_border: f64,
+    /// Optional per-country-pair ("A|B", alphabetical) long-trip border floors, overriding
+    /// `open_area_border` when present.
+    #[serde(default = "default_border_floors")]
+    border_floors: BTreeMap<String, f64>,
+}
+#[derive(Deserialize)]
+struct LonghaulDefaults {
+    open_area: Vec<String>,
+    open_area_border: f64,
+    #[serde(default)]
+    border_floors: BTreeMap<String, f64>,
+}
+fn longhaul_defaults() -> &'static LonghaulDefaults {
+    static DEFAULTS: std::sync::OnceLock<LonghaulDefaults> = std::sync::OnceLock::new();
+    DEFAULTS.get_or_init(|| serde_json::from_str(include_str!("../../../pipeline/longhaul.json")).expect("valid pipeline/longhaul.json"))
+}
+fn default_open_area() -> Vec<String> {
+    longhaul_defaults().open_area.clone()
+}
+fn default_open_area_border() -> f64 {
+    longhaul_defaults().open_area_border
+}
+fn default_border_floors() -> BTreeMap<String, f64> {
+    longhaul_defaults().border_floors.clone()
 }
 fn default_pull_phase() -> [f64; 2] {
     [50., 150.]
@@ -121,11 +152,14 @@ impl Rule {
             pull_off: vec![],
             pull_country_gamma: BTreeMap::new(),
             pull_near_gamma: BTreeMap::new(),
+            open_area: vec![],
+            open_area_border: 0.,
+            border_floors: BTreeMap::new(),
         }
     }
     fn ok(&self) -> bool {
-        let v = [self.r, self.a, self.d0_km, self.eps, self.g, self.d1_km, self.th, self.eps_t, self.tho, self.border_eps, self.u_mean_us, self.u_ref_people, self.border, self.rt, self.near_km, self.min_trips, self.pull_gamma, self.pull_gamma_x];
-        v.iter().chain(&self.onset_km).chain(&self.tail_onset_km).chain(&self.pull_phase_km).chain(self.pull_country_gamma.values()).chain(self.pull_near_gamma.values()).all(|x| x.is_finite() && *x >= 0.)
+        let v = [self.r, self.a, self.d0_km, self.eps, self.g, self.d1_km, self.th, self.eps_t, self.tho, self.border_eps, self.u_mean_us, self.u_ref_people, self.border, self.rt, self.near_km, self.min_trips, self.pull_gamma, self.pull_gamma_x, self.open_area_border];
+        v.iter().chain(&self.onset_km).chain(&self.tail_onset_km).chain(&self.pull_phase_km).chain(self.pull_country_gamma.values()).chain(self.pull_near_gamma.values()).chain(self.border_floors.values()).all(|x| x.is_finite() && *x >= 0.)
             && self.onset_km[1] > self.onset_km[0]
             && self.tail_onset_km[1] > self.tail_onset_km[0]
             && self.pull_phase_km[1] > self.pull_phase_km[0]
@@ -187,23 +221,28 @@ impl Rule {
         }
     }
 }
-/// T-809: the open-border area, the EU 27, Schengen's other members and the UK (ISO 3166 codes as
-/// the rows carry them). A pair in two of its countries takes `OPEN_AREA_BORDER` in place of the
-/// rule's border factor, whatever the origin's income; checked on Channel and Benelux corridors
-/// (notes/T-809.md). pipeline/market_zones.py's normalisers must use the same rule.
-const OPEN_AREA: [&str; 32] = [
-    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "NO", "IS", "CH", "LI", "GB",
-];
-const OPEN_AREA_BORDER: f64 = 0.5;
+/// Per-country-pair long-trip border floor from `Rule`: `border_floors["A|B"]` when present,
+/// else `open_area_border` when both countries belong to `open_area`, else 0.
+fn pair_floor(rule: &Rule, a: &str, b: &str) -> f64 {
+    if !rule.border_floors.is_empty() {
+        let key = if a < b { format!("{a}|{b}") } else { format!("{b}|{a}") };
+        if let Some(&f) = rule.border_floors.get(&key) {
+            return f;
+        }
+    }
+    if rule.open_area.iter().any(|c| c == a) && rule.open_area.iter().any(|c| c == b) {
+        rule.open_area_border
+    } else {
+        0.
+    }
+}
 /// The border factor from a place in country `a` with income `inc` to one in country `b`.
 fn border_factor(rule: &Rule, a: &str, inc: f64, b: &str) -> f64 {
     let general = rule.border * inc.powf(rule.border_eps);
     if a == b {
         1.
-    } else if OPEN_AREA.contains(&a) && OPEN_AREA.contains(&b) {
-        OPEN_AREA_BORDER.max(general)
     } else {
-        general
+        pair_floor(rule, a, b).max(general)
     }
 }
 /// T-276: the onset, where the market takes over from the local layer's outings (0 at

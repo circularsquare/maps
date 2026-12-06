@@ -745,4 +745,28 @@ mod tests {
             assert!((0.0..=1.0).contains(&f), "{p}");
         }
     }
+
+    #[test]
+    fn borders_json_national_factors_and_fi_ru_closed() {
+        let root = format!("{}/..", env!("CARGO_MANIFEST_DIR"));
+        let b: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/pipeline/borders.json")).unwrap()).unwrap();
+        // FI|RU closed symmetrically
+        assert_eq!(border(&b, "FI", "RU"), 0.0);
+        assert_eq!(border(&b, "RU", "FI"), 0.0);
+        // Existing pairs unchanged (US, CA, MX, JP, MY|SG, CN|HK, IL|PS, default, domestic)
+        assert_eq!(border(&b, "US", "CA"), 0.05);
+        assert_eq!(border(&b, "CA", "US"), 0.05);
+        assert_eq!(border(&b, "MX", "US"), 0.08);
+        assert_eq!(border(&b, "MY", "SG"), 0.5);
+        assert_eq!(border(&b, "CN", "HK"), 0.05);
+        assert_eq!(border(&b, "IL", "PS"), 0.01);
+        assert_eq!(border(&b, "FR", "DE"), 0.05);
+        assert_eq!(border(&b, "JP", "KR"), 0.05);
+        assert_eq!(border(&b, "US", "US"), 1.0);
+        assert_eq!(border(&b, "JP", "JP"), 1.0);
+        assert_eq!(border(&b, "FI", "FI"), 1.0);
+        assert_eq!(b["admin1_default"]["US"].as_f64(), Some(0.23));
+        assert_eq!(b["admin1_default"]["JP"].as_f64(), Some(0.5));
+        assert_eq!(b["pack_line_default"].as_f64(), Some(0.5));
+    }
 }

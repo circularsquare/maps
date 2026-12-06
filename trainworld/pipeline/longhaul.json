@@ -23,6 +23,12 @@
  "u_mean_us": 1.2413,
  "u_ref_people": 100000.0,
  "border": 0.26,
+ "open_area": [
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV",
+  "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "NO", "IS", "CH", "LI", "GB"
+ ],
+ "open_area_border": 0.5,
+ "border_floors": {},
  "y_us": 76931.3,
  "notes": "notes/T-376.md",
  "Rt": 0.00473

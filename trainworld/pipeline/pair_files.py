@@ -109,10 +109,79 @@ def unused(work, known):
     return {p: round(p.stat().st_size / 1e6, 1) for p in out}
 
 
+def stale_units(work, reg, units=None, root=ROOT):
+    """Joint solve units whose latest joint file in `work` disagrees with `intercity.solve_units(reg)`
+    on its solved members or its pack list (members + fixed): catches gone ids, reused ids now
+    outside CUT_KM, and missing new neighbours. Returns {unit_name: detail}."""
+    if units is None:
+        import intercity
+        units = intercity.solve_units(reg, root)
+    latest = {}
+    for p, e in files(work, "joint").items():
+        for m in e["solved"]:
+            latest[m] = (p, e)
+    out = {}
+    for u in units:
+        want_solved = set(u["members"])
+        want_packs = want_solved | set(u.get("fixed", ()))
+        hits = {m: latest.get(m) for m in u["members"]}
+        found = {v[0] for v in hits.values() if v is not None}
+        if any(v is None for v in hits.values()):
+            out[u["name"]] = {
+                "members": list(u["members"]),
+                "file": sorted(p.name for p in found) or None,
+                "missing_solved": sorted(m for m, v in hits.items() if v is None),
+                "extra_solved": [],
+                "missing_packs": sorted(want_packs),
+                "extra_packs": [],
+            }
+            continue
+        if len(found) > 1:
+            out[u["name"]] = {
+                "members": list(u["members"]),
+                "file": sorted(p.name for p in found),
+                "missing_solved": [],
+                "extra_solved": [],
+                "missing_packs": [],
+                "extra_packs": [],
+            }
+            continue
+        p, e = next(iter(hits.values()))
+        have_solved, have_packs = set(e["solved"]), set(e["packs"])
+        if have_solved != want_solved or have_packs != want_packs:
+            out[u["name"]] = {
+                "members": list(u["members"]),
+                "file": p.name,
+                "missing_solved": sorted(want_solved - have_solved),
+                "extra_solved": sorted(have_solved - want_solved),
+                "missing_packs": sorted(want_packs - have_packs),
+                "extra_packs": sorted(have_packs - want_packs),
+            }
+    return out
+
+
 def main(argv):
     sys.path.insert(0, str(Path(__file__).parent))
     import shared_lock
     work = ROOT / "data/work"
+    if argv and argv[0] == "stale":
+        reg = shared_lock.read_json(ROOT / "app/src/game/registry.json")
+        stale = stale_units(work, reg, root=ROOT)
+        for name, d in sorted(stale.items()):
+            parts = []
+            if d["missing_solved"]:
+                parts.append(f"unsolved={','.join(d['missing_solved'])}")
+            if d["extra_solved"]:
+                parts.append(f"extra_solved={','.join(d['extra_solved'])}")
+            if d["missing_packs"]:
+                parts.append(f"missing={','.join(d['missing_packs'])}")
+            if d["extra_packs"]:
+                parts.append(f"extra={','.join(d['extra_packs'])}")
+            if isinstance(d["file"], list):
+                parts.append(f"split={','.join(d['file'])}")
+            print(f"{name} ({d['file']}): {' '.join(parts)}")
+        print(f"{len(stale)} stale solve units")
+        return
 
     def known():
         reg = shared_lock.read_json(ROOT / "app/src/game/registry.json")

@@ -48,14 +48,15 @@ import market_rows
 import shared_lock
 from maps_root import MAPS
 import simbin
+import borders
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
 PACKS = ROOT / "data/packs"
-RULE = json.loads((Path(__file__).parent / "longhaul.json").read_text(encoding="utf-8"))
-# T-4634: the commute factors across national borders, for the page (registry `market.national`: its zeros close a
+RULE = borders.load_longhaul()
+# the commute factors across national borders, for the page (registry `market.national`: its zeros close a
 # border to the market's long trips too); outside `market.rule`, whose hash redoes every row
-BORDERS = json.loads((Path(__file__).parent / "borders.json").read_text(encoding="utf-8"))
+BORDERS = borders.load()
 # T-4683: the hand-listed pairs of zones' factors (border_pairs.json), for the page: a sandbox holds a pair's commutes at 1
 # over the factor they were made at, which for these is not the country pair's
 NAMED_PAIRS = {"|".join(sorted((p["a"], p["b"]))): p["factor"] for p in json.loads((Path(__file__).parent / "border_pairs.json").read_text(encoding="utf-8"))["pairs"]}
@@ -183,12 +184,6 @@ def airports_by_zone(reg, only=None):
     return out
 
 
-# T-809: sim/src/demand/intercity.rs `OPEN_AREA` and `OPEN_AREA_BORDER`; keep the two the same
-OPEN_AREA = {"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV",
-             "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "NO", "IS", "CH", "LI", "GB"}
-OPEN_AREA_BORDER = 0.5
-
-
 def cell_excess(r5):
     """T-3240: each H3 r5 cell's pull excess, its place's (market_pull.json `places`) where the place's
     outline holds the cell's centre, else 0."""
@@ -231,7 +226,7 @@ class Field:
         self.a = up((r5.pop + tw5) * inc ** RULE["eps"])
         self.tb = up(r5.pop * inc ** RULE["eps"] * (np.maximum(r5.pop, 1) / RULE["u_ref_people"]) ** RULE["TH"])
         self.inc = [np.minimum(lv.gdp / self.y_us, 1) for lv in (r5, r4, r3)]
-        self.open = np.array([c["iso2"] in OPEN_AREA for c in wf.countries])
+        self.floor = borders.long_floor_matrix(RULE, [c["iso2"] for c in wf.countries])
         # T-3240: the pull's part of each cell's two weights, at full strength (attraction x (pull - 1)), for a
         # trip within its country (its country's gamma) and one across a border; a cell takes the excess of
         # the place whose outline holds its centre
@@ -263,8 +258,7 @@ class Field:
         c = np.concatenate([lv[l].country[ix] for l, ix, _ in parts])
         a, tb, inc = cat(self.a), cat(self.tb), cat(self.inc)
         general = RULE["border"] * inc_o ** RULE["border_eps"]
-        b = np.where(c == country, 1.0,
-                     np.where(self.open[c] & self.open[country], max(OPEN_AREA_BORDER, general), general))
+        b = np.where(c == country, 1.0, np.maximum(self.floor[country, c], general))
         if not self.off[country]:
             # T-3240: the destinations' pull, faded in over its window (intercity.rs `Rule::pull_on`)
             p0, p1 = PULL["phase_km"]
@@ -356,16 +350,16 @@ class Groups:
     def __init__(self, reg, only=None, work=None, rewritten="only"):
         self.reg = {c["id"]: c for c in reg["cities"]}
         self.rows, self.source, self.keys = {}, {}, {}
+        self.rescaled, self.stale = {}, {}
         work = work or ROOT / "data/work"
         only = None if only is None else set(only)
         self.only = only
         self.rewritten = only if rewritten == "only" else None if rewritten is None else set(rewritten)
         want = (lambda h: True) if only is None else only.__contains__
-        # each pair of packs from the newest file covering it (T-786: a country's file covers its own
+        # each pair of packs from the newest file covering it (a country's file covers its own
         # packs' pairs and its fixed neighbours' pairs with them, not the neighbours' among themselves).
         # A file solving a pack replaces all its pairs, those with packs it leaves out included: an
-        # older file's pairs could name an earlier row of the same id (T-1758: Vietnam's tox and
-        # Henan's hag, 3,000 km apart)
+        # older file's pairs could name an earlier row of the same id.
         import intercity
         files = list(intercity.joint_files(work).items())  # oldest first
         later = [set()]  # the packs solved by files newer than each: their pairs here are all replaced
@@ -373,24 +367,71 @@ class Groups:
             later.append(later[-1] | f["solved"])
         later.reverse()
         pairs = {}
+        pair_file = {}
+        own_file = {}
+        own_total = {}
         for (path, f), newer in zip(files, later):
             for k in [k for k in pairs if k[0] in f["solved"] or k[1] in f["solved"]]:
                 del pairs[k]
+                del pair_file[k]
+            for h in f["solved"]:
+                if h not in newer and want(h):
+                    own_file[h] = path
+                    own_total[h] = 0.0
             if only is not None and not (f["homes"] & only) - newer:
                 continue
             g = json.loads(path.read_text(encoding="utf-8"))
             ids = g["packs"]
+            solved = f["solved"]
             for k in range(len(g["trips"])):
-                h, w = ids[g["home_pack"][k]], ids[g["work_pack"][k]]
+                h, w, t = ids[g["home_pack"][k]], ids[g["work_pack"][k]], g["trips"][k]
                 if h not in self.reg or w not in self.reg or not want(h):
-                    continue  # a pack that parked after this solve took its commutes out of the registry (T-997)
-                pairs.setdefault((h, w), []).append((tuple(g["home_zone"][k]), w, tuple(g["work_zone"][k]), g["trips"][k]))
+                    continue  # a pack that parked after this solve took its commutes out of the registry
+                if h != w and h in solved and h not in newer:
+                    # Post-keep_pairs out-commute total from h's own solve (live work packs only),
+                    # before newer neighbour overwrites, so domestic keep_pairs loss never inflates N_h
+                    # and parked work packs are never redistributed onto surviving neighbours.
+                    own_total[h] = own_total.get(h, 0.0) + t
+                pairs.setdefault((h, w), []).append((tuple(g["home_zone"][k]), w, tuple(g["work_zone"][k]), t))
+                pair_file[(h, w)] = path
                 self.source[h] = g["source"]
+        self._rescale_cross_unit(pairs, pair_file, own_file, own_total)
         for (h, _w), lst in pairs.items():
             self.rows.setdefault(h, []).extend(lst)
         self.source = {h: s for h, s in self.source.items() if h in self.rows}
         self.everyday_rows, self.everyday_source = {}, {}
         self.add_everyday(work, only, want)
+
+    def _rescale_cross_unit(self, pairs, pair_file, own_file, own_total):
+        """Conserve each home pack's out-commute total from its own solve (`K_h`) when newer
+        neighbour solves overwrite some of its cross-pack pairs: scale other-file pairs by
+        `s = (K_h - O_h) / N_h` when `s` is within `[0.5, 2.0]`, else leave unscaled and mark stale."""
+        by_home = {}
+        for h, w in pairs:
+            if h != w:
+                by_home.setdefault(h, []).append((h, w))
+        for h, keys in by_home.items():
+            if h not in own_file:
+                continue
+            fh = own_file[h]
+            own_sum, other_sum, other_keys = 0.0, 0.0, []
+            for key in keys:
+                tot = sum(r[3] for r in pairs[key])
+                if pair_file[key] == fh:
+                    own_sum += tot
+                else:
+                    other_sum += tot
+                    other_keys.append(key)
+            if other_sum <= 0.0:
+                continue
+            s = (own_total[h] - own_sum) / other_sum
+            if 0.5 <= s <= 2.0:
+                if abs(s - 1.0) > 1e-12:
+                    for key in other_keys:
+                        pairs[key] = [(hz, wid, wz, t * s) for hz, wid, wz, t in pairs[key]]
+                    self.rescaled[h] = s
+            else:
+                self.stale[h] = s
 
     def add_everyday(self, work, only, want):
         """T-1175: everyday outings across zone lines (pipeline/cross_everyday.py), each drawing pack's

@@ -17,6 +17,7 @@ import { PERIODS } from "./periods";
 import type { MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
+import LONGHAUL from "../../../pipeline/longhaul.json";
 
 /** A place's market row, the fields read here. */
 export interface MarketRow {
@@ -50,8 +51,12 @@ interface Rule {
   tail_onset_km: [number, number]; border_eps: number; border: number; Rt: number; near_km: number;
   pull_gamma?: number; pull_gamma_x?: number; pull_phase_km?: [number, number]; pull_off?: string[]; pull_country_gamma?: Record<string, number>;
   pull_near_gamma?: Record<string, number>;
+  open_area?: string[]; open_area_border?: number; border_floors?: Record<string, number>;
 }
 const RULE = REGISTRY.market.rule as Rule;
+const DEFAULT_OPEN_AREA = new Set(LONGHAUL.open_area);
+const DEFAULT_OPEN_AREA_BORDER = LONGHAUL.open_area_border;
+const DEFAULT_BORDER_FLOORS = LONGHAUL.border_floors as Record<string, number>;
 
 const EARTH_R = 6371008.8;
 export const ROAD_DETOUR = 1.25;
@@ -71,8 +76,6 @@ export const AIR_NO_DIRECT_MIN = 60;
 export const AIR_FARE_USD = 100;
 export const AIR_USD_PER_KM = 0.05;
 const BETA = 0.1, DAMP_MIN = 60;
-const OPEN_AREA = new Set(["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "NO", "IS", "CH", "LI", "GB"]);
-const OPEN_AREA_BORDER = 0.5;
 const HOKKAIDO_LAT = 41.4;
 
 /** A car carried over water: the fare per car in dollars and the minutes beyond the straight drive
@@ -400,11 +403,21 @@ const tail = (d: number) => {
   return on === 0 || RULE.Rt === 0 ? 0 : on / Math.max(d, RULE.D1_km) ** RULE.G;
 };
 const income = (r: MarketRow) => Math.min(r.inc, 1);
+/** Per-country-pair long-trip border floor from `RULE`, falling back to `pipeline/longhaul.json`
+ * when `registry.market.rule` predates these fields (intercity.rs `pair_floor`). */
+function pairFloor(a: string, b: string): number {
+  const floors = RULE.border_floors ?? DEFAULT_BORDER_FLOORS;
+  const f = floors[a < b ? `${a}|${b}` : `${b}|${a}`];
+  if (f !== undefined) return f;
+  const area = RULE.open_area;
+  const inArea = area ? area.includes(a) && area.includes(b) : DEFAULT_OPEN_AREA.has(a) && DEFAULT_OPEN_AREA.has(b);
+  return inArea ? (RULE.open_area_border ?? DEFAULT_OPEN_AREA_BORDER) : 0;
+}
 /** The rule's border factor from place p to place q (intercity.rs `border_factor`). */
 function ruleBorder(p: MarketRow, q: MarketRow): number {
   const general = RULE.border * income(p) ** RULE.border_eps;
   if (p.country === q.country) return 1;
-  return OPEN_AREA.has(p.country) && OPEN_AREA.has(q.country) ? Math.max(OPEN_AREA_BORDER, general) : general;
+  return Math.max(pairFloor(p.country, q.country), general);
 }
 const CLOSED = new Set(CLOSED_BORDERS);
 /** T-4632, T-4634: what the long trips' border factor between two countries is multiplied by (intercity.rs `Borders`):
@@ -545,8 +558,8 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
   const nearOf = (i: number) => (x.near[i] ??= new Map(all[i].near.map(([q, t]) => [q, t])));
   const codes = [...new Set(all.map((r) => r.country))], ci = new Map(codes.map((c, i) => [c, i]));
   const cOf = Int32Array.from(all, (r) => ci.get(r.country)!), me = ci.get(a) ?? -1;
-  const open = Uint8Array.from(codes, (c) => (OPEN_AREA.has(c) ? 1 : 0)), meOpen = me >= 0 && open[me] === 1;
-  const rb = (i: number, other: number) => (meOpen && open[other] ? Math.max(OPEN_AREA_BORDER, gen[i]) : gen[i]);
+  const floorWithMe = Float64Array.from(codes, (c) => (me >= 0 && c !== a ? pairFloor(a, c) : 0));
+  const rb = (i: number, other: number) => Math.max(floorWithMe[other], gen[i]);
   const [p0, p1] = RULE.pull_phase_km ?? [50, 150], off = new Set(RULE.pull_off ?? []);
   const pullOff = Uint8Array.from(all, (r) => (off.has(r.country) ? 1 : 0));
   // trips a day from row i to row j's attraction at d km with no border (`directed` at b = 1)
