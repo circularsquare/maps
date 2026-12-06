@@ -47,8 +47,7 @@ don't read it whole. Add a line when a rule is added for a reason worth remember
 ## docs/orchestrator.md
 
 - Edit the handoff with the turn's other bookkeeping, not once per message: Anita, 2026-11-09.
-- No Fable as a model unless she asks: Anita, 2026-11-09 and 2026-11-17. Advisor trial: 2026-11-16.
-- Reports capped at 15 lines: Anita, 2026-11-17; reports had been running 30-60 lines.
+- Reports capped at 10-30 lines (originally 15 lines, Anita 2026-11-17; widened to 10-30 in T-5502): reports had been running 30-60 lines.
 - Stop background work before the final report: on 2026-11-17 an agent left with background work sent its report
   five times.
 - Three versions on one sheet when she asks for a look to change without numbers: Anita, 2026-11-17, T-3586.

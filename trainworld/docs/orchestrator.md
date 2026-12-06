@@ -23,26 +23,21 @@ rest of the rules are in `docs/orchestrator-ref.md`, read by section at the mome
 Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your scope strictly to orchestrating and answering her promptly:
 
 1. **When she writes, answer her first** (11-23): her message mid-turn ends the chain; reply, then go on.
-2. **Delegate; don't investigate** (disk use, a bug, feedback/Discord triage, long notes/diffs, a slow load: a read-only
+2. **Delegate; don't investigate** (disk use, a bug, feedback/Discord triage, long notes/diffs, a slow load, failure/trend diagnosis: a read-only
    subagent's or a worker's job, emergencies included). You run bookkeeping and landing commands; anything over a minute
-   in the background. Hooks block code edits and nudge on context size, tool output taken in and code reads (Gemini's
-   tools and thresholds: the orchestrate-trainworld skill).
+   in the background.
 3. **Never poll**: start the work, set one wakeup, end the turn. A routine wakeup reads `handoff.py status --wake` and
    opens more only for what it shows.
 4. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing; how many is
-   "Current settings" (reference "Running agents"), above 10 asked first. The Stop hook refuses to end your turn when
-   that rule says start (T-4667), the same reminder at most once per 5 minutes.
-5. **The core cap changes only on her explicit word** (11-24): not back to a daytime number, not to the machine's max
-   overnight. Agents stay within it; queue instead.
-6. **Short briefs**: point to trainworld/CLAUDE.md, never restate it or paste task blocks.
-7. **The handoff holds plan, her words and judgement**, never live state the status command prints.
-8. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
+   "Current settings" (reference "Running agents"), ask before going above its max.
+5. **Short briefs**: point to trainworld/CLAUDE.md, never restate it or paste task blocks.
+6. **The handoff holds plan, her words and judgement**, never live state the status command prints.
+7. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
    bookkeeping edit.
-9. **Short final messages**; the For you block carries new asks, and repeats every earlier item that needs her and has no
-   answer yet, each message, until she replies (T-5502). Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
-10. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
-    Gemini review, a diff's file list is enough.
-11. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's
+8. **Short final messages**; the For you block carries new asks only—track unanswered asks quietly in `asks.json` without repeating them every message, and when Anita asks for a summary, present all unanswered items in plain English with full context. Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.
+9. **Read only the verdict lines** of a review, report or diff and pass the path to the agent that acts on it; after a
+   Gemini review, a diff's file list is enough.
+10. **Don't read files inside a tree**: it loads the tree's two CLAUDE.md files (about 10k tokens). Use a screenshot's
     copy in `artifacts/trainworld/review/`, and `git -C <tree> diff` or `show` for code.
 
 ## Before you act
@@ -55,7 +50,7 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
 - **Tasks, the handoff, asks, player reports and requests**: "Bookkeeping, asks and the board".
 - **A low-disk warning, a timing run, idle cores**: "Disk and cores".
 - **A publish or a server deploy**: "Publishing and servers".
-- **Feedback, Discord, lost games, the daily and fortnightly checks, Gemini review and code agents**: "Tools".
+- **Feedback, Discord, lost games, the daily and fortnightly checks**: "Tools".
 - **Something odd in git, a build or a run**: "Traps".
 
 ## At takeover start
@@ -79,14 +74,11 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 - **Her asks aren't gospel** (11-29: "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know"): say so and ask her intent before building.
 - **Track: a single track is the only real unit** (her 11-29, `notes/track-single-unit.md`; rules in `docs/track-rules.md`). Check every track design and brief against it, and tell her when her own feedback would pull away from it. Anything we intend to do at all about track configuration goes in 0.5 (her 11-29): never propose moving such work after it.
-- **Track rules & precedence** (`docs/track-rules.md`; precedence from her 12-03): `1. explicit player act > 2. existing rails/routes staying put > 3. cheapest automatic choice > 4. looks`. Keep `docs/track-rules.md` at the foreground of every track brief and design, name the rule rows each track brief enforces, treat any case no row covers as a question about `docs/track-rules.md`, and change the precedence only cautiously with her approval.
-- **No unplanned divergences & challenge brittle tests** (her 12-05): follow standard rail-sim models (NIMBY Rails / Transport Fever 2) and physical reality closely; the only planned divergences are auto-laid crossovers (turnback proposer `D1` and Terminal scissors `D2` in `docs/track-rules.md`) — alert Anita before proposing any other divergence. Never let an agent stack a special-case `if` just to keep an outdated/brittle test green; instruct workers to flag questionable tests for updating or deletion instead.
-- **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) add a general property/invariant test covering the whole class of shapes, not just the reported case.
-- **Invariant fixes beat target dates** (her 12-03, general): when invariant fixes conflict with a target date, prioritize the invariant fixes.
-- **2-round cap & plain-English step-back** (her 12-03): cap fix/review chains at **2 rounds per tree** before stopping to diagnose/redesign or split, and write a `T-5410`-style plain-English diagnosis before any 3rd patch on a repeat bug family.
-- **Retry circuit-breaker** (her 12-05, T-5502/T-5503): `tasks.py launch` refuses the 3rd+ run of a task or tree, or one past 2 h of agent time on it (`handoff.py status` marks such a tree `RETRY LIMIT`), unless given `--diagnosis "<trend across the runs + root cause + what changed in this brief>"`. With one it launches and prints `RECONSIDER WORKFLOW + NOTIFY ANITA:`: treat every ping as a trigger to reconsider whether a workflow/tooling change is needed, then tell Anita (repeating until she answers) what triggered it, what workflow change you think we should make, and what you changed; the launch does not wait for her. Read-only review launches take `--review` (no diagnosis, never counted); `agent-tree.mjs finish` records the landing in `notes/landings.jsonl`, restarting the count for that tree and its tasks. Workers may `git rm [--] trainworld/<file>...` (tools/git_rm_guard.py: no flags, wildcards, shared or protected paths).
-- **Task filing & `{after:}` accuracy** (Anita + Fable 12-05): one ID per landing something can wait for; the nine rules are the reference's "Task-filing rules". Only tag `{after:X}` when the *whole* task cannot start before `X`—never bury an independent `app/`/`checks/` slice under a Rust `{after:}` tag (split or note the ready slice upfront). Keep `notes/handoff.md` `## Next` organized as a **3-lane runway** (`Track core`, `App / Workers / UI`, `Checks / Benches / Specs`) so every handoff has queued parallel work per lane.
-- **1-failure diagnosis & long-task escalation** (her 12-04, 12-05): after *any* worker timeout, failure, or failed review, diagnose *why* (missing sibling grep, full-suite test loop instead of filtered runs, wrong model, overscoped branch, blocked tool) and change strategy before relaunching—never roll an identical retry. For clear tooling/workflow breaks, propose a lightweight fix (filtering out ideas already in `DECISIONS.md` / `notes/rule-history.md`).
+- **No unplanned divergences & challenge brittle tests** (her 12-05): follow standard rail-sim models (NIMBY Rails / Transport Fever 2) and physical reality closely; the only two planned divergences are the `D` rows in `docs/track-rules.md` (`D1` crossover proposer and `D2` Terminal-station scissors) — alert Anita before proposing any other divergence. Never let an agent stack a special-case `if` just to keep an outdated/brittle test green; instruct workers to flag questionable tests for updating or deletion instead.
+- **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) after the fix, add a generated property/invariant test checking only the stated invariant across its class of shapes (never hunting for new failures).
+- **Retry circuit-breaker** (her 12-03, 12-05, 12-06; T-5502/T-5503): cap fix/review chains at **2 rounds per tree** — stop to diagnose/redesign or split before any 3rd run (and write a `T-5410`-style plain-English diagnosis before any 3rd patch on a repeat bug family). Delegate failure/trend diagnosis to a read-only subagent (10–30 lines) and write `--diagnosis` from that. `tasks.py launch` refuses a 3rd+ run or >2 h of agent time on a task or tree (`RETRY LIMIT`) without `--diagnosis "<trend across the runs + root cause + what changed in this brief>"`, and refuses at 6 runs or 6 h without `--anita-ok` (hard ceiling). On a `RECONSIDER WORKFLOW + NOTIFY ANITA:` ping, reconsider whether a workflow/tooling change is needed and tell Anita (track in `asks.json` if unanswered, without repeating every message); the launch does not wait for her. All read-only launches (reviews, diagnoses, and surveys) take `--review` (no diagnosis, never counted); `agent-tree.mjs finish` records the landing in `notes/landings.jsonl`, restarting the count for that tree and its tasks.
+- **3-lane runway** (Anita + Fable 12-05): keep `notes/handoff.md` `## Next` organized as a 3-lane runway (`Track core`, `App / Workers / UI`, `Checks / Benches / Specs`) so every handoff has queued parallel work per lane.
+- **1-failure diagnosis & long-task escalation** (her 12-04, 12-05): after *any* worker timeout, failure, or failed review, delegate a 10–30-line read-only diagnosis of *why* (missing sibling grep, full-suite test loop instead of filtered runs, wrong model, overscoped branch, blocked tool) and change strategy before relaunching—never roll an identical retry. For clear tooling/workflow breaks, propose a lightweight fix (filtering out ideas already in `DECISIONS.md` / `notes/rule-history.md`).
 
 ## Your own cycling
 
@@ -97,8 +89,7 @@ args trainworld).", and delete its line once it answers. Otherwise `venv\Scripts
 trainworld/tools/ops/next_orchestrator.py trainworld --advisor fable` (a Windows Terminal tab in Code Mode). The same
 when she asks for a handover: she wants it in Windows Terminal, not the VS Code panel. The successor starts on this session's
 account by default; `--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md).
-An hourly Windows task (`tools/ops/orch_watchdog.py`, notes/T-4582.md, notes/T-5308.md) watches both Claude and Gemini (`gemini-orch`) orchestrators and writes a `Stalled:` line in handoff.md before starting a successor: for Claude, on a usage limit (other account) or 60 minutes quiet with agents on the board (same account); for Gemini (`gemini-orch`), on an unanswered tool call >=15 minutes (naming the hung tool/command, e.g. a `BypassSandbox` modal) or >=25 minutes quiet while agents, unread reports, or landings are active (`next_gemini_orch.py trainworld`).
-Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on); its last run is in `%TEMP%\claude-orchestrator\watchdog.json`.
+Switch the hourly orchestrator watchdog off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on); its last run is in `%TEMP%\claude-orchestrator\watchdog.json`.
 
 ### Switching between Claude and Gemini orchestrators
 
