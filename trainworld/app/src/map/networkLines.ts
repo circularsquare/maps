@@ -10,7 +10,7 @@ import { lineBands, type BandState } from "./lineBands";
 import { entryCover, lineRows as rowsOfLine, strokesAlong, type Cover, type EntryRow, type LineRows } from "./lineRows";
 import {
   NO_TRAIN,
-  centreOffsetAt,
+  centreOffsetWalker,
   netLaps,
   netTrust,
   netWork,
@@ -407,6 +407,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
   ms.length = 0;
   let np = 0;
   const laneAt = (k: number) => (typeof dr.lane === "number" ? dr.lane : dr.lane[k]);
+  const centreOff = track ? centreOffsetWalker(track.centre) : null;
   const push = (x: number, y: number, z: number, m: number, l: number) => {
     out[np * 3] = x;
     out[np * 3 + 1] = y;
@@ -432,7 +433,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       }
     }
     // (left of travel)
-    if (track) band[q3 + 2] -= (reverse ? -1 : 1) * centreOffsetAt(track.centre, len > 0 ? (m / len) * track.len : 0, x, y);
+    if (centreOff) band[q3 + 2] -= (reverse ? -1 : 1) * centreOff(len > 0 ? (m / len) * track!.len : 0, x, y);
   };
   push(p[0], p[1], p[2], 0, laneAt(0));
   let ci = 0;

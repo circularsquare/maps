@@ -114,26 +114,38 @@ export function ownRail(ec: EdgeEntry | undefined, t: number | undefined): LaneP
   return ec?.more?.length && t !== undefined && t >= 0 && t <= ec.more.length ? railLane(ec, t) : null;
 }
 
-/** Signed lateral offset (ground m, left looking a to b) of local point (x, y) from centre line `pts` at `s` m along it. */
-export function centreOffsetAt(pts: Float32Array, s: number, x: number, y: number): number {
-  const n = pts.length / 3;
-  if (n < 2) return 0;
-  const target = Math.max(0, s * kAtY(pts[1]));
-  let run = 0, segK = n - 2, f = 1;
-  for (let i = 0; i < n - 1; i++) {
-    const seg = Math.hypot(pts[(i + 1) * 3] - pts[i * 3], pts[(i + 1) * 3 + 1] - pts[i * 3 + 1]);
-    if (run + seg >= target || i === n - 2) {
-      segK = i;
-      f = seg > 1e-9 ? Math.max(0, Math.min(1, (target - run) / seg)) : 0;
-      break;
-    }
-    run += seg;
+const centreLens = new WeakMap<Float32Array, Float64Array>();
+/** cumulative local arc-length at each vertex of polyline `pts`, cached per array */
+function arcLens(pts: Float32Array): Float64Array {
+  let at = centreLens.get(pts);
+  if (!at) {
+    const n = pts.length / 3;
+    at = new Float64Array(n);
+    for (let i = 1; i < n; i++) at[i] = at[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
+    centreLens.set(pts, at);
   }
-  const ax = pts[segK * 3], ay = pts[segK * 3 + 1];
-  const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
-  const d = Math.hypot(dx, dy) || 1;
-  // (local y runs south, so left of (dx, dy) on the ground is (+dy / d, -dx / d))
-  return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y);
+  return at;
+}
+
+/** Signed lateral offset (ground m, left looking a to b) of local point (x, y) from centre line `pts` at `s` m along it.
+ * Stateful monotonic walker: O(1) amortized as `s` increases across calls (resets if `s` steps back). */
+export function centreOffsetWalker(pts: Float32Array): (s: number, x: number, y: number) => number {
+  const n = pts.length / 3;
+  if (n < 2) return () => 0;
+  const at = arcLens(pts), k0 = kAtY(pts[1]), last = n - 2;
+  let segK = 0;
+  return (s: number, x: number, y: number) => {
+    const target = Math.max(0, s * k0);
+    if (target < at[segK]) segK = 0;
+    while (segK < last && at[segK + 1] < target) segK++;
+    const seg = at[segK + 1] - at[segK];
+    const f = seg > 1e-9 ? Math.max(0, Math.min(1, (target - at[segK]) / seg)) : 0;
+    const ax = pts[segK * 3], ay = pts[segK * 3 + 1];
+    const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
+    const d = seg || 1;
+    // (local y runs south, so left of (dx, dy) on the ground is (+dy / d, -dx / d))
+    return ((x - ax - dx * f) * (dy / d) - (y - ay - dy * f) * (dx / d)) / kAtY(y);
+  };
 }
 
 /** T-5473: per rail, its offset off its piece's centre line at each of its points, with each point's share of the way
@@ -145,9 +157,9 @@ export function railOffAt(ec: Pick<EdgeEntry, "pts" | "rails">, t: number, f: nu
   if (!r || r === ec.pts) return 0;
   let p = railProfiles.get(r);
   if (!p) {
-    const n = r.length / 3, cl = drawnLenFrac(ec.pts), rf = drawnLenFrac(r);
+    const n = r.length / 3, cl = drawnLenFrac(ec.pts), rf = drawnLenFrac(r), centreOff = centreOffsetWalker(ec.pts);
     p = new Float64Array(n * 2);
-    for (let i = 0; i < n; i++) (p[i * 2] = rf[i]), (p[i * 2 + 1] = centreOffsetAt(ec.pts, rf[i] * cl[cl.length - 1], r[i * 3], r[i * 3 + 1]));
+    for (let i = 0; i < n; i++) (p[i * 2] = rf[i]), (p[i * 2 + 1] = centreOff(rf[i] * cl[cl.length - 1], r[i * 3], r[i * 3 + 1]));
     railProfiles.set(r, p);
   }
   const n = p.length / 2;
