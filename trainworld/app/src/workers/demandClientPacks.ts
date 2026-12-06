@@ -948,12 +948,14 @@ export class DemandClientPacks {
     this.lastAux.set(id, performance.now());
     if (this.drawnZones().includes(id)) demandAskTurn.value++;
     this.settleWaiters();
+    // (one off screen by now has no close timer from the last sweep)
+    if (!this.auxKeepSet().has(id)) this.sweep();
   }
   private auxMissed(id: CityId, why: string) {
     missed(id, why);
     this.h.auxFetching.delete(id);
     this.h.auxOpen.delete(id);
-    this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => (w.item === id ? (w.f(false), false) : true));
+    this.settleWaiters();
     const tries = (this.auxMiss.get(id)?.tries ?? 0) + 1;
     this.auxMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
   }
@@ -965,14 +967,13 @@ export class DemandClientPacks {
       return Promise.resolve(true);
     }
     if (bareOk && this.h.bareOpen.has(id)) return Promise.resolve(true);
-    if (this.h.fetching.has(id) && !this.h.auxFetching.has(id) && !this.broken.has(id)) {
-      if ((this.auxMiss.get(id)?.until ?? 0) > performance.now()) {
-        if (!bareOk || !this.h.fetchingBare.has(id)) return Promise.resolve(false);
-      } else {
-        this.fetchAux(id);
-      }
-    }
+    if (this.h.fetching.has(id) && (this.auxMiss.get(id)?.until ?? 0) <= performance.now()) this.fetchAux(id);
+    if (!this.auxComing(id, bareOk)) return Promise.resolve(false);
     return new Promise((f) => this.h.onAuxOpen.push({ item: id, bareOk, f }));
+  }
+  /** a `whenAuxOpen` wait for `id` is settled by a download under way, and by nothing else */
+  private auxComing(id: CityId, bareOk?: boolean) {
+    return this.h.auxFetching.has(id) || (!!bareOk && this.h.fetchingBare.has(id));
   }
 
   /** T-4625: zone `id`'s figures of solve `version` could not be drawn, though its newer solve is under way (`gone`): its
@@ -1008,6 +1009,7 @@ export class DemandClientPacks {
   private bareMissed(id: CityId, why: string) {
     missed(id, why);
     this.h.fetchingBare.delete(id);
+    this.settleWaiters();
     const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
     this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
   }
@@ -1197,7 +1199,11 @@ export class DemandClientPacks {
   settleWaiters() {
     const all = this.h.ready === this.h.workers.length;
     this.h.onOpen = this.h.onOpen.filter((w) => ((this.h.opened.has(w.item) && all) || this.h.bareOpen.has(w.item) ? (w.f(true), false) : true));
-    this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => (this.h.auxOpen.has(w.item) || (w.bareOk && this.h.bareOpen.has(w.item)) ? (w.f(true), false) : true));
+    this.h.onAuxOpen = this.h.onAuxOpen.filter((w) => {
+      const open = this.h.auxOpen.has(w.item) || (!!w.bareOk && this.h.bareOpen.has(w.item));
+      if (open || !this.auxComing(w.item, w.bareOk)) w.f(open);
+      return !open && this.auxComing(w.item, w.bareOk);
+    });
   }
 
   unack(item: string) {

@@ -11,7 +11,8 @@ import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWor
 import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, layoutKeep, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { layoutKeep } from "./demandLayoutSpan";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, newSum, onSide, oomNow, passMs, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, state, termOf, trail, unitMsLast, viewOf, waitWake, WHOLE_WAIT_MS, windowShown, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;

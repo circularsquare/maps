@@ -11,7 +11,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, groupOf, held, heldOn, heldQ, inbox, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, trail, versions, viewOf, waitWake, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { auxJobs, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, groupOf, held, heldOn, heldQ, inbox, inHand, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketParts, maskOf, passByRound, passMs, passPrior, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, state, sumsByRound, trail, versions, viewOf, waitWake, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -32,6 +32,8 @@ export type RunState = ReturnType<typeof setupWork>;
 
 /** T-5382 Stage 1, the aux worker: set up a city opened after `version`'s solve so `cellModes` has its subzones. */
 export function setupAuxCity(id: CityId, version: number): boolean {
+  // a solve part way through this zone (`query()` runs in its yields) would mark it held for its own version after
+  if (inHand(id)) return false;
   const a = cities.get(id);
   const job = auxJobs.get(version);
   if (!a || !job) return false;

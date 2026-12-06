@@ -1,12 +1,12 @@
-// T-5382 Stage 1 review-fix invariants: unit tests (Node) and optional quick game run (--game --port 6112).
+// T-5382 Stage 1 invariants: unit tests (Node) and optional quick game run (--game --port 6112).
 //   node trainworld/checks/t5382-aux-invariants.mjs
 //   node trainworld/checks/t5382-aux-invariants.mjs --game --port 6112
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Holding } from '../app/src/workers/demandPlan.ts';
+import { layoutAt, layoutKeep, layoutMatches } from '../app/src/workers/demandLayoutSpan.ts';
 
-// --- 1. Bug 2 unit test: Holding.placed must never place phantom units (unlike Holding.holders) ---
+// --- 1. Holding.placed never places a unit (unlike Holding.holders) ---
 {
   const h = new Holding(2);
   assert.equal(h.placed('bare-city'), undefined, 'unplaced bare city returns undefined');
@@ -20,103 +20,101 @@ import { Holding } from '../app/src/workers/demandPlan.ts';
   assert.deepEqual(h.placedHolders('bare-city-2'), undefined);
 }
 
-// --- 2. Bug 1 & Issue 5 unit test: layoutSpan / layoutAt / layoutKeep / layoutMatches ---
-// Mirrors demandWorkerState.ts's layoutSpan helpers (demandWorkerState imports wasm-bindgen).
+// --- 2. The real layout span (demandLayoutSpan.ts) ---
 {
-  const layoutSpan = new WeakMap();
-  const layoutAt = (a, version, exact = false) => {
-    const s = layoutSpan.get(a);
-    if (s && a.layout_kept()) {
-      if (s.from <= version && version <= s.to) return;
-      if (!exact && version > s.to) s.to = version;
-      else (s.extra ??= new Set()).add(version);
-    } else layoutSpan.set(a, { from: version, to: version });
-  };
-  const layoutKeep = (a, version) => {
-    const s = layoutSpan.get(a);
-    if (s && version > s.to) s.to = version;
-  };
-  const layoutMatches = (a, version) => {
-    const s = a ? layoutSpan.get(a) : undefined;
-    return !!s && ((s.from <= version && version <= s.to) || !!s.extra?.has(version));
-  };
+  // a commute population; `kept` stands for `layout_kept()` after the last `set_network`
+  const pop = () => { const p = { kept: false, layout_kept: () => p.kept }; return p; };
+  const set = (p, version, kept, exact = false) => { p.kept = kept; layoutAt(p, version, exact); };
+  const matching = (p, from, to) => Array.from({ length: to - from + 1 }, (_, k) => from + k).filter((v) => layoutMatches(p, v));
 
-  let kept = false;
-  const api = { layout_kept: () => kept };
+  // monotone solves stretch the span; a solve that keeps the network (no set_network) stretches it too
+  const a = pop();
+  set(a, 8, false); set(a, 9, true); set(a, 10, true);
+  assert.deepEqual(matching(a, 6, 12), [8, 9, 10]);
+  layoutKeep(a, 11);
+  assert.deepEqual(matching(a, 6, 12), [8, 9, 10, 11]);
+  set(a, 12, false);
+  assert.deepEqual(matching(a, 6, 13), [12], 'a changed layout starts a fresh span');
 
-  // Monotone solves v8 -> v9 -> v10 with unchanged layout
-  layoutAt(api, 8);
-  kept = true;
-  layoutAt(api, 9);
-  layoutAt(api, 10);
-  assert.equal(layoutMatches(api, 8), true);
-  assert.equal(layoutMatches(api, 9), true);
-  assert.equal(layoutMatches(api, 10), true);
-  assert.equal(layoutMatches(api, 11), false);
+  // an out-of-order setup with the same layout adds its version alone, not the unchecked ones in between
+  const b = pop();
+  set(b, 10, false); set(b, 12, true);
+  set(b, 8, true, true);
+  assert.deepEqual(matching(b, 6, 13), [8, 10, 11, 12]);
 
-  // Kept cluster advances to v11
-  layoutKeep(api, 11);
-  assert.equal(layoutMatches(api, 11), true);
+  // Undo: L1 at v9, L2 at v10; a v9 request swaps L1 back; v11 (the edit undone) is L1 again: v10 must not match
+  const c = pop();
+  set(c, 9, false); set(c, 10, false);
+  set(c, 9, false, true);
+  assert.deepEqual(matching(c, 8, 12), [9]);
+  set(c, 11, true);
+  assert.equal(layoutMatches(c, 10), false, 'undo: v10 (layout L2) must not match after v11 brings L1 back');
+  assert.equal(layoutMatches(c, 11), true);
+  set(c, 12, true);
+  assert.deepEqual(matching(c, 8, 13), [11, 12], 'a monotone solve from the newest network stretches again');
 
-  // Bug 1: v12 changes layout -> setupAuxCity swaps back to v11 (layout changed) -> v12 must NOT match!
-  kept = false;
-  layoutAt(api, 12);
-  assert.equal(layoutMatches(api, 12), true);
-  assert.equal(layoutMatches(api, 11), false);
+  // Overwrite: a solve that kept the network after an out-of-order swap must not stretch over the swapped layout
+  const d = pop();
+  set(d, 10, false); set(d, 11, false);
+  set(d, 10, false, true);
+  layoutKeep(d, 12);
+  assert.deepEqual(matching(d, 9, 13), [10], 'layoutKeep after a swap leaves v12 to be set up');
 
-  kept = false;
-  layoutAt(api, 11, true); // setupAuxCity(city, 11)
-  assert.equal(layoutMatches(api, 11), true);
-  assert.equal(layoutMatches(api, 12), false, 'after setupAuxCity swaps back to v11, v12 must not match');
-
-  // Re-setting up v12 restores v12
-  kept = false;
-  layoutAt(api, 12, true);
-  assert.equal(layoutMatches(api, 12), true);
-  assert.equal(layoutMatches(api, 11), false);
-
-  // Issue 5: out-of-order setupAuxCity(v8) with layout_kept() === true must NOT falsely include v9..v11
-  kept = true;
-  layoutAt(api, 8, true);
-  assert.equal(layoutMatches(api, 8), true, 'exact v8 matches');
-  assert.equal(layoutMatches(api, 12), true, 'v12 still matches');
-  assert.equal(layoutMatches(api, 9), false, 'unchecked v9 between 8 and 12 must NOT match');
-  assert.equal(layoutMatches(api, 10), false, 'unchecked v10 between 8 and 12 must NOT match');
-  assert.equal(layoutMatches(api, 11), false, 'unchecked v11 between 8 and 12 must NOT match');
+  assert.equal(layoutMatches(undefined, 1), false);
+  assert.equal(layoutMatches(pop(), 1), false, 'no span before the first set_network');
 }
 
-// --- 3. Source invariants covering Bug 1, Bug 2, Issues 3, 5, 6 ---
+// --- 3. Source invariants: the rules in the code that runs only in a game ---
 {
-  const read = (rel) => readFileSync(new URL(`../app/src/workers/${rel}`, import.meta.url), 'utf8');
+  const read = (rel) => readFileSync(new URL(`../app/src/workers/${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  // the text of the method starting `head` (two-space indent), to its closing brace
+  const body = (src, head, close) => {
+    const at = src.indexOf(head), end = src.indexOf(close, at);
+    assert.ok(at >= 0 && end > at, `missing ${head}`);
+    return src.slice(at, end);
+  };
+  const method = (src, head) => body(src, head, '\n  }\n');
+  const fn = (src, head) => body(src, head, '\n}\n');
 
   const wq = read('demandWorkerQuery.ts');
-  assert.ok(/!state\.aux && !!a && sameNet\)\s*\|\|\s*layoutMatches\(api,\s*msg\.version\)/.test(wq),
-    'demandWorkerQuery.ts: aux worker must judge cellModes subs by layoutMatches alone, never sameNet');
+  const modesQ = wq.slice(wq.indexOf('msg.kind === "cellModes"'), wq.indexOf('msg.kind === "station"'));
+  assert.match(modesQ, /let subs = \(!state\.aux && !!a && sameNet\) \|\| layoutMatches\(api, msg\.version\);/,
+    'cellModes: the aux worker judges subzones by layoutMatches alone');
+  assert.match(modesQ, /if \(state\.aux && api && !subs && setupAuxCity\(msg\.city, msg\.version\)\)/, 'cellModes sets up a zone missing the version in aux only');
 
-  const wp = read('demandWorkerPlan.ts');
-  const setupFn = wp.slice(wp.indexOf('export function setupAuxCity'), wp.indexOf('export async function prepareJob'));
-  assert.ok(/exactLayout:\s*true/.test(setupFn), 'setupAuxCity must pass exactLayout: true');
-  assert.ok(/held\.delete\(a\)/.test(setupFn), 'setupAuxCity must clear held for the mutated city');
+  const setup = fn(read('demandWorkerPlan.ts'), 'export function setupAuxCity(');
+  assert.match(setup, /^[^]*?\{\s*(\/\/[^\n]*\n\s*)*if \(inHand\(id\)\) return false;/, 'setupAuxCity refuses first a zone a solve has in hand');
+  assert.match(setup, /exactLayout: true/, 'setupAuxCity sets up exact');
+  assert.match(setup, /setUpPops\(jc, \[a\]\);\s*held\.delete\(a\);\s*return true;/, 'setupAuxCity clears held after the set-up');
 
-  const ws = read('demandWorkerSolve.ts');
-  assert.ok(/layoutKeep\(p,\s*job\.version\)/.test(ws), 'finishJob must advance layoutSpan for kept aux clusters');
+  const finish = fn(read('demandWorkerSolve.ts'), 'function finishJob(');
+  assert.match(finish, /if \(state\.aux\) \{\s*for \(const c of state\.jobClusters\) if \(!dirty\.includes\(c\)\) for \(const p of c\.pops\) if \(p instanceof DemandApi\) layoutKeep\(p, job\.version\);/,
+    'finishJob stretches the span of kept aux clusters');
+  assert.match(read('demandWorkerTools.ts'), /set_network\([^)]*\);\s*if \(p instanceof DemandApi\) layoutAt\(p, ctx\.version, ctx\.exactLayout\);/,
+    'every set_network of a commute population records the span');
 
   const dq = read('demandQueries.ts');
-  const zsqFn = dq.slice(dq.indexOf('private zoneSq('), dq.indexOf('lastReg ='));
-  assert.ok(!/solvingHolders\(/.test(zsqFn), 'zoneSq must not call solvingHolders (would place bare zones)');
-  assert.ok(/placedHolders\(city\)/.test(zsqFn), 'zoneSq must read placedHolders(city)');
-  const pr = read('demandProgress.ts');
-  assert.ok(!/solvingHolders\(/.test(pr), 'demandProgress must not call solvingHolders (would place bare zones)');
-  assert.ok(/whenAuxOpen\(id,\s*true\)/.test(dq), 'cityCells must pass bareOk=true to whenAuxOpen');
-  assert.ok(/whenAuxOpen\(city\)/.test(dq), 'cellModes must require full auxOpen (bareOk=false)');
+  const zsq = method(dq, 'private zoneSq(');
+  assert.doesNotMatch(zsq, /solvingHolders\(/, 'zoneSq must not call solvingHolders (would place bare zones)');
+  assert.match(zsq, /isBare\(city\)/, 'zoneSq skips the holder lookup for bare zones');
+  assert.match(zsq, /placedHolders\(city\)/, 'zoneSq reads placedHolders(city)');
+  assert.doesNotMatch(read('demandProgress.ts'), /solvingHolders\(/, 'demandProgress must not call solvingHolders');
+  assert.match(method(dq, 'cityCells(zone?'), /whenAuxOpen\(id, true\)/, 'cityCells takes a bare copy (bareOk)');
+  const modes = method(dq, 'cellModes(everydayToo');
+  assert.match(modes, /whenAuxOpen\(city\)/, 'cellModes needs the zone open in aux');
+  assert.doesNotMatch(modes, /whenAuxOpen\(city, /, 'cellModes takes no bare copy');
 
   const dp = read('demandClientPacks.ts');
-  const whenFn = dp.slice(dp.indexOf('whenAuxOpen('), dp.indexOf('markUnreadable('));
-  assert.ok(/bareOk && this\.h\.bareOpen\.has\(id\)/.test(whenFn), 'whenAuxOpen shortcuts on bareOpen only when bareOk');
-  assert.ok(/this\.auxMiss\.get\(id\)\?\.until/.test(whenFn), 'whenAuxOpen respects auxMiss backoff');
-  const openedFn = dp.slice(dp.indexOf('private auxOpened('), dp.indexOf('private auxMissed('));
-  assert.ok(/this\.lastAux\.set\(id,\s*performance\.now\(\)\)/.test(openedFn), 'auxOpened records lastAux timestamp');
-  assert.ok(/demandAskTurn\.value\+\+/.test(openedFn), 'auxOpened bumps demandAskTurn for drawn zones');
+  const when = method(dp, '  whenAuxOpen(');
+  assert.match(when, /if \(bareOk && this\.h\.bareOpen\.has\(id\)\) return Promise\.resolve\(true\);/, 'whenAuxOpen shortcuts on bareOpen only when bareOk');
+  assert.match(when, /\(this\.auxMiss\.get\(id\)\?\.until \?\? 0\) <= performance\.now\(\)\) this\.fetchAux\(id\);/, 'whenAuxOpen respects the auxMiss backoff');
+  assert.match(when, /if \(!this\.auxComing\(id, bareOk\)\) return Promise\.resolve\(false\);\s*return new Promise/, 'whenAuxOpen waits only for a download under way');
+  assert.match(method(dp, '  settleWaiters('), /!this\.auxComing\(w\.item, w\.bareOk\)\) w\.f\(open\)/, 'settleWaiters ends waits nothing will settle');
+  for (const head of ['private auxMissed(', 'private bareMissed(']) assert.match(method(dp, head), /this\.settleWaiters\(\);/, `${head} settles waits`);
+  const opened = method(dp, 'private auxOpened(');
+  assert.match(opened, /this\.lastAux\.set\(id, performance\.now\(\)\)/, 'auxOpened records lastAux');
+  assert.match(opened, /if \(this\.drawnZones\(\)\.includes\(id\)\) demandAskTurn\.value\+\+;/, 'auxOpened asks again for drawn zones');
+  assert.match(opened, /if \(!this\.auxKeepSet\(\)\.has\(id\)\) this\.sweep\(\);/, 'auxOpened sweeps a zone already off screen');
 }
 
 console.log('t5382-aux-invariants (unit): ok');
@@ -156,23 +154,26 @@ if (process.argv.includes('--game')) {
       const activeModes = await c.queries.cellModes(true, 'bos');
       const bosPlaced = c.holding?.placed('bos');
 
-      // Spy on holding.holders before panning to Philadelphia to catch any unexpected placement
+      // every unit placed in Holding from here on (worker 0 is a placement too)
       const placedBy = [];
       if (c.holding) {
         const orig = c.holding.holders.bind(c.holding);
         c.holding.holders = (unit, cost, mem) => {
-          if (unit !== 'bos' && !c.holding.placed(unit)) placedBy.push({ unit, stack: new Error().stack.split('\n').slice(1, 5).join(' | ') });
+          if (c.holding.placed(unit) === undefined) placedBy.push({ unit, stack: new Error().stack.split('\n').slice(1, 5).join(' | ') });
           return orig(unit, cost, mem);
         };
       }
 
-      // Pan to an off-screen bare city (Philadelphia) to verify bare bubbles & Bug 2 (never placed in Holding)
+      // Pan to an off-screen bare city (Philadelphia): bare bubbles, never placed in Holding
       window.tw.map.jumpTo({ center: [-75.1652, 39.9526], zoom: 11 });
       await new Promise((r) => setTimeout(r, 1500));
       const bareCity = window.twDemand.activeCity.peek();
       const bareCells = await c.queries.cityCells(bareCity);
       const bareModes = await c.queries.cellModes(true, bareCity);
       const barePlaced = c.holding ? c.holding.placed(bareCity) : 'no-holding';
+
+      // a zone nothing will open in aux: cellModes's wait ends at once instead of hanging
+      const nowhere = await Promise.race([c.packs.whenAuxOpen('zz-none'), new Promise((r) => setTimeout(() => r('hung'), 2000))]);
 
       // Evict bos from aux and query its cells & bubbles on demand while panned away in Philadelphia
       c.workers[c.auxAt].postMessage({ kind: 'close', ids: ['bos'] });
@@ -195,6 +196,7 @@ if (process.argv.includes('--game')) {
         bareModesLen: bareModes?.homeDrive?.length ?? 0,
         barePlaced,
         placedBy,
+        nowhere,
         offCellsN: offCells?.n ?? 0,
         offModesLen: offModes?.homeRail?.length ?? 0,
         auxReopenedBos: c.auxOpen.has('bos'),
@@ -208,7 +210,9 @@ if (process.argv.includes('--game')) {
     assert.ok(res.bosPlaced !== undefined, 'solved city bos is placed in Holding');
     assert.ok(res.activeCellsN > 0 && res.activeModesLen > 0, 'active solved city cells & bubbles loaded');
     assert.ok(res.bareCellsN > 0 && res.bareModesLen > 0, 'panned bare city cells & bubbles loaded');
-    assert.equal(res.barePlaced, undefined, 'Bug 2: bare city must NOT be placed in Holding');
+    assert.equal(res.barePlaced, undefined, 'bare city must NOT be placed in Holding');
+    assert.deepEqual(res.placedBy, [], 'nothing is placed in Holding by panning to a bare zone or reading its figures');
+    assert.equal(res.nowhere, false, 'whenAuxOpen of a zone nothing opens resolves false at once');
     assert.ok(res.offCellsN > 0 && res.offModesLen > 0, 'evicted off-screen solved city cells & bubbles reopened on demand');
     assert.equal(res.auxReopenedBos, true, 'off-screen solved city reopened in aux on demand');
     assert.equal(errors.length, 0, `expected 0 errors, got: ${errors.join('; ')}`);

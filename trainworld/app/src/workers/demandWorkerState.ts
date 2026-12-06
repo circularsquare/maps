@@ -116,25 +116,6 @@ export const roundsHeld: number[] = [];
  */
 export const sumsByRound = new Map<string, { mask: number; sums: Float32Array; everyday: Float32Array | null }>();
 export type Sums = { mask: number; sums: Float32Array; everyday: Float32Array | null };
-/** T-4265: per commute population, the versions whose subzone layout matches its current `set_network` state:
- * `[from, to]` from monotone solves where `layout_kept()` held, plus any out-of-order `setupAuxCity` versions in `extra`. */
-export const layoutSpan = new WeakMap<DemandApi, { from: number; to: number; extra?: Set<number> }>();
-export function layoutAt(a: DemandApi, version: number, exact = false) {
-  const s = layoutSpan.get(a);
-  if (s && a.layout_kept()) {
-    if (s.from <= version && version <= s.to) return;
-    if (!exact && version > s.to) s.to = version;
-    else (s.extra ??= new Set()).add(version);
-  } else layoutSpan.set(a, { from: version, to: version });
-}
-export function layoutKeep(a: DemandApi, version: number) {
-  const s = layoutSpan.get(a);
-  if (s && version > s.to) s.to = version;
-}
-export function layoutMatches(a: DemandApi | undefined, version: number): boolean {
-  const s = a ? layoutSpan.get(a) : undefined;
-  return !!s && ((s.from <= version && version <= s.to) || !!s.extra?.has(version));
-}
 /**
  * A city's bubble sums for `rounds` of a solve, kept for `subSums` and sent unasked with the last
  * round (`kept`: by day, already worked out). The day shown's always, since a day other than a

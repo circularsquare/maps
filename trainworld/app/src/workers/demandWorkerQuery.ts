@@ -9,7 +9,8 @@ import { addIntercity } from "./demandSums";
 import { stepOf } from "./exactSum";
 import { everydayPartners } from "./demandWorkerMarket";
 import { setupAuxCity } from "./demandWorkerPlan";
-import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, layoutMatches, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
+import { layoutMatches } from "./demandLayoutSpan";
+import { bare, cities, cityGroup, died, everyday, everydayModes, groupOf, isHeld, isPanic, MARKET_OF, maskOf, nodeLocal, ready, roundsHeld, squares, state, sumsByRound, versions, viewOf, withNone, type JobCluster, type Query, type Squares, type Version } from "./demandWorkerState";
 
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
