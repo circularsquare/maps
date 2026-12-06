@@ -3,8 +3,14 @@
 Surveyed 129 `*_tests.rs`/`tests.rs` files + 28 inline test blocks under `trainworld/sim/src/track/`.
 Target savings: **~1,250–1,300 net lines removed** across ~84 files (`wasm/test_util.rs` does not exist yet).
 
+## Deletes
+files: (none)
+symbols: whole_line_count_edit_timing
+net lines: <= 0
+
 ## Wiring
-- Declare `#[cfg(test)] pub(crate) mod test_util;` directly in `trainworld/sim/src/track/wasm.rs` (NOT inside private `wasm/tests.rs`, so `stubturn_tests`, `balloon_tests`, `wrongway_tests`, `spread_tests`, `turns_tests`, `template_tests`, `snapshot.rs`, `runs_tests`, `impact_tests`, and `net/cycle_tests` can all import `crate::track::wasm::test_util::*`).
+- Declare `#[cfg(test)] #[path = "tests/util.rs"] pub(crate) mod test_util;` directly in `trainworld/sim/src/track/wasm.rs` (NOT inside private `wasm/tests.rs`, so `stubturn_tests`, `balloon_tests`, `wrongway_tests`, `spread_tests`, `turns_tests`, `template_tests`, `snapshot.rs`, `runs_tests`, `invariants_tests`, `impact_tests`, and `net/cycle_tests` can all import `crate::track::wasm::test_util::*`). Placing the file at `wasm/tests/util.rs` (rather than `wasm/test_util.rs`) matches `line-limit.mjs`'s `EXEMPT` regex `/(^|\/)tests(\.rs$|\/)/`, so `checks/deletes.mjs`'s non-test `net lines: <= 0` gate passes (the ~1,250–1,300 line reduction is in exempt `*_tests.rs` files, while inline `#[cfg(test)]` dedup in `snapshot.rs`/`lines.rs` keeps non-test net lines <= 0).
+- Delete `whole_line_count_edit_timing` probe from `trainworld/sim/src/track/tests.rs:1084` (per `TASKS.md` T-5490 Goal).
 - In `wasm/tests.rs`, replace duplicate `api`/`free`/`live_edges` with `pub(super) use super::test_util::*;` (careful with `wasm/tests/*.rs` shadowing).
 
 ## Core Helpers to Consolidate
@@ -26,4 +32,8 @@ Target savings: **~1,250–1,300 net lines removed** across ~84 files (`wasm/tes
 ## Cross-File Re-export Chains to Update Cleanly
 - `wasm/trackpaths_tests.rs` `pub(super)` (`api, free, ends, node_near, at_node, piece`) -> imported by `conns_tests`, `platpic_tests`, `slot_parity_tests`.
 - `wasm/stubturn_tests.rs` `pub(crate)` (`api, edge_at, node_near, double, draw_xo, station`) -> imported by `net/cycle_tests`, `balloon_tests`, `wrongway_tests`.
-- `wasm/double_tests.rs` `lay_test_crossover` -> called by `runs_tests.rs:405`.
+- `wasm/double_tests.rs` `lay_test_crossover` (line 501) -> called by `runs_tests.rs:405` and `invariants_tests.rs:195`.
+
+## T-5414 & T-5476 Sensitivity
+- `T-5414` (`strict-cycle-option-a`): `set_auto_crossovers` currently appears in 66 files under `sim/src/track/`; re-verify which test files still opt out after `T-5414` lands before finalizing `api_no_auto()` vs `api_rich()`. Also `stubturn_tests.rs`, `balloon_tests.rs`, `wrongway_tests.rs`, `net/cycle_tests.rs`, `turns_tests.rs`, `crossover_tests.rs`, and `exact_tests.rs` are in `T-5414`'s blast radius.
+- `T-5476` overlap: see `notes/T-5476.md` ("Overlap with T-5490"). Recommended to run strictly after `T-5476` (at minimum, never touch `wasm/twin_tests.rs`, which `T-5476` deletes).
