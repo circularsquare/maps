@@ -579,8 +579,8 @@ export interface LineEntry {
   termExt: readonly number[];
 }
 /** (`LineEntry.bits`) its last segment came back a step (`StrokeBuilder.popped`); its band's width share zeroed (alone on
- * single track); drawn in its band (`bandPoints`) */
-const BITS_POPPED = 1, BITS_ZEROED = 2, BITS_BANDED = 4;
+ * single track); drawn in its band (`bandPoints`); also emitted a mirrored partner track stroke (two `add`s, not copyable) */
+const BITS_POPPED = 1, BITS_ZEROED = 2, BITS_BANDED = 4, BITS_MIRROR = 8;
 
 /** T-4153: per entry of `p`, the entry of `q` it stands for where the two are alike but for one stretch (-1 inside it) */
 function alikeEntries(q: readonly number[], p: readonly number[]): Int32Array {
@@ -1290,19 +1290,16 @@ export function buildLines(
             const banded = !!band && served;
             // T-3158: a line alone on single track keeps a line's width (`addEntry`); T-4034: and alone on a piece drawn track by track
             const zero = banded && ((ends?.tracks === 1 && !isCrossoverEdge(e)) || !!own) && (bands.order.get(e)?.length ?? 0) < 2;
-            const how = (banded ? BITS_BANDED : 0) | (zero ? BITS_ZEROED : 0), ko = was ? was[k] : -1;
-            const a0 = ko >= 0 ? old!.firstStroke[ko] : -1;
             const mirrorPartner = served && !!l.runRows?.mirror && !!edgesSeen.get(e)?.more?.length && en && en.pair >= 0 ? (en.pair === en.track ? en.track + 1 : en.pair) : -1;
+            const how = (banded ? BITS_BANDED : 0) | (zero ? BITS_ZEROED : 0) | (mirrorPartner >= 0 ? BITS_MIRROR : 0), ko = was ? was[k] : -1;
+            const a0 = ko >= 0 ? old!.firstStroke[ko] : -1;
             const termTouch = (k === 0 || k === lastK) && (termKey.length > 0 || (old?.termExt.length ?? 0) > 0);
-            if (!termTouch && a0 >= 0 && (old!.bits![ko] & ~BITS_POPPED) === how && keptEdge(e) && sameEntryRows(old!.rows, ko, lr, k) && (old!.sides[ko] ?? -1) === side && !cuts && !old!.cuts[ko] && (old!.strokes.flags[a0] & ~F_EASE) === flags && (!banded || netTrust || sameKnots(old!.band!, ko - old!.pathStart, band!, k - runStart))) {
+            if (!termTouch && mirrorPartner < 0 && a0 >= 0 && (old!.bits![ko] & ~BITS_POPPED) === how && keptEdge(e) && sameEntryRows(old!.rows, ko, lr, k) && (old!.sides[ko] ?? -1) === side && !cuts && !old!.cuts[ko] && (old!.strokes.flags[a0] & ~F_EASE) === flags && (!banded || netTrust || sameKnots(old!.band!, ko - old!.pathStart, band!, k - runStart))) {
               d = lines.copy(old!.strokes, a0, oldEnd![ko], d, (old!.bits![ko] & BITS_POPPED) !== 0, stretchOf);
               bits[k] = old!.bits![ko];
               netWork.entries++;
               netWork.entriesAll++;
-              if (served) {
-                recordEmitted(e, !!own, t, winFrom(windows, k), winTo(windows, k));
-                if (mirrorPartner >= 0) recordEmitted(e, true, mirrorPartner, winFrom(windows, k), winTo(windows, k));
-              }
+              if (served) recordEmitted(e, !!own, t, winFrom(windows, k), winTo(windows, k));
             } else {
               d = cuts ? addCut(k, dr, !!own, t, d, parts!, cuts, (cutStrokes[k] = []), en?.tracks) : addEntry(k, dr, !!own, d, stretchOf);
               bits[k] = how | (lines.popped ? BITS_POPPED : 0);
