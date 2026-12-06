@@ -6,7 +6,7 @@ import type { InvariantBreak } from "./protocolState";
 import { cs, send } from "./clockState";
 import { game } from "./clockMain";
 import { followUp } from "./clockFollowUp";
-import { isPanic, MODEL_RESTORED, panicState, recover } from "./clockPanic";
+import { isPanic, MODEL_RESTORED, panicState, quiet, recover } from "./clockPanic";
 import { i5Breaks } from "./railPolylines";
 
 const TICK_MS = 200;
@@ -18,6 +18,7 @@ let queue: number[] = [];
 let sweptGame = -1;
 let opening = false;
 let queued = false;
+let drawnDirty = false;
 
 export function startInvariants() {
   on = true;
@@ -37,11 +38,11 @@ function checkDrawn(model: NonNullable<typeof cs.api>) {
   if (breaks.length) send({ kind: "invariants", breaks: breaks.map((b) => ({ ...b, name: model.line_name(b.line) })) });
 }
 
-/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4), and I5 */
+/** after an edit's follow-up: the lines it changed, and the breaks its apply noted (I3, I4); full-map I5 waits for a quiet sweep */
 export function checkEditInvariants() {
   if (!on || !cs.api) return;
   post(cs.api.check_invariants_edit());
-  checkDrawn(cs.api);
+  drawnDirty = true;
 }
 
 function tick() {
@@ -58,15 +59,20 @@ async function sweepSome() {
     // (a model rebuilt after a panic starts its switch off again)
     model.set_invariants(true);
     const lines = () => Array.from(model.invariant_lines()).reverse();
-    // (I5 reads every line at once, so once a lap)
+    // (I5 reads every line at once, so once a lap or once quiet after an edit)
     if (sweptGame !== game) {
       sweptGame = game;
       queue = lines();
       opening = true;
+      drawnDirty = false;
       checkDrawn(model);
     } else if (!queue.length) {
       queue = lines();
       opening = false;
+      drawnDirty = false;
+      checkDrawn(model);
+    } else if (drawnDirty && quiet()) {
+      drawnDirty = false;
       checkDrawn(model);
     }
     const ids = queue.splice(Math.max(0, queue.length - (opening ? OPEN_LINES : IDLE_LINES)));
