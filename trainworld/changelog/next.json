@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c391",
+      "text": "pick one track at a time with the Select tool or Ctrl+click, and Shift+click to select the same track all the way to another segment",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5542",
+      "by": "t5542-select-single-track",
+      "at": "2026-12-06T23:15:20Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c390",
+      "text": "Double clicking blueprint track now only selects it, without adding a point or showing the 5 m alert. Points are added with Add point in the selection bar.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5541",
+      "by": "t5541-select-dblclick",
+      "at": "2026-12-06T23:01:06Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c389",
+      "text": "Moving one train on a line that keeps a headway and waits at passing tracks no longer takes a train off the line or changes the other trains' waits at passing tracks.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5536",
+      "by": "t5536-shinkansen-trace",
+      "at": "2026-12-06T22:00:58Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c388",
       "text": "Thin land bridges and isthmuses like Panama on large country-scale schematic maps stay joined as continuous land instead of splitting into disconnected islands.",
       "edited": null,

@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-06 (Anita, T-5544, T-5490): No R3 exception for changing track count (`rebuild` 1/2/4): keep existing rails stationary at their `TrackRec::off` (add new rails beside/outside them and drop removed ones in place) rather than re-centering the bundle.
 - 2026-12-06 (Anita): Use Gemini Neon for all Track-core coding, backed by Claude Opus ("Fable") planning beforehand and Opus adversarial review before landing. Batch small Track fixes, keep warm trees across multi-stage migrations, parallelize disjoint work, and hold `/trainsworld/beta/` until core simplification is done.
 - 2026-12-06 (Anita, T-5522): Consolidate the 5 track-split/join reference remap sites into one shared remap helper after T-5484 (Option B, ~1 stage, zero save-format change) instead of adding permanent rail IDs; revisit only if split bugs still bite post-T-5484 (`notes/T-5522-design.md`).
 - 2026-12-06 (Anita): Keep the stable point short: routing bugs in the dual-router/simple-vs-exact area wait for T-5472 instead of patching code about to be deleted, unless they break an invariant; tell Anita which of her reported bugs are waiting on T-5472.
@@ -167,6 +168,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-12-06 (Anita, T-5543): Expand R27 after T-5472 so trains may reverse right past a branch/crossover on two-way track rather than having to run out to the next dead-end spur.
+- 2026-12-06 (Anita, T-5536): Keep scheduling by train count alongside headways (players like it and want low-frequency train-count options like 1 train/day), keep the averaged fallback at rare passing-track boundary counts like (11, 12), and do not pursue a headways-only rewrite.
 - 2026-12-02 (Anita): In Exact stops mode, never automatically add or remove stops, always allow manually removing any stop, and disallow stopping at the same platform twice (same station on different platforms is fine; same platform twice only via explicit "Add a stop after"). Active bubbles always show a unique stop number.
 - 2026-12-02 (Anita, T-5233): Dropped loop-length slack heuristics (`CARRY_SLACK_S`, `TURN_SLACK_S`) and the 600 s terminus reversal penalty (`Arrived::Terminus`), so default routing picks the fastest path and prefers turnback crossovers over far end loops (use waypoints or exact stops for slower loops). Replaces T-3021. notes/T-5233.md
 - 2026-12-02 (Anita): In Pick platforms (exact mode), never override or shift a player's clicked platform to another track or platform; either accept the exact platform chosen or refuse with a clear reason.

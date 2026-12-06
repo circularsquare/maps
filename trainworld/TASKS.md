@@ -102,10 +102,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 14 CellLevels.carry optimization landed with 0 checkPatch errors on NYC, remaining: measure combined gain on Asia and NYC edit_bench plus optional edgeLinesPatched or setLayers wm buffer cuts.
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
-- T-4358 [P3] {L:edit-speed} {after:T-4442} Trips dropped when an edit settles a click's services (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
-  - Context: Still live; 1-line Rust + 1 TS expression fix plan ready in notes/T-4352-T-4358-check.md (drop settled_running clear in edits.rs:339 + OR take_settled_running into trips).
-  - Goal: Those lines' trains drawn on their new runs right after the edit, not at the next hour.
-  - Other: artifacts/trainworld/reviews/review31-buyfix.md
 - T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms
   - Context: Stage 6 + Priority 1 pure-TS incremental touchedRows flags and begin reuse landed (stateRowsParts.test + incremental-state-rows 10/10 PASS; Claude Sonnet audit PASS). Left: 1 perf_bench NYC + Asia edit_bench clickrun timing once rebuildq clears.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
@@ -133,8 +129,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-4053 [P3] {L:borders} Border factors where crossing is easy (taking, 2026-12-06, agent t4053-b1-border-table)
-  - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
+- T-4053 [P3] {L:borders} Border factors where crossing is easy
+  - Context: Part A A0 and A2-A3 landed (opt-in taper_km=0 default, US excluded, 5-10 km seams ramp + river-gap bridge; 10/10 bin tests, 17/17 test_seams); Part B split into T-5538 and T-5539. Left: Part A A1-A2 census fitting (DE/FR/GB/NL/IT/JP) and post-rebuildq combined re-solve.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
@@ -449,9 +445,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Overtake plans are pairwise, so a local's waits for several faster lines are added up.
   - Goal: Measured on a three-line test, then changed only if it matters.
   - Other: notes/T-2228.md section 8
-- T-5536 [P2] {L:passing-tracks} Investigate Shinkansen passing-timing failures at 11-12 and 30-10 (taking, 2026-12-06, agent t5536-shinkansen-trace)
-  - Context: Opus review of T-5525 (artifacts/trainworld/claude-reviews/t5525-t5526-t5511-opus-review.md): raising Terminal arrival stub capacity 15->30 tph shifted 3 Shinkansen timing cases ((11,12) counts, 30/10 and 24/10 headways) in timing/tests.rs.
-  - Goal: Trace whether (11,12), 30/10, and 24/10 expose a real passing-timing bug or stale fixture limits and restore strict coverage.
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
   - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
@@ -583,8 +576,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Post-T-5414 refresh in notes/rust-test-trim-2026-12-03.md: ~2,307 lines of dead ignored probes remaining (~1,488 demand, ~805 track) outside T-5490/T-5472.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
   - Other: notes/rust-test-trim-2026-12-03.md
-- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
-  - Context: Stage 0 (edit_bench constructAll/deleteTracks) and Construct extra-quote cut landed. Left: Remove track R1 (delete_station_track run_answered after T-5414 + T-5496) and timed NYC edit_bench run. Notes: notes/T-5442.md.
+- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
+  - Context: Stage 0, Construct extra-quote cut, and Remove track R1 (delete_station_track run_answered + offer clear) landed; left: timed NYC edit_bench under bench_hold.ps1 once rebuildq clears.
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
   - Other: Complements T-4451; notes/T-5442.md
 - T-5443 [P1] {L:track-rework} Fix track ghost bendiness and snaking behind cursor
@@ -615,10 +608,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5490 [P1] {L:track-simplify} Enable I1-I4 in test helpers and consolidate wasm test_util
   - Context: All 6 Fable corrections folded into notes/T-5490-plan.md; ready for Gemini Neon after stable-point batch.
   - Goal: Enable I1-I4 in shared helpers, deduplicate 152 helper copies into wasm/tests/util.rs, delete whole_line_count_edit_timing and redundant pinning tests; net -1,200+ test lines.
-- T-5496 [P1] {L:track-rework} Warn and keep routes when deleting track used by lines (taking, 2026-12-06, agent t5496-t5442-t4358-batch)
-  - Context: Post-T-5414 1-shot plan ready in notes/T-5496.md (batch with T-5442 R1 in one small Track-core branch).
-  - Goal: Removal confirm lists affected lines (app/src/game/remove.ts) and removing track never silently orphans lines (sim/src/track/wasm/{links,oneway}.rs).
-  - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
@@ -630,6 +619,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
+- T-5540 [P1] {L:track-rework} Fix I0 derived id read after its track went (taking, 2026-12-06, agent t5540-i0-dead-derived)
+  - Context: Anita 12-06 on 8800 (512ca4db): copied red banner shows I0 (6 dead derived ids read 29x each) AND I3 (piece 654/663 track 0 rail moved 30-79 cm during preview). Full JSON in notes/T-5540.md.
+  - Goal: Find and fix the stale derived-id reader path so editing or deleting track never triggers I0.
+- T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
+  - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
+  - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
+- T-5544 [P1] {L:track-rework} Keep existing rails stationary when changing track count
+  - Context: Anita 12-06: no R3 exception. Audit found 4 Rust holdovers discarding TrackRec::off (wasm/rebuild.rs 1->N & N->1, loops.rs, passing.rs, wasm/flyover.rs) plus app oneTrack.ts:68. Full inventory in notes/T-5544.md.
+  - Goal: Changing track count preserves existing rails' offsets (zero I3 breaks across all 16 rebuild/double/passloop/conns tests).
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -698,6 +696,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
+- T-5539 [P2] {L:borders} Add border-commuter slice for cross-border job-magnet hubs (taking, 2026-12-06, agent t5539-border-slice)
+  - Context: Anita approved 12-06 (solve-only first; Monaco stays in Nice): border-commuter slice from published counts for Luxembourg, Geneva, Basel, Ticino, HK, Macau, Singapore with Carbon named-multiplier guard and 0.5*o_g cap.
+  - Goal: Job-magnet hub inflows match published cross-border commuter counts within 25% without shifting US/CA/MX/JP or non-hub packs.
+  - Other: artifacts/trainworld/claude-reviews/t4053-net-incommuting-fable-v2.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
