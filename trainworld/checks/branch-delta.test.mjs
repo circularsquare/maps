@@ -45,6 +45,7 @@ test('net delta and the rules by change kind', () => {
   assert.deepEqual(deltaFailures(d, { change: 'delete' }), []);
   assert.equal(deltaFailures({ decisions: 0, flags: 0, cases: 0 }, { change: 'delete' }).length, 1);
   assert.equal(deltaFailures({ decisions: 4, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
+  assert.deepEqual(deltaFailures({ decisions: -107, flags: 0, cases: 0 }, { change: 'refactor' }), []);
   assert.deepEqual(deltaFailures({ decisions: 3, flags: 0, cases: 0 }, { change: 'refactor' }), []);
   assert.equal(deltaFailures({ decisions: 4, flags: 0, cases: 0 }, { change: 'refactor' }).length, 1);
   assert.deepEqual(deltaFailures({ decisions: -9, flags: 0, cases: 4 }, { change: 'docs' }), []);

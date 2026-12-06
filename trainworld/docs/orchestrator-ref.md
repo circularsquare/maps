@@ -140,7 +140,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    Context, optional `--left-title`, `--left-goal`) and a tree with no task `--no-task`; finish refuses without one.
    `--change` is required too (T-5502), and picks the branch-delta rule the landing must meet: `fix` (at most 3 decisions,
    no flag parameters or T-id case comments), `feature` (with `--max-branches N`), `delete` (net decisions down, with
-   `--deletes <notes file>`), `refactor` (decisions level within 3), `docs` (at most 3 decisions, no flags), `tooling` (no
+   `--deletes <notes file>`), `refactor` (net decisions at most +3), `docs` (at most 3 decisions, no flags), `tooling` (no
    decision budget, but nothing under sim/ or app/). `--branches-why "<reason>"` overrides a failed rule into
    notes/branch-overrides.jsonl. Each landing adds a row to notes/landings.jsonl and prints the UTC day's gross decisions and
    lines added and removed (`node trainworld/checks/landings.mjs [<day>]` prints it alone). `--dry-run` first when unsure, `--coauthor` for a contributor's PR (as
