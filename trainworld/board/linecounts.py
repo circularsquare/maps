@@ -10,7 +10,7 @@ notes/line-counts.jsonl: one row per line {t, c, sec{section: lines}, test, dec{
 cases{section: case comments}} (dec/cases are absent on rows from before T-5488). Same files as checks/line-limit.mjs counts:
 non-test .rs .ts .tsx .py .mjs .js .css under trainworld/. `test` is the exempt test code (tests.rs, *_tests.rs, *.test.ts,
 test_*.py, checks/t<N>*, demand/t720.rs, intercity/t<N>.rs), kept off the stacked sections. Generated, scratch and vendored
-files (wasm/, public/, notes/, checks/old/, *.min.js) count nowhere.
+files (wasm/, public/, notes/, *.min.js) count nowhere.
 """
 import datetime as dt
 import json
@@ -34,7 +34,7 @@ SECTIONS = [("sim/track", "Sim: track"), ("sim/demand", "Sim: demand and rest"),
 SOURCE = re.compile(r"\.(rs|ts|tsx|py|mjs|js|css)$")
 TEST = [re.compile(p) for p in (r"_tests\.rs$", r"(^|/)tests(\.rs$|/)", r"\.test\.tsx?$", r"(^|/)test_[^/]*\.py$",
                                 r"^trainworld/checks/t\d+[^/]*\.(mjs|py)$", r"^trainworld/sim/src/demand/(?:t720|intercity/t\d+)\.rs$")]
-SKIP = [re.compile(p) for p in (r"^trainworld/checks/old/", r"^trainworld/notes/", r"\.min\.js$", r"^trainworld/app/public/",
+SKIP = [re.compile(p) for p in (r"^trainworld/notes/", r"\.min\.js$", r"^trainworld/app/public/",
                                 r"^trainworld/app/src/wasm/")]
 PREFIX = [("trainworld/sim/src/track/", "sim/track"), ("trainworld/sim/", "sim/demand"), ("trainworld/app/src/map/", "app/map"),
           ("trainworld/app/src/ui/", "app/ui"), ("trainworld/app/", "app/game"), ("trainworld/pipeline/", "tools"),

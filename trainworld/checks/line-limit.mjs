@@ -10,10 +10,10 @@ import { fileURLToPath } from 'node:url';
 
 export const LIMIT = 2000;
 const SOURCE = /\.(rs|ts|tsx|py|mjs|js|css)$/;
-// tests (incl. the #[cfg(test)]-only demand/t720.rs and intercity/t<N>.rs), checks/t<N>* task checks, retired checks in
-// checks/old/, scratch in notes/, vendored or minified scripts, and generated WASM bindings
+// tests (incl. the #[cfg(test)]-only demand/t720.rs and intercity/t<N>.rs), checks/t<N>* task checks, scratch in
+// notes/, vendored or minified scripts, and generated WASM bindings
 const EXEMPT = [/_tests\.rs$/, /(^|\/)tests(\.rs$|\/)/, /\.test\.tsx?$/, /(^|\/)test_[^/]*\.py$/, /^trainworld\/checks\/t\d+[^/]*\.(mjs|py)$/,
-  /^trainworld\/checks\/old\//, /^trainworld\/notes\//, /\.min\.js$/, /^trainworld\/app\/public\//, /^trainworld\/app\/src\/wasm\//,
+  /^trainworld\/notes\//, /\.min\.js$/, /^trainworld\/app\/public\//, /^trainworld\/app\/src\/wasm\//,
   /^trainworld\/sim\/src\/demand\/(?:t720|intercity\/t\d+)\.rs$/];
 
 export const gated = (rel) => rel.startsWith('trainworld/') && SOURCE.test(rel) && !EXEMPT.some((re) => re.test(rel));

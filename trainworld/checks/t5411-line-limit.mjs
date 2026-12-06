@@ -28,7 +28,7 @@ test('which files are gated', () => {
     'trainworld/sim/src/demand/t7200x.rs']) assert.ok(gated(f), f);
   for (const f of ['trainworld/sim/src/track/wasm/crossover_tests.rs', 'trainworld/sim/src/track/wasm/tests.rs', 'trainworld/sim/src/track/wasm/tests/drag_tests.rs',
     'trainworld/sim/tests/big.rs', 'trainworld/app/src/game/line.test.ts', 'trainworld/pipeline/test_build.py', 'trainworld/checks/t5149-locks-settle.mjs',
-    'trainworld/checks/t2213_interior.py', 'trainworld/checks/t3495-graph-compare.py', 'trainworld/checks/old/safari-save.mjs', 'trainworld/checks/old/step_help.py',
+    'trainworld/checks/t2213_interior.py', 'trainworld/checks/t3495-graph-compare.py',
     'trainworld/app/public/track.js', 'trainworld/app/public/rtl/mapbox-gl-rtl-text.min.js', 'trainworld/app/src/vendor/x.min.js',
     'trainworld/sim/src/demand/t720.rs', 'trainworld/sim/src/demand/intercity/t4632.rs',
     'trainworld/app/src/wasm/sim.js', 'trainworld/app/src/game/registry.json', 'trainworld/notes/archive/x/probe.mjs', 'other/big.rs', 'trainworld/TASKS.md']) assert.ok(!gated(f), f);

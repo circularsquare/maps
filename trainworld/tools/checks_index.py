@@ -23,7 +23,7 @@ KEEP = {
     'ceiling/': "Anita's two ceiling tests, the demand targets (notes/T-636.md); rerun after a sim rule change",
 }
 # helpers a check imports, or data a check reads: not checks themselves
-HELPERS = {'diagram-game.mjs', 'diagram-saves.mjs', 'lib.mjs', 'static-serve.mjs', 't1177-data.mjs','t2291-load.mjs', 'token_usage.py'}
+HELPERS = {'diagram-game.mjs', 'diagram-saves.mjs', 'lib.mjs', 'static-serve.mjs', 't1177-data.mjs', 'token_usage.py'}
 FIRST_LINE = {}  # file -> text, for files with no header comment
 
 def kind_of(rel):
