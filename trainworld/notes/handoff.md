@@ -1,24 +1,22 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session b5dd4d6e-35e8-436b-990a-f8e5f9d67ac3, name gemini-orch, active since 2026-12-06 01:39 UTC
-Updated: 2026-12-06 02:20 UTC. Master at `609f40fdf` (+ T-5500 hooks/skills commit); `8800` rebuilding for `71c837213` (`T-5442` Stage 0 + Construct cut); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs (`MIN_AGENTS = 3, TARGET_AGENTS = 5`, model split, `8800` policy): `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Updated: 2026-12-06 03:00 UTC. Master at `9b8f226cd`; `8800` at `9cf401e2` (current game code; last 3 commits are notes/checks); `v0.4.7.2` (`1270443ae`, data `2026-11-25`) published, live-verified 12/12, synced to `master` & `trainsworld-export` (`T-5470` archived). Diary: `notes/handoff-log.md`. Current knobs: `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
 
-## Next
-1. **Immediate in-flight items (3 active across lanes):**
-   - **`T-5414` (`strict-cycle-option-a-p11`, Neon `--timeout 90`):** Running Rust build/tests (`p10` reached `1,550 pass / 22 fail` + applied Batch 5). At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, run Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
-   - **`T-5476` & `T-5490` spec prep (`t5476-t5490-deletes-prep`, Neon):** Notes-only `deletes.mjs`-compliant `## Deletes` formatting + file-overlap check so `T-5476`/`T-5490` launch right after `T-5414`.
-   - **`T-5484`, `T-5475` & `T-5486` spec prep (`t5484-t5475-spec-prep`, Opus):** Notes-only `deletes.mjs`-compliant `## Deletes` specs + overlap resolution for the post-`T-5472` wave.
-   - **Landed this session:** `T-5499` P21 (`431c65051`, `c380`, `P19/P20` `{after:T-5414}`), `T-5423` Checks Wave 4 (`daa021758`, all remaining checks active), `T-5493` Pass 4 (`cf9c891d6`, no bare-to-full on player load; waits only on `a-2026-12-05-4`), `T-5442` Stage 0 + Construct quote cut (`71c837213`, Remove track R1 waits on `T-5414` + `T-5496`, Carbon review `notes/T-5442-T-5496-carbon-review.md`), `T-5500` context-burn fixes (`609f40fdf` + hooks/skills; Anita to move 24 unused cloud skill folders in `~/.agents/skills/`).
-   - **Landed lanes awaiting bench (`T-5270`, `T-3373`, `T-4463`, `T-5442`):** Run `bench_hold.ps1` benchmarks once `T-5414` heavy Rust work finishes (`10 *-converted.save` ready in `artifacts/trainworld/perfbench/saves/`).
-2. **Core deletion wave immediately after `T-5414` lands (~40k v0.5 target, `notes/bloat-ceiling-audit-2026-12-05.md`):**
-   - **`T-5476`** (Stage 8 twin-line deletion, `notes/T-5476.md`, ~-3.4k) + **`T-5490`** (`notes/T-5490-plan.md`, test helper dedup across 84 files, ~-1.25k; check file overlap / run `T-5476` first).
-   - **`T-5472`** integration tree (`<= 3 days`, served beside `8800`, 1 writer in Track core): Stages 1-3 (`notes/T-5472-s1..s3.md`, all 90 symbols `deletes.mjs`-verified, ~-2.6k..-3.15k).
-   - **`T-5484`** (Stage 4 one closed stop list — **approved**: drop 300 m stand-in + Option A preserving live `LOS1` one-way stops, `notes/T-5484-design.md`, >= -800 lines), then flip `checks/track-rules.mjs` to `--enforce`.
-   - **`T-5475`** (widened: sim dry-run previews + measure click-to-word + trim `editGuess.ts`) and **`T-5486`** (keep detour/crossover offer + `R30` blueprints in strict one-way downstream flow `net/propose.rs`; `notes/T-5475-T-5486-specs.md`).
-3. **Awaiting Anita's replies (do not re-nag):**
-   - Already asked: `T-5495` (`notes/T-5495-fable-review.md`, Slice 1 only?); `lge4343` twfeedback (`FiguresStopped.tsx` banner).
-   - Logged in `asks.json`: `a-2026-12-05-1` (`save-upgrade-boundary` old-save floor + timing), `a-2026-12-05-2` (`T-5464` lift `lineBands.ts` hold?), `a-2026-12-05-3` (`T-5494` design 4 calls, Fable YES), `a-2026-12-05-4` (`T-5493` `T-484` `.json x3` option `(a)`).
-4. **Small cleanups when convenient:** Finish last `map/ -> ui/` import (`ui/trackPrice.ts` -> `game/` + `sim/src/track/wasm/snapshot.rs:664`) after `T-5414`. (`v0.4.7.2` items in `changelog/next.json` hidden; `check_resources.py` ran `2026-12-06 00:13 UTC`.)
+## Next (3-lane parallel runway)
+- **Lane 1 — Track core (strictly 1 writer):**
+  - *Running:* **`T-5414`** (`strict-cycle-option-a-p11`, Neon `--timeout 90`, 74 min in, down to ~2 fails in `plats_tests.rs`). **Hard gate:** if `p11` does not hit 0 fail + NYC/Tallinn verify, STOP blind retries, diagnose every remaining failure, and alert Anita before relaunching. At 0 fail: rebase onto `master`, verify `T-007-real-nyc.save` (109/109) + `tallinn-repro-day77.save`, Opus adversarial review, update `docs/track-rules.md` `E7` link -> `capacity::terminal_stub_rails`, **land & archive `T-5414`**.
+  - *Next (`deletes.mjs`-ready):* **`T-5476`** (`notes/T-5476.md`, ~-3.4k) → **`T-5490`** (`notes/T-5490-plan.md`, ~-1.25k; run strictly after `T-5476`, 8-file overlap) → **`T-5472`** integration tree (`notes/T-5472-s1..s3.md`, ~-2.6k..-3.15k) → **`T-5484`** (`notes/T-5484.md`, Option A + drop 300 m stand-in, >= -800L) → flip `track-rules.mjs --enforce` → **`T-5486`** (`notes/T-5486.md`) + **`T-5475` S1** (`notes/T-5475.md`) → **`T-5475` S2** (`notes/T-5475-s2.md`).
+  - *Track bug/cleanup tail after `T-5414`:* **`T-5496`** Rust half (`links.rs`/`oneway.rs`, warn-and-allow approved) → **`T-5442`** Remove track R1 (`run_answered`, no cash refusal approved), **`T-5498`** P5 (`route_search.rs`), **`T-5499`** P19–20, **`T-5501`** (retire dead track-purpose), **`T-5423`** Rust Batches 2–3, last `map/ -> ui/` import (`ui/trackPrice.ts` + `snapshot.rs:664`).
+- **Lane 2 — App / Workers / UI (1–2 non-overlapping writers):**
+  - *Running:* **`T-5496`** `app/` + `checks/lib/reads.mjs` warnings slice (`t5496-remove-warnings-app`, Neon).
+  - *Ready next:* **`T-5494`** Stage 1 (`t5494-worker-money`, **Neon R2 PASS**) — run 30 s `t2787-line-money.mjs` right after `edit_bench` ends, land Stage 1, immediately launch **`T-5494` Stage 2** (worker alongside + edit-gap measure) → **Stage 3** (switch + delete `clockFeeds.ts`).
+  - *After:* **`T-5475` S2** (`editGuess.ts` trim after S1 timings); `T-5464` (`lineBands.ts`) held until after core cleanup; `T-5495` awaits Anita's Slice 1 call.
+- **Lane 3 — Checks / Benches / Specs (1–2):**
+  - *Running:* Pinned NYC **`edit_bench`** (`bench_hold.ps1` on `:6158`) to close **`T-4463`** and record **`T-5442`** Stage 0 baseline.
+  - *Next:* **`T-3373`** (`perf_bench` NYC + all-China via `bench_hold.ps1` + `DECISIONS.md` to close P1) → **`T-5270`** preliminary v0.5 `perf_bench`/`fps_bench` on `10 *-converted.save`.
+- **Awaiting Anita's replies (0 in `asks.json`; do not re-nag):** `T-5495` (`notes/T-5495-fable-review.md`, Slice 1 only?); `lge4343` twfeedback (`FiguresStopped.tsx` banner); move 24 unused cloud skill folders out of `~/.agents/skills/` (`T-5500`).
+- **Landed this session:** `T-5499` P21 (`431c65051`, `c380`), `T-5423` Wave 4 (`daa021758`), `T-5493` archived (`cf9c891d6` + `9bfc4978e`), `T-5442` S0+Construct (`71c837213`), `T-5500` archived (`609f40fdf` + `9cf401e23`), `T-5476`/`T-5490`/`T-5484`/`T-5486`/`T-5475` `deletes.mjs` gate notes (`345f40ea8` + `193a191fe`), `T-5382` S1 NYC GPU pan verify (`9b8f226cd`, -293 MB total / -120 MB GPU), `settings-matrix` 8/8 PASS.
 
 ## Her words
 - **Major-design review rule (12-05):** Automatically consult **Fable** on direct architecture questions AND have **Fable** review every major design before presenting to Anita (with Fable's verdict + open questions); if Fable designed it, have **Carbon** review (`--model gemini-4-carbon-high --effort high`).
