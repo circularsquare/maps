@@ -4,6 +4,19 @@ Date: 2026-12-06
 Agent: `t4442-apply-audit` (read-only design & plan; zero edits to `sim/`, `app/`, or `checks/`, waiting on `T-5414` to land `sim/`)  
 Prerequisites: `76d4f1a54` (`networkLines` cache), `notes/T-4442-timing-post.md`, `notes/T-4442-retime-plan.md`
 
+## 0. Post-T-5414 Reconciliation (2026-12-06)
+Checked against `artifacts/trainworld/gemini/t5414-diff.patch`, `t5414-review.md` and the live `strict-cycle-option-a` tree. Re-grep at launch.
+- **Unchanged:** `net/derive.rs` refs (`derive_with` `:54`, crossings `:230-251`, `refresh_line_views` `:279`, `back_watch` call `:272-284`), `net/paths.rs:540` (`back_watch`), `runs.rs:665`, `perdir.rs:1160` (`back_run`), `net/validate.rs:304` (`kept_back`), `net/costs.rs:249`, `world/reroute.rs` (`Frozen::capture` call `:86`, `op_info` `:85`), `wasm/edits.rs`, and all `app/` refs.
+- **Shifted:** `world/history.rs`: `commit_local` `:459` (`total_and_built_cost` `:461`, `:469`), `moves_no_train` `:665` (`lines_touched` `:670`), `lines_touched_with` `:1326`, the 2nd `op_info` `:1027`. `TrackWorld::apply` gains a `debug_assert!(!cycle_lenient)` at `:34`. `world/impact.rs`: `Frozen::capture` `:36-54`, `line_plats_snap` `:61-68`, `op_info` `:77`, `affected_lines` `:183`, `diff_impact` `:295`. `stubturn.rs`: `compile_stub_turns` `:63`.
+- **Changed behaviour that affects section 2 and section 4:**
+  1. `affected_lines`' `Bridged` loop over **all** lines (`impact.rs` ~`:225-237`) now also runs when the op grows a piece (`OpInfo::laid`: more tracks, or a track end that had no link now has one), not only for a manual crossover. So a scoped `Frozen` `pre_pool` (section 4.3) must also take the lines whose path or kept return runs on an `info.laid` piece. Profile whether an anchor `addStation` on edge 1482 fills `laid`.
+  2. `OwnedCycle` is deleted. `Frozen.cycle_s` and `rederive_ops` use `CycleInput::filled` (`net/cycle.rs`).
+  3. `diff_impact` drops a line's `Rerouted` row when the same line has a `LostStop` row (`:301`).
+  4. `compile_stub_turns` now also walks every single-track end that splits onto one 2+ track piece (Y stub turns). That makes each `derive` cost more. It still reads only topology, ports and ways, so the section 4.2 guard holds unchanged.
+  5. Crossing hits (`derive.rs` ~`:382`) are placed from the smaller-id edge. This makes the "crossings unchanged when `edges.is_empty()`" invariant stronger.
+  6. `check_route_back` adds the strict cycle join (`runs_join` -> `cycle_step`, `net/validate.rs` ~`:334`, `:439`). Each `check_line` from `back_watch` (section 2.2.1) costs a little more, so re-measure before sizing that item.
+- **Overlap:** `world/impact.rs` is also on T-5496's (F3/F4) and T-5501's lists (`notes/rust-tail-prep.md`). Land Priority 1's `Frozen` scoping before or after them, never alongside.
+
 ---
 
 ## 1. Context & Goal
@@ -137,7 +150,7 @@ Even when `take_changed_lines()` returns only 3 lines, these passes still scan t
 | `trainworld/sim/src/track/net/derive.rs` & `runs.rs` | `Network::derive_with`, `refresh_line_views` | 1) Guard `compile_stub_turns()` with `if !edges.is_empty() || !nodes.is_empty() || !d.ways.is_empty() || !t.stations.is_empty()`. 2) Guard crossings filter + `sort_by` with `if !edges.is_empty()`. 3) Scope `refresh_line_views` to lines in `t.lines` or stopping at `nodes ∪ t.stations` (keep `refresh_line_views_all` for `migrate_runs`). 4) Gate `back_watch`'s global partnerless scan on `!edges.is_empty() || !d.ways.is_empty()` and its `way_beside` scan on `!t.stations.is_empty() || !edges.is_empty()` (with spatial filter to stations near `t.stations` when `edges.is_empty()`). | **~25–45 ms** |
 | `trainworld/sim/src/track/world/history.rs` | `TrackWorld::lines_touched_with` (line 1331) | Apply the same `back_watch` gate when `der.edges.is_empty() && der.ways.is_empty() && t.stations.is_empty()` (or spatial `way_beside` when only `t.stations` changed). | **~2–5 ms** |
 
-**Note on `T-5414` overlap:** `T-5414` (`strict-cycle-option-a`) currently holds `sim/src/track/net/paths.rs`, `net/cycle.rs`, `capacity.rs`, `loops.rs`, etc. Do **not** start Priority 1 until `T-5414` lands and `T-4442-retime-plan.md` is applied and profiled.
+**Note on `T-5414` overlap:** `T-5414` (`strict-cycle-option-a`) holds `world/impact.rs`, `world/history.rs` (1 line), `net/derive.rs`, `net/validate.rs`, `stubturn.rs`, `net/cycle.rs`, `capacity.rs` and more (section 0). Do **not** start Priority 1 until `T-5414` lands and `T-4442-retime-plan.md` is applied and profiled.
 
 ### Priority 2 — `app/` (ONLY if post-`retime-plan` measurement still shows `patch > 10 ms` or `rows > 30 ms`)
 | File | Symbols | Change | Expected saving (4c WASM) |

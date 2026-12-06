@@ -4,6 +4,15 @@ Date: 2026-12-06
 Agent: `t4442-retime-plan` (read-only design plan; zero edits to `sim/`, `app/`, or `checks/`, waiting on `T-5414` to land `sim/`)  
 Prerequisite: `76d4f1a54` (`networkLines` cache) + `notes/T-4442-timing-post.md`
 
+## 0. Post-T-5414 Reconciliation (2026-12-06)
+Checked against `artifacts/trainworld/gemini/t5414-diff.patch`, `t5414-review.md` and the live `strict-cycle-option-a` tree. Re-grep at launch: that tree is still taking review fixes.
+- **No conflict with this plan's edit files.** T-5414 does not touch `world/settle.rs`, `timing.rs`, `gap_pass.rs`, or `world/load.rs:156-175` (`retime`). Its only `load.rs` hunk is at `:552`, a mend on track in the right-hand flip. So every `settle.rs` / `timing.rs` / `load.rs` line below still holds. `service/build.rs` gets one in-place change at `:97` (`profile::same_limit`), so its line numbers below still hold too.
+- **Shifted:** `world/history.rs`: `services_settle` scope set/reset `:1210/:1248` (weekend `:1266/:1270`), `services_time`'s `self.retime()` `:1297`. `capacity.rs`: `Capacity::update` `:1871` (per-resource `solve_one` `:2071`, `:2083`), `Capacity::probe` `:2106` (`solve_one` `:2121`), `fill` `:329`. These are `capacity.rs`'s numbers after the review fix to `terminal_stub_rails` (`:474-484`).
+- **Corrected:** `gap_pass::components` is `gap_pass.rs:840` (`gap_moves` `:430`). `timing::clusters` is `timing.rs:149`.
+- **More callers of `retime()`** (all run with `settle_scope == None`, so the whole-map behaviour stays). Section 5.5 missed these on master too: `world/history.rs:349` (`trial_with`), `world/load.rs:403` (`rework_buses`), `world/load.rs:425` (`allocate_unallocated`), `wasm/world_data.rs:80`.
+- **New T-5414 load path:** `wasm/mend.rs` `mend_old_cycles` -> `reload_as_saved` (`:81`, sets `rates_from_save`/`pace_from_save`/`phases_placed`) -> `TrackWorld::reload` -> `reload_with(false, false)` -> `retime()`. The scoped `own_ends` settle must leave a mended save's figures as T-5414's `mend_tests` and `fleet_tests` expect. Add both to the section 8 test run.
+- **Test-file overlap:** T-5414 edits `timing/tests.rs`; its weakening there is open ask `a-2026-12-06-7`. Put this plan's new isolation and parity tests in `world/tests.rs`, or wait until that ask is settled.
+
 ---
 
 ## 1. Problem Statement & Observed Numbers
@@ -45,7 +54,7 @@ for _ in 0..OWN_END_ROUNDS {
 The instant `moved` is non-empty, **three compounding unscoped full-map passes** fire (up to `OWN_END_ROUNDS = 2` rounds):
 
 1. **Bug A (`world/load.rs:171`): `self.settle_scope` is `None` during `retime()`.**
-   - `services_settle` (`world/history.rs:1209,1247`) sets `self.settle_scope = Some(self.sharing_closure(&seeds))` and resets it to `None` before `services_time` calls `self.retime()`.
+   - `services_settle` (`world/history.rs:1210,1248` post-T-5414) sets `self.settle_scope = Some(self.sharing_closure(&seeds))` and resets it to `None` before `services_time` calls `self.retime()`.
    - Therefore `self.settle_unpaced(false)` runs **unscoped** over all 221 Asia lines. Any unrelated line anywhere on the map that happens to be off its fleet (not in `settle_kept`, e.g. Asia lines `0, 4, 16, 64, 112, 147, 148, 159` observed in Stage 4) gets stepped, breaking its `gap_cache` and `timing_keys` too.
 
 2. **Bug B (`world/settle.rs:507–564`): `auto_counts` and `trim_auto` ignore `self.settle_scope`.**
@@ -53,9 +62,9 @@ The instant `moved` is non-empty, **three compounding unscoped full-map passes**
    - Furthermore, `settle_unpaced` line 493 (`if !moved && round > 0 { break; }`) runs a redundant `round == 1` even when `round == 0` had `!moved` and `settle_counts` moved nothing.
 
 3. **Bug C (`world/settle.rs:798,922,948,953`): `settle_counts` passes ALL ~200+ `ids` to `probe_trips`, `cap.fill`, and `update_scoped` — even when `settle_scope` IS `Some`!**
-   - Line 922: `self.svc.probe_trips(&self.net, &ids)` -> `cap.probe` (`capacity.rs:2121`) checks `users_of(r).any(|u| rs[u.line])`, which is `true` for **every resource on the map**, calling `solve_one` on every resource on every settle round.
+   - Line 922: `self.svc.probe_trips(&self.net, &ids)` -> `cap.probe` (`capacity.rs:2106`, its `solve_one` `:2121`) checks `users_of(r).any(|u| rs[u.line])`, which is `true` for **every resource on the map**, calling `solve_one` on every resource on every settle round.
    - Line 953: `self.svc.update_scoped(&self.net, &[], &ids, true, Some((&[], &[])))` ->
-     - `cap.update` (`capacity.rs:2081–2095`) calls `solve_one` on **every resource of every line**;
+     - `cap.update` (`capacity.rs:1871`, `solve_one` at `:2071`, `:2083`) calls `solve_one` on **every resource of every line**;
      - `service/build.rs:672–676` marks `affected[l] = true` for **all ~200+ lines** and runs `capacity::holds_for` on all of them;
      - `service/build.rs:724` sets **`ls.timed = None` on all ~200+ lines**;
      - `service/build.rs:757` calls **`self.note_changed(&ids)`**, marking **all ~200+ lines dirty** in `Service::changed`!
@@ -74,7 +83,7 @@ The instant `moved` is non-empty, **three compounding unscoped full-map passes**
 >    - Within any round of `settle_counts`, only lines whose `line_tph` was bumped (`probed_ids`) need to be passed to `probe_trips`, and only lines whose `line_tph` actually changed (`moved_ids`, `line_tph != rates`) need to be passed to `update_scoped`. Any capacity resource with no user in `probed_ids` (resp. `moved_ids`) has identical user rates and produces the bit-identical `(rho, delay)`.
 > 3. **Downstream `gap_and_time` (`clamp_moves`, `gap_moves`, `timing::retime`, `tail_follow`):**
 >    - `timing::clusters` (`timing.rs:149–185`) joins lines via `wait_point` and `is_follow` resources — a strict subset of `cap.res`. Every timing cluster containing a line in `moved` is a subset of `sharing_closure(&moved)`.
->    - `gap_pass::components` (`gap_pass.rs:13,439`) joins lines sharing a stop hop or held timing pair and caches per component (`gap_cache`); `timing::retime` caches per cluster (`timing_keys`, covering all 5 passes including `tail_follow`). Because lines `k ∉ S` keep their `line_tph`, `round_trip`, `holds`, and `ls.timed`, every untouched component/cluster hits its cache in O(1).
+>    - `gap_pass::components` (`gap_pass.rs:840`, used by `gap_moves` `:430`) joins lines sharing a stop hop or held timing pair and caches per component (`gap_cache`); `timing::retime` caches per cluster (`timing_keys`, covering all 5 passes including `tail_follow`). Because lines `k ∉ S` keep their `line_tph`, `round_trip`, `holds`, and `ls.timed`, every untouched component/cluster hits its cache in O(1).
 
 ---
 
@@ -176,7 +185,7 @@ All four functions respect `self.settle_scope` uniformly (one rule, zero special
    - `own_end_slot` (`timing.rs:378–381`) excludes loops and one-way lines, so they never originate `moved`, but if they share track with a line in `moved`, `sharing_closure(&moved)` includes them and `settle_counts` / `auto_counts` / `trim_auto` handle their `paired()` (`each = 2`, even rounding) identically.
 4. **Figure parity (load vs edit, NYC vs Asia):**
    - **On `reload_with` (`load.rs:74–94`):** Unscoped `settle_train_counts` (or `settle_unpaced` + `pace_merges`) has *already* settled every line on the map right before `self.retime()` at line 94. Scoping `own_ends`'s `settle_unpaced(false)` to `sharing_closure(&moved)` settles every line whose inputs changed since line 79 and produces the exact same figures for `moved` and its component.
-   - **On edits (`services_time`):** Matches `services_settle`'s scope isolation (`world/history.rs:1209`) instead of leaking unscoped settles onto unrelated Asia lines (`0, 4, 16, ...`).
+   - **On edits (`services_time`):** Matches `services_settle`'s scope isolation (`world/history.rs:1210`) instead of leaking unscoped settles onto unrelated Asia lines (`0, 4, 16, ...`).
    - **NYC (`T-007-real-nyc.save`):** No line has timed variants (`Run::pattern` empty), so `own_ends` returns empty `moved`; `settle_counts`'s `&probed_ids` / `&moved` change is bit-for-bit identical.
 5. **All callers of `settle_unpaced` and `retime` (exhaustively grepped):**
    - `settle_unpaced`:
@@ -185,8 +194,9 @@ All four functions respect `self.settle_scope` uniformly (one rule, zero special
      3. `world/load.rs:171` (`retime` -> `own_ends`) -> now sets `settle_scope = Some(sharing_closure(&moved))` and restores `prev_scope`.
    - `retime`:
      1. `world/load.rs:94` (`reload_with`)
-     2. `world/history.rs:1296` (`services_time`)
-     3. Direct test callers (`timing/tests.rs`, `overtake/tests.rs`, `world/tests.rs`) — all work identically.
+     2. `world/history.rs:1297` (`services_time`)
+     3. `world/history.rs:349` (`trial_with`), `world/load.rs:403` (`rework_buses`), `world/load.rs:425` (`allocate_unallocated`), `wasm/world_data.rs:80`, plus T-5414's `wasm/mend.rs` load mend via `reload` -> `reload_with` (all `settle_scope == None`)
+     4. Direct test callers (`timing/tests.rs`, `overtake/tests.rs`, `world/tests.rs`) — all work identically.
    - `own_ends`: only called from `world/load.rs:167` and `timing/tests.rs`.
 6. **Interaction with `tail_follow` and `gap_and_time`:**
    - `tail_follow` (`timing.rs:1247`) is already scoped to `res` of redone clusters.
@@ -214,7 +224,7 @@ All four functions respect `self.settle_scope` uniformly (one rule, zero special
 |---|---|---|
 | `trainworld/sim/src/track/world/load.rs` | `TrackWorld::retime` | Scope `own_ends`'s `settle_unpaced(false)` with `self.settle_scope = Some(self.sharing_closure(&moved))` (save/restore `prev_scope`); `note_changed(&settled)` |
 | `trainworld/sim/src/track/world/settle.rs` | `TrackWorld::settle_unpaced`, `auto_counts`, `trim_auto`, `settle_counts` | Respect `settle_scope` in `auto_counts`, `trim_auto`, and `settle_unpaced` (`has_auto` + round-0 no-op break + `note_changed(&trains_moved)`); filter `ids` by `settle_scope` in `settle_counts` while retaining out-of-scope `settle_kept`; pass only `probed_ids` to `probe_trips` and only `moved` (`line_tph != rates`) to `update_scoped` |
-| `trainworld/sim/src/track/timing/tests.rs` (or `world/tests.rs`) | New tests | 1) Disconnected-component isolation test: two independent components (one Shinkansen headway pair triggering `own_ends`, one unrelated line with slight fleet residual) -> `retime` settles the Shinkansen component and leaves the unrelated component's `line_tph`, `line_trains`, `settle_kept`, `ls.timed`, and `take_changed()` untouched. 2) Parity test: `settle_counts` with `&probed_ids`/`&moved` matches full-`&ids` rates, holds, `round_trip`, and `settle_kept` to the bit. |
+| `trainworld/sim/src/track/world/tests.rs` (`timing/tests.rs` is under T-5414 open ask `a-2026-12-06-7`) | New tests | 1) Disconnected-component isolation test: two independent components (one Shinkansen headway pair triggering `own_ends`, one unrelated line with slight fleet residual) -> `retime` settles the Shinkansen component and leaves the unrelated component's `line_tph`, `line_trains`, `settle_kept`, `ls.timed`, and `take_changed()` untouched. 2) Parity test: `settle_counts` with `&probed_ids`/`&moved` matches full-`&ids` rates, holds, `round_trip`, and `settle_kept` to the bit. |
 | `trainworld/docs/track-and-service.md` | Section "Round trips on the trains' own waits" (~line 1426) | Note that `own_ends` settles only the moved lines and their shared-track closure (`sharing_closure`). |
 
 Zero edits to `app/`, `checks/`, `capacity.rs`, or `net/` (no conflict with `T-5414` once landed).

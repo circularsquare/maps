@@ -9,8 +9,8 @@ symbols: whole_line_count_edit_timing
 net lines: <= 0
 
 ## Wiring
-- Declare `#[cfg(test)] #[path = "tests/util.rs"] pub(crate) mod test_util;` directly in `trainworld/sim/src/track/wasm.rs` (NOT inside private `wasm/tests.rs`, so `stubturn_tests`, `balloon_tests`, `wrongway_tests`, `spread_tests`, `turns_tests`, `template_tests`, `snapshot.rs`, `runs_tests`, `invariants_tests`, `impact_tests`, and `net/cycle_tests` can all import `crate::track::wasm::test_util::*`). Placing the file at `wasm/tests/util.rs` (rather than `wasm/test_util.rs`) matches `line-limit.mjs`'s `EXEMPT` regex `/(^|\/)tests(\.rs$|\/)/`, so `checks/deletes.mjs`'s non-test `net lines: <= 0` gate passes (the ~1,250–1,300 line reduction is in exempt `*_tests.rs` files, while inline `#[cfg(test)]` dedup in `snapshot.rs`/`lines.rs` keeps non-test net lines <= 0).
-- Delete `whole_line_count_edit_timing` probe from `trainworld/sim/src/track/tests.rs:1084` (per `TASKS.md` T-5490 Goal).
+- Declare `#[cfg(test)] #[path = "tests/util.rs"] pub(crate) mod test_util;` directly in `trainworld/sim/src/track/wasm.rs`, beside `mod tests;` (`:721` post-T-5414), not in the module list where T-5414 added `pub(crate) mod mend;` (`:479`) (NOT inside private `wasm/tests.rs`, so `stubturn_tests`, `balloon_tests`, `wrongway_tests`, `spread_tests`, `turns_tests`, `template_tests`, `snapshot.rs`, `runs_tests`, `invariants_tests`, `impact_tests`, and `net/cycle_tests` can all import `crate::track::wasm::test_util::*`). Placing the file at `wasm/tests/util.rs` (rather than `wasm/test_util.rs`) matches `line-limit.mjs`'s `EXEMPT` regex `/(^|\/)tests(\.rs$|\/)/`, so `checks/deletes.mjs`'s non-test `net lines: <= 0` gate passes (the ~1,250–1,300 line reduction is in exempt `*_tests.rs` files, while inline `#[cfg(test)]` dedup in `snapshot.rs`/`lines.rs` keeps non-test net lines <= 0).
+- Delete `whole_line_count_edit_timing` probe from `trainworld/sim/src/track/tests.rs:1105` (`:1084` before T-5414) (per `TASKS.md` T-5490 Goal).
 - In `wasm/tests.rs`, replace duplicate `api`/`free`/`live_edges` with `pub(super) use super::test_util::*;` (careful with `wasm/tests/*.rs` shadowing).
 
 ## Core Helpers to Consolidate
@@ -27,13 +27,21 @@ net lines: <= 0
 | `edge_near(a, x, y)` / `edge_at` / `edge_over` | 14 | Keep `stubturn_tests`/`turns_tests` `edge_tracks >= 2` filter distinct (`double_at`). |
 | `piece(a, m, n)` | 10 | 5 identical `(a, m, n)` + 2 `(a, m, n, tracks)`. |
 | `singles(a)` / `base(a)` / `runs(a, l)` / `stops(a, l)` / `end_station` | 26 | Clean identical groups (`base` 5, `singles -> Vec<u32>` 6, `runs -> bool` 4, `stops` 4, `end_station` 3). |
-| `TrackApi::lay_test_crossover` | 1 | Move `impl TrackApi` test method from `double_tests.rs:501` into `test_util.rs`. |
+| `TrackApi::lay_test_crossover` | 1 | Move `impl TrackApi` test method from `double_tests.rs:510` (post-T-5414) into `test_util.rs`. |
+
+`wasm/mend_tests.rs` (new in T-5414) adds one more copy each of `api` (the `api_rich` shape: `new(-73.985, 40.758, true)` + `cash(1e9)`), `free`, `node_near`; its `edges` (live count -> `usize`), `double_at`, `old_line`, and the `gunzip`/`inflate`/`save_net` save reader are unique: leave them.
 
 ## Cross-File Re-export Chains to Update Cleanly
-- `wasm/trackpaths_tests.rs` `pub(super)` (`api, free, ends, node_near, at_node, piece`) -> imported by `conns_tests`, `platpic_tests`, `slot_parity_tests`.
-- `wasm/stubturn_tests.rs` `pub(crate)` (`api, edge_at, node_near, double, draw_xo, station`) -> imported by `net/cycle_tests`, `balloon_tests`, `wrongway_tests`.
-- `wasm/double_tests.rs` `lay_test_crossover` (line 501) -> called by `runs_tests.rs:405` and `invariants_tests.rs:195`.
+- `wasm/trackpaths_tests.rs` `pub(super)` (`api, at_node, chain, ends, free, lay, node_near, piece`) -> imported by `conns_tests.rs:5`, `platpic_tests.rs:355,429,466,481`, `slot_parity_tests.rs:25`.
+- `wasm/stubturn_tests.rs` `pub(crate)` (`api, continuous, cycle, cycle_back, double, draw_xo, edge_at, node_near, station, wrong_way`) -> imported by `net/cycle_tests.rs:5`, `balloon_tests.rs:5`, `wrongway_tests.rs:5`. Only `api`, `edge_at`, `node_near` are generic; the rest are stub-turn fixtures and stay.
+- `wasm/double_tests.rs` `lay_test_crossover` (`:510`) -> called by `runs_tests.rs:403` and `invariants_tests.rs:195`.
+- (T-5414) `wasm/mend.rs:163-164` `#[path = "mend_tests.rs"] pub(crate) mod mend_tests;` exports `old_line` -> `turns_tests.rs:49`. Fixture, not a generic helper: keep.
 
 ## T-5414 & T-5476 Sensitivity
-- `T-5414` (`strict-cycle-option-a`): `set_auto_crossovers` currently appears in 66 files under `sim/src/track/`; re-verify which test files still opt out after `T-5414` lands before finalizing `api_no_auto()` vs `api_rich()`. Also `stubturn_tests.rs`, `balloon_tests.rs`, `wrongway_tests.rs`, `net/cycle_tests.rs`, `turns_tests.rs`, `crossover_tests.rs`, and `exact_tests.rs` are in `T-5414`'s blast radius.
+Reconciled 2026-12-06 against `artifacts/trainworld/gemini/t5414-diff.patch`, `t5414-review.md` and the live `strict-cycle-option-a` tree (still taking review fixes, so re-grep every line number at launch).
+- **Order:** T-5414 edits ~60 of the test files this plan touches (`wasm/*_tests.rs`, `wasm/tests/*.rs`, `world/impact_tests.rs`, `runs_tests.rs`, `tests.rs`, `merc_tests.rs`, `gap_pass_tests.rs`, ...). T-5490 starts only after T-5414 lands on master, from a fresh survey.
+- **New test default:** T-5414 flips `#[cfg(test)] auto_turnbacks` to `true` in `TrackApi::new` (`wasm.rs:383`). 18 tests opt out with `a.auto_turnbacks = false` (8 files: `crossover_tests` 6, `world/impact_tests` 4, `exact_tests` 2, `oneleg_tests` 2, `addtrack_tests`, `lines.rs`, `mend_tests`, `perdir_tests`), mostly right after `set_auto_crossovers(false)`. Keep `api_no_auto()` = crossovers off + `cash(1e9)` only and leave the 18 `auto_turnbacks = false` lines explicit. Folding them into the helper would turn turnbacks off in tests that rely on them now.
+- **Opt-out count:** `set_auto_crossovers(false)` is 87 calls in 58 files post-T-5414 (master: 94 in 60). It is gone from `demand.rs` (5), `flip_tests`, `tests/route_tests` (2) and one `t1071_tests` call, and new in `mend_tests` (2). Any `set_auto_crossovers(` appears in 68 files. T-5414 did **not** make the opt-outs unnecessary. Dropping one changes what that test builds, so drop it only where the test passes unchanged, file by file.
+- **Review items in files this plan edits:** do not dedup `wasm/tests/fleet_tests.rs`, `wasm/tracksel_tests.rs` or `nudge/tests.rs` until T-5414's review FAILs there are settled. Status in the T-5414 tree right now: the `fleet_tests.rs:284` silent skip is still there. The `tracksel_tests.rs:96` weakened `assert_eq!(line_broken, check_line.is_err())` is still there. `nudge/tests.rs:106` now has a per-line `deps(&back, l, 0) == deps(&w, l, 0)`; confirm that restores the deleted check. Stale tolerance comments at `merc_tests.rs:109,120` are T-5414's to fix.
+- **Moved symbols:** `CycleInput` (with `route_edit`) moves from `wasm/turns.rs` to `net/cycle.rs:30` and is re-exported via `net.rs:1661` / `wasm/turns.rs:11`. Helpers that build a `CycleInput` import it from `crate::track::net`. `OwnedCycle` in `world/impact.rs` is deleted (now `CycleInput::filled`).
 - `T-5476` (`7bea119fc`) has already landed and deleted `wasm/twin_tests.rs` (1 fewer test file in the survey; non-test `net lines: <= 0` unchanged; see `notes/T-5476.md` "Overlap with T-5490").
