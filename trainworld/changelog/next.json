@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c387",
+      "text": "Lines now require physical track to turn back; opening a pre-v0.5 save automatically mends turnbacks once on load and flags any line that still needs a crossover.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5414",
+      "by": "cefcf48e",
+      "at": "2026-12-06T15:00:32Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c386",
+      "text": "Capacity tooltips now floor the maximum trains per hour from the unrounded ceiling and cap the displayed count unless trains are held over capacity, preventing rounding from showing values like 12/11 trains per hour without explanation.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5511",
+      "by": "t5511-tphrow-app",
+      "at": "2026-12-06T14:06:56Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c385",
+      "text": "Toggling keep placing track with Caps Lock or the track bar button now shows a short notice, and a muted chip appears under the track bar while keep placing is off. Pressing Caps Lock while typing in a text field, select, or editable element no longer flips keep placing.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5513",
+      "by": "t5513-keep-placing",
+      "at": "2026-12-06T13:43:36Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c384",
       "text": "Real-network reference track and snap to real network now retry loading region data and routing graphs after a failed network request instead of staying empty for the rest of the session.",
       "edited": null,

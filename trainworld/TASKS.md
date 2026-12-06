@@ -137,9 +137,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-5505 [P2] {L:loading} Batch lowerOverCap settles in Rust on save load
-  - Context: Part 1 landed (centreOffsetWalker cuts NYC sendState -10.7s, Tokyo -3.6s). Left: Part 2 Rust-side fixed-point lower_over_cap() for Tokyo's 39-settle load cost (-5.8s) after T-5414.
-  - Goal: Cut Tokyo lowerOverCap load cost (~6 s across 39 settles) via a Rust fixed-point pass with exact sequential parity.
 - T-4053 [P3] {L:borders} Border factors where crossing is easy
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
@@ -167,7 +164,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5278 [P1] {L:edit-speed} Fix track extension ghost lag on big saves
   - Context: O(touched) hover fast path landed (2.7 ms p50 NYC double-track extension, ~91% faster). Waiting for Anita to confirm it feels instant on 8800.
   - Goal: Normal double-track extension hover/ghost on big saves (Asia/NYC) is instant again with no regression vs live v0.4.7.1.
-- T-5506 [P3] {L:edit-speed} {after:T-5414} Expose mirror status WASM reader for clockPatch
+- T-5506 [P3] {L:edit-speed} Expose mirror status WASM reader for clockPatch
   - Context: Opus review (t4442-later-clicks.md) found clockPatch.ts movedPaths approximates mirror status via runRows.back, which can disagree on mirror-status edits.
   - Goal: Expose single WASM reader from runrows.rs:74 so clockPatch.ts reads current mirror status directly.
 - T-2858 [P4] {L:solve-speed} Trip calculation in Firefox and on a laptop
@@ -201,6 +198,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5523 [P1] {L:checks} Verify 8 pending track-rework fixes before Anita review
+  - Context: Anita 12-06 step-back: after T-5414 lands and 8800 updates, one agent checks T-5126, T-5127, T-5265, T-5278, T-5348, T-5349, T-5401, and T-5443 on the reported saves/places with read screenshots before asking Anita to confirm.
+  - Goal: Report pass/fail with screenshots for all 8 fixes so Anita only reviews confirmed fixes and feel.
+- T-5530 [P2] {L:checks} Route demand_mem --save through Option A load mend
+  - Context: T-5414 follow-up: sim/src/bin/demand_mem.rs:374 calls TrackWorld::new(save::decode(...)) directly, bypassing TrackApi::load Option A mend so pre-v0.5 saves like T-007-real-nyc.save solve with 0 lines.
+  - Goal: demand_mem --save loads pre-v0.5 saves through Option A load mend so agent_cargo.py figures works on legacy saves.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -210,7 +213,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
   - Other: notes/T-3455.md
 - T-5504 [P2] {L:solve-speed} Fix Belgrade split-pool thread skew in demand workers
-  - Context: T-5270 bisect found Belgrade still puts 90% of solve time on one demand worker (threads 1022/199/142 s, demandWasm 353/353/1025 MB, total 1134 s vs 967 s pre-T-5453).
+  - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
 - T-1633 [P3] {L:solve-consistency} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
@@ -373,7 +376,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Found in T-2497: the Tama, Sumida, Yodo and Arakawa are dry or wrong in the 25 m mask, so diagrams and track water pricing lack them.
   - Other: Likely the river-area multipolygons in pipeline/osm_water.py. Wait until no join runs. notes/T-2497.md
 - T-2511 [P3] {L:schematic-rivers} Diagram sea fallbacks
-  - Context: Jamaica Bay is not sea on the ground, the Boso side of Tokyo Bay is partly land, and the sea ends in a straight cut 40 pitches past the network box.
+  - Context: Seen 2026-12-06: sea still ends in straight cuts at drawn grid edge (sheetMap rings along border). Jamaica Bay and Boso side not retried. Plan in notes/T-2511.md.
   - Other: notes/T-2497.md
 - T-2498 [P3] {L:schematic-rivers} Diagram water time
   - Context: The ground's water takes 4.9 s for all Japan (0.7 s New York) and is redone after every rebuild that moves a station.
@@ -460,6 +463,9 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
   - Context: Unification audit 12-04 (Group C, post-0.5): CrowdingUpgrades/upgradeCosts omits station_passing_state, so built passing tracks appear ineligible and on cells enter toRemove even though set_station_upgrade refuses removing passing tracks.
   - Goal: Crowding Panel reads station_passing_state identically to StationUpgrades and never queues built passing tracks for removal.
   - Other: notes/unification-audit-2026-12-04.md
+- T-5527 [P1] {L:passing-tracks} Fix express passing local on run 1 in timing test
+  - Context: T-5414 Exit A follow-up: timing/tests.rs:124 counted_expresses_never_run_through_locals fails run 1 at (12, 9) and (12, 10) where express 125010 passes local 125002 before node 1; early filter currently checks run 0 only.
+  - Goal: Trace and fix why express passes local on run 1 and restore both-direction checking in timing/tests.rs.
 - T-3843 [P3] {L:region-redraws} Land in no outline at Isfahan and Ninghe
   - Context: A 141 km2 strip on Isfahan's north edge (51.624, 32.739), between the outlines of bcs and isf, holds about 70,000-137,000 people and is in no pack. Ninghe's 4,645 people (T-1232) sit in tag's outline only by a hand fix that tag's next rebuild loses. Duhok's 1.45x of Iraq's census rides with T-4656.
   - Goal: The strip's people in bcs's or isf's zone; Ninghe stays in tag after a rebuild.
@@ -537,9 +543,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5513 [P3] {L:track-drawing} Surface CapsLock keepPlacing toggle instead of silent persistence
-  - Context: Root cause and options traced in notes/T-5513.md; waits on Anita (a-2026-12-06-6) whether saved keepPlacing stays.
-  - Goal: Prevent silent persistent keepPlacing lockouts from accidental CapsLock without breaking track-drawing ergonomics.
 - T-5382 [P2] {L:memory} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -562,7 +565,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Other: notes/T-3375.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
   - Context: In-game feedback 11-20 (1795147183-e2778951, Japanese): on a real network, station and line names should follow the game's language. OSM often has name:ja and name:en. A design call for you: which languages, and what when a name has none. Reach: players on real networks in another language.
-- T-3872 [P3] {L:schematic-rivers} Schematic water makes islands that aren't real
+- T-3872 [P3] {L:schematic-rivers} Schematic water makes islands that aren't real (taking, 2026-12-06, agent t3872-panama-verify)
   - Context: You, 11-20: "rivers big improvement. still not perfect (there are some islands that are not islands irl) but i think its good to ship this." On your North America save: a line through Panama to Colombia, "panama appearing as a tiny archipelago of many disconnected islands... not super high prio but should file" (artifacts/trainworld/board/20261120-112548-a8e1.png).
   - Goal: Thin land (Panama's isthmus first) stays joined land on a country map, and a line over land never runs mostly through water.
   - Other: notes/T-3839.md
@@ -594,10 +597,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (taking, 2026-12-06, agent t5414-opus-fix)
-  - Context: Stage D done (1582/1582 pass; oneleg & exact :127/t5420 fixed; saves.rs:216 kept). Left (Stage E): passloop impact.rs re-route, remaining ~9 test-audit items, check, NYC 109/109, Tallinn mend, NYC figure diff. Notes: notes/T-5414.md.
-  - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
-  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests
   - Context: Tools dedup (-612L, -134 dec) + checks waves 1-4 (-33.8kL, 246 files; all 13 t4077+ and 6 checks/lib active) done; Rust Batches 2-3 after T-5414.
   - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
@@ -622,8 +621,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5481 [P3] {L:track-rework} {after:0.5} Unify PlatformAt Slot and On into one station model
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): unify PlatformAt::Slot and PlatformAt::On into one station model.
   - Goal: Replace dual PlatformAt::Slot and PlatformAt::On representations with a single station platform model.
-- T-5484 [P1] {L:track-rework} {after:T-5472} One closed stop list and delete perdir sync_views (Stage 4)
-  - Context: Fable 2026-12-05 Stage 4 ({after:T-5472}): own ID and own tree; changes saved model and stop editor — send short design to Anita first.
+- T-5484 [P1] {L:track-rework} {after:T-5472 and T-5522} One closed stop list and delete perdir sync_views (Stage 4)
+  - Context: Fable 2026-12-05 Stage 4 ({after:T-5472 and T-5522}): own ID and tree; stores stops per T-5522 stable-references outcome; may delete (never loosen) pinning/forbidden-layout tests covered by invariants.
   - Goal: Delete views stops/ones/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, pick_ops, plat_ops, old autofill_with_path; net -1,200 to -1,800 non-test Rust lines.
 - T-5486 [P1] {L:track-rework} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
   - Context: Keep detour/crossover offer and R30 blueprints (MidRun/UntilClosed/best_closed/mark_closed stay) strictly downstream in net/propose.rs; gate notes/T-5486.md, launch with T-5475 S1 after T-5484.
@@ -631,14 +630,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P3] {L:track-rework} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-5490 [P1] {L:track-rework} {after:T-5414} Consolidate duplicated Rust test helpers into wasm test_util (Batch 3)
-  - Context: T-5423 audit Batch 3 after T-5414 lands (removes set_auto_crossovers opt-out across 60 test files).
-  - Goal: Deduplicate 152 copies of api/free/ends/node_near/at_node/edge_at into wasm/test_util.rs and delete whole_line_count_edit_timing probe; net -1,200 test lines.
-- T-5496 [P1] {L:track-rework} {after:T-5414} Warn and keep routes when deleting track used by lines
+- T-5490 [P1] {L:track-rework} Enable I1-I4 in test helpers and consolidate wasm test_util
+  - Context: Runs after stable-point fixes (Anita 12-06 step-back): first switch invariants I1-I4 on in shared test helpers (timed once), then consolidate helpers and migrate/delete (never loosen) pinning/forbidden-layout and set_auto_crossovers(false) tests.
+  - Goal: Enable I1-I4 in shared helpers, deduplicate 152 helper copies into wasm/tests/util.rs, delete whole_line_count_edit_timing and redundant pinning tests; net -1,200+ test lines.
+- T-5496 [P1] {L:track-rework} Warn and keep routes when deleting track used by lines
   - Context: App + reads.mjs slice done (lost-stop rows kept, fail-closed confirm/onLine, .confirmation-lines read). Left: Rust preview-vs-commit unification, explicit error/refusal status, and lost-stop IDs in sim/src/track/wasm/{links,oneway}.rs and world/{impact,reroute}.rs after T-5414. Notes: notes/T-5496.md.
   - Goal: Removal confirm lists affected lines (app/src/game/remove.ts) and removing track never silently orphans lines (sim/src/track/wasm/{links,oneway}.rs).
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5499 [P3] {L:track-rework} {after:T-5414} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
+- T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
   - Context: App slice done: removed track leaves the selection bar and panel at the confirm. Left: the 4-track pair crossing and OneWayReach error in sim, after T-5414. Notes: notes/T-5499.md.
   - Goal: Fix 4-track junction pair matching, misleading OneWayReach message (issues.ts), and post-undo UI refresh.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
@@ -646,9 +645,27 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: P17 fixed (broken no-route lines show stops and Remove buttons in RelatedStops/CrowdingPanel via layoutStopS). Left (P5, after T-5414): branch stop clicked onto an exact line can go on the return leg (route_search.rs best_slot_among).
   - Goal: Clicked branch stop lands on the intended leg.
   - Other: artifacts/trainworld/claude-play/t5425-piccadilly.md
-- T-5511 [P2] {L:track-rework} {after:T-5414} Fix single-track 12/11 throughput error with no junctions
-  - Context: Root causes traced in notes/T-5511.md (held train, separate rounding in tphRow, lone-train margin). Left: fix capacity.rs/tphRow and test after T-5414 lands.
+- T-5511 [P2] {L:track-rework} Fix single-track 12/11 throughput error with no junctions
+  - Context: App tphRow rounding and held-train wording landed; left: align lone occupancy vs trainCap in sim/src/track/capacity.rs after T-5414 lands.
   - Goal: Trace and fix why SingleTrack reports rho > 1 with no junctions, preserving capacity invariants across lone and multi-train edges.
+- T-5521 [P1] {L:track-rework} Make docs/track-rules.md the single track spec with precedence
+  - Context: Anita 12-06 step-back: make docs/track-rules.md stand alone with the 4-line precedence rule and 12-03 Locked calls, retire notes/track-rule-precedence.md to history, keep notes/track-single-unit.md, align planned-divergence text with docs/orchestrator.md, point CLAUDE.md/brief.py/GEMINI.md/SKILL.md to it, and cut stale lines in docs/track-and-service.md 6.1 and SPEC.md 6.
+  - Goal: docs/track-rules.md is the single authoritative track spec with standalone precedence and zero stale contradictions in linked docs.
+- T-5522 [P1] {L:track-rework} Design stable track references surviving piece splits before T-5484
+  - Context: Anita 12-06 step-back: one read-only design look before T-5484 changes the saved stop model. Weigh single-track cuts inside pieces, split-surviving per-track ids, and T-5489 single-track segments against save format, T-5484 stops, pieces-as-storage, and task cost.
+  - Goal: Produce notes/T-5522-design.md for Fable/Carbon review and Anita sign-off before T-5484 begins.
+- T-5525 [P1] {L:track-rework} Fix terminal_stub_rails arrival stub rail count in capacity.rs
+  - Context: T-5414 Exit A Gemini review bug: in capacity.rs:485 when turns_at(i1 + 1) matches, terminal_stub_rails reads run.segs[i0].edge() instead of run.segs[i1].edge(), giving arrival runs via a 1-track crossover tracks = 1 instead of the 2-track Terminal stub.
+  - Goal: Arrival runs at a 2-track Terminal stub read run.segs[i1].edge() and get rails = 2.0 with a regression test.
+- T-5526 [P1] {L:track-rework} Check track key and endpoints in runs_join and cycle_gap
+  - Context: T-5414 Exit A Gemini review invariant bug: net/validate.rs:432 runs_join and invariants.rs:123 cycle_gap check path_edge and path_dir without path_key and path_nodes(a).1 == path_nodes(b).0, allowing jumps between parallel tracks of one piece without a crossover.
+  - Goal: runs_join and cycle_gap require matching track key and contiguous endpoints, with tests confirming cross-track jumps are rejected.
+- T-5528 [P1] {L:track-rework} Restore held-row departure assertion in nudge save test
+  - Context: T-5414 Exit A follow-up: nudge/tests.rs:106-123 a_master_save_with_held_rows_opens_here uses TrackWorld::new without Option A mend and dropped assert_eq!(deps(&back, b, 0), deps(&w, b, 0)) because dead-end Terminal mend found no room.
+  - Goal: Update or replace the fixture cleanly under strict-cycle rules and restore the held-row departure assertion without loosening.
+- T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
+  - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
+  - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -676,9 +693,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5501 [P2] {L:cleanup} {after:T-5414} Retire dead track-purpose feature keeping old saves loadable
+- T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
   - Context: App slice done (trackPurpose.ts deleted, TrackInspector inlines read-only purposeOf). Left: delete unused sim track_open/purpose code and tests plus clock/protocol/i18n wiring after T-5414 while keeping old saves loadable.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
+- T-5524 [P1] {L:cleanup} Audit and prune rules across CLAUDE, orchestrator, and Gemini docs (taking, 2026-12-06, agent t5524-rules-audit)
+  - Context: Anita 12-06 step-back part 2: table every rule (~180) across trainworld/CLAUDE.md, docs/orchestrator.md, docs/orchestrator-ref.md, GEMINI.md, and SKILL.md (keep/merge/delete with reason, checking notes/rule-history.md). Give Anita a plain .md with only delete rows (~60-80) and the 5 conflicts; apply answers at handover.
+  - Goal: Produce notes/rules-audit-2026-12-06.md and notes/rules-audit-for-anita.md without editing live rules yet.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

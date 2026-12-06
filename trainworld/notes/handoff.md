@@ -1,66 +1,66 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 158a3dd5-c914-4c67-8aa3-78fe7d09fab4, name gemini-orch, started 2026-12-06 12:55 UTC
-Updated: 2026-12-06 13:09 UTC. Master at `180963b10` (40 landings in 2026-12-06 UTC; gross decisions `+382/-619` net `-237`, gross lines `+2,661/-3,224` net `-563`; `landing.lock` free, no mid-flight landing); `8800` at `d7072243` (26 commits behind master; `v0.4.7.2` published; `snap8800.py` stops without `--broken-packs` because `pack_integrity.py` finds 4,844 pack zones vs 4,915 committed zones + `jer`/`ram` diff). Diary: `notes/handoff-log.md`. Current knobs: `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
+Orchestrator: session cefcf48e-8f42-4c67-8aa3-78fe7d09fab4, name gemini-orch
+Updated: 2026-12-06 14:17 UTC. Master at `a7d2cef99` (47 landings in 2026-12-06 UTC; gross decisions `+401/-619` net `-218`, gross lines `+2,877/-3,274` net `-397`; `landing.lock` free, no mid-flight landing); `8800` at `d7072243` (34 commits behind master; `rebuildq.py run` unpaused & rebuilding `t4686-ph-build` -> `t4686-ph-succ` -> `t4659-es` Spain so `8800` can rebuild cleanly once packs freeze). Diary: `notes/handoff-log.md`. Current knobs: `docs/orchestrator.md` "Current settings". Watchdog **ENABLED** (`T-5308`).
 
-## Current state & active work
-1. **`T-5519` landed (`80aa05362`, `c384`, archived):** `snap-real-japan-r3` verified all 5 Opus review fixes (`patientFetch.ts`, `realGraph.ts`, `regionsJson.ts`, `realStations.ts`, `realNetwork.ts`, `realSnap.ts`, `realRoute.worker.ts`) with `play.mjs` `tyo` checks (`context.route`).
-2. **Lane 1 prep notes landed (`180963b10`):** `t5490-t4442-reconcile` (Opus) reconciled `notes/{T-5490-plan,T-4442-retime-plan,T-4442-apply-plan,rust-tail-prep,T-5423-rust-prep}.md` against `t5414-diff.patch` + `t5414-review.md`, filed `a-2026-12-06-9`, and flagged `runs_join` conflict in `notes/T-5472-s1.md` (fixed).
-3. **Running (`1`):** `t5414-opus-fix` (`T-5414`, `.tw-trees/strict-cycle-option-a`, Claude Opus) fixing R1 Neon review `FAIL` findings (`capacity.rs:485`, `net/validate.rs:432`, 3 test weakenings in `fleet_tests.rs`/`nudge/tests.rs`/`tracksel_tests.rs`, `mend.rs`/`saves.rs` warnings) + `save_net.py`/`agent_cargo.py figures` NYC diff.
-4. **Items waiting on Anita (`a-2026-12-06-1`..`9` + `T-5515` strings + `RECONSIDER WORKFLOW` — repeat ALL in every message until answered!):**
-   - `T-5515` 6 mode-fare tooltip strings (`en.json` in `08a5a2c52`, `moneyTab.{busFareTip,brtFareTip,ferryTip,ferrySmallTip,ferryLargeTip,hsrTip}`).
-   - `a-2026-12-06-1` (`T-5504` Belgrade speed `-26.5%` vs `+457 MB` peak; `.tw-trees/belgrade-pool-balance` ready to land on OK).
-   - `a-2026-12-06-2` (`T-5505` Part 2 `lowerOverCap`: Option A sequential ~5-6 s vs Rec Option B Rust fixed-point ~0.3 s).
-   - `a-2026-12-06-3` (`T-5414` Stage B: `t5446` inward drag past throat), `a-2026-12-06-4` (`T-5414` Stage C: `0.1%` same-limit rule), `a-2026-12-06-7` (`T-5414` Stage E2: `timing/tests.rs` express overtaking local on first leg out of far terminus).
-   - `a-2026-12-06-5` (`T-5511` / `1796531446-3f18fa00` save for 12/11 single-track error).
-   - `a-2026-12-06-6` (`T-5513` / `1796526361-baf555af`: keep `keepPlacing` saved + flip `say()`/chip/focus guard vs reset per session).
-   - `a-2026-12-06-8` (`T-5520` / `1796336752-d2a241da`: failing road-network share save/id, or Option A log which cap fired).
-   - `a-2026-12-06-9` (`T-5490` prep `r-a0bcd657`: leave `set_auto_crossovers(false)` opt-outs in 58 test files alone and consolidate helpers only, or try removing?).
-   - `8800` (`d7072243`, 26 behind) & `app/src/game/*.json` (`4,844` vs `4,915` zones + `jer`/`ram`).
-   - `RECONSIDER WORKFLOW + NOTIFY ANITA` summary (overnight + `T-3457`/`T-5414` Stage E/F + `T-5414` R1 review/figures + `T-5519` R2 probe loop + worker python allowlist for `T-1992`/`T-5059`).
+## Immediate first steps for incoming successor
+1. **Verify `landing.lock` free**, claim `Orchestrator:`, clear `Previous:` (keep tab `158a3dd5` alive until `t4442-retime-opt`, `t3872-panama-water`, and `rebuildq.py run` finish; tab `93896990` still hosts `serve.py` and `reserve_cores.ps1`), run `tasks.py set --orchestrator "<id> (gemini-orch)"`, start `board/watch.py --session <id>`.
+2. **Adopt active runs from `158a3dd5` (`2/5` agents + `rebuildq`):**
+   - `t4442-retime-opt` (`T-4442`, Claude Opus on `.tw-trees/t4442-retime-opt`, started `14:05 UTC`; Carbon's cleanest non-colliding `sim/` slice: `world/settle.rs`, `timing.rs`, `world/load.rs`, `world/history.rs:460,468`, tests in `world_tests.rs`). Land right after `T-5414` (or keep ready).
+   - `t3872-panama-water` (`T-3872`, Gemini Neon `--game nyc` on `.tw-trees/t3872-panama-water`, started `14:05 UTC`; thin land / Panama isthmus schematic water).
+   - `rebuildq.py run` (`task-521`, started `14:02 UTC` after Anita approved unpausing; `t5056-ph-edit` done, now running `t4686-ph-build` -> `t4686-ph-succ` -> `t4659-es` Madrid/Barcelona). Once Spain & Philippines finish & freeze cleanly, run `snap8800.py <master>` to bring `8800` current!
+3. **IMMEDIATE PRIORITY — Anita APPROVED Exit A for `T-5414` (`"yeah lets do exit A"`, 14:16 UTC)!**
+   - **What happened:** `t5414-gate-run` (`r-a18ad3cf`, 7 min) applied `fleet_tests.rs` `a.set_load_level(0)` (passed!) + `timing/tests.rs` `(12, 9)->(12, 10)` and hard-stopped on 5 failures (`1577 passed, 5 failed`): `#1` `timing/tests.rs` `(12, 10)` still failed `run 1`; `#2–#5` (`gap_pass_tests`, 2 `timing/tests.rs`, `transition_tests`) broke from run #37's uncommitted `capacity.rs`/`validate.rs` review edits.
+   - **Execute Exit A immediately:**
+     1. In `.tw-trees/strict-cycle-option-a`, revert run #37's uncommitted edits back to Stage F's committed green `1,582/1,582` state (`HEAD`), keeping ONLY `fleet_tests.rs` `a.set_load_level(0)` (use a 1-shot worker with `--anita-ok "Anita: yeah lets do exit A"` or apply cleanly).
+     2. Run `agent_cargo.py test` + `agent_cargo.py check` + `agent_cargo.py wasm` + NYC figure diff (`artifacts/trainworld/scratch/t5414-nyc.net` already extracted!).
+     3. Land `T-5414` (`--change feature --max-branches 75` + `--branches-why` if needed for the 2 flags), report the NYC figure diff to Anita, and immediately file the 2 Gemini review bugs (`capacity.rs:485` arrival stub rails, `validate.rs:432` `runs_join` track-key check) + 3 test follow-ups (`tracksel`, `timing` run-1, `nudge`) as separate `[P1]` tasks on master!
+     4. Unblock Lane 1 (`T-5490` -> `T-5472` -> `T-5484`) and land `t4442-retime-opt` right after `T-5414`.
+4. **Bookkeeping & zero old asks:** All 10 asks (`a-2026-12-06-1`..`10`) and all strings (`T-5515`, `T-5513`, `T-5511`) were answered/acknowledged by Anita (`0` open in `asks.json`)! Uncommitted clean updates in main tree: `DECISIONS.md`, `TASKS.md`, `ARCHIVE.md`, `changelog/next.json`, `notes/asks.json`, `notes/handoff.md`, `notes/{landings,launches,line-counts,task-history}.jsonl` — commit folded bookkeeping at end of next round (avoiding `Only a person knows` files).
 
-## Next (3-lane parallel runway)
+## Playtest scoreboard (Anita 12-06 step-back)
+- Waiting fixes (`T-5126`, `T-5127`, `T-5265`, `T-5278`, `T-5348`, `T-5349`, `T-5401`, `T-5443`): **0 of 8 confirmed fixed by Anita yet** (awaiting `T-5523` agent pre-check + first post-`T-5414` `8800` playtest); new bugs: —.
 
-### Lane 1 — Track core (strictly 1 writer; ALL prep/gate notes reconciled post-`T-5476`!)
-1. **Finish & land `T-5414`** (`t5414-opus-fix` -> NYC figure diff -> Anita `a-2026-12-06-3/4/7` -> land & rebuild `8800`).
-2. **`T-5490`** (`notes/T-5490-plan.md`, reconciled post-`T-5414`; test helper dedup across 84 files -> `wasm/tests/util.rs`, ~-1.25k; run strictly after `T-5414`; `a-2026-12-06-9` asks on `set_auto_crossovers(false)` opt-outs).
-3. **`T-5472`** integration tree (`<= 3 days`, served beside `8800`, 1 writer in Track core): Stages 1-3 (`notes/T-5472-s1..s3.md`, `runs_join` clash resolved in `s1`, ~-2.6k..-3.15k).
-4. **`T-5484`** (`notes/T-5484.md`, reconciled to `b71f85ab5`, Anita Option A preserving `LOS1` + drop 300 m stand-in, `>= -800L`) -> flip `checks/track-rules.mjs` to `--enforce`.
-5. **`T-5486`** (`notes/T-5486.md`, keep detour/crossover offer + `R30`) + **`T-5475` S1** (`notes/T-5475.md`) -> **`T-5475` S2** (`notes/T-5475-s2.md`).
-6. **Track Rust cleanup tail (all mapped in `notes/rust-tail-prep.md` & `notes/T-5423-rust-prep.md`, plus `T-5511` `capacity.rs`):**
-   - Worker 1: `T-5496` Rust half + `T-5442` Remove track R1 (`oneway.rs`/`links.rs`).
-   - Worker 2 (parallel with Worker 1): `T-5498` P5 + `T-5499` P19-20 (`route_search.rs`/`conns.rs`/`lines.rs`).
-   - Worker 3 (solo, after `T-5472`/`T-5484`): `T-5501` Rust half (retire dead `purpose.rs`/runtime keeping save decode).
-   - `T-5423` Rust Batch 2 (`notes/T-5423-rust-prep.md`), `T-5511` (`capacity.rs` 12/11), last `map/ -> ui/` import (`ui/trackPrice.ts` + `snapshot.rs:664`), and follow-up UX task for `Add a track` laying turnbacks when doubling built single track.
+## Next (3-lane parallel runway — Anita 12-06 step-back: stable point first, target 3 / floor 2)
 
-### Lane 2 — App / Workers / UI
-- **Queued / traced (`notes/`):** `notes/T-4442-apply-plan.md` + `notes/T-4442-retime-plan.md` + `T-5506` (wait on `T-5414`); `T-5513` (`notes/T-5513.md`, waits `a-2026-12-06-6`); `T-5520` (`notes/T-5520.md`, waits `a-2026-12-06-8`).
-- **Holding for Anita's OK:** `.tw-trees/belgrade-pool-balance` (`T-5504`, `a-2026-12-06-1`, ready to land on OK).
-- **Held post-cleanup:** `T-5464` (`lineBands.ts`), `T-5382` Stages 3-5 (opt-in ghosting), `save/upgrade/` refactor skipped before v0.5.
+### Lane 1 — Track core (strictly 1 writer; stable point BEFORE `T-5490` -> `T-5472` -> `T-5484`)
+1. **Land `T-5414` Exit A** (`1,582/0` pass, checking `t5414_option_a_real_saves`), then **land `T-4442` Stage 6** (`t4442-retime-opt`, Gemini audit `PASS`, checking NYC figures), then **bring `8800` current** as soon as `rebuildq` packs allow.
+2. **Stable-point Track core fixes (in sequence, 1 writer):** Exit A follow-ups (2 review bugs `capacity.rs:485` + `validate.rs:432`/`invariants.rs:123`; 3 test follow-ups `tracksel`, `timing` run-1, `nudge`; plus `demand_mem` Option A mend), then **`T-5496`**, **`T-5498`**, **`T-5499`**, **`T-5511`**.
+3. **Verify 8 pending fixes (`T-5523`)** (`T-5126`, `T-5127`, `T-5265`, `T-5278`, `T-5348`, `T-5349`, `T-5401`, `T-5443`) with read screenshots before asking Anita to confirm, followed by 1–2 batched sweep-and-fix rounds.
+4. **Refactor chain (after stable point):** **`T-5490`** (switch invariants I1–I4 on in shared test helpers first, timed once; consolidate helpers; migrate/delete — never loosen — pinning/forbidden-layout and `set_auto_crossovers(false)` tests) -> **`T-5472`** Stages 1–3 -> **`T-5484`** (after **`T-5522`** stable track references design look + review + Anita OK) -> **`T-5486`** + **`T-5475`** S1/S2. (Plus `T-5501`, `T-5506`, `T-5423` Batch 2, `T-5442` R1.)
+
+### Lane 2 — Stable-point supporting work & Map/UI
+- **Running:** `t3872-panama-verify` (`T-3872`), `t5521-track-rules-spec` (`T-5521` docs-only single track spec), `t5522-stable-track-refs` (`T-5522` read-only design look before `T-5484`).
+- **`T-5504`** (`66f3f155d` landed): needs 1 pinned 4c `bench_hold` `perf_bench` verify (Belgrade + NYC) once `rebuildq` clears, then archive `T-5504`.
+- **`T-5520`** (`notes/T-5520.md`): Option A (log share cap; `shonei-server` currently has uncommitted `T-5214` edits).
+- **Held post-cleanup:** `T-5464`, `T-5382` Stages 3–5, `save/upgrade/` refactor.
 
 ### Lane 3 — Checks / Benches / Specs
-- **`T-5270`** preliminary pass DONE (`notes/T-5270-prelim.md`; final post-freeze pass before v0.5 ship).
-- **Daily/ops (`12:16-12:17 UTC`):** `requests.py` sorted 115/119 new reports (`253` groups, `4` unassigned); `check_resources.py` flagged `11/49` (`OVER`: `r2/anitamaps` 14.9/10 GB, `pages/repo` 1.1/1.0 GB; `MISSING`: `google/Google sign-in`, `city packs`; `HIGH`: `traffic out` 52.3%, `biggest account` 90.7/128 MB).
+- **`T-1992`:** Run cold `zone_outlines.py --jobs 4` bench orchestrator-side once heavy runs clear (worker python allowlist blocks `cores.py`/`pipeline/`).
+- **`T-5059`:** 5 non-IND/CAN `plan_edit.py` dry-runs (`BLR`, `EGY`, `IDN-ktt`, `RUS-pls`, `COL`) ran cleanly (`RUS-pls` drops `hull 0.74 -> 0.13` across Arctic islands); 9 `state.pkl` lookups remain orchestrator-side.
+- **`T-5270`:** Final post-freeze pass before v0.5 ship.
 
-## Landed this session (`2026-12-06 10:37-13:09 UTC` — 14 commits)
-- `180963b10` `T-5490`/`T-4442`/`T-5423` reconciled prep notes against `T-5414` (`t5490-t4442-reconcile`, Opus)
-- `80aa05362` **`T-5519`** fixed Japan real-track snapping fetch caching/retry (`c384`, Opus R1 + Neon R2/R3; archived)
-- `df4a2875b` `T-4442` `notes/T-4442-apply-plan.md`; `b9593e41c` `T-5511` `notes/T-5511.md`; `39f7a858d` `T-5513` `notes/T-5513.md`; `10a2c3f08` `T-5520` `notes/T-5520.md`
-- `7eb1e5057` **`T-5510`** fixed 5 master `smoke.mjs` failures (`trackBuild.ts:17` `?.`, `t133`/`t144` fresh `net` objects, `t3192` multi-chunk, `vite.config.ts` `/packs/outlines/`, `smoke.mjs` `4510.3 km`; archived)
-- `93cb60379` **`T-3457`** renamed 15 `smoke.mjs` checks descriptively & refreshed `INDEX.md` (`boot-smoke` ok; archived, removed stale `checks-slim-s2`)
-- `3622775f9` **`T-5512`** stacked top-centre HUD bars + `.demand-stopped-note` in `.map-top-center` (`c382`, Opus PASS + Hydrogen R2 trimmed `style.css`; archived)
-- `08a5a2c52` **`T-5515`** clarified 6 mode fare multiplier tooltips apply above base fare (`en.json`/`context.json`, archived)
-- `70fc1d4d5` **`T-5514`** shared `cellLegs.ts` + same-zone 1 km empty-cell snap in `tripView.ts` (`c383`, Opus R1 fail -> Neon R2 `decisions +3`; archived)
-- `0b9d0c58c` **`T-5516`** removed dead `t1964-station-joints.mjs` & wired `t5495-clock-msg-table.mjs` into `smoke.mjs` (Hydrogen, archived)
-- `1361be56e` **`T-5517`** (`notes/T-5517.md`, closed unreproducible) & `766b98328` **`T-5518`** (`notes/T-5518.md`, closed fixed post-`T-5494`; `requests-sort-1206` updated `board-requests.json`)
-- *Prior sessions (`03:39-10:35 UTC`, 26 commits):* see `notes/handoff-log.md`.
+## Landed this session (`2026-12-06 12:55-14:16 UTC` — 10 commits)
+- `a7d2cef99` **`retry-hard-cap-6`** 6-run / 6-h hard retry ceiling requiring `--anita-ok` in `tasks.py` (`20/20` unit tests)
+- `66f3f155d` **`T-5504`** Belgrade station-based share + Auto working-memory budget + Option (b) conservative first-load cap (left open for 1 `perf_bench`)
+- `a60a45873` **`T-5511`** app half: `tphRow` rounding + held-train wording (`c386`, 15 locales, Anita text ack'd; left open for Rust `capacity.rs`)
+- `ac201ea5f` **`play-cap-3-10`** soft-3 / hard-10 `play.mjs` call cap per worker run (`2/2` unit tests)
+- `f97021015` **`fix-retry-left-reset`** partial `--left` landings no longer reset open task retry/hour counts (`14/14` unit tests)
+- `ba2879ae2` **`T-5513`** CapsLock `keepPlacing` `say()` notice, muted off chip, typing focus guard (`c385`, 15 locales, archived, Anita ack'd)
+- `2260f4011` **`T-2511`** diagram sea fallback investigation notes (`notes/T-2511.md`)
+- `86e1cc61d` folded orchestrator bookkeeping + `notes/T-5472-s1.md` `runs_join` conflict fix
+- `180963b10` reconciled `T-5490`/`T-4442`/`T-5423`/rust-tail prep notes against `T-5414` (`t5490-t4442-reconcile`, Opus)
+- `80aa05362` **`T-5519`** Japan real-track snapping fetch retry/caching fixes (`c384`, archived)
+- Archived **`T-5505`** (Anita chose Option A exact one-by-one for legacy save conversion).
 
-## Her words (2026-12-05 — tonight's calls)
-- **`T-5414` rulings (`notes/T-5414-rulings.md`):** Q1 2-platform single-track end -> define validity by actual reachability (Y-split is effectively a crossover); Q2 25.6 tph Regular limit fine; Q3 17-18 s split-vs-anchor gap NOT acceptable (trace & fix underlying difference, don't call it "1% error"); Q4 express vs local 300 s vs 120 s fine.
-- **`T-5494`:** Approved 700 ms (~11 game min at top speed) edit-to-hold gap; Stage 3 now landed & archived.
-- **Workflow (`docs/orchestrator.md` line 87):** Every `RECONSIDER WORKFLOW + NOTIFY ANITA` ping must make the orchestrator reconsider workflow/tooling and report what triggered it, what workflow change to consider, and what was changed. Approved guarded worker `git rm`, `--review` + post-landing retry reset, and sharper file-overlap briefs.
+## Her words (2026-12-06 — recorded in `DECISIONS.md`)
+- **`T-5504`:** Speed-vs-memory trade-offs fold into `Cores: Auto` vs manual `Cores`; Option (b) conservative low-memory on unmeasured first load.
+- **`T-5505`:** Keep Option A exact one-by-one `lowerOverCap` for one-time legacy save conversion.
+- **`T-5414`:** Refuse throat drag; 0.1% curve merge fine; timing test `(12, 9)` bump fine; wants to land `T-5414` cleanly and file remaining fixes separately rather than grinding 37 runs.
+- **`T-5490`:** Consolidate helpers first, then migrate ~50 legacy `set_auto_crossovers(false)` tests to `true` and delete redundant ones.
+- **Process:** `--left` never resets task retry counts; hard retry ceiling at **6 runs / 6 h** (no file-count cap); `play.mjs` cap **3 soft / 10 hard** per worker; skip codifying vague test-assertion audits; always show rendered plain English for string reviews (never raw ICU `{select, ...}` syntax); unpause `rebuildq` to fix packs cleanly for `8800`.
 
 ## Only a person knows
-- **Active daemons/jobs in outgoing session (`93896990-ff94-435e-a3c1-492eda54f24c`):** `serve.py` (`8800`, HTTP 200), `reserve_cores.ps1`, `t5414-neon-review` (`gemini_audit.py` on `strict-cycle-option-a`), `snap-real-japan-r2` (`T-5519` Neon on `snap-real-japan`). Do NOT kill outgoing Antigravity tab `93896990` until those 2 jobs finish!
-- **Uncommitted on purpose:** `TODO.md` (hers), `notes/asks-log.jsonl`, `notes/board-live.json`, `notes/orch-messages.jsonl`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`, `notes/T-4214.md` (old pre-existing diff). Keep Spain backup `pre-T4659/20261130-032912`.
+- **Active jobs in outgoing tab `158a3dd5-c914-4c67-8aa3-78fe7d09fab4`:** `t4442-retime-opt`, `t3872-panama-water`, `rebuildq.py run` (`task-521`). Tab `93896990` still hosts `serve.py` (`8800`) and `reserve_cores.ps1`. Do NOT kill those tabs while jobs run!
+- **Uncommitted on purpose:** `TODO.md` (hers), `notes/asks-log.jsonl`, `notes/board-live.json`, `notes/orch-messages.jsonl`, `changelog/roadmap.json`, `.claude/settings.json`, `app/src/game/{market-rows,registry,zone-aliases,zone-names}.json`, `pipeline/{world_plan,borders}.json`, `notes/T-4214.md`. Keep Spain backup `pre-T4659/20261130-032912`.
 - **Parked post-0.5 trees:** `busmerge-subzones`, `diagram-water-cache`, `mode-filtering-fixes`, `ofm-tile-style-cache`.

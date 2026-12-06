@@ -78,3 +78,22 @@
 {"t": "2026-12-06T13:00:45Z", "name": "t1992-outlines-bench", "tasks": ["T-1992"], "tree": "t1992-outlines-bench"}
 {"t": "2026-12-06T13:01:39Z", "name": "snap-real-japan-r3", "tasks": ["T-5519"], "tree": "snap-real-japan", "diagnosis": "R2 completed all 5 code fixes and passed tsc/branch-delta/line-limit, then burned its 20 min wall clock iterating on play.mjs jp.rgr waitFor probes; R3 skips probe loops (1 single script with context.route or pure unit test for worker cache) and verifies git status + notes/T-5519.md."}
 {"t": "2026-12-06T13:01:40Z", "name": "t5059-exclave-dryruns", "tasks": ["T-5059"], "tree": "t5059-exclave-dryruns"}
+{"t": "2026-12-06T13:11:41Z", "name": "t1633-china-drift", "tasks": ["T-1633"], "tree": "t1633-china-drift"}
+{"t": "2026-12-06T13:11:50Z", "name": "t2511-diagram-sea", "tasks": ["T-2511"], "tree": "t2511-diagram-sea"}
+{"t": "2026-12-06T13:29:44Z", "name": "t5513-keep-placing", "tasks": ["T-5513"], "tree": "t5513-keep-placing"}
+{"t": "2026-12-06T13:40:21Z", "name": "t5504-auto-budget", "tasks": ["T-5504"], "tree": "belgrade-pool-balance"}
+{"t": "2026-12-06T13:47:25Z", "name": "fable-t5414-recovery", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "review": true}
+{"t": "2026-12-06T13:51:10Z", "name": "carbon-fable-review", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "review": true}
+{"t": "2026-12-06T13:54:10Z", "name": "fix-retry-left-reset", "tasks": [], "tree": "fix-retry-left-reset"}
+{"t": "2026-12-06T13:57:01Z", "name": "t5511-tphrow-app", "tasks": ["T-5511"], "tree": "t5511-tphrow-app"}
+{"t": "2026-12-06T14:00:07Z", "name": "t5504-auto-option-b", "tasks": ["T-5504"], "tree": "belgrade-pool-balance", "diagnosis": "Anita answered a-2026-12-06-10 choosing Option (b) for first-load unmeasured saves under Cores Auto; targeted follow-up edit on existing belgrade-pool-balance tree."}
+{"t": "2026-12-06T14:00:08Z", "name": "play-cap-3-10", "tasks": [], "tree": "play-cap-3-10"}
+{"t": "2026-12-06T14:05:16Z", "name": "t4442-retime-opt", "tasks": ["T-4442"], "tree": "t4442-retime-opt"}
+{"t": "2026-12-06T14:05:17Z", "name": "t3872-panama-water", "tasks": ["T-3872"], "tree": "t3872-panama-water"}
+{"t": "2026-12-06T14:07:22Z", "name": "t5414-gate-run", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Anita + Fable + Carbon approved single pass/fail gate: 2-line test fix (fleet_tests.rs set_load_level(0) + timing/tests.rs (12,9)->(12,10)) then cargo test/check/wasm/NYC figures once; hard-stop on failure."}
+{"t": "2026-12-06T14:07:22Z", "name": "retry-hard-cap-6", "tasks": [], "tree": "retry-hard-cap-6"}
+{"t": "2026-12-06T14:21:23Z", "name": "t5414-exit-a", "tasks": ["T-5414"], "tree": "strict-cycle-option-a", "diagnosis": "Run #37 review edits broke 4 unrelated tests and timing (12,10) failed run 1; Anita approved Exit A to revert uncommitted run #37 edits to green Stage F HEAD keeping only fleet_tests.rs set_load_level(0), verify full gates + NYC figure diff, and land T-5414."}
+{"t": "2026-12-06T14:42:26Z", "name": "t3872-panama-verify", "tasks": ["T-3872"], "tree": "t3872-panama-water"}
+{"t": "2026-12-06T14:44:52Z", "name": "t5521-track-rules-spec", "tasks": ["T-5521"], "tree": "t5521-track-rules-spec"}
+{"t": "2026-12-06T14:44:52Z", "name": "t5522-stable-track-refs", "tasks": ["T-5522"], "tree": "t5522-stable-track-refs"}
+{"t": "2026-12-06T14:56:10Z", "name": "t5524-rules-audit", "tasks": ["T-5524"], "tree": "t5524-rules-audit"}

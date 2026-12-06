@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5414 [P1] {L:track-rework} Enable strict full-cycle check with Option A load mend (2026-12-06): Landed strict full-cycle routing and Option A pre-v0.5 load mend (1,582/0 Rust tests, NYC 109/109 and Tallinn 17/17 lines mended and running with 0 stopped); non-blocking review and test follow-ups filed as P1 tasks. notes/T-5414.md.
+- T-5513 [P3] {L:track-drawing} Surface CapsLock keepPlacing toggle instead of silent persistence (2026-12-06): Added say() toggle notice, muted track-bar off chip, and typing-focus CapsLock guard (15 locales) trainworld/notes/T-5513.md.
+- T-5505 [P2] {L:loading} Batch lowerOverCap settles in Rust on save load (2026-12-06): Option A chosen by Anita: keep exact one-by-one lowerOverCap for one-time legacy save conversion (notes/T-5505-p2-design.md)
 - T-5519 [P2] {L:real-networks} Fix Japan Snap to real network showing no track (2026-12-06): Retry failed fetches, cache 404/decode errors, and re-emit cover on worker recovery. trainworld/notes/T-5519.md.
 - T-5518 [P3] {L:small-fixes} Investigate MoneyTab real-time stats stopping mid-game (2026-12-06): Traced MoneyTab.tsx, clockMoney.ts, and clockClient.ts: v0.4.7.2 predated T-5494 (7c2ade99a), and no real-time stats freeze path exists on master. Closed unreproducible.
 - T-5517 [P3] {L:small-fixes} Investigate detail-view lockout while trips calculate (2026-12-06): Confirmed selection.value is decoupled from demandUpdating/clock queries on nyc; likely UX cause is toggleEditStops tool=line mode. Closed unreproducible.

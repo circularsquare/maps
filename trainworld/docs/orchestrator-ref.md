@@ -107,10 +107,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
 
 - **Review during development** only for a diff that changes what a save writes or reads, writes, clears or reloads a
   slot, or settles cash: a saves review before landing, by Gemini (`tools/gemini_audit.py`) whenever its quota allows, else a fresh Sonnet reviewer (her 11-28: "we should be [using gemini], whenever its available. for reviews"). Everything else lands on its own tests.
-- **Fix review findings when found** (her 11-28: "to keep it simple we can just do them when we find them"): a real
-  finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet handed out. The
-  fixing agent checks a finding against the code first; no re-review unless the fix touches saves or money. A master
-  bench that moves when the batch didn't touch speed is noted, not chased.
+- **Fix review findings when found** (her 11-28: "to keep it simple we can just do them when we find them"; refined 12-06): on an already-green multi-stage branch, land it and file non-blocking adversarial review findings as separate `[P1]` tasks on master instead of editing them into the branch before landing (save-corruption/crash bugs still block landing). Otherwise a real finding gets a fix agent, batched by area; `notes/release-findings.md` holds only those not yet handed out. The fixing agent checks a finding against the code first; no re-review unless the fix touches saves or money. A master bench that moves when the batch didn't touch speed is noted, not chased.
 - **Never wait for Gemini during development**; quota out, skip it, and a saves review falls back to Sonnet.
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
   area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; one full

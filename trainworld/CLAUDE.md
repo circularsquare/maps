@@ -228,7 +228,7 @@ new standing process.
 - **Simple prices**: fares and costs the player reasons about follow a simple rule (a base plus per km).
 - **Saves are hers**: keeping old ones loading is a nicety, no real migration effort.
 - **UI principles** live in `docs/ui-panels.md` "Look" and "Hover tags".
-- **Track principles** live in `notes/track-single-unit.md` and `notes/track-rule-precedence.md` (`player act > existing rails/routes staying put > cheapest automatic choice > looks`); keep both at the foreground of all track work and change the precedence doc only cautiously with Anita's approval.
+- **Track principles** live in `docs/track-rules.md` (single authoritative track spec, including the 4-line precedence rule `player act > existing rails/routes staying put > cheapest automatic choice > looks`, with Anita's 0.5 scope in `notes/track-single-unit.md`); keep `docs/track-rules.md` at the foreground of all track work, name the rule rows your task enforces, and treat any uncovered case as a question about `docs/track-rules.md` rather than an ad-hoc call.
 
 ## Build and run
 

@@ -38,3 +38,11 @@
 {"t":"2026-12-06T12:32:59.049Z","tree":"t5520-share-size-trace","task":"T-5520","tasks":["T-5520"],"change":"docs","commit":"10a2c3f08","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
 {"t":"2026-12-06T13:08:02.335Z","tree":"snap-real-japan","task":"T-5519","tasks":["T-5519"],"change":"fix","commit":"80aa05362","decisions":{"added":14,"removed":11},"lines":{"added":193,"removed":152}}
 {"t":"2026-12-06T13:08:55.475Z","tree":"t5490-t4442-reconcile","task":"","tasks":[],"change":"docs","commit":"180963b10","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T13:23:59.835Z","tree":"t2511-diagram-sea","task":"","tasks":[],"change":"docs","commit":"2260f4011","decisions":{"added":0,"removed":0},"lines":{"added":0,"removed":0}}
+{"t":"2026-12-06T13:43:36.430Z","tree":"t5513-keep-placing","task":"T-5513","tasks":["T-5513"],"change":"fix","commit":"ba2879ae2","decisions":{"added":3,"removed":0},"lines":{"added":23,"removed":9}}
+{"t":"2026-12-06T13:56:32.744Z","tree":"fix-retry-left-reset","task":"","tasks":[],"change":"tooling","commit":"f97021015","decisions":{"added":0,"removed":0},"lines":{"added":6,"removed":4}}
+{"t":"2026-12-06T14:03:10.629Z","tree":"play-cap-3-10","task":"","tasks":[],"left":[],"change":"tooling","commit":"ac201ea5f","decisions":{"added":4,"removed":0},"lines":{"added":64,"removed":1}}
+{"t":"2026-12-06T14:06:55.808Z","tree":"t5511-tphrow-app","task":"","tasks":[],"left":["T-5511"],"change":"fix","commit":"a60a45873","decisions":{"added":3,"removed":0},"lines":{"added":21,"removed":11}}
+{"t":"2026-12-06T14:07:47.030Z","tree":"belgrade-pool-balance","task":"","tasks":[],"left":["T-5504"],"change":"fix","commit":"66f3f155d","decisions":{"added":5,"removed":0},"lines":{"added":86,"removed":21}}
+{"t":"2026-12-06T14:10:25.872Z","tree":"retry-hard-cap-6","task":"","tasks":[],"left":[],"change":"tooling","commit":"a7d2cef99","decisions":{"added":4,"removed":0},"lines":{"added":16,"removed":4}}
+{"t":"2026-12-06T14:48:24.660Z","tree":"strict-cycle-option-a","task":"T-5414","tasks":["T-5414"],"left":[],"change":"feature","commit":"5579a239e","decisions":{"added":99,"removed":26},"lines":{"added":759,"removed":360}}
