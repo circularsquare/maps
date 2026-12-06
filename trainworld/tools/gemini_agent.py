@@ -397,7 +397,8 @@ def run(a):
                                note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
-                                   cli_log=run_dir / "agy-cli.log")
+                                   cli_log=run_dir / "agy-cli.log",
+                                   env=dict(os.environ, TW_PLAY_COUNT_FILE=str(run_dir / "play-count.txt")) if a.game else None)
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])

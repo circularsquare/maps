@@ -424,6 +424,8 @@ def run(a):
         run_env = claude_audit.clean_env(a.account)
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
+        if a.game:
+            run_env["TW_PLAY_COUNT_FILE"] = str(run_dir / "play-count.txt")   # play.mjs caps a worker's calls (soft 3, hard 10)
         try:
             proc = subprocess.run(
                 cmd,

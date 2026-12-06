@@ -507,7 +507,24 @@ const EDIT = async (item) => {
   throw new Error(`an edit wants "op", "line" or "across": ${JSON.stringify(item).slice(0, 100)}`);
 };
 
+/** Per-worker call cap: only when a worker run sets TW_PLAY_COUNT_FILE (gemini_agent/claude_agent --game), so manual runs and
+ * smoke.mjs are never counted. Counts the commands that use the open game (do, sim, edits, reload), before they wait on cores. */
+const SOFT_CAP = 3, HARD_CAP = 10;
+function capCheck(cmd, file) {
+  if (!file || !['do', 'sim', 'edits', 'reload'].includes(cmd)) return;
+  let n = 0;
+  try { n = parseInt(readFileSync(file, 'utf8'), 10) || 0; } catch {}
+  if (n >= HARD_CAP) {
+    console.log(JSON.stringify({ ok: false, error: `play.mjs cap reached (${HARD_CAP}/${HARD_CAP} calls in this worker run); stop probing and report` }));
+    process.exit(1);
+  }
+  n++;
+  writeFileSync(file, String(n));
+  if (n >= SOFT_CAP) console.error(`WARNING: play.mjs call ${n}/${HARD_CAP} in this worker run — stop looping probes; read code or use a unit test`);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
+capCheck(cmd, process.env.TW_PLAY_COUNT_FILE);
 if (cmd) pinSelf();
 if (cmd === 'serve') await serve(JSON.parse(rest[0]));
 else if (cmd === 'start') await start(parseArgs(rest));
