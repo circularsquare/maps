@@ -1,0 +1,97 @@
+// Which zone a place is in, with no signal (T-5494): a worker loads this as the page does, each thread its own
+// boundaries and its own count of their arrivals (`zonesIn`). The page mirrors the count into `zonesLoaded`
+// (game/zones.ts). T-404: a zone's boundary is fetched only when a place asked about lies near its registry box;
+// until every zone that could hold the place is in, the answer falls back to the nearest centre, so it never flips
+// as boundaries arrive one by one.
+
+import { cityWithin, zonesTouching, ZONE_REACH_M, type CityId } from "./cities";
+import { M_PER_DEG } from "./frame";
+import type { StationInput } from "./types";
+import { atZero, distanceTo, footprintOf, loadFootprints, onFootprintForgotten, type Footprint } from "../workers/cityReach";
+
+let arrivals = 0;
+const heard: ((n: number) => void)[] = [];
+/** How many times boundaries have arrived in this thread: a place's answer is kept while this is the same. */
+export const zonesIn = () => arrivals;
+/** `f` hears each new `zonesIn`. */
+export function onZonesIn(f: (n: number) => void) { heard.push(f); }
+
+const asked = new Set<CityId>();
+/** T-884: boundaries arriving in many small batches (a game across Japan's prefectures) re-place
+ * everything once per quarter second, not once per batch */
+let bumpTimer: ReturnType<typeof setTimeout> | 0 = 0;
+const bumpLoaded = () => {
+  if (!bumpTimer) bumpTimer = setTimeout(() => { bumpTimer = 0; arrivals++; for (const f of heard) f(arrivals); }, 250);
+};
+// T-2478: a failed boundary forgotten is asked for again by the next placing, which the bump starts
+onFootprintForgotten((id) => { asked.delete(id); bumpLoaded(); });
+
+/** The footprints of `ids`, or null (and they are fetched) while any is not in. Failed ones are left out. */
+export function footprintsOf(ids: CityId[]): Footprint[] | null {
+  const missing = ids.filter((id) => footprintOf(id) === undefined);
+  if (missing.length) {
+    const fresh = missing.filter((id) => !asked.has(id));
+    for (const id of fresh) asked.add(id);
+    if (fresh.length) void loadFootprints(fresh).then(bumpLoaded);
+    return null;
+  }
+  return ids.map((id) => footprintOf(id)).filter((f): f is Footprint => !!f);
+}
+
+/** The zones whose boundary (lon, lat) can be within `ZONE_REACH_M` of: their boxes say. */
+export function around(lon: number, lat: number): CityId[] {
+  return zonesTouching(lon, lat, lon, lat, ZONE_REACH_M).map((c) => c.id);
+}
+
+export function nearestZone(fs: Footprint[], lon: number, lat: number): { id: CityId; d: number } | null {
+  // T-1348: the first zone at distance 0 wins (none before it can, and the walk below stops there),
+  // so look for it before measuring any distance
+  for (const f of fs) if (atZero(f, lon, lat)) return { id: f.id, d: 0 };
+  let best: CityId | null = null, bestD = Infinity;
+  // T-348: a zone whose bounding box is no nearer than the best so far cannot win, so its outline
+  // is not walked (with a millimetre to spare for rounding, so the answer is exactly the full walk's)
+  const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
+  for (const f of fs) {
+    const [w, s, e, n] = f.bbox;
+    if (Math.hypot(Math.max(0, w - lon, lon - e) * kx, Math.max(0, s - lat, lat - n) * M_PER_DEG) > bestD + 1e-3) continue;
+    const d = distanceTo(f, lon, lat);
+    if (d < bestD) (bestD = d), (best = f.id);
+    if (d === 0) break;
+  }
+  return best ? { id: best, d: bestD } : null;
+}
+
+/** T-318: the zone (lon, lat) is in or within `ZONE_REACH_M` of its boundary; null over dead space.
+ * Until the boundaries near it are in, the nearest centre within `CENTRE_REACH_M`. The one answer
+ * to "which region is the view in" (the top bar's name, what loads, T-309's local time). */
+export function placeAt(lon: number, lat: number): CityId | null {
+  const key = lon * 1e3 + lat;
+  const hit = placed.get(key);
+  if (hit !== undefined && hit.lon === lon && hit.lat === lat && (hit.at < 0 || hit.at === arrivals)) return hit.id;
+  const ids = around(lon, lat);
+  const fs = ids.length ? footprintsOf(ids) : [];
+  // T-2478: a boundary that failed may be the place's own: the centre's answer stands in until it is in
+  const failed = !!fs && ids.some((id) => footprintOf(id) === null);
+  const near = fs && (() => { const z = nearestZone(fs, lon, lat); return z && z.d <= ZONE_REACH_M ? z.id : null; })();
+  const id = !ids.length ? null : !fs || (failed && !near) ? cityWithin(lon, lat) : near;
+  if (placed.size >= 50_000) placed.clear();
+  placed.set(key, { lon, lat, id, at: fs && !failed ? -1 : arrivals });
+  return id;
+}
+/** T-884: places asked before, for good once every nearby boundary was in (footprints are fetched
+ * once, so no later one changes the answer), else until the next boundaries arrive (`at`). Placing
+ * every station and track edge on each money update, walking Japan's prefecture coastlines, froze the
+ * page for over a minute while a game loaded. */
+const placed = new Map<number, { lon: number; lat: number; id: CityId | null; at: number }>();
+
+let cacheAt = -1;
+const places = new Map<string, { lng: number; lat: number; zone: CityId | null }>();
+/** The place a station is in, remembered while the zone boundaries are the same. */
+export function stationZone(s: Pick<StationInput, "id" | "lng" | "lat">): CityId | null {
+  if (cacheAt !== arrivals) { places.clear(); cacheAt = arrivals; }
+  const c = places.get(s.id);
+  if (c && c.lng === s.lng && c.lat === s.lat) return c.zone;
+  const zone = placeAt(s.lng, s.lat);
+  places.set(s.id, { lng: s.lng, lat: s.lat, zone });
+  return zone;
+}

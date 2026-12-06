@@ -10,6 +10,7 @@ import init, { set_heap_step, TrackApi } from "../wasm/track/sim"; // the track 
 import { initWasm } from "./wasmInit";
 import { anchor, anchorShift, makeAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
+import { setDataBase } from "../game/dataBase";
 import { blocksTouching } from "../game/terrainBlocks";
 import { M_PER_DEG } from "../game/frame";
 import { PERIODS } from "../game/periods";
@@ -222,6 +223,7 @@ async function processMessage(msg: ToClock) {
     if (msg.bandMode !== undefined) setBandMode(msg.bandMode);
     groundState.packBase = msg.pack;
     groundState.terrainBase = msg.terrain;
+    setDataBase(msg.data);
     cs.outlinesRead = outlinesGot.then(() => {
       outlinesInitialized = true;
       applyWorkerOutlines(latestOutlines);

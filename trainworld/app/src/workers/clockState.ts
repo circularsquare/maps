@@ -2,7 +2,7 @@
 
 import type { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, toLocal } from "../map/geo";
-import { CITIES, cityById, cityWithin, HOME_CITY, NEW_GAME_FRAME, zoneCountry } from "../game/cities";
+import { CITIES, cityById, cityWithin, HOME_CITY, NEW_GAME_FRAME, setWorldFrame, zoneCountry } from "../game/cities";
 import { frameKindName, makeFrame, type Frame, type FrameSpec } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { LOAN_AMOUNTS, loanAllowed, loanBalance, loanProfit, newLoan, type Loan } from "../game/loan";
@@ -38,6 +38,8 @@ export function frameSpec(): FrameSpec { return { kind: cs.frame.kind, lon: cs.f
 export function syncFrame() {
   const o = cs.api!.frame_origin();
   cs.frame = makeFrame({ kind: frameKindName(cs.api!.frame_kind()), lon: o[0], lat: o[1] });
+  // T-5494: the money rules run here measure ground distance through game/coords, which reads this thread's frame
+  setWorldFrame(frameSpec());
 }
 
 // Money and the clock (T-028). The main thread's clock is the game's; it tells this worker each

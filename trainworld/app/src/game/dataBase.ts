@@ -24,5 +24,9 @@ export const TERRAIN_BASE = new URL(terrainMeta || "terrain-world/", DATA_BASE).
  * noritetsu's real rail, is then on R2 rather than beside the page (T-941). */
 export const PUBLISHED = !!meta;
 
+let base = DATA_BASE;
+/** T-5494: a worker has no document, so its page tells it the page's `DATA_BASE`. */
+export function setDataBase(b: string) { base = b; }
+
 /** A file in the data folder: `dataUrl("nyc.bin")`, `dataUrl("realgraph/")`. */
-export const dataUrl = (path: string) => new URL(path, DATA_BASE).href;
+export const dataUrl = (path: string) => new URL(path, base).href;

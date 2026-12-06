@@ -5,7 +5,9 @@
 
 import { effect, signal } from "@preact/signals";
 import { viewedZone, type CityId } from "./cities";
-import { placeAt, zonesLoaded } from "./zones";
+import { zonesLoaded } from "./zones";
+import { stationZone } from "./zonePlace";
+export { stationZone };
 import { busStopsById, stopsById, world } from "./world";
 import type { LineInput, StationInput } from "./types";
 import { metresBetween } from "./walks";
@@ -47,18 +49,6 @@ function placeHasLines(zone: CityId): boolean {
   if (!w) return false;
   const at = stopsById(w);
   return w.save.lines.some((l) => l.stops.some((id) => { const s = at.get(id); return !!s && stationZone(s) === zone; }));
-}
-
-let cacheAt = -1;
-const places = new Map<string, { lng: number; lat: number; zone: CityId | null }>();
-/** The place a station is in, remembered while the zone boundaries are the same. */
-export function stationZone(s: Pick<StationInput, "id" | "lng" | "lat">): CityId | null {
-  if (cacheAt !== zonesLoaded.peek()) { places.clear(); cacheAt = zonesLoaded.peek(); }
-  const c = places.get(s.id);
-  if (c && c.lng === s.lng && c.lat === s.lat) return c.zone;
-  const zone = placeAt(s.lng, s.lat);
-  places.set(s.id, { lng: s.lng, lat: s.lat, zone });
-  return zone;
 }
 
 /** Ground metres from the centre to a point (flat approximation; the list only needs the order). */

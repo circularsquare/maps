@@ -256,7 +256,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `tripLengths.ts`, `zoneLengths.ts`: trip-length bins and zone distances
 - `today.ts`: past 24h riders, boardings, fares, crowd grades
 - `realShare.ts`: reference real-network rail shares
-- `money.ts`: cash, ledger, fare income, base-trip shares (clock feeds in `clockFeeds.ts`)
+- `money.ts`: cash, ledger, fare income, base-trip shares (clock feeds in `clockFeeds.ts`); the rules, with no signal so a worker loads them: `moneyRules.ts`, `pointsRules.ts`, `regionRules.ts`, `zonePlace.ts` (`placeAt`, `stationZone`), `stops.ts` (`stopsById`)
 - `moneyTiming.ts`: per-hour fares, rides, points, running cost
 - `regionMoney.ts`, `stretchMoney.ts`: per-region ledgers and per-stretch profit
 - `currency.ts`, `loan.ts`: currency formatting and loans
