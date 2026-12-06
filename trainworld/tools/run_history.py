@@ -6,8 +6,10 @@ Sources, all read-only here:
   notes/agent-tokens.jsonl   in-session agents once finished (task, name "<agent>: <what>", minutes)
   notes/launches.jsonl       tasks.py launch's own rows ({t, name, tasks, tree, diagnosis}), so a launch counts before its
                              agent finishes
-  notes/landings.jsonl       agent-tree.mjs finish's rows ({t, tree, task, tasks, change, commit, ...}): a landing ends
-                             the count for its tasks and tree
+  notes/landings.jsonl       agent-tree.mjs finish's rows ({t, tree, task, tasks, left, change, commit, ...}): a landing ends
+                             the count for the tasks it closed (`tasks`, never `left`: a --left task stays open, so its
+                             runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
+                             tasks in `tasks` and still reset them
 Review runs ("review": true on a row, tasks.py launch --review) are read-only and never count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
 asked for. runs = the larger of the launches and the finished-or-running runs (excluding "stopped" runs); hours sum the runs' durations."""

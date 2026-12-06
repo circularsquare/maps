@@ -1429,8 +1429,8 @@ function finishRound(specs) {
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {
           const commit = git(maps, 'rev-parse', '--short', 'master');
-          const landedTasks = [...s.tasks, ...s.left.map((l) => l.id)];
-          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: landedTasks.join(','), tasks: landedTasks, change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
+          // `tasks` is only what the landing closed: run_history.py ends a task's run count there, and a --left task stays open
+          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.tasks.join(','), tasks: s.tasks, left: s.left.map((l) => l.id), change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
           line(s, 2, dayLine(readLedger(ledgerPath(maps))));
         } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
         step = 1;

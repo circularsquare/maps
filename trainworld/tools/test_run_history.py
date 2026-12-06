@@ -162,6 +162,25 @@ class RetryGate(Fixture):
             f.write(json.dumps(row(None, "tree-b", new)) + "\n")
         self.assertEqual(run_history.history(str(self.root), ["T-1"], "tree-b")["runs"], 2)
 
+    def test_left_landing_keeps_the_open_task_count_but_a_closing_one_resets_it(self):
+        old = "2026-12-01T10:00:00Z"
+        with open(self.root / "notes" / "agent-tokens.jsonl", "w", encoding="utf-8") as f:
+            for _ in range(2):
+                f.write(json.dumps({"task": "T-1", "name": "tree-a: x", "minutes": 60, "start": old}) + "\n")
+        base = {"tree": "tree-a", "change": "fix", "commit": "abc1234"}
+        # agent-tree.mjs finish --left T-1: the task stays open, so it is in `left` and not in `tasks`
+        left = {**base, "t": "2026-12-02T00:00:00Z", "task": "", "tasks": [], "left": ["T-1"]}
+        with open(self.root / run_history.LANDINGS, "w", encoding="utf-8") as f:
+            f.write(json.dumps(left) + "\n")
+        h = run_history.history(str(self.root), ["T-1"], None)
+        self.assertEqual((h["runs"], h["hours"]), (2, 2.0))
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], "tree-a")["runs"], 2)
+        # a later landing that closes T-1 still ends its count
+        done = {**base, "t": "2026-12-03T00:00:00Z", "task": "T-1", "tasks": ["T-1"], "left": []}
+        with open(self.root / run_history.LANDINGS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(done) + "\n")
+        self.assertEqual(run_history.history(str(self.root), ["T-1"], None)["runs"], 0)
+
     def test_landing_schema_variants_task_string_list_and_at(self):
         old, after = "2026-12-01T10:00:00Z", "2026-12-04T10:00:00Z"
         with open(self.root / "notes" / "agent-tokens.jsonl", "w", encoding="utf-8") as f:
