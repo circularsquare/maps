@@ -521,6 +521,13 @@ export function patchEdgeSets(s: EdgeSets, f: ArrayLike<number>, ids: readonly n
   }
 }
 
+/** Edge flag sets for `ids` alone via `edge_flags_of`, matching `edgeSets` on those ids without scanning the map. */
+export function edgeSetsOf(a: TrackApi, ids: Uint32Array): EdgeSets {
+  const s: EdgeSets = { offEdges: new Set(), hsrEdges: new Set(), oneWays: new Map(), joins: new Map(), limits: new Map(), ramps: new Map() };
+  patchEdgeSets(s, a.edge_flags_of(ids), []);
+  return s;
+}
+
 /** T-4299: `node_flags_of`'s rows (id, off, named, unbound, one track, one platform, fare zone, upgrades, upgrade upkeep)
  * into the sets, for `ids` */
 export function patchNodeSets(s: NodeSets, f: ArrayLike<number>, ids: readonly number[]) {
@@ -536,6 +543,13 @@ export function patchNodeSets(s: NodeSets, f: ArrayLike<number>, ids: readonly n
     if (f[k + 7]) s.ups.set(id, f[k + 7]);
     if (f[k + 8] > 0) s.upUpkeep.set(id, f[k + 8] * 1e6);
   }
+}
+
+/** Node flag sets (including station upgrades) for `ids` alone via `node_flags_of`, matching `nodeSets` on those ids. */
+export function nodeSetsOf(a: TrackApi, ids: Uint32Array): NodeSets {
+  const s: NodeSets = { offStations: new Set(), namedStations: new Set(), unbound: new Set(), ones: new Map(), onePlatforms: new Set(), fares: new Map(), upUpkeep: new Map(), ups: new Map() };
+  patchNodeSets(s, a.node_flags_of(ids), []);
+  return s;
 }
 
 export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {

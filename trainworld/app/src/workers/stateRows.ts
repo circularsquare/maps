@@ -39,6 +39,7 @@ import {
   edgeRow,
   edgeSame,
   edgeSets,
+  edgeSetsOf,
   FOCUS_BUDGET,
   hex,
   isStation,
@@ -47,6 +48,7 @@ import {
   nodeRow,
   nodeSame,
   nodeSets,
+  nodeSetsOf,
   PAIR,
   patchEdgeSets,
   patchList,
@@ -386,11 +388,12 @@ export class StateRows {
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i], ok = li[i + 2] === 1, running = li[i + 3] === 1;
       const active = ok && running && (li[i + 5] > 0 || li[i + 6] > 0 || li[i + 7] > 0);
-      const isBus = a.is_bus(id) || a.is_ferry(id);
-      bus.set(id, isBus);
       const prev = this.lineKept.get(id);
+      const kept = !linesAll && !!prev && !dirty.has(id);
+      const isBus = kept ? !!prev!.row.bus : a.is_bus(id) || a.is_ferry(id);
+      bus.set(id, isBus);
       const prevActive = !!prev && prev.row.ok && prev.row.running && prev.row.tph.some((v) => v > 0);
-      if (!(linesAll || !prev || dirty.has(id) || prev.row.ok !== ok || prev.row.running !== running || prevActive !== active)) continue;
+      if (kept && prev!.row.ok === ok && prev!.row.running === running && prevActive === active) continue;
       fresh.add(id);
       const h = readHeavy(a, id, ok);
       heavies.set(id, h);
@@ -758,13 +761,13 @@ export class StateRows {
    * `nodes` make a record they read again, leaving the rows this keeps for the next read as they are. The stations show
    * the names the next read folds for them, and the stations not among `nodeIds` whose shown names that read moves come
    * after the nodes (`patchNames`). */
-  touchedRows(a: TrackApi, env: RowEnv, edgeIds: Uint32Array, nodeIds: Uint32Array, ups: Map<number, number> = upgradesOf(a)): { edges: ClockEdge[]; nodes: ClockNode[] } {
+  touchedRows(a: TrackApi, env: RowEnv, edgeIds: Uint32Array, nodeIds: Uint32Array): { edges: ClockEdge[]; nodes: ClockNode[] } {
     this.patchedSince = true;
     const edges: ClockEdge[] = [], live: ClockNode[] = [];
     /** the touched edges' ends now, null when gone (a platform line is laid along the edges at its node) */
     const changed = new Map<number, readonly [number, number] | null>(Array.from(edgeIds, (id) => [id, null]));
     if (edgeIds.length) {
-      const ei = a.edges_info_of(edgeIds), sets = edgeSets(a), tk = trackSets(a);
+      const ei = a.edges_info_of(edgeIds), sets = edgeSetsOf(a, edgeIds), tk = trackSets(a);
       for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
         const id = ei[i];
         const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + 3]);
@@ -773,12 +776,12 @@ export class StateRows {
       }
     }
     if (nodeIds.length) {
-      const ni = a.nodes_info_of(nodeIds), s = nodeSets(a, ups);
+      const ni = a.nodes_info_of(nodeIds), s = nodeSetsOf(a, nodeIds);
       for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
         const id = ni[i], platform = ni[i + 7];
         const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
         const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
-        const f = { stationOff: s.offStations.has(id), upgrades: ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
+        const f = { stationOff: s.offStations.has(id), upgrades: s.ups.get(id) ?? 0, name, named: platform > 0 && s.namedStations.has(id), own, one, onePlatform: s.onePlatforms.has(id), fare: s.fares.get(id) ?? 0, upgradeUpkeep: s.upUpkeep.get(id) ?? 0 };
         live.push(nodeRow(a, env, id, ni, i, f, nodeOwnOf(a, env, id, ni, i, one, changed)));
       }
     }
