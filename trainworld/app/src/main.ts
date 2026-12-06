@@ -650,8 +650,8 @@ effect(() => {
   map.triggerRepaint();
 });
 
-// A double click never zooms with a mouse: with the select tool it adds a point to track (T-2951,
-// map/edgeEdit.ts), with the track tool it ends a run. A finger's double tap zooms with the select tool.
+// A double click never zooms with a mouse: on track it only picks (never edits, so a pick can't be refused),
+// and with the track tool it ends a run. A finger's double tap zooms with the select tool.
 effect(() => {
   if (tool.value === "select" && touchInput.value) map.doubleClickZoom.enable();
   else map.doubleClickZoom.disable();

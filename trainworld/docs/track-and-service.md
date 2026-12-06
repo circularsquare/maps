@@ -146,7 +146,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   each of these edits, and the drag's preview, carries `design` and `hsr`), when the Build tab lays that kind of rail track;
   otherwise for the edited track's own top speed (T-4701, `edit_cap`: high-speed track edited with
   ordinary track picked keeps its 320). At 160 nothing is set and corners stay auto.
-  **Adding a point** (T-2951, `add_point`): a blueprint edge is split where the player asks, as a
+  **Adding a point** (T-2951, `add_point`): a blueprint edge is split halfway along, as a
   station or a branch splits it (`split_plan`: the shape unchanged, a split inside a curve gives
   each half a PI at the curve's radius), leaving a plain node that drags by the rules above. It is
   refused on constructed track (as a reshape is), within 5 m of either end, on a

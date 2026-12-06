@@ -1117,17 +1117,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   junction with a fork badge (flat junction marks on) has no square, the badge is its handle [T-663].
   A drag previews the new shape with each curve's speed (or why not); letting go is one
   undoable edit, Escape puts it back.
-- **Adding a point** [T-2951; `addPoint` in `map/edgeEdit.ts`, `TrackApi.add_point`]: with the
-  select tool, a double click on blueprint track (a line drawn on it included) puts a new point on
-  the track there, a plain node like a drawn segment's end, which then drags as any node does: the
-  track bends through it, keeping its heading (a drag of the point between two drawn segments
-  works the same way). The shape does not change until it is dragged; the piece is now two. One
-  undo step, and the drag is another. On a node, a platform's end or a station it does nothing;
-  on constructed track it is refused ("Built track cannot be moved. Remove it and draw it again."),
-  as are a point within 5 m of a piece's end or on a ramp, and one inside a platform. A mouse's
-  double click never zooms the map; a finger's double tap still zooms with the select tool, and a
-  finger adds a point with the selection bar's Add point. The track tool's double click
-  ends a run as before, and the Select tool's picks a run.
+- **Adding a point** [T-2951; the selection bar's Add point, `TrackApi.add_point_middle`]: puts a new
+  point halfway along a picked blueprint piece, a plain node like a drawn segment's end, which then
+  drags as any node does: the track bends through it, keeping its heading (a drag of the point between
+  two drawn segments works the same way). The shape does not change until it is dragged; the piece is
+  now two. One undo step, and the drag is another. A double click on track only picks, with the select
+  and Select tools alike, and never edits [T-5541]; with a mouse it never zooms the map (a finger's
+  double tap still zooms with the select tool). The track tool's double click ends a run.
 - **Platform ends** [T-1869; `map/dragHandles.ts`, `map/nodeDrag.ts`]: with the select or track
   tool, from zoom 14, where platforms are drawn, both ends of a blueprint station's platform have a
   square. Dragging one moves the station as dragging its node does, by the pointer's move, so the
@@ -1167,7 +1163,7 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   switch. Each spreads along the track to the nearest junctions (T-3957, track-and-service.md 6.1); when it went
   past the pieces picked the notice says how far: "Set one way for 1.7 km, out to the junctions." ("Reversed 1.7 km
   of track, ...", "Set both ways for ...", "Set the automatic way for ..."). A pick of one blueprint piece adds **Add point** [T-2951] (an icon of track with a square on it and a plus,
-  a point halfway along the piece, as a double click adds one; hover "Add a point halfway
+  a point halfway along the piece; hover "Add a point halfway
   along") and **Construct for $X** (the piece, built alone at its own price).
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece

@@ -628,8 +628,7 @@ only when its default does not already fix the problem, Anita). New questions ar
 
 **The controls** then list only those no button shows: turning the map (right drag or Ctrl drag, T-2031), the bubble
 gestures (Shift+drag box, hold then drag, Shift+click, Shift+drag over far bubbles), building
-modifiers (Shift+click, double click or Enter, Backspace, a double click on track adding a point
-(T-2951, not on a phone), Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 7, the tab and tool letters, T, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
+modifiers (Shift+click, double click or Enter, Backspace, Caps Lock, right drag, E and Delete in the blueprint tool; a bus point's right click and drag, and a click on a bus route's end, T-1514), the keys (1 to 7, the tab and tool letters, T, D, N, S, G, C, U, O, Space, Ctrl+Z/Y, `/` and Ctrl+K, Esc,
 the letters read from `TAB_KEYS`, `TOOL_KEYS`, `ACTION_KEYS`, `TRIP_KEY`, `DEMAND_KEY` and `MODES` in `game/modes.ts`; F2 hides the interface, below; F1 itself) and panel gestures (double click
 a fare node, a name, a list row; Shift or Ctrl on the train stepper). Mode-specific building rows (ferry waypoints, route-point gestures, and the bus wording in Stop drawing / Undo) and route-mode key rows (U, O) follow the Build tab's mode gear (`modeShown`, T-4482), and a heading left with no rows (such as Building on a phone with Bus and Ferry hidden) is omitted. Esc (before the game's own
 Esc, so the selection stays), a press outside, F1 or the button again closes it. A control added or

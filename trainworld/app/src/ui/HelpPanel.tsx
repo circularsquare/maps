@@ -111,7 +111,6 @@ function sections(): [string, [string, string][]][] {
   building.push(
     [t("help.doubleClickEnter"), t(bus ? "help.stopDrawing" : "help.stopDrawingTrack")],
     [t("help.backspaceRight"), t(bus ? "help.undoPiece" : "help.undoTrackPiece")],
-    [t("help.dblTrack"), t("help.addPoint")],
   );
   if (anyRoute) building.push([t("help.rightClickBus"), t("help.doDelete")]);
   if (bus) building.push([t("help.dragBusPoint"), t("help.doMove")]);
