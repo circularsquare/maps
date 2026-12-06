@@ -36,4 +36,4 @@ net lines: <= 0
 
 ## T-5414 & T-5476 Sensitivity
 - `T-5414` (`strict-cycle-option-a`): `set_auto_crossovers` currently appears in 66 files under `sim/src/track/`; re-verify which test files still opt out after `T-5414` lands before finalizing `api_no_auto()` vs `api_rich()`. Also `stubturn_tests.rs`, `balloon_tests.rs`, `wrongway_tests.rs`, `net/cycle_tests.rs`, `turns_tests.rs`, `crossover_tests.rs`, and `exact_tests.rs` are in `T-5414`'s blast radius.
-- `T-5476` overlap: see `notes/T-5476.md` ("Overlap with T-5490"). Recommended to run strictly after `T-5476` (at minimum, never touch `wasm/twin_tests.rs`, which `T-5476` deletes).
+- `T-5476` (`7bea119fc`) has already landed and deleted `wasm/twin_tests.rs` (1 fewer test file in the survey; non-test `net lines: <= 0` unchanged; see `notes/T-5476.md` "Overlap with T-5490").
