@@ -33,6 +33,11 @@ const EVERY_MS = 4 * 3600e3;
 const WORKERS = 3;
 /** after the final: how long without a pack request before the downloads count as done (a re-deal follows the final) */
 const QUIET_MS = 5000;
+/** T-5493: small <id>.json pack headers may be read up to 3 times under no-store: initial downloadPack, deliberate
+ * T-484 post-.bin safety re-read, and clockGround worker packHeader. Every other pack fetch (.bin, .market.json,
+ * .places.json, ranged reads, outlines/regions) allows at most 1. */
+const PACK_HEADER_RE = /^\/packs\/(?!outlines\.json$|regions\.json$)[^/.]+\.json$/;
+const MAX_HEADER_FETCHES = 3;
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[i + 1]); };
@@ -92,7 +97,8 @@ async function loadOne(games, url, tally, name) {
     for (const k of tally.packs) asked.set(k, (asked.get(k) ?? 0) + 1);
     return {
       solves: solves.length, aborted: solves.filter((s) => !s.final).map((s) => s.v),
-      twice: [...asked].filter(([, n]) => n > 1).map(([k, n]) => k + ' x' + n), missing: [...tally.missing],
+      twice: [...asked].filter(([k, n]) => n > (PACK_HEADER_RE.test(k) ? MAX_HEADER_FETCHES : 1)).map(([k, n]) => k + ' x' + n),
+      missing: [...tally.missing],
       packs: tally.packs.length, errors: g.pageErrors().length, s: Math.round((Date.now() - t) / 1000),
     };
   } finally { await g.close(); }
