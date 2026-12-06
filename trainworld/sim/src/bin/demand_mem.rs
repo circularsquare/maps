@@ -9,8 +9,10 @@
 //! `--net tyo` reads `data/work/realnet/tyo_real_track.json` in Tokyo's frame (an empty `--market ""` is a phone's
 //! solve, which has no market).
 //!
-//! T-4514: `--save FILE` (a save's network bytes, `checks/save_net.py`) solves its train and tram lines as the clock worker
-//! packs them (no buses or ferries); `--gaps` adds their shared stretches' factors, `--no-gap` leaves the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
+//! T-4514: `--save FILE` (a save's network bytes, `checks/save_net.py`) loads through `TrackApi::load` at
+//! `--save-level N` (default `0`, so pre-v0.5 `.net` files run Option A load mend) and solves its train and tram lines
+//! as the clock worker packs them (no buses or ferries); `--gaps` adds their shared stretches' factors, `--no-gap` leaves
+//! the 90 s gap off and `--auto-space` turns every line's on (T-4559), `--meta FILE` writes each line's id,
 //! name and largest factor, and `T4514_DEBUG=1` prints each period's factors and the morning's stretches.
 //!
 //! `--parts` prints each population's structures (`mem_parts`) after the solve; `--stages` marks each population's
@@ -144,7 +146,8 @@ fn main() {
     // (`st_ll`, `line_n`, `stops`, `times`, `tph`, `cars`, `catch_n`, `catch_ll`; longitude and latitude)
     // T-4514: `--save FILE`, a save's network bytes (`checks/save_net.py`), its train and tram lines; with `--gaps` their
     // shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
-    let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
+    let save_level: u32 = get("--save-level").map_or(0, |v| v.parse().unwrap());
+    let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), save_level, args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
     let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.2.clone());
     if let (Some(s), Some(path)) = (from_save.as_ref(), meta_out.as_deref()) {
         std::fs::write(path, s.3.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
@@ -368,10 +371,18 @@ fn main() {
 /// times per run and period (hop plus the dwell before it) and trains an hour per period, its cars; with `with_gaps`,
 /// per period and route node its shared stretch's factor (`span::gaps`, as `TrackApi::shared_gaps` sends), else none;
 /// per line its track id, name and largest factor.
-fn save_net(raw: &[u8], with_gaps: bool, gap_on: bool, auto: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
+fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bool) -> (RealNet, Vec<f64>, Vec<f32>, Vec<(u32, String, f32)>) {
     use trainworld_sim::track::frame::FrameKind;
-    use trainworld_sim::track::{save, span::gaps, world::TrackWorld};
-    let mut w = TrackWorld::new(save::decode(&save::convert_frame(raw, FrameKind::Merc).unwrap()).unwrap());
+    use trainworld_sim::track::{save, span::gaps, wasm::TrackApi};
+    let bytes = save::convert_frame(raw, FrameKind::Merc).unwrap();
+    let mut api = TrackApi::new(0.0, 0.0, true);
+    api.set_load_level(save_level);
+    assert!(api.load(&bytes), "save failed to load");
+    let (mended, stopped) = (api.load_mended().len(), api.load_stopped().len());
+    if mended > 0 || stopped > 0 {
+        println!("load mend (level {save_level}): {mended} mended, {stopped} stopped");
+    }
+    let mut w = api.into_world();
     // T-4559: the world loads with the 90 s gap on; `--no-gap` works the service out without it, `--auto-space` with every line's auto-space on
     if !gap_on || auto {
         w.gap_on = gap_on;

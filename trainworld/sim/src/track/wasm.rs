@@ -712,7 +712,7 @@ impl TrackApi {
         a.set_cash(1e9);
         a
     }
-    pub(crate) fn into_world(self) -> TrackWorld {
+    pub fn into_world(self) -> TrackWorld {
         self.w
     }
 }
