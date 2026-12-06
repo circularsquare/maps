@@ -666,7 +666,7 @@ impl Network {
         for i in 0..self.line_count() {
             let l = i as u32;
             let no_runs = self.line_runs[i].iter().all(Vec::is_empty);
-            if no_runs || !self.line_ok(l) || self.is_share(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
+            if no_runs || !self.line_ok(l) || self.line_bus[i].is_some() || self.line_ferry[i].is_some() {
                 continue;
             }
             self.line_plats[i] = self.runs_plats(&self.line_runs[i], false);

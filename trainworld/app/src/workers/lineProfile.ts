@@ -125,16 +125,13 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
   for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
     const id = info[i];
     if (!(await pause())) return none;
-    if (api.is_bus(id)) continue;
-    const owner = api.line_share_of(id);
-    const shown = owner >= 0 ? owner : id;
-    if (shown === line) continue;
+    if (api.is_bus(id) || id === line) continue;
     for (const p of api.line_path(id)) {
       const e = p >> 1;
       if (own.has(e)) continue;
       const l = linesOf.get(e);
-      if (!l) linesOf.set(e, [shown]);
-      else if (!l.includes(shown)) l.push(shown);
+      if (!l) linesOf.set(e, [id]);
+      else if (!l.includes(id)) l.push(id);
     }
   }
   const crosses: number[] = [];

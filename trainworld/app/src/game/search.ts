@@ -84,7 +84,7 @@ export function search(query: string, found?: { q: string; hits: readonly PlaceF
     }
     const linesAt = new Map<StationId, LineInput[]>();
     if (groups.size) {
-      for (const l of w.save.lines) for (const s of new Set(l.shareStops ? [...l.stops, ...l.shareStops] : l.stops)) {
+      for (const l of w.save.lines) for (const s of new Set(l.stops)) {
         const at = linesAt.get(s);
         if (at) at.push(l);
         else linesAt.set(s, [l]);

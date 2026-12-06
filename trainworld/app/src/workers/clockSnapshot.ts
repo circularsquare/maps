@@ -88,9 +88,6 @@ function samePaths(a: readonly ClockState["lines"][number][], b: readonly ClockS
     const x = a[i], y = b[i];
     if (x === y) continue;
     if (x.id !== y.id || !sameRunPath(x, y)) return false;
-    const xs = x.shares ?? [], ys = y.shares ?? [];
-    if (xs.length !== ys.length) return false;
-    for (let k = 0; k < xs.length; k++) if (!sameRunPath(xs[k], ys[k])) return false;
   }
   return true;
 }
@@ -118,10 +115,9 @@ function edgeLinesOf(lines: readonly ClockState["lines"][number][]): Map<number,
 }
 function lineEdgesOf(l: ClockState["lines"][number]): number[] {
   let ids = lineEdgeIds.get(l);
-  // T-3101: a way back that takes other track counts too; T-5002: and the line's quad shares
+  // T-3101: a way back that takes other track counts too
   if (!ids) {
     const all = planPathOf(l).concat(backPathOf(l.runRows));
-    if (l.shares?.length) for (const sh of l.shares) all.push(...planPathOf(sh), ...backPathOf(sh.runRows));
     lineEdgeIds.set(l, ids = [...new Set(all.map((p) => p >> 1))]);
   }
   return ids;
@@ -506,18 +502,8 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
   let lines: LineInput[] = s.lines.map((l) => {
     let v = lineViews.get(l);
     if (!v) {
-      let shareStops: string[] | undefined;
-      if (l.shares?.length) {
-        const own = new Set(l.stops), extra = new Set<string>();
-        for (const sh of l.shares) {
-          for (const st of sh.stops) if (!own.has(st)) extra.add(String(st));
-          if (sh.backStops) for (const st of sh.backStops) if (!own.has(st)) extra.add(String(st));
-        }
-        if (extra.size) shareStops = [...extra];
-      }
       lineViews.set(l, v = {
         id: String(l.id), num: l.id, letter: l.letter || letterOf(l.name), symbol: l.letter, name: l.name, colour: l.colour, stops: l.stops.map(String),
-        ...(shareStops ? { shareStops } : {}),
         ...(l.planStops ? { planStops: l.planStops.map(String), stopStart: l.stopStart ?? 0 } : {}),
         ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
         tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
@@ -581,8 +567,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.fareDist ? { fareDist: true as const } : {}),
       ...(l.weekend ? { weekend: l.weekend } : {}),
       ...(l.restTph ? { restTph: l.restTph } : {}),
-      ...(l.pairs ? { pairs: l.pairs } : {}),
-      ...(l.shares?.length ? { shareStopS: l.shares.map((sh) => sh.stopS) } : {}),
       periods: l.periods,
       periodsOwn: l.periodsOwn,
       hours: l.hours,

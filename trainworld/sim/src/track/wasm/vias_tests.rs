@@ -159,16 +159,6 @@ fn a_waypoint_block_of_numbers_too_big_loads_without_it() {
     }
 }
 
-/// A hidden twin's data holds no waypoints, as `set_line` stores it: the twin is not rewritten on every edit.
-#[test]
-fn a_twin_holds_no_waypoints() {
-    let (mut a, l, _, far) = detour_line();
-    assert_eq!(a.add_line_via(l, far, 0, 0.5), 0, "{}", a.issues());
-    let d = a.w.net.line_data(l).unwrap();
-    assert_eq!(d.vias.len(), 1);
-    assert!(crate::track::shares::share_data(&d, d.stops.clone(), d.path.clone(), vec![], None).vias.is_empty());
-}
-
 /// T-4984: moving a waypoint is one undoable edit, and a refused move leaves the old waypoint as it was.
 #[test]
 fn moving_a_waypoint_is_one_edit_and_refusal_keeps_the_old() {

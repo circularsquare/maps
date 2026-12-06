@@ -350,8 +350,7 @@ impl Network {
         let routes: Vec<Vec<[f64; 2]>> = if was != now { [was, now].into_iter().flatten().map(|r| r.points.clone()).collect() } else { vec![] };
         match data {
             Some(mut d) => {
-                let is_share = self.is_share(id);
-                let is_rail = !is_share && d.bus.is_none() && d.ferry.is_none();
+                let is_rail = d.bus.is_none() && d.ferry.is_none();
                 if is_rail {
                     // Populate `runs` via `autofill` if a legacy test/builder sets `stops` without touching `runs`.
                     if old.is_none() && !d.stops.is_empty() {
@@ -433,9 +432,6 @@ impl Network {
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
-                if d.bus.is_some() || d.ferry.is_some() {
-                    self.line_share_count[i] = 0;
-                }
                 self.line_bus[i] = d.bus;
                 if let Some(r) = self.line_bus[i].as_mut() {
                     r.only.retain(|x| super::only_valid(x.1));
@@ -476,8 +472,6 @@ impl Network {
                 self.line_weekend[i] = Weekend::default();
                 self.set_autospace(i, false);
                 self.set_daily(i, None);
-                self.line_share[i] = None;
-                self.line_share_count[i] = 0;
                 self.line_rows[i] = 0;
                 self.line_x[i] = Extra::default();
                 self.line_bus[i] = None;
@@ -559,10 +553,9 @@ impl Network {
             Some(id) if !self.line_ok(id) => return Err(Issue::NoSuchLine { line: id }),
             _ => return Err(Issue::LineSchedule { line: line.unwrap_or(u32::MAX) }),
         };
-        // a twin or share follows its line (`rows`)
         let moved: Vec<u32> = (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && match line {
             None => true,
-            Some(id) => self.line_parent(l) == id,
+            Some(id) => l == id,
         }).collect();
         self.touch.schedules.extend(moved);
         Ok(old)
@@ -579,22 +572,6 @@ impl Network {
         let old = std::mem::replace(&mut self.line_x[id as usize], x);
         self.touch.schedules.push(id);
         self.touch.weekend.push(id);
-        Ok(old)
-    }
-
-    /// T-5003: set line `id`'s stored share count (`line_share_count`); returns the old value.
-    pub fn set_line_shares(&mut self, id: u32, shares: u8) -> Result<u8, Issue> {
-        if !self.line_ok(id) {
-            return Err(Issue::NoSuchLine { line: id });
-        }
-        let i = id as usize;
-        if self.line_share_count.len() <= i {
-            self.line_share_count.resize(i + 1, 0);
-        }
-        let old = std::mem::replace(&mut self.line_share_count[i], shares);
-        if old != shares {
-            self.touch.lines.push(id);
-        }
         Ok(old)
     }
 

@@ -29,9 +29,8 @@ assert(got === null, `a line of one train or none is left alone, line_held not a
 got = loweredCounts({ loop: "circle", oneWay: false }, [41, 8, 2], trip, held([300, 300, 300]));
 assert(same(got, [14, 8, 2]), `a two-way loop's cap is even: ${got}`);
 
-/** a model's lines for `lowerOverCap`: each with its counts, the share it derives from (-1: none) and its capping
- * headway; `set` records what was written */
-type FakeLine = { id: number; trains: number[]; shareOf?: number; rows?: number; auto?: boolean; pairTotals?: number[]; capS?: number };
+/** a model's lines for `lowerOverCap`: each with its counts and its capping headway; `set` records what was written */
+type FakeLine = { id: number; trains: number[]; rows?: number; auto?: boolean; capS?: number };
 function fakeApi(lines: FakeLine[]) {
   const set = new Map<number, number[]>();
   const byId = new Map(lines.map((l) => [l.id, l]));
@@ -44,10 +43,8 @@ function fakeApi(lines: FakeLine[]) {
   });
   const api: CapApi = {
     lines_info: () => li,
-    line_share_of: (id) => byId.get(id)!.shareOf ?? -1,
     line_period_count: (id) => byId.get(id)!.rows ?? 3,
     line_auto: (id) => new Float64Array(byId.get(id)!.auto ? 3 : 0),
-    line_totals: (id) => new Float64Array(byId.get(id)!.pairTotals ?? []),
     line_loop: () => 0,
     line_one_way: () => false,
     line_held: (id) => { const s = byId.get(id)!.capS ?? 300; return held([s, s, s])(); },
@@ -56,18 +53,9 @@ function fakeApi(lines: FakeLine[]) {
   return { api, set };
 }
 
-// a pair's derived share with a tighter cap of its own is left to its whole line, which is lowered by its own cap
-let f = fakeApi([
-  { id: 1, trains: [40, 10, 5], pairTotals: [40, 10, 5, 0, 0, 0] },
-  { id: 2, trains: [20, 5, 3], shareOf: 1, capS: 600 },
-]);
-assert(lowerOverCap(f.api), "the whole line over its cap is lowered");
-assert(same(f.set.get(1) ?? null, [13, 10, 5]), `the whole line lowered to its cap: ${f.set.get(1)}`);
-assert(!f.set.has(2), `a derived share is never written: ${f.set.get(2)}`);
-
-// a model whose only over-cap line is a derived share lowers nothing
-f = fakeApi([{ id: 1, trains: [8, 4, 2] }, { id: 2, trains: [20, 5, 3], shareOf: 1, capS: 600 }]);
-assert(!lowerOverCap(f.api) && f.set.size === 0, `only a derived share over its cap: nothing lowered (${[...f.set.keys()]})`);
+let f = fakeApi([{ id: 1, trains: [40, 10, 5] }]);
+assert(lowerOverCap(f.api), "a line over its cap is lowered");
+assert(same(f.set.get(1) ?? null, [13, 10, 5]), `line lowered to its cap: ${f.set.get(1)}`);
 
 // rows lines and headway lines keep their counts
 f = fakeApi([{ id: 1, trains: [40, 40, 40], rows: 4 }, { id: 2, trains: [40, 40, 40], auto: true }]);

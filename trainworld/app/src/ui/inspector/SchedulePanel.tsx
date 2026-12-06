@@ -436,7 +436,7 @@ export function SchedulePanel() {
       };
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
-          mode={!st.bus && !st.pairs ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
+          mode={!st.bus ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
             <button
               type="button"

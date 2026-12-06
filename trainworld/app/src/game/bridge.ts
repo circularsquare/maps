@@ -405,7 +405,7 @@ function listStations(opts: ListStationsOpts = {}): { total: number; stations: B
     if (!l) throw new Error(`Unknown lineId: ${opts.lineId}`);
     const seen = new Set<string>();
     source = [];
-    for (const sid of l.shareStops ? [...planStopsOf(l), ...l.shareStops] : planStopsOf(l)) {
+    for (const sid of planStopsOf(l)) {
       if (seen.has(sid)) continue;
       seen.add(sid);
       const st = byId.get(sid);

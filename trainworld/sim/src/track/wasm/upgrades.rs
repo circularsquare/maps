@@ -154,18 +154,15 @@ impl TrackApi {
         self.line_waits_at(line, self.w.net.period_slot()[period.min(4)])
     }
     fn line_waits_at(&self, line: u32, lev: usize) -> Vec<f64> {
-        let (net, cap) = (&self.w.net, &self.w.svc.cap);
-        let shares = net.line_shares(line);
-        let p = shares.len() as f64;
+        let cap = &self.w.svc.cap;
         let mut v: Vec<[f64; 3]> = (0..cap.res.len())
             .filter_map(|r| {
                 let f = cap.wait_for(r)?;
                 let d = cap.delay[r][lev];
-                if d <= 0.0 {
+                if d <= 0.0 || !cap.users_of(r).iter().any(|u| u.owner && u.line == line) {
                     return None;
                 }
-                let n = shares.iter().filter(|&&s| cap.users_of(r).iter().any(|u| u.owner && u.line == s)).count();
-                (n > 0).then(|| [cap.res[r].node as f64, net.line_parent(f) as f64, d * n as f64 / p])
+                Some([cap.res[r].node as f64, f as f64, d])
             })
             .collect();
         v.sort_by(|a, b| b[2].total_cmp(&a[2]));

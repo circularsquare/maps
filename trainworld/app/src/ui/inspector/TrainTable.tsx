@@ -19,7 +19,7 @@ import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
-import { profileLine, profileRun } from "../../map/profiles";
+import { profileRun } from "../../map/profiles";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
@@ -251,11 +251,10 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
         if (!net.meta[p * 4 + 1]) continue;
-        const run = runOf(p), slot = profileLine(p), share = net.shareIndex?.[slot] ?? 0;
+        const run = runOf(p);
         let tt = times.get(p);
         if (!tt) {
-          const shareStopS = share ? src.st.shareStopS?.[share - 1] ?? src.st.stopS : src.st.stopS;
-          times.set(p, (tt = stopTimes(net, p, shareStopS[run] ?? [])));
+          times.set(p, (tt = stopTimes(net, p, src.st.stopS[run] ?? [])));
         }
         const dir = (run === 1) !== src.flipped ? 1 : 0;
         const rowOf = src.rowOf[dir];
@@ -273,7 +272,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, ...(share ? { share } : {}), run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);

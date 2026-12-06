@@ -58,11 +58,6 @@ export function linesAt(lines: readonly LineInput[]): Map<string, Set<string>> {
       if (set) set.add(l.id);
       else out.set(s, new Set([l.id]));
     }
-    if (l.shareStops) for (const s of l.shareStops) {
-      const set = out.get(s);
-      if (set) set.add(l.id);
-      else out.set(s, new Set([l.id]));
-    }
   }
   return out;
 }

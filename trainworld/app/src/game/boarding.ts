@@ -16,27 +16,17 @@ export const accountVersion = signal(0);
 /** Numbers per platform in an hour's slice (`QUEUE_STRIDE` in boarding.rs). */
 export const QUEUE_STRIDE = 12;
 
-/** Per-service-line boarding entries: unfolded shares from `dv.shareBoard` (T-3335) plus every other line in `dv.lines`. */
-function boardEntries(dv: DemandView): [string, { board?: Float32Array[]; alight?: Float32Array[]; arrive?: Float32Array[] }][] {
-  const out: [string, { board?: Float32Array[]; alight?: Float32Array[]; arrive?: Float32Array[] }][] = [];
-  const sb = dv.shareBoard;
-  for (const [id, l] of dv.lines) if (!sb?.has(id)) out.push([id, l]);
-  if (sb) for (const [id, s] of sb) out.push([id, s]);
-  return out;
-}
-
 /** Demand's riders as `TrackApi.set_riders` reads them: the busiest-hour factors, then per line
  * its id, stop count and, per period, boardings then alightings at each route node. Null while a
  * result has no per-node riders. */
 export function packRiders(dv: DemandView): Float32Array | null {
-  const entries = boardEntries(dv);
   let size = 5;
-  for (const [, l] of entries) if (l.board && l.alight) size += 2 + l.board.reduce((a, b) => a + b.length * 2, 0);
+  for (const [, l] of dv.lines) if (l.board && l.alight) size += 2 + l.board.reduce((a, b) => a + b.length * 2, 0);
   if (size === 5) return null;
   const out = new Float32Array(size);
   for (let p = 0; p < 5; p++) out[p] = dv.peakHourFactor[p] ?? 1;
   let i = 5;
-  for (const [id, l] of entries) {
+  for (const [id, l] of dv.lines) {
     if (!l.board || !l.alight) continue;
     out[i++] = Number(id);
     out[i++] = (l.board[0]?.length ?? 0) / 2;
@@ -53,13 +43,12 @@ export function packRiders(dv: DemandView): Float32Array | null {
 /** The riders coming to each platform (T-1255) as `TrackApi.set_arrivals` reads them: per line its
  * id, stop count and, per period, the riders at each route node. Null while a result has none. */
 export function packArrivals(dv: DemandView): Float32Array | null {
-  const entries = boardEntries(dv);
   let size = 0;
-  for (const [, l] of entries) if (l.board && l.alight && l.arrive) size += 2 + l.arrive.reduce((a, b) => a + b.length, 0);
+  for (const [, l] of dv.lines) if (l.board && l.alight && l.arrive) size += 2 + l.arrive.reduce((a, b) => a + b.length, 0);
   if (size === 0) return null;
   const out = new Float32Array(size);
   let i = 0;
-  for (const [id, l] of entries) {
+  for (const [id, l] of dv.lines) {
     if (!l.board || !l.alight || !l.arrive) continue;
     out[i++] = Number(id);
     out[i++] = (l.arrive[0]?.length ?? 0) / 2;

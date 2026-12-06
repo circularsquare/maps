@@ -157,7 +157,7 @@ impl TrackApi {
     /// path or figure. On: every stop becomes `Pinned`. Off: every stop becomes `Auto` and asymmetric runs stay.
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) {
+        if d.bus.is_some() || d.ferry.is_some() {
             return self.refuse(Issue::LinePath { line: id });
         }
         if d.exact == on {
@@ -666,7 +666,7 @@ impl TrackApi {
         let Some(own) = stop_way(net, &d.stops, station) else { return self.refuse(Issue::LinePath { line: id }) };
         let members = net.complex_of(station);
         let mut ops = vec![];
-        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
             let at: Vec<u32> = if l == id { vec![station] } else { members.iter().copied().filter(|m| net.line_stops(l).contains(m)).collect() };
             if at.is_empty() {
                 continue;

@@ -216,13 +216,13 @@ export function startStationLife(map: MlMap, overlay: Overlay, post: (notes: Rec
     const speed = clock.speed.peek();
     for (let i = 0; i < r.tripCount; i++) {
       const profile = trips[i * 2];
-      const slot = profileLine(profile), owner = net.shareParent?.[slot] ?? slot;
+      const owner = profileLine(profile);
       const vl = lines.get(String(owner));
       if (!vl) continue;
       const dep = trips[i * 2 + 1] + epoch, tau = now - dep;
       if (tau < 0) continue;
-      const run = profileRun(profile), share = net.shareIndex?.[slot] ?? 0, lst = w.lineStats[vl.line.id];
-      const S = (share ? lst?.shareStopS?.[share - 1] ?? lst?.stopS : lst?.stopS)?.[run];
+      const run = profileRun(profile), lst = w.lineStats[vl.line.id];
+      const S = lst?.stopS?.[run];
       if (!S) continue;
       const sNow = profileS(net, profile, tau), sPrev = profileS(net, profile, Math.max(0, prev - dep));
       if (sNow <= sPrev) continue;

@@ -309,7 +309,7 @@ export interface ClockLine {
   broken: boolean;
   /** T-5414: sim `check_line` failure variant name (e.g. `"NoWayBack"`) when broken, absent otherwise */
   issue?: string;
-  /** trains an hour per level; a line on parallel tracks has its shares' added (`TrackApi::line_totals`, T-5001) */
+  /** trains an hour per level */
   tph: [number, number, number];
   cars: number;
   /** the train length the player set, cars, 0 for the most its shortest platform fits (T-733) */
@@ -394,14 +394,6 @@ export interface ClockLine {
   /** T-3521: the line's trains an hour on weekends, high, medium, low, as settled for them
    * (`TrackApi::line_tph_rest`) */
   restTph?: number[];
-  /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (its hidden shares run the
-   * other tracks; the figures here are the whole line's), 2 on one pair for now
-   * (`TrackApi::line_pairs`) */
-  pairs?: 1 | 2;
-  /** T-5002: a line's extra quad-track shares (indices 1..P-1 in `line_shares` order), kept under their parent
-   * line so the main thread sees only player lines while still drawing strokes, trains, and stop offsets on every
-   * share's track. Absent for lines with no extra shares. */
-  shares?: ClockShare[];
   /** T-3542: its trains an hour in each of the five periods, weekdays (`TrackApi::line_tph_by_period`) */
   tphP: number[];
   /** T-3542: the rows it sets its trains in (3, 4 or 5; `line_period_count`) and its own choice (0:
@@ -419,32 +411,6 @@ export interface ClockLine {
   /** T-1464: a bus line's route and stops; absent for a rail line, whose `path` this replaces
    * (a bus line's `path` is empty, its `stops` its `bus.stops`' ids) */
   bus?: ClockBus;
-}
-
-/** T-5002: one extra share of a player line (share index 1..P-1), carrying only the geometry and stop offsets
- * needed to draw its strokes and trains under its parent line's identity and list the parent at its stations. */
-export interface ClockShare {
-  /** the share's service slot id in the sim (for `lineTable`, `meta`, `phases`, `samples`) */
-  id: number;
-  ok: boolean;
-  running: boolean;
-  lengthM: number;
-  stops: number[];
-  planStops?: number[];
-  stopStart?: number;
-  backStops?: number[];
-  oneStops: number[];
-  path: number[];
-  planPath?: number[];
-  pathStart?: number;
-  runRows?: ClockLine["runRows"];
-  stopS: [number[], number[]];
-  passed: number[];
-  ways: number[];
-  reversals: number[];
-  endTurns: number[];
-  loopKind: number;
-  oneWay: boolean;
 }
 
 /** T-1464: a bus line (sim/src/track/bus.rs). Positions in world metres, as `ClockNode.x, y`. */

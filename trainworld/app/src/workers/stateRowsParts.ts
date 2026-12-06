@@ -224,14 +224,9 @@ export interface LineRead {
   fareDist: boolean;
   weekend: number[];
   restTph: number[];
-  /** T-5001: the settled trains and trains an hour at each level, the line's and its hidden twin's added (`TrackApi.line_totals`) */
-  totals: number[];
   shift: number;
   upkeep: number;
   busRow: ClockLine["bus"];
-  /** T-3333, T-4986: `line_pairs`, `line_share_of` */
-  pairs: number;
-  shareOf: number;
   /** T-3542 */
   tphP: number[];
   periods: number;
@@ -277,8 +272,8 @@ export function upgradesOf(a: TrackApi): Map<number, number> {
 export const NO_TABLE = new Float32Array(0);
 
 /** a deep line's own calls before they are made (`StateRows.lines` makes them for every deep line after its first pass) */
-export const NO_OWN: Omit<LineOwn, "busRow"> = { auto: new Float64Array(0), fast: false, tram: false, loopKind: 0, oneWay: false, oneWayByTrack: false, limit: 0, fareDist: false, weekend: [], restTph: [], totals: [], shift: 0,
-  tphP: [], periods: 0, periodsOwn: 0, hours: [], hoursOwn: false, rows: undefined, pairs: 0, shareOf: -1 };
+export const NO_OWN: Omit<LineOwn, "busRow"> = { auto: new Float64Array(0), fast: false, tram: false, loopKind: 0, oneWay: false, oneWayByTrack: false, limit: 0, fareDist: false, weekend: [], restTph: [], shift: 0,
+  tphP: [], periods: 0, periodsOwn: 0, hours: [], hoursOwn: false, rows: undefined };
 
 export const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
 

@@ -22,7 +22,7 @@ export function loweredCounts(st: Pick<LineStats, "loop" | "oneWay">, trains: re
   return to.some((n, lev) => n !== trains[lev]) ? to : null;
 }
 
-export type CapApi = Pick<TrackApi, "lines_info" | "line_share_of" | "line_period_count" | "line_auto" | "line_totals" | "line_loop" | "line_one_way" | "line_held" | "set_train_counts_unrecorded">;
+export type CapApi = Pick<TrackApi, "lines_info" | "line_period_count" | "line_auto" | "line_loop" | "line_one_way" | "line_held" | "set_train_counts_unrecorded">;
 
 /** Every hand-set count over its cap lowered, off the undo history; true if any was. Lines go in `lines_info` order,
  * each `line_held` read after the lowerings before it. */
@@ -31,13 +31,10 @@ export function lowerOverCap(a: CapApi): boolean {
   let lowered = false;
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     const id = li[i];
-    // a pair's derived share runs on its whole line's counts, lowered with that line
-    if (a.line_share_of(id) >= 0) continue;
     // T-3542: a line of four or five rows keeps its counts (a three-row edit would set its midday and afternoon to the
     // morning's); a headway line is capped by the sim (`auto_counts`/`trim_auto`), never switched off headways
     if (a.line_period_count(id) > 3 || a.line_auto(id).length === 3) continue;
-    // (T-5001: a line on both pairs counts its whole line's trains)
-    const totals = a.line_totals(id), trains = totals.length === 6 ? [totals[0], totals[1], totals[2]] : [li[i + 13], li[i + 14], li[i + 15]];
+    const trains = [li[i + 13], li[i + 14], li[i + 15]];
     const loopKind = a.line_loop(id);
     const loop = loopKind === 1 ? "circle" : loopKind === 2 ? "balloon" : null; // i18n-ignore
     const to = loweredCounts({ loop, oneWay: a.line_one_way(id) }, trains, [li[i + 10], li[i + 11], li[i + 12]], () => a.line_held(id));

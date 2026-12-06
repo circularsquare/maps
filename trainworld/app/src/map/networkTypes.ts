@@ -141,12 +141,6 @@ export interface NetworkBuffers {
   lineIds: string[];
   /** per line id: r, g, b, 255 */
   lineColours: Uint8Array;
-  /** T-5002: for each service slot id, its parent player line id (own id for player lines); absent when no line has shares */
-  shareParent?: Int32Array;
-  /** T-5002: for each service slot id, its share index (0 for player lines, 1..P-1 for extra shares); absent when no line has shares */
-  shareIndex?: Uint8Array;
-  /** T-5002: per parent player line id, its extra share slot ids (for hiding/recolouring share trains in renderer); absent when none */
-  shareSlots?: Map<number, number[]>;
   /** per station: x, y, flags (1 transfer, 2 blueprint, 4 a line runs through, 8 switched off, 16
    * on double track or single track that splits there (T-3212): a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
    * room drawn on this box, T-1528; ST_PARK park and ride here; ST_TERMINAL, T-1416; ST_BUFFER a

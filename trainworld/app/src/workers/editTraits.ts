@@ -160,7 +160,6 @@ export const TRAITS: Record<OpName, Traits> = {
   lineCars: { ...LINE_ROWS, ...TRAINS },
   lineFast: LINE_ROWS,
   lineOneWay: LINE_ROWS,
-  linePairs: LINE_ROWS,
   lineLimit: LINE_ROWS,
   lineFareDist: { ...LINE_ROWS, snapshot: true, demand: "wide" },
   lineGroup: { demand: "neutral" },

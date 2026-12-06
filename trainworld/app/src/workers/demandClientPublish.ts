@@ -161,12 +161,6 @@ export class DemandClientPublish {
         // (T-3542: per period, as the service's)
         if (d) { d.stops = l.stops; if (sl) { d.tph = Array.from(sl.tph); d.cars = sl.cars; } }
       }
-      // T-5002: add each share's solved tph into its parent's so runningToday / points read whole-line tph
-      for (const l of layout) {
-        if (!l.shareOf) continue;
-        const p = v.view?.lines.get(l.shareOf), sl = service.get(l.id);
-        if (p?.tph && sl) for (let k = 0; k < p.tph.length && k < sl.tph.length; k++) p.tph[k] += sl.tph[k];
-      }
       if (fares) for (const d of v.view?.lines.values() ?? []) d.solvedFares = fares;
       // T-325: and the zones open bare, from their own figures
       for (const id of this.bareIds()) if (!v.cities.has(id)) v.cities.set(id, this.bareView(id, day as DemandDay, v.view));
@@ -322,14 +316,9 @@ export class DemandClientPublish {
         if (!d.view) return d;
         const est = ests[k].view!;
         const lines = new Map(d.view.lines), stations = new Map(d.view.stations);
-        let shareBoard = d.view.shareBoard ? new Map(d.view.shareBoard) : undefined;
         // (T-3303: the zone in view's round, longer trips as last solved)
         const takes = new Set(fresh.filter(({ id }) => { const l = est.lines.get(id); return !!l && takesMarketless(d.view!.lines.get(id), l); }).map((l) => l.id));
         for (const id of takes) lines.set(id, { ...est.lines.get(id)!, estimate: true });
-        if (est.shareBoard) {
-          shareBoard ??= new Map();
-          for (const [id, sb] of est.shareBoard) shareBoard.set(id, sb);
-        }
         for (const [id, v] of est.stations) if (!stations.has(id)) stations.set(id, v);
         let purposes = d.view.purposes;
         if (est.purposes) {
@@ -342,7 +331,7 @@ export class DemandClientPublish {
             purposes.set(key, { lines: pl, stations: ps });
           }
         }
-        return { ...d, view: { ...d.view, lines, ...(shareBoard?.size ? { shareBoard } : {}), stations, purposes } };
+        return { ...d, view: { ...d.view, lines, stations, purposes } };
       });
     });
   }
@@ -602,17 +591,11 @@ export class DemandClientPublish {
           if (!d.view) return d;
           const est = ests[k];
           const lines = new Map(d.view.lines), stations = new Map(d.view.stations);
-          let shareBoard = d.view.shareBoard ? new Map(d.view.shareBoard) : undefined;
           for (const id of lines.keys()) if (!ids.has(id)) lines.delete(id);
-          if (shareBoard) for (const id of shareBoard.keys()) if (!ids.has(id)) shareBoard.delete(id);
           // T-3303: a result without the market keeps a shown line solved at other fares
           const held = new Set<string>();
           if (!c.market || c.local) for (const [id, l] of est.view!.lines) if (!takesMarketless(lines.get(id), l)) held.add(id);
           for (const [id, l] of est.view!.lines) if (!held.has(id)) lines.set(id, l);
-          if (est.view!.shareBoard) {
-            shareBoard ??= new Map();
-            for (const [id, sb] of est.view!.shareBoard) if (!held.has(id)) shareBoard.set(id, sb);
-          }
           for (const [id, v] of est.view!.stations) stations.set(id, v);
           let purposes = d.view.purposes;
           if (est.view!.purposes) {
@@ -625,7 +608,7 @@ export class DemandClientPublish {
               purposes.set(key, { lines: pl, stations: ps });
             }
           }
-          const view = { ...d.view, lines, ...(shareBoard?.size ? { shareBoard } : { shareBoard: undefined }), stations, purposes };
+          const view = { ...d.view, lines, stations, purposes };
           const cities = new Map<CityId, DemandView>();
           for (const [id, v] of d.cities) cities.set(id, { ...v, lines, stations, purposes });
           for (const id of c.cities) {

@@ -62,7 +62,7 @@ export function buildMarks(
   const r = s.render;
   const { edgeEnds } = side;
   const { edgePts, ramps, edgesSeen } = eb;
-  const { allLines, maxLine, shareParentOf, linesSeen, samplesSeen, lrByLine } = lb;
+  const { allLines, maxLine, linesSeen, samplesSeen, lrByLine } = lb;
   const { nodeLocal } = sb;
   const edgeLen = { get: (id: number) => edgeEnds.get(id)?.lengthM };
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
@@ -76,7 +76,7 @@ export function buildMarks(
     const uses = new Map<number, number>();
     for (const p of l.path) uses.set(p >> 1, (uses.get(p >> 1) ?? 0) + 1);
     const at = l.stops.map((id) => nodeLocal.get(id)).filter((p) => p !== undefined);
-    trainChevrons(c.strokes, shareParentOf.get(l.id) ?? l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay);
+    trainChevrons(c.strokes, l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay);
   }
   lap("rest.oneWayLoops");
   const jn = nodesSame && cache.nodes!.jn ? cache.nodes!.jn : s.nodes.filter((n) => n.ports >= 3 && n.platform === 0);

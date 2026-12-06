@@ -507,7 +507,7 @@ impl Network {
         let mut any = false;
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
-            if !self.line_ok(l) || self.is_share(l) || self.is_bus(l) || self.is_ferry(l) {
+            if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
             // T-5416: a simple line saved before its track made a station one-way (or two-way again) splits it afresh

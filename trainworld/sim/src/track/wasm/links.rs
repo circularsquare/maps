@@ -617,9 +617,8 @@ impl TrackApi {
                     let n = self.w.net.edge_recs[t.edge as usize].n() as usize;
                     if t.slots.len() == n {
                         for l in self.crossover_lines_needing(t.edge) {
-                            let parent = self.w.net.line_parent(l);
-                            if !needed.contains(&parent) {
-                                needed.push(parent);
+                            if !needed.contains(&l) {
+                                needed.push(l);
                             }
                         }
                     }
@@ -1222,7 +1221,6 @@ impl TrackApi {
         let users: Vec<_> = (0..net.line_count() as u32)
             .filter(|&l| {
                 net.line_ok(l)
-                    && !net.is_share(l)
                     && (net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())
                         || net.line_picks(l).iter().any(|x| st.binary_search(&x.0).is_ok() || st.binary_search(&x.1).is_ok())
                         || net.line_runs(l).iter().any(|r| r.iter().any(|s| st.binary_search(&s.node).is_ok() || st.binary_search(&s.serves).is_ok()))
@@ -1252,7 +1250,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut cuts: Vec<(u32, u32)> = st.iter().filter_map(|&n| net.cut_at(n)).filter(|c| gone.binary_search(&c.0).is_err()).collect();
         cuts.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l) && !net.is_share(l)) {
+        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l)) {
             let i = ops.iter().rposition(|o| matches!(o, Op::Line { id, data: Some(_) } if *id == l));
             let Some(mut d) = (match i.map(|i| &ops[i]) {
                 Some(Op::Line { data, .. }) => data.clone(),

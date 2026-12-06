@@ -357,9 +357,6 @@ fn mixed_hours_none_low_reads_zero_trains_and_tph() {
     assert_eq!(info[15], 0.0, "low weekday trains must be 0, not mixed-slot max");
     assert_eq!(info[7], 0.0, "low weekday tph must be 0, not mixed-slot blend");
     assert!(info[13] > 0.0 && info[5] > 0.0, "high weekday still runs");
-    let totals = a.line_totals(id);
-    assert_eq!(totals[2], 0.0, "line_totals low trains must be 0");
-    assert_eq!(totals[5], 0.0, "line_totals low tph must be 0");
     // Custom weekend with 0 trains in low
     let hi = info[13] as u32;
     assert_eq!(a.set_line_weekend_headways(id, hi.saturating_sub(1).max(1), hi.saturating_sub(1).max(1), 0, 360, 360, 0), 0);

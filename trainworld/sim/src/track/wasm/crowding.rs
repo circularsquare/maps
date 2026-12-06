@@ -15,7 +15,7 @@ impl TrackApi {
     ///   - `hour_load` (`(stops - 1) * 24` floats): mean riders aboard leaving stretch `t`'s departing stop in hour `h`.
     ///   - `left_h` (`(stops - 1) * 24` floats): riders left behind at stretch `t`'s departing stop in hour `h`.
     pub fn line_crowding_detail(&self, line: u32, day: u32) -> Vec<f64> {
-        let l = self.w.net.line_parent(line) as usize;
+        let l = line as usize;
         let kind = self.boarding.kind(day as usize);
         let Some(Some(acc)) = self.boarding.accounts[kind].get(l) else { return vec![] };
         let Some(ls) = self.w.svc.lines.get(l) else { return vec![] };
@@ -57,11 +57,7 @@ impl TrackApi {
         let svc = self.w.service_for(weekend);
         let cap = &svc.cap;
         let lev = net.period_slot()[period.min(4)];
-        let shares = net.line_shares(line);
-        if shares.is_empty() {
-            return vec![];
-        }
-        let p = shares.len() as f64;
+        let Some(ls) = svc.lines.get(line as usize).filter(|l| l.ok && !l.is_bus()) else { return vec![] };
         let mut out = Vec::new();
         for r in 0..cap.res.len() {
             if cap.wire_kind(r) != 11 {
@@ -72,42 +68,39 @@ impl TrackApi {
                 continue;
             }
             let users = cap.users_of(r);
-            for &s in &shares {
-                let Some(u) = users.iter().find(|u| u.owner && u.line == s) else { continue };
-                let Some(ls) = svc.lines.get(s as usize).filter(|l| l.ok && !l.is_bus()) else { continue };
-                let fr = u.run as usize;
-                if fr >= ls.live_runs() {
-                    continue;
-                }
-                let stop_s = &ls.runs[fr].stop_s;
-                let n = stop_s.len();
-                if n < 2 {
-                    continue;
-                }
-                let (a, b) = (u.at, u.occ);
-                let mut k_min = usize::MAX;
-                let mut k_max = 0usize;
-                for k in 0..(n - 1) {
-                    if stop_s[k + 1] > a + 1.0 && stop_s[k] < b - 1.0 {
-                        if k < k_min {
-                            k_min = k;
-                        }
-                        k_max = k;
-                    }
-                }
-                if k_min == usize::MAX {
-                    continue;
-                }
-                let (t_min, t_max) = if fr == 0 { (k_min, k_max) } else { (n - 2 - k_max, n - 2 - k_min) };
-                let leader = if weekend && net.rest_solved {
-                    // `cap.follow_leader` reads weekday `net.line_tph`; on weekends with settled
-                    // weekend rates, attribute only when one slower parent line runs on weekends.
-                    single_slow_parent(net, users, lev).map_or(-1.0, |l| l as f64)
-                } else {
-                    cap.follow_leader(net, r, lev).map_or(-1.0, |l| net.line_parent(l) as f64)
-                };
-                out.extend([fr as f64, t_min as f64, t_max as f64, leader, d / p]);
+            let Some(u) = users.iter().find(|u| u.owner && u.line == line) else { continue };
+            let fr = u.run as usize;
+            if fr >= ls.live_runs() {
+                continue;
             }
+            let stop_s = &ls.runs[fr].stop_s;
+            let n = stop_s.len();
+            if n < 2 {
+                continue;
+            }
+            let (a, b) = (u.at, u.occ);
+            let mut k_min = usize::MAX;
+            let mut k_max = 0usize;
+            for k in 0..(n - 1) {
+                if stop_s[k + 1] > a + 1.0 && stop_s[k] < b - 1.0 {
+                    if k < k_min {
+                        k_min = k;
+                    }
+                    k_max = k;
+                }
+            }
+            if k_min == usize::MAX {
+                continue;
+            }
+            let (t_min, t_max) = if fr == 0 { (k_min, k_max) } else { (n - 2 - k_max, n - 2 - k_min) };
+            let leader = if weekend && net.rest_solved {
+                // `cap.follow_leader` reads weekday `net.line_tph`; on weekends with settled
+                // weekend rates, attribute only when one slower line runs on weekends.
+                single_slow_parent(net, users, lev).map_or(-1.0, |l| l as f64)
+            } else {
+                cap.follow_leader(net, r, lev).map_or(-1.0, |l| l as f64)
+            };
+            out.extend([fr as f64, t_min as f64, t_max as f64, leader, d]);
         }
         out
     }
@@ -116,7 +109,7 @@ impl TrackApi {
 fn single_slow_parent(net: &Network, users: &[User], lev: usize) -> Option<u32> {
     let mut only: Option<u32> = None;
     for u in users.iter().filter(|u| !u.owner && net.line_tph_on(u.line as usize, crate::track::params::WEEKEND, lev) > 0.0) {
-        let lp = net.line_parent(u.line);
+        let lp = u.line;
         match only {
             None => only = Some(lp),
             Some(prev) if prev != lp => return None,

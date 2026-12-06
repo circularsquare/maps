@@ -389,14 +389,16 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         net.line_pace = pace;
         net.pace_from_save = net.rates_from_save;
     }
+    let mut ltw_counts: Vec<u8> = vec![];
+    let mut ltw_parent: Vec<Option<(u32, u8)>> = vec![];
     let mut ltw1_twins: Vec<usize> = vec![];
     if r.0.get(r.1..r.1 + 4) == Some(b"LTW1") {
         r.1 += 4;
-        if net.line_share.len() < n_lines {
-            net.line_share.resize(n_lines, None);
+        if ltw_parent.len() < n_lines {
+            ltw_parent.resize(n_lines, None);
         }
-        if net.line_share_count.len() < n_lines {
-            net.line_share_count.resize(n_lines, 0);
+        if ltw_counts.len() < n_lines {
+            ltw_counts.resize(n_lines, 0);
         }
         for _ in 0..r.u()? {
             let i = r.ux()?;
@@ -404,20 +406,19 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             match kind {
                 1 | 2 => {
                     if i < n_lines {
-                        net.line_share_count[i] = kind as u8;
+                        ltw_counts[i] = kind as u8;
                     }
                 }
                 3 => {
                     let p = r.u32()?;
                     if i < n_lines && (p as usize) < n_lines && i != p as usize {
-                        net.line_share[i] = Some((p, 1));
+                        ltw_parent[i] = Some((p, 1));
                         ltw1_twins.push(i);
                     }
                 }
                 _ => return Err(format!("LTW1: kind {kind}")),
             }
         }
-        net.refresh_mix();
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LPS1") {
         r.1 += 4;
@@ -803,7 +804,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         for _ in 0..r.u()? {
             let i = r.ux()?;
             // a rail line that is there and no share; any other index is data this build cannot place
-            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32) {
+            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none() {
                 net.line_exact[i] = true;
             } else {
                 unknown += 1;
@@ -817,7 +818,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             for _ in 0..r.u()? {
                 let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
                 // a rail line that is there and no share, a live piece's track and two stops side by side
-                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32);
+                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none();
                 let hop = rail.then(|| k.checked_add(2).and_then(|end| net.line_stops(i as u32).get(k..end)).map(|w| (w[0], w[1]))).flatten();
                 let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
@@ -996,7 +997,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32);
+            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && ltw_parent.get(i).copied().flatten().is_none();
             let back_stops: Vec<u32> = if rail {
                 net.line_back[i]
                     .as_ref()
@@ -1019,11 +1020,11 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LTW2") {
         r.1 += 4;
-        if net.line_share.len() < n_lines {
-            net.line_share.resize(n_lines, None);
+        if ltw_parent.len() < n_lines {
+            ltw_parent.resize(n_lines, None);
         }
-        if net.line_share_count.len() < n_lines {
-            net.line_share_count.resize(n_lines, 0);
+        if ltw_counts.len() < n_lines {
+            ltw_counts.resize(n_lines, 0);
         }
         for _ in 0..r.u()? {
             let (i, n) = (r.ux()?, r.u()?);
@@ -1032,10 +1033,10 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_bus[i].is_none()
                 && net.line_ferry[i].is_none()
                 && (1..=u8::MAX as u64).contains(&n)
-                && net.line_share_count[i] == 0;
+                && ltw_counts[i] == 0;
             if ok {
                 let n = n as u8;
-                net.line_share_count[i] = n;
+                ltw_counts[i] = n;
                 if net.daily_of(i).is_some() {
                     net.set_daily(i, None);
                 }
@@ -1054,13 +1055,13 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_ferry[i].is_none()
                 && net.line_bus[p].is_none()
                 && net.line_ferry[p].is_none()
-                && net.line_share_count[i] == 0
-                && net.line_share_count[p] > 0
-                && (1..net.line_share_count[p] as u64).contains(&k)
-                && net.line_share[i].is_none()
-                && !net.line_share.iter().any(|s| *s == Some((p as u32, k as u8)));
+                && ltw_counts[i] == 0
+                && ltw_counts[p] > 0
+                && (1..ltw_counts[p] as u64).contains(&k)
+                && ltw_parent[i].is_none()
+                && !ltw_parent.iter().any(|s| *s == Some((p as u32, k as u8)));
             if ok {
-                net.line_share[i] = Some((p as u32, k as u8));
+                ltw_parent[i] = Some((p as u32, k as u8));
                 if net.line_exact[i] || !net.line_vias[i].is_empty() {
                     net.line_exact[i] = false;
                     net.line_vias[i].clear();
@@ -1073,7 +1074,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 unknown += 1;
             }
         }
-        net.refresh_mix();
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LSS1") {
         r.1 += 4;
@@ -1109,13 +1109,12 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_ok(i as u32)
                 && net.line_bus[i].is_none()
                 && net.line_ferry[i].is_none();
-            let legacy_twin = live_rail && ltw1_twins.contains(&i);
-            let rail = live_rail && !net.is_share(i as u32);
+            let ltw1_twin = live_rail && ltw1_twins.contains(&i);
+            let rail = live_rail && ltw_parent.get(i).copied().flatten().is_none();
             for _ in 0..r.u()? {
                 let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
-                if legacy_twin {
-                    // T-5005: legacy LTW1 saves wrote LPF2 picks for hidden twin rows before they
-                    // became shares; drop them without counting unread (`sync_shares` rebuilds them).
+                if ltw1_twin {
+                    // T-5005: LTW1 saves wrote LPF2 picks for hidden twin rows; drop without counting unread.
                     continue;
                 }
                 // T-4910: a rail line's stop, stand-in (`line_picks`), or exact return stop (`line_back`),
@@ -1143,7 +1142,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_ok(i as u32)
                 && net.line_bus[i].is_none()
                 && net.line_ferry[i].is_none()
-                && !net.is_share(i as u32);
+                && ltw_parent.get(i).copied().flatten().is_none();
             let mut runs: crate::track::net::Runs = [vec![], vec![]];
             for run in &mut runs {
                 for _ in 0..r.u()? {
@@ -1226,7 +1225,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && net.line_ok(i as u32)
                 && net.line_bus[i].is_none()
                 && net.line_ferry[i].is_none()
-                && !net.is_share(i as u32);
+                && ltw_parent.get(i).copied().flatten().is_none();
             let mut runs: crate::track::net::Runs = [vec![], vec![]];
             for run in &mut runs {
                 for _ in 0..r.u()? {
@@ -1261,6 +1260,80 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
             if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
                 net.line_runs[i] = runs;
+            }
+        }
+    }
+    if !ltw_counts.is_empty() || !ltw_parent.is_empty() {
+        // T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.
+        let mut rescaled = false;
+        for (i, &n) in ltw_counts.iter().enumerate() {
+            if n < 2 || !net.line_ok(i as u32) {
+                continue;
+            }
+            let f = n as u32;
+            let count = |x: u32| x.saturating_mul(f);
+            let head = |h: u32| ((h as u64) / f as u64) as u32;
+            let rate = |r: f32| r * (n as f32);
+            net.line_trains[i] = net.line_trains[i].map(|v| v.map(count));
+            if let Some(c) = &mut net.line_weekend[i].counts {
+                *c = c.map(count);
+            }
+            net.line_weekend[i].headways = net.line_weekend[i].headways.map(head);
+            net.line_tph[i] = net.line_tph[i].map(rate);
+            if let Some(t) = net.line_tph_rest.get_mut(i) {
+                *t = t.map(rate);
+            }
+            net.line_auto[i] = net.line_auto[i].map(|a| a.map(head));
+            let x = &mut net.line_x[i];
+            x.trains = x.trains.map(count);
+            x.weekend_counts = x.weekend_counts.map(count);
+            x.weekend_headways = x.weekend_headways.map(head);
+            x.tph = x.tph.map(rate);
+            x.auto = x.auto.map(head);
+            rescaled = true;
+        }
+        if rescaled {
+            net.rates_from_save = false;
+            net.pace_from_save = false;
+            net.settle_kept.clear();
+            net.settle_kept_rest.clear();
+        }
+        let dropped: Vec<u32> = ltw_parent.iter().enumerate().filter_map(|(s, p)| p.map(|_| s as u32)).collect();
+        if !dropped.is_empty() {
+            manual.retain(|l| !dropped.contains(l));
+            net.settle_kept.retain(|k| !dropped.contains(&k.0));
+            net.settle_kept_rest.retain(|k| !dropped.contains(&k.0));
+            for &s in dropped.iter().rev() {
+                let si = s as usize;
+                if si < net.line_moves.len() {
+                    net.set_stored_moves(si, vec![]);
+                }
+                if let Some(o) = net.line_offset.get_mut(si) {
+                    *o = [None; SLOTS];
+                }
+                if let Some(o) = net.line_offset_rest.get_mut(si) {
+                    *o = [None; SLOTS];
+                }
+                let _ = net.set_line(s, None);
+            }
+            let mut emptied: Vec<u16> = vec![];
+            for (k, set) in net.only_sets.iter_mut().enumerate() {
+                let had = !set.is_empty();
+                set.retain(|l| !dropped.contains(l));
+                if had && set.is_empty() {
+                    emptied.push(k as u16 + 1);
+                }
+            }
+            if !emptied.is_empty() {
+                let held: Vec<u32> = (0..net.edge_count() as u32)
+                    .filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].recs().iter().any(|t| emptied.contains(&t.only)))
+                    .collect();
+                for e in held {
+                    if let Some(mut d) = net.edge_data(e) {
+                        d.tracks.recs_mut().iter_mut().filter(|t| emptied.contains(&t.only)).for_each(|t| t.only = 0);
+                        let _ = net.set_edge(e, Some(d));
+                    }
+                }
             }
         }
     }

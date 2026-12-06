@@ -346,7 +346,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.edgeRows = er;
   const edgeMeta = new Map<number, { built: boolean; off: boolean }>();
   for (const e of s.edges) edgeMeta.set(e.id, { built: e.built, off: !!e.off });
-  const termExtra = buildTerminalLineStrokes(lb.allLines, lb.shareParentOf, eb.edgesSeen, edgeMeta, cache.termExtra);
+  const termExtra = buildTerminalLineStrokes(lb.allLines, eb.edgesSeen, edgeMeta, cache.termExtra);
   cache.termExtra = termExtra;
   const lineParts: { strokes: Strokes | LineStrokes }[] = termExtra ? [...lb.lineParts, termExtra.piece] : lb.lineParts;
   const lineCount = lb.lineCount + (termExtra ? termExtra.piece.strokes.count : 0);
@@ -367,7 +367,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(deferStrokes ? { strokePieces: { track: spb.trackParts, lines: lineParts } } : {}),
     lineIds: lb.lineIds,
     lineColours: lb.lineColours,
-    ...(lb.shareParent ? { shareParent: lb.shareParent, shareIndex: lb.shareIndex, shareSlots: lb.shareSlots } : {}),
     stations: sb.stations,
     stationAxis: sb.stationAxis,
     stationIds: sb.stationIds,

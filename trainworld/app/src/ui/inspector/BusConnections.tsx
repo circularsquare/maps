@@ -40,7 +40,7 @@ export function openPlace(pl: BusPlace | null, stations: string[]) {
 
 /** The lines stopping at a train station, by id. */
 export function linesAtStation(w: WorldView, id: string): string[] {
-  return w.save.lines.filter((l) => l.stops.includes(id) || !!l.shareStops?.includes(id)).map((l) => l.id);
+  return w.save.lines.filter((l) => l.stops.includes(id)).map((l) => l.id);
 }
 
 /** A train station's lines as a place's, for its chips. */

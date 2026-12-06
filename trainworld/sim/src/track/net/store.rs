@@ -125,8 +125,6 @@ impl Network {
             line_tph_rest: vec![],
             rest_solved: false,
             settle_kept_rest: vec![],
-            line_share: vec![],
-            line_share_count: vec![],
             line_name: vec![],
             line_symbol: vec![],
             next_line_number: 1,
@@ -517,8 +515,6 @@ impl Network {
         self.line_limit.push(0);
         self.line_fare_dist.push(false);
         self.line_weekend.push(Weekend::default());
-        self.line_share.push(None);
-        self.line_share_count.push(0);
         self.line_rows.push(0);
         self.line_x.push(Extra::default());
     }
@@ -976,10 +972,10 @@ impl Network {
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
         super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(self.rule_line(l)), run: 0 }
     }
-    /// T-3973: the line whose track purposes line `l` runs by: a hidden twin's or share's parent, else itself. For `LineData::rules`,
+    /// T-3973: the line whose track purposes line `l` runs by. For `LineData::rules`,
     /// which takes the id its caller decided.
     pub fn rule_line(&self, l: u32) -> u32 {
-        self.line_parent(l)
+        l
     }
     /// T-4771: a line's platform picks (`LineData::plats`).
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {

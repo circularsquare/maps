@@ -1572,8 +1572,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the last, each direction's minutes in its own column headed by where its trains go ("to Gum"; on a loop, both
   ending where they start, the next stop that way, "via Birch"). The hours are the next 24 from the start of this
   one, so each row is the line's timetable as it stands now; the hour now is tinted and scrolled to the top. Only a
-  run's leaving times count (a run's last stop is no departure), and a line on both pairs of quad track shows its
-  hidden twin's trains too. Times come from the sim, each trip's own (`station_departures`: its `draw` plus its
+  run's leaving times count (a run's last stop is no departure). Times come from the sim, each trip's own (`station_departures`: its `draw` plus its
   profile's `dep` at the stop), the trips the chart and map draw. A station the line keeps to boarding only or
   disembarking only in a direction (T-4013, T-4333) shows its icon on that direction's column heading; its departures
   stay, since trains still leave it. Where other lines run the same stretch from the station (the track side's shared
@@ -1602,7 +1601,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   train over a veil: its bullet in front and its column, covering the drawn columns it lands on, whether or not it
   is drawn at the zoom; its path on the chart too.
 - **Related lines** (T-3818, T-3846): while the other lines toggle is on (it shows whenever the line has any), the trains of
-  each line the line panel's related lines draw beside it (`lineRelated`, kind beside; not its own quad twin, nor a
+  each line the line panel's related lines draw beside it (`lineRelated`, kind beside; not a
   group's own lines) that runs on the line's track at any point, or shares at least 3 stops with it (a complex counted
   once) that are at least 40% of either line's stops, get columns too, at the rows where both stop (a station's complex counts), "|" only within a
   stretch it runs beside. They never take a column from the line's own trains: at each zoom level they fill only

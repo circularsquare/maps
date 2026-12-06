@@ -321,8 +321,6 @@ export type EditOp =
   | { op: "lineCars"; line: number; cars: number }
   | { op: "lineFast"; line: number; fast: boolean }
   | { op: "lineOneWay"; line: number; oneWay: boolean }
-  /** T-3333: run the line's trains on both pairs of quad track, or on one */
-  | { op: "linePairs"; line: number; on: boolean }
   /** T-2987: a rail line's speed limit in km/h, 0 for none */
   | { op: "lineLimit"; line: number; kmh: number }
   /** T-3758: a line (any kind) pays the distance fare where the game has fare zones, or zone fares */
@@ -638,6 +636,5 @@ export type ToClock =
         | { what: "movePlanGroups" }
         | { what: "movePlanGroupCost"; root: number }
         | { what: "lineCost"; line: number }
-        | { what: "buildingQuote"; id: number | null; corners: number[] }
-        | { what: "linePairs"; line: number };
+        | { what: "buildingQuote"; id: number | null; corners: number[] };
     };

@@ -314,26 +314,9 @@ impl TrackApi {
     /// at the slot serving it; periods sharing a slot weigh as one stretch, so with every line on
     /// three rows it gives `line_upkeep`'s shares.
     ///
-    /// A line on both pairs of quad track has its hidden twin's share added to its own, as its panel shows it (T-5001);
-    /// the twin keeps its own entry.
     pub fn line_upkeep_periods(&mut self, hours: &[f64]) -> Vec<f64> {
         self.kept_now();
-        let mut out = self.kept.shares_for(&self.w, hours);
-        let net = &self.w.net;
-        let twins: Vec<(f64, f64)> = out.chunks(2).filter_map(|c| {
-            if c[0] < 0.0 {
-                return None;
-            }
-            let id = c[0] as u32;
-            (net.line_ok(id) && net.is_share(id)).then(|| (net.line_parent(id) as f64, c[1]))
-        }).collect();
-        for (parent, share) in twins {
-            match out.chunks_mut(2).find(|c| c[0] == parent) {
-                Some(c) => c[1] += share,
-                None => { let at = out.len() - 2; out.splice(at..at, [parent, share]); }
-            }
-        }
-        out
+        self.kept.shares_for(&self.w, hours)
     }
 }
 

@@ -232,47 +232,6 @@ fn a_flip_keeps_the_platform_on_its_track() {
     let _ = PI;
 }
 
-/// T-3333: on quad track a line runs on both pairs only where each one-track stop has a one-track station
-/// beside it serving the same way.
-#[test]
-fn a_twin_serves_the_same_way() {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.old_quads = true;
-    a.set_route_tangent(true);
-    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
-    let at = |a: &TrackApi, x: f64, y: f64| {
-        (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
-    };
-    let place = |a: &mut TrackApi, x: f64, y: f64, one: Option<f64>| {
-        match one {
-            Some(dy) => a.set_station_one(&[x, y + dy]),
-            None => a.set_station_one(&[]),
-        }
-        assert_eq!(a.add_station(2, at(a, x, y), x, y, 200, "S".into()), 0, "{}", a.issues());
-        a.set_station_one(&[]);
-        (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0).min_by(|&p, &q| {
-            let d = |n: u32| (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize] - y);
-            d(p).total_cmp(&d(q))
-        }).unwrap()
-    };
-    let stops = [place(&mut a, 500.0, 0.0, None), place(&mut a, 2000.0, 0.0, Some(-1.0)), place(&mut a, 3500.0, 0.0, None)];
-    let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issues());
-    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    place(&mut a, 500.0, QUAD_SPACING, None);
-    place(&mut a, 3500.0, QUAD_SPACING, None);
-    // the other way on the other pair: no twin
-    let mid = place(&mut a, 2000.0, QUAD_SPACING, Some(1.0));
-    assert_eq!(a.station_one(mid), 1);
-    assert!(a.station_one_heading(mid).cos() < -0.99);
-    assert_eq!(a.line_pairs_why(l), vec![1.0, 1.0], "Mid's station beside serves the other way");
-    assert_eq!(a.w.net.line_shares(l).len(), 1);
-    assert_eq!(a.reverse_station(mid), 0, "{}", a.issue_kinds());
-    assert_eq!(a.line_pairs(l), 1, "the same way now: {:?}", a.line_pairs_why(l));
-    assert!(a.w.net.line_shares(l).len() >= 2);
-}
-
 /// Anita 2026-11-13: a station with one platform track (a one way station, or a stop on single track with no
 /// passing loop) pays 0.6x the upkeep of a two way station, at grade and underground.
 #[test]

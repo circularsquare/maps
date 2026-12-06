@@ -87,7 +87,7 @@ function complexRows(members: string[], lines: LineInput[], byId: Map<string, St
     const boardings = stationDemand(m)?.boardings ?? 0;
     let todayB: number | null = null;
     for (const l of lines) {
-      if (!l.stops.includes(m) && !l.shareStops?.includes(m)) continue;
+      if (!l.stops.includes(m)) continue;
       const p = l;
       if (!byName.has(p.name)) byName.set(p.name, p);
       if (seen.has(p.id)) continue;
@@ -144,7 +144,7 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
   const w = world.value;
   if (!w) return null;
   const inside = new Set(members);
-  const lines = w.save.lines.filter((l) => l.stops.some((st) => inside.has(st)) || !!l.shareStops?.some((st) => inside.has(st)));
+  const lines = w.save.lines.filter((l) => l.stops.some((st) => inside.has(st)));
   const byId = stationsById(w);
   const shown = lines;
   const now = useComplexNow(members);

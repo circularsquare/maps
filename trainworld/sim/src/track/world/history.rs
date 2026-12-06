@@ -356,7 +356,6 @@ impl TrackWorld {
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
         let (inv, t, der) = self.apply_and_derive_trial(op)?;
         let issues = if checked { self.check(&t, &der, None) } else { vec![] };
-        self.sketch_shares.push(None);
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -369,7 +368,6 @@ impl TrackWorld {
     pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let plan = super::ops::plan_spread_edits(&self.net, &op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
-        self.sketch_shares.push(None);
         let mut issues = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
         if issues.is_empty() {
             issues = self.check(&t, &der, None);
@@ -384,7 +382,6 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_der(&mut self, op: Op) -> Result<(Op, super::net::Derived), Vec<Issue>> {
         let (inv, _, der) = self.apply_and_derive_trial(op)?;
-        self.sketch_shares.push(None);
         Ok((inv, der))
     }
     #[cfg(feature = "track-api")]
@@ -392,7 +389,6 @@ impl TrackWorld {
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.
     pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Op, Vec<Issue>> {
         let (inv, _, der) = self.apply_and_derive_trial(op)?;
-        self.sketch_shares.push(None);
         let ops = self.anchor_follow_ops(&der, planned);
         if ops.is_empty() {
             return Ok(inv);
@@ -403,27 +399,8 @@ impl TrackWorld {
         })
     }
     #[cfg(feature = "track-api")]
-    /// T-4798, T-4986: `sketch` (unchecked) followed by share rescale + sync, so turnback
-    /// planning and cleanup see any created, updated, or removed derived share line.
-    pub(crate) fn sketch_with_shares(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
-        let shares_snap = self.snapshot_shares();
-        let (mut inv, _, _) = self.apply_and_derive(op)?;
-        self.sketch_shares.push(shares_snap);
-        let ops = self.share_rescale_ops();
-        if !ops.is_empty() {
-            if let Ok((inv2, _, _)) = self.apply_and_derive(Op::Batch(ops)) {
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
-        self.sync_shares(None, false);
-        Ok(inv)
-    }
-    #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
         let _ = self.apply_and_derive_trial(inv);
-        if let Some(shares_snap) = self.sketch_shares.pop() {
-            self.restore_shares(shares_snap);
-        }
     }
 
     pub fn undo(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
@@ -481,11 +458,9 @@ impl TrackWorld {
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let (cost_before, built_before) = self.net.total_and_built_cost();
-        let shares_snap = self.snapshot_shares();
         let (inv, t, der, rows) = self.apply_checked(op, true)?;
         if !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) {
             let _ = self.apply_and_derive(inv);
-            self.restore_shares(shares_snap);
             return Ok(Local::Whole);
         }
         self.impact = rows;
@@ -1049,7 +1024,6 @@ impl TrackWorld {
         let (mend, trial) = (trial.unwrap_or(true), trial.is_some());
         let manual_xo = if trial { false } else { std::mem::take(&mut self.manual_xo) };
         let op_lines = impact::op_info(&self.net, &op).lines;
-        let shares_snap = if trial { None } else { self.snapshot_shares() };
         let again = op.clone();
         let (inv, t, der, spread_issues, rows) = if trial {
             self.apply_rerouted_trial(op, checked, manual_xo, mend)?
@@ -1066,7 +1040,6 @@ impl TrackWorld {
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let der2 = if trial { self.net.derive_trial(&t2) } else { self.net.derive(&t2) };
-        self.restore_shares(shares_snap);
         self.note_lines_with(&t2, &der2, !trial);
         let before = self.check(&t, &der, Some(&op_lines));
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
@@ -1302,7 +1275,6 @@ impl TrackWorld {
         direct.dedup();
         // T-1925: the lines the edit changed take departure slots among the others
         self.place_departures(&direct);
-        self.pin_share_phases();
         // T-3735: and on weekends, with the lines whose weekends alone the edit changed
         let mut weekend = direct.clone();
         weekend.extend_from_slice(&t.weekend);

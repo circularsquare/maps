@@ -3,7 +3,7 @@
 
 import { boatOf } from "../game/boats";
 import { rgb } from "../game/palette";
-import type { ClockLine, ClockShare, ClockState } from "../workers/protocol";
+import type { ClockLine, ClockState } from "../workers/protocol";
 import { KNOT, bandKnots, profileInto, type BandProfile } from "./bandConstants";
 import { kAtY } from "./geo";
 import { lineBands, type BandState } from "./lineBands";
@@ -56,16 +56,6 @@ import {
 import { F_MEMBER } from "./strokeSlots";
 
 export type LineRow = ClockState["lines"][number];
-
-/** T-5002: cached expanded `ClockLine` view of a `ClockShare` under its parent, kept by identity while both stay the same */
-const shareRowCache = new WeakMap<ClockShare, { parent: ClockLine; row: ClockLine }>();
-export function expandShare(parent: ClockLine, sh: ClockShare): ClockLine {
-  const had = shareRowCache.get(sh);
-  if (had && had.parent === parent) return had.row;
-  const row: ClockLine = { ...parent, ...sh, shares: undefined };
-  shareRowCache.set(sh, { parent, row });
-  return row;
-}
 
 /** each line row's edges, once each, over its whole plan as it is drawn (T-3474) */
 const edgesOfRow = new WeakMap<object, number[]>();
@@ -896,10 +886,6 @@ export interface LinesCacheView {
 export interface LinesBuildResult {
   allLines: ClockLine[];
   maxLine: number;
-  shareParentOf: Map<number, number>;
-  shareParent?: Int32Array;
-  shareIndex?: Uint8Array;
-  shareSlots?: Map<number, number[]>;
   lineColours: Uint8Array;
   lineCars: Float32Array;
   /** T-5459: per line table row, the track it carries on along past either end (lineTails.ts) */
@@ -950,44 +936,8 @@ export function buildLines(
   const hsrEdge = { has: (id: number) => !!edgeEnds.get(id)?.hsr };
   const tramEdge = { has: (id: number) => !!edgeEnds.get(id)?.kind };
 
-  // T-5002: expand any line's quad shares for strokes, bands, speeds, and sample tables, while tagging their
-  // strokes with their parent player line's id and mapping share slots back to their parent.
-  const hasShares = s.lines.some((l) => l.shares?.length);
-  const shareParentOf = new Map<number, number>();
-  let shareSlots: Map<number, number[]> | undefined;
-  const allLines: ClockLine[] = hasShares
-    ? s.lines.flatMap((l) => {
-        if (!l.shares?.length) return [l];
-        shareSlots ??= new Map();
-        const slots: number[] = [];
-        const rows: ClockLine[] = [l];
-        for (const sh of l.shares) {
-          shareParentOf.set(sh.id, l.id);
-          slots.push(sh.id);
-          rows.push(expandShare(l, sh));
-        }
-        shareSlots.set(l.id, slots);
-        return rows;
-      })
-    : s.lines;
+  const allLines: ClockLine[] = s.lines;
   const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);
-  let shareParent: Int32Array | undefined;
-  let shareIndex: Uint8Array | undefined;
-  if (hasShares) {
-    const nSlots = Math.max(1, maxLine + 1, r.lineTable.length / 4);
-    shareParent = new Int32Array(nSlots);
-    for (let k = 0; k < nSlots; k++) shareParent[k] = k;
-    shareIndex = new Uint8Array(nSlots);
-    for (const l of s.lines) {
-      if (!l.shares?.length) continue;
-      l.shares.forEach((sh, idx) => {
-        if (sh.id < nSlots) {
-          shareParent![sh.id] = l.id;
-          shareIndex![sh.id] = idx + 1;
-        }
-      });
-    }
-  }
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
   for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
@@ -1186,7 +1136,7 @@ export function buildLines(
   };
   for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;
-    const drawId = shareParentOf.get(l.id) ?? l.id;
+    const drawId = l.id;
     if (drawId === l.id) lineIds.push(String(l.id));
     let c = cache.lines.get(l.id);
     const band = bands.of.get(l.id) ?? null, backBand = bands.back.get(l.id) ?? null;
@@ -1656,7 +1606,7 @@ export function buildLines(
     putRange(sampleBand, w.first * 2, w.count * 2, null, 0, true);
   }
   return {
-    allLines, maxLine, shareParentOf, shareParent, shareIndex, shareSlots, lineColours, lineCars, lineTail,
+    allLines, maxLine, lineColours, lineCars, lineTail,
     lineParts, lineCount, linesSeen, samplesSeen, stretchesNew, lanesNew, lineIds, touched, lineRows,
     countsWas, counted, laid, sampleStroke, sampleLane, sampleBand, sampleStretch, sampleStrokeBase,
     slotsSeen, sampleTrack, lrByLine, changed, corridor: bands.corridor,

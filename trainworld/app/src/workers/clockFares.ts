@@ -66,37 +66,32 @@ export function cityFares(f: { byCity?: unknown; cityScales?: unknown }): Pick<F
   if (f.cityScales && typeof f.cityScales === "object") for (const [c, v] of Object.entries(f.cityScales)) if (typeof v === "number" && Number.isFinite(v) && isCity(c)) own[c] = keepOwn(v);
   return { ...(f.byCity === true ? { byCity: true } : {}), ...(Object.keys(own).length ? { cityScales: own } : {}) };
 }
-/** T-3567: line `line`'s own fare multiple set to `mul` (1 clears it), its quad-track twin's with it; false for
- * no such line. */
+/** T-3567: line `line`'s own fare multiple set to `mul` (1 clears it); false for no such line. */
 export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   const own = { ...cs.fares.lines }, v = tidyLineFare(mul), li = a.lines_info();
   let found = false;
-  // the shares of the line (T-4986), run on its other parallel tracks, charge as it does
-  const shares: number[] = [];
-  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    if (li[i] === line) found = true;
-    else if (a.line_share_of(li[i]) === line) shares.push(li[i]);
-  }
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) if (li[i] === line) { found = true; break; }
   if (!found) return false;
   // T-4253: refuse a higher multiple that pushes the line's base fare over FARE_MAX (old saves keep theirs on load)
   const cur = own[String(line)] ?? 1;
   const p = cs.lineFirstStops.get(line);
   const base = baseFareIn(cs.fares, p ? cityWithin(p[0], p[1]) : null);
   if (v > cur && base * v > FARE_MAX + 1e-6) return false;
-  for (const id of [line, ...shares]) { if (v === 1) delete own[String(id)]; else own[String(id)] = v; }
+  if (v === 1) delete own[String(line)];
+  else own[String(line)] = v;
   const { lines: _, ...rest } = cs.fares;
   cs.fares = Object.keys(own).length ? { ...rest, lines: own } : rest;
   return true;
 }
-/** T-3567: the lines' own fare multiples kept to lines that exist, each twin at its line's; called as the network
+/** T-3567: the lines' own fare multiples kept to lines that exist; called as the network
  * is sent to demand, so a deleted line's number never carries a multiple to a later line. Integer keys keep
  * ascending order in any object, so two of the same multiples compare equal as JSON. */
 export function tidyLineFares(a: TrackApi): void {
   if (!cs.fares.lines && !goneLineFares.size) return;
   const li = a.lines_info(), own: Record<string, number> = {}, had = cs.fares.lines ?? {};
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    const id = li[i], parent = a.line_share_of(id), key = String(parent >= 0 ? parent : id), v = had[key] ?? goneLineFares.get(key);
-    if (v !== undefined) own[String(id)] = v;
+    const key = String(li[i]), v = had[key] ?? goneLineFares.get(key);
+    if (v !== undefined) own[key] = v;
   }
   // T-3581: a deleted line's multiple stays in hand for an undo that brings the line back
   for (const id of Object.keys(own)) goneLineFares.delete(id);

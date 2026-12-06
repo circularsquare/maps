@@ -950,7 +950,7 @@ impl TrackApi {
         // T-5197: cut and restore `line_back` alongside forward `path` (including lines using `e` only on return).
         let over = |p: &[PathEntry]| p.iter().any(|&p| crate::track::net::path_edge(p) == e);
         let mut line_ops: Vec<Op> = vec![];
-        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
             let earlier_line = prior.iter().rev().find_map(|o| match o {
                 Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),
                 _ => None,

@@ -25,7 +25,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
-import type { ClockEdge, ClockLine, ClockNode, ClockShare } from "./protocol";
+import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
 import { buildingMembers } from "../game/buildings";
@@ -119,8 +119,6 @@ export class StateRows {
   private readCx: Complexes | null = null;
   private cxLive = new Set<number>();
   private lineKept = new Map<number, LineKept>();
-  /** T-5002: player lines handed out by `lines()`, with any quad share rows folded into `shares` */
-  private playerKept = new Map<number, { base: ClockLine; shares: ClockLine[]; out: ClockLine }>();
   private phaseCache = new StatePhases();
   /** T-4280: the lines whose phase tables may differ from those last posted (`ClockState.touched.phases`), and whether
    * every line's may (the rows read whole) */
@@ -214,7 +212,7 @@ export class StateRows {
    * line's */
   edgeNow(id: number): ClockEdge | undefined { return this.edgeRows.get(id); }
   nodeNow(id: number): ClockNode | undefined { return this.folded.get(id)?.row ?? this.nodeRows.get(id) ?? this.busTailOf.get(id); }
-  lineNow(id: number): ClockLine | undefined { return this.playerKept.get(id)?.out; }
+  lineNow(id: number): ClockLine | undefined { return this.lineKept.get(id)?.row; }
 
   /** Forget every row: the next read is a full one. */
   reset() {
@@ -232,7 +230,6 @@ export class StateRows {
     this.readCx = null;
     this.cxLive.clear();
     this.lineKept.clear();
-    this.playerKept.clear();
     this.phaseCache.reset();
     this.regions.reset();
     this.scope = null;
@@ -934,17 +931,17 @@ export class StateRows {
       if (!w) continue;
       const id = r.id;
       Object.assign(r, {
-        auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), oneWay: a.line_one_way(id), oneWayByTrack: a.line_one_way_by_track(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], totals: [...a.line_totals(id)], shift: a.line_shift(id),
+        auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), oneWay: a.line_one_way(id), oneWayByTrack: a.line_one_way_by_track(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], shift: a.line_shift(id),
         ...periodsOf(a, id, w[1]),
-        pairs: r.bus ? 0 : a.line_pairs(id), shareOf: r.bus ? -1 : a.line_share_of(id),
       } satisfies Omit<LineOwn, "busRow">);
     }
     if (this.busKept.size) for (const id of this.busKept.keys()) if (!seen.has(id) || !busOf.get(id)) this.busKept.delete(id);
+    const chg = this.chg[2];
     for (const r of read) {
-      const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, totals, shift, upkeep, pairs, shareOf, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
+      const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, shift, upkeep, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
-      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, pairs, shareOf, ...auto, weekend.length, ...weekend, ...restTph, ...totals,
+      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, ...auto, weekend.length, ...weekend, ...restTph,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(rows ? [rows.figs.length, ...rows.figs, rows.set.length, ...rows.set, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend] : [])];
       const broken = li[i + 4] === 1;
       const issue = (broken && (a as TrackApi & { line_issue?: (id: number) => string }).line_issue?.(id)) || undefined;
@@ -954,12 +951,10 @@ export class StateRows {
         continue;
       }
       const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
-      // (T-5001: the trains and trains an hour of a line on both pairs are its whole line's)
-      const whole = (k: number, from: number) => (totals.length === 6 ? [totals[k], totals[k + 1], totals[k + 2]] as [number, number, number] : t3(from));
       const row: ClockLine = {
         upkeep,
-        id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: whole(3, 5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
-        lengthM: li[i + 9], roundTrip: t3(10), trains: whole(0, 13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
+        id, name: heavy.name, letter: heavy.letter, group: heavy.group, groupName: heavy.groupName, groupSymbol: heavy.groupSymbol, groupColour: heavy.groupColour, outer: heavy.outer, colour: hex(li[i + 1]), ok, running, broken, issue, tph: t3(5), cars: li[i + 21] || li[i + 8], carsSet: li[i + 8],
+        lengthM: li[i + 9], roundTrip: t3(10), trains: t3(13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
         ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
@@ -991,62 +986,20 @@ export class StateRows {
         restTph,
         tphP, periods, periodsOwn, hours, hoursOwn,
         ...(rows ? { rows } : {}),
-        ...(pairs === 1 || pairs === 2 ? { pairs } : {}),
         ...(r.busRow ? { bus: r.busRow } : {}),
       };
       kept.set(id, { row, raw, heavy, extra, own });
+      chg.add(id);
+      if (!prev) this.ord[2] = true;
       out[i / LINE_INFO_STRIDE] = row;
     }
-    // T-5002: fold share rows (shareOf >= 0) onto their parent player line's `shares`, so ClockState.lines
-    // carries player lines only while `lineKept` still caches every sim line row by id.
-    const sharesByParent = new Map<number, ClockLine[]>();
-    for (let k = 0; k < out.length; k++) {
-      const r = out[k], tw = kept.get(r.id)?.own.shareOf ?? -1;
-      if (tw >= 0) {
-        let list = sharesByParent.get(tw);
-        if (!list) sharesByParent.set(tw, (list = []));
-        list.push(r);
-      }
+    if (kept.size > seen.size) {
+      for (const id of kept.keys()) if (!seen.has(id)) { kept.delete(id); chg.add(id); this.ord[2] = true; }
     }
-    const chg = this.chg[2];
-    const playerOut: ClockLine[] = [];
-    const playerSeen = new Set<number>();
-    const shareOf = (s: ClockLine): ClockShare => ({
-      id: s.id, ok: s.ok, running: s.running, lengthM: s.lengthM,
-      stops: s.stops,
-      ...(s.planStops ? { planStops: s.planStops, stopStart: s.stopStart } : {}),
-      ...(s.backStops ? { backStops: s.backStops } : {}),
-      oneStops: s.oneStops,
-      path: s.path,
-      ...(s.planPath ? { planPath: s.planPath, pathStart: s.pathStart } : {}),
-      ...(s.runRows ? { runRows: s.runRows } : {}),
-      stopS: s.stopS, passed: s.passed, ways: s.ways, reversals: s.reversals, endTurns: s.endTurns, loopKind: s.loopKind, oneWay: s.oneWay,
-    });
-    for (let k = 0; k < out.length; k++) {
-      const r = out[k];
-      if ((kept.get(r.id)?.own.shareOf ?? -1) >= 0) continue;
-      playerSeen.add(r.id);
-      const sh = sharesByParent.get(r.id) ?? [];
-      const prev = this.playerKept.get(r.id);
-      let row: ClockLine;
-      if (prev && prev.base === r && prev.shares.length === sh.length && prev.shares.every((x, j) => x === sh[j])) {
-        row = prev.out;
-      } else {
-        row = sh.length ? { ...r, shares: sh.map(shareOf) } : r;
-        this.playerKept.set(r.id, { base: r, shares: sh, out: row });
-        chg.add(r.id);
-        if (!prev) this.ord[2] = true;
-      }
-      playerOut.push(row);
-    }
-    if (this.playerKept.size > playerSeen.size) {
-      for (const id of this.playerKept.keys()) if (!playerSeen.has(id)) { this.playerKept.delete(id); chg.add(id); this.ord[2] = true; }
-    }
-    if (kept.size > seen.size) for (const id of kept.keys()) if (!seen.has(id)) kept.delete(id);
     this.phaseCache.noteLines(refresh, seen);
     if (nodes) this.putBusTail(li, nodes);
     this.commit();
-    return playerOut;
+    return out;
   }
 
   /** A bus line's stops that are no station join the nodes once each, after the model's (T-1464), in line order; T-4291:

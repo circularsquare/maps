@@ -54,9 +54,8 @@ impl Network {
         moved
     }
     /// T-3542: the hours line `l` splits its day at: its own, else the game's (bus and ferry lines
-    /// too, T-3767); a quad twin or share its line's.
+    /// too, T-3767).
     pub fn hours(&self, l: usize) -> Cuts {
-        let l = self.line_parent(l as u32) as usize;
         // a line's own hours go with its own periods (a line following the game's periods follows its hours)
         if self.line_rows.get(l).copied().unwrap_or(0) == 0 {
             return self.hours_default;
@@ -74,7 +73,7 @@ impl Network {
         };
         let moved: Vec<u32> = (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && match line {
             None => true,
-            Some(id) => self.line_parent(l) == id,
+            Some(id) => l == id,
         }).collect();
         self.touch.schedules.extend(moved);
         Ok(old)
@@ -122,9 +121,8 @@ impl Network {
         }
     }
     /// T-3542: the rows line `l` sets its trains in (3, 4 or 5): its own, else the game's
-    /// (`rows_default`), bus and ferry lines too (T-3767); a quad twin or share its line's.
+    /// (`rows_default`), bus and ferry lines too (T-3767).
     pub fn rows(&self, l: usize) -> usize {
-        let l = self.line_parent(l as u32) as usize;
         (match self.line_rows.get(l).copied().unwrap_or(0) { 0 => self.rows_default, r => r } as usize).clamp(ROWS_MIN, ROWS_MAX)
     }
     /// The place (`params::places`) whose value line `l` runs in slot `s`; where its hours put more

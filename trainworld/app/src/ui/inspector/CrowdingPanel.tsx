@@ -437,8 +437,6 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     const board = r?.board;
     if (!board || !r) return columns.map(() => null as { total: number; left: boolean; rows: PlatformNow[] } | null);
     const lineIds = new Set<string>([l.id]);
-    const extra = r.net?.shareSlots?.get(l.num);
-    if (extra) for (const s of extra) lineIds.add(String(s));
     const tNow = clock.now() - r.tripsEpoch;
     return columns.map((col) => {
       const rows: PlatformNow[] = [];

@@ -56,7 +56,7 @@ impl Frozen {
 }
 
 fn is_rail_parent(net: &Network, l: u32) -> bool {
-    net.line_ok(l) && !net.is_share(l) && !net.is_bus(l) && !net.is_ferry(l)
+    net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)
 }
 
 fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {

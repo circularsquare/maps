@@ -429,7 +429,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
       // the trip by and add the lag to
       const prof = trips[i * 2], sel = trips[i * 2 + 1] + r.tripsEpoch, dep = sel + r.tripLag(i);
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
-      const slot = profileLine(prof), owner = n.shareParent?.[slot] ?? slot;
+      const owner = profileLine(prof);
       if (hidden.lines.has(owner)) continue; // T-3420
       const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560

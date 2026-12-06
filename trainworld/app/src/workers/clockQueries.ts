@@ -55,7 +55,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineMoveCount: (a, q) => Float64Array.of(a.line_move_count(q.line)),
   lineAutospace: (a, q) => Float64Array.of(a.line_autospace(q.line) ? 1 : 0),
   lineDaily: (a, q) => a.line_daily_deps(q.line, !!q.weekend),
-  trainPartners: (a, q) => Float64Array.from(q.share ? a.train_partners_share(q.line, q.share, q.run, q.dep) : a.train_partners(q.line, q.run, q.dep)),
+  trainPartners: (a, q) => Float64Array.from(a.train_partners(q.line, q.run, q.dep)),
   lineMarks: (a, q) => a.line_marks(q.line),
   lineRelated: (a, q) => a.line_related(q.line, complexOfNodes()),
   // T-2603: the line's timetable and chart, `TRIP_STRIDE` numbers a trip (`TrackApi.line_trips`, ui/inspector/lineTrips.ts)
@@ -84,7 +84,6 @@ const QUERY_HANDLERS: QueryHandlers = {
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
   movePlanGroupCost: (a, q) => Float64Array.of(a.move_plan_group_cost(q.root)),
   lineCost: (a, q) => new Float64Array([a.line_build_cost(q.line), a.line_train_cost(q.line), ...a.line_plan_info(q.line)]),
-  linePairs: (a, q) => new Float64Array([a.line_pairs_ok(q.line) ? 1 : 0, ...a.line_pairs_why(q.line)]),
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),
   lineWaits: (a, q) => (q.period !== undefined ? a.line_waits_in(q.line, q.period) : a.line_waits(q.line, q.level)),
   lineDelays: (a, q) => (q.period !== undefined ? a.line_delays_in(q.line, q.period) : a.line_delays(q.line, q.level)),

@@ -596,16 +596,13 @@ function buildState(rowsOnly = false): ClockState {
   // network.ts `backSlot`)
   const meta = a.profile_meta();
   const nLines = meta.length / META_PER_LINE;
-  const allRuns: Pick<ClockLine, "id" | "ok" | "lengthM" | "runRows">[] = lines.some((l) => l.shares?.length)
-    ? lines.flatMap((l) => (l.shares?.length ? [l, ...l.shares] : [l]))
-    : lines;
-  const backs = allRuns.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
+  const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
   const runs: Float32Array[] = [];
   // (T-4075: each run's first sample and its bends)
   const runBends: [number, Float32Array][] = [];
   let nSamples = 0;
-  if (!rowsOnly) for (const l of allRuns) {
+  if (!rowsOnly) for (const l of lines) {
     if (!l.ok) continue;
     const d = drawnLine(a, l.id);
     runs.push(d);
@@ -621,7 +618,7 @@ function buildState(rowsOnly = false): ClockState {
     lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
     nSamples += d.length / 2;
   }
-  if (postCfg.patchMode === "check" && !rowsOnly) checkSamples(a, allRuns);
+  if (postCfg.patchMode === "check" && !rowsOnly) checkSamples(a, lines);
   const samples = new Float32Array(nSamples * 2);
   runs.reduce((o, d) => (samples.set(d, o), o + d.length), 0);
   const { sampleBend, bends } = bendTables(nSamples, runBends);

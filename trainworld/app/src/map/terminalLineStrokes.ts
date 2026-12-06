@@ -17,7 +17,6 @@ export interface TerminalExtraCache {
 /** Build (or reuse) the cached stroke piece for all lines' `runRows.extra` terminal-scissors strokes. */
 export function buildTerminalLineStrokes(
   allLines: readonly ClockLine[],
-  shareParentOf: ReadonlyMap<number, number>,
   edgesSeen: ReadonlyMap<number, EdgeEntry>,
   edgeMeta: ReadonlyMap<number, { built: boolean; off: boolean }>,
   prev: TerminalExtraCache | null,
@@ -27,8 +26,7 @@ export function buildTerminalLineStrokes(
   for (const l of lineDrawOrder(allLines)) {
     const ex = l.ok ? l.runRows?.extra : undefined;
     if (!ex?.length) continue;
-    const drawId = shareParentOf.get(l.id) ?? l.id;
-    parts.push(`${drawId}:${l.running ? 1 : 0}:${l.fast ? 1 : 0}:${l.tram ? 1 : 0}:${ex.join(",")}`);
+    parts.push(`${l.id}:${l.running ? 1 : 0}:${l.fast ? 1 : 0}:${l.tram ? 1 : 0}:${ex.join(",")}`);
     for (let i = 0; i < ex.length; i += ROW) usedEdges.add(ex[i]);
   }
   if (!parts.length) return null;
@@ -44,7 +42,7 @@ export function buildTerminalLineStrokes(
   for (const l of lineDrawOrder(allLines)) {
     const ex = l.ok ? l.runRows?.extra : undefined;
     if (!ex?.length) continue;
-    const drawId = shareParentOf.get(l.id) ?? l.id;
+    const drawId = l.id;
     const baseFlags = (l.running ? 0 : F_FADED) | (l.fast ? F_HSR : 0) | (l.tram ? F_TRAM : 0);
     for (let i = 0; i < ex.length; i += ROW) {
       const e = ex[i], track = ex[i + 1], w0 = ex[i + 2], w1 = ex[i + 3], dir = ex[i + 4], stretch = ex[i + 5];

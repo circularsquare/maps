@@ -303,7 +303,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   (`TrackRec::only`: 0 any, k the set `Network::only_sets[k - 1]`, sorted sim line ids; sets are only ever added, so an
   id an undo holds stays right). A hop's search treats a track open only to other lines as tram track is treated by a
   train (`Network::open_to`, the line in `StopRules::line` and `HopEnds::line`; a line in no set, a new one, is barred
-  from every such track; a hidden twin counts as its parent). The return run is held to it too: the partner lookup,
+  from every such track). The return run is held to it too: the partner lookup,
   a kept return (`kept_back`), the routed return and `loop_back`; `check_route` refuses a path on a closed track
   (`Issue::PurposeLine`). `set_tracks_purpose` sets the tracks named, spread to no others, and moves the lines on them
   as a way change does (`way_lines`; refused naming a line with no other way); `remove_line` takes the line out of every
@@ -453,8 +453,6 @@ Full design, numbers and sources: `notes/T-008.md`.
   are in none. A real network's start built by `realsave` takes the pairs and platform tracks its pipeline laid side
   by side instead of that guess, joined by the same rule at joints and stations (T-3958). A station placed level with one on the pair beside (`pair_beside`; its node within half that
   platform of the spot beside) takes that station's name, so the two are one complex with one label.
-  A line with such a station beside every stop can run its trains on both pairs (6.3 "Both pairs of quad
-  track", T-3333).
   A station's name the player typed is flagged (`StationData::named`, bit 8 of its node flags in the save,
   set by `set_station_props` when the name changes; the twin copies it): load's tidying of capitals
   skips it [T-2683].
@@ -1571,27 +1569,6 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   too, the lower holds. The track panel's "Slowest curve" and the curve labels leave it out. A split keeps it on
   both halves; pieces join under a new station only where their limits match (`unjoin_near`, as for one-way track).
   Saved in the `LPS1` block (count, then edge index and km/h), save level 20; old saves load with none.
-- **Line shares on parallel tracks** (T-3333, T-4986; notes/T-4986.md; `track/shares.rs`, `wasm/shares.rs`): a rail
-  line can run equal shares of its trains on every parallel track, a switch in its panel ("Run trains on every track",
-  `set_line_pairs`), offered only where it can (`line_pairs_ok`) or while it is on. How many tracks it can use at most
-  (`most`) is the fewest open platforms serving the line's way at any of its stops across every stop node of the
-  station (T-4827) or, on an old two-pair quad, a station beside it (`station_beside`, T-3356: nearest station of the
-  stop's complex and family on a track 4 to 16 m off and parallel within 8 pieces, serving the same ways); tracks
-  closed to the line by track purpose are skipped (T-3973). Share 0 is the line itself (steered by its own platform
-  picks); share `k` (`1..`) takes the `k`-th platform after it in slot order (or the station beside on an old quad) and
-  routes through its stops (`share_plan`, `route_hops`), turning back as often as the line and built wherever the line
-  is. When some shares cannot get through, the line runs on as many tracks as can (`1 + routes.len()`) and its panel
-  says why not all (`line_pairs_why`: a stop with no more platforms their way, a hop with no other track, a route that
-  turns elsewhere, or unbuilt tracks). The sim keeps `P - 1` derived service rows (`Network::line_share`,
-  `TrackWorld::sync_shares`) outside the undo history, remade at the end of every edit, undo, redo, load and flip; the
-  player line stores its share count (`Network::line_share_count`, `Op::LineShares`) and one share's counts, rates and
-  headways, rescaled on `P` changes (`rescale_shares`, counts rounded up to a multiple of `P`, inside the edit's undo
-  batch). Share `k` leaves `k / P` of a headway after the line (`pin_share_phases`, weekdays and weekends). Capacity,
-  timetables, boarding, money and demand see ordinary service lines; exports sum them back (`line_totals`, `line_auto`,
-  `line_rows`, `line_upkeep_periods`, `line_trips`, `line_held`, `line_delays`, `line_waits`, `station_wait`,
-  `demandSums.ts`, `foldShareDays`) and the main thread sees only the player's lines (`ClockLine.shares` carries extra
-  shares' geometry). Saved in `LTW2` (switched player lines' share counts and share rows' `(parent, k)`, with share
-  routes omitted and rebuilt on load, save level 66); legacy `LTW1` twins decode directly as share 1.
 - **Lines**: ordered stops, plus the exact path between them stored as edges with a direction, so
   new track never reroutes a line by itself. Splitting an edge rewrites the paths through it;
   deleting one reroutes by the fastest path, unless that path reverses where the old one did not
@@ -1717,7 +1694,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   platform, a stored pick, a one-way stop's side, `plats`), so the switch is one undoable edit that changes no run,
   stop time, path or demand array, and switching back restores the line's data exactly. What exact changes is that
   the line keeps the order it has (`LineData::keeps_order`: no stop edit or reroute pass puts its stops in a straighter
-  one), as a line ordered by hand does. No bus, ferry or hidden twin line is exact; a copy of an exact line is. The line
+  one), as a line ordered by hand does. No bus or ferry line is exact; a copy of an exact line is. The line
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
   stopped at twice.
@@ -1734,7 +1711,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
   waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
   adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, and one its run's path
-  no longer passes goes. Free; no dwell, riders or departures. No bus, ferry or hidden twin line has any. Forward-run
+  no longer passes goes. Free; no dwell, riders or departures. No bus or ferry line has any. Forward-run
   waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
   `save-levels/T-5175.level`). The line tool puts one with a Shift click on track and takes it out with a click on its
   dot (ui-building.md "Making and editing lines").
@@ -1746,7 +1723,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (non-station bus stops, matched within `ONLY_MATCH_M` ground metres onto every matching plan stop so circles and
   looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and
   route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
-  copies keep it, and a hidden twin (T-3333) carries it to its stop beside each. Demand reads each run's bits through
+  and copies keep it. Demand reads each run's bits through
   the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), and a
   change wakes demand as a stop edit does; `busmerge::places_ok` leaves restricted bus stops unmerged. The line panel's
   split stop circle sets it (ui-inspectors.md). Saved in `LBO2` (after `LFC1`, save-levels/T-4333.level: count, then per
@@ -2649,7 +2626,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   trip pays the base times the largest own multiple among its lines (`set_base_mul`, `Graph::rn_base_mul`, taken per
   station pair by `trip_base_mul` into the route cost; in income the base pool takes it, `base_extra` and
   `baseTrips`; docs/demand-worldwide.md).
-  A quad-track twin carries its line's; a deleted line's is kept in hand, not saved, until an undo brings the line
+  A deleted line's is kept in hand, not saved, until an undo brings the line
   back or a new line takes its id [T-3581] (the clock's `tidyLineFares`). So a trip pays base x M + (curve(km) - base) x
   (1 + (m - 1) x its share of km on high-speed lines), M its lines' largest own multiple.
   **Fare zones** [T-3740, `game/fareZones.ts`]: a station may carry a fare area and zone number (`StationData::fare`,
@@ -2735,7 +2712,7 @@ is over `FARE_MAX`, curve US$1,000 (T-3303: a typed 90 billion once went into ev
   `lineCover`): each line's points are times its fare income on the forecast weekday over its running
   cost that day (the trains, buses or boats it runs at the service its riders were solved with, as the
   line's money chart counts it; upkeep not included), at most 1, and 1 for a line with no running
-  cost; a quad-track line and its hidden twin take the pair's together. A trip's points sit on its
+  cost. A trip's points sit on its
   boardings, so each leg takes its own line's cover (a free feeder costs the paying line it feeds
   nothing), and free fares cannot raise a score. The same weekday cover scales every kind of day's
   points. A region whose lines all have a cover of 0 shows 0 (not the past 24 hours), and a game

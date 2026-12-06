@@ -224,8 +224,6 @@ mod built_day_tests;
 mod streets_rework_tests;
 #[path = "lane_preview_tests.rs"]
 mod lane_preview_tests;
-#[path = "twin_tests.rs"]
-mod twin_tests;
 /// T-3956: extending one track of a double, merging singles, removing one track.
 #[path = "trackedit_tests.rs"]
 mod trackedit_tests;

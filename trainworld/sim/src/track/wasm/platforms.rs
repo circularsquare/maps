@@ -212,7 +212,6 @@ impl TrackApi {
         if !d.exact || d.bus.is_some() || d.ferry.is_some() || closed(&d.stops) {
             return vec![];
         }
-        let my_root = net.line_parent(line);
         let mut seen: std::collections::HashSet<(u32, u8, u8, u32)> = Default::default();
         let mut out: Vec<f64> = vec![];
         let mut push = |s: u32, side: u8, place: u8, vis: u32| {
@@ -221,13 +220,10 @@ impl TrackApi {
             }
         };
         for other in 0..net.line_count() as u32 {
-            if !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
+            if other == line || !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
                 continue;
             }
-            let vis = net.line_parent(other);
-            if vis == my_root {
-                continue;
-            }
+            let vis = other;
             let path = net.line_path(other);
             if path.is_empty() {
                 continue;
@@ -295,7 +291,7 @@ impl TrackApi {
     /// if the remaining stops cannot be routed or have < 2 stops, the line is left not running (`path = []`).
     pub fn remove_exact_stop(&mut self, id: u32, run: u32, idx: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) {
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() {
             return self.refuse(Issue::LinePath { line: id });
         }
         if !remove_at(&mut d.runs, run as usize, idx as usize) {
@@ -308,7 +304,7 @@ impl TrackApi {
     /// preserving the clicked `(side, place)` as `Pin::Pinned` and explicitly allowing duplicate stops (`allow_dup = true`).
     pub fn add_exact_stop_after(&mut self, id: u32, run: u32, after_idx: u32, station: u32, side: u32, place: u32) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) {
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() {
             return self.refuse(Issue::LinePath { line: id });
         }
         if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 {
@@ -553,7 +549,7 @@ impl TrackApi {
         allow_dup: bool,
         mode: Commit,
     ) -> Result<u32, PlatReach> {
-        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) {
+        if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
         if kind == EditKind::Removal {
@@ -689,7 +685,7 @@ impl TrackApi {
     /// T-5416 §2.1: plan a click on `(station, side, place)` for line `id`, returning `(runs, pre_ops, EditKind)`.
     fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32) -> Result<(Runs, Vec<Op>, EditKind), PlatReach> {
         let Some(d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
-        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) || exact_closed(&d.runs[0]) {
+        if d.bus.is_some() || d.ferry.is_some() || exact_closed(&d.runs[0]) {
             return Err(PlatReach::NoRoute);
         }
         if !self.w.net.node_ok(station) || self.w.net.platform_len(station) == 0 || self.w.net.is_port(station) {

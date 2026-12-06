@@ -271,7 +271,7 @@ purpose filter the purpose drawn is ringed in the bar.
   again (hover "Show all lines") leaves hide mode and shows every line, so lines are hidden only while it is on.
   Hiding is a view setting: a hidden line runs, earns and is counted as before, keeps its row, its panel and the
   schematic; on the map its strokes, its trains and a bus or ferry line's route and stops are not drawn and picks pass
-  over them (the track under it stays), and a hidden line's twin (T-3333) goes with it. Where lines run side by side
+  over them (the track under it stays). Where lines run side by side
   its band's slot stays empty. The hidden lines are saved with the game (the header's `hidden`, outside the undo
   history; none once hide mode is left), and a game opened with lines hidden opens in hide mode; a new line or a copy
   is shown. Settings' Show levels and Show modes hide by level and by kind of line ([ui-panels.md](ui-panels.md)

@@ -40,7 +40,7 @@ impl TrackApi {
         let found = {
             let net = &self.w.net;
             let d = net.line_data(id);
-            let rail = d.as_ref().is_some_and(|d| d.bus.is_none() && d.ferry.is_none() && !net.is_share(id) && d.stops.len() >= 2);
+            let rail = d.as_ref().is_some_and(|d| d.bus.is_none() && d.ferry.is_none() && d.stops.len() >= 2);
             let key = net.edge_ok(edge).then(|| net.edge_recs[edge as usize].recs().get(slot as usize).map(|r| r.key)).flatten();
             match (d, key) {
                 (None, _) => Err((Issue::NoSuchLine { line: id }, None)),

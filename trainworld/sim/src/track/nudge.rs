@@ -87,7 +87,7 @@ impl TrackWorld {
 
     /// A rail line the spacing places, running: what a nudge may move.
     fn nudgeable(&self, l: u32) -> bool {
-        self.net.line_ok(l) && !self.net.is_share(l) && self.svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus())
+        self.net.line_ok(l) && self.svc.lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus())
     }
 
     /// Trains an hour of line `a` in slot `s` on the day asked.

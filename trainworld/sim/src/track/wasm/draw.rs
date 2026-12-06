@@ -256,7 +256,7 @@ impl TrackApi {
         let over = |path: &[PathEntry]| path.iter().any(|&p| path_edge(p) == w);
         let mut out: Vec<Op> = vec![];
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.is_share(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
+            if !net.line_ok(l) || net.line_bus.get(l as usize).is_some_and(|b| b.is_some()) || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some()) {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };

@@ -11,7 +11,7 @@ use super::corridor::{Through, LANE_GAP_M};
 use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
-/// The most the headings of two pieces side by side may differ by (sin), as `shares::BESIDE_SIN`.
+/// The most the headings of two pieces side by side may differ by (sin).
 const LANE_SIN: f64 = 0.1;
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
 /// and the pieces part company (a branch) under the platform.

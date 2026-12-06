@@ -339,7 +339,7 @@ impl TrackWorld {
         if !stations.is_empty() {
             let plans = loop_plans(&self.net, &stations);
             // (an edit's follow-ups can make lines of their own, twins/shares: the rates are kept of the lines there are)
-            let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) == 0).map(|l| (l, self.net.line_tph[l as usize])).collect();
+            let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l)).map(|l| (l, self.net.line_tph[l as usize])).collect();
             for p in &plans {
                 let ran: Vec<u32> = self.net.lines_on_edge(p.edge).iter().copied().filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
                 let (splits, parts, fresh) = self.loop_splits(p);
@@ -370,7 +370,7 @@ impl TrackWorld {
                 fresh.1.iter().for_each(|&e| self.net.release_edge(e));
             }
             for (l, r) in rates {
-                if self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) == 0 {
+                if self.net.line_ok(l) {
                     self.net.line_tph[l as usize] = r;
                 }
             }

@@ -550,9 +550,8 @@ function applyInner(op: EditOp): Applied {
     case "setDailyWeekendSame":
       return { r: a.set_daily_weekend_same(op.line, op.same) };
     case "moveTrain": {
-      const share = op.share ?? 0;
-      const r = share ? a.move_train_share(op.line, share, op.run, op.dep, op.by) : a.move_train(op.line, op.run, op.dep, op.by);
-      const why = r === 0 ? "" : share ? a.move_refusal_share(op.line, share, op.run, op.dep, op.by) : a.move_refusal(op.line, op.run, op.dep, op.by);
+      const r = a.move_train(op.line, op.run, op.dep, op.by);
+      const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);
       return why ? { r: MOVE_REFUSED, why: [why] } : { r };
     }
     case "lineLook": {
@@ -577,8 +576,6 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_fast(op.line, op.fast) };
     case "lineOneWay":
       return { r: a.set_line_one_way(op.line, op.oneWay) };
-    case "linePairs":
-      return { r: a.set_line_pairs(op.line, op.on) };
     case "lineLimit":
       return { r: a.set_line_limit(op.line, op.kmh) };
     case "lineFareDist":

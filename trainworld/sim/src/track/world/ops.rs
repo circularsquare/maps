@@ -95,7 +95,7 @@ pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op],
 /// other changes stay, else in an op of its own after the rest where `rename` changed it. `ops` apply after `prior` (ops
 /// of the same edit), so a line `prior` sets is renamed from what `prior` leaves it, never from the network as it was.
 fn lines_renamed(net: &Network, ops: &mut Vec<Op>, prior: &[Op], has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {
         let earlier = last_line(prior, l);
         if earlier.is_none() && !has(l) {
             continue;
@@ -163,7 +163,6 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 pub(super) fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
-        Op::LineShares { .. } => true,
         Op::Line { id, data } => {
             match (data, net.line_data(*id)) {
                 (Some(was), Some(now)) => !was.same_service(&now),
@@ -649,8 +648,6 @@ impl TrackWorld {
                 // T-5116: preserve an Exact daily timetable across deletion (undo restores it) and swap
                 // directions when a two-way line's stops are reversed
                 let was_daily = self.net.daily_of(id as usize).cloned();
-                // T-5003: preserve stored share count across line deletion so undo restores it
-                let was_shares = if gone { self.net.line_share_count.get(id as usize).copied().unwrap_or(0) } else { 0 };
                 let swapped_daily = if reversed {
                     was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(|d| d.one_way)).map(|d| {
                         let mut next = (**d).clone();
@@ -688,9 +685,6 @@ impl TrackWorld {
                 if gone {
                     if let Some(daily) = was_daily {
                         back.push(Op::DailySchedule { id, daily: Some(daily) });
-                    }
-                    if was_shares > 0 {
-                        back.push(Op::LineShares { id, shares: was_shares });
                     }
                 } else if let Some(next) = swapped_daily {
                     let prev = self.net.set_daily(id as usize, Some(next));
@@ -734,7 +728,6 @@ impl TrackWorld {
                 }
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
-            Op::LineShares { id, shares } => Op::LineShares { id, shares: n.set_line_shares(id, shares)? },
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
@@ -887,7 +880,7 @@ impl TrackWorld {
                     }
                     path
                 };
-                for l in (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !n.is_share(l)) {
+                for l in (0..n.line_count() as u32).filter(|&l| n.line_ok(l)) {
                     let fwd_uses = n.line_path(l).iter().any(|&p| path_edge(p) == edge);
                     let back = n.line_back.get(l as usize).and_then(|b| b.as_ref());
                     let back_uses = back.is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));

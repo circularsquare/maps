@@ -119,8 +119,6 @@ export interface LineInput {
   groupColour?: string;
   /** T-3423: the groups `group` sits in, nearest first; absent for none */
   outer?: OuterGroup[];
-  /** T-5002: extra stations stopped at by the line's quad shares (not already in `stops`), for `linesAt` */
-  shareStops?: StationId[];
 }
 
 /** A stretch of track between two nodes (SPEC 6.2). */
@@ -364,11 +362,6 @@ export interface LineStats {
   weekend?: number[];
   /** T-3521: trains an hour on weekends, high, medium, low (`ClockLine.restTph`) */
   restTph?: number[];
-  /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (the figures here
-   * are the whole line's), 2 on one pair for now */
-  pairs?: 1 | 2;
-  /** T-5002: each extra quad share's `[run0, run1]` stop offsets in metres (indices 0..P-2 for shares 1..P-1) */
-  shareStopS?: [number[], number[]][];
   /** T-3542: the rows it sets its trains in (3, 4 or 5) and its own choice (0: the game's) */
   periods: number;
   periodsOwn: number;

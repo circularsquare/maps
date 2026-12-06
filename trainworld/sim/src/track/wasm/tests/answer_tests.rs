@@ -275,66 +275,6 @@ fn what_a_refused_edit_or_a_trial_worked_out_still_reaches_settle_owed() {
     }
 }
 
-/// A station clicked on quad track at (x, y): on the piece nearest, never a crossover.
-fn quad_station(a: &mut TrackApi, x: f64, y: f64) -> u32 {
-    let e = live_edges(a).into_iter().min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap();
-    a.add_station(2, e, x, y, 200, String::new())
-}
-
-/// A 4 km quad stretch with a planned line on its drawn pair between West, Mid and East, on both pairs (T-3333) once
-/// every stop has a station beside it.
-fn quad_planned(headway: bool) -> (TrackApi, u32) {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.old_quads = true;
-    a.set_route_tangent(true);
-    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
-    let stops: Vec<u32> = [500.0, 2000.0, 3500.0].iter().map(|&x| {
-        assert_eq!(quad_station(&mut a, x, 0.0), 0, "{}", a.issues());
-        a.settle_owed();
-        platform_near(&a, x, 0.0)
-    }).collect();
-    let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "Q".into()), 0, "{}", a.issues());
-    if headway {
-        assert_eq!(a.set_auto_headway(id, 300, 600, 0), 0, "{}", a.issues());
-    }
-    assert_eq!(a.set_line_pairs(id, true), 0, "{}", a.issues());
-    (a, id)
-}
-
-/// T-4272: a station that gives a planned line its twin (T-3333) halves the line's trains in its own edit, which the
-/// services and the undo must read from before it: it goes the whole way, and its undo gives the line its trains back
-/// as the whole path's does.
-#[test]
-fn a_station_making_a_twin_goes_the_whole_way() {
-    for headway in [false, true] {
-        let (mut a, l) = quad_planned(headway);
-        let (mut b, _) = quad_planned(headway);
-        b.set_answer_first(false);
-        let rates = |x: &TrackApi| (x.w.net.line_trains.clone(), x.w.net.line_auto.clone(), x.w.net.line_tph.clone(), x.w.net.line_phase.clone(), x.w.net.settle_kept.clone());
-        let whole = a.w.net.line_trains[l as usize];
-        for x in [500.0, 2000.0] {
-            assert_eq!(quad_station(&mut a, x, QUAD_SPACING), 0, "{}", a.issues());
-            assert_eq!(quad_station(&mut b, x, QUAD_SPACING), 0, "{}", b.issues());
-            assert!(a.owes(), "no twin yet: nothing set");
-            a.settle_owed();
-        }
-        assert_eq!(a.w.net.line_shares(l).len(), 1);
-        assert_eq!(quad_station(&mut a, 3500.0, QUAD_SPACING), 0, "{}", a.issues());
-        assert_eq!(quad_station(&mut b, 3500.0, QUAD_SPACING), 0, "{}", b.issues());
-        assert!(a.w.net.line_shares(l).len() >= 2, "the station's own edit made the share");
-        assert!(!a.owes(), "worked out before its answer");
-        assert_eq!((seen(&a), rates(&a)), (seen(&b), rates(&b)), "headway {headway}");
-        for k in 0..3 {
-            assert_eq!(a.undo(), 0, "undo {k}: {}", a.issues());
-            assert_eq!(b.undo(), 0, "undo {k}: {}", b.issues());
-            assert_eq!((seen(&a), rates(&a)), (seen(&b), rates(&b)), "headway {headway}, after undo {k}");
-        }
-        assert_eq!(a.w.net.line_trains[l as usize], whole, "the whole line's trains again");
-    }
-}
-
 /// An answered station at a joint of a running line's track recompiles the pieces there, so until its services are
 /// worked out the line's runs name tracks that are gone; the readers the clock worker calls straight after (the changed
 /// lines' stamps, the related lines) answer without looking those up.

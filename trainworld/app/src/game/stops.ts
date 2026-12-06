@@ -149,12 +149,11 @@ export const stopLabel = (w: WorldView, id: string): string => stationNames(w).g
 export const stationsByNum = (w: WorldView) => lookup(w.save.stations, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s) m.set(x.num, x); return m; });
 export const linesById = (w: WorldView) => lookup(w.save.lines, "lines", (s) => new Map(s.map((l) => [l.id, l])));
 export const linesByNum = (w: WorldView) => lookup(w.save.lines, "lineNums", (s) => new Map(s.map((l) => [l.num, l])));
-/** The lines that stop at each station, in line order (including stations a line's quad shares stop at, T-5002). */
+/** The lines that stop at each station, in line order. */
 export const linesAtMap = (w: WorldView) => lookup(w.save.lines, "linesAt", (s) => {
   const at = new Map<string, LineInput[]>();
   for (const l of s) {
-    const stops = l.shareStops ? new Set([...l.stops, ...l.shareStops]) : new Set(l.stops);
-    for (const st of stops) {
+    for (const st of new Set(l.stops)) {
       const v = at.get(st) ?? at.set(st, []).get(st)!;
       v.push(l);
     }
@@ -167,10 +166,6 @@ export const lineIndicesAt = (w: WorldView) => lookup(w.save.lines, "lineIndices
   const at = new Map<string, number[]>();
   s.forEach((l, i) => {
     for (const st of l.stops) {
-      const v = at.get(st) ?? at.set(st, []).get(st)!;
-      if (v[v.length - 1] !== i) v.push(i);
-    }
-    if (l.shareStops) for (const st of l.shareStops) {
       const v = at.get(st) ?? at.set(st, []).get(st)!;
       if (v[v.length - 1] !== i) v.push(i);
     }

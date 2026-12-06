@@ -24,7 +24,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
 import { lineTrips, type LineTrip } from "./lineTrips";
-import { profileLine, profileRun } from "../../map/profiles";
+import { profileRun } from "../../map/profiles";
 
 const TOP = 8, AXIS = 22;
 export const GUTTER = 92, PAD_R = 18;
@@ -168,8 +168,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const showOthers = display.value.chartOtherLines;
   const otherKey = (() => {
     if (!links) return "";
-    const parentOf = (o: number) => net?.shareParent?.[o] ?? o;
-    return [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)].map(parentOf))]
+    return [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)])]
       .filter((o) => o !== l.num && (showOthers || group?.has(o))).join(",");
   })();
   const otherNums = useMemo(() => (otherKey ? otherKey.split(",").map(Number) : []), [otherKey]);
@@ -211,10 +210,8 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     };
     for (const t of answer.trips) {
       if (paths.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
-      const run = profileRun(t.p), pts = profilePoints(net, t.p), share = net.shareIndex?.[profileLine(t.p)] ?? 0;
-      const shareStopS = share ? st.shareStopS?.[share - 1] ?? st.stopS : st.stopS;
-      const from = shareStopS === st.stopS ? undefined : shareStopS;
-      paths.set(t.p, { path: pathFrom(pts, run, from), coarse: pathFrom(profilePoints(net, t.p, false), run, from), pts, run, stopS: shareStopS });
+      const run = profileRun(t.p), pts = profilePoints(net, t.p);
+      paths.set(t.p, { path: pathFrom(pts, run), coarse: pathFrom(profilePoints(net, t.p, false), run), pts, run, stopS: st.stopS });
     }
     const stands: number[][] = [];
     const runs: Run[] = answer.trips.filter((t) => paths.has(t.p)).map((t) => {

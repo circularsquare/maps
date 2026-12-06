@@ -152,20 +152,6 @@ impl TrackWorld {
             self.diff_impact(&pool, &frozen, &mut pass_rows);
             rows = pass_rows;
         }
-        if !trial {
-            // T-4986: rescale player lines whose share count changed (in undo history),
-            // then make/update/remove derived share slots outside undo history (on edits, undo and redo alike)
-            if rerouted {
-                let ops = self.share_rescale_ops();
-                if !ops.is_empty() {
-                    if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                        merge_derived(&mut t, &mut der, t2, der2);
-                        inv = Op::Batch(vec![inv2, inv]);
-                    }
-                }
-            }
-            self.sync_shares(Some((&mut t, &mut der)), false);
-        }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
         if rerouted && !self.net.apart.is_empty() {
@@ -259,7 +245,7 @@ impl TrackWorld {
         lines.sort_unstable();
         lines.dedup();
         let mut ops = vec![];
-        for l in lines.into_iter().filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+        for l in lines.into_iter().filter(|&l| net.line_ok(l)) {
             let path = net.line_path(l);
             let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
             let fwd_changed = new != path;
@@ -293,7 +279,7 @@ impl TrackWorld {
         let net = &self.net;
         let mut ops = vec![];
         for &l in lines {
-            if !net.line_ok(l) || net.is_share(l) || net.line_vias(l).is_empty() {
+            if !net.line_ok(l) || net.line_vias(l).is_empty() {
                 continue;
             }
             let now = net.vias_now(l);
@@ -306,35 +292,6 @@ impl TrackWorld {
             ops.push(Op::Line { id: l, data: Some(d) });
             if let Some(b) = kept {
                 ops.push(Op::Back { id: l, back: Some(b) });
-            }
-        }
-        ops
-    }
-
-    /// T-4986: ops rescaling any player line whose share count changed in this edit (in the edit's undo batch
-    /// so undo restores the line's counts and `line_share_count` together; share rows themselves are made
-    /// outside undo history by `sync_shares`).
-    pub(super) fn share_rescale_ops(&self) -> Vec<Op> {
-        let net = &self.net;
-        let mut ops = vec![];
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.is_share(l) {
-                continue;
-            }
-            let old_p = net.line_share_n(l);
-            if old_p == 0 {
-                continue;
-            }
-            let Some(mut d) = net.line_data(l) else { continue };
-            let plan = net.share_plan(l);
-            let new_p = (1 + plan.routes.len()).min(u8::MAX as usize) as u8;
-            let stored_count = net.line_share_count.get(l as usize).copied().unwrap_or(0);
-            if new_p != old_p {
-                super::shares::rescale_shares(&mut d, old_p, new_p);
-                ops.push(Op::Line { id: l, data: Some(d) });
-                ops.push(Op::LineShares { id: l, shares: new_p });
-            } else if stored_count != new_p {
-                ops.push(Op::LineShares { id: l, shares: new_p });
             }
         }
         ops

@@ -1551,17 +1551,6 @@ impl TrackApi {
         self.rail_lines().any(|l| self.line_crossovers(l).contains(&xo))
     }
 
-    /// The crossovers line `id` and its hidden twin use, each once.
-    fn shares_turnback_crossovers(&self, id: u32) -> Vec<u32> {
-        let mut out: Vec<u32> = vec![];
-        for xo in self.w.net.line_shares(id).into_iter().flat_map(|l| self.line_crossovers(l)) {
-            if !out.contains(&xo) {
-                out.push(xo);
-            }
-        }
-        out
-    }
-
     /// T-5049: if deleting linked single-track crossover `xo` would leave a live rail/tram line without its
     /// turnback crossover, return that line's id so deletion refuses by name (`Issue::CrossoverInUse`).
     pub(super) fn crossover_line_needing(&self, xo: u32) -> Option<u32> {
@@ -1967,18 +1956,13 @@ impl TrackApi {
         };
         // Removals never refuse for NoRoomForCrossovers (notes/T-5416.md §2.3).
         let refuse_room = !removal && enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
-        let old_xos = if enabled && self.w.net.line_ok(id) { self.shares_turnback_crossovers(id) } else { vec![] };
-        let base_inv = if enabled { self.w.sketch_with_shares(base_op.clone()).ok() } else { None };
+        let old_xos = if enabled && self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
+        let base_inv = if enabled { self.w.sketch(base_op.clone(), false).ok() } else { None };
         let Some(base_inv) = base_inv else {
             return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
         };
         let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
-        let mut no_room = None;
-        for share in self.w.net.line_shares(id) {
-            if let Err(stops) = self.lay_line(share, false, MidRun::UntilClosed, refuse_room, &mut laid) {
-                no_room = no_room.or(Some(stops));
-            }
-        }
+        let no_room = self.lay_line(id, false, MidRun::UntilClosed, refuse_room, &mut laid).err();
         self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         self.unsketch_laid(&mut laid);
         if let Some((from, to)) = no_room {
@@ -2015,7 +1999,7 @@ impl TrackApi {
     pub(super) fn run_remove_line_turnbacks(&mut self, id: u32, base_op: Op) -> u32 {
         let enabled = self.turnbacks_enabled();
         let old_xos = if enabled && self.w.net.line_ok(id) {
-            self.shares_turnback_crossovers(id)
+            self.line_crossovers(id)
         } else {
             vec![]
         };
@@ -2023,7 +2007,7 @@ impl TrackApi {
         if !needs_clean {
             return self.run(base_op);
         }
-        let Ok(base_inv) = self.w.sketch_with_shares(base_op.clone()) else {
+        let Ok(base_inv) = self.w.sketch(base_op.clone(), false) else {
             return self.run(base_op);
         };
         let mut sketched = vec![base_inv];
@@ -2649,14 +2633,12 @@ impl TrackApi {
         self.w.net.fit_kind(id, &mut d);
         let line_ops: Vec<Op> = [Op::Line { id, data: Some(d) }].into_iter().chain(extra).collect();
         if self.turnbacks_enabled() {
-            let old_xos = if self.w.net.line_ok(id) { self.shares_turnback_crossovers(id) } else { vec![] };
+            let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
             let base = if line_ops.len() == 1 { line_ops[0].clone() } else { Op::Batch(line_ops.clone()) };
-            let Ok(inv) = self.w.sketch_with_shares(base) else { return abort(self, laid) };
+            let Ok(inv) = self.w.sketch(base, false) else { return abort(self, laid) };
             laid.sketched.push(inv);
             laid.ops.extend(line_ops);
-            for share in self.w.net.line_shares(id) {
-                let _ = self.lay_line(share, false, MidRun::UntilClosed, false, &mut laid);
-            }
+            let _ = self.lay_line(id, false, MidRun::UntilClosed, false, &mut laid);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
             laid.ops.extend(line_ops);
@@ -2753,8 +2735,8 @@ impl TrackApi {
                 cleaned = stale.len();
             }
         }
-        // 2. Collect auto-placed blueprint crossovers used by `line` (and its shares) and partition by host piece `built`.
-        let xos = self.shares_turnback_crossovers(line);
+        // 2. Collect auto-placed blueprint crossovers used by `line` and partition by host piece `built`.
+        let xos = self.line_crossovers(line);
         let mut to_build: Vec<(u32, u32)> = vec![];
         let mut stay_bp: usize = 0;
         for xo in xos {

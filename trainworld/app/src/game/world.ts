@@ -55,7 +55,7 @@ export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () =
 const TURNBACK_OPS = new Set<EditOp["op"]>([
   "setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop", "dropExactStop", "addExactStopAfter",
   "dropStop", "endLineAt", "orderStops", "sortStops", "lineExact",
-  "lineVia", "dropVia", "turnEnd", "openLoop", "stopPassed", "linePairs", "stopPick",
+  "lineVia", "dropVia", "turnEnd", "openLoop", "stopPassed", "stopPick",
 ]);
 /** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
 const CLEAR_BAD_OPS = new Set<EditOp["op"]>([
@@ -463,8 +463,7 @@ export { MAX_TYPED_VEHICLES, trainCap } from "./types";
 /** The step of a line's train count: 2 on a loop run both ways, whose trains are half each way (T-798). */
 export function trainStep(id: LineId): number {
   const st = world.value?.lineStats[id];
-  // T-3333: a line on both pairs runs as many on each
-  return st && (loopHalves(st) || st.pairs === 1) ? 2 : 1;
+  return st && loopHalves(st) ? 2 : 1;
 }
 
 /** T-625: a train count or headway edit refused for want of cash: the line, the levels it changed,

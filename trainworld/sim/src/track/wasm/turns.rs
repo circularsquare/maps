@@ -444,7 +444,7 @@ impl TrackApi {
     pub(in crate::track::wasm) fn cycle_run_ops(&self, l: u32, force: bool) -> Vec<Op> {
         let net = &self.w.net;
         let Some(mut d) = net.line_data(l) else { return vec![] };
-        if closed(&d.stops) || d.path.is_empty() || net.is_share(l) || (!force && self.runs_join(l)) {
+        if closed(&d.stops) || d.path.is_empty() || (!force && self.runs_join(l)) {
             return vec![];
         }
         let Some(inp) = CycleInput::line(net, l) else { return vec![] };

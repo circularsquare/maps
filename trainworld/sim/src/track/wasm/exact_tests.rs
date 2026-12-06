@@ -14,7 +14,7 @@ fn api() -> TrackApi {
 fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     let net = &t.w.net;
     let Some(mut d) = net.line_data(id) else { return 1 };
-    if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.is_share(id) || net.line_runs_once(id) || back_stops.len() < 2 {
+    if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.line_runs_once(id) || back_stops.len() < 2 {
         return 1;
     }
     let tram = net.stops_tram(&d.stops) || net.stops_tram(back_stops) || net.path_tram(&d.path);
@@ -28,7 +28,7 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
 fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u32]) -> u32 {
     let net = &t.w.net;
     let Some(mut d) = net.line_data(id) else { return 1 };
-    if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.is_share(id) || fwd_stops.len() < 2 || back_stops.len() < 2 {
+    if !d.exact || d.bus.is_some() || d.ferry.is_some() || fwd_stops.len() < 2 || back_stops.len() < 2 {
         return 1;
     }
     let tram = net.stops_tram(fwd_stops) || net.stops_tram(back_stops);
@@ -232,20 +232,30 @@ fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     assert!(!a.line_hand(m));
 }
 
-/// An LXS1 entry that is no rail line, or is a hidden twin, is read as unknown and leaves the line simple.
+/// An LXS1 entry that is no rail line is read as unknown and leaves the line simple.
 #[test]
 fn exact_entries_that_name_no_rail_line_are_unread() {
-    use super::twin_tests::{quad_line, station};
-    let (mut a, l, _) = quad_line();
-    for x in [500.0, 2000.0, 3500.0] {
-        station(&mut a, x, QUAD_SPACING, "x");
+    let mut a = api();
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "A"), (3500.0, "B")] {
+        let e = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&p, &q| a.w.net.project(p, x, 0.0).1.total_cmp(&a.w.net.project(q, x, 0.0).1)).unwrap();
+        assert_eq!(a.add_station(2, e, x, 0.0, 200, name.into()), 0, "{}", a.issues());
+        let n = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).min_by(|&p, &q| {
+            let d = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize]);
+            d(p).total_cmp(&d(q))
+        }).unwrap();
+        stops.push(n);
     }
-    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    let t = a.w.net.line_shares(l)[1];
-    assert!(a.w.net.is_share(t));
+    let _ = e;
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let base = save::encode(&a.w.net);
     assert!(!base.windows(4).any(|w| w == b"LXS1"));
-    let split = base.windows(4).position(|w| w == b"LTW2").unwrap_or(base.len());
+    let post = save::BLOCKS.iter().position(|&b| b == b"LXS1").unwrap() + 1;
+    let split = save::BLOCKS[post..].iter().filter_map(|tag| base.windows(4).position(|w| w == *tag)).min().unwrap_or(base.len());
     let with = |ids: &[u8]| {
         let mut v = base[..split].to_vec();
         v.extend_from_slice(b"LXS1");
@@ -256,17 +266,9 @@ fn exact_entries_that_name_no_rail_line_are_unread() {
     };
     let (net, unread) = save::decode_read(&with(&[l as u8])).unwrap();
     assert_eq!((unread, net.line_exact[l as usize]), (0, true));
-    let (net, unread) = save::decode_read(&with(&[t as u8])).unwrap();
-    assert_eq!((unread, net.line_exact[t as usize]), (1, false), "a hidden twin is never exact");
     let (net, unread) = save::decode_read(&with(&[l as u8, 99])).unwrap();
     assert_eq!((unread, net.line_exact[l as usize]), (1, true), "a line that is not there");
     assert_eq!(TrackApi::save_unread(&with(&[99])), 1);
-    // and an edit that names it
-    let mut d = a.w.net.line_data(t).unwrap();
-    d.exact = true;
-    a.w.net.set_line(t, Some(d)).unwrap();
-    assert!(!a.w.net.line_exact[t as usize] && !a.line_exact(t));
-    assert_ne!(a.set_line_exact(t, true), 0, "refused");
 }
 
 /// T-5122: on an exact line, a simple 2-track terminus lights only its 1 active platform (both only with a Terminal

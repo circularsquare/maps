@@ -81,7 +81,6 @@ export function lineGuess(op: EditOp): Show | null {
     case "lineFast": return fields(op.line, { fast: op.fast });
     case "lineOneWay": return fields(op.line, { oneWay: op.oneWay });
     case "lineExact": return fields(op.line, { exact: op.on });
-    case "linePairs": return fields(op.line, { pairs: op.on ? 1 : 0 });
     case "lineFareDist": return fields(op.line, { fareDist: op.dist });
     default: return null;
   }

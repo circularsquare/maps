@@ -115,7 +115,7 @@ export function PlacesNetwork({ ids, name, headed = true }: { ids: ReadonlySet<C
   // one row per complex (as the Stations tab), named after its member with most lines
   const cx = complexes.value, by = stationsToday.value;
   const linesAt = new Map<string, number>();
-  for (const l of w.save.lines) for (const s of new Set(l.shareStops ? [...l.stops, ...l.shareStops] : l.stops)) linesAt.set(s, (linesAt.get(s) ?? 0) + 1);
+  for (const l of w.save.lines) for (const s of new Set(l.stops)) linesAt.set(s, (linesAt.get(s) ?? 0) + 1);
   const seen = new Set<string>();
   const stationRows: { lead: StationInput; n: number }[] = [];
   for (const s of w.save.stations) {

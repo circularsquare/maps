@@ -491,14 +491,12 @@ fn face_saveable(face: u16) -> bool {
     face != 0 && super::net::face_valid(face)
 }
 
-/// Shared `LEX1` validity check: only live rail lines that are neither share parents nor share rows hold daily schedules.
+/// Shared `LEX1` validity check: only live rail lines hold daily schedules.
 fn daily_saveable(net: &Network, l: u32) -> bool {
     let i = l as usize;
     net.line_ok(l)
         && net.line_bus[i].is_none()
         && net.line_ferry[i].is_none()
-        && net.line_share_n(l) == 0
-        && !net.is_share(l)
 }
 
 /// Shared `LSS1` validity check: finite values, `s0 <= s1`, `|d| <= 200`, and non-negative lengths/speeds.

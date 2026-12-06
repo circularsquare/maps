@@ -13,7 +13,7 @@ use super::service::{Service, ServiceDirty};
 // the track-level modules the methods name as `super::x`, now one level down
 use super::{
     bus, cost, frame, geom, legacy, moves, net, nudge, overtake, params,
-    roads, service, shares, spacing, timing, upgrades,
+    roads, service, spacing, timing, upgrades,
 };
 
 mod history;
@@ -87,8 +87,6 @@ pub enum Op {
     AutoSpace { id: u32, on: bool },
     /// T-5116: set or clear line `id`'s exact daily schedule (`Network::line_daily`); its inverse restores the previous one.
     DailySchedule { id: u32, daily: Option<std::rc::Rc<super::daily::DailySchedule>> },
-    /// T-5003: set line `id`'s stored share count (`Network::line_share_count`); its inverse restores the previous count.
-    LineShares { id: u32, shares: u8 },
     /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).
     MovePlan(super::net::MovePlan),
     /// T-5170: replace station `node`'s stored spread pushes (`Station::spread`); inverse restores the previous list.
@@ -386,11 +384,6 @@ pub struct TrackWorld {
     owed_done: Option<Dirty>,
     /// T-4442: the last `Owed::run` given out
     runs: u64,
-    /// Monotonic counter bumped whenever derived share slots change, so `restore_shares` is O(1) when untouched.
-    shares_gen: u64,
-    /// T-5003: saved derived share slots across nested `sketch_with_shares` / `unsketch` calls.
-    #[cfg(feature = "track-api")]
-    sketch_shares: Vec<Option<(u64, Vec<ShareSlotSnap>)>>,
     /// T-5417: lines affected by the last committed edit.
     pub(crate) impact: Vec<LineImpact>,
     /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
@@ -402,24 +395,6 @@ impl TrackWorld {
     pub(crate) fn take_impact(&mut self) -> Vec<LineImpact> {
         std::mem::take(&mut self.impact)
     }
-}
-
-/// T-5003: snapshot of a derived share slot for rollback of trials, refused edits and sketches (never on the undo stack).
-#[derive(Clone)]
-struct ShareSlotSnap {
-    id: u32,
-    share: (u32, u8),
-    data: LineData,
-    tph: [f32; SLOTS],
-    tph_rest: [f32; SLOTS],
-    phase: [f32; SLOTS],
-    split: [f32; SLOTS],
-    pace: [f32; SLOTS],
-    phase_rest: [f32; SLOTS],
-    split_rest: [f32; SLOTS],
-    pace_rest: [f32; SLOTS],
-    back: Option<super::net::RoutedBack>,
-    moves: Vec<Move>,
 }
 
 /// Why an edit that changes what is constructed was refused.

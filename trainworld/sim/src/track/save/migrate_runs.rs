@@ -169,7 +169,6 @@ impl Network {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
             if !self.line_ok(l)
-                || self.is_share(l)
                 || self.is_bus(l)
                 || self.is_ferry(l)
                 || !self.line_runs[i][0].is_empty()

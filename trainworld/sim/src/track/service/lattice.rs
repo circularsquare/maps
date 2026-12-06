@@ -632,21 +632,7 @@ impl Service {
             return Some(self.joined(net, l, week));
         }
         let rest_off = std::array::from_fn(|lev| if net.slot_worked(lev) { off_at(lev, rest_tph[lev], &split_r, &spare_r) } else { 0.0 });
-        // T-3333, T-5003: a share's phase is pinned k / n of its parent's headway on
-        // (`pin_share_phases`), which another headway turns into any other share: on weekends it is k / n of theirs
-        let share_of = net.share_slot_of(l as u32);
-        let rest_phase: [f64; SLOTS] = std::array::from_fn(|lev| {
-            let t = rest_tph[lev];
-            match share_of {
-                Some((q, k, n)) if t > 0.0 => {
-                    let pt = net.line_tph_on(q as usize, WEEKEND, lev);
-                    let qp = net.weekend_phase_of(q);
-                    let pp = qp[lev] as f64 + if pt > 0.0 { (3600.0 * k as f64 / n as f64) / pt as f64 } else { 0.0 };
-                    pp.rem_euclid(3600.0 / t as f64)
-                }
-                _ => phase_in(&p_r, lev, t),
-            }
-        });
+        let rest_phase: [f64; SLOTS] = std::array::from_fn(|lev| phase_in(&p_r, lev, rest_tph[lev]));
         // rates equal to the weekdays' run the weekdays' pattern, so they keep `rest_on` off and the
         // lattice equal to one read back from a save, whose eras keep no weekend rates
         if rest_tph == tph && rest_off == off && rest_phase == phase {

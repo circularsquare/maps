@@ -32,7 +32,7 @@ fn lines_within(src: &Network, edges: &HashSet<u32>, stations: &HashSet<u32>) ->
     (0..src.line_count() as u32)
         .filter(|&l| {
             let Some(d) = src.line_data(l) else { return false };
-            d.bus.is_none() && d.ferry.is_none() && !src.is_share(l) && d.stops.len() >= 2 && !d.path.is_empty()
+            d.bus.is_none() && d.ferry.is_none() && d.stops.len() >= 2 && !d.path.is_empty()
                 && d.stops.iter().all(|s| stations.contains(s))
                 && (!d.exact || d.runs.iter().flatten().all(|s| stations.contains(&s.node)))
                 && d.path.iter().all(|&p| edges.contains(&path_edge(p)))

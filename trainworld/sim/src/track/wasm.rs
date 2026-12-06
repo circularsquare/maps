@@ -535,7 +535,6 @@ mod bus;
 mod keeps;
 mod ferry;
 mod buildings;
-mod shares;
 mod onetrack;
 mod legs;
 mod touched;
@@ -546,8 +545,7 @@ mod platforms;
 mod vias;
 mod polylines;
 
-fn issue_kind(net: &Network, i: &Issue) -> String {
-    let p = |l: u32| net.line_parent(l);
+fn issue_kind(_net: &Network, i: &Issue) -> String {
     match i {
         Issue::Geom { issue, .. } => format!(
             "Geom:{}",
@@ -560,14 +558,14 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
             }
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
-        Issue::OneWayNoWay { line } => format!("OneWayNoWay:{}", p(*line)),
-        Issue::PurposeLine { line } => format!("PurposeLine:{}", p(*line)),
-        Issue::NeedCrossovers { line } => format!("NeedCrossovers:{}", p(*line)),
-        Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{}:{from}:{to}", p(*line)),
-        Issue::CrossoverInUse { line } => format!("CrossoverInUse:{}", p(*line)),
-        Issue::ExactStopInUse { line, .. } => format!("ExactStopInUse:{}", p(*line)),
+        Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
+        Issue::PurposeLine { line } => format!("PurposeLine:{line}"),
+        Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
+        Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
+        Issue::CrossoverInUse { line } => format!("CrossoverInUse:{line}"),
+        Issue::ExactStopInUse { line, .. } => format!("ExactStopInUse:{line}"),
         // T-3964: the station panel names the line
-        Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{}", p(*line)),
+        Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         other => {

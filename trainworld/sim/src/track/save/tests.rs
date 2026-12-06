@@ -763,121 +763,78 @@ fn saves_from_before_the_boarding_only_block_load() {
     assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
 }
 
-/// T-5004: `LTW2` stores each switched player line's share count and each share row's `(parent, k)`.
-/// Share rows omit their route (`stops`, `picks`, `path`, `line_back`, `LPF1`, `LOS1`, `LBO2`) while
-/// preserving rates, phases, splits, pacing, weekends, offsets and moved trains through the per-line blocks.
+/// T-5476: old `LTW2` twin saves decode with 0 unread, fold per-share counts/headways/tph back into
+/// whole-line values on the parent (leaving `n == 1` unscaled), drop twin slots and strip them from
+/// `only_sets`, clear saved-rate flags when rescaled, and re-save as plain lines without `LTW1`/`LTW2`.
 #[test]
-fn ltw2_round_trips_and_omits_share_routes() {
-    use super::super::net::{pack_only, RoutedBack};
+fn ltw2_twin_saves_fold_into_plain_lines() {
     let mut net = decode(&sample()).unwrap();
-    let base_line = net.line_data(0).unwrap();
-    // Line 0: switched player line with 3 shares; lines 1 and 2: share slots (0, 1) and (0, 2); line 3: switched alone (shares = 1)
-    let mut p0 = base_line.clone();
-    p0.only = vec![(0, pack_only(BOARD_ONLY, 0))];
-    p0.ones = vec![(1, 0)];
-    net.set_line(0, Some(p0)).unwrap();
-    net.set_line_shares(0, 3).unwrap();
-
-    for k in 1..=2u8 {
-        let s = net.alloc_line();
-        if net.line_share.len() <= s as usize {
-            net.line_share.resize(s as usize + 1, None);
-        }
-        net.line_share[s as usize] = Some((0, k));
-        let mut sd = base_line.clone();
-        sd.only = vec![(0, pack_only(BOARD_ONLY, 0))];
-        sd.ones = vec![(1, 0)];
-        net.set_line(s, Some(sd)).unwrap();
-        net.line_back[s as usize] = Some(RoutedBack { stops: vec![1, 0], path: vec![net.entry_for(0, 1)] });
-    }
+    let mut p0 = net.line_data(0).unwrap();
+    p0.trains = Some([2, 2, 1]);
+    p0.auto = Some([600, 900, 1200]);
+    p0.weekend.counts = Some([2, 1, 1]);
+    p0.weekend.headways = [600, 900, 1200];
+    net.set_line(0, Some(p0.clone())).unwrap();
+    let s1 = net.alloc_line();
+    let s2 = net.alloc_line();
+    net.set_line(s1, Some(p0.clone())).unwrap();
+    net.set_line(s2, Some(p0.clone())).unwrap();
     let alone = net.alloc_line();
-    let mut p3 = base_line.clone();
+    let mut p3 = p0.clone();
     p3.name = "Alone".into();
     net.set_line(alone, Some(p3)).unwrap();
-    net.set_line_shares(alone, 1).unwrap();
-
-    // Populate per-line blocks on share slots 1 and 2 (LRT1, LPH1, LSP1, LPC1, LWE1, LWP1, LOF1, LMV1)
+    // Put twin slot `s1` into an edge track's `only_sets` so we verify it is stripped on decode.
+    let only_idx = net.only_id(&[s1]);
+    let mut ed = net.edge_data(0).unwrap();
+    ed.tracks.recs_mut()[0].only = only_idx;
+    net.set_edge(0, Some(ed)).unwrap();
     net.rates_settled = true;
     net.rest_solved = true;
-    net.line_tph[1] = net.rows_in([6.25, 4.5, 2.0], 0.0);
-    net.line_tph[2] = net.rows_in([6.0, 4.25, 1.75], 0.0);
-    net.line_tph_rest[1] = net.rows_in([3.5, 2.5, 1.5], 0.0);
-    net.line_tph_rest[2] = net.rows_in([3.25, 2.25, 1.25], 0.0);
-    net.line_weekend[0].counts = Some([2, 2, 1]);
-    net.line_weekend[1].counts = Some([2, 2, 1]);
-    net.line_weekend[2].counts = Some([2, 2, 1]);
-    net.line_phase = vec![[0.0; SLOTS]; 4];
-    net.line_phase[1] = net.rows_in([120.0, 240.0, 360.0], 0.0);
-    net.line_phase[2] = net.rows_in([240.0, 480.0, 720.0], 0.0);
-    net.line_split = vec![[0.5; SLOTS]; 4];
-    net.line_split[1] = net.rows_in([0.4, 0.5, 0.6], 0.5);
-    net.line_pace = vec![[0.0; SLOTS]; 4];
-    net.line_pace[2] = net.rows_in([300.0, 0.0, 0.0], 0.0);
-    net.line_phase_rest = net.line_phase.clone();
-    net.line_phase_rest[1][HIGH] = 150.0;
-    net.line_split_rest = net.line_split.clone();
-    net.line_pace_rest = net.line_pace.clone();
-    net.line_offset = vec![[None; SLOTS]; 4];
-    net.line_offset[1][HIGH] = Some(15.0);
-    net.line_offset_rest = vec![[None; SLOTS]; 4];
-    net.line_hold_rest = vec![[0.0; SLOTS]; 4];
-    net.line_offset_rest[2][HIGH] = Some(-20.0);
-    net.line_hold_rest[2][HIGH] = 45.0;
-    let m1 = vec![Move::new(0, 8.0 * 3600.0, 30.0, MoveKind::Own, WEEKDAYS as u8)];
-    let m2 = vec![Move::new(1, 9.5 * 3600.0, -45.0, MoveKind::With, WEEKEND as u8)];
-    net.set_stored_moves(1, m1.clone());
-    net.set_stored_moves(2, m2.clone());
-    net.line_autospace = vec![false, true, false, false];
+    net.line_tph[0] = net.rows_in([6.0, 4.0, 2.0], 0.0);
+    net.line_tph_rest[0] = net.rows_in([3.0, 2.0, 1.0], 0.0);
 
-    let bytes = encode(&net);
-    assert!(bytes.windows(4).any(|w| w == b"LTW2"), "LTW2 written");
-    assert!(!bytes.windows(4).any(|w| w == b"LTW1"), "LTW1 not written when shares are used");
+    let base = strip_lrs1(&encode(&net));
+    let mut w = W(base);
+    w.0.extend_from_slice(b"LTW2");
+    w.u(2); // 2 parents: line 0 (n=3), line 3 (n=1)
+    w.u(0);
+    w.u(3);
+    w.u(alone as u64);
+    w.u(1);
+    w.u(2); // 2 share rows: s1=(0,1), s2=(0,2)
+    w.u(s1 as u64);
+    w.u(0);
+    w.u(1);
+    w.u(s2 as u64);
+    w.u(0);
+    w.u(2);
+    let bytes = w.0;
 
     let (back, unread) = decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
-    assert_eq!(back.line_share_count, vec![3, 0, 0, 1]);
-    assert_eq!(back.line_share, vec![None, Some((0, 1)), Some((0, 2)), None]);
+    assert!(back.line_ok(0) && !back.line_ok(s1) && !back.line_ok(s2) && back.line_ok(alone));
+    assert_eq!(back.line_trains[0], Some([6, 6, 3]), "parent trains scaled 3x");
+    assert_eq!(back.line_auto[0], Some([200, 300, 400]), "parent headways divided by 3");
+    assert_eq!(back.line_weekend[0].counts, Some([6, 3, 3]), "parent weekend counts scaled 3x");
+    assert_eq!(back.line_weekend[0].headways, [200, 300, 400], "parent weekend headways divided by 3");
+    assert_eq!(back.line_trains[alone as usize], Some([2, 2, 1]), "n == 1 line unscaled");
+    assert!(!back.rates_from_save && !back.pace_from_save);
+    assert!(back.settle_kept.is_empty() && back.settle_kept_rest.is_empty());
+    assert!(back.only_sets.iter().all(|set| !set.contains(&s1)), "dropped twin stripped from only_sets");
+    assert_eq!(back.edge_recs[0].recs()[0].only, 0, "emptied only_set cleared on track");
 
-    // Share routes omitted from the file; player line routes kept
-    assert_eq!(back.line_stops(0), &[0, 1]);
-    assert!(!back.line_path(0).is_empty());
-    assert_eq!(back.line_only(0), net.line_only(0));
-    assert_eq!(back.line_ones(0), net.line_ones(0));
-    for s in [1u32, 2] {
-        assert!(back.line_stops(s).is_empty(), "share {s} stops omitted");
-        assert!(back.line_path(s).is_empty(), "share {s} path omitted");
-        assert!(back.line_plats(s).is_empty(), "share {s} plats omitted");
-        assert!(back.line_ones(s).is_empty(), "share {s} ones omitted");
-        assert!(back.line_only(s).is_empty(), "share {s} only omitted");
-        assert!(back.line_back[s as usize].is_none(), "share {s} return omitted");
-    }
+    // Re-encoding emits plain lines with no LTW1/LTW2 and 0 unread.
+    let resaved = encode(&back);
+    assert!(!resaved.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
+    assert_eq!(decode_read(&resaved).unwrap().1, 0);
 
-    // Per-line blocks preserved on share slots
-    assert_eq!(back.line_tph[1], net.line_tph[1]);
-    assert_eq!(back.line_tph[2], net.line_tph[2]);
-    assert_eq!(back.line_tph_rest[1], net.line_tph_rest[1]);
-    assert_eq!(back.line_tph_rest[2], net.line_tph_rest[2]);
-    assert_eq!(back.line_phase[1], net.line_phase[1]);
-    assert_eq!(back.line_phase[2], net.line_phase[2]);
-    assert_eq!(back.line_split[1], net.line_split[1]);
-    assert_eq!(back.line_pace[2], net.line_pace[2]);
-    assert_eq!(back.line_phase_rest[1][HIGH], 150.0);
-    assert_eq!(back.offset_at(1, HIGH), Some(15.0));
-    assert_eq!(back.offset_rest_at(2, HIGH), Some(-20.0));
-    assert_eq!(back.line_hold_rest[2][HIGH], 45.0);
-    assert_eq!(&*back.stored_moves(1), &*m1);
-    assert_eq!(&*back.stored_moves(2), &*m2);
-    assert!(back.autospace(1) && !back.autospace(2));
-
-    // Re-encoding the decoded network (even with shares_on = false) is byte-for-byte identical
-    assert_eq!(encode(&back), bytes);
-
-    // Frame conversion preserves LTW2
+    // Frame conversion preserves folded plain lines (compacted to 2 live lines: line 0 and Alone).
     let lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
     let (lcc_net, lcc_unread) = decode_read(&lcc).unwrap();
     assert_eq!(lcc_unread, 0);
-    assert_eq!(lcc_net.line_share_count, back.line_share_count);
-    assert_eq!(lcc_net.line_share, back.line_share);
+    assert_eq!(lcc_net.line_count(), 2);
+    assert_eq!(lcc_net.line_trains[0], Some([6, 6, 3]));
+    assert_eq!(lcc_net.line_name[1], "Alone");
 }
 
 /// T-5004: malformed `LTW2` records are counted as unread rather than corrupting share invariants,
@@ -1160,17 +1117,21 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
     net.set_station(extra_st, Some(sd)).unwrap();
     let plain = net.alloc_node();
     net.set_node(plain, Some(NodeData { x: 250.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
-    // Add a switched share row (line 1 = share 1 of line 0) so we test LPF2 rejecting share rows after LTW2.
-    net.set_line_shares(0, 2).unwrap();
+    // Add a second line and append LTW2 marking line 1 as share 1 of line 0 so we test LPF2 rejecting share rows after LTW2.
     let share = net.alloc_line();
-    if net.line_share.len() <= share as usize {
-        net.line_share.resize(share as usize + 1, None);
-    }
-    net.line_share[share as usize] = Some((0, 1));
     let d0 = net.line_data(0).unwrap();
     net.set_line(share, Some(d0)).unwrap();
 
-    let base = strip_lrs1(&encode(&net));
+    let mut base_w = W(strip_lrs1(&encode(&net)));
+    base_w.0.extend_from_slice(b"LTW2");
+    base_w.u(1);
+    base_w.u(0);
+    base_w.u(2);
+    base_w.u(1);
+    base_w.u(share as u64);
+    base_w.u(0);
+    base_w.u(1);
+    let base = base_w.0;
     assert!(!base.windows(4).any(|w| w == b"LPF2"));
     let with_lpf2 = |entries: &[(u64, &[(u64, u64, u64)])]| -> Vec<u8> {
         let mut w = W(base.clone());
@@ -1215,10 +1176,10 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
     assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LPF2 refused");
 }
 
-/// T-5005: a legacy `LTW1` + `LPF2` save from a build with a line on both pairs at 4-track stations
+/// T-5005 / T-5476: an `LTW1` + `LPF2` save from a build with a line on both pairs at 4-track stations
 /// (where `LPF2` contains picks for both the parent line and its hidden twin row) decodes with
-/// `save_unread == 0`, converts the twin to share 1, preserves the parent's picks, and rebuilds
-/// the share's picks on load.
+/// `save_unread == 0`, folds per-share counts back to whole-line values, drops the twin row,
+/// preserves the parent's picks, and re-saves as a plain line without `LTW1` or `LTW2`.
 #[test]
 fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     use crate::track::wasm::TrackApi;
@@ -1237,21 +1198,15 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
         stops.push(s);
     }
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
-    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issue_kinds());
-    let shares = a.w.net.line_shares(l);
-    assert_eq!(shares.len(), 2, "line runs on both pairs");
-    let t = shares[1];
+    assert_eq!(a.set_line_with_trains(l, &stops, 3, 2, 1, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
+    let t = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(t, &stops, 3, 2, 1, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
     let want_l_plats = a.w.net.line_plats(l).to_vec();
-    let want_t_plats = a.w.net.line_plats(t).to_vec();
     assert!(!want_l_plats.is_empty(), "parent has platform picks on the 4-track stations");
-    assert!(!want_t_plats.is_empty(), "share has platform picks on the other pair");
 
-    // Build the exact byte shape written by pre-T-5005 builds: both lines encoded with their
-    // stops/paths and `LPF2` picks, plus an `LTW1` block marking `l` as Both (2) and `t` as Twin(l) (3).
-    a.w.net.line_share_count.clear();
-    a.w.net.line_share.clear();
-    let raw = encode(&a.w.net);
+    // Build the exact byte shape written by pre-T-5005 LTW1 builds: both lines encoded with their
+    // stops/paths and `LPF2` picks (no LRS1), plus an `LTW1` block marking `l` as Both (2) and `t` as Twin(l) (3).
+    let raw = strip_lrs1(&encode(&a.w.net));
     assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written for both lines");
     assert!(!raw.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
     let post = BLOCKS.iter().position(|&b| b == b"LTW1").unwrap() + 1;
@@ -1268,33 +1223,30 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     ltw1.u(t as u64);
     ltw1.u(3);
     ltw1.u(l as u64);
-    let mut old_bytes = Vec::with_capacity(raw.len() + ltw1.0.len());
-    old_bytes.extend_from_slice(&raw[..cut]);
-    old_bytes.extend_from_slice(&ltw1.0);
-    old_bytes.extend_from_slice(&raw[cut..]);
-    assert!(old_bytes.windows(4).any(|w| w == b"LTW1") && old_bytes.windows(4).any(|w| w == b"LPF2"));
+    let mut twin_bytes = Vec::with_capacity(raw.len() + ltw1.0.len());
+    twin_bytes.extend_from_slice(&raw[..cut]);
+    twin_bytes.extend_from_slice(&ltw1.0);
+    twin_bytes.extend_from_slice(&raw[cut..]);
+    assert!(twin_bytes.windows(4).any(|w| w == b"LTW1") && twin_bytes.windows(4).any(|w| w == b"LPF2"));
 
-    // Must decode with 0 unread so clockSaveOpen accepts the save.
-    assert_eq!(TrackApi::save_unread(&old_bytes), 0, "LTW1 + LPF2 save has 0 unread");
-    let (decoded, unread) = decode_read(&old_bytes).unwrap();
+    // Must decode with 0 unread, fold parent to whole-line counts, drop twin, keep parent picks.
+    assert_eq!(TrackApi::save_unread(&twin_bytes), 0, "LTW1 + LPF2 save has 0 unread");
+    let (decoded, unread) = decode_read(&twin_bytes).unwrap();
     assert_eq!(unread, 0);
-    assert_eq!(decoded.line_share_n(l), 2);
-    assert_eq!(decoded.line_share_of(t), Some((l, 1)));
+    assert!(decoded.line_ok(l) && !decoded.line_ok(t));
+    assert_eq!(decoded.line_trains[l as usize], Some([6, 4, 2]), "parent trains scaled 2x");
     assert_eq!(decoded.line_plats(l), &want_l_plats[..]);
-    assert!(decoded.line_plats(t).is_empty(), "legacy twin LPF2 picks dropped on decode");
 
-    // Full load keeps the shares and parent picks, and rebuilds the share's picks on the other pair.
+    // Full load keeps the plain whole line and parent picks.
     let mut b = TrackApi::new(-73.985, 40.758, true);
-    assert!(b.load(&old_bytes), "TrackApi::load succeeds");
-    assert_eq!(b.w.net.line_shares(l), shares);
-    assert_eq!(b.w.net.line_share_n(l), 2);
+    assert!(b.load(&twin_bytes), "TrackApi::load succeeds");
+    assert!(b.w.net.line_ok(l) && !b.w.net.line_ok(t));
+    assert_eq!(b.w.net.line_trains[l as usize], Some([6, 4, 2]));
     assert_eq!(b.w.net.line_plats(l), &want_l_plats[..]);
-    assert_eq!(b.w.net.line_plats(t), &want_t_plats[..]);
 
-    // Re-saving writes LTW2 (no LTW1) and has 0 unread.
+    // Re-saving writes neither LTW1 nor LTW2 and has 0 unread.
     let resaved = b.save();
-    assert!(resaved.windows(4).any(|w| w == b"LTW2"));
-    assert!(!resaved.windows(4).any(|w| w == b"LTW1"));
+    assert!(!resaved.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
     assert_eq!(TrackApi::save_unread(&resaved), 0);
 }
 
@@ -1631,21 +1583,8 @@ fn t5395_shared_validity_checks_never_trigger_false_save_newer() {
     assert_eq!(decode_read(&craft_lfc1(stray_face as u64)).unwrap().1, 0, "understood invalid face repaired quietly");
     assert_eq!(decode_read(&craft_lfc1(0x200 | FACE_LEFT as u64)).unwrap().1, 1, "unknown face bit increments unread");
 
-    // 2. LEX1 / LTW2: share parent with stray daily schedule is filtered on encode; raw LEX1 + LTW2 repairs quietly;
-    // unknown LEX1 flag bit still increments unread.
-    let mut net = decode(&sample()).unwrap();
-    let d0 = net.line_data(0).unwrap();
-    let l1 = net.alloc_line();
-    net.set_line(l1, Some(d0)).unwrap();
-    net.line_share_count = vec![2, 0];
-    net.line_share = vec![None, Some((0, 1))];
+    // 2. LEX1 / LTW2: raw LEX1 + LTW2 repairs quietly; unknown LEX1 flag bit still increments unread.
     let sched = std::rc::Rc::new(DailySchedule { deps: [vec![28800], vec![32400]], weekend: None });
-    net.set_daily(0, Some(sched.clone()));
-    let enc = encode(&net);
-    assert!(!enc.windows(4).any(|w| w == b"LEX1"), "writer filters daily schedule on share parent via daily_saveable");
-    assert_eq!(decode_read(&enc).unwrap().1, 0);
-
-    // Craft a raw save where LEX1 precedes LTW2 on share parent 0 (and also on share row 1): must repair quietly.
     let mut base_net = decode(&sample()).unwrap();
     let d0 = base_net.line_data(0).unwrap();
     let l1 = base_net.alloc_line();

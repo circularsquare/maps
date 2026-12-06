@@ -39,9 +39,9 @@ export const complexTitle = (s: Pick<StationInput, "name" | "hub">): string => s
 
 /** The lead of the complex holding `id`, for the checks and anything holding the lists: `members`
  * the ids of that complex. */
-export function complexLead(stations: readonly StationInput[], lines: readonly { stops: readonly string[]; shareStops?: readonly string[] }[], members: readonly string[]): StationInput | undefined {
+export function complexLead(stations: readonly StationInput[], lines: readonly { stops: readonly string[] }[], members: readonly string[]): StationInput | undefined {
   const byId = new Map(stations.map((s) => [s.id, s]));
   const of = members.map((id) => byId.get(id)).filter((s): s is StationInput => !!s);
   if (!of.length) return undefined;
-  return leadOf(of, (id) => lines.reduce((n, l) => n + (l.stops.includes(id) || l.shareStops?.includes(id) ? 1 : 0), 0));
+  return leadOf(of, (id) => lines.reduce((n, l) => n + (l.stops.includes(id) ? 1 : 0), 0));
 }

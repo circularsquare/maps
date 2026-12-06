@@ -833,7 +833,7 @@ impl TrackApi {
             path
         };
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || net.is_share(l) {
+            if !net.line_ok(l) {
                 continue;
             }
             let back_over = |b: &Option<crate::track::net::RoutedBack>| b.as_ref().is_some_and(|b| over(&b.path, &[]));

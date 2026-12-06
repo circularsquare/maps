@@ -62,7 +62,7 @@ try {
   // a running count line with trains at every level, no twin
   const pick = await S(({ tw }) => {
     const w = tw.world.value;
-    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.shareStopS?.length && !st.autoS && st.status === 'running' && l.stops.length >= 4 && st.trainsNeeded.every((n) => n >= 3); };
+    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.autoS && st.status === 'running' && l.stops.length >= 4 && st.trainsNeeded.every((n) => n >= 3); };
     const l = w.save.lines.filter(ok).sort((a, b) => b.trainsNeeded?.[0] - a.trainsNeeded?.[0])[0];
     return l ? { id: l.id, num: l.num, name: l.name, trains: w.lineStats[l.id].trainsNeeded } : null;
   });
@@ -217,7 +217,7 @@ try {
   // 10/13/20); the panel's Weekends rows show it
   const hl = await S(({ tw }) => {
     const w = tw.world.value;
-    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.shareStopS?.length && st.status === 'running' && st.trainsNeeded.every((n) => n >= 4); };
+    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && st.status === 'running' && st.trainsNeeded.every((n) => n >= 4); };
     const l = w.save.lines.filter(ok)[6];
     return l ? { id: l.id, num: l.num } : null;
   });

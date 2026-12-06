@@ -209,7 +209,6 @@ impl TrackApi {
             (0..net.line_count() as u32)
                 .filter(|&l| {
                     net.line_ok(l)
-                        && !net.is_share(l)
                         && !net.line_broken[l as usize]
                         && !net.is_bus(l)
                         && !net.is_ferry(l)

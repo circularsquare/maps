@@ -293,10 +293,7 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
     const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), at(1)];
     if (ends[0] || ends[1]) out.set(l.id, ends);
   };
-  for (const l of lines) {
-    addLine(l);
-    if (l.shares?.length) for (const sh of l.shares) addLine(sh);
-  }
+  for (const l of lines) addLine(l);
   return out;
 }
 

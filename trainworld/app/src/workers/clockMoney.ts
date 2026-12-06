@@ -550,7 +550,7 @@ export function today(): Float64Array {
   // T-2793: while the account works through new riders a line can have a new account for one kind of day and none yet
   // for yesterday's, and its past 24 hours would read only today so far: the last answer stands until it has finished
   if (todayState.todayLast && cs.api!.boarding_step(0)) return todayState.todayLast.data.slice();
-  const data = packDays(foldShareDays(cs.api!, pastDays(now)));
+  const data = packDays(pastDays(now));
   todayState.todayLast = { key, data };
   return data.slice();
 }
@@ -558,9 +558,8 @@ export function today(): Float64Array {
  * the network, the fares); previews and queries leave it */
 export const todayState = { todayGen: 0, todayLast: null as { key: string; data: Float64Array } | null };
 
-/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares (US$M) and optional per-station
- * boardings when a quad share stops at other stations than the line's own (T-3335). */
-interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number; byStation?: Map<number, number> }
+/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares (US$M). */
+interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number }
 
 /** Every line's block of `TrackApi.past_day(now)` with its fares taken: each hour at the line's
  * local period and day (T-309), the hour now by the share already paid and the hour a day ago by
@@ -594,54 +593,6 @@ function pastDays(now: number): LineDay[] {
   return out;
 }
 
-/** T-3333: a line run on both pairs counts its hidden twin's riders, trains and fares as its own (the twin's stop k is the
- * station beside the line's stop k), so the panels read the whole line; the twin's entry goes (T-5001). A twin whose line has
- * no entry takes the line's place. The sim's blocks stay one to a line (demand, the boarding account and the timetable read
- * the twin as a line), and the fares come from the demand income of each, so the two are added here, where both are in hand. */
-/** Add each stop's boardings from `block` onto its station node id in `out` (T-3335). */
-function addStopBoardings(out: Map<number, number>, stops: Uint32Array, block: ArrayLike<number>) {
-  const s = 7 + 2 * block[6], n = Math.min(block[1], stops.length);
-  for (let k = 0; k < n; k++) out.set(stops[k], (out.get(stops[k]) ?? 0) + block[s + k]);
-}
-
-function foldShareDays(a: TrackApi, days: LineDay[]): LineDay[] {
-  let at: Map<number, number> | null = null, gone: Set<number> | null = null;
-  for (const b of days) {
-    const p = a.line_share_of(b.id);
-    if (p < 0) continue;
-    at ??= new Map(days.map((d, k) => [d.id, k]));
-    (gone ??= new Set()).add(b.id);
-    const pStops = a.line_stops(p), bStops = a.line_stops(b.id);
-    const differs = pStops.length !== bStops.length || pStops.some((v, j) => v !== bStops[j]);
-    const k = at.get(p);
-    if (k === undefined) {
-      let byStation: Map<number, number> | undefined;
-      if (differs) { byStation = new Map(); addStopBoardings(byStation, bStops, b.block); }
-      days[at.get(b.id)!] = { ...b, block: Float64Array.from(b.block, (x, j) => (j === 0 ? p : x)), ...(byStation ? { byStation } : {}) };
-      gone.delete(b.id);
-      continue;
-    }
-    let byStation = days[k].byStation;
-    if (differs || byStation) {
-      if (!byStation) { byStation = new Map(); addStopBoardings(byStation, pStops, days[k].block); }
-      addStopBoardings(byStation, bStops, b.block);
-    }
-    days[k] = { ...addDays(days[k], b), ...(byStation ? { byStation } : {}) };
-  }
-  return gone ? days.filter((d) => !gone!.has(d.id)) : days;
-}
-/** `a`'s block, fares and day added to `b`'s as `readToday` reads them; the crowding is the fuller of the two. */
-function addDays(a: LineDay, b: LineDay): LineDay {
-  const x = Float64Array.from(a.block), y = b.block;
-  // (a block's spans come before its stops, so each one's stops and the numbers after them are found by its own)
-  const s = 7 + 2 * x[6], e = s + x[1], t = 7 + 2 * y[6], f = t + y[1];
-  for (const k of [2, 3, 4]) x[k] += y[k];
-  for (const k of [0, 1, 2, 6]) x[e + k] += y[f + k];
-  for (let k = 0; k < x[1]; k++) x[s + k] += k < y[1] ? y[t + k] : 0;
-  x[e + 7] = Math.max(x[e + 7], y[f + 7]);
-  return { id: a.id, block: x, fare: a.fare + b.fare, day: a.day + b.day };
-}
-
 /** T-4281: per line, its fares in each hour of the past 24 (`fareHour`) and over its local day, kept while the hour,
  * the local day and all `fareHour` reads for the line stand (its income, its kind of each day, the shapes, the lag): a
  * `today` question while the clock runs otherwise works out every line's 49 hours again, about as long as the track
@@ -670,26 +621,14 @@ function faresOf(per: number[][], sh: number, hNow: number, dNow: number, kindOf
 }
 
 /** The flat array the panels read (game/today.ts `readToday`): the line count, each line's block,
- * then each line's fares, then each line's fares for its whole day now (T-2475), and (T-3335, only when
- * any line has shares stopping at other stations) `[count, (lineId, stationCount, (node, boardings)...)*]`. */
+ * then each line's fares, then each line's fares for its whole day now (T-2475). */
 function packDays(items: LineDay[]): Float64Array {
   const len = items.reduce((s, d) => s + d.block.length, 1);
-  const withSt = items.filter((d) => d.byStation?.size);
-  const extra = withSt.length ? 1 + withSt.reduce((s, d) => s + 2 + 2 * d.byStation!.size, 0) : 0;
-  const out = new Float64Array(len + 2 * items.length + extra);
+  const out = new Float64Array(len + 2 * items.length);
   out[0] = items.length;
   let i = 1;
   for (const d of items) { out.set(d.block, i); i += d.block.length; }
   items.forEach((d, k) => { out[i + k] = d.fare; out[i + items.length + k] = d.day; });
-  if (withSt.length) {
-    let j = i + 2 * items.length;
-    out[j++] = withSt.length;
-    for (const d of withSt) {
-      out[j++] = d.id;
-      out[j++] = d.byStation!.size;
-      for (const [node, val] of d.byStation!) { out[j++] = node; out[j++] = val; }
-    }
-  }
   return out;
 }
 
