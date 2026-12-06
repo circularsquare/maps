@@ -103,8 +103,9 @@ fn every_local_waits_for_its_express() {
 /// passes before (12/9 2, 12/7 25, 13/9 58, 9/6 31, 10/12 52 in 4 h).
 #[test]
 fn counted_expresses_never_run_through_locals() {
-    // (12, 12) instead of (10, 12): HSR turnbacks + Terminal 30-tph pooling let 12 expresses run faster so 11 locals no longer leave enough stand for double-passing waits
-    for counts in [None, Some((12u32, 9u32)), Some((12, 10)), Some((12, 7)), Some((13, 9)), Some((9, 6)), Some((12, 12))] {
+    // (not 11/12: its locals' own waits leave under `TURN_MIN_S` at one end on average, so `floor` puts that run on the
+    // slot's averaged waits, which have bad passes; notes/T-5536.md)
+    for counts in [None, Some((12u32, 9u32)), Some((12, 10)), Some((12, 7)), Some((13, 9)), Some((9, 6)), Some((10, 12))] {
         let (mut w, n, local, express) = shinkansen();
         for id in [local, express] {
             match counts {
@@ -419,7 +420,7 @@ fn headway_locals_make_their_next_departure() {
         assert_eq!(back.net.line_trains[local as usize], w.net.line_trains[local as usize]);
         assert_eq!(back.svc.lines[local as usize].round_trip, ls.round_trip);
         assert_eq!(back.svc.line_trips(&back.net, local as usize, t0, t0 + 4.0 * 3600.0), trips);
-        assert!(ends.iter().enumerate().all(|(r, &s)| s.map_or(true, |s| s + ls.end_wait[0][r] >= TURN_MIN_S - 1.0)));
+        assert!(ends.iter().flatten().all(|&s| s >= TURN_MIN_S - 1.0));
         assert!(timed.iter().sum::<usize>() > 0, "{}/{}: some run timed train by train", hl / 60, hx / 60);
     }
 }
@@ -500,11 +501,12 @@ fn a_line_timed_otherwise_is_noted_changed() {
 
 /// T-4546: on the 180 km passing-track line a local moved later as far as it goes keeps every other departure's own
 /// timetable, and still makes its next departure (its own waits fitted into the stand its move leaves, `floor`).
+/// 30/10 and 20/10 stand a headway more at one end (`own_ends`); a move once dropped that stand, a train
+/// of the fleet and the other run's own timetables.
 #[test]
 fn a_local_moved_later_keeps_its_runs_other_timetables() {
     const DAY: f64 = 86400.0;
-    // 32/10 and 28/10 (was 30/10 and 20/10): HSR turnbacks + Terminal 30-tph pooling pushed 20/10 and 30/10 onto their stand boundaries (and 24/10's 793 s move into a neighbour)
-    for (hl, hx) in [(32.0f32, 10.0f32), (28.0, 10.0), (30.0, 30.0)] {
+    for (hl, hx) in [(30.0f32, 10.0f32), (20.0, 10.0), (30.0, 30.0)] {
         let (mut w, n, local, express) = shinkansen();
         for (id, h) in [(local, hl), (express, hx)] {
             set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
@@ -543,7 +545,45 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
         assert!(diff.len() <= 1 && diff.iter().all(|(x, _)| x.1 == t.dep.to_bits()), "{hl}/{hx}: only the moved train's timetable may change: {diff:?}");
         let now = *w.svc.line_trips(&w.net, local as usize, t.draw - 600.0, t.draw + 3.0 * 3600.0).iter().find(|x| x.run == t.run && x.dep == t.dep).unwrap();
         assert!(now.next.is_some_and(|nx| now.end <= nx + 1e-3), "{hl}/{hx}: it makes its next departure ({:?} < {:?})", now.end, now.next);
+        // a load works `end_wait` out again between `retime`'s rounds: the moved train is timed on it, as before the save
+        let back = TrackWorld::new(super::super::save::decode(&super::super::save::encode(&w.net)).unwrap());
+        assert_eq!(back.svc.lines[local as usize].end_wait, w.svc.lines[local as usize].end_wait, "{hl}/{hx}: end_wait after a load");
+        assert_eq!(back.svc.line_trips(&back.net, local as usize, a, b), w.svc.line_trips(&w.net, local as usize, a, b), "{hl}/{hx}: the trips after a load");
     }
+}
+
+/// 30/10, where the locals of one run stand a headway more at its end (`end_wait`), with every one of that run's
+/// departures moved earlier (as the gap pass can move them): there is no unmoved train to size `end_wait` on, and
+/// each moved train whose own waits leave it short of its next departure runs the slot's timetable (`floor`).
+#[test]
+fn a_run_moved_whole_makes_its_next_departures() {
+    let (mut w, n, local, express) = shinkansen();
+    for (id, h) in [(local, 30.0f32), (express, 10.0)] {
+        set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
+    }
+    set_passing(&mut w, &n[1..6], true);
+    let r = (0..2).find(|&r| w.svc.lines[local as usize].end_wait[0][r] > 0.0).expect("a run standing a headway more") as u8;
+    let lat = w.svc.lattice(&w.net, local as usize).unwrap();
+    let day = DAY_REF as f64 * 86400.0;
+    let mut keys = std::collections::BTreeMap::new();
+    for t in w.svc.line_trips(&w.net, local as usize, day - 4.0 * 3600.0, day + 28.0 * 3600.0).iter().filter(|t| t.run == r) {
+        let key = moves::key_of(t.dep, lat.shift + lat.lead);
+        keys.entry((key * 10.0).round() as i64).or_insert(Move::new(r, key, -60.0, moves::MoveKind::Own, lat.row_at(t.dep) as u8));
+    }
+    w.set_moves(local as usize, keys.into_values().collect());
+    w.retime();
+    let lat = w.svc.lattice(&w.net, local as usize).map(|x| weekday(&x)).unwrap();
+    let moved = moved_places(&lat, &w.svc.moves_of(local as usize), r as usize);
+    let left: Vec<(f64, u32)> = day_deps(&lat, &[], r as usize)[0].iter().filter(|d| !moved[0].contains(&d.2)).map(|d| (d.0 - day, d.2)).collect();
+    let eff: Vec<(f64, f32)> = w.svc.moves_of(local as usize).iter().map(|m| (m.at, m.secs)).collect();
+    assert!(left.is_empty(), "every departure of run {r} moved: unmoved {left:?}, moves {eff:?}");
+    // a train missing its next departure stands at the end for the one after, a headway more (1859 s here, not 240)
+    let ls = &w.svc.lines[local as usize];
+    let hw = 3600.0 / w.net.line_tph[local as usize][0] as f64;
+    let most = slot_stand(&w.net, &w.svc, local as usize, r as usize, 0) + ls.end_wait[0][r as usize] + 0.5 * hw;
+    let trips = w.svc.line_trips(&w.net, local as usize, day + 6.0 * 3600.0, day + 14.0 * 3600.0);
+    let stands: Vec<(u8, f64)> = trips.iter().filter(|t| t.run == r && t.level == 0).map(|t| (t.var, t.next.map_or(f64::INFINITY, |nx| nx - t.draw - ls.prof_of(r as usize, 0, t.var).duration))).collect();
+    assert!(!stands.is_empty() && stands.iter().all(|s| s.1 >= TURN_MIN_S - 1.0 && s.1 <= most), "run {r}'s moved locals (timetable, stand at the end) over {most:.0} s: {stands:.0?}");
 }
 
 /// T-4442: `own_ends` rests when a headway line's stand is already long enough and only slightly

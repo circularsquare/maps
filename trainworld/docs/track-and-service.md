@@ -1377,22 +1377,29 @@ and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, 
 the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
-**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21): on a headway line with no moved trains, where some
+**Round trips on the trains' own waits** (T-3931, Anita 2026-11-21): on a headway line, where some
 train's own version still reaches an end too late for the departure the slot's train takes there (at
 10/30 one local in three waits about 6 min for its express, more than any split of the spare time
 covers), every train of that run and slot stands whole headways more at that end, as many as the latest
 train misses by (`LineSvc::end_wait`, `timing::own_ends`, over the reference weekday; a departure whose
-next is in another stretch of the day is left out, as the fleet changes there anyway). A whole headway
+next is in another stretch of the day is left out, as the fleet changes there anyway, and so is a moved
+train, which fits its move into its own stand or runs the slot's timetable (the floor below), so moving one never changes
+the line's stand, round trip or fleet, T-5536; a run and slot whose every departure is moved has none to size it on and
+stands none, and its moved trains go through the per-train floor below). A whole headway
 moves no departure, so the waits stand; the round trip grows by it, and the settle buys the trains
 (at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end). Count
 lines keep their round trips: a longer one would lower their rate and move every departure. Derived after
 each retime (`TrackWorld::retime`, at most two rounds), never saved; an existing stand that is already long enough,
 under a headway over what is wanted, and within 5% of it rests across edits (and survives a rebuild whose ends did not
 change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. **The floor**: on a line set by train
-count, or a headway line with moved trains (T-4546's per-train floor), a run whose trains on their own versions would on average stand less than that at their last
+count, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
-does a pair of lines only one of which runs its own weekends. The lie (DECISIONS 2026-11-19): riders
+does a pair of lines only one of which runs its own weekends. On any line, a moved train whose own version and the
+stand moves take from it (its own move later, or the move earlier of the departure it takes next) leave it less than
+that at its last stop runs the slot's timetable alone (T-4546); every moved train is checked, one moved earlier too, as
+`end_wait` is sized without its own waits. `end_wait` is in `timing::cluster_key`, so the second round after a load
+times the moved trains on it. The lie (DECISIONS 2026-11-19): riders
 choose, and fleets are sized, on the averages, so in a direction whose phase is not the plan's best the
 figures can differ from the drawn trains by the difference in waits. When the headways are multiples
 of each other every slower trip waits at the same stations.

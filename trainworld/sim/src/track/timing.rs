@@ -17,7 +17,7 @@
 //! Variants are derived, never saved, and worked out again after every edit has settled and its
 //! departures are placed (`retime`), for the clusters of lines timed together whose inputs moved.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use super::capacity::{FOLLOW_PASSING, FOLLOW_TIMED};
@@ -226,6 +226,8 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lat
         key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.close_stand(net, l).to_bits(), ls.is_loop() as u64, ls.one_way as u64]);
         key.extend(net.line_split_of(l).iter().map(|x| x.to_bits() as u64));
         key.extend(net.slots().map(|lev| svc.spare(net, li, lev).to_bits()));
+        // `own_ends` sets it between `TrackWorld::retime`'s rounds with nothing else read here moving
+        key.extend(ls.end_wait.iter().flatten().map(|x| x.to_bits()));
         for run in &ls.runs {
             key.extend([run.free.duration.to_bits(), run.len.to_bits(), run.free.phases.len() as u64, fold_prof(&run.free)]);
             key.extend([fold(run.segs.iter().map(|&x| x.raw() as u64)), fold(run.seg_off.iter().chain(&run.node_s).map(|x| x.to_bits()))]);
@@ -373,11 +375,27 @@ pub fn retime(net: &Network, svc: &mut Service) {
 }
 
 /// T-3931: whether `own_ends` sizes line `l`'s round trip in slot `lev` on its trains' own waits: a
-/// running headway line there, run both ways and not round, with no moved trains (those keep the
-/// per-train floor, T-4546). `floor` leaves these runs their own waits.
+/// running headway line there, run both ways and not round. `floor` leaves these runs their own
+/// waits; a moved train among them keeps the per-train floor and sizes no `end_wait`
+/// (`end_waits`), so a move never changes the line's round trip or fleet.
 fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
     let ls = &svc.lines[l];
-    ls.running && !ls.is_loop() && !ls.one_way && l < net.line_count() && net.auto_at(l, lev).is_some_and(|a| a > 0) && svc.moves.get(l).map_or(true, |m| m.is_empty())
+    ls.running && !ls.is_loop() && !ls.one_way && l < net.line_count() && net.auto_at(l, lev).is_some_and(|a| a > 0)
+}
+
+/// The stand run `r`'s trains have at its far end before their next departure on slot `lev`'s
+/// timetable (s), without `end_wait`: the line's close stand and the share of a headway line's
+/// spare time the spacing put at that end (`Service::lattice`).
+fn slot_stand(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
+    let split = net.line_split_of(l as u32)[lev] as f64;
+    svc.lines[l].close_stand(net, l as u32) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev)
+}
+
+/// What a faster train of run `r` may lose on the way over the slot's timetable and still make its
+/// next departure (`lead_in`, `following`, `tail_follow`). Leaves out `end_wait`: that is sized on
+/// these losses (`own_ends`), and a loss taking it would keep it for good.
+fn loss_slack(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> f64 {
+    (slot_stand(net, svc, l, r, lev) - TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32))).max(0.0)
 }
 
 /// T-4442: whether a line's current `end_wait` (`cur`) rests when `own_ends` wants `want` at
@@ -429,7 +447,10 @@ pub fn own_ends(net: &Network, svc: &mut Service) -> Vec<u32> {
 /// train ready at the end of its run (`LineSvc::trip_len_var` without `end_wait`) after the
 /// departure the slot's train takes there misses it by some headways, and the most any train of a
 /// run and slot misses by is its `end_wait`. Only where that departure is in the same stretch of
-/// the day: at a stretch's end the fleet changes anyway, and trains leave service there.
+/// the day: at a stretch's end the fleet changes anyway, and trains leave service there. Over the
+/// unmoved departures: a moved train fits its move into its own stand or runs the slot's timetable
+/// (`floor`), so moving one never adds or takes a headway at the line's ends. A run and slot whose
+/// every departure is moved (the gap pass can) has none to size it on, and stands none.
 fn end_waits(net: &Network, svc: &Service, l: usize) -> [[f64; 2]; SLOTS] {
     let mut out = [[0.0; 2]; SLOTS];
     if !net.slots().any(|lev| own_end_slot(net, svc, l, lev)) {
@@ -448,10 +469,11 @@ fn end_waits(net: &Network, svc: &Service, l: usize) -> [[f64; 2]; SLOTS] {
         let mut next: Vec<Dep> = vec![];
         lattice_deps_local(&lat, 1 - r, DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 2) as f64 * DAY, &mut next);
         next.iter_mut().for_each(|x| x.0 -= lat.shift);
-        let deps = day_deps(&lat, &mv, r);
+        let deps = day_deps(&lat, &[], r);
+        let moved = moved_places(&lat, &mv, r);
         for lev in net.slots().filter(|&lev| own_end_slot(net, svc, l, lev) && !ls.runs[r].pattern[lev].is_empty()) {
             let mean = ls.trip_len(net, l as u32, r, lev);
-            for &(d, hw, place) in &deps[lev] {
+            for &(d, hw, place) in deps[lev].iter().filter(|x| !moved[lev].contains(&x.2)) {
                 let v = ls.runs[r].var_at(lev, place);
                 let own = ls.prof_of(r, lev, v).duration + stand;
                 // a train whose own timetable runs no longer than the slot's mean never misses on its own waits
@@ -519,9 +541,9 @@ fn clear(svc: &mut Service, redo: &[bool]) {
 }
 
 /// The stand a run's trains have at its last stop before their next departure (s), on average over
-/// a slot's weekday departures: the line's turnaround, the share of a headway line's spare time the
-/// spacing put at that end, less how much longer the run's trains take on their own timetables
-/// than on the slot's. None for a run without variants in that slot, a loop or a line run one way.
+/// a slot's weekday departures: `slot_stand` and the run's `end_wait`, less how much longer the
+/// run's trains take on their own timetables than on the slot's. None for a run without variants
+/// in that slot, a loop or a line run one way.
 fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) -> Option<f64> {
     let ls = &svc.lines[l];
     let run = &ls.runs[r];
@@ -530,9 +552,7 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
     }
     let n = run.pattern[lev].len() as f64;
     let excess = run.pattern[lev].iter().map(|&(_, v)| ls.prof_of(r, lev, v).duration - run.prof[lev].duration).sum::<f64>() / n;
-    let split = net.line_split_of(l as u32)[lev] as f64;
-    let share = if r == 0 { split } else { 1.0 - split };
-    Some(ls.close_stand(net, l as u32) + share * svc.spare(net, l, lev) - excess)
+    Some(slot_stand(net, svc, l, r, lev) + ls.end_wait[lev][r] - excess)
 }
 
 /// T-3346 stage 2's floor, for the waits at passing stations: a run whose trains, on their own
@@ -543,7 +563,8 @@ fn stand_at_end(net: &Network, svc: &Service, l: usize, r: usize, lev: usize) ->
 /// the end for their next departure, holding up the trains behind (t2233-passing-map's 30/10).
 ///
 /// T-4546: and a moved train, whose own waits (and its own move later, or the move earlier of the departure its train takes
-/// next) would leave it short of that, runs the slot's timetable alone; the rest of the run keeps its variants.
+/// next) would leave it short of that, runs the slot's timetable alone; the rest of the run keeps its variants. Every
+/// moved train is checked, one moved earlier too: `end_wait` is sized without its own waits.
 fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice>], built: &mut Built) {
     for l in (0..svc.lines.len()).filter(|&l| redo[l]) {
         let need = TURN_MIN_S.min(svc.lines[l].close_stand(net, l as u32)) - 1.0;
@@ -560,15 +581,16 @@ fn floor(net: &Network, svc: &mut Service, redo: &[bool], lats: &[Option<Lattice
         if let (Some(lat), false) = (lats[l].as_ref(), built.moves.get(l).map_or(true, |m| m.is_empty())) {
             for r in 0..2 {
                 let (days, lost) = (built.days(lat, l as u32, r), built.lost(net, svc, lat, l as u32, r));
+                let moved = moved_places(lat, &built.moves[l], r);
                 for lev in net.slots() {
                     let ls = &svc.lines[l];
                     let run = &ls.runs[r];
-                    let split = net.line_split_of(l as u32)[lev] as f64;
-                    let at_end = ls.close_stand(net, l as u32) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev);
+                    let at_end = slot_stand(net, svc, l, r, lev) + ls.end_wait[lev][r];
+                    // a train moved earlier loses no stand, but `end_wait` is sized without its own waits
                     let drop: Vec<u32> = days[lev]
                         .iter()
                         .enumerate()
-                        .filter(|&(i, _)| lost_at(&lost, lev, i) > 0.0)
+                        .filter(|&(i, d)| lost_at(&lost, lev, i) > 0.0 || moved[lev].contains(&d.2))
                         .filter_map(|(i, d)| {
                             let v = run.var_at(lev, d.2);
                             let excess = ls.prof_of(r, lev, v).duration - run.prof[lev].duration;
@@ -618,6 +640,20 @@ fn day_deps(lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<(f64, f64, u32)>> {
     out
 }
 
+/// The places of a run's weekday departures (`day_deps`) that moves shift, per slot: in the day moved or not, and
+/// not at the same time in both.
+fn moved_places(lat: &Lattice, mv: &[Move], r: usize) -> Vec<HashSet<u32>> {
+    if mv.is_empty() {
+        return vec![Default::default(); SLOTS];
+    }
+    let (still, moved) = (day_deps(lat, &[], r), day_deps(lat, mv, r));
+    let off = |a: &[(f64, f64, u32)], b: &[(f64, f64, u32)]| {
+        let at: HashMap<u32, f64> = b.iter().map(|x| (x.2, x.0)).collect();
+        a.iter().filter(|x| at.get(&x.2).map_or(true, |&d| (d - x.0).abs() > 1e-6)).map(|x| x.2).collect::<Vec<u32>>()
+    };
+    still.iter().zip(&moved).map(|(a, b)| off(a, b).into_iter().chain(off(b, a)).collect()).collect()
+}
+
 /// T-4546: per weekday departure of a run, laid out as `day_deps` has them, the seconds of its train's stand at the
 /// far end that moves take: its own move later, and the move earlier of the departure that train takes next (the
 /// other run's departure nearest where the train would be ready with no move). Empty for a line with no moves.
@@ -658,8 +694,7 @@ fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize
             if v.is_empty() {
                 return vec![];
             }
-            let split = net.line_split_of(l as u32)[lev] as f64;
-            let ready = run.prof[lev].duration + ls.close_stand(net, l as u32) + if r == 0 { split } else { 1.0 - split } * svc.spare(net, l, lev);
+            let ready = run.prof[lev].duration + slot_stand(net, svc, l, r, lev) + ls.end_wait[lev][r];
             v.iter()
                 .map(|&(d, m)| {
                     let t = d + ready;
@@ -971,12 +1006,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
             if deps.is_empty() {
                 continue;
             }
-            // as `following`: a train losing more than its stand at the far end less `TURN_MIN_S`
-            // would miss its next departure
-            let close = fl.close_stand(net, f);
-            let split = net.line_split_of(f)[lev] as f64;
-            let at_end = close + if fr == 0 { split } else { 1.0 - split } * svc.spare(net, f as usize, lev);
-            let slack = (at_end - TURN_MIN_S.min(close)).max(0.0);
+            let slack = loss_slack(net, svc, f as usize, fr as usize, lev);
             let room = slack - 2.0 * STEP_S;
             if room <= 0.0 {
                 continue;
@@ -1173,10 +1203,7 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
             // loss, so one losing more than its stand at the far end allows over that (less
             // `TURN_MIN_S`) would miss its next departure and another train be drawn for it; past
             // this it is held behind the slower train on screen (the train guard), as before
-            let close = fl.close_stand(net, f);
-            let split = net.line_split_of(f)[lev] as f64;
-            let at_end = close + if fr == 0 { split } else { 1.0 - split } * svc.spare(net, f as usize, lev);
-            let slack = (at_end - TURN_MIN_S.min(close)).max(0.0);
+            let slack = loss_slack(net, svc, f as usize, fr as usize, lev);
             let room = d_mean + slack - 2.0 * STEP_S;
             let (lo, hi) = window(&deps, e0.duration);
             // the faster train reaching each node, the slower one leaving it
@@ -1330,10 +1357,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
             if deps.is_empty() {
                 continue;
             }
-            let close = fl.close_stand(net, f);
-            let split = net.line_split_of(f)[lev] as f64;
-            let at_end = close + if fr == 0 { split } else { 1.0 - split } * svc.spare(net, f as usize, lev);
-            let slack = (at_end - TURN_MIN_S.min(close)).max(0.0);
+            let slack = loss_slack(net, svc, f as usize, fr as usize, lev);
             let e_base = &frun.prof[lev];
             let (lo, hi) = window(&deps, e_base.duration);
             let mut slow: Vec<(f64, Vec<f64>, Train)> = vec![];
