@@ -159,7 +159,9 @@ impl TrackWorld {
         // (`timing::own_ends`), its counts follow it as the settle sizes them, and the trains are
         // timed again (a whole headway more at an end moves no departure, so this is one round
         // unless a full track keeps the train out). Not the pacing or the weekends: their rates
-        // read no headway line's count while it has the trains its headway needs.
+        // read no headway line's count while it has the trains its headway needs. T-4785: only the
+        // moved lines and those sharing track with them, in turn, are settled (`sharing_closure`):
+        // no other line's round trip moved.
         for _ in 0..OWN_END_ROUNDS {
             if self.svc.timing_held.is_some() {
                 break;
@@ -168,7 +170,9 @@ impl TrackWorld {
             if moved.is_empty() {
                 break;
             }
+            let outer = self.settle_scope.replace(self.sharing_closure(&moved));
             self.settle_unpaced(false);
+            self.settle_scope = outer;
             self.svc.note_changed(&moved);
             self.gap_and_time();
         }

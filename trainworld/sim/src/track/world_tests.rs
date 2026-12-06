@@ -326,6 +326,30 @@ mod swing_tests {
     }
 }
 
+mod scope_tests {
+    use super::*;
+    use crate::track::overtake::tests::{set_passing, shinkansen};
+
+    /// T-4785: a settle's rounds update the service only for the lines whose rates they moved; the service it leaves is
+    /// the one a full update of every line at its rates gives, to the bit (on the circling trunk of `circle_tests`).
+    #[test]
+    fn a_settle_leaves_the_service_a_full_update_gives() {
+        let (mut w, n, local, express) = shinkansen();
+        for (id, k) in [(local, 10u32), (express, 12)] {
+            w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+        }
+        let r0 = SETTLE_UPDATES.with(|c| c.get());
+        set_passing(&mut w, &n[1..6], true);
+        assert!(SETTLE_UPDATES.with(|c| c.get()) - r0 > 1, "the settle stepped");
+        let all: Vec<u32> = (0..w.net.line_count() as u32).collect();
+        let mut full = w.svc.clone();
+        full.update_scoped(&w.net, &[], &all, true, Some((&[], &[])));
+        let lines = |s: &crate::track::service::Service| s.lines.iter().map(|l| format!("{:?}", (&l.runs[0].prof, &l.runs[1].prof, &l.runs[0].holds, &l.runs[1].holds, l.round_trip))).collect::<Vec<_>>();
+        assert_eq!(lines(&w.svc), lines(&full));
+        assert_eq!(format!("{:?}", w.svc.cap.canonical()), format!("{:?}", full.cap.canonical()));
+    }
+}
+
 mod run_tests {
     use super::*;
     use crate::track::overtake::tests::{set_passing, shinkansen};

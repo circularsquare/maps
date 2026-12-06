@@ -458,7 +458,6 @@ impl TrackWorld {
     /// (`settle_owed_step`), never waits for it: they are worked out as one edit.
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
-        let (cost_before, built_before) = self.net.total_and_built_cost();
         let (inv, t, der, rows) = self.apply_checked(op, true)?;
         if !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) {
             let _ = self.apply_and_derive(inv);
@@ -466,7 +465,6 @@ impl TrackWorld {
         }
         self.impact = rows;
         let trains = !self.moves_no_train(&t, &der);
-        let (cost_after, built_after) = self.net.total_and_built_cost();
         let run = match &self.owed {
             Some(o) => o.run,
             None => {
@@ -488,7 +486,8 @@ impl TrackWorld {
             }
             None => self.owed = Some(Owed { t, der, first: self.undo.len() - 1, trains, later: 0, run, part: None }),
         }
-        Ok(Local::Answered(EditResult { dirty, cost_before, cost_after, built_before, built_after, charge: 0.0 }))
+        // (no cost sums: it charges nothing, and an answer's costs are read by no one, as `settle_owed`'s)
+        Ok(Local::Answered(EditResult { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, charge: 0.0 }))
     }
 
     /// T-4272: whether edits answered from what they touch still owe their services.
