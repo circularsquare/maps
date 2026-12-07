@@ -21,7 +21,8 @@ Ranges neither font has but Protomaps' Noto Sans Regular does (Canadian syllabic
 Buginese, Yijing) are copied from it, so the start menu's world map (Nunavut) logs no 404.
 
 Steps: download the font and its licence and OpenFreeMap's Noto ranges (cached in
-data/raw/glyphs/, 39 MB), build the extended Zen Maru keeping only the scripts above, run
+data/raw/glyphs/, 44 MB), write the page's web fonts (zenmaru_ext.write_web), build the extended Zen Maru keeping only
+the scripts above, run
 `build_pbf_glyphs` (Stadia Maps' sdf_font_tools, Rust) to render it and combine it with Noto (Zen
 Maru first) in data/work/glyphs/, then copy the ranges worth shipping. The tool: `cargo install
 build_pbf_glyphs --locked`; on Windows its bundled FreeType build needs zlib's headers, so set
@@ -48,7 +49,6 @@ WORK = HERE / "data" / "work" / "glyphs"
 OUT = HERE / "app" / "public" / "fonts"
 
 FONT_URL = "https://github.com/google/fonts/raw/main/ofl/zenmarugothic/"
-FONT_FILE = "ZenMaruGothic-Regular.ttf"
 ZEN = "ZenMaruGothic-TW-Regular"       # build_pbf_glyphs names a font's output folder after its file
 # Scripts whose glyphs come from Zen Maru: Latin, the shared digits, punctuation, symbols and marks, and the Japanese
 # ones (drawn by the browser, never fetched, kept so nothing there changes).
@@ -127,7 +127,7 @@ def glyph_ids(path):
 
 def zen_maru(path):
     """The extended Zen Maru with the code points of every other script unmapped, so Noto draws those."""
-    font = zenmaru_ext.build(RAW / "ttf" / FONT_FILE).font
+    font = zenmaru_ext.build().font
     for t in font["cmap"].tables:
         if t.isUnicode():
             t.cmap = {cp: g for cp, g in t.cmap.items() if ud.script(cp) in ZEN_SCRIPTS}
@@ -141,13 +141,15 @@ def main():
     args = ap.parse_args()
 
     # 1. Inputs, cached.
-    fetch(FONT_URL + FONT_FILE, RAW / "ttf" / FONT_FILE)
+    for style in zenmaru_ext.WEB_WEIGHT:
+        fetch(FONT_URL + zenmaru_ext.source(style).name, zenmaru_ext.source(style))
     fetch(FONT_URL + "OFL.txt", RAW / "OFL-ZenMaruGothic.txt")
     fetch(NOTO_OFL_URL, RAW / "OFL-NotoSans.txt")
     for r in range(256):
         rng = f"{r * 256}-{r * 256 + 255}"
         fetch(NOTO_URL.format(stack=urllib.parse.quote(NOTO), range=rng), RAW / "noto" / NOTO / f"{rng}.pbf")
 
+    zenmaru_ext.write_web()
     # 2. Render Zen Maru and combine it with Noto, Zen Maru first.
     if WORK.exists():
         shutil.rmtree(WORK)

@@ -1,7 +1,7 @@
 /* trainworld UI. Three colour tokens per colour theme and light or dark (--bg, --text, --accent),
    two for warnings (--bad, --warn); everything else in the UI is mixed from them. The map's own
    light and dark colours (--map-land, --map-ink) are set from game/shades.ts. Line, mode and level
-   colours never change (game/palette.ts). Nunito, Zen Maru Gothic for kana and kanji; sizes 12, 14, 18 px (16 for the top bar's figures); weights 400, 700 and 500 (the top bar's figures). No transitions. */
+   colours never change (game/palette.ts). Zen Maru Gothic (game/fonts.ts); sizes 12, 14, 18 px (16 for the top bar's figures); weights 400, 700 and 500 (the top bar's figures). No transitions. */
 
 :root,
 :root[data-theme="pink"]  { --bg: #fbf7f0; --text: #4b403a; --accent: #d9788e; }
@@ -35,7 +35,9 @@
 :root[data-shade="dark"] { --ferry-ghost: #9cc2ee; }
 
 :root {
-  --font: "Nunito", "Zen Maru Gothic", system-ui, sans-serif;
+  /* the faces every language starts with (game/fonts.ts) */
+  --latin: "Zen Maru Gothic TW", "Nunito";
+  --font: var(--latin), "Zen Maru Gothic", system-ui, sans-serif;
   --muted: color-mix(in srgb, var(--text) 58%, var(--bg));
   --rule: color-mix(in srgb, var(--text) 22%, var(--bg));
   --shade: color-mix(in srgb, var(--text) 6%, var(--bg));
@@ -47,22 +49,22 @@
      measured in these is the same whole pixels at every UI scale */
   --px: calc(1px / (var(--ui, 1) * var(--dpr, 1)));
 }
-/* T-2636, T-5212: each language's CJK/Arabic face after Nunito (so Latin and digits stay Nunito's), scoped by
+/* T-2636, T-5212: each language's CJK/Arabic face after the Latin ones (so Latin and digits stay theirs), scoped by
    document or element [lang]: Zen Maru is Japanese and lacks a third of common Simplified hanzi, so Chinese never
    falls into it. Simplified takes Hanzi Round (i18n/hanziround.css, T-2936); Traditional takes Huninn (i18n/huninn.css);
    Japanese keeps Zen Maru with explicit Japanese system fallbacks before system-ui. */
-[lang]:lang(ja) { --font: "Nunito", "Zen Maru Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Source Han Sans JP", system-ui, sans-serif; }
-[lang]:lang(zh) { --font: "Nunito", "Hanzi Round", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif; }
-[lang]:is(:lang(zh-TW), :lang(zh-Hant), :lang(zh-HK), :lang(zh-MO)) { --font: "Nunito", "Huninn", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Source Han Sans TC", system-ui, sans-serif; }
-/* T-2889: Korean takes the system's hangul face after Nunito; lines break between words, not inside one */
-[lang]:lang(ko) { --font: "Nunito", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Source Han Sans K", system-ui, sans-serif; }
+[lang]:lang(ja) { --font: var(--latin), "Zen Maru Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Source Han Sans JP", system-ui, sans-serif; }
+[lang]:lang(zh) { --font: var(--latin), "Hanzi Round", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif; }
+[lang]:is(:lang(zh-TW), :lang(zh-Hant), :lang(zh-HK), :lang(zh-MO)) { --font: var(--latin), "Huninn", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Source Han Sans TC", system-ui, sans-serif; }
+/* T-2889: Korean takes the system's hangul face after the Latin ones; lines break between words, not inside one */
+[lang]:lang(ko) { --font: var(--latin), "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Source Han Sans K", system-ui, sans-serif; }
 :root:lang(ko) body { word-break: keep-all; }
-/* T-3398: Arabic takes a clean modern Arabic face after Nunito (so Latin and digits stay Nunito's) */
-[lang]:lang(ar) { --font: "Nunito", "Cairo", "IBM Plex Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif; }
+/* T-3398: Arabic takes a clean modern Arabic face after the Latin ones (so Latin and digits stay theirs) */
+[lang]:lang(ar) { --font: var(--latin), "Cairo", "IBM Plex Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif; }
 /* Element-scoped [lang] nodes resolve their own --font instead of inheriting body's resolved font-family */
 [lang]:is(:lang(ja), :lang(zh), :lang(ko), :lang(ar)):not(:root) { font-family: var(--font); }
 /* T-2680: Huninn and Hanzi Round have no bold, and the browser's made-up bold fills in dense hanzi (圓圈, 顯); a system bold face
-   came out lighter than Huninn's regular. So no bold hanzi in Chinese (Nunito's Latin and digits keep theirs),
+   came out lighter than Huninn's regular. So no bold hanzi in Chinese (Latin and digits keep theirs),
    and a heading is told apart by size */
 [lang]:lang(zh) { font-synthesis-weight: none; }
 :root:lang(zh) .h { font-size: 16px; }
