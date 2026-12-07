@@ -48,6 +48,31 @@
       "note": "the ferry list is part of the recipe, so landing T-4710 makes any join's market_drives step re-search all 5,027 places inside its limit: run this soon after landing; fetches car_ferries.tsv again (QLever, qlever.dev) and car_ferries_extra.json (Overpass); notes/T-4710.md"
     },
     {
+      "id": "t2426-ferries",
+      "task": "T-2426",
+      "what": "the routed drives table built again with untagged ferries of 50 km or more as car ferries (Dalian - Yantai 925 -> 645 min, Algiers - Madrid 1644 -> 1546 min), every place re-searched",
+      "kind": "rebuild",
+      "after": [
+        "t4710-ferries"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/market_drives.py",
+        "build",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs"
+      ],
+      "when": "any",
+      "est_min": 120,
+      "note": "the ferry cells' hash is part of the recipe, so landing T-2426 makes any join's market_drives step re-search every place: run soon after landing; fetches the ferry list again from QLever (about 28 MB), no Overpass call; known error: Sochi coast hydrofoils count as car ferries (2-5% off drives via Abkhazia); notes/T-2426.md"
+    },
+    {
       "id": "market-check",
       "task": "T-2775",
       "what": "every registered market pack checked against the registry (read only)",

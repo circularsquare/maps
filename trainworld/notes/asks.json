@@ -1,9 +1,9 @@
 [
   {
-    "id": "a-2026-12-06-24",
-    "title": "T-5423 §3 demand-probe trim (--anita-ok)",
-    "text": "T-5423 hit the 6-run hard ceiling (17 runs, 2.0h from prior wave trims, none failures). Ok to run T-5423 §3 (~1,488L of dead #[ignore] probes in sim/src/demand/ only, zero sim/src/track/ edits) with --anita-ok?",
+    "id": "a-2026-12-06-34",
+    "title": "Re-solve Europe now for cross-border commuters, or wait",
+    "text": "Border work for Europe and Japan has landed as code but no European or Japanese zone has been re-solved since 11-28. Europe could go now (about 5 h on 8 cores): Luxembourg's incoming workers go from about 6k to about 229k, Geneva and Ticino stop running backwards; Europe then gets re-solved again when the border-factor fitting lands. Japan needs that fitting first. Go now, or wait and do both once? Recommended: go now.",
     "since": "2026-12-06",
-    "by": "gemini-orch"
+    "by": "maps-e3"
   }
 ]

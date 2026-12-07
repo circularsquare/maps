@@ -70,6 +70,8 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
 - **When a call is hers, ask and wait**: trainworld/CLAUDE.md "What waits for her word", plus a restore's `--yes` and
   any reply to a player. A pull request is never closed without a comment (11-25): the reason, thankful rather than
   apologetic, normal capitalization; closing waits for her OK on it.
+- **Text goes through Neon before she sees it** (her 12-06): any player string, changelog item or other text put to her for review gets a Gemini Neon pass first (style guide: `docs/text-style.md`).
+- **Test asks say how complete the fix is** (her 12-06): asking her to test a partial fix is fine; say "partly fixed" and what still shows until the rest lands.
 - **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 - **Her asks aren't gospel** (11-29: "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know"): say so and ask her intent before building.

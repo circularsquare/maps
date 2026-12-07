@@ -1,0 +1,14 @@
+{
+  "note": "Anita pasted this from 8800 at 887ad792d on 2026-12-06 while clicking around; all four are I3 preview rail moves, T-5544's target. Recheck once T-5544 lands.",
+  "task": "T-5477",
+  "build": "mxcmf8dx",
+  "version": "4923",
+  "at": "2026-12-07T02:09:55.091Z",
+  "breaks": [
+    {"inv": "I3", "line": null, "node": 660, "detail": "piece 556 track 0 rail moved 57.2 cm at (2752473.5, 8264534.4) (preview)", "count": 3},
+    {"inv": "I3", "line": null, "node": 777, "detail": "piece 677 track 1 rail moved 13.3 cm at (2763413.0, 8263520.9) (preview)", "count": 43},
+    {"inv": "I3", "line": null, "node": 753, "detail": "piece 654 track 0 rail moved 37.0 cm at (2762840.1, 8263484.4) (preview)", "count": 3},
+    {"inv": "I3", "line": null, "node": 759, "detail": "piece 663 track 0 rail moved 35.3 cm at (2762872.2, 8263496.6) (preview)", "count": 6}
+  ],
+  "clockTroubles": []
+}
