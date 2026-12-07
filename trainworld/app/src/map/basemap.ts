@@ -9,6 +9,10 @@
 // pipeline/glyphs.py (notes/T-056.md). MapLibre fetches one file per font stack and 256-codepoint
 // range, so the Noto fallback for scripts Zen Maru lacks is merged into those files. Kana, kanji
 // and hangul never come from them: MapLibre draws those in the browser (localIdeographFontFamily).
+//
+// T-5402: only the vector tiles come from OpenFreeMap. The style is its Positron as published
+// (`public/basemap/positron.json`, refresh by saving https://tiles.openfreemap.org/styles/positron
+// over it), and the sprite holds the one icon the restyled map still draws (`public/basemap/sprite*`).
 
 import * as maplibregl from "maplibre-gl";
 import { signal } from "@preact/signals";
@@ -20,9 +24,10 @@ import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
 import { demBytes, flattenDem, onRedraw } from "./demFlat";
 import { canvasReadsTrue } from "./canvasRead";
-import { OPENFREEMAP, TILEJSON_PROTOCOL, checkStyle, openMapTiles, routedTileJson } from "./openMapTiles";
+import { TILEJSON_PROTOCOL, openMapTiles, routedTileJson } from "./openMapTiles";
 
-const POSITRON = `${OPENFREEMAP}styles/positron`;
+/** Our own files, absolute from the page's URL so they work under /trainworld/ and on any host. */
+const local = (path: string) => new URL(path, document.baseURI).href;
 /** The one font stack every basemap label uses: Regular only, Zen Maru has no italic. */
 const FONT = ["Zen Maru Gothic Regular", "Noto Sans Regular"];
 const RTL_PLUGIN = "rtl/mapbox-gl-rtl-text.min.js";
@@ -332,13 +337,6 @@ export function loadBasemap(map: maplibregl.Map) {
   });
   map.on("idle", () => checkBasemapWait(map));
   map.on("error", () => checkBasemapWait(map));
-  // T-4275: an error before the style is in may be a blocker refusing OpenFreeMap's whole host (ui/BasemapNote.tsx)
-  let styleChecked = false;
-  map.on("error", () => {
-    if (styleChecked || styleUp(map)) return;
-    styleChecked = true;
-    void checkStyle(POSITRON);
-  });
   map.on("sourcedata", (e) => {
     if (e.sourceId !== VECTOR_SOURCE) return;
     checkBasemapWait(map);
@@ -352,8 +350,8 @@ export function loadBasemap(map: maplibregl.Map) {
   });
   // Arabic and Hebrew names (world view) are drawn unjoined and reversed without it. Lazy: fetched
   // only once such a label is on screen (memory reference_maplibre_rtl_and_name_en).
-  if (maplibregl.getRTLTextPluginStatus() === "unavailable") maplibregl.setRTLTextPlugin(new URL(RTL_PLUGIN, document.baseURI).href, true).catch(() => {});
-  map.setStyle(NO_TILES ? BLANK_STYLE() : POSITRON, { transformStyle: (_previous, next) => restyle(next) });
+  if (maplibregl.getRTLTextPluginStatus() === "unavailable") maplibregl.setRTLTextPlugin(local(RTL_PLUGIN), true).catch(() => {});
+  map.setStyle(NO_TILES ? BLANK_STYLE() : local("basemap/positron.json"), { transformStyle: (_previous, next) => restyle(next) });
   checkBasemapWait(map);
   // T-957: changes that came while there was no style (a lost context) are painted when it is back
   map.on("style.load", () => {
@@ -375,8 +373,11 @@ let missed = false;
 let shadeAs: [Shade, number] = ["light", 1];
 
 function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecification {
-  // Absolute, from the page's own URL, so it works under /trainworld/ and on any host.
-  style.glyphs = new URL("fonts/", document.baseURI).href + "{fontstack}/{range}.pbf";
+  style.glyphs = local("fonts/") + "{fontstack}/{range}.pbf";
+  style.sprite = local("basemap/sprite");
+  // a source no layer draws from (Positron's ne2_shaded) costs nothing to drop; the layers below add their own
+  const drawn = new Set(style.layers.map((l) => ("source" in l ? l.source : undefined)));
+  for (const id of Object.keys(style.sources)) if (!drawn.has(id)) delete style.sources[id];
   // T-4275: the vector tiles by whichever route a tracker list leaves open (openMapTiles.ts)
   const vector = style.sources[VECTOR_SOURCE];
   if (vector?.type === "vector" && vector.url) vector.url = routedTileJson(vector.url);

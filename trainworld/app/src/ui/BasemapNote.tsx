@@ -1,4 +1,4 @@
-// T-4275: OpenFreeMap's style or tiles refused by every route (map/openMapTiles.ts `basemapBlocked`), so the map has no
+// T-4275: OpenFreeMap's tiles refused by every route (map/openMapTiles.ts `basemapBlocked`), so the map has no
 // roads, water or labels: said at the bottom of the map once the game is ready, as DeviceNote is, until its close
 // button hides it for the rest of the load; taps go through the words. Nothing shows for a player who isn't blocked.
 
