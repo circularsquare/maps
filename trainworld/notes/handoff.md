@@ -1,25 +1,50 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 4830013e-13b4-4fdd-ac6e-9e64f884c996, name maps-e3, account 1, since 2026-12-06 20:39
-Updated: 2026-12-06 23:05 local (maps-e3 at 514k, handing over). Live state: `handoff.py status`. Knobs: `docs/orchestrator.md` "Current settings".
+Orchestrator: session 2ac4cbe4-0411-4dee-933f-cd06f4326a93, name maps-52, account 1, since 2026-12-07 00:27
+Updated: 2026-12-07 03:01 (maps-52 past 500k, handing over).
+## In flight (maps-52, handing over at 2026-12-07 03:01)
+Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figure diff perms, T-5586 board split, T-5593 ports any shore, T-5575 design rounds, T-5598 worker wildcards, T-5587 gate warns, T-5580 pair figures, T-5578 track ends, T-5590 scene library, T-5565 bus speeds (new save level), T-5583 port-rule hooks, T-5581 panel Vietnamese font, T-5573+T-5588 long trips power 8, T-5591+T-5546 station flip. brief.py --invariant now uses library scenes (her 12-07). Master 2ac2cf9bd.
+- 8800 rebuild at 2ac2cf9bd started 03:00 (snap8800 --live --broken-packs; log in maps-52's scratchpad snapbuild.log). --broken-packs because a few dozen Middle East zones' packs don't fit the committed registry (the main tree's uncommitted game json fits them). After it: write her try list (see Morning).
+- platform-joints-r2 (T-5579+T-5574, Opus, tree platform-joints): one shared join step for station placement, Construct and the price trial, after Neon FAIL x4 (blueprint loop never joined; built neighbour; two anchors; construct_cost showing $0M). Then Neon re-review + NYC figure diff (does any rail move on load?), land.
+- loop-lengthen (T-5596): r2 done (only the taken end reshaped; no rail jump; 1605 pass). Neon re-review running -> artifacts/trainworld/gemini/t5596-audit-r2.md; then land.
+- scene-migrate (T-5599 stage 1, Opus): new library scene (single into 150 m curve + loop station) + move the most-copied home-made test setups; test-only.
+- t5600-design (T-5600, Opus, --design): station direction independent of piece numbering; then Fable review, then build (likely structural).
+- trip-rows (T-5594): code done in tree trip-rows (long trips in legs both ways, LONG_LEGS); needs Neon code audit + one game run via play.mjs (its own probe was refused) + her string OK. Strings and Neon's "legs reads like transfer segments" flag go to her.
+- zenmaru-ext (T-5597, tree zenmaru-ext, uncommitted, built by Agent-tool helpers): extended font + glyphs.py builds map glyphs from it (Noto only for whole non-Latin scripts); build_pbf_glyphs 1.5.1 and skia-pathops installed. Land on her OK of artifacts/trainworld/review/zenmaru-map-sheet.png, after a Neon audit. Weak: dot below and breve+acute faint at z10.
+- dense-countryside (T-5584): stage 1 list done (tree dense-countryside, notes/T-5584.md); stage 2 waits on her.
+- border-plan (T-5548): plan revised per Fable + Carbon (tree border-plan notes/T-5548-plan.md; copy artifacts/trainworld/review/T-5548-plan.md). Stage A (targets + zero-code trials, Japan first) waits on her OK.
+- Trees to remove once safe: load-by-distance, css-split (maps-63 shells held them), track-survey, t5600-design after report, diagram-water-cache stays parked.
 
-## In flight from maps-e3 (Agent-tool subagents report to maps-e3, which forwards to you)
-- **land-round**: landing worker-rebase (T-5551), census-ghsl-check (T-2714 `--left`), outline-twice (T-5564), probe-trim (T-5423), then rebuilding 8800. The T-5557 hook patch is already applied. Once 8800 is up, tell Anita what to try: One track select fixes (T-5553), faster basemap (T-5402), water depth in the cross section (T-2754), outline files once per load (T-5564).
-- **auto-stops-on-routes** (T-5570, tree of that name, Opus): Auto mode places stops only where their mode runs. Its strings need a Neon pass before Anita sees them.
-- **airport-rail-oddities** (T-5567, tree of that name, Opus): LaGuardia rail riders with no link; Istanbul staff top-up.
-- **keep-rails-r2** (T-5544 run 2, claude_agent, inbox): 4->2 side rule + station loop meeting double. My call, told Anita: the single stays, the loop's new track goes on the side lining up with the double; a platform across a non-aligned joint is refused. After it lands, ask her to recheck her I3 "(preview)" alerts (`notes/T-5544-anita-breaks-2026-12-06.json`), saying "partly fixed" if it is.
-- **wording-sweep** (T-5568, Gemini Neon, inbox): her unit/rate/turn back/duration calls across the game.
+## Next (3 lanes)
+- Track core: land platform-joints-r2 and loop-lengthen -> T-5490 (switch rule checks on, structural, alone; sort failures into groups first; real bugs filed) -> T-5600 build (after Fable on its design) -> T-5472 -> T-5484 -> T-5486/T-5537/T-5475. T-5501 (retire track purpose, ~25 files, structural) alone, last. T-5592 folds into T-5600.
+- App / UI: T-5594 audit + game run + land; T-5597 land on her OK; board "stamp is not defined" bug in Player requests (reportItem, pasteItem: use padStamp), not filed yet.
+- Checks / data: T-5599 stages; T-5548 stage A on her OK; T-5584 stage 2 on her OK; T-5571 airport rebuild jobs (notes/T-5571/rebuildq-jobs.json); T-5582's 8 Vietnam pair merges.
+- Workers can't run new pipeline scripts they write, nor git checkout/restore: use an Agent-tool helper (orchestrator permissions) for those; helpers can edit code. Files fetched for a worker go in artifacts/trainworld/scratch/<agent>/.
 
-## Next
-1. Track: T-5544 lands -> T-5490 Stage B (I0-I4 on for all tests, T-5545's 8 tests skipped naming it, measuring run of `artifacts/trainworld/t5490/run2-parked-sim.patch`; plan `notes/T-5490-run3-diagnosis.md`) -> T-5472 -> T-5484 -> T-5537/T-5486. T-5546, T-5501, T-5442 wait for T-5544.
-2. Rebuild queue: `t2426-ferries` added. T-2714 jobs per `notes/T-2714.md` (PE, CL, SA, OM, KR rows; Egypt on its replan). Europe re-solve jobs per `notes/T-5549-state.md` if Anita says go (open ask). Queue stalls under 60 GB free.
-3. Buses T-5565: design `notes/T-5565-design.md` (+ Fable review). Waiting on her answers (speed rising with openness, busways, Articulated numbers, whether to look at the long-trip rule). Build is 2-3 h once she answers; strings via Neon.
-4. Trip panel T-5569 (`notes/T-5569.md`) and crowding hover T-5572 (`notes/T-5572.md`) wait on her answers; their label drafts need Neon first.
-5. Airports T-5571: a world_plan.py check (airport over 1M passengers in another zone than its city), then plan edits, Munich first. Mine to decide, tell her after. China prefecture lines is her open question.
-6. T-4153: one last measuring run with her OK (`--anita-ok "yeah fine for one more run"`) once the queue frees cores.
-7. Disk: T-5561 (hard links, after T-5558) later.
+## Morning for her (not yet told unless marked)
+- 8800 try list once rebuilt: bus speeds (long-distance faster in empty areas; save level raised: saves made there may not load if reverted), ports on any shore in Auto, pair hover = trip panel, track ends meet after passing tracks, station flip keeps platforms, long trips at power 8, Vietnamese letters in panels, plus maps-63's: One Track select (T-5553), faster basemap (T-5402), water depth (T-2754), outlines once (T-5564), track count keeps rails (T-5544), Auto stops only on routes (T-5570), trip panel (T-5569), wording (T-5568). After T-5544 is on 8800, ask her to recheck her I3 "(preview)" alerts (notes/T-5544-anita-breaks-2026-12-06.json), "partly fixed" if so.
+- Told her already (just repeat if asked): border plan + 2 asks; dense countryside ask; Zen Maru proof sheet; design-round counting ask; T-5594 homes ask.
+- Not yet told: Zen Maru map sheet OK to land (told at 02:34, in the For you); T-5594 strings + "legs" flag; NYC figure diff for long trips (told: long trips +10.5%, total -0.002%).
+
+## Her words (2026-12-07)
+- Never count only what came up in the new tab at a takeover: run `watch.py pending` first and ask the old session for what she told it (6 board answers were lost at this handover; now in docs/orchestrator.md "At takeover start").
+- An ask with no reply from a third party for 5 days is dead: close it (a-45, the timeout player: close 2026-12-12).
+- Border factor fitting before the Europe re-solve. Her idea: drop city-border demand falloff entirely ("randomass borders"); Fable is writing notes/border-falloff-question.md for her.
+- Ports in Auto: any shore (T-5593). Long trips both ways: whatever matches parallel cases (T-5594). Neon review on every task.
+- Gates: branch-count warns, boot retries (T-5587), spare-cores nag off, other nags kept, chores keep task numbers. Steepness 8 (T-5573 stage 2 running).
+- Border falloff: "lets try out no cut ... drop the cut/step everywhere and refit countries to match travel censuses ... for countries without travel censuses we can use a default value, or if theres like income correlation we can use a default value given their avg income." NJ/Camden: "not useful as data and we should stop thinking about it so much". "raise the us state cut from 0.23 to like 0.3". "can delete near line fade and continuous city list". "yes country borders definitely keep cut".
+- Map font: "i'd like to keep the cute map font. would we be able to extend the font ourselves?" (search for font-making tools). Noto switch does not land.
+- Handovers: "please make sure the handoff to next orchestrator doesnt miss anything ... maybe just send everything again if ur not sure if it got through" (now in docs/orchestrator.md "Your own cycling").
+- She asked how track rework will fail and how we'll help; I answered (failure list: setups, mass failures on switch-on, report-less timeouts, guesses, post-green review rounds, stale trees, refusals, T-5472 size). Report in the morning which track workers stalled.
+- She asked why the board stalled: watch.py bug (T-5595), tell her when landed.
+- Morning for her: 8800 rebuilt + try list; T-5548 plan (Fable-reviewed) + Carbon review of Fable's note; font extension plan (research/font-extension.md); T-5581 sheet; T-5568 strings still unacknowledged.
 
 ## Her words (2026-12-06)
+- Track workers are the main priority; watch them; tell her when one stalls (now a standing call).
+- Neon audit on every finished code task except UI/CSS-only, text-only, docs/notes, agent tooling/checks.
+- No change to repeated-run gating without her explicit OK. Design rounds don't count as tries.
+- Long trips: same curve as city trips, own steepness, a bit steeper; guesses (not targets) 120 km/h line 50-70% of trips between served places, 60 km/h about 5%.
+- Leave LaGuardia and Istanbul staff as is. China zones: keep metro areas whole. Ports in Auto: open (a-48).
 - Any text she reviews gets a Neon pass first (`docs/text-style.md`, the style guide). Units "18 m", "3.2 km"; rates "per hour" or "/ hour"; "turn back"; durations "1h 5min".
 - Gemini through `agy` is fine for a Claude orchestrator. Agent count 1-7; lots of parallel non-track work is fine. Track lane: structural alone, up to 3 small fixes.
 - A task stopped at the 6-run ceiling goes to her at once; unanswered, raise it at her next general-update ask. At the ceiling with nothing wrong, split by landing.
