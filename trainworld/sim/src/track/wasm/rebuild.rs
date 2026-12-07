@@ -340,7 +340,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
         // `last_node`, the node after the last
         let all_whole = |run: &mut Run, upto: usize, last_node: bool| {
             for (k, &(e, p)) in chain[..upto].iter().enumerate() {
-                run.ops.extend(whole_at(net, e, l).map(|d| Op::Edge { id: e, data: Some(d) }));
+                run.ops.extend(whole_at(net, e, l).into_iter().flat_map(|d| Op::lay(e, d)));
                 run.edges.push((e, p, net.edge_len[e as usize]));
                 let m = other(e, p);
                 if k + 1 < upto || last_node {
@@ -371,7 +371,7 @@ fn beyond(net: &Network, cand: &[u32], level: Option<Lv>, built_ok: bool, joints
             let reach_m = if net.platform_len(m) > 0 { net.platform_reach(m) } else { 0.0 };
             if let Some((d, c)) = ramp_in(net, e, p, l, reach, reach_m) {
                 all_whole(&mut run, k, true);
-                run.ops.push(Op::Edge { id: e, data: Some(d) });
+                run.ops.extend(Op::lay(e, d));
                 run.edges.push((e, p, c));
                 found = true;
                 break;
@@ -847,10 +847,10 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
     }
 }
 
-/// The op that puts `e` on the plan's settings, None when it has them already.
-fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
-    let mut d = net.edge_data(e)?;
-    let mut changed = false;
+/// The ops putting `e` on the plan's settings (none if it has them), marked laid for a new level or tracks laid beside.
+fn edge_ops(net: &Network, w: Want, e: u32) -> Vec<Op> {
+    let Some(mut d) = net.edge_data(e) else { return vec![] };
+    let (mut changed, mut laid) = (false, false);
     // judged on the piece as it is: a type change and a track count change go together
     let (wider, fewer) = (wider_ok(net, &d, w, e), fewer_ok(&d, w) && w.stay.binary_search(&e).is_err());
     let retype = w.kind.filter(|&k| kind_ok(&d, w) && d.kind != k);
@@ -859,7 +859,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
             for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
                 p.level = level;
             }
-            changed = true;
+            (changed, laid) = (true, true);
         }
     }
     if wider {
@@ -868,7 +868,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
         for r in d.tracks.recs_mut() {
             r.end = [0; 2];
         }
-        changed = true;
+        (changed, laid) = (true, true);
     } else if fewer {
         let target = w.tracks.unwrap();
         d.tracks = if target == 1 { d.tracks.single_at(d.tracks.middle()[usize::from(!w.left.contains(&e))]) } else { d.tracks.without(&fewer_gone(net, w, e), net.right_hand) };
@@ -878,7 +878,7 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
         d.kind = k;
         changed = true;
     }
-    changed.then_some(Op::Edge { id: e, data: Some(d) })
+    if !changed { vec![] } else if laid { Op::lay(e, d).to_vec() } else { vec![Op::Edge { id: e, data: Some(d) }] }
 }
 
 /// R3: piece `e`'s tracks `t` widened to `w.tracks` beside the rails it has, an odd new one on the side `w.left` names.
@@ -1131,7 +1131,7 @@ fn groups(net: &Network, cand: &[u32], w: Want, bey: &Beyond) -> Vec<(Vec<u32>, 
         out[g].0.push(cand[i]);
         match w.cuts.iter().find(|c| c.edge == cand[i]) {
             Some(c) => out[g].1.extend(c.ops.iter().cloned()),
-            None => out[g].1.extend(edge_op(net, w, cand[i])),
+            None => out[g].1.extend(edge_ops(net, w, cand[i])),
         }
     }
     for &n in &nodes {
@@ -1186,7 +1186,7 @@ impl TrackApi {
         let (cuts, stay, fresh) = self.passing_cuts(&doubles, level, kind, &left);
         let w = Want { level, kind, tracks, stations: &stations, ext: &[], cuts: &cuts, stay: &stay, left: &left };
         let net = &self.w.net;
-        keep.extend(stay.iter().filter(|&&e| edge_op(net, w, e).is_none()).map(|&e| (e, "Passing"))); // T-5439: else unchanged
+        keep.extend(stay.iter().filter(|&&e| edge_ops(net, w, e).is_empty()).map(|&e| (e, "Passing"))); // T-5439: else unchanged
         keep.sort_unstable_by_key(|k| k.0);
         let mut cand = want.clone();
         // a piece that cannot take the track count asked for is refused whole, level and type included
@@ -1348,10 +1348,10 @@ impl TrackApi {
         }
         // alone with the ends kept, twice, since a ramp may fit only once its neighbour has changed
         let net = &self.w.net;
-        let solo: Vec<(u32, Op)> = todo
+        let solo: Vec<(u32, Vec<Op>)> = todo
             .iter()
-            .filter_map(|&e| match (w.level.is_some() && !cornerless(net, e) && !families, edge_op(net, w, e)) {
-                (true, Some(op)) => Some((e, op)),
+            .filter_map(|&e| match (w.level.is_some() && !cornerless(net, e) && !families, edge_ops(net, w, e)) {
+                (true, ops) if !ops.is_empty() => Some((e, ops)),
                 _ => {
                     refused.push(e);
                     root.push(e);
@@ -1367,7 +1367,7 @@ impl TrackApi {
             let mut rest = vec![];
             for (e, op) in todo {
                 let mut more = take.clone();
-                more.push(op.clone());
+                more.extend(op.iter().cloned());
                 keep_rebuild_conns(&self.w.net, &mut more);
                 match try_ops(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
@@ -1645,7 +1645,7 @@ impl TrackApi {
         }
         let mut next = self.w.net.next_end;
         for (e, mut ops, ids, single, cut_nodes) in todo {
-            // every single part keeps the same track, the one `edge_op` would (a split keeps slot i as slot i)
+            // every single part keeps the same track, the one `edge_ops` would (a split keeps slot i as slot i)
             let slot = self.w.net.edge_recs[e as usize].middle()[usize::from(!left.contains(&e))];
             match self.w.trial_light(Op::Batch(ops.clone()), |tw| ids.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
                 Ok((_, Some(mut ds))) => {

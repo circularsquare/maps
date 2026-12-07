@@ -88,12 +88,12 @@ impl TrackWorld {
             let info = impact::op_info(&self.net, &op);
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
-        let sent = rerouted.then(|| op.clone());
+        let laid = rerouted.then(|| marked(&op));
         let cuts = if rerouted { super::join::cut_nodes(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch)?;
-        // T-5474 (R4): the ends of the track the edit laid are stored where they meet the rails across, in the same edit;
-        // undo and redo put back the records as they were
-        if let Some(laid) = sent.map(|op| laid_by(&op, &inv)) {
+        // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
+        // they meet the rails across, in the same edit; undo and redo put back the records as they were
+        if let Some(laid) = laid {
             let ops = self.end_ops(&laid);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
@@ -391,58 +391,23 @@ impl TrackWorld {
     }
 }
 
-/// The pieces `op` (applied, its inverse `inv`) lays: new ones, and live ones it rebuilds (ends, curve
-/// or tracks). Records it sets itself are stored as given, and a piece it only reconnects, rejoins or turns one-way keeps
-/// its rails. Each `Op::Edge` is judged against the piece as it was just before it (the records an earlier op of
-/// the batch gave it, such as a split slicing its piece's onto both halves, are the piece's, not set by this one).
-/// A piece that takes in pieces the edit laid (`Op::JoinSpread`, as a lengthened loop its newly doubled stretch) keeps
-/// its records as given but for its ends that are now theirs, which are laid, and its ramps at the joints with them.
-fn laid_by(op: &Op, inv: &Op) -> LaidEnds {
-    fn rebuilt(old: Option<&super::net::EdgeData>, d: &super::net::EdgeData) -> bool {
-        let Some(old) = old else { return d.tracks.eases().is_empty() };
-        let (new, was) = (&d.tracks, &old.tracks);
-        let given = new.eases() != was.eases() && !new.eases().is_empty();
-        let laid_again = (d.a, d.b) != (old.a, old.b)
-            || d.pis != old.pis
-            || d.thru != old.thru
-            || new.n() != was.n()
-            || (0..new.recs().len()).any(|s| new.recs()[s].key != was.recs()[s].key || new.slot_off_m(s) != was.slot_off_m(s));
-        laid_again && !given
-    }
-    // (`apply_raw`: an `Op::Edge`'s inverse is the piece as it was, first in a batch putting back pruned spreads; a
-    // batch's is its ops' inverses in reverse)
-    fn was(inv: &Op) -> Option<&super::net::EdgeData> {
-        match inv {
-            Op::Edge { data, .. } => data.as_ref(),
-            Op::Batch(v) => v.first().and_then(was),
-            _ => None,
-        }
-    }
-    fn walk(op: &Op, inv: &Op, pieces: &mut Vec<u32>, laid: &mut LaidEnds) {
-        match (op, inv) {
-            (Op::Edge { id, data: Some(d) }, _) if rebuilt(was(inv), d) => pieces.push(*id),
-            (Op::JoinSpread { target, parts }, _) => {
-                // (`parts`: (piece, flip, its length, where it starts along `target`, keys), in `target`'s order)
-                let total = parts.iter().map(|p| p.3 + p.2).fold(0.0, f64::max);
-                let own = parts.iter().find(|p| p.0 == *target).map_or(0.0, |p| p.3);
-                laid.joints.iter_mut().filter(|j| j.0 == *target).for_each(|j| j.1 += own);
-                for &(_, _, len, at, _) in parts.iter().filter(|p| p.0 != *target && pieces.contains(&p.0)) {
-                    let t = *target;
-                    if at <= 1e-3 { laid.ends.push(t << 1) } else { laid.joints.push((t, at, 1)) }
-                    if at + len >= total - 1e-3 { laid.ends.push(t << 1 | 1) } else { laid.joints.push((t, at + len, 0)) }
-                }
+/// T-5724: what `op` marks laid (`Op::Laid`), put together.
+fn marked(op: &Op) -> LaidEnds {
+    fn walk(op: &Op, laid: &mut LaidEnds) {
+        match op {
+            Op::Laid(l) => {
+                laid.ends.extend(&l.ends);
+                laid.joints.extend(&l.joints);
             }
-            (Op::Batch(v), Op::Batch(w)) if v.len() == w.len() => v.iter().zip(w.iter().rev()).for_each(|(o, i)| walk(o, i, pieces, laid)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, laid)),
             _ => {}
         }
     }
-    let (mut pieces, mut laid) = (vec![], LaidEnds::default());
-    walk(op, inv, &mut pieces, &mut laid);
-    laid.ends.extend(LaidEnds::of(&pieces).ends);
-    laid.ends.sort_unstable();
-    laid.ends.dedup();
+    let mut laid = LaidEnds::default();
+    walk(op, &mut laid);
     laid
 }
+
 
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.
 /// What a second batch inside one edit touched and derived, put with the first's.

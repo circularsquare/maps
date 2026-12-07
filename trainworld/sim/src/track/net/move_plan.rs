@@ -286,8 +286,9 @@ impl Network {
             if let Some(mut ed) = self.edge_data(e) {
                 ed.pis = pis.clone();
                 // T-5418b: the stored records stretched onto the reshaped piece, as a frame conversion does (`save/frame.rs`),
-                // so each end keeps its value
-                if !ed.tracks.eases().is_empty() {
+                // so each end keeps its value; a piece with none is laid again
+                let laid = ed.tracks.eases().is_empty();
+                if !laid {
                     let at = |n: u32| {
                         let (x, y, lv) = plan.nodes.get(&n).copied().unwrap_or((self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize]));
                         Pi::new(x, y, 0.0, lv)
@@ -304,7 +305,7 @@ impl Network {
                 }
                 ed.kind = *kind;
                 ed.thru.clear();
-                ops.push(Op::Edge { id: e, data: Some(ed) });
+                if laid { ops.extend(Op::lay(e, ed)) } else { ops.push(Op::Edge { id: e, data: Some(ed) }) }
             }
         }
         let mut faced_done = BTreeSet::new();

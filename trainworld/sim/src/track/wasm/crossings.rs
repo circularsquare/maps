@@ -307,7 +307,7 @@ impl TrackApi {
             }
             self.tight_for(e, d.tracks.outer_off_m(), clear_off, kind_min_radius(d.kind))?;
             at_slot.push((e, s));
-            ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
+            ops.extend(Op::lay(e, EdgeData { tracks, ..d }));
         }
         // stations at the segment's nodes: a station by the node's axis where a way gets two tracks takes its
         // platforms by slot (`check_node`); one by slot has its slots moved past the new track
@@ -693,7 +693,7 @@ impl TrackApi {
             let id = self.w.net.alloc_edge();
             ne.push(id);
             let (na, nb) = (a.map_or(nodes[i], |o| o.0), b.map_or(nodes[i + 1], |o| o.0));
-            ops.push(Op::Edge { id, data: Some(EdgeData { a: na, b: nb, tracks: Tracks::new(2), pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, limit: 0, ramp: 0, bundle: pair[1] }) });
+            ops.extend(Op::lay(id, EdgeData { a: na, b: nb, tracks: Tracks::new(2), pis: ex[1..ex.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind: pair_kind(self.w.net.edge_kind[run[i].0 as usize]), sep: false, day: 0, limit: 0, ramp: 0, bundle: pair[1] }));
         }
         Ok((Op::Batch(ops), nn, ne))
     }

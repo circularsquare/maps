@@ -134,7 +134,7 @@ impl TrackApi {
             (first.a, first.b, second.a) = (m, n, n);
             (second, first)
         };
-        let mut ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }];
+        let mut ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }, Op::Laid(LaidEnds::of(&[e2]))];
         ops.extend(spread_ops);
         Some((ops, m, old.x, old.y))
     }
@@ -668,6 +668,7 @@ impl TrackApi {
     pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
         let laid = self.tracks_spaced(tracks);
+        let first = edges.len();
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
             let to = if k + 1 == pieces.len() {
@@ -684,6 +685,7 @@ impl TrackApi {
             ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
+        ops.push(Op::Laid(LaidEnds::of(&edges[first..])));
     }
 
     /// Draw a route as blueprint (one undoable edit). Same arguments as `preview_route`.

@@ -114,7 +114,18 @@ pub enum Op {
         /// `(old_piece, flip, old_len, offset_on_target, key_map: Vec<(old_key, new_key)>)`
         parts: Vec<(u32, bool, f64, f64, Vec<(u8, u8)>)>,
     },
+    /// T-5724: the track ends the edit lays, marked by the code that lays them, as the network holds them once the
+    /// batch is applied: a forward edit stores them meeting the rails across their nodes (`TrackWorld::end_ops`).
+    /// Applying it changes nothing.
+    Laid(super::ends::LaidEnds),
     Batch(Vec<Op>),
+}
+
+impl Op {
+    /// T-5724: piece `id` laid as `data`, its ends marked laid.
+    pub fn lay(id: u32, data: EdgeData) -> [Op; 2] {
+        [Op::Edge { id, data: Some(data) }, Op::Laid(super::ends::LaidEnds::of(&[id]))]
+    }
 }
 
 /// T-3646: what a settle and the departures' placing leave on one line, weekdays and weekends, as

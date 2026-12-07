@@ -389,6 +389,7 @@ impl TrackWorld {
                 let tracks = loop_tracks(&self.net, p, &d.tracks, d.built && !free(&self.net, p));
                 Some(Op::Edge { id: p, data: Some(EdgeData { tracks, ..d }) })
             })
+            .chain([Op::Laid(crate::track::ends::LaidEnds::of(parts))])
             .collect()
     }
 

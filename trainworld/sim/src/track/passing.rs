@@ -272,6 +272,7 @@ impl TrackWorld {
             laid.push((e, keys, left, tracks.n() as usize));
             ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
         }
+        ops.push(Op::Laid(crate::track::ends::LaidEnds::of(parts)));
         let mut at = sd.at.clone();
         match net.anchor_of(n) {
             Some((e, mid)) => {

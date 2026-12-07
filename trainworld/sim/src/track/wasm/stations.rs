@@ -1588,13 +1588,22 @@ impl TrackApi {
                 }
             }
         };
-        let (mut seen, mut joins) = (vec![], vec![]);
+        let (mut seen, mut joins, mut laid) = (vec![], vec![], LaidEnds::default());
         for (e, s, reach) in places {
             if seen.contains(&e) || !self.w.net.edge_ok(e) {
                 continue;
             }
             seen.push(e);
-            if let Some((more, _)) = self.w.unjoin_near_after(e, s, reach, &joins) {
+            if let Some((more, at)) = self.w.unjoin_near_after(e, s, reach, &joins) {
+                // the doubled stretches it takes in are laid: its ends on their side, and its own ramps where they meet
+                let net = &self.w.net;
+                let (before, len) = (at - s, net.edge_len[e as usize]);
+                let took: f64 = more.iter().filter_map(|o| if let Op::Edge { id, data: None } = o { Some(net.edge_len[*id as usize]) } else { None }).sum();
+                let grew = [before, took - before].map(|m| m > 1e-3);
+                for k in extends.iter().filter(|x| x.0 == e && grew[x.1 as usize]).map(|x| x.1) {
+                    laid.ends.push(e << 1 | k);
+                    laid.joints.push((e, if k == 0 { before } else { before + len }, k as usize));
+                }
                 joins.extend(more);
             }
         }
@@ -1621,6 +1630,7 @@ impl TrackApi {
         ops.extend(edges);
         ops.extend(rekey);
         ops.extend(joins);
+        ops.push(Op::Laid(laid));
         ops.push(Op::Station { node, data: Some(d) });
         Some((Op::Batch(ops), fresh))
     }

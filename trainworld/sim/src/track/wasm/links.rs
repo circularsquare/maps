@@ -328,6 +328,7 @@ impl TrackApi {
                     d.kind = *kind;
                     d.thru.clear();
                     changed = true;
+                    ops.push(Op::Laid(LaidEnds::of(&[e])));
                 }
                 // T-4085: and the tracks still in the blueprint on constructed track
                 if edges.contains(&e) && (!d.built || d.tracks.any_planned()) {

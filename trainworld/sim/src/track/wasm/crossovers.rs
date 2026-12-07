@@ -840,7 +840,7 @@ impl TrackApi {
         let data = crossover_single_data(a.0, b.0, pis, single_id, off_a, off_b, way, built, halves[1].kind, halves[1].ramp);
         let mut ops = splits;
         ops.extend([e, e1, e2].into_iter().zip(halves.clone()).map(|(id, d)| Op::Edge { id, data: Some(d) }));
-        ops.push(Op::Edge { id: single, data: Some(data) });
+        ops.extend(Op::lay(single, data));
         ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
         let verts = self.crossover_s(e, [(a.1.x, a.1.y, a.1.level), (b.1.x, b.1.y, b.1.level)], slots, n);
         Ok(PlannedCrossover {
@@ -1204,7 +1204,7 @@ impl TrackApi {
                 ops.push(Op::Edge { id, data: Some(d) });
             }
         }
-        ops.push(Op::Edge { id: single, data: Some(data) });
+        ops.extend(Op::lay(single, data));
         ops.push(Op::Conns { node: n_a, conns: conns_a });
         ops.push(Op::Conns { node: n_b, conns: conns_b });
 
@@ -1855,11 +1855,7 @@ impl TrackApi {
             conns1.push((end_n1, single_id));
             conns2.push((end_n2, single_id + 1));
         }
-        let ops = vec![
-            Op::Edge { id: single, data: Some(data) },
-            Op::Conns { node: n1, conns: conns1 },
-            Op::Conns { node: n2, conns: conns2 },
-        ];
+        let ops = [Op::lay(single, data), [Op::Conns { node: n1, conns: conns1 }, Op::Conns { node: n2, conns: conns2 }]].concat();
         Some((ops, vec![single], (single, single_id)))
     }
 

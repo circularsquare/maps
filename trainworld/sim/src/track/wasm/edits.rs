@@ -522,9 +522,9 @@ impl TrackApi {
         let verts = vertices_of(net, &d, &moved);
         let (tracks, kind) = (d.tracks.n(), d.kind);
         if moved.is_empty() {
-            return Ok(Reshape { op: Op::Edge { id, data: Some(d) }, verts, tracks, kind, before: vec![], after: vec![] });
+            return Ok(Reshape { op: Op::Batch(Op::lay(id, d).to_vec()), verts, tracks, kind, before: vec![], after: vec![] });
         }
-        let mut ops = vec![];
+        let mut ops = vec![Op::Laid(LaidEnds::of(&[id]))];
         for &(n, x, y) in &moved {
             let mut nd = net.node_data(n).ok_or(Issue::NoSuchNode { node: n })?;
             nd.x = x;
@@ -648,7 +648,7 @@ impl TrackApi {
         for p in d.pis.iter_mut().chain(d.thru.iter_mut()) {
             p.level = Lv::of_levels(level);
         }
-        self.run(Op::Edge { id, data: Some(d) })
+        self.run(Op::Batch(Op::lay(id, d).to_vec()))
     }
 
     // ---- dragging a blueprint node (T-093)
@@ -950,6 +950,8 @@ impl TrackApi {
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
+        let laid: Vec<u32> = rigid.iter().copied().chain(reshaped.iter().map(|r| r.0)).collect();
+        ops.push(Op::Laid(LaidEnds::of(&laid)));
         let ways: Vec<(u32, &[Pi])> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].0[..])).collect();
         ops.extend(self.anchors_slid(all, &kept, dx, dy, built_ok, &ways)?);
         Ok((Op::Batch(ops), shapes, rigid))

@@ -27,10 +27,11 @@ const LEAD_M: f64 = 0.5;
 /// End moves owed per (piece, track key), m at its a and b, before they are stored.
 type Owed = HashMap<(u32, u8), [f64; 2]>;
 
-/// What an edit laid (`laid_by`), for `end_eases`: the track ends it laid (`edge << 1 | end`), and the joints where a
-/// piece took in track the edit laid (a lengthened loop its newly doubled stretch): `(piece, chainage m, side)`, the
-/// piece's records whose window's `side` bound is the joint (side 0: starting at it) losing their ramp there.
-#[derive(Debug, Default)]
+/// What an edit laid, marked on it by the code that lays the track (`Op::Laid`), for `end_eases`: the track ends it laid
+/// (`edge << 1 | end`), and the joints where a piece took in track the edit laid (a lengthened loop its newly doubled
+/// stretch): `(piece, chainage m, side)`, the piece's records whose window's `side` bound is the joint (side 0: starting
+/// at it) losing their ramp there.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidEnds {
     pub ends: Vec<u32>,
     pub joints: Vec<(u32, f64, usize)>,

@@ -820,6 +820,7 @@ impl TrackWorld {
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
+            Op::Laid(_) => Op::Batch(vec![]),
             Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
             Op::JoinSpread { target, parts } => {
                 let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];

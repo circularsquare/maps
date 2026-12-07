@@ -684,7 +684,7 @@ impl TrackApi {
         }
         leg_tracks.recs_mut()[0].end[1] = leg_j3_id;
         let pis = shape[1..shape.len() - 1].to_vec();
-        ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
+        ops.extend(Op::lay(leg, EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }));
         if let Some((pt, lt, mut conns)) = joined {
             conns.push((plain_id.min(pt), plain_id.max(pt)));
             conns.push((leg_id.min(lt), leg_id.max(lt)));

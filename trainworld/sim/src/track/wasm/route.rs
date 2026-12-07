@@ -1059,7 +1059,7 @@ impl TrackApi {
                 ops.push(Op::Edge { id, data: Some(d) });
             }
         }
-        ops.push(Op::Edge { id: single, data: Some(data) });
+        ops.extend(Op::lay(single, data));
         ops.push(Op::Conns { node: plan.n_bundle, conns: conns_bundle });
         ops.push(Op::Conns { node: n_merge, conns: conns_merge });
 
@@ -1444,27 +1444,22 @@ impl TrackApi {
         // offset, using the unified `taper_lens` rule (so both ends align exactly in preview and placed track without
         // pinching short pieces or moving existing rails).
         if !quad && !self.route_pieces.is_empty() {
-            let k_tr = tracks as usize;
+            let (k_tr, mut pinned) = (tracks as usize, vec![]);
             let last_idx = pieces.len() - 1;
             let end_pieces: Vec<usize> = if last_idx == 0 { vec![0] } else { vec![0, last_idx] };
             for p_idx in end_pieces {
                 let ta = if p_idx == 0 { end_targets[0].as_deref().filter(|t| t.len() == k_tr) } else { None };
                 let tb = if p_idx == last_idx { end_targets[1].as_deref().filter(|t| t.len() == k_tr) } else { None };
-                if ta.is_none() && tb.is_none() {
-                    continue;
-                }
-                let e_new = self.route_pieces[p_idx];
-                let pv = &pieces[p_idx].0;
-                if pv.len() < 2 {
-                    continue;
-                }
-                let piece_len = self.w.net.fit(pv).len;
-                if piece_len <= 1e-6 {
-                    continue;
-                }
+                let (e_new, pv) = (self.route_pieces[p_idx], &pieces[p_idx].0);
+                let Some(piece_len) = (pv.len() >= 2 && (ta.is_some() || tb.is_some())).then(|| self.w.net.fit(pv).len).filter(|&l| l > 1e-6) else { continue };
                 if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
                     crate::track::lateral::pin_end_ramps(&mut d.tracks, [ta, tb], piece_len);
+                    pinned.extend([ta, tb].iter().enumerate().filter(|x| x.1.is_some()).map(|(w, _)| e_new << 1 | w as u32));
                 }
+            }
+            // (an end the route eases onto its rail itself is stored as given, R7)
+            for l in ops.iter_mut().filter_map(|o| if let Op::Laid(l) = o { Some(l) } else { None }) {
+                l.ends.retain(|c| !pinned.contains(c));
             }
         }
         let seen = laid.unwrap_or_else(|| verts.clone());
@@ -2615,6 +2610,10 @@ impl TrackApi {
         }
         ops.push(split);
         ops.push(Op::Edge { id: far_id, data: Some(far) });
+        // (the far half's outer end is the piece's: laid only if the route still marks it, R7)
+        let outer = ops.iter().any(|o| matches!(o, Op::Laid(l) if l.ends.contains(&(piece << 1 | (1 - w) as u32))));
+        let far_ends = [far_id << 1 | w as u32].into_iter().chain(outer.then_some(far_id << 1 | (1 - w) as u32));
+        ops.push(Op::Laid(LaidEnds { ends: LaidEnds::of(&laid.iter().map(|l| l.0).collect::<Vec<_>>()).ends.into_iter().chain(far_ends).collect(), joints: vec![] }));
         for (id, d) in laid {
             if !self.route_pieces.contains(&id) {
                 self.route_pieces.push(id);

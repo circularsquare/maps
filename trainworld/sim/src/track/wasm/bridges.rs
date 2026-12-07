@@ -123,7 +123,7 @@ impl TrackApi {
             }
             _ => return None,
         }
-        ops.push(Op::Edge { id: e, data: Some(d) });
+        ops.extend(Op::lay(e, d));
         Some(ops)
     }
 

@@ -351,7 +351,7 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
         // A middle PI: the first and last set the heading at the nodes.
         let k = d.pis.len() / 2;
         d.pis[k].x = quant(d.pis[k].x + 3.0);
-        Op::Edge { id: e, data: Some(d) }
+        Op::Batch(Op::lay(e, d).to_vec())
     };
     let l0 = (0..w.net.line_count() as u32).find(|&l| w.svc.lines[l as usize].ok).unwrap();
     out += &format!(
@@ -380,6 +380,7 @@ pub fn run(km: f64, stations: usize, lines: usize, reps: usize) -> (String, Vec<
             Op::Node { id: a, data: Some(NodeData { x: far, y: 0.0, level: Lv::GROUND, flying: false }) },
             Op::Node { id: b, data: Some(NodeData { x: far + 3000.0, y: 4000.0, level: Lv::GROUND, flying: false }) },
             Op::Edge { id: e, data: Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![Pi::new(far + 3000.0, 0.0, 0.0, Lv::GROUND)], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) },
+            Op::Laid(super::ends::LaidEnds::of(&[e])),
         ])
     });
     out += &report("delete the busiest edge (lines reroute or break)", &mut w, &|_| Op::DeleteEdge { id: busiest });

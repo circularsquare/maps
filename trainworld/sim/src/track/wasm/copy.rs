@@ -313,7 +313,7 @@ impl TrackApi {
             }
             // T-3973: a purpose names the source game's lines
             d.tracks.recs_mut().iter_mut().for_each(|t| t.only = 0);
-            ops.push(Op::Edge { id, data: Some(d) });
+            ops.extend(Op::lay(id, d));
         }
         // and each pasted node's pairs of them
         for (&n, &id) in &ids.node {

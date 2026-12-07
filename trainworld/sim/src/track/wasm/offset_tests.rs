@@ -1946,7 +1946,7 @@ fn t5418_side_joined(a: &mut TrackApi, e: u32, n: u32, side: crate::track::track
     // (clearing `off` moves the laid single onto its centre line on purpose, 136.7 cm in scene 1; `set_join` alone moves no rail)
     let was = a.w.invariants;
     a.w.invariants = false;
-    a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    a.w.apply(Op::Batch(Op::lay(e, d).to_vec())).unwrap();
     a.w.invariants = was;
 }
 
@@ -2154,7 +2154,7 @@ fn t5427_overfull_joint_is_not_joinable() {
 }
 
 /// T-5474 (R7): an edit that sets a piece's records itself (here half its end's ease) stores them as given, nothing laid
-/// on top (`laid_by`), and the single keeps its rail wherever it is split.
+/// on top (it marks nothing laid, `Op::Laid`), and the single keeps its rail wherever it is split.
 #[test]
 fn t5474_set_records_are_stored_as_given() {
     use crate::track::lateral::{Shape, TrackEase};
@@ -2272,6 +2272,29 @@ fn t5596_lengthened_loop_meets_at_its_new_ends_and_runs_on_unbroken() {
             }
         }
     }
+}
+
+/// T-5724 (R4): the code that lays track marks it on the edit (`Op::Laid`), so every end the player's tools lay meets
+/// the rail across its node (`end_eases` over every piece owes nothing), also after the two edits whose laid track was
+/// once guessed wrong: passing tracks cut out of `double_line`'s Mid and laid wider, and `single_loop`'s loop lengthened
+/// to 200 m, joining its newly doubled stretches into the loop's piece.
+#[test]
+fn t5724_laid_ends_meet_after_passing_tracks_and_a_lengthened_loop() {
+    use crate::track::wasm::test_util::scenes::{double_line, single_loop};
+    let meets = |a: &TrackApi, label: &str| {
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
+        assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
+    };
+    let mut d = double_line();
+    meets(&d.a, "double_line");
+    assert_eq!(d.a.add_passing_tracks(&[d.mid]), 0, "{}", d.a.issues());
+    meets(&d.a, "double_line, passing tracks at Mid");
+    let mut s = single_loop();
+    meets(&s.a, "single_loop");
+    let name = s.a.w.net.station_name(s.loop_station).to_string();
+    assert_eq!(s.a.set_station_props(s.loop_station, 200, name), 0, "{}", s.a.issues());
+    meets(&s.a, "single_loop, the loop lengthened");
 }
 
 /// T-5578 (R4, R6), on the `single_curve` scene: the loop the station tool lays on a two-way single running into a
