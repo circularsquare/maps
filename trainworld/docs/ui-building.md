@@ -361,7 +361,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   the map, which includes over the view tabs or any other control laid on it. A track click on one starts or continues the route from it; with the
   station tool a spot within half a platform of one puts the station at the line's end, its platform running
   back along the track through the joints of a drawn route as a platform on a piece does [T-860, T-1870].
-  The markers take no presses, and show from zoom 9. The track tool also shows the select tool's
+  The markers take no presses, and show from zoom 9. The track tool also shows
   squares at every draggable blueprint point ([below](#reshaping-blueprint)); a blueprint loose end
   has its square in the accent colour in place of the ring, which stays for built loose ends [T-1811].
 - **The tag by the cursor** [T-411, T-526] has two lines: the segment's length, average cost
@@ -1128,14 +1128,18 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 [T-064, T-071, T-092, T-093; `map/edgeEdit.ts`, `map/nodeDrag.ts`; rules in
 [track-and-service.md](track-and-service.md) 6.1]
 
-- With the select tool, a selected blueprint stretch shows its corners as small hollow diamonds [T-2977]); any blueprint track end, junction or station can be
-  dragged. The cursor is a grab cursor over a node or diamond
-  that can, and a grabbing one anywhere while dragging [T-474]. A draggable node takes the drag
+- **Only what is selected has drag handles** [T-5696; `handleRule` in `map/dragHandles.ts`] (Anita,
+  2026-12-07: "its too easy to accidentalyl drag blueprint track around"): with the select tool, the
+  ends of the selected track, the selected junction or station, and the points of a pick of several
+  blueprint pieces. Anywhere else a drag on blueprint pans the map and a click selects.
+- With the select tool, a selected blueprint stretch shows its corners as small hollow diamonds
+  [T-2977]. The cursor is a grab cursor over a node or diamond
+  that can be dragged, and a grabbing one anywhere while dragging [T-474]. A draggable node takes the drag
   over a demand bubble. A click on a node's square (drawn over the bubbles) acts on the point, never
   the bubble [T-486]; a click on a blueprint station under a bubble selects the station, as for any
   station [T-1515].
-  With the select tool every blueprint track end, corner and junction without a station shows the
-  same white square as a node [T-416; `map/endMarkers.ts`], so draggable points can be seen; a
+  A draggable track end, corner or junction without a station shows a
+  white square [T-416; `map/endMarkers.ts`]; a
   junction with a fork badge (flat junction marks on) has no square, the badge is its handle [T-663].
   A drag previews the new shape with each curve's speed (or why not); letting go is one
   undoable edit, Escape puts it back.
@@ -1148,15 +1152,16 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   double tap still zooms with the select tool). The track tool's double click ends a run.
 - **Platform ends** [T-1869; `map/dragHandles.ts`, `map/nodeDrag.ts`]: with the select or track
   tool, from zoom 14, where platforms are drawn, both ends of a blueprint station's platform have a
-  square. Dragging one moves the station as dragging its node does, by the pointer's move, so the
+  square (with the select tool, only while the station is selected). Dragging one moves the station as dragging its node does, by the pointer's move, so the
   end stays near the pointer (the platform then follows its track). It previews, commits and
   cancels as a node drag does, and takes a press over a demand bubble [T-486]. A node within reach
   comes first. Any node drag keeps the design speed (a set radius stays set and an auto one is
   laid out for the target max speed, T-1898; [track-and-service.md](track-and-service.md) 6.1);
   curve speed labels show on curves under 5,000 m, and on high-speed track on any curve holding
   trains under 320, its speeds counted up to 320 there.
-- **With the track tool** [T-734, T-1811] the same node drag works, its squares shown: a press on a
-  blueprint node that moves 3 px or more drags it under the select tool's rules, and a press that
+- **With the track tool** [T-734, T-1811] the same node drag works on every blueprint node, nothing
+  needing to be selected, its squares shown: a press on one
+  that moves 3 px or more drags it, and a press that
   moves less is the click that places or branches track as always (no hold time). Constructed nodes
   are not grabbed. A route being drawn
   from the dragged node is dropped when the drag lets go; a route from another point carries on.

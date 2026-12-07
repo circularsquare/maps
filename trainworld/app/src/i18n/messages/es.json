@@ -1799,7 +1799,6 @@
   "newVersion.reload": "Guardar y recargar",
   "noMarketNote.memory": "Este dispositivo tiene 4 GB de RAM o menos. Es probable que el juego no funcione bien.",
   "noMarketNote.text": "Los desplazamientos interurbanos están desactivados en teléfonos. Puedes activarlos en Ajustes o probar en una computadora para partidas más grandes.",
-  "nodeDrag.builtFixed": "Las vías y las estaciones construidas no se pueden mover.",
   "nodeDrag.cannotMove": "No se puede mover ahí.",
   "nodeDrag.cannotMoveThis": "Esto no se puede mover ahí.",
   "oneRider.aStation": "una estación",

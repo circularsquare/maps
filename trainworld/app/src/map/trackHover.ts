@@ -418,7 +418,7 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
     if (t === "select") {
       if (live.nodeDrag?.dragging) return null;
       if (hoverAt(map, px, py)) return null; // a demand bubble above the network
-      if (live.nodeDrag?.hit(px, py)?.movable) return null; // a blueprint node handle
+      if (live.nodeDrag?.hit(px, py)) return null; // a node's drag handle
     } else if (!isBuildTool(t)) return null;
     if (t === "bus" && live.tools?.bus.onHandle) return null; // its own tag says what the point does (T-1514)
     if (t === "ferry" || t === "building") return null; // its own tag says what a click there does (T-2194, T-2218)

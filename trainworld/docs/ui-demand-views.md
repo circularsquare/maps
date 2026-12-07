@@ -326,7 +326,7 @@ riders counters keep their own smoothing (Live feel).
   for clicks, the hover tag and the cursor [T-1515], except while the zone bubbles are drawn (zoom 8.5 and
   below, `OVERVIEW_ZOOM`), where a bubble comes first [T-1550]; elsewhere a bubble takes them, with its wider
   reach past a small disc, and comes before bare track and junctions. Visible bubbles take priority
-  for starting a box, but not over dragging a blueprint point [T-474]. Escape or an empty click
+  for starting a box, but not over dragging a selected point [T-474]. Escape or an empty click
   clears the selection.
 - **On the map**: the other bubbles hide; the selected ones are outlined, and their far end
   (destinations for Homes, homes for Destinations, both for Total: the two `flows` answers merged

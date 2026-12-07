@@ -1821,7 +1821,6 @@
   "newGame.title": "New game",
   "newVersion.note": "There's a new version of the game.",
   "newVersion.reload": "Save and reload",
-  "nodeDrag.builtFixed": "Built track and stations cannot be moved.",
   "nodeDrag.cannotMoveThis": "This cannot be moved there.",
   "nodeDrag.cannotMove": "Cannot be moved there.",
   "oneRider.aStation": "a station",

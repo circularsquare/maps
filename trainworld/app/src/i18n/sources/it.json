@@ -1887,7 +1887,6 @@
   "newVersion.reload": "Save and reload",
   "noMarketNote.memory": "This device has 4 GB of RAM or less. The game probably will not run well.",
   "noMarketNote.text": "Intercity trips are off on mobile. You can turn them on in Settings, or try a computer for bigger games.",
-  "nodeDrag.builtFixed": "Built track and stations cannot be moved.",
   "nodeDrag.cannotMove": "Cannot be moved there.",
   "nodeDrag.cannotMoveThis": "This cannot be moved there.",
   "oneRider.aStation": "a station",

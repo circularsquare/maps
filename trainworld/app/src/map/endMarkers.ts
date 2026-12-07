@@ -1,16 +1,17 @@
 // Point markers on the map (T-416). While the track or station tool is on, a ring at each loose end
 // (a node with one piece of track and no station), built or an active blueprint, near the pointer: where a
 // line is continued or a station goes at the end of one. With the select tool, a square marker at
-// every blueprint point that can be dragged (map/nodeDrag.ts): track ends, corners and junctions.
-// The track tool has both (T-1811): the squares, a blueprint loose end's in the accent, and the
-// rings near the pointer at built loose ends. With either, a square at both ends of a blueprint
-// platform (T-1869, map/dragHandles.ts).
+// each selected point that can be dragged (map/nodeDrag.ts): track ends, corners and junctions.
+// The track tool has both (T-1811): squares at every blueprint point, a loose end's in the accent,
+// and the rings near the pointer at built loose ends. Platform ends have squares by the same rule
+// (T-1869, map/dragHandles.ts).
 // They take no presses; the tools and the node drag work on the nodes underneath.
 
 import type { Map as MlMap } from "maplibre-gl";
 import type { TrackEdge, TrackNode, WorldView } from "../game/types";
-import { checkPatches, worldDiff, type WorldDiff } from "../game/worldDiff";
+import { checkPatches, edgeOf, worldDiff, type WorldDiff } from "../game/worldDiff";
 import type { NetworkBuffers } from "./networkTypes";
+import { bpPicked } from "../game/blueprintPick";
 import { display, selection, tool } from "../game/ui";
 import { world } from "../game/world";
 import { effect } from "@preact/signals";
@@ -19,12 +20,12 @@ import { live } from "./live";
 import { nodeHandleLocal } from "./movePlan";
 import { hidden, nodeOff, onBlueprintsHidden } from "./visibility";
 import { M_JUNCTION, MARK_STRIDE } from "./markData";
-import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
+import { handleRule, MARKS_ZOOM, NODE_HIT_PX, selectedNodes, stationEnds } from "./dragHandles";
 import type { Overlay } from "./overlay";
 import { marksLayer, onScreen, placeAt } from "./screenPlace";
 
 type Kind = "loose" | "drag" | "track";
-type Pt = { lx: number; ly: number; cls: Cls; stub?: Float32Array };
+type Pt = { node: number; lx: number; ly: number; cls: Cls; stub?: Float32Array };
 /** past this many changed nodes and edges the points are found again everywhere */
 const PATCH_MAX = 2000;
 type Cls = "end-mark" | "pi-mark" | "pi-mark loose";
@@ -85,6 +86,7 @@ export class EndMarkers {
       tool.value;
       world.value;
       selection.value;
+      bpPicked.value;
       this.place();
     });
   }
@@ -93,16 +95,10 @@ export class EndMarkers {
   private handles(): { x: number; y: number; cls: Cls }[] {
     const out = stationEnds(this.overlay).map((e) => ({ x: e.x, y: e.y, cls: "pi-mark" as Cls }));
     const w = world.peek(), s = selection.peek();
-    if (!w || !s) return out;
-    let ids: number[] = [];
-    let selEdge: TrackEdge | undefined;
-    if (s.kind === "junction") ids = [s.node];
-    else if (s.kind === "track") {
-      selEdge = w.edges.find((x) => x.id === s.edge);
-      if (selEdge) ids = selEdge.a === selEdge.b ? [selEdge.a] : [selEdge.a, selEdge.b];
-    }
+    if (!w) return out;
+    const selEdge = s?.kind === "track" ? edgeOf(w, s.edge) : undefined;
     const net = this.overlay.renderer.net;
-    for (const id of ids) {
+    for (const id of selectedNodes()) {
       const n = w.nodes.get(id);
       if (!n || n.builtPorts === 0 || n.platform > 0 || n.bus || n.port || n.brtStation || nodeOff(n.id, n.builtPorts)) continue;
       const [x, y] = this.overlay.toScreen(...nodeHandleLocal(w, net, n.id, n, selEdge ? [selEdge] : undefined));
@@ -232,8 +228,14 @@ export class EndMarkers {
     if (loose && !e.built && (e.off || hidden.blueprints)) loose = false;
     if (!square && !loose) return null;
     const [lx, ly] = nodeHandleLocal(world.peek() ?? undefined, net, n.id, n);
-    if (square) return { lx, ly, cls: loose ? "pi-mark loose" : "pi-mark" };
-    return { lx, ly, cls: "end-mark", stub: net?.edgePts.get(e.id) };
+    if (square) return { node: n.id, lx, ly, cls: loose ? "pi-mark loose" : "pi-mark" };
+    return { node: n.id, lx, ly, cls: "end-mark", stub: net?.edgePts.get(e.id) };
+  }
+
+  /** The points to show now: every ring, and the squares of the nodes with handles. */
+  private current(): Pt[] {
+    const handle = handleRule();
+    return this.pts.filter((p) => p.cls === "end-mark" || handle(p.node, true));
   }
 
   /** Whether a stub of track is `MIN_STUB_PX` or more long on the screen now. */
@@ -256,7 +258,7 @@ export class EndMarkers {
   at(px: number, py: number): boolean {
     if (this.wanted() !== "drag" || !this.shown()) return false;
     this.refresh("drag");
-    for (const p of this.pts) {
+    for (const p of this.current()) {
       const [x, y] = this.overlay.toScreen(p.lx, p.ly);
       if ((x - px) ** 2 + (y - py) ** 2 < NODE_HIT_PX * NODE_HIT_PX) return true;
     }
@@ -296,8 +298,9 @@ export class EndMarkers {
       const near = kind !== "drag" && !NO_HOVER ? this.pointer : undefined;
       // T-3897: the square under the pointer lights up, the one a press would drag
       const hs = kind !== "loose" ? this.handles() : [];
-      const hot = NO_HOVER ? null : this.hotAt(kind, hs);
-      for (const p of this.pts) {
+      const pts = this.current();
+      const hot = NO_HOVER ? null : this.hotAt(kind, pts, hs);
+      for (const p of pts) {
         const ring = p.cls === "end-mark";
         if (ring && near === null) continue;
         const [x, y] = this.overlay.toScreen(p.lx, p.ly);
@@ -319,11 +322,11 @@ export class EndMarkers {
   }
 
   /** The square nearest the pointer within `NODE_HIT_PX`, as the node drag finds it. */
-  private hotAt(kind: Kind, hs: { x: number; y: number }[]): object | null {
+  private hotAt(kind: Kind, pts: Pt[], hs: { x: number; y: number }[]): object | null {
     const q = this.pointer;
     if (!q || kind === "loose") return null;
     let best = NODE_HIT_PX * NODE_HIT_PX, hot: object | null = null;
-    for (const p of [...this.pts, ...hs]) {
+    for (const p of [...pts, ...hs]) {
       if ("cls" in p && p.cls === "end-mark") continue;
       const [x, y] = "lx" in p ? this.overlay.toScreen(p.lx, p.ly) : [p.x, p.y];
       const d = (x - q[0]) ** 2 + (y - q[1]) ** 2;

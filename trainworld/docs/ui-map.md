@@ -1131,7 +1131,7 @@ those who got on, less the load carried on.
 Clicks reach only what is drawn on top [T-486]: a click never acts on something drawn beneath
 another clickable thing. Picking follows drawing order [`map/pick.ts`, `main.ts` `selectAt`], top
 first: editing handles (a selected stretch's corner squares, which take their own presses, and the
-select tool's squares on blueprint points, which pass over the bubbles, their hover tags and the
+select tool's squares on selected points, which pass over the bubbles, their hover tags and the
 trains beneath, `map/endMarkers.ts`); the selected station (cut out of the bubbles); demand
 discs (commuter bubbles over longer-trip discs); capacity tags (under
 the discs; one that opens nothing selects what is under it); stations, so a station with a train on

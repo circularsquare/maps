@@ -1799,7 +1799,6 @@
   "newVersion.reload": "Salvar e recarregar",
   "noMarketNote.memory": "Este dispositivo tem 4 GB de RAM ou menos. O jogo provavelmente não vai rodar bem.",
   "noMarketNote.text": "Deslocamentos interurbanos desligados no celular. Ligue nas Configurações ou use um computador para jogos maiores.",
-  "nodeDrag.builtFixed": "Vias e estações construídas não podem ser movidas.",
   "nodeDrag.cannotMove": "Não é possível mover para lá.",
   "nodeDrag.cannotMoveThis": "Não é possível mover isto para lá.",
   "oneRider.aStation": "uma estação",

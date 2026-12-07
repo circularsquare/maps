@@ -126,15 +126,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   moves with a corner dragged next to it, to the same fraction of the way between the corners, and
   the preview shows the neighbouring piece too, so a corner drags as on a route of one edge.
   Constructed track cannot be reshaped (remove it and draw it again), but its level and track type can change in place (**Rebuilding**, 6.4). notes/T-064.md.
-- **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station can be
-  dragged while every edge meeting there is blueprint and its station is not constructed; the
+- **Moving blueprint nodes** (T-093): with the select tool, a track end, junction or station that is
+  selected (ui-building.md "Reshaping blueprint") can be dragged; the
   blueprint track there follows, previewed like a reshape (each curve's radius and speed, or why
   not), one undoable edit when let go, Escape cancels. The edges' PIs stay where they are, except
   that a node where two or more edge ends meet keeps its heading (6.2): each edge's first PI, which
   holds that heading, moves with the node, and an edge with no PI of its own to move gets a
   lead-in PI as in drawing. A track end's heading follows its edge. Lines over it keep their stops
-  and paths; their times change. A constructed node, or one where constructed track meets, stays
-  put (dragging it when it is selected says so; otherwise the map pans as usual). notes/T-093.md.
+  and paths; their times change. A selected constructed node, or one where constructed track meets,
+  drags into a move plan (T-4864); any unselected node leaves the drag to the map. notes/T-093.md.
   **Several nodes together** (T-475, `move_nodes`, the Select tool's pick): each moves by the same
   offset; an edge between two of them shifts whole, PIs included; an edge to a node that stays
   follows the one-node rule above. All must be movable, or nothing moves.

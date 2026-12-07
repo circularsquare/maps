@@ -2,7 +2,7 @@
 // events in headless Chrome (a point added to track: t2951-add-point.mjs).
 //   node trainworld/checks/t1869-drag.mjs [url]      (from the maps root; about a minute)
 // A new game in New York gets a curved blueprint piece and a straight one with a station on it.
-// 1. From zoom 16 the station's platform ends have squares; dragging one moves the station by the
+// 1. From zoom 16 the selected station's platform ends have squares; dragging one moves the station by the
 //    pointer's move, the end held under the pointer.
 // 2. The Select tool's pick of everything shows a square on each movable node; dragging the pick
 //    moves the squares with it and shows the curves' speed labels.
@@ -67,9 +67,11 @@ try {
   await jump(stLL, 16);
   await page.waitForTimeout(1500);
   await page.mouse.move(5, 5);
+  await page.evaluate(async (n) => { (await import('/src/game/ui.ts')).selection.value = { kind: 'station', station: String(n) }; }, made.station);
+  await page.waitForTimeout(800);
   const ends = await page.evaluate(async () => (await import('/src/map/dragHandles.ts')).stationEnds(window.tw.overlay));
   await page.screenshot({ path: `${OUT}station-before.png` });
-  report(ends.length === 2, 'from zoom 16 the blueprint station has a handle at each platform end', `${ends.length} ends`);
+  report(ends.length === 2, 'from zoom 16 the selected blueprint station has a handle at each platform end', `${ends.length} ends`);
   if (ends.length === 2) {
     const r = await rect(), e = ends[1], ex = Math.round(e.x + r.left), ey = Math.round(e.y + r.top);
     const n0 = await page.evaluate((n) => { const p = window.tw.world.value.nodes.get(n); return { x: p.x, y: p.y }; }, made.station);

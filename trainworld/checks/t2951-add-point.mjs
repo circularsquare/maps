@@ -88,6 +88,8 @@ try {
   const drawn = await page.evaluate(() => window.tw.world.value.edges.map((e) => ({ id: e.id, a: e.a, b: e.b })));
   const mid = drawn.length === 2 ? drawn[0].b : -1;
   if (mid < 0 || drawn[1].a !== mid) throw new Error('setup: two pieces through a middle node, got ' + JSON.stringify(drawn));
+  // only what is selected has handles: both pieces
+  await page.evaluate(async (edges) => { (await import('/src/game/blueprintPick.ts')).bpPicked.value = { edges, stations: [] }; }, drawn.map((e) => e.id));
   const m0 = await nodeScreen(mid);
   await drag(m0.x, m0.y, 0, -80);
   await page.mouse.move(5, 5);

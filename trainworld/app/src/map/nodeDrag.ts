@@ -1,6 +1,5 @@
-// Dragging blueprint nodes (T-093): with the select or the track tool, press on a track end, a junction or a
-// station and drag it. Only a blueprint node moves: every edge there is blueprint and its station,
-// if any, is not constructed. The blueprint track meeting there follows (the track model's
+// Dragging track nodes (T-093): with the select or the track tool, press on a track end, a junction or a
+// station that has handles (map/dragHandles.ts) and drag it. The blueprint track meeting there follows (the track model's
 // `move_node`: its corners stay, a junction or station keeps its heading). While dragging, the
 // clock worker previews every edge there as a trial edit, with each curve's radius and speed or
 // why it cannot be built; letting go applies it as one undoable edit, Escape cancels. A press
@@ -10,9 +9,8 @@
 // T-1869: either end of a blueprint station's platform (map/dragHandles.ts) moves the station as
 // its node does, the end held under the pointer.
 //
-// The press is caught on the map container before MapLibre sees it, so the map does not pan.
-// Constructed nodes are left to the map (a drag over a station pans as usual), except the one
-// selected, where a drag says why it stays put.
+// The press is caught on the map container before MapLibre sees it, so the map does not pan. A node
+// without handles is left to the map: a drag there pans, a click selects.
 
 import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
@@ -22,7 +20,7 @@ import { designSpeed, highSpeed, selection, tool } from "../game/ui";
 import { edit, say, stationsByNum, world } from "../game/world";
 import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
-import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
+import { handleRule, MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
 import { drawTangent, endHeading } from "./curveCircle";
 import { toLngLat, toLocal } from "./geo";
 import { live } from "./live";
@@ -38,7 +36,6 @@ const DRAG_PX = 3;
 
 interface Hit {
   node: number;
-  movable: boolean;
   /** a platform's end (T-1869), px: the node keeps its offset from it */
   end?: { x: number; y: number };
 }
@@ -61,7 +58,7 @@ export class NodeDrag {
   private tag: HTMLDivElement;
   private tangent: SVGSVGElement;
   private labels: CurveLabelPool;
-  private press: (Hit & { px: number; py: number; told?: boolean }) | null = null;
+  private press: (Hit & { px: number; py: number }) | null = null;
   /** `x, y`: where the node goes, pack metres (node + `ox, oy` from the pointer); `lx, ly`: the pointer, local */
   private drag: { node: number; x: number; y: number; lx: number; ly: number; ox: number; oy: number } | null = null;
   private preview: PreviewAnswer | null = null;
@@ -93,7 +90,7 @@ export class NodeDrag {
     return this.drag !== null;
   }
 
-  /** The node under a screen point (px from the map's top left), if any. */
+  /** The node a press at a screen point (px from the map's top left) would drag, if any. */
   hit(px: number, py: number): Hit | null {
     const w = world.peek();
     const t = tool.peek();
@@ -103,10 +100,12 @@ export class NodeDrag {
     const s = selection.peek();
     const selEdge = s?.kind === "track" ? w.edges.find((x) => x.id === s.edge) : undefined;
     const net = this.overlay.renderer.net;
+    const handle = handleRule();
     for (const n of w.nodes.values()) {
       if (n.bus || n.port || n.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no node of the track (T-1464)
       const st = n.platform > 0 ? stByNum.get(n.id) : undefined;
       if (st ? stationOff(st.id, st.built) : nodeOff(n.id, n.builtPorts)) continue;
+      if (!handle(n.id, n.builtPorts === 0 && !st?.built)) continue;
       const [px0, py0] = plannedNodeLocal(w.movePlan, n.id, n);
       const [hx, hy] = nodeHandleLocal(w, net, n.id, n, n.builtPorts > 0 && selEdge ? [selEdge] : undefined);
       const [x, y] = this.overlay.toScreen(hx, hy);
@@ -114,8 +113,7 @@ export class NodeDrag {
       if (d < best) {
         best = d;
         const shifted = Math.hypot(hx - px0, hy - py0) > 1e-3;
-        // T-4864: built nodes and stations drag into MovePlan when selected; unselected still pans
-        hit = { node: n.id, movable: (n.builtPorts === 0 && !st?.built) || this.selected(n.id), ...(shifted ? { end: { x, y } } : {}) };
+        hit = { node: n.id, ...(shifted ? { end: { x, y } } : {}) };
       }
     }
     if (hit || this.map.getZoom() < MARKS_ZOOM) return hit;
@@ -123,21 +121,9 @@ export class NodeDrag {
     best = NODE_HIT_PX * NODE_HIT_PX;
     for (const e of stationEnds(this.overlay)) {
       const d = (e.x - px) ** 2 + (e.y - py) ** 2;
-      if (d < best) [best, hit] = [d, { node: e.node, movable: true, end: { x: e.x, y: e.y } }];
+      if (d < best) [best, hit] = [d, { node: e.node, end: { x: e.x, y: e.y } }];
     }
     return hit;
-  }
-
-  /** The node is what is selected (a station, a junction, or an end of the selected track). */
-  private selected(node: number): boolean {
-    const s = selection.peek();
-    if (s?.kind === "station") return s.station === String(node);
-    if (s?.kind === "junction") return s.node === node;
-    if (s?.kind === "track") {
-      const e = world.peek()?.edges.find((x) => x.id === s.edge);
-      return !!e && (e.a === node || e.b === node);
-    }
-    return false;
   }
 
   private onDown(e: MouseEvent) {
@@ -145,7 +131,7 @@ export class NodeDrag {
     const r = this.map.getContainer().getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     const h = this.hit(px, py);
-    if (!h || (!h.movable && !this.selected(h.node))) return;
+    if (!h) return;
     // ours, over a demand bubble too (T-474): the map must not pan; a press without a drag still reaches MapLibre as a click
     this.map.dragPan.disable();
     this.press = { ...h, px, py };
@@ -167,13 +153,7 @@ export class NodeDrag {
     const r = this.map.getContainer().getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     if (!this.drag) {
-      if (p.told || Math.hypot(px - p.px, py - p.py) < DRAG_PX) return;
-      if (!p.movable) {
-        // the press stays ours until let go (no pan), said once
-        say(t("nodeDrag.builtFixed"), true);
-        p.told = true;
-        return;
-      }
+      if (Math.hypot(px - p.px, py - p.py) < DRAG_PX) return;
       let ox = 0, oy = 0;
       if (p.end) {
         const w = world.peek(), n = w?.nodes.get(p.node), at = this.packAt(p.end.x, p.end.y);

@@ -1887,7 +1887,6 @@
   "newVersion.reload": "Salva e ricarica",
   "noMarketNote.memory": "Questo dispositivo ha 4 GB di RAM o meno. Il gioco probabilmente non girerà bene.",
   "noMarketNote.text": "Gli spostamenti interurbani sono disattivati su mobile. Puoi attivarli nelle Impostazioni o usare un computer per partite più grandi.",
-  "nodeDrag.builtFixed": "Binari e stazioni costruiti non si possono spostare.",
   "nodeDrag.cannotMove": "Impossibile spostare lì.",
   "nodeDrag.cannotMoveThis": "Questo non può essere spostato lì.",
   "oneRider.aStation": "una stazione",

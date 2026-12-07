@@ -227,7 +227,8 @@ try {
     report(ok(s.kmh), `the curve's corner dragged ${px} px ${name}: ${px === 40 ? 'slows only as far as its legs need' : 'keeps the curve fast'}`, `${s.kmh.toFixed(0)} km/h, radius ${s.r.toFixed(0)} m (set ${s.set.toFixed(0)})`);
     await undo();
   }
-  await page.evaluate(async () => { (await import('/src/game/ui.ts')).selection.value = null; });
+  await page.evaluate(async (e) => { (await import('/src/game/ui.ts')).selection.value = { kind: 'track', edge: e }; }, hs.straight);
+  await page.waitForTimeout(800);
   {
     const j = await screenOf(await nodeAt(hs.joint));
     await drag(j.x, j.y, 0, 15, 'hsr-joint.png');

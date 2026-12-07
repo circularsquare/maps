@@ -1799,7 +1799,6 @@
   "newVersion.reload": "保存并刷新",
   "noMarketNote.memory": "此设备的内存不超过4 GB。游戏很可能运行不流畅。",
   "noMarketNote.text": "手机上城际出行已关闭。可在设置中开启，规模较大的游戏请使用电脑。",
-  "nodeDrag.builtFixed": "已建成的轨道和车站不能移动。",
   "nodeDrag.cannotMove": "不能移到那里。",
   "nodeDrag.cannotMoveThis": "这个不能移到那里。",
   "oneRider.aStation": "一座车站",

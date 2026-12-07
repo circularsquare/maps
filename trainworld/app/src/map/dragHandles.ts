@@ -1,9 +1,12 @@
-// Draggable points of blueprint track besides its nodes (T-1869): both ends of a blueprint station's
-// platform. map/endMarkers.ts draws them and map/nodeDrag.ts grabs them, both through this list, so
-// the mark drawn and the press that drags agree.
+// Which track points have drag handles, and the handles besides the nodes (T-1869: both ends of a
+// station's platform). map/endMarkers.ts draws them and map/nodeDrag.ts grabs them, both through
+// here, so the mark drawn and the press that drags agree.
 
-import { selection } from "../game/ui";
+import { bpPicked, dragNodes, type BpPicked } from "../game/blueprintPick";
+import type { WorldView } from "../game/types";
+import { selection, tool } from "../game/ui";
 import { world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { movePlanStationShapeOf } from "./movePlan";
 import type { Overlay } from "./overlay";
 import { shapePoints, PLATFORM_POINTS } from "./stationGeometry";
@@ -14,9 +17,32 @@ export const MARKS_ZOOM = 9;
 /** a press this near a node, px, grabs it: the node drag, the pick's drag and the select tool's marks agree */
 export const NODE_HIT_PX = 9;
 
+/** The nodes of what is selected: a station, a junction, or the ends of the selected track. */
+export function selectedNodes(): number[] {
+  const s = selection.peek(), w = world.peek();
+  if (s?.kind === "station") return [Number(s.station)];
+  if (s?.kind === "junction") return [s.node];
+  const e = s?.kind === "track" && w ? edgeOf(w, s.edge) : undefined;
+  return !e ? [] : e.a === e.b ? [e.a] : [e.a, e.b];
+}
+
+let ofPick: { w: WorldView | null; pick: BpPicked | null; nodes: Set<number> } = { w: null, pick: null, nodes: new Set() };
+/** The nodes a drag of a blueprint pick moves (several pieces picked have no one selection). */
+function pickedNodes(): Set<number> {
+  const w = world.peek(), p = bpPicked.peek();
+  if (ofPick.w !== w || ofPick.pick !== p) ofPick = { w, pick: p, nodes: new Set(p.built ? [] : dragNodes(p)) };
+  return ofPick.nodes;
+}
+
+/** Whether a node has drag handles. Only what is selected has them (T-5696: unselected blueprint was
+ * dragged by accident); the track tool, where nothing is selected, has them on all blueprint (T-1811). */
+export function handleRule(): (node: number, blueprint: boolean) => boolean {
+  const sel = selectedNodes(), picked = pickedNodes(), placing = tool.peek() === "track";
+  return (node, blueprint) => sel.includes(node) || (blueprint && (placing || picked.has(node)));
+}
+
 let movable = { version: -1, nodes: new Set<number>() };
-/** The station nodes that can be dragged: no constructed track there and the station unbuilt
- * (map/nodeDrag.ts' rule). */
+/** The blueprint station nodes: no constructed track there and the station unbuilt. */
 function movableStations(): Set<number> {
   const w = world.peek();
   if (!w) return movable.nodes;
@@ -28,7 +54,7 @@ function movableStations(): Set<number> {
   return movable.nodes;
 }
 
-/** Both ends of every movable blueprint station's platform (and the selected built station's, T-4864)
+/** Both ends of the platform of each station with handles (a built one only when it is selected, T-4864)
  * on screen (px), where stations are drawn as platforms (from STATION_BOX_ZOOM); at a dot both ends are the node. */
 export function stationEnds(overlay: Overlay): { node: number; x: number; y: number }[] {
   const r = overlay.renderer, n = r.net, w = world.peek();
@@ -44,6 +70,7 @@ export function stationEnds(overlay: Overlay): { node: number; x: number; y: num
     if (nd && nd.platform > 0 && !nd.bus && !nd.port && !nd.brtStation) selBuilt = id;
   }
   if (!ok.size && selBuilt < 0) return out;
+  const handle = handleRule();
   const project = (x: number, y: number) => overlay.toScreen(x, y);
   const planIdx = new Map<number, number>();
   if (!hidden.blueprints && r.movePlanStSrc) {
@@ -52,7 +79,7 @@ export function stationEnds(overlay: Overlay): { node: number; x: number; y: num
   for (let i = 0; i < n.stationCount; i++) {
     if (r.stationHidden(i)) continue;
     const node = Number(n.stationIds[i]);
-    if (!ok.has(node) && node !== selBuilt) continue;
+    if (!(ok.has(node) && handle(node, true)) && node !== selBuilt) continue;
     const pj = planIdx.get(node);
     const s = pj !== undefined && r.movePlanStSrc
       ? movePlanStationShapeOf(r.movePlanStSrc, pj, project, r.stationStyle)

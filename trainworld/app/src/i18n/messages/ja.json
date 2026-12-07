@@ -1799,7 +1799,6 @@
   "newVersion.reload": "保存して再読み込み",
   "noMarketNote.memory": "この端末のRAMは4 GB以下です。ゲームはおそらく快適には動きません。",
   "noMarketNote.text": "スマートフォンでは都市間の移動はオフです。設定でオンにできます。大きなゲームにはパソコンをお使いください。",
-  "nodeDrag.builtFixed": "建設済みの線路と駅は動かせません。",
   "nodeDrag.cannotMove": "そこへは移動できません。",
   "nodeDrag.cannotMoveThis": "これはそこへ移動できません。",
   "oneRider.aStation": "ある駅",

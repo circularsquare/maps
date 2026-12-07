@@ -1799,7 +1799,6 @@
   "newVersion.reload": "저장하고 새로고침",
   "noMarketNote.memory": "이 기기의 RAM은 4 GB 이하예요. 게임이 아마 원활하게 돌아가지 않을 거예요.",
   "noMarketNote.text": "모바일에서는 도시 간 이동이 꺼져 있어요. 설정에서 켜거나, 더 큰 게임은 컴퓨터에서 해 보세요.",
-  "nodeDrag.builtFixed": "건설된 선로와 역은 옮길 수 없어요.",
   "nodeDrag.cannotMove": "그곳으로 옮길 수 없어요.",
   "nodeDrag.cannotMoveThis": "이건 그곳으로 옮길 수 없어요.",
   "oneRider.aStation": "어떤 역",

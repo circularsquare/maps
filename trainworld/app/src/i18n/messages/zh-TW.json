@@ -1799,7 +1799,6 @@
   "newVersion.reload": "儲存並重新載入",
   "noMarketNote.memory": "此裝置的記憶體不超過4 GB。遊戲很可能運行不順暢。",
   "noMarketNote.text": "手機上城際旅次已關閉。可在設定中開啟，規模較大的遊戲請使用電腦。",
-  "nodeDrag.builtFixed": "已完工的軌道和車站無法移動。",
   "nodeDrag.cannotMove": "無法移到這裡。",
   "nodeDrag.cannotMoveThis": "這個無法移到那裡。",
   "oneRider.aStation": "一座車站",

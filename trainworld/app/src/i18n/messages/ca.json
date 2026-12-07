@@ -1799,7 +1799,6 @@
   "newVersion.reload": "Desa i recarrega",
   "noMarketNote.memory": "Aquest dispositiu té 4 GB de RAM o menys. Probablement el joc no hi funcionarà bé.",
   "noMarketNote.text": "Al mòbil no hi ha desplaçaments entre ciutats. Pots activar-los a Configuració, o fer servir un ordinador per a partides grans.",
-  "nodeDrag.builtFixed": "La via i les estacions construïdes no es poden moure.",
   "nodeDrag.cannotMove": "No es pot moure aquí.",
   "nodeDrag.cannotMoveThis": "Això no es pot moure allà.",
   "oneRider.aStation": "una estació",
