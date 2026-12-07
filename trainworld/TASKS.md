@@ -61,11 +61,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
 - T-5705 [P1] {L:world-tooling} One country mid-rebuild blocks every freeze
-  - Context: No freeze has passed since 11-30: the freeze and run commit compare the registry with HEAD, so ids out of the registry mid-rebuild (PH, AU, Iraq, Uzbekistan, ang, cas) refuse every country's freeze, Spain included. Analysis: report of 12-07 13:23 in notes/handoff-log.md. About 90 minutes.
+  - Context: Stages 1 and 2 landed 12-07 (shipped-zones record; publish refuses a freeze missing a zone or its intercity data). Left: stage 3, freezes carry pending zones internally so commits and 8800 keep moving (weigh T-5712 first). Plan: notes/T-5705.md.
   - Goal: A country that gates can freeze and ship while another is mid-rebuild, with no zone lost from the freeze
-- T-5708 [P1] {L:world-tooling} Every failure point that stalled Spain, fixed for good (taking, 2026-12-07, agent stall-fixes)
-  - Context: Your 12-07: Madrid and Barcelona sat stuck about two weeks: a compile clash, disk, queue order, the browser check missing files twice, drive tables over 1 h, no freeze since 11-30. List every failure point in world runs and the rebuild queue since 11-25, whether each fix is general, and fix what could stall a future run. About 90 minutes.
-  - Goal: No known failure point can quietly stall a country rebuild again
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
@@ -181,9 +178,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-5691 [P2] {L:small-fixes} Load by hour chart blank in the afternoon
-  - Context: Her 12-07 pad (artifacts/trainworld/board/20261207-095759-2b06.png): a line's High hover shows the Load by hour chart empty for most of the afternoon, while its text gives 10:00-16:00 load 109% and 16:00-20:00 load 46%. The chart and the text disagree.
-  - Goal: The chart's hours match the load figures beside it.
 - T-5707 [P3] {L:small-fixes} Closed panel reads delay a reopened panel
   - Context: From T-5631: in clockClient.ts pollWait, a closed panel's queued reads still run ahead of a reopened panel's, so its figures can lag several seconds; and the inspector has no error boundary, so a panel that throws shows blank until the selection changes.
   - Goal: A panel's figures never wait behind reads for a closed panel; a panel error shows a message
@@ -206,6 +200,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} {after:the 0.5 code freeze} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5715 [P1] {L:checks} One paths module that refuses the real tree in tests (taking, 2026-12-07, agent paths-module)
+  - Context: Fable review 12-07 (artifacts/trainworld/claude-reviews/simplify-2026-12-07.md item 1), your yes: about eight ways tools find the main tree. One small module every tool asks at the moment of use, with one override, refusing the real tree while a test or worker run is going. About 150 minutes: two stages.
+  - Goal: No test or worker script can reach a shared file by accident
+- T-5716 [P2] {L:checks} Workflow deletions from the simplification review
+  - Context: Fable review 12-07, your answers: branch count reports only; the try counters merge into one; checklists.md folded into the landing section and the publish skill; numbers out of docs (name the command that prints them); one-off dated rules trimmed. The agent-count nag stays (your call). After T-5715 stage 1. About 75 minutes.
+  - Goal: Fewer rules and gates, each in one place
+- T-5717 [P2] {L:checks} {after:T-5716} Each worktree gets its own data work folder
+  - Context: Your 12-07 yes to Neon's smaller version (artifacts/trainworld/gemini/tree-links-opinion/verdict.md): trees link packs, raw, terrain, terrain-world-v2 and sources one by one and get their own empty data/work, so no tree script can reach the landing lock, queue state, run locks or backups. venv, node_modules and artifacts stay linked. After T-5716. About 45 minutes.
+  - Goal: No worktree can touch the shared locks, queue state or backups
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -217,9 +220,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5504 [P2] {L:solve-speed} {after:the rebuild queue, for its benches} Fix Belgrade split-pool thread skew in demand workers
   - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
-- T-5698 [P1] {L:solve-speed} Trips from a clicked bubble take over a minute
-  - Context: Your 12-07: clicking a demand bubble takes more than 60 s to load its trips; it used to be much faster (T-2762 measured a bubble's longer-trips answer at about 37 ms on NYC, 12-06). On 8800 = ebf061b7d.
-  - Goal: A bubble's trips show within a second or two again
 - T-1633 [P3] {L:solve-consistency} {after:the rebuild queue} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -519,6 +519,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5624 [P2] {L:map-look} Combined homes-and-destinations view may count trips twice
   - Context: T-5594 report: with long trips counted both ways, selecting all of a city's homes shows the two cities' whole long-trip total, but the combined homes-and-destinations view shows twice that. Her 12-07: "i dont understand why the behavior only shows on large selections". Check whether that view counts a trip from both ends at any selection size; fix it if so.
   - Goal: The combined view counts each trip once at every selection size.
+- T-5714 [P3] {L:map-look} Total view travel modes stay blank after a late answer
+  - Context: From the T-5624 and T-5698 merge (12-07): with Total selected, the travel-mode figures (cellModes) are not asked again when their answer comes back empty only because it is out of date, so they stay blank until the next trip calculation. A first fix marked every aux-worker answer stale (Neon FAIL, artifacts/trainworld/gemini/t5624r6/verdict.md; patch artifacts/trainworld/review/t5624-cellmodes-stale-attempt.patch).
+  - Goal: A Total selection always shows its travel modes once trips are calculated
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -536,8 +539,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5629 [P2] {L:track-drawing} Line drawing stops after each segment in Firefox
-  - Context: Report 1796526361 (uriekarch, 12-05): in Firefox drawing a line stops after every segment; another browser is fine.
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -552,9 +553,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-5702 [P2] {L:buses} Bus headway below 1 min; minus never turns buses off
-  - Context: Your 12-07: typing a bus headway under 1.0 min is refused though the bus count allows it; and minus at 1 min sets the headway to None, which turns buses off. Minus should refuse or halve instead.
-  - Goal: Any headway the bus count allows can be typed, and minus lowers the headway without switching service off
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -665,7 +663,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The 14 callers of exact_asymmetric and the built test read the stored runs; sync_back_vias goes. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6b
   - Goal: Built and asymmetric read from the store, about -50 lines
 - T-5666 [P1] {L:track-rework} Loop laps in the full-loop router
-  - Context: Stage 72-1a of notes/T-5658-design.md: circle and balloon laps in the router and cycle_cost, lap 1 barred by directed node pair, balloon mode off for live callers until T-5667. No rule row yet. About 70 minutes.
+  - Context: Stage a landed 12-07. Left: stage b, the balloon kind (T-5695), and design test g, which needs a layout where turning back at Mid is clearly cheaper than going around (a longer stem).
   - Goal: The router can route both laps of a loop, switched off for live callers
 - T-5667 [P1] {L:track-rework} {after:T-5695 and T-5661} Loop lines go through the writer
   - Context: The writer no longer skips closed stop lists; it tries two ways around, then one lap. Needs the balloon landing. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3c
@@ -730,7 +728,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5693 [P3] {L:track-rework} Lines listed for a multi-piece track selection
   - Context: From T-5690: selecting several pieces at once (Shift+click, double-click on a stretch) opens only the bar above the map, so no lines are listed. A panel listing the lines on the whole selection would match the single-track panel.
   - Goal: A multi-piece selection shows the lines that run on it.
-- T-5695 [P1] {L:track-rework} {after:T-5666} Balloon kind and run-end readers
+- T-5695 [P1] {L:track-rework} {after:T-5666} Balloon kind and run-end readers (taking, 2026-12-07, agent balloon-kind)
   - Context: loop_kind reads the lap by rule L2; service, capacity and turn counts count a balloon's run end once; run_ins gives a balloon lap its own last entry. About 65 minutes. notes/T-5658-design.md
   - Goal: A balloon turning on track behind its first stop stands one turnaround
 - T-5706 [P3] {L:track-rework} Pasting an old clip skips the station turn
