@@ -111,6 +111,7 @@ def settings(tree=None):
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
                 *worker_allowlist.agy_allow(SEP, SAFE, ARG),
                 *worker_allowlist.agy_write(tree),
+                *worker_allowlist.agy_figure_allow(SEP, tree),
                 worker_allowlist.agy_checks(SEP, SAFE),
                 *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
@@ -118,7 +119,7 @@ def settings(tree=None):
                 "read_file(%s)" % MAPS.as_posix(),
             ],
             "deny": agy_session.backstop_rules(agent_tree=False) + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
-                    + worker_allowlist.agy_deny()
+                    + worker_allowlist.agy_deny(tree)
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
     }

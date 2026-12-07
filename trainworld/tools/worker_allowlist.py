@@ -11,7 +11,8 @@ packs, plans or outside the tree, tools/ops and tools/aws stay refused by name. 
 mistakes: names match in any case (Windows paths do), a Claude worker's command may hold no "..", and tree_guard.py
 --worker checks Claude's deny rules again on the command as the shell runs it (claude_refusal). Pipeline scripts
 download data, run world builds and write packs, the plan and borders.json, so a worker runs only pipeline/test_*.py and
-the read-only forms in PIPELINE_READS. Every Python command is accepted in each spelling workers use: python, py or the venv's python.exe by a
+the read-only forms in PIPELINE_READS. The NYC figure diff writes only where figure_out takes (Gemini: agy_figure_allow
+and agy_deny; Claude: claude_refusal). Every Python command is accepted in each spelling workers use: python, py or the venv's python.exe by a
 relative or absolute path, with or without -I, with / or \\ in the paths.
 """
 import os
@@ -29,10 +30,18 @@ SCRATCH = MAPS / "artifacts" / "trainworld" / "scratch"
 AGENT_TREE = "agent-tree.mjs"
 TREE_SUBCOMMANDS = ("rebase", "continue")
 
-# Scripts whose other forms reach outside the tree: agent_cargo.py cargo/figures/warm-seed/--tree run any cargo command,
-# read master's json, refresh the shared seed or build another tree.
+# Scripts whose other forms reach outside the tree: agent_cargo.py cargo/warm-seed/--tree run any cargo command,
+# refresh the shared seed or build another tree.
 SCRIPT_SUBCOMMANDS = {"agent_cargo.py": ("test", "wasm", "check", "tested"), "changelog.py": ("add", "list", "reword")}
-AGENT_CARGO_REFUSED = ("cargo", "figures", "warm-seed", "--tree")
+AGENT_CARGO_REFUSED = ("cargo", "warm-seed", "--tree")
+# The NYC figure diff (T-5589): save_net.py <save> <out>, then agent_cargo.py figures <args>, whose only writes besides
+# its own sim/target build are demand_mem's --lines and --meta FILEs. Every path they write is one file name, no "..",
+# directly in the tree's own sim/target behind figures- (off the files agent_cargo and the warm seed's hard links keep
+# there) or in the worker's scratch folder by its main-tree path (the tree's artifacts/ is a link).
+SAVE_NET = "trainworld/checks/save_net.py"
+FIGURE_OUT_FLAGS = ("--lines", "--meta")
+_NAME = r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*"
+_QUOTES = "[\"']*"
 # Pipeline forms that read and print, writing nothing outside the tree's own folders ("" takes any arguments). Add a
 # form here only when its code shows it writes no pack, plan, borders.json, data cache or config.
 PIPELINE_READS = {
@@ -87,6 +96,58 @@ def _lit(s):
     return re.sub(r"([.\\+*?^$()\[\]{}|])", r"\\\1", s)
 
 
+def tree_of(path):
+    """The agent tree a path is in (the folder after .tw-trees), or None."""
+    parts = [p.lower() for p in Path(path or "").parts]
+    return Path(path).parts[parts.index(".tw-trees") + 1] if ".tw-trees" in parts[:-1] else None
+
+
+def figure_out_dirs(tree, lower=False):
+    """What a figure-diff output path starts with, then _NAME."""
+    out = ["trainworld/sim/target/figures-"]
+    if tree:
+        d = scratch_dir(tree)
+        out += [d + "/", _bash_path(d) + "/"]
+    return [d.lower() for d in out] if lower else out
+
+
+def _path_lit(s, sep):
+    return "".join(sep if c == "/" else _lit(c) for c in s)
+
+
+def figure_out(tree, sep, lower=False):
+    return "(%s)%s" % ("|".join(_path_lit(d, sep) for d in figure_out_dirs(tree, lower)), _NAME)
+
+
+def _cls(chars):
+    return "".join("\\" + c if c in "\\]^-[" else c for c in sorted(chars))
+
+
+def figure_not_out(tree, sep, seps, blank, lower=False):
+    """A word (no blank) that figure_out does not match, without lookahead, which agy's engine may not take: a path that
+    leaves the trie of figure_out_dirs or ends inside it, or a name that is empty or not _NAME."""
+    tok = "[^%s]" % blank
+    bad_name = r"(%s*[^A-Za-z0-9_.%s-]%s*|%s*\.\.%s*|\.%s*|%s*\.)?" % (tok, blank, tok, tok, tok, tok, tok)
+    trie = {}
+    for d in figure_out_dirs(tree, lower):
+        node = trie
+        for c in d:
+            node = node.setdefault(c, {})
+
+    def walk(node):
+        if not node:
+            return bad_name
+        chars = set().union(*(seps if c == "/" else c for c in node))
+        alts = [(sep if c == "/" else _lit(c)) + walk(child) for c, child in sorted(node.items())]
+        return "([^%s%s]%s*|%s)?" % (_cls(chars), blank, tok, "|".join(alts))
+    return walk(trie)
+
+
+def _quoted(word):
+    """A word with quotes anywhere in it, as PowerShell joins them."""
+    return _QUOTES + _QUOTES.join(map(_lit, word)) + _QUOTES
+
+
 def checks_scripts():
     """The node checks a worker may run with any arguments: every one but agent-tree.mjs and smoke.mjs (denied by name anyway)."""
     return sorted(p.name for p in CHECKS.glob("*.mjs") if p.name not in (AGENT_TREE, "smoke.mjs"))
@@ -128,20 +189,32 @@ def agy_allow(sep, safe, arg):
     ]
 
 
+def agy_figure_allow(sep, tree):
+    """save_net.py with an output figure_out takes; agent_cargo.py figures runs by the tools rule of agy_allow."""
+    word = r"[^ \t;&|<>$`(){}\r\n\"']+"
+    return [r"command(regex:%s %s %s %s)" % (_agy_py(sep), _path_lit(SAVE_NET, sep), word, figure_out(tree, sep))]
+
+
 def agy_write(tree):
     """The worker's file tools may write its scratch folder."""
     return ["write_file(%s)" % scratch_dir(tree)] if tree else []
 
 
-_QUOTES = "[\"']*"
+def _figures_bad(blank, flags, not_out):
+    """agent_cargo.py figures writing a --lines or --meta FILE that figure_out does not take."""
+    return r".*agent_cargo\.py[%s]+%s([%s].*)?[%s](%s)[%s]+%s([%s].*)?" % (
+        blank, flags[0], blank, blank, "|".join(flags[1:]), blank, not_out, blank)
 
 
-def agy_deny():
+def agy_deny(tree=None):
     """tools/ops and tools/aws are in agy_session.backstop_rules already."""
     # agent_cargo's forms with quotes anywhere in the word ("cargo", ca""rgo), as a shell drops them
     words = "|".join(_QUOTES.join(map(_lit, w)) for w in AGENT_CARGO_REFUSED)
+    sep, blank = r"[/\\]", r" \t"
+    flags = [_quoted("figures")] + [_quoted(f) for f in FIGURE_OUT_FLAGS]
     return [r"command(regex:(.*[ /\\])?(%s).*)" % "|".join(map(_lit, REFUSED_SCRIPTS)),
-            r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words)]
+            r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
+            r"command(regex:%s)" % _figures_bad(blank, flags, figure_not_out(tree, sep, "/\\", blank))]
 
 
 def claude_checks():
@@ -167,7 +240,7 @@ def claude_allow(tree=None):
         tw = "trainworld" + sep
         forms = [tw + p.replace("/", sep) + (f" {s}" if s else "") for p, v in _subcommands() for s in v]
         bodies = forms + [f + ":*" for f in forms]
-        bodies += [f"{tw}tools{sep}*.py:*", f"{tw}pipeline{sep}test_*.py:*"]
+        bodies += [f"{tw}tools{sep}*.py:*", f"{tw}pipeline{sep}test_*.py:*", SAVE_NET.replace("/", sep) + ":*"]
         bodies += [f.replace("/", sep) for f in FIXED]
         for py in _claude_py():
             out += [f"Bash({py} {b})" for b in bodies]
@@ -201,6 +274,9 @@ def prompt_lines(tree=None):
         "python trainworld/tools/<script>.py ... and trainworld/pipeline/test_*.py ...; python -m "
         + " | ".join(PY_MODULES) + " ...",
         "python trainworld/pipeline/<script>.py, read-only forms only: " + reads,
+        f"the NYC figure diff: python {SAVE_NET} <save> <out>, then python trainworld/tools/agent_cargo.py figures "
+        "--zones nyc --save <out> --rounds 3 --lines <file>; <out>, --lines and --meta are one file named "
+        "trainworld/sim/target/figures-<name>" + (f" or {scratch_dir(tree)}/<name>" if tree else ""),
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
     ]
     if tree:
@@ -222,11 +298,21 @@ def _shell_form(s):
     return re.sub(r"\b0(x[0-9a-f]+|o[0-7]+|b[01]+)\b", lambda m: str(int(m[0], 0)), s)
 
 
-def claude_refusal(cmd, deny):
-    """Why tree_guard.py --worker refuses a Claude worker's Bash command, or None: a part holding "..", or a deny rule
-    matching the part in its shell form. Git parts are left to the exact rules (git -C is not git -c, and a git grep
-    may name tasks.py)."""
+def _figure_refusals(tree):
+    """Shell-form regexes of the figure-diff commands claude_allow's broad rules let through but figure_out refuses."""
+    out = figure_out(tree, "/", lower=True)
+    run_save_net = r"(\S*/)?(python3?|py|python\.exe)( -i)? %s" % _lit(SAVE_NET)
+    bad_save_net = r"%s(?! [^ ]+ %s$)( .*)?" % (run_save_net, out)
+    return [re.compile(bad_save_net), re.compile(_figures_bad(" ", ["figures"] + list(FIGURE_OUT_FLAGS),
+                                                              figure_not_out(tree, "/", "/", " ", lower=True)))]
+
+
+def claude_refusal(cmd, deny, tree=None):
+    """Why tree_guard.py --worker refuses a Claude worker's Bash command on `tree`, or None: a part holding "..", a deny
+    rule matching the part in its shell form, or a figure diff writing where figure_out does not take. Git parts are
+    left to the exact rules (git -C is not git -c, and a git grep may name tasks.py)."""
     rules = [_claude_rule_regex(_shell_form(r[5:-1])) for r in deny if r.startswith("Bash(") and not r.startswith("Bash(git")]
+    figures = _figure_refusals(tree)
     for part in re.split(r"&&|\|\||[;|\n]", _shell_form(cmd)):
         part = part.strip()
         if not part or part.startswith("git "):
@@ -235,15 +321,18 @@ def claude_refusal(cmd, deny):
             return f"refused: '..' in a worker command ({part}); name the path from the tree root"
         if any(r.fullmatch(part) for r in rules):
             return f"refused for workers: {part}"
+        if any(r.fullmatch(part) for r in figures):
+            return (f"refused: a figure diff writes one file named trainworld/sim/target/figures-<name> or "
+                    f"{scratch_dir(tree) if tree else '(your scratch folder)'}/<name> ({part})")
     return None
 
 
-def claude_ok(cmd, allow, deny):
+def claude_ok(cmd, allow, deny, tree=None):
     """Approximates Claude Code's Bash rule match (* is any text, a trailing :* any arguments; a deny beats an allow)
     plus the tree_guard.py --worker hook."""
     def hits(rules):
         return any(r.startswith("Bash(") and _claude_rule_regex(r[5:-1]).fullmatch(cmd) for r in rules)
-    return hits(allow) and not hits(deny) and not claude_refusal(cmd, deny)
+    return hits(allow) and not hits(deny) and not claude_refusal(cmd, deny, tree)
 
 
 def agy_ok(cmd, allow, deny):
@@ -258,7 +347,7 @@ def verdict(cmd, tree=None):
     import gemini_agent
     g = gemini_agent.settings(tree)["permissions"]
     c = claude_agent.worker_settings(tree)["permissions"]
-    return {"gemini": agy_ok(cmd, g["allow"], g["deny"]), "claude": claude_ok(cmd, c["allow"], c["deny"])}
+    return {"gemini": agy_ok(cmd, g["allow"], g["deny"]), "claude": claude_ok(cmd, c["allow"], c["deny"], tree)}
 
 
 if __name__ == "__main__":

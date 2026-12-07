@@ -1,7 +1,8 @@
 """PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree or through its links
 to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), and any Bash `git rm` that git_rm_guard.py does
 not allow (T-5503). With --worker (claude_agent.py's workers) it also refuses a Bash command that
-worker_allowlist.claude_refusal refuses: Claude's deny rules again in any case and without quotes, and any "..".
+worker_allowlist.claude_refusal refuses: Claude's deny rules again in any case and without quotes, any "..", and a
+figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder.
 
 TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are edited in the main tree only; an edit made under
 maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2026-11-17/18). Reads the hook JSON on
@@ -52,7 +53,8 @@ def main():
     msg = verdict(ti.get("file_path") or ti.get("notebook_path") or "") or git_rm_guard.verdict(ti.get("command"))
     if not msg and ti.get("command") and "--worker" in sys.argv[1:]:
         import claude_agent   # only here: a heavier import, and the main session's hook never needs it
-        msg = worker_allowlist.claude_refusal(ti["command"], claude_agent.worker_deny_rules())
+        msg = worker_allowlist.claude_refusal(ti["command"], claude_agent.worker_deny_rules(),
+                                              worker_allowlist.tree_of(data.get("cwd") or os.getcwd()))
     if msg:
         sys.stderr.write(msg + "\n")
         return 2

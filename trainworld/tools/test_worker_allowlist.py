@@ -150,14 +150,59 @@ class SharedRules(unittest.TestCase):
         self.assertIn(f"write_file({mine})", gemini_agent.settings("mine")["permissions"]["allow"])
         self.assertIn(f"Write(/{wl._bash_path(mine)}/**)", claude_agent.worker_settings("mine")["permissions"]["allow"])
 
+    def test_figure_diff_writes_only_in_sim_target_or_the_scratch_folder(self):
+        mine, sn, fig = wl.scratch_dir("mine"), "python trainworld/checks/save_net.py", "python trainworld/tools/agent_cargo.py figures"
+        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
+        ok = [
+            f"{sn} trainworld/T-007-real-nyc.save trainworld/sim/target/figures-nyc.net",
+            f"{sn} C:/x/a.save {mine}/nyc.net",
+            f"{sn} a.save {wl._bash_path(mine)}/nyc.net",
+            "venv\\Scripts\\python.exe -I trainworld\\checks\\save_net.py a.save trainworld\\sim\\target\\figures-nyc.net",
+            f"{fig} --zones nyc --rounds 3",
+            f"{fig} --zones nyc --save trainworld/sim/target/figures-nyc.net --rounds 3 --lines trainworld/sim/target/figures-l.tsv",
+            f"{fig} --zones nyc --save {mine}/nyc.net --rounds 3 --lines {mine}/l.tsv --meta trainworld/sim/target/figures-m.tsv",
+        ]
+        refused = [
+            f"{sn} a.save C:/Users/anita/x.net",                                  # outside the tree
+            f"{sn} a.save trainworld/data/packs/real/nyc.save",                    # through the tree's link
+            f"{sn} a.save artifacts/trainworld/scratch/mine/x.net",                # the scratch folder through the link
+            f"{sn} a.save trainworld/sim/target/agent-cargo-runs.jsonl",           # agent_cargo's own file
+            f"{sn} a.save trainworld/sim/target/figures-a/b.net",
+            f"{sn} a.save trainworld/sim/target/figures-..",
+            f"{sn} a.save {wl.scratch_dir('other')}/x.net",
+            f"{sn} trainworld/sim/target/figures-a.net trainworld/T-007-real-nyc.save",   # the save written over
+            f"{sn} a.save trainworld/sim/target/figures-a.net trainworld/T-007-real-nyc.save",
+            f"{fig} --zones nyc --lines C:/Users/anita/x.tsv",
+            f"{fig} --zones nyc --meta trainworld/app/src/game/registry.json --rounds 3",
+            f"{fig} --lines trainworld/sim/target/figures-a.tsv --meta trainworld/T-007-real-nyc.save",
+            f'{fig} --zones nyc --li""nes C:/x.tsv',
+            f'{fig} --zones nyc --lines "C:/a b.tsv"',
+            f"{fig} --lines --zones nyc",
+            "python trainworld/tools/agent_cargo.py --tree other figures --zones nyc",
+        ]
+        for cmd in ok:
+            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
+        for cmd in refused:
+            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
+        g = gemini_agent.settings("mine")["permissions"]
+        figure_deny = wl.agy_deny("mine")[-1]
+        for cmd in refused[9:15]:   # agy's tools rule allows figures; the figure deny is what refuses these
+            self.assertTrue(wl.agy_ok(cmd, g["allow"], [r for r in g["deny"] if r != figure_deny]), cmd)
+        self.assertEqual(wl.verdict(f"{sn} a.save {mine}/nyc.net"), none)   # no tree, no scratch folder
+        self.assertFalse(wl.verdict(f"{fig} --lines trainworld/sim/target/figures-x/../../../data/x", "mine")["claude"])
+        self.assertTrue(any("save_net.py" in l for l in wl.prompt_lines("mine")))
+        here = os.path.abspath("x.tsv")
+        self.assertEqual(agent_cargo.figure_args(["--zones", "nyc", "--lines", "x.tsv", "--meta", here, "--save", "--x"]),
+                         ["--zones", "nyc", "--lines", here, "--meta", here, "--save", "--x"])
+
     def test_safety_hooks_still_run_for_claude(self):
         cmds = [h["command"] for m in claude_agent.worker_hooks()["PreToolUse"] for h in m["hooks"]]
         self.assertTrue(any(c.endswith("trainworld/tools/aws/guard.py --hook") for c in cmds))
         self.assertTrue(any(c.endswith("trainworld/tools/ops/tree_guard.py --worker") for c in cmds))
 
-    def hook(self, tool_input, *args):
+    def hook(self, tool_input, *args, cwd=None):
         r = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), *args], input=json.dumps(
-            {"tool_input": tool_input}), capture_output=True, text=True, **gemini_agent.hidden())
+            {"tool_input": tool_input, "cwd": cwd}), capture_output=True, text=True, **gemini_agent.hidden())
         return r.returncode
 
     def test_tree_guard_refuses_the_tree_links_and_worker_commands(self):
@@ -172,6 +217,11 @@ class SharedRules(unittest.TestCase):
         self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}, "--worker"), 2)
         self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}), 0)   # the orchestrator's hook
         self.assertEqual(self.hook({"command": "python trainworld/tools/changelog.py list"}, "--worker"), 0)
+        save = {"command": f"python trainworld/checks/save_net.py a.save {wl.scratch_dir('mine')}/n.net"}
+        self.assertEqual(self.hook(save, "--worker", cwd=tree), 0)
+        self.assertEqual(self.hook(save, "--worker", cwd="C:/m/.tw-trees/other"), 2)
+        self.assertEqual(wl.tree_of("C:\\m\\.tw-trees\\mine\\trainworld"), "mine")
+        self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
 
 class BriefCommands(unittest.TestCase):

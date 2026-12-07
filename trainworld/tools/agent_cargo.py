@@ -26,7 +26,8 @@ cores claimed in the ledger for the run and released after.
                                                    no code generation, so seconds after the first run; landing runs it when sim/ changed
     python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
-                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046)
+                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
+                                                   a relative FILE is from where you run it
     python trainworld/tools/agent_cargo.py [--tree <name>] tested
                                                    whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
@@ -549,6 +550,19 @@ def master_game_json():
             f.write(data)
     with open(stamp, "w") as f:
         f.write(ref + "\n")
+    return out
+
+
+FIGURE_FILE_FLAGS = ("--lines", "--meta", "--save", "--snapshot")
+
+
+def figure_args(argv):
+    """demand_mem runs in trainworld/sim, so a relative FILE is made absolute from where `figures` was run, as
+    worker_allowlist.figure_out reads it."""
+    out = list(argv)
+    for i, a in enumerate(argv[:-1]):
+        if a in FIGURE_FILE_FLAGS and not argv[i + 1].startswith("--"):
+            out[i + 1] = os.path.abspath(argv[i + 1])
     return out
 
 
@@ -1616,7 +1630,7 @@ def main(argv=None):
                     f.write(built_from + "\n")
         elif cmd == "figures":
             env["TW_GAME_JSON"] = master_game_json()
-            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + rest,
+            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + figure_args(rest),
                                  cwd=SIM, env=env, shell=sh)
         else:
             try:
