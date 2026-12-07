@@ -53,7 +53,7 @@ impl TrackApi {
         let mut push_plat = |p: PlatformAt| {
             if let PlatformAt::On { piece, key, mid, face } = p {
                 if net.edge_ok(piece) {
-                    plats.push((piece, key, mid, (net.face_on_piece(piece, mid, face_planned(face)) & FACE_SIDES) as u8));
+                    plats.push((piece, key, mid, (face_planned(face) & FACE_SIDES) as u8));
                 }
             }
         };
@@ -188,8 +188,7 @@ impl TrackApi {
                 .into_iter()
                 .filter_map(|slot| {
                     let key = recs.get(slot)?.key;
-                    let f = if room { ((faces >> (2 * slot)) & 3) as u16 } else { 0 };
-                    let face = if f != 0 { net.face_on_piece(e, mid, f) } else { 0 };
+                    let face = if room { ((faces >> (2 * slot)) & 3) as u16 } else { 0 };
                     Some(PlatformAt::On { piece: e, key, mid, face })
                 })
                 .collect()
@@ -242,8 +241,7 @@ impl TrackApi {
             let face = if pick.room && pick.template == TEMPLATE_SINGLE {
                 let (_, _, u) = self.lane_window(e, s, lanes, 1, pt);
                 let f = single_face(0, u);
-                let f = if l.turned { spread_face_swap(f) } else { f };
-                net.face_on_piece(l.piece, l.chain, f)
+                if l.turned { spread_face_swap(f) } else { f }
             } else {
                 0
             };
@@ -269,8 +267,7 @@ impl TrackApi {
         };
         let mut parts: Vec<PlannedPiece> = vec![];
         for (l, &f) in lanes[first..first + c].iter().zip(&faces) {
-            let f = if l.turned { spread_face_swap(f) } else { f };
-            let face = if f != 0 { net.face_on_piece(l.piece, l.chain, f) } else { 0 };
+            let face = if l.turned { spread_face_swap(f) } else { f };
             let plat = PlatformAt::On { piece: l.piece, key: l.key, mid: l.chain, face };
             match parts.iter_mut().find(|p| p.0 == l.piece) {
                 Some(p) => p.2.push(plat),
@@ -369,7 +366,7 @@ impl TrackApi {
         let mut snapped: Option<u32> = None;
         let mut plan: Vec<(u32, f64, u16, Vec<(u8, u16)>, Vec<(u8, u16)>)> = vec![];
         let mut added: Vec<PlatformAt> = vec![];
-        let collect_faces = |piece: u32, mid: f64, items: &[PlatformAt]| -> Vec<(u8, u16)> {
+        let collect_faces = |piece: u32, items: &[PlatformAt]| -> Vec<(u8, u16)> {
             let recs = &net.edge_recs[piece as usize];
             let n = recs.n() as usize;
             let mut out: Vec<(u8, u16)> = vec![];
@@ -378,7 +375,7 @@ impl TrackApi {
                 if pp != piece {
                     continue;
                 }
-                let mut f = net.face_on_piece(piece, mid, face) & FACE_SIDES;
+                let mut f = face & FACE_SIDES;
                 if f == 0 && n >= 2 {
                     if let Some(slot) = recs.slot_of(key) {
                         f = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
@@ -401,7 +398,7 @@ impl TrackApi {
                     }
                     snapped = snapped.or(Some(m));
                     let existing: Vec<PlatformAt> = d.at.all().copied().collect();
-                    (mid, d.platform, collect_faces(*p, mid, &existing))
+                    (mid, d.platform, collect_faces(*p, &existing))
                 }
                 // T-5034: level with a station on the tracks beside (`station_ops` places it there)
                 None => match self.beside_level(*p, *sp, platform) {
@@ -415,11 +412,11 @@ impl TrackApi {
                     None => (*sp, platform, vec![]),
                 },
             };
-            let want = collect_faces(*p, mid, plats);
+            let want = collect_faces(*p, plats);
             for &at in plats {
                 if let Some(k) = key_of(&at) {
                     if !have.iter().any(|h| h.0 == k) {
-                        added.push(self.re_mid(at, mid));
+                        added.push(at.at_mid(mid));
                     }
                 }
             }

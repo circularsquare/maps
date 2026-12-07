@@ -29,7 +29,7 @@ impl TrackApi {
                 match p.at() {
                     Some(PlatformAt::On { piece, key, mid, face }) if net.edge_ok(piece) => {
                         first = first.or(Some((piece, mid)));
-                        plats.push((piece, key, net.face_on_piece(piece, mid, face_planned(face))));
+                        plats.push((piece, key, face_planned(face)));
                     }
                     Some(PlatformAt::Slot(s)) if !slots.contains(&(m, s)) => slots.push((m, s)),
                     Some(PlatformAt::Slot(_)) => {}

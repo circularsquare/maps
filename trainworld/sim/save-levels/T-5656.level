@@ -1,0 +1,1 @@
+T-5656: adds no bytes; a platform's faces are stored as left or right of its own piece's drawn direction (FACE_LEVEL); older saves, stored against the compass, are turned once on load and paste

@@ -85,7 +85,7 @@ fn t3976_island_on_a_pair_of_an_old_quad_moves_the_pair_beside() {
     let local = *live.iter().min_by(|&&p, &&q| a.w.net.project(p, 2000.0, 0.0).1.total_cmp(&a.w.net.project(q, 2000.0, 0.0).1)).unwrap();
     let _ = e;
     assert_eq!(place(&mut a, local, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
-    let mut d: Vec<f64> = a.w.net.station_spread(station(&a)).unwrap().iter().map(|p| p.d * if a.w.net.face_on_piece(p.piece, 2000.0, crate::track::net::FACE_LEFT) == crate::track::net::FACE_LEFT { 1.0 } else { -1.0 }).collect();
+    let mut d: Vec<f64> = a.w.net.station_spread(station(&a)).unwrap().iter().map(|p| p.d * if crate::track::net::one_for_travel(geom::pos_at(a.w.net.edge_pieces(p.piece), 2000.0).2) == 1 { 1.0 } else { -1.0 }).collect();
     d.sort_by(|x, y| y.total_cmp(x));
     let mut b = api();
     let e = route(&mut b, 4);
@@ -660,7 +660,7 @@ fn t3977_a_second_edge_on_a_track_is_the_spanish_solution_and_spreads_like_any_f
     assert_eq!(a.w.net.node_platforms(m).count(), 2);
 }
 
-/// The picture's up is the fixed axis's left where it runs the picture's way, and the other way where it does not (a track
+/// The picture's up is the piece's left where it runs the picture's way, and the other way where it does not (a track
 /// running north-west), so what is drawn above a track is above it.
 #[test]
 fn t3977_a_use_goes_to_the_edge_drawn_where_it_is_set() {
@@ -681,8 +681,9 @@ fn t3977_a_use_goes_to_the_edge_drawn_where_it_is_set() {
     assert_eq!(a.set_platform_edges(m, before[0].0, a.station_picture(m)[0], 3, 0), 0, "{}", a.issues());
     let after = edges_of(&a, m);
     assert_eq!(after[0].1, 3, "{after:?}");
+    // (T-5656: stored as the piece's own left, which looks a to b at 112 degrees)
     let used = a.w.net.node_platforms(m).filter_map(|p| match p.1.at() { Some(PlatformAt::On { face, .. }) => Some((p.0 .0, face)), _ => None }).find(|p| p.0 == before[0].0).unwrap().1;
-    assert_eq!(face_use(used, true), ALIGHT_ONLY, "{used}");
+    assert_eq!(face_use(used, false), ALIGHT_ONLY, "{used}");
 }
 
 /// T-4829 (was T-3977's paid at once): on a built station an edge added to a track waits for Construct, which pays the spread
@@ -1340,7 +1341,7 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
     let faces_of = |a: &TrackApi, m: u32| -> Vec<(u8, u16)> {
         let mut v: Vec<(u8, u16)> = a.w.net.node_platforms(m).filter_map(|(_, p)| match p.at() {
-            Some(PlatformAt::On { piece, key, mid, face }) => Some((key, a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES)),
+            Some(PlatformAt::On { key, face, .. }) => Some((key, face & FACE_SIDES)),
             _ => None,
         }).collect();
         v.sort_by_key(|x| x.0);

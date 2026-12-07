@@ -435,8 +435,8 @@ fn t5062_single_template_across_parallel_pieces() {
     let m = anchors(&a)[0];
     assert_eq!(a.w.net.anchor_of(m).unwrap().0, express, "placed on parallel piece express");
     assert_eq!(slots(&a, m, express), vec![1], "placed on express slot 1");
-    let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
-    assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_LEFT, "pointer left of track -> FACE_LEFT");
+    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    assert_eq!(face & FACE_SIDES, FACE_LEFT, "pointer left of track -> FACE_LEFT");
 
     // Hovering `local` with pointer over `local` slot 1 (-2.5 m -> FACE_RIGHT) stays on `local`:
     assert_eq!(a.undo(), 0);
@@ -448,8 +448,8 @@ fn t5062_single_template_across_parallel_pieces() {
     let m = anchors(&a)[0];
     assert_eq!(a.w.net.anchor_of(m).unwrap().0, local);
     assert_eq!(slots(&a, m, local), vec![1]);
-    let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
-    assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_RIGHT, "pointer right of track -> FACE_RIGHT");
+    let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    assert_eq!(face & FACE_SIDES, FACE_RIGHT, "pointer right of track -> FACE_RIGHT");
 
     // 2. Two parallel 1-track pieces (s0 at y = 0, s1 at y = +6 m): Single picks across, Island succeeds across both.
     let mut b = api();
@@ -502,7 +502,7 @@ fn t5186_two_track_island_on_4_track_follows_hover() {
             .at
             .all()
             .map(|p| match *p {
-                PlatformAt::On { piece, mid, face, .. } => a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES,
+                PlatformAt::On { face, .. } => face & FACE_SIDES,
                 _ => 0,
             })
             .collect();
@@ -533,8 +533,8 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
                 assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{tracks}t {side_label} ({left_m}m): {}", a.issues());
                 let m = anchors(&a)[0];
                 assert_eq!(slots(&a, m, e), vec![want_slot], "{tracks}t {side_label} ({left_m}m)");
-                let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
-                assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, want_face, "{tracks}t {side_label} ({left_m}m): outward face");
+                let PlatformAt::On { face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+                assert_eq!(face & FACE_SIDES, want_face, "{tracks}t {side_label} ({left_m}m): outward face");
                 assert!(a.w.net.station_spread(m).unwrap().is_empty(), "{tracks}t {side_label} ({left_m}m): no spread");
             }
         }
@@ -575,8 +575,8 @@ fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
     assert_eq!(p.add_station_as(3, local, x, y, 200, "Par".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", p.issues());
     let mp = anchors(&p)[0];
     assert_eq!(p.w.net.anchor_of(mp).unwrap().0, express);
-    let PlatformAt::On { piece, mid, face, .. } = p.w.net.station_data(mp).unwrap().at[0] else { panic!("anchor plat") };
+    let PlatformAt::On { face, .. } = p.w.net.station_data(mp).unwrap().at[0] else { panic!("anchor plat") };
     // express runs east-to-west (turned), so outward left of local is FACE_RIGHT in express's own frame.
-    assert_eq!(p.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_RIGHT, "outward face on reversed parallel outer piece");
+    assert_eq!(face & FACE_SIDES, FACE_RIGHT, "outward face on reversed parallel outer piece");
     assert!(p.w.net.station_spread(mp).unwrap().is_empty(), "no spread on outer parallel track");
 }

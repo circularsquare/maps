@@ -163,11 +163,31 @@ fn has_inward_face(lanes: &[Lane], plats: &[(u32, u8, f64, f64, u8)]) -> bool {
 }
 
 impl Network {
-    /// T-3976: `face` (`FACE_LEFT`, `FACE_RIGHT`, stored against the fixed axis) as the left and right of piece `e`
-    /// looking a to b at chainage `s`; the same turns a piece's own back.
-    pub fn face_on_piece(&self, e: u32, s: f64, face: u16) -> u16 {
-        let th = geom::pos_at(self.edge_pieces(e), s.clamp(0.0, self.edge_len[e as usize])).2;
-        if one_for_travel(th) == 1 { face } else { swap_face(face) }
+    /// T-5656: where `faces_old` (a save below `save::FACE_LEVEL`), every platform face, stored as left and right looking
+    /// along `one_for_travel` of its track there, turned once to its own piece's left and right looking a to b, after the
+    /// first derive and before anything reads them (load, paste). Not an edit.
+    pub fn faces_onto_pieces(&mut self) {
+        if !std::mem::take(&mut self.faces_old) {
+            return;
+        }
+        for n in 0..self.node_count() as u32 {
+            let Some(mut d) = self.station_data(n) else { continue };
+            let mut changed = false;
+            for p in d.at.all_mut() {
+                if let PlatformAt::On { piece, mid, face, .. } = p {
+                    let th = || geom::pos_at(self.edge_pieces(*piece), mid.clamp(0.0, self.edge_len[*piece as usize])).2;
+                    if *face != 0 && self.edge_ok(*piece) && one_for_travel(th()) != 1 {
+                        *face = swap_face(*face);
+                        changed = true;
+                    }
+                }
+            }
+            if changed {
+                let _ = self.set_station(n, Some(d));
+            }
+        }
+        let t = self.take_touch();
+        self.derive(&t);
     }
 
     /// T-4827: the tracks side by side at chainage `s` of piece `e` over a span `span` m long, left to right looking a to
@@ -608,7 +628,7 @@ impl Network {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
                     if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
-                        plats.push((piece, key, mid, half, (self.face_on_piece(piece, mid, f) & FACE_SIDES) as u8));
+                        plats.push((piece, key, mid, half, (f & FACE_SIDES) as u8));
                     }
                 }
             }
@@ -1760,7 +1780,7 @@ impl Network {
     }
 
     /// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
-    /// upper half's tracks, below the lower half's), stored against the fixed axis.
+    /// upper half's tracks, below the lower half's), as a left or right of the piece.
     pub(crate) fn drawn_face(&self, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
         if !self.edge_ok(piece) {
             return None;
@@ -1771,8 +1791,7 @@ impl Network {
         let up_is_left = self.up_is_piece_left(piece, mid, right);
         let row_i = if up_is_left { slot } else { n - 1 - slot };
         let drawn_up = 2 * row_i < n;
-        let on_piece = if drawn_up == up_is_left { FACE_LEFT } else { FACE_RIGHT };
-        Some(self.face_on_piece(piece, mid, on_piece))
+        Some(if drawn_up == up_is_left { FACE_LEFT } else { FACE_RIGHT })
     }
 
     /// T-5024: whether `node` is a single-track anchor with both platforms on its one track (a drawn passing loop).
@@ -1829,11 +1848,8 @@ impl Network {
                 continue;
             }
             let Some(drawn) = self.drawn_face(*piece, *key, *mid, right) else { continue };
-            let pf = self.face_on_piece(*piece, *mid, *face);
-            let u = face_use(pf, false).max(face_use(pf, true));
-            let side_piece = self.face_on_piece(*piece, *mid, drawn) & FACE_SIDES;
-            let piece_face = with_face_use(side_piece, side_piece == FACE_RIGHT, u);
-            *face = self.face_on_piece(*piece, *mid, piece_face);
+            let u = face_use(*face, false).max(face_use(*face, true));
+            *face = with_face_use(drawn, drawn == FACE_RIGHT, u);
             changed = true;
         }
         changed.then_some(d)

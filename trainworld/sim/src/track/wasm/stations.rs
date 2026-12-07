@@ -161,14 +161,13 @@ impl TrackApi {
         let mut by_slot: Vec<(u8, u8)> = vec![];
         let mut on_single = 0usize;
         for (_, p) in net.node_platforms(node) {
-            let Some(PlatformAt::On { piece, key, mid, face }) = p.at() else { continue };
-            if piece != e || crate::track::net::face_blueprint(face) {
+            let Some(PlatformAt::On { piece, key, face: pf, .. }) = p.at() else { continue };
+            if piece != e || crate::track::net::face_blueprint(pf) {
                 continue;
             }
             on_single += 1;
             let Some(slot) = recs.slot_of(key) else { continue };
-            let pf = net.face_on_piece(piece, mid, face);
-            let f = if face & FACE_SIDES != 0 {
+            let f = if pf & FACE_SIDES != 0 {
                 let sides = pf & FACE_SIDES;
                 let mut out = sides;
                 if sides & FACE_LEFT != 0 {
@@ -589,9 +588,9 @@ impl TrackApi {
                         if fj.our_piece == e && fj.our_face != 0 {
                             let mut v = plats.clone();
                             for p in &mut v {
-                                if let PlatformAt::On { piece, key, mid, face } = p {
+                                if let PlatformAt::On { piece, key, face, .. } = p {
                                     if *piece == e && *key == fj.our_key && *face & crate::track::net::FACE_SIDES == 0 {
-                                        *face = self.w.net.face_on_piece(e, *mid, fj.our_face) & crate::track::net::FACE_SIDES;
+                                        *face = fj.our_face & crate::track::net::FACE_SIDES;
                                     }
                                 }
                             }
@@ -888,27 +887,11 @@ impl TrackApi {
     /// the ops after `joins`.
     #[allow(clippy::too_many_arguments)]
     fn anchor_ops(&mut self, e: u32, s: f64, st: &StationData, joins: &[Op], prior: &[Op], pick: Pick, want: Option<&[PlatformAt]>) -> Result<(u32, Vec<Op>), Issue> {
-        // If `joins` will lengthen `e` before `anchor_plan`, convert pre-planned fixed-axis faces to piece-relative
-        // faces against pre-join `e` while `old_mid` is still valid on it; `anchor_plan` converts back at `final_mid`.
-        let piece_faced: Option<Vec<PlatformAt>> = want.filter(|_| !joins.is_empty()).map(|plats| {
-            plats
-                .iter()
-                .map(|&p| match p {
-                    PlatformAt::On { piece, key, mid, face } if face != 0 && self.w.net.edge_ok(piece) => {
-                        PlatformAt::On { piece, key, mid, face: self.w.net.face_on_piece(piece, mid, face) }
-                    }
-                    other => other,
-                })
-                .collect()
-        });
         let inv = match joins {
             [] => None,
             _ => Some(self.w.sketch(Op::Batch(joins.to_vec()), false).map_err(|v| v.into_iter().next().unwrap_or(Issue::NoSuchEdge { edge: e }))?),
         };
-        let plan = match &piece_faced {
-            Some(pf) => self.anchor_plan(e, s, st, prior, pick, Some((pf.as_slice(), true))),
-            None => self.anchor_plan(e, s, st, prior, pick, want.map(|w| (w, false))),
-        };
+        let plan = self.anchor_plan(e, s, st, prior, pick, want);
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
@@ -923,22 +906,12 @@ impl TrackApi {
     /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Its platforms are `want`
     /// (from `pick_plan`, updated to `mid`), or planned on `e` via `pick_plan` where `want` is None (`free_station`,
     /// `anchor_clear_of`).
-    fn anchor_plan(&self, e: u32, s: f64, st: &StationData, prior: &[Op], pick: Pick, want: Option<(&[PlatformAt], bool)>) -> Result<(NodeData, StationData, Vec<Op>), Issue> {
+    fn anchor_plan(&self, e: u32, s: f64, st: &StationData, prior: &[Op], pick: Pick, want: Option<&[PlatformAt]>) -> Result<(NodeData, StationData, Vec<Op>), Issue> {
         let net = &self.w.net;
         let (nd, _, _) = net.split_plan(e, s)?;
         let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
         let plats = match want {
-            Some((plats, true)) => plats
-                .iter()
-                .map(|&p| match p {
-                    PlatformAt::On { piece, key, face, .. } => {
-                        let face = if face != 0 && net.edge_ok(piece) { net.face_on_piece(piece, mid, face) } else { face };
-                        PlatformAt::On { piece, key, mid, face }
-                    }
-                    other => other,
-                })
-                .collect(),
-            Some((plats, false)) => plats.iter().map(|&p| self.re_mid(p, mid)).collect(),
+            Some(plats) => plats.iter().map(|p| p.at_mid(mid)).collect(),
             None => {
                 let mut v = self.pick_plan(e, mid, &self.own_lanes(e, mid), pick)?;
                 v.pop().map_or(vec![], |x| x.2)
@@ -1137,23 +1110,6 @@ impl TrackApi {
         }
     }
 
-    /// Update a planned `PlatformAt::On` to a new chainage `new_mid` on its piece, keeping the same piece-relative face
-    /// even if the piece curves across due north-south between the old and new chainage.
-    pub(super) fn re_mid(&self, p: PlatformAt, new_mid: f64) -> PlatformAt {
-        match p {
-            PlatformAt::On { piece, key, mid, face } => {
-                let face = if face != 0 && (mid - new_mid).abs() > 1e-6 && self.w.net.edge_ok(piece) {
-                    let piece_face = self.w.net.face_on_piece(piece, mid, face);
-                    self.w.net.face_on_piece(piece, new_mid, piece_face)
-                } else {
-                    face
-                };
-                PlatformAt::On { piece, key, mid: new_mid, face }
-            }
-            other => other,
-        }
-    }
-
     /// T-3963, T-5067: the anchor on piece `e` aligned within `STATION_MERGE_ALIGN` of platform length of a placement
     /// `platform` m long at `s`, the nearest: the pick's platforms are added to it (`join_op`). T-5034: on any track
     /// count, a double's or a single's too.
@@ -1208,7 +1164,7 @@ impl TrackApi {
             .iter()
             .copied()
             .filter(|p| across::key_of(p).is_some_and(|k| !have.contains(&k)))
-            .map(|p| self.re_mid(p, mid))
+            .map(|p| p.at_mid(mid))
             .collect();
         if new.is_empty() {
             return Err(Issue::PlatformsThere { node: m });
@@ -1216,23 +1172,19 @@ impl TrackApi {
         // T-5066: platforms added to a constructed station land as blueprint (FACE_BLUEPRINT + planned sides, laid and charged at Construct)
         if old.built {
             for p in &mut new {
-                if let PlatformAt::On { piece, key, mid, face } = p {
+                if let PlatformAt::On { piece, key, face, .. } = p {
                     let sides = *face & crate::track::net::FACE_SIDES;
                     let plan = if sides != 0 {
                         sides
-                    } else {
+                    } else if net.edge_ok(*piece) {
                         // A non-room pick (e.g. old_pick) leaves face == 0; give it its track's outer side so face_valid holds.
-                        let on_piece = if net.edge_ok(*piece) {
-                            let recs = &net.edge_recs[*piece as usize];
-                            let n = recs.recs().len();
-                            match recs.slot_of(*key) {
-                                Some(slot) if 2 * (slot as usize) >= n => crate::track::net::FACE_RIGHT,
-                                _ => crate::track::net::FACE_LEFT,
-                            }
-                        } else {
-                            crate::track::net::FACE_LEFT
-                        };
-                        net.face_on_piece(*piece, *mid, on_piece)
+                        let recs = &net.edge_recs[*piece as usize];
+                        match recs.slot_of(*key) {
+                            Some(slot) if 2 * (slot as usize) >= recs.recs().len() => crate::track::net::FACE_RIGHT,
+                            _ => crate::track::net::FACE_LEFT,
+                        }
+                    } else {
+                        crate::track::net::FACE_LEFT
                     };
                     *face = crate::track::net::with_face_plan(crate::track::net::FACE_BLUEPRINT, plan);
                 }

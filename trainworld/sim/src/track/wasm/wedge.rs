@@ -68,17 +68,18 @@ pub(in super::super) struct FacingJoin {
 /// One derived island pair: `(node_a, node_b, turned, slot_a, slot_b, a0, a1, b0, b1, face_a, face_b)`.
 pub(in super::super) type IslandRow = (u32, u32, u32, u32, u32, f64, f64, f64, f64, u16, u16);
 
-/// Lay `face_piece_frame` (`FACE_LEFT` / `FACE_RIGHT` in `piece`'s frame) on any platform of `d` on `(piece, slot)`
-/// that has no laid or planned face. When `hold_if_built && d.built`, holds the side in `face_plan` until Construct (T-4829).
+/// Lay `side` (`FACE_LEFT` / `FACE_RIGHT` of `piece`) on any platform of `d` on `(piece, slot)` that has no laid or
+/// planned face. When `hold_if_built && d.built`, holds the side in `face_plan` until Construct (T-4829).
 pub(in super::super) fn lay_missing_face(
     net: &Network,
     d: &mut StationData,
     piece: u32,
     slot: usize,
-    face_piece_frame: u16,
+    side: u16,
     hold_if_built: bool,
 ) -> bool {
-    if !net.edge_ok(piece) || face_piece_frame == 0 {
+    let side = side & FACE_SIDES;
+    if !net.edge_ok(piece) || side == 0 {
         return false;
     }
     let Some(key) = net.edge_recs[piece as usize].recs().get(slot).map(|r| r.key) else {
@@ -87,13 +88,12 @@ pub(in super::super) fn lay_missing_face(
     let mut changed = false;
     for i in 0..d.at.len() {
         let Some(p) = d.at.get_mut(i) else { continue };
-        if let PlatformAt::On { piece: pp, key: pk, mid, face } = p {
+        if let PlatformAt::On { piece: pp, key: pk, face, .. } = p {
             if *pp == piece && *pk == key && face_planned(*face) & FACE_SIDES == 0 {
-                let fixed = net.face_on_piece(piece, *mid, face_piece_frame) & FACE_SIDES;
                 *face = if hold_if_built && d.built {
-                    crate::track::net::with_face_plan(*face, fixed)
+                    crate::track::net::with_face_plan(*face, side)
                 } else {
-                    (*face & !FACE_SIDES) | fixed
+                    (*face & !FACE_SIDES) | side
                 };
                 changed = true;
             }
@@ -553,12 +553,12 @@ impl TrackApi {
             let n_a = recs_a.recs().len();
             let mut slots_a: Vec<(usize, u8, u16)> = vec![];
             for p in plats {
-                let PlatformAt::On { piece, key, mid, face } = *p else { continue };
+                let PlatformAt::On { piece, key, face, .. } = *p else { continue };
                 if piece != pe {
                     continue;
                 }
                 let Some(slot) = recs_a.slot_of(key) else { continue };
-                let f = net.face_on_piece(pe, mid, face_planned(face)) & FACE_SIDES;
+                let f = face_planned(face) & FACE_SIDES;
                 if let Some(x) = slots_a.iter_mut().find(|x| x.0 == slot as usize) {
                     x.2 |= f;
                 } else {
@@ -595,12 +595,12 @@ impl TrackApi {
                     let pb = net.platform_len(m) as f64;
                     let mut slots_b: Vec<(usize, u16)> = vec![];
                     for (_, p) in net.node_platforms(m) {
-                        let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
+                        let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
                         if piece != eb {
                             continue;
                         }
                         let Some(slot) = recs_b.slot_of(key) else { continue };
-                        let f = net.face_on_piece(eb, pm, face_planned(face)) & FACE_SIDES;
+                        let f = face_planned(face) & FACE_SIDES;
                         if let Some(x) = slots_b.iter_mut().find(|x| x.0 == slot as usize) {
                             x.1 |= f;
                         } else {
@@ -654,12 +654,12 @@ impl TrackApi {
                 let recs = &net.edge_recs[e as usize];
                 let mut sf: Vec<(usize, u16)> = vec![];
                 for (_, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
+                    let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
                     if piece != e {
                         continue;
                     }
                     let Some(slot) = recs.slot_of(key) else { continue };
-                    let f = net.face_on_piece(e, pm, face_planned(face)) & FACE_SIDES;
+                    let f = face_planned(face) & FACE_SIDES;
                     if let Some(x) = sf.iter_mut().find(|x| x.0 == slot as usize) {
                         x.1 |= f;
                     } else {
@@ -790,12 +790,12 @@ impl TrackApi {
                 let recs = &net.edge_recs[e as usize];
                 let mut sf: Vec<(usize, u16)> = vec![];
                 for (_, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
+                    let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
                     if piece != e {
                         continue;
                     }
                     let Some(slot) = recs.slot_of(key) else { continue };
-                    let f = net.face_on_piece(piece, pm, face) & FACE_SIDES;
+                    let f = face & FACE_SIDES;
                     if let Some(x) = sf.iter_mut().find(|x| x.0 == slot as usize) {
                         x.1 |= f;
                     } else {

@@ -26,7 +26,9 @@ tracks, not of pieces.
 
 **Station and platforms.** A station sits on one or more adjacent single tracks. A platform touches the tracks beside
 it and serves them; side, island and one-side layouts shift the station's own tracks to make room. A platform serves
-both directions unless all of its tracks run one way.
+both directions unless all of its tracks run one way. A platform's edges are saved as left or right of its own piece's
+drawn direction, so dragging or reshaping track never moves a platform to the other side of its track; only joining
+pieces that run opposite ways swaps them, with the piece.
 
 **Line and stop list.** A line is a closed stop list: run 0 out and run 1 back, each stop naming a station, a single
 track and a side. Pinned stops (clicked) never move; Auto stops may be re-picked when track changes. The router finds

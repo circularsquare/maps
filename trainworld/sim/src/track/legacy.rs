@@ -449,11 +449,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
             let Some(was) = net.station_data(a) else { continue };
             let mut sd = was.clone();
             sd.at.slots_moved(|k| joined_key(recs, k, *flip));
-            for at in sd.at.all_mut() {
-                if let super::net::PlatformAt::On { piece, mid, .. } = at {
-                    (*piece, *mid) = (keep, off + if *flip { len - *mid } else { *mid });
-                }
-            }
+            sd.at.carried_onto(keep, *off, len, *flip);
             renamed.push((a, *flip, recs));
             if sd != was {
                 ops.push(Op::Station { node: a, data: Some(sd) });

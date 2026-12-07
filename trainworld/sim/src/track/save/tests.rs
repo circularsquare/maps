@@ -2026,3 +2026,40 @@ fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
     assert_eq!(a.undo(), 1, "Construct is final (SPEC 6.4): nothing to undo");
     assert_eq!(a.save(), moved);
 }
+
+/// T-5656: a save below `FACE_LEVEL` stored platform faces against the compass. The `single_curve` scene's Double stands
+/// on a piece drawn westward, its edges outward (the piece's left on its left track, right on its right); written as
+/// such a build wrote it (each face swapped, the compass looking east), it loads with the same edges on the same tracks,
+/// and a save at `LEVEL` loads as saved.
+#[test]
+fn t5656_old_compass_faces_load_onto_their_pieces() {
+    use crate::track::net::{spread_face_swap, PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+    use crate::track::world::TrackWorld;
+    let s = crate::track::wasm::test_util::scenes::single_curve();
+    let (mut a, m) = (s.a, s.double);
+    let net = &mut a.w.net;
+    // (by name: a load numbers nodes again)
+    let faces = |net: &Network| {
+        let m = (0..net.node_count() as u32).find(|&n| net.node_ok(n) && net.is_station(n) && net.station_name(n) == "Double").unwrap();
+        let e = net.anchor_of(m).unwrap().0;
+        let mut v: Vec<(u8, u16)> = net.node_platforms(m).filter_map(|p| match p.1.at() {
+            Some(PlatformAt::On { key, face, .. }) => Some((net.edge_recs[e as usize].slot_of(key)?, face & FACE_SIDES)),
+            _ => None,
+        }).collect();
+        v.sort_unstable();
+        v
+    };
+    let outward = vec![(0, FACE_LEFT), (1, FACE_RIGHT)];
+    assert_eq!(faces(net), outward);
+    let (e, mid) = net.anchor_of(m).unwrap();
+    assert!(super::super::geom::pos_at(net.edge_pieces(e), mid).2.cos() < 0.0, "Double's piece runs west");
+    let now = encode(net);
+    let mut d = net.station_data(m).unwrap();
+    d.at.all_mut().for_each(|p| if let PlatformAt::On { face, .. } = p { *face = spread_face_swap(*face) });
+    net.set_station(m, Some(d)).unwrap();
+    for (bytes, level) in [(encode(net), FACE_LEVEL - 1), (now, LEVEL)] {
+        let (back, unread) = decode_read_at(&bytes, level).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(faces(&TrackWorld::loaded(back, false).net), outward, "level {level}");
+    }
+}

@@ -105,9 +105,9 @@ impl TrackApi {
                 }
                 anchors.push((e, mid, net.platform_len(m) as f64));
                 for (pid, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
+                    let Some(PlatformAt::On { piece, key, face, .. }) = p.at() else { continue };
                     if piece == e && face & FACE_SIDES != 0 {
-                        plats.push((pid, piece, key, net.face_on_piece(piece, pm, face) & FACE_SIDES));
+                        plats.push((pid, piece, key, face & FACE_SIDES));
                     }
                 }
             }

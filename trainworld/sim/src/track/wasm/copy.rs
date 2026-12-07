@@ -150,10 +150,17 @@ impl TrackApi {
     pub fn paste(&mut self, bytes: &[u8], level: u32) -> u32 {
         self.pasted = vec![0, 0, 0, 0];
         self.left_why.clear();
-        let Ok(src) = save::decode_at(bytes, level) else {
+        let Ok(mut src) = save::decode_at(bytes, level) else {
             self.issues.clear();
             return 1;
         };
+        // T-5656: an older clip's faces are turned as a load turns them, which needs its pieces' shapes
+        if src.faces_old {
+            src.touch_all();
+            let t = src.take_touch();
+            src.derive(&t);
+            src.faces_onto_pieces();
+        }
         if src.frame_kind != self.w.net.frame_kind {
             self.issues.clear();
             return 1;

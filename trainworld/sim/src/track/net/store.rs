@@ -213,6 +213,7 @@ impl Network {
             ends_known: true,
             axes_old: false,
             axes_turned: [0; 2],
+            faces_old: false,
             move_plan: MovePlan::default(),
         }
     }

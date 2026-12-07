@@ -299,3 +299,38 @@ fn t079_track_keeps_its_shape_until_reshaped() {
     assert_eq!(b.edge_render(0), a.edge_render(e), "undo brings the T-079 shape back");
     assert_eq!(b.edge_pis(0)[0], 1.0);
 }
+
+/// T-5656 (R14, R22): dragging track never moves a platform to the other side of its track. The `teardrop_tail` scene's
+/// K stands on the loop's arc where it runs due south, with an edge on the outer side of each track (left of the piece on
+/// its left track, right on its right). Its far corner nudged 50 m east then 50 m west, each time built, tilts the track
+/// under K either side of due south; each time K keeps the same edges on the same tracks, and the station's tracks are
+/// not spread apart (an edge moved between the tracks would make them an island).
+#[test]
+fn t5656_a_reshape_across_north_south_keeps_platform_edges() {
+    use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+    use crate::track::wasm::test_util::scenes;
+    let s = scenes::teardrop_tail();
+    let (mut a, k) = (s.a, s.k);
+    let arc = scenes::piece_near(&a, 6000.0, 0.0);
+    let edges = |a: &TrackApi| {
+        let net = &a.w.net;
+        let mut v: Vec<(u8, u16)> = net
+            .node_platforms(k)
+            .filter_map(|p| match p.1.at() {
+                Some(PlatformAt::On { piece, key, face, .. }) if piece == arc => Some((net.edge_recs[arc as usize].slot_of(key)?, face & FACE_SIDES)),
+                _ => None,
+            })
+            .collect();
+        v.sort_unstable();
+        (v, net.station_spread(k).unwrap_or_default().len())
+    };
+    let at_start = edges(&a);
+    assert_eq!(at_start, (vec![(0, FACE_LEFT), (1, FACE_RIGHT)], 0), "K's edges face out");
+    for x in [6050.0, 5950.0] {
+        assert_eq!(a.set_edge_pis(arc, &[6000.0, 800.0, 400.0, 0.0, x, -800.0, 400.0, 0.0]), 0, "{}", a.issue_text());
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+        let th = geom::pos_at(a.w.net.edge_pieces(arc), a.w.net.anchor_of(k).unwrap().1).2;
+        assert_eq!(th.cos() > 0.0, x > 6000.0, "the track under K tilts {} of due south", if x > 6000.0 { "east" } else { "west" });
+        assert_eq!(edges(&a), at_start, "far corner at x = {x}");
+    }
+}

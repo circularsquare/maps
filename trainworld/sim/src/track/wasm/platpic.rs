@@ -52,11 +52,11 @@ fn face_from_picture(net: &Network, piece: u32, mid: f64, right: f64, up: u8, do
             new = with_face_use(new, right_side, state - 1);
         }
     }
-    net.face_on_piece(piece, mid, new)
+    new
 }
 
 /// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
-/// upper half's tracks, below the lower half's), stored against the fixed axis.
+/// upper half's tracks, below the lower half's).
 fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
     net.drawn_face(piece, key, mid, right)
 }
@@ -619,21 +619,20 @@ impl TrackApi {
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {
-                    let laid_fixed = if face & FACE_SIDES != 0 || face_blueprint(face) {
+                    let laid = if face & FACE_SIDES != 0 || face_blueprint(face) {
                         face
                     } else {
                         let Some(d) = drawn_face(net, piece, key, mid, right) else { continue };
                         d | (face & 0x3c)
                     };
-                    let shown_fixed = if face_plan(face) != 0 { face_planned(face) } else { laid_fixed };
-                    let up_is_left = up_is_piece_left(net, piece, mid, right);
                     // T-4829: drawn as Construct will leave it, each edge to be laid or taken away then marked
-                    let (f, laid) = (net.face_on_piece(piece, mid, shown_fixed), net.face_on_piece(piece, mid, laid_fixed));
+                    let f = if face_plan(face) != 0 { face_planned(face) } else { laid };
+                    let up_is_left = up_is_piece_left(net, piece, mid, right);
                     let held = |right_side: bool| {
                         face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
                     };
                     r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
-                    if net.station_built(n) && (shown_fixed & FACE_SIDES) != FACE_SIDES {
+                    if net.station_built(n) && (f & FACE_SIDES) != FACE_SIDES {
                         r.edge_price = net.edge_add_price(n, piece, key);
                     }
                 }

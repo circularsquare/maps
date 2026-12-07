@@ -281,7 +281,7 @@ impl TrackWorld {
                 let faced = net.station_faced(n);
                 let face_of = |key: u8| {
                     at.all().find_map(|p| match *p {
-                        PlatformAt::On { piece, key: k, face, .. } if piece == e && k == key => Some(net.face_on_piece(e, mid, face)),
+                        PlatformAt::On { piece, key: k, face, .. } if piece == e && k == key => Some(face),
                         _ => None,
                     })
                 };
@@ -294,7 +294,7 @@ impl TrackWorld {
                     let toward = if first { FACE_RIGHT } else { FACE_LEFT };
                     let island = beside.and_then(face_of).is_some_and(|f| f & if first { FACE_LEFT } else { FACE_RIGHT } != 0);
                     let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
-                    extra.push(PlatformAt::On { piece: e, key, mid, face: net.face_on_piece(e, mid, face) });
+                    extra.push(PlatformAt::On { piece: e, key, mid, face });
                 }
                 at.extend(extra);
             }

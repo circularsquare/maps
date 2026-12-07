@@ -322,6 +322,9 @@ pub const ENDS_LEVEL: u32 = 73;
 /// T-5600: the first level whose stored platform slots and stop sides at a node read its axis from all its ends
 /// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`TrackWorld::turn_old_axes`).
 pub const AXIS_LEVEL: u32 = 76;
+/// T-5656: the first level whose platform faces are stored against their own piece's direction; a save below it stored
+/// them against the compass, and has them turned once after its first derive (`Network::faces_onto_pieces`).
+pub const FACE_LEVEL: u32 = 77;
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;

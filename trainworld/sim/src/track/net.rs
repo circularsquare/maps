@@ -340,6 +340,14 @@ impl PlatformAt {
             PlatformAt::On { key, .. } => key,
         }
     }
+
+    /// The same platform with its middle at chainage `mid` of its piece, on the same sides of its track.
+    pub fn at_mid(self, mid: f64) -> PlatformAt {
+        match self {
+            PlatformAt::On { piece, key, face, .. } => PlatformAt::On { piece, key, mid, face },
+            slot => slot,
+        }
+    }
 }
 
 impl PlatformsAt {
@@ -351,6 +359,18 @@ impl PlatformsAt {
             match a {
                 PlatformAt::Slot(s) => *s = to(*s),
                 PlatformAt::On { key, .. } => *key = to(*key),
+            }
+        }
+    }
+    /// Each platform on a piece `len` m long carried onto `piece`, which joins it `off` m along and runs against it
+    /// where `flip`: the same place, on the same sides of its track (its keys renamed by `slots_moved`).
+    pub fn carried_onto(&mut self, piece: u32, off: f64, len: f64, flip: bool) {
+        for a in self.all_mut() {
+            if let PlatformAt::On { piece: p, mid, face, .. } = a {
+                (*p, *mid) = (piece, off + if flip { len - *mid } else { *mid });
+                if flip {
+                    *face = spread::swap_face(*face);
+                }
             }
         }
     }
@@ -388,9 +408,9 @@ pub enum PlatformAt {
     On { piece: u32, key: u8, mid: f64, face: u16 },
 }
 
-/// T-3976: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along the fixed axis
-/// `one_for_travel` names (eastward, northward where the track runs due north-south), so reversing or joining its piece
-/// keeps it; `Network::face_on_piece` turns it to a piece's own left. Two faces on one track are both bits.
+/// T-3976, T-5656: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along its own piece's
+/// drawn direction (a to b), so no reshape of the piece moves it to the other side; only a join that runs the piece the
+/// other way swaps it (`PlatformsAt::carried_onto`). Two faces on one track are both bits.
 pub const FACE_LEFT: u16 = 1;
 /// T-3976: a platform edge on the right of its track, as `FACE_LEFT`.
 pub const FACE_RIGHT: u16 = 2;
@@ -1463,6 +1483,9 @@ pub struct Network {
     pub axes_old: bool,
     /// T-5600: what that load found: station nodes it turned, and nodes whose sides changed other than by turning.
     pub axes_turned: [u32; 2],
+    /// T-5656: whether its platform faces are stored against the compass, as a save below `save::FACE_LEVEL` did,
+    /// until `faces_onto_pieces` turns them once. Never saved.
+    pub faces_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }

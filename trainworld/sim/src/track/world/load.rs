@@ -33,6 +33,7 @@ impl TrackWorld {
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
+        self.net.faces_onto_pieces();
         if std::mem::take(&mut self.net.axes_old) {
             self.turn_old_axes();
         }

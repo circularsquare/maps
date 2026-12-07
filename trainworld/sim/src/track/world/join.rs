@@ -220,11 +220,7 @@ impl TrackWorld {
                 let Some(was) = net.station_data(m) else { continue };
                 let mut sd = was.clone();
                 sd.at.slots_moved(|k| joined_key(recs, k, flip));
-                for a in sd.at.all_mut() {
-                    if let PlatformAt::On { piece, mid, .. } = a {
-                        (*piece, *mid) = (e, off + if flip { len - *mid } else { *mid });
-                    }
-                }
+                sd.at.carried_onto(e, off, len, flip);
                 renamed.push((m, flip, recs));
                 if sd != was {
                     ops.push(Op::Station { node: m, data: Some(sd) });
