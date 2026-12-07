@@ -65,6 +65,8 @@ Hokkaido each subprefecture is a unit under the 100,000 rule (Hiyama joins Oshim
 join Kamikawa; Hidaka joins Tokachi; Nemuro joins Okhotsk; Shiribeshi less Otaru joins Iburi), 38
 zones from `pipeline/japan_zones.json` (T-420 stage 3). Their outlines leave out the
 Russian-administered southern Kurils and uninhabited islets more than 50 km from other land.
+Tokyo's islands are in Greater Tokyo's pack (T-4405, Anita 12-07): the Izu Islands whole, and of
+Ogasawara village only the Bonin Islands (Chichijima, Hahajima, Mukojima; `japan.BONIN`).
 
 **Whole countries** (Anita, 2026-10-19, T-719; built for Spain, T-723) are covered by zone rows in
 the world plan (`world_plan.py zones --countries ES`), built by the runner like metro rows. Every

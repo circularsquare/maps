@@ -363,6 +363,7 @@ notes/T-420.md has the tables.
   the census's unit); in Hokkaido, subprefectures (N03's 振興局 names, `japan.SUBPREFECTURES`), and
   a single municipality where the flows say it belongs (Otaru with Sapporo). N03 draws every pier and rock apart; parts under about 0.02 km² are dropped
   from the outline, and land of no municipality only where it touches one (Tokyo Bay's landfill).
+  Tokyo holds its Izu Islands, and of Ogasawara only the Bonin Islands (`japan.BONIN`, T-4405).
   The 38 non-city zones (T-420 stage 3) also leave out the Russian-administered southern Kurils
   and uninhabited parts under 5 km² more than 50 km from other land. Wards redrawn since the 2020
   census (Hamamatsu, 2024) are read as their whole city on both sides (`japan.CITY_OF_WARD`).

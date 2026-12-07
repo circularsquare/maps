@@ -4,7 +4,7 @@ and everything below is national.
 
 - **Outline and municipalities**: KSJ N03 administrative areas (MLIT, 2025-01-01, per prefecture),
   municipalities dissolved from their parts; designated cities by ward, the unit the census uses.
-  Tokyo's Izu and Ogasawara islands (codes 13360 and up) are left out. Reclaimed coastal land and
+  Tokyo's Izu Islands are in Tokyo, and of Ogasawara village only the Bonin Islands (`BONIN`). Reclaimed coastal land and
   near-shore islands from the OSM coastline join the bordering prefecture via `osm_units.reclaimed`
   (T-3530), excluding foreign land, neighbouring Japanese units and other packs.
 - **Population**: 2020 census 500 m mesh (e-Stat T001141, JGD2011, per first mesh). A suppressed
@@ -55,7 +55,11 @@ FLOWS_URL = "https://www.e-stat.go.jp/stat-search/file-download?statInfId={:012d
 FLOWS_ID0 = 32214305  # e04-00-01; each prefecture's three files follow in order, with gaps
 FINEST = {"0", "2", "3"}
 MIN_PART_DEG2 = 2e-6
-ISLANDS = 13360         # Tokyo codes from here on are the Izu and Ogasawara islands
+# Tokyo's islands are Tokyo's (T-4405, Anita 12-07: too few people for zones of their own): the Izu Islands whole,
+# and of Ogasawara village (OGASAWARA) only the land in BONIN, Chichijima, Hahajima and the Mukojima group; its
+# other islands (Nishinoshima, Iwo To, Minamitorishima, Okinotorishima) have no residents and lie up to 1,700 km
+# farther, so they would stretch the pack's box over open ocean
+OGASAWARA, BONIN = "13421", shapely.box(141.9, 26.4, 142.4, 27.8)
 # Units smaller than a prefecture (T-432), usable wherever a prefecture code is: Hokkaido's
 # subprefectures by their N03 name (N03_002), or one municipality as "<pref>-<code>"; "~<code>"
 # after a unit leaves that municipality out (stage 3: Shiribeshi less Otaru, which is Sapporo's)
@@ -190,7 +194,7 @@ def _n03(pref):
 
 
 def municipalities(prefs):
-    """[(code, name, prefecture, polygon)], designated cities by ward, Tokyo's islands left out.
+    """[(code, name, prefecture, polygon)], designated cities by ward, Ogasawara cut to BONIN.
     Cached as one GeoJSON per prefecture set."""
     path = raw(f"municipalities_{'_'.join(prefs)}.geojson")
     if not os.path.exists(path) and len(prefs) > 1:  # one cache per unit, joined (stage 3: 38 zones share them)
@@ -207,8 +211,6 @@ def municipalities(prefs):
                 df = df[df.code == base[3:]]
             if df.empty:
                 raise ValueError(f"N03 has no municipality for unit {pref}")
-            if pref == "13":
-                df = df[df.code.astype(int) < ISLANDS]
             df = df[~df.code.isin(NOT_ADMINISTERED)]
             merged = df.code.isin(CITY_OF_WARD)
             if merged.any():
@@ -219,6 +221,8 @@ def municipalities(prefs):
             near = union_all([make_valid(x) for x in named.geometry if x is not None]).buffer(0.02)
             for code, g in df.groupby("code"):
                 geom = union_all([make_valid(x) for x in g.geometry if x is not None]).buffer(0)
+                if code == OGASAWARA:
+                    geom = geom.intersection(BONIN)
                 if code.endswith("000"):  # land of no municipality (Tokyo Bay's landfill, far islets): only beside the rest
                     geom = union_all([p for p in getattr(geom, "geoms", [geom]) if p.intersects(near)])
                     if geom.is_empty:

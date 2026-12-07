@@ -447,8 +447,8 @@ CITIES = {
         "decay_pow": 1.4, "decay_km": 28.0,
         "region_name": "Berlin-Brandenburg",
     },
-    # T-420 stage 1 and T-426: Greater Tokyo, five prefectures whole, Tokyo's Izu and Ogasawara islands
-    # left out (research/japan.md); Japan's census inputs from pipeline/japan.py
+    # T-420 stage 1 and T-426: Greater Tokyo, five prefectures whole, with Tokyo's Izu Islands and of Ogasawara
+    # only the Bonin Islands (T-4405, japan.BONIN); Japan's census inputs from pipeline/japan.py
     "tyo": _japan_metro(
         "tyo", (139.7671, 35.6812),  # Tokyo Station
         ["08", "11", "12", "13", "14"],  # Ibaraki, Saitama, Chiba, Tokyo, Kanagawa
