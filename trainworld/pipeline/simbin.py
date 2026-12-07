@@ -8,6 +8,7 @@ import contextlib
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -44,11 +45,11 @@ def _wait_landing(root, say=None):
         time.sleep(5)
 
 
-# The folders that sim/ and app/ sources reach outside themselves (include_str! of app/src/game files,
-# pipeline/longhaul.json (T-5604, T-5625); data/): a frozen copy of either has them beside it, linked, not
-# copied. The gate's app copy is app/ itself, so it links that one's node_modules instead.
-FROZEN_LINKS = ("data", "app", "pipeline")
-APP_LINKS = ("app/node_modules", *(n for n in FROZEN_LINKS if n != "app"))
+def beside(root, *copied):
+    """Every top-level folder of `root` but the `copied` ones, to link beside a frozen copy: sim/ and app/ sources
+    reach outside themselves (include_str! of app/ files, pipeline/longhaul.json, ../data), and a hand-kept list
+    missed a folder twice (T-5604, T-5625). test_freeze_app checks every ../ path they reach lands in the copy."""
+    return [p.name for p in sorted(Path(root).iterdir()) if p.is_dir() and p.name not in copied]
 
 
 def link_into(root, top, names):
@@ -68,24 +69,29 @@ def link_into(root, top, names):
             os.symlink(target, link, target_is_directory=True)
 
 
-def drop_linked(top, names):
-    """Remove a frozen copy: junctions first (rmdir, never rmtree through them), then the rest."""
+def _is_link(p):
+    st = os.lstat(p)
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
+
+
+def drop_linked(top):
+    """Remove a frozen copy: the links in it and in its copied folders first (rmdir, never rmtree through them),
+    then the rest. It finds them itself, so a folder added to or gone from the tree since the freeze is no matter."""
     if top is None:
         return
     top = Path(top)
-    for name in names:
-        link = top / name
-        if os.path.lexists(link):
-            try:
-                os.rmdir(link) if os.name == "nt" else os.unlink(link)
-            except OSError:
-                return  # never rmtree while a junction to data/ or app/ could still be live
+    outer = list(top.iterdir()) if top.is_dir() else []
+    for link in [p for p in [*outer, *(q for d in outer if not _is_link(d) and d.is_dir() for q in d.iterdir())] if _is_link(p)]:
+        try:
+            os.rmdir(link) if os.name == "nt" else os.unlink(link)
+        except OSError:
+            return  # never rmtree while a junction into the tree could still be live
     shutil.rmtree(top, ignore_errors=True)
 
 
 def freeze_sim(root, say=None):
-    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with FROZEN_LINKS
-    junctions beside it, so a data run builds from the sim it started with even if landings change or
+    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with every other folder of
+    `root` linked beside it, so a data run builds from the sim it started with even if landings change or
     break the main tree's sim/ mid-run. Returns (top, sim_dir), or (None, None) when root has no
     sim/Cargo.toml."""
     root = Path(root).resolve()
@@ -96,7 +102,7 @@ def freeze_sim(root, say=None):
     top = Path(tempfile.mkdtemp(prefix="tw-frozen-sim-"))
     try:
         shutil.copytree(src, top / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
-        link_into(root, top, FROZEN_LINKS)
+        link_into(root, top, beside(root, "sim"))
     except BaseException:
         drop_frozen_sim(top)
         raise
@@ -104,7 +110,7 @@ def freeze_sim(root, say=None):
 
 
 def drop_frozen_sim(top):
-    drop_linked(top, FROZEN_LINKS)
+    drop_linked(top)
 
 
 @contextlib.contextmanager

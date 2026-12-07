@@ -1,5 +1,10 @@
-"""The gate's frozen app/ copy has what the app reaches outside app/ (T-5534, T-5625), and a Vite that cannot
-resolve an import stops the gate's step."""
+"""The frozen app/ and sim/ copies have every other top-level folder linked beside them, so every ../ path the app
+and sim reach lands inside the copy (T-5534, T-5625, T-5711), and a Vite that cannot resolve an import stops the
+gate's step.
+
+    venv/Scripts/python.exe -m unittest trainworld/pipeline/test_freeze_app.py
+"""
+import os
 import re
 import subprocess
 import sys
@@ -9,36 +14,74 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
+TW = HERE.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import simbin  # noqa: E402
 import world_run  # noqa: E402
 
+# a string literal starting ../ in app sources; a path in sim's include_str!/include_bytes!
+APP_REF = re.compile(r"""["'](\.\./[^"'\s]+)["']""")
+SIM_REF = re.compile(r"""include_(?:str|bytes)!\(\s*"([^"]+)"\s*\)""")
+
+
+def reached(folder, globs, pattern):
+    """Each tree-relative path a source under `folder` names outside `folder`, with the file naming it."""
+    out = []
+    for g in globs:
+        for f in (TW / folder).glob(g):
+            if "node_modules" in f.parts or "target" in f.parts:
+                continue
+            for ref in pattern.findall(f.read_text(encoding="utf-8", errors="replace")):
+                rel = Path(os.path.normpath(f.parent / ref)).relative_to(TW)
+                if rel.parts[0] != folder:
+                    out.append((rel, f.relative_to(TW)))
+    return out
+
+
+def make_tree(root):
+    (root / "app" / "node_modules").mkdir(parents=True)
+    (root / "app" / "node_modules" / "keep.txt").write_text("nm", encoding="utf-8")
+    (root / "app" / "dist").mkdir(parents=True)
+    (root / "app" / "dist" / "skip.txt").write_text("dist", encoding="utf-8")
+    (root / "app" / "vite.config.ts").write_text("// stub\n", encoding="utf-8")
+    (root / "data" / "packs").mkdir(parents=True)
+    (root / "data" / "packs" / "keep.bin").write_text("pack", encoding="utf-8")
+    (root / "pipeline").mkdir()
+    (root / "pipeline" / "longhaul.json").write_text("{}", encoding="utf-8")
+    (root / "checks").mkdir()
+    (root / "checks" / "x.mjs").write_text("//", encoding="utf-8")
+    (root / "sim" / "target").mkdir(parents=True)
+    (root / "sim" / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+    levels = root / "sim" / "save-levels"
+    levels.mkdir(parents=True)
+    (levels / "BASE").write_text("40\n", encoding="utf-8")
+    return levels
+
 
 class FreezeAppTests(unittest.TestCase):
-    def test_freeze_app_copies_save_levels_and_cleans_up(self):
+    def test_every_path_the_app_and_sim_reach_is_in_their_copy(self):
+        app = reached("app", ["vite.config.ts", "src/**/*.ts", "src/**/*.tsx"], APP_REF)
+        sim = reached("sim", ["src/**/*.rs", "build.rs"], SIM_REF)
+        self.assertTrue(any(r.parts[0] == "data" for r, _ in app))  # the scan sees vite.config's ../data
+        self.assertTrue(any(r.parts[0] == "app" for r, _ in sim))  # and sim's include_str! of app files
+        app_has = set(simbin.beside(TW, "app", "sim"))
+        sim_has = set(simbin.beside(TW, "sim"))
+        for rel, by in app:
+            self.assertTrue(rel.parts[0] in app_has or rel.parts[:2] == ("sim", "save-levels"),
+                            f"{by} reaches {rel.as_posix()}, which the gate's app copy lacks")
+        for rel, by in sim:
+            self.assertIn(rel.parts[0], sim_has, f"{by} reaches {rel.as_posix()}, which the frozen sim copy lacks")
+
+    def test_freeze_app_links_every_folder_and_cleans_up(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "app" / "node_modules").mkdir(parents=True)
-            (root / "app" / "node_modules" / "keep.txt").write_text("nm", encoding="utf-8")
-            (root / "app" / "dist").mkdir(parents=True)
-            (root / "app" / "dist" / "skip.txt").write_text("dist", encoding="utf-8")
-            (root / "app" / "vite.config.ts").write_text("// stub\n", encoding="utf-8")
-            (root / "data" / "packs").mkdir(parents=True)
-            (root / "data" / "packs" / "keep.bin").write_text("pack", encoding="utf-8")
-            (root / "pipeline").mkdir()
-            (root / "pipeline" / "longhaul.json").write_text("{}", encoding="utf-8")
-            levels = root / "sim" / "save-levels"
-            levels.mkdir(parents=True)
-            (levels / "BASE").write_text("40\n", encoding="utf-8")
-            (levels / "T-5044.level").write_text("example\n", encoding="utf-8")
-
+            levels = make_tree(root)
             run = world_run.Run({"jobs": 1, "root": str(root)})
             fake_shared = mock.Mock()
             with mock.patch.object(world_run, "shared", return_value=fake_shared):
                 frozen_app = run.freeze_app("test")
-
             try:
                 top = run.frozen
                 self.assertEqual(frozen_app, top / "app")
@@ -46,38 +89,35 @@ class FreezeAppTests(unittest.TestCase):
                 self.assertFalse((frozen_app / "dist").exists())
                 self.assertEqual((frozen_app / "node_modules" / "keep.txt").read_text(encoding="utf-8"), "nm")
                 self.assertEqual((top / "data" / "packs" / "keep.bin").read_text(encoding="utf-8"), "pack")
-                self.assertEqual((top / "sim" / "save-levels" / "BASE").read_text(encoding="utf-8"), "40\n")
-                self.assertEqual((top / "sim" / "save-levels" / "T-5044.level").read_text(encoding="utf-8"), "example\n")
-
-                for name in simbin.APP_LINKS:
-                    self.assertTrue((top / name).exists(), f"frozen app copy missing {name}")
                 self.assertTrue((top / "pipeline" / "longhaul.json").exists())
-
-                # Frozen copy is isolated from later edits in root/sim/save-levels/
+                self.assertTrue((top / "checks" / "x.mjs").exists())
+                self.assertEqual(sorted(p.name for p in (top / "sim").iterdir()), ["save-levels"])
+                # the copy keeps the save levels it was made with
                 (levels / "T-9999.level").write_text("later\n", encoding="utf-8")
                 self.assertFalse((top / "sim" / "save-levels" / "T-9999.level").exists())
-
-                # Every ../ path resolved by vite.config.ts must exist under top/ (data/* or sim/save-levels)
-                vite_src = (HERE.parent / "app" / "vite.config.ts").read_text(encoding="utf-8")
-                rel_refs = re.findall(r'resolve\(\s*here\s*,\s*["\'](\.\./[^"\']+)["\']\s*\)', vite_src)
-                self.assertTrue(rel_refs)
-                for ref in rel_refs:
-                    parts = Path(ref).parts
-                    self.assertEqual(parts[0], "..")
-                    head = top / parts[1]
-                    if parts[1] == "sim":
-                        head = top / parts[1] / parts[2]
-                    self.assertTrue(head.exists(), f"frozen copy missing {head} needed by vite.config.ts ({ref})")
             finally:
                 run.drop_frozen()
-
             self.assertIsNone(run.frozen)
             self.assertFalse(top.exists())
-            # Junction targets in root must remain untouched after drop_frozen
-            self.assertTrue((root / "app" / "node_modules" / "keep.txt").exists())
-            self.assertTrue((root / "data" / "packs" / "keep.bin").exists())
-            self.assertTrue((levels / "BASE").exists())
-            self.assertTrue((root / "pipeline" / "longhaul.json").exists())
+            for p in ["app/node_modules/keep.txt", "data/packs/keep.bin", "sim/save-levels/BASE", "pipeline/longhaul.json", "checks/x.mjs"]:
+                self.assertTrue((root / p).exists(), p)
+
+    def test_freeze_sim_links_every_other_folder_and_cleans_up(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root)
+            top, sim = simbin.freeze_sim(root)
+            try:
+                self.assertEqual(sorted(p.name for p in top.iterdir()), ["app", "checks", "data", "pipeline", "sim"])
+                self.assertFalse((sim / "target").exists())
+                self.assertEqual([p.name for p in top.iterdir() if simbin._is_link(p)], ["app", "checks", "data", "pipeline"])
+                self.assertTrue((top / "app" / "node_modules" / "keep.txt").exists())
+                (root / "tools").mkdir()  # a folder added after the freeze is no matter to the drop
+            finally:
+                simbin.drop_frozen_sim(top)
+            self.assertFalse(top.exists())
+            for p in ["app/node_modules/keep.txt", "app/vite.config.ts", "data/packs/keep.bin", "checks/x.mjs", "sim/Cargo.toml"]:
+                self.assertTrue((root / p).exists(), p)
 
     def test_unresolved_import_stops_the_step(self):
         with tempfile.TemporaryDirectory() as tmp:

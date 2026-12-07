@@ -13,8 +13,8 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
 
     select   --rows a,b,c  (in plan order, any status but shipped or gated) | --countries GB,PT |
              --limit N (the next N planned or half-done rows in plan order; default 10)
-             --rows a,b,c --rebuild T-123  shipped (or parked) rows built again on today's code
-                              (T-4659): the whole call is refused if any row is built, gated, held,
+             --rows a,b,c --rebuild T-123  shipped (parked, built) rows built again on today's code
+                              (T-4659, T-5711): the whole call is refused if any row is gated, held,
                               claimed by a live run, or shipped but not registered; then the shared
                               files and the packs of every country their joint solve touches are
                               backed up (tools/country/backup.py T123 <batch>), and the rows set
@@ -628,12 +628,12 @@ class Run:
             pick = [r for r in pick if r["id"] not in busy]
         return pick if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
 
-    REBUILD_FROM = ("shipped", "parked", "planned")
+    REBUILD_FROM = ("shipped", "parked", "planned", "built")
 
     def rebuild_rows(self, rows, busy):
-        """T-4659: the --rows of a --rebuild, in plan order, or SystemExit naming every row refused. A row
-        mid-run (built, gated, claimed) belongs to that run; a shipped row the registry lacks means plan and
-        registry disagree, which a rebuild would hide."""
+        """T-4659: the --rows of a --rebuild, in plan order, or SystemExit naming every row refused. A claimed row
+        belongs to its live run and a gated one to the join; one a failed run left built is built afresh (T-5711). A
+        shipped row the registry lacks means plan and registry disagree, which a rebuild would hide."""
         if not self.o.get("rows") or self.o.get("countries") or self.o.get("limit"):
             raise SystemExit("--rebuild takes --rows only (an explicit list), never --countries or --limit")
         want = self.o["rows"].split(",")
@@ -689,8 +689,8 @@ class Run:
 
     def claim(self, rows):
         """Mark the rows as this run's, under the plan lock; rows another live run claimed in the
-        meantime are dropped. Returns the rows kept. With --rebuild, shipped and parked rows are set
-        planned in the same write (T-4659), the status they had kept in run.rebuilt_from."""
+        meantime are dropped. Returns the rows kept. With --rebuild, every row not planned is set planned
+        in the same write (T-4659), so it builds afresh, the status it had kept in run.rebuilt_from."""
         origins = self.new_origins()
         with self.held("plan", "claim rows"):
             doc = shared().read_json(self.plan_path)
@@ -702,7 +702,7 @@ class Run:
                     print(f"  {r['id']}: claimed by {self.claimed(cur)} meanwhile, left out", flush=True)
                     continue
                 cur.setdefault("run", {})["claim"] = self.batch
-                if self.o.get("rebuild") and cur["status"] in ("shipped", "parked"):
+                if self.o.get("rebuild") and cur["status"] != "planned":
                     print(f"  {cur['id']} {cur['name']}: {cur['status']} -> planned, rebuilt for {self.o['rebuild']}", flush=True)
                     cur["run"]["rebuilt_from"] = cur["status"]
                     cur["status"] = "planned"
@@ -1578,7 +1578,7 @@ class Run:
 
     def freeze_app(self, L):
         """T-2298: serve a copy of app/ made after registration so mid-gate WASM/UI landings cannot change the page
-        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). What it reaches outside app/ is linked (simbin.APP_LINKS);
+        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). Every other folder is linked beside it (simbin.beside);
         sim/save-levels is copied alongside app/ so saveLevel() stays frozen with its WASM (T-5534)."""
         import tempfile
         shared().wait_app(REAL)
@@ -1588,7 +1588,7 @@ class Run:
         shutil.copytree(src, top / "app", ignore=shutil.ignore_patterns("node_modules", "dist"))
         shutil.copytree(self.root / "sim" / "save-levels", top / "sim" / "save-levels")
         try:
-            simbin_mod().link_into(self.root, top, simbin_mod().APP_LINKS)
+            simbin_mod().link_into(self.root, top, ["app/node_modules", *simbin_mod().beside(self.root, "app", "sim")])
         except OSError as x:
             raise RunFault(f"the gate's app copy: {x}")
         self.frozen = top
@@ -1597,7 +1597,7 @@ class Run:
 
     def drop_frozen(self):
         top, self.frozen = self.frozen, None
-        simbin_mod().drop_linked(top, simbin_mod().APP_LINKS)
+        simbin_mod().drop_linked(top)
 
     def vite_error(self):
         """The first import the gate's Vite could not resolve, or None: the page would only time out (T-5625)."""

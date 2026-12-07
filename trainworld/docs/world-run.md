@@ -59,8 +59,8 @@ the run prints, and reports as a problem, every file where an external copy is n
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
 **Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
-nothing). It refuses the whole call if any row is built, gated, held, claimed by a live run, or shipped but missing
-from the registry; otherwise it backs up the shared files and the packs of every country the rows' joint solve
+nothing). It refuses the whole call if any row is gated, held, claimed by a live run, or shipped but missing
+from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
 the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
 serves until the new one gates; the run joins and freezes as any run does. It exits 3 when a row ends unshipped,
@@ -196,8 +196,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   refuses them. That heal runs after the registry lock is let go, so `market_zones.py` itself also adds every
   zone naming a place no registered zone holds to the zones it rewrites, under the lock (T-2776, a scan of
   about 9 s): a register racing another region's unregister no longer parks. The browser check serves a copy of app/ made after the
-  registration (T-2298; `world_run.freeze_app`, a temp folder copying `app/` and `sim/save-levels/`, with `node_modules` and what the app reaches outside itself
-  (`simbin.APP_LINKS`) as junctions, removed when the gate's Vite stops; an import that Vite cannot resolve stops the gate at once as a run
+  registration (T-2298; `world_run.freeze_app`, a temp folder copying `app/` and `sim/save-levels/`, with `node_modules` and every other top-level folder
+  (`simbin.beside`, T-5711; the sim copy links the same way) as junctions, removed when the gate's Vite stops; an import that Vite cannot resolve stops the gate at once as a run
   fault, the rows staying built), so a WASM or UI landing in the tree mid-gate changes nothing under it; the next chunk's copy takes
   the new app, once no landing is merging and no WASM rebuild after a sim/ landing is under way (T-4571, T-4881). Nothing
   needs holding still for it.
