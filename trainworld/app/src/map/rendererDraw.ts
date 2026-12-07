@@ -18,7 +18,7 @@ import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { BUILT_WIDTH, DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 import { hidden as vis } from "./visibility";
-import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
+import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, PICK_LOOKS, SOFT_INK, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, selectedDrawn, syncExtraSel } from "./rendererSelect";
@@ -355,39 +355,43 @@ function rampEndSizes(c: Ctx3) {
   return { w: [...rail, ...tram, ...hsr], thick: Math.max(dpr, dBuilt / 8) };
 }
 
+/** Picked track's passes of its look (`PICK_LOOKS`) under the network or `over` it; under it too, over those, the
+ * pieces a rebuild would refuse in red (T-3059). Kind 2 placement strokes in a casing pass take u_sel. */
+function pickPasses(rnd: NetworkRenderer, c: Ctx3, over: boolean) {
+  const { gl, u, dpr, lanes, G, bpMid, bpRail, wLine, shades } = c;
+  if (!rnd.highlight) return;
+  const passes = PICK_LOOKS[rnd.highlightOnPiece ? rnd.pickMark : "band"].filter((p) => p[0] === over);
+  const refused = over ? null : rnd.refused;
+  if (!passes.length && !refused) return;
+  gl.uniform1i(u.u_kind, 2);
+  gl.uniform1f(u.u_cap, 0);
+  gl.uniform1i(u.u_only_sel, 0);
+  gl.uniform1f(u.u_casing, 0.01 * dpr);
+  // round both tracks once they part
+  gl.uniform1i(u.u_lane_mode, lanes.t > 0 ? 1 : 0);
+  const base = Math.max(bpMid + 2 * bpRail, wLine), pair = lanes.share * G;
+  const draw = (s: StrokeVao, k: number, px: number, rgb: Float32Array) => {
+    gl.uniform3fv(u.u_sel, rgb);
+    gl.uniform3f(u.u_width, base * k + px * dpr, 0, pair * k + px * dpr);
+    gl.bindVertexArray(s.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.count);
+  };
+  const ink = rgbf(shades.mapInk), casing = rgbf(shades.casing);
+  const colour = { ink, casing, soft: ink.map((v, i) => v + (casing[i] - v) * SOFT_INK) };
+  for (const [, k, px, col] of passes) draw(rnd.highlight, k, px, colour[col]);
+  if (refused) for (const [px, rgb] of [[10, rgbf(shades.fullTrack)], [6, casing]] as const) draw(refused, 1, px, rgb);
+  gl.uniform3fv(u.u_sel, ink);
+  gl.uniform1i(u.u_lane_mode, 0);
+}
+
 function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, lc, vp, wLine, wTrack, through, trackCap, cache, redraw, u, mute, lanes, bandOn, shades, bpMid, bpRail, G, stroke, trackStrokes } = c;
+  const { zoom, dpr, opt, gl, lc, vp, wLine, wTrack, through, trackCap, cache, redraw, u, mute, lanes, bandOn, G, stroke, trackStrokes } = c;
   if (redraw) {
-  if (rnd.highlight) {
-    // T-1679: picked track gets a selected station's look, an ink outline (2 px) apart from the
-    // track by a casing-coloured band (3 px), so it reads apart from a selected line's wider
-    // stroke (kind 2 placement strokes in a casing pass take u_sel)
-    gl.uniform1i(u.u_kind, 2);
-    gl.uniform1f(u.u_cap, 0);
-    gl.uniform1i(u.u_only_sel, 0);
-    gl.uniform1f(u.u_casing, 0.01 * dpr);
-    // round both tracks once they part
-    gl.uniform1i(u.u_lane_mode, lanes.t > 0 ? 1 : 0);
-    gl.bindVertexArray(rnd.highlight.vao);
-    for (const [px, rgb] of [[10, shades.mapInk], [6, shades.casing]] as const) {
-      gl.uniform3fv(u.u_sel, rgbf(rgb));
-      gl.uniform3f(u.u_width, Math.max(bpMid + 2 * bpRail, wLine) + px * dpr, 0, lanes.share * G + px * dpr);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.highlight.count);
-    }
-    if (rnd.refused) {
-      gl.bindVertexArray(rnd.refused.vao);
-      for (const [px, rgb] of [[10, shades.fullTrack], [6, shades.casing]] as const) {
-        gl.uniform3fv(u.u_sel, rgbf(rgb));
-        gl.uniform3f(u.u_width, Math.max(bpMid + 2 * bpRail, wLine) + px * dpr, 0, lanes.share * G + px * dpr);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.refused.count);
-      }
-    }
-    gl.uniform3fv(u.u_sel, rgbf(shades.mapInk));
-    gl.uniform1i(u.u_lane_mode, 0);
-  }
+  pickPasses(rnd, c, false);
   trackStrokes();
   // single-lead junction crossovers, over their tracks (T-3161)
   if (lanes.t > 0) stroke(rnd.turnback, 0, wTrack, false);
+  pickPasses(rnd, c, true);
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks === false ? 0 : opt.allFlatMarks ? 2 : 1, opt.rampMarks !== false, opt.byLevel ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)
   if (!opt.byLevel && !opt.bySpeed && !opt.byProfit && !rnd.trafficWidths)

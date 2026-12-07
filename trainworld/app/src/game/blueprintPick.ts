@@ -145,16 +145,6 @@ export function onlyOneKind(p: BpPicked): BpPicked {
   return tracks.length && tracks.length === out.edges.length ? { ...out, tracks } : out;
 }
 
-/** T-5735: the pick's pieces picked whole (not narrowed to one track or a part), which the map draws selected with
- * everything else muted while plain selecting; the rest keep the pick's band, so the map still shows exactly what is
- * picked (T-5553) */
-export function wholePieces(p: BpPicked): number[] {
-  if (p.tracks?.length && pickedTracks(p)) return [];
-  if (!p.parts?.length) return p.edges;
-  const parts = new Set(p.parts.map((x) => x.edge));
-  return p.edges.filter((e) => !parts.has(e));
-}
-
 /** T-3956, T-3957: the tracks the pick is narrowed to (one, or a traced track's), while their pieces still hold more
  * than one track and that slot (T-4847: any count); null for a pick of whole track. */
 export function pickedTracks(p: BpPicked): OneTrack[] | null {

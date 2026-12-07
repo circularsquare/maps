@@ -931,8 +931,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   setting (T-5553, her 12-06), Ctrl flipping it there too, for what a track click takes; whether a line drawn on the
   track is picked first is the view's (ui-map.md "Picking"). With one track picked there, Shift+click spans along that
   track's rail across piece boundaries (`trackPathTo`). The
-  map shows exactly what is picked: pieces picked whole are drawn selected with everything else muted (T-5735,
-  `wholePieces`, `selEdges` in `main.ts`), one track or a part of a piece by the pick's highlight alone, and in One
+  map shows exactly what is picked: every picked piece is drawn selected with everything else muted (T-5735, T-5742,
+  `selEdges` in `main.ts`), and one track or a part of a piece is marked over it (ui-map.md "Picked"), and in One
   track the pointer's hover lights no whole piece (`hotEdge` in `main.ts`).
 
 - **Dragging the pick** [T-475]: a left drag that starts on picked track or within 9 px of one

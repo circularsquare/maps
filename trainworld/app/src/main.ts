@@ -83,7 +83,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked, wholePieces } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -328,10 +328,10 @@ const overlay = new Overlay(map, renderer, () => {
   const hovered = groupHover.peek();
   // T-1812: a selected group draws all its lines selected, until the pointer is on one of its columns
   const groupLines = sel?.kind === "group" && hovered === null ? (lineGroups(world.peek()?.save.lines ?? []).get(sel.group) ?? []).map((l) => l.num) : undefined;
-  // T-5735: the Select tool's pick is the selected track (blueprintPick.ts), its whole pieces drawn selected; the rest
-  // of a pick is shown by its band (blueprintBox `refreshHighlight`), so is not drawn selected as well
+  // T-5735, T-5742: plain selecting's pick is the selected track (blueprintPick.ts): every piece of it drawn selected,
+  // also one picked as one track or a part, which blueprintBox `refreshHighlight` marks over it
   const pick = bpPicked.peek();
-  const selEdges = tool.peek() === "select" ? wholePieces(pick) : sel?.kind === "track" && !pick.edges.includes(sel.edge) ? [sel.edge] : [];
+  const selEdges = tool.peek() === "select" ? pick.edges : sel?.kind === "track" && !pick.edges.includes(sel.edge) ? [sel.edge] : [];
   return {
     showTrains: d.trains,
     showStations: d.stations || tool.peek() === "station", // T-3625: the station tool shows what it places

@@ -15,7 +15,7 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, wholePieces, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { Stretch } from "../game/rebuild";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
@@ -260,23 +260,24 @@ export class BlueprintBox {
    * network buffers were replaced. */
   refreshHighlight() {
     const n = this.overlay.renderer.net;
-    // T-2269: the Build tab's breakdown row under the pointer first (T-5735: the Select tool's pieces picked whole are
-    // the selected track, drawn selected by the stroke shader with everything else muted, as a selected line is: no band)
-    const p = bpPicked.peek(), picked = p.edges.length > 0;
-    const whole = new Set(tool.peek() === "select" ? wholePieces(p) : []);
-    const edges = bpHover.peek().length ? bpHover.peek() : picked ? p.edges.filter((e) => !whole.has(e)) : [];
+    // T-2269: the Build tab's breakdown row under the pointer first
+    const p = bpPicked.peek(), picked = p.edges.length > 0, hover = bpHover.peek().length > 0;
+    // T-3956: one track picked (T-3957: or a traced track): that track alone, on its own track of each piece; T-4847: a
+    // piece of more than two tracks, each of its tracks
+    const tracks = !hover && picked ? pickedTracks(p) : null;
+    const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
+    // T-4608: a piece picked between stations, that part alone
+    const parts = new Map(!hover && picked ? p.parts?.map((x) => [x.edge, x]) : []);
+    // T-5735, T-5742: plain selecting draws every picked piece selected (main.ts `selEdges`), everything else muted as
+    // for a selected line, so only one track or a part of a piece is marked over it, to show exactly what is picked
+    const onPiece = !hover && tool.peek() === "select";
+    const edges = hover ? bpHover.peek() : picked ? (onPiece ? p.edges.filter((e) => side.has(e) || parts.has(e)) : p.edges) : [];
     const quote = picked ? rebuildQuote.peek() : null;
     if (!n || !edges.length) {
       this.overlay.renderer.setHighlight(null);
     } else {
       // (the lines of single tracks first, drawn single width: `strokesFromEdges`)
       const ones: Float32Array[] = [], pts: Float32Array[] = [];
-      // T-3956: one track picked (T-3957: or a traced track): that track alone, on its own track of each piece; T-4847: a
-      // piece of more than two tracks, each of its tracks
-      const tracks = !bpHover.peek().length && picked ? pickedTracks(bpPicked.peek()) : null;
-      const side = new Map(tracks?.map((o) => [o.edge, o.slot]));
-      // T-4608: a piece picked between stations, that part alone
-      const parts = new Map(!bpHover.peek().length && picked ? bpPicked.peek().parts?.map((p) => [p.edge, p]) : []);
       const wv = world.peek();
       for (const e of edges) {
         const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e), row = wv && edgeOf(wv, e);
@@ -290,13 +291,13 @@ export class BlueprintBox {
       // T-3241: the track beyond the pick that the stations' ramps take, as far as it changes (T-4608: on a stretch of a
       // piece cut out, from the cut's joint or the piece's own end)
       const q = quote, w = world.peek();
-      if (q && w && !bpHover.peek().length) for (const b of q.beyond) {
+      if (q && w && !hover) for (const b of q.beyond) {
         const c = q.cuts.get(b.edge), e = c ? undefined : w.edges.find((x) => x.id === b.edge);
         const a = n.edgePts.get(c ? c.edge : b.edge);
         if (a && c) pts.push(c.a === b.from ? spanOf(a, c.s0, Math.min(c.s1, c.s0 + b.m), c.len) : spanOf(a, Math.max(c.s0, c.s1 - b.m), c.s1, c.len));
         else if (a && e && e.lengthM > 0) pts.push(e.a === b.from ? spanOf(a, 0, b.m, e.lengthM) : spanOf(a, e.lengthM - b.m, e.lengthM, e.lengthM));
       }
-      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length));
+      this.overlay.renderer.setHighlight(strokesFromEdges([...ones, ...pts], ones.length), onPiece);
     }
     // T-3059: the pieces a rebuild would refuse for their own sake, in red over the pick (T-3088)
     const refused = quote?.red ?? [];

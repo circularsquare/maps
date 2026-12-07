@@ -40,7 +40,7 @@ import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInSt
 import { BAND_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
-import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type StrokeBand } from "./rendererParts";
+import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type PickLook, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
@@ -85,6 +85,10 @@ export class NetworkRenderer {
   refused: StrokeVao | null = null;
   /** the drag-selected blueprint (T-333): an ink band drawn under the track */
   highlight: StrokeVao | null = null;
+  highlightOnPiece = false;
+  /** T-5742: the look (rendererDraw.ts `PICK_LOOKS`) of one track or a part of a piece picked while plain selecting,
+   * drawn on its piece drawn selected (Anita picks by letter) */
+  pickMark: PickLook = "A";
   stationVao: WebGLVertexArrayObject | null = null;
   trainVao: WebGLVertexArrayObject | null = null;
   probeVao: WebGLVertexArrayObject | null = null;
@@ -1144,9 +1148,11 @@ export class NetworkRenderer {
   placed: StrokeVao[] = [];
   placedRes: { del: () => void }[] = [];
 
-  /** The blueprint track picked by a drag selection (T-333), drawn as an ink band under the track, or null. */
-  setHighlight(s: Strokes | null) {
+  /** The track picked (T-333), or null: drawn as an ink band under the track, or `onPiece` (T-5742: one track or a part
+   * of a piece drawn selected) in the `pickMark` look. */
+  setHighlight(s: Strokes | null, onPiece = false) {
     this.highlightSrc = s;
+    this.highlightOnPiece = onPiece;
     for (const r of this.highlightRes) r.del();
     this.highlightRes = [];
     this.highlight = s && s.count ? strokes(this, s, this.highlightRes) : null;
@@ -1239,7 +1245,7 @@ export class NetworkRenderer {
       if (layers) this.setLayers(layers);
     }
     this.setPreview(this.previewSrc);
-    this.setHighlight(this.highlightSrc);
+    this.setHighlight(this.highlightSrc, this.highlightOnPiece);
     this.setRefused(this.refusedSrc);
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
     this.buildHeldStations();
