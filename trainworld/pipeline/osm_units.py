@@ -636,13 +636,20 @@ def other_units(row, sources, near):
     return out
 
 
+def _valid(g):
+    """g made valid without losing land: make_valid alone leaves out where two parts overlap (T-5606),
+    so each part is made valid on its own and the parts unioned."""
+    return g if g.is_valid else union_all([p for x in shapely.get_parts(g) for p in _poly_parts(make_valid(x))])
+
+
 def _meet(a, b, op="intersection"):
+    a, b = _valid(a), _valid(b)
     try:
-        return make_valid(getattr(make_valid(a), op)(b))
+        return make_valid(getattr(a, op)(b))
     except shapely.errors.GEOSException:  # non-noded edges (T-3763: Sanandaj); polygons snapped to the grid
         import world_plan as wp
         grid = 1.0 if abs(a.bounds[0]) > 360 else 1e-5  # Mollweide metres, or degrees
-        return make_valid(getattr(wp.polygonal(make_valid(a)), op)(wp.polygonal(b), grid_size=grid))
+        return make_valid(getattr(wp.polygonal(a), op)(wp.polygonal(b), grid_size=grid))
 
 
 def _poly_parts(g):
@@ -844,12 +851,13 @@ def pack_boxes(paths):
 
 def cut_packs(g, skip):
     """g less every existing pack's outline it meets (packs never overlap). Only outlines whose box
-    meets g's are read (T-963)."""
+    meets g's are read (T-963). Each shape is cut on its own through `_meet`, never unioned first, so
+    an invalid or not-noded neighbour (T-5606: Sharof Rashidov) can't stop a build."""
     import glob
+    g = _valid(g)
     gb = g.bounds
     paths = glob.glob(os.path.join(PACKS, "*.boundary.geojson"))
     boxes = pack_boxes(paths)
-    cut = []
     for path in paths:
         if os.path.basename(path).split(".")[0] in skip:
             continue
@@ -858,10 +866,11 @@ def cut_packs(g, skip):
             continue
         with open(path, encoding="utf-8") as f:
             fc = json.load(f)
-        q = union_all([make_valid(shape(ft["geometry"])) for ft in fc["features"]])
-        if q.intersects(g):
-            cut.append(q)
-    return make_valid(g.difference(union_all(cut))) if cut else g
+        for ft in fc["features"]:
+            q = _valid(shape(ft["geometry"]))
+            if q.intersects(g):
+                g = _meet(g, q, "difference")
+    return g
 
 
 def boundary_file(cid, row, sources):
