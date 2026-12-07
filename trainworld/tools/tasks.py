@@ -1,7 +1,7 @@
 """Task bookkeeping by command (T-3451 rec 3). Resolves the main tree's trainworld/ from anywhere (worktrees included):
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
-  venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md]
+  venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md] [--declined]
   venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py check
@@ -36,13 +36,15 @@ start: refuses a task whose title is over 10 words; else adds "(taking, <date>, 
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
-agent reports read (tools/reports.py).
+agent reports read (tools/reports.py). close --declined (closed on her no) also dismisses the player-request groups whose
+match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
 ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -884,6 +886,12 @@ def finish(r, a, how):
     n = reports.Box(r.root).read_task(a.id, f"tasks.py {how}")
     if n:
         print(f"agent reports: {n} for {a.id} marked read")
+    if getattr(a, "declined", False):
+        spec = importlib.util.spec_from_file_location("tw_requests", os.path.join(os.path.dirname(HERE), "board", "requests.py"))
+        req = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(req)
+        hit = req.dismiss(os.path.join(r.root, "notes", "board-requests.json"), f"Anita declined {a.id}: {a.reason}", task=a.id)
+        print(f"player requests: {', '.join(hit)} dismissed" if hit else f"player requests: no group matched to {a.id}")
     print(f"Still to do by hand: grep TASKS.md for {a.id}; close a parent whose last stage this was; "
           "name other open tasks it also did; DECISIONS.md if a choice was made.")
     return 0
@@ -1264,6 +1272,8 @@ def main():
     c.add_argument("id")
     c.add_argument("--reason", required=True)
     c.add_argument("--notes")
+    c.add_argument("--declined", action="store_true",
+                   help="closed on Anita's no: dismisses the player-request groups matched to the task")
     u = sub.add_parser("upnext")
     u.add_argument("action", choices=["add", "remove", "list", "short"])
     u.add_argument("ids", nargs="*")
