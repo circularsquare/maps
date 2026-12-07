@@ -27,8 +27,8 @@ import awslib as A
 
 TW = A.TW
 sys.path.insert(0, str(TW / "pipeline"))
+import row_caches  # noqa: E402
 import shared_lock  # noqa: E402
-from world_run import Run  # noqa: E402
 
 PACK = (".json", ".bin", ".boundary.geojson", ".places.json")
 
@@ -37,12 +37,10 @@ def clear_caches(cid, dry):
     """The id's per-row caches here, as world_run's build_row clears them (T-2594: an earlier row's cache stayed
     under 21 landed US zones). The landing's own files are placed after."""
     gone = []
-    for d, pats in Run.ROW_CACHES:
-        for pat in pats:
-            for p in (TW / d).glob(pat.format(cid)):
-                gone.append(p.name)
-                if not dry:
-                    p.unlink()
+    for p in row_caches.existing(cid, TW, TW):
+        gone.append(p.name)
+        if not dry:
+            p.unlink()
     return gone
 
 

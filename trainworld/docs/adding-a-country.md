@@ -196,7 +196,7 @@ packs in grey); exit 1 when anything is flagged. Open the picture, fix every FLA
    junctions); `setup_sim.py <kit> check` OK. It prints `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR`: both go in
    every .cmd. `setup_sim.py <kit> refresh` after sim/ is committed again.
 8. **Reused ids** (NOTE reused id): the runner clears a planned row's old per-id caches itself (T-1743, T-1986);
-   only a cache it does not list (`world_run.ROW_CACHES`) needs deleting manually.
+   only a cache it does not list (`row_caches.ROW_CACHES`) needs deleting manually.
 
 9. **Phantom people** (FLAG phantom): a unit with a 1 km GHSL pixel of 20,000 or more that is a spike (its
    eight neighbours average under a fifth of it) in no urban centre, or in one first urban in 2020 or later:

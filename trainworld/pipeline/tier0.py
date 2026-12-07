@@ -104,7 +104,7 @@ import build_city as b
 from country_rules import NATIONAL, NATIONAL_TERTIARY, WB_STANDIN
 import netget
 from boundary_spikes import without_spikes
-import packio
+import packio, row_caches
 
 GHSL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/{group}/{product}/V1-0/tiles/{product}_V1_0_R{r}_C{c}.zip"
 PRODUCTS = {
@@ -662,7 +662,7 @@ def signals(city, cfg, boundary, mask):
     """Per cell (inside the boundary): GHSL population (bounded, then scaled to admin totals; as
     published in pop_ghs), GHSL residential volume (res_v), non-residential volume and surface (nres_k: the
     factor on it under industrial land), OSM job places (place_weights), errand and leisure places. Cached: a pack picks up a change here only once its cache is deleted."""
-    cache = os.path.join(b.WORK, f"{city}.tier0_signals.npz")
+    cache = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
     if os.path.exists(cache):
         z = np.load(cache)
         return {k: z[k] for k in z.files}
@@ -688,7 +688,7 @@ def signals(city, cfg, boundary, mask):
     del arr
     import canada
     lc = cfg.get("land_cap_km2", LAND_CAP_KM2)
-    places = canada.osm_places(city, boundary, cfg["extract"], cache=raw(f"osm_jobs_{city}.csv.gz"),
+    places = canada.osm_places(city, boundary, cfg["extract"], cache=raw(row_caches.OSM_JOBS.format(city)),
                                land_cap_m2=lc * 1e6 if lc else None, land_spread_deg=cfg.get("land_spread_deg", LAND_SPREAD_DEG))
     pids = np.fromiter((h3.str_to_int(h3.latlng_to_cell(la, lo, 9)) for la, lo in zip(places.lat, places.lon)), np.uint64, len(places))
     place_w = place_weights(places)
@@ -885,7 +885,7 @@ def osm_signal_line(city, sig, jobs, blend=None):
     kinds = {k: float(sig["osm_" + k].sum()) for k in ("errand", "leisure", "job", "land")}
     total = max(sum(kinds.values()), 1e-9)
     top = {"id": "", "name": "", "w": 0.0}
-    path = raw(f"osm_jobs_{city}.csv.gz")
+    path = raw(row_caches.OSM_JOBS.format(city))
     if os.path.exists(path):
         pl = pd.read_csv(path, keep_default_na=False)
         cells = set(sig["h3"].tolist())
@@ -1129,7 +1129,7 @@ def sector_check(kind, S, unit, pop, osm, jobs, c, bounds=None):
 def osm_on_cells(city, cells):
     """OSM errand and leisure places per pack cell: tier 0's signal cache, else the city's OSM
     place list (Canada's) counted by res-9 cell."""
-    npz = os.path.join(b.WORK, f"{city}.tier0_signals.npz")
+    npz = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
     out = {k: np.zeros(len(cells)) for k in ("errand", "leisure")}
     if os.path.exists(npz):
         z = np.load(npz)
@@ -1139,7 +1139,7 @@ def osm_on_cells(city, cells):
             out[k][rows >= 0] = z["osm_" + k][rows[rows >= 0]]
         return out
     import canada
-    places = pd.read_csv(os.path.join(canada.RAW_CA, f"osm_jobs_{city}.csv.gz"))
+    places = pd.read_csv(os.path.join(canada.RAW_CA, row_caches.OSM_JOBS.format(city)))
     pids = np.fromiter((h3.str_to_int(h3.latlng_to_cell(la, lo, 9)) for la, lo in zip(places.lat, places.lon)), np.uint64, len(places))
     idx = {int(c): i for i, c in enumerate(cells)}
     rows = np.array([idx.get(int(c), -1) for c in pids], np.int64)
@@ -1339,7 +1339,7 @@ def osm_education(city, boundary, extract):
     wkt a university's or college's outline (T-3214), "" for points and schools. A cache made before
     it keeps its schools and takes its universities and colleges from Overpass's answer in
     data/raw/tier0/campus (campus_outlines.py, T-3244) when there is one, else stays at their points."""
-    cache = raw(f"osm_education_{city}.csv.gz")
+    cache = raw(row_caches.OSM_EDUCATION.format(city))
     if os.path.exists(cache):
         out = pd.read_csv(cache, keep_default_na=False)
         if "wkt" not in out.columns:
@@ -1771,7 +1771,7 @@ def education_osm(city, boundary, kids):
         site_students = np.minimum(weight, ucap)
     rows["students"] = site_students
     n_capped = int((site_students >= ucap * (1 - 1e-9)).sum())
-    sig_path = os.path.join(b.WORK, f"{city}.tier0_signals.npz")
+    sig_path = os.path.join(b.WORK, row_caches.SIGNALS.format(city))
     nres_of = {}
     if os.path.exists(sig_path):
         with np.load(sig_path) as z:

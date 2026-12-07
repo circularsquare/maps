@@ -29,6 +29,7 @@ from shapely import STRtree, make_valid, union_all
 from shapely.geometry import mapping, shape
 
 import build_city as b
+import row_caches
 
 MATCH = 0.5            # overlap / union an OSM relation needs to stand for a plan unit
 INSIDE = 0.5           # share of an OSM relation that must lie inside a plan unit to be one of its several
@@ -482,15 +483,15 @@ def build(cid, row, sources):
           f"{len(geoms) - len(chosen)} plan polygons; outline "
           f"{len(keep)} parts ({len(by_built)} of them built-up with nobody in them; {len(dropped)} dropped, "
           f"{sum(km2(p, lat0) for p in dropped):.2f} km2), {km2(whole, lat0):,.0f} km2", flush=True)
-    stem = os.path.join(b.WORK, cid)
+    units_path, outline_path = (os.path.join(b.WORK, n.format(cid)) for n in (row_caches.UNITS, row_caches.OUTLINE))
     os.makedirs(b.WORK, exist_ok=True)
-    for path, doc in ((stem + ".units.geojson", {"type": "FeatureCollection", "features": out_units}),
-                      (stem + ".outline.geojson", {"type": "FeatureCollection", "features": [
+    for path, doc in ((units_path, {"type": "FeatureCollection", "features": out_units}),
+                      (outline_path, {"type": "FeatureCollection", "features": [
                           {"type": "Feature", "properties": {"city": cid}, "geometry": mapping(whole)}]})):
         with open(path + ".part", "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False)
         os.replace(path + ".part", path)
-    return stem + ".outline.geojson"
+    return outline_path
 
 
 def _polys_in(water, bounds):

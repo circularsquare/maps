@@ -33,6 +33,7 @@ from shapely.geometry import shape
 from shapely.ops import polylabel
 
 import hangul
+import row_caches
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -68,7 +69,7 @@ def query(bbox):
 
 
 def fetch(city, bbox):
-    path = os.path.join(RAW, f"osm_places_{city}.json")
+    path = os.path.join(RAW, row_caches.PLACES.format(city))
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
@@ -202,7 +203,7 @@ def build(city, out_dir=None):
     import build_city
     cfg = build_city.CITIES.get(city, {})
     extract = None
-    if not os.path.exists(os.path.join(RAW, f"osm_places_{city}.json")):
+    if not os.path.exists(os.path.join(RAW, row_caches.PLACES.format(city))):
         extract = cfg.get("extract")
     latin = cfg.get("latin_names", False)
     undecided = callable(latin)
@@ -338,7 +339,7 @@ def main():
     with open(REGISTRY, encoding="utf-8") as f:
         ids = [c["id"] for c in json.load(f)["cities"]]
     for i, city in enumerate(sys.argv[1:] or ids):
-        if i and not os.path.exists(os.path.join(RAW, f"osm_places_{city}.json")):
+        if i and not os.path.exists(os.path.join(RAW, row_caches.PLACES.format(city))):
             time.sleep(5)  # be gentle with the public Overpass between cities
         build(city)
 

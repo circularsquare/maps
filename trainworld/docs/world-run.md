@@ -163,8 +163,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   parks. A step whose log has not grown for 20 minutes (`QUIET_S`; `TW_QUIET_S` to change it; a region's gate gets at least 30 s a row, and its
   browser check prints each row's result as it lands, T-1308) dumps
   every thread's stack into its log, again after each further 20 silent minutes, and the runner
-  prints a line saying so. A build that leaves any file of its id's caches older than its own start (those above, any
-  `*_<id>.*` in the per-city cache folders, `data/raw/<id>/`) parks, naming the files: it read an earlier row's
+  prints a line saying so. A build that leaves any of its id's caches (`pipeline/row_caches.py`, which their writers
+  name them from) older than its own start parks, naming the files: it read an earlier row's
   (`reused_caches`, T-2437). Status `built`.
 - **Gate**: the rates test the gate runs (`every_pack_everyday`) is built once at
   the run's start from the sim the gate reads (`TW_SIM_DIR`, else the tree's sim/) and copied to

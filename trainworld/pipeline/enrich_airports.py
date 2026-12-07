@@ -38,6 +38,7 @@ from shapely.geometry import Point
 import build_city as b
 import packio
 import overpass
+import row_caches
 
 YEAR = 2024
 DAYS = 366
@@ -369,7 +370,7 @@ def pack_share(cfg, lat, lon):
 def terminals(city, boundary, airports):
     """Passenger terminal footprints near each airport: {ident: [(lat, lon, m2, name)]}."""
     s, w, n, e = overpass.bbox_of(boundary, pad=0.05)
-    data = overpass.fetch(f"{SUB}osm_terminals_{city}",
+    data = overpass.fetch(SUB + row_caches.TERMINALS.format(city),
                           f'[out:json][timeout:300];(way["aeroway"="terminal"]({s},{w},{n},{e});'
                           f'relation["aeroway"="terminal"]({s},{w},{n},{e}););out geom tags;')
     out = {a["ident"]: [] for a in airports}

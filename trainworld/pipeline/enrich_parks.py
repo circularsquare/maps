@@ -54,6 +54,7 @@ import build_city as b
 import packio
 import enrich_airports as air
 import overpass
+import row_caches
 from read_pack import load_pack
 
 SUB = "t196/"
@@ -120,7 +121,7 @@ def fetch_tiles(city, boundary, rel):
     shapely.prepare(boundary)
     s, w, n, e = overpass.bbox_of(boundary)
     ny, nx = int(np.ceil((n - s) / TILE_DEG)), int(np.ceil((e - w) / TILE_DEG))
-    stem = f"{SUB}osm_park{'rels' if rel else 's'}_{city}"
+    stem = SUB + (row_caches.PARK_RELATIONS if rel else row_caches.PARKS).format(city)
     if ny * nx == 1:
         return overpass.fetch(stem, query(s, w, n, e, rel)).get("elements", []), [stem]
     tiles = []

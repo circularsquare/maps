@@ -96,6 +96,7 @@ from pathlib import Path, PurePath
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, str(HERE))
 import osm_sweep  # noqa: E402
+import row_caches  # noqa: E402
 REAL = HERE.parent
 MAPS = REAL.parent
 OSM = REAL / "data/raw/osm"
@@ -1383,44 +1384,23 @@ class Run:
         print(f"  {cid}: built in {time.time() - t0:.0f} s", flush=True)
         return True
 
-    # T-1743, T-891: per-city caches a build reuses when they exist, by folder and name pattern
-    ROW_CACHES = (("data/raw/tier0", ("osm_jobs_{}.csv.gz", "osm_education_{}.csv.gz", "lsoa2021_bgc_{}.json")),
-                  ("data/raw/ca", ("osm_jobs_{}.csv.gz",)),
-                  ("data/raw", ("osm_places_{}.json", "{0}/{0}_plan_setores.gpkg")),  # brazil's tracts (T-2437)
-                  ("data/raw/t142b", ("osm_*_{}.json", "osm_*_{}.json.gz")),
-                  ("data/raw/t196", ("osm_*_{}.json", "osm_*_{}.json.gz")),
-                  ("data/work", ("{}.outline.geojson", "{}.units.geojson", "{}.tier0_signals.npz")))
+    def row_caches(self, cid):
+        return row_caches.existing(cid, REAL, self.root)  # data/raw is the real tree's in a scratch run too
 
     def clear_row_caches(self, cid):
         """A planned row (new, or its units changed since it was last built) is built from scratch: an
-        earlier row with its id, or its own old outline, left caches the build would read back."""
+        earlier row with its id, or its own old outline, left caches the build would read back (T-1743, T-891)."""
         gone = []
-        for d, pats in self.ROW_CACHES:
-            # data/raw is the real tree's in a scratch run too
-            base = (self.root if d == "data/work" else REAL) / d
-            for pat in pats:
-                for p in base.glob(pat.format(cid)):
-                    p.unlink()
-                    gone.append(p.name)
+        for p in self.row_caches(cid):
+            p.unlink()
+            gone.append(p.name)
         if gone:
             print(f"  {cid}: cleared {len(gone)} old caches ({', '.join(gone)[:200]})", flush=True)
-
-    # T-2437: besides ROW_CACHES, any file named for the id in the per-city cache folders, so a cache kind added later
-    # and not listed there is caught too
-    ID_FILES = (("data/raw/tier0", "*_{}.*"), ("data/raw/ca", "*_{}.*"), ("data/raw/t142b", "*_{}.*"),
-                ("data/raw/t196", "*_{}.*"), ("data/raw", "{}/*"))
 
     def reused_caches(self, cid, t0):
         """The id's cache files older than this build's start: an earlier row's, which the build read back
         (T-2437: rows parked before their build skipped clear_row_caches and shipped with European OSM jobs)."""
-        old = set()
-        pats = [(d, p) for d, ps in self.ROW_CACHES for p in ps] + list(self.ID_FILES)
-        for d, pat in pats:
-            base = (self.root if d == "data/work" else REAL) / d
-            for p in base.glob(pat.format(cid)):
-                if p.is_file() and p.stat().st_mtime < t0 - 60:
-                    old.add(p.name)
-        return sorted(old)
+        return sorted({p.name for p in self.row_caches(cid) if p.stat().st_mtime < t0 - 60})
 
     # T-2554: a build's hand-offs to its own later steps (build_city to the gravity, routes to the pack);
     # nothing reads them once the row ships, and every build writes them again

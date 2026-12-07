@@ -29,6 +29,7 @@ from shapely.geometry import mapping, shape
 import build_city as b
 import england
 import netget
+import row_caches
 
 # The 39 municipalities of the Regiao Metropolitana de Sao Paulo (IBGE codes), as the OD 2017 survey's
 # Municipios_2017 layer lists them.
@@ -52,7 +53,7 @@ def raw(city, *p):
 
 def setores_file(city, uf="SP"):
     """The pack's census tracts (code, municipality, people) as a GeoPackage; its path."""
-    out = raw(city, f"{city}_setores.gpkg")
+    out = raw(city, row_caches.BR_SETORES.format(city))
     if os.path.exists(out):
         return out
     import pyogrio
@@ -77,7 +78,7 @@ def setores(city):
 
 def units_file(city):
     """The municipalities (tracts dissolved) with name, code and 2022 population; its path."""
-    out = raw(city, f"{city}_units.geojson")
+    out = raw(city, row_caches.BR_UNITS.format(city))
     if os.path.exists(out):
         return out
     df = setores(city)
@@ -99,7 +100,7 @@ def units(city):
 
 def boundary_file(city):
     """The municipalities dissolved, for tier0's `boundary_file`; its path."""
-    out = raw(city, f"{city}_outline.geojson")
+    out = raw(city, row_caches.BR_OUTLINE.format(city))
     if not os.path.exists(out):
         g = union_all([u[1] for u in units(city)]).buffer(0)
         with open(out + ".part", "w", encoding="utf-8") as f:
@@ -156,7 +157,7 @@ def plan_setores(city, boundary, ufs):
     """The census tracts, from the states' files, whose representative point is in the boundary:
     DataFrame CD_SETOR, v0001, geometry. Cached per city; the state files are shared between cities."""
     import pyogrio
-    out = raw(city, f"{city}_plan_setores.gpkg")
+    out = raw(city, row_caches.BR_PLAN_SETORES.format(city))
     if not os.path.exists(out):
         import pandas as pd
         frames = []
@@ -489,7 +490,7 @@ def _wmedian(v, w):
 def survey(city):
     """The survey's derived tables (cached JSON): people, workers by zone of the first job, the work
     from home share, home-to-job distance bands, and the zones as lon/lat polygons."""
-    out = raw(city, f"{city}_survey.json")
+    out = raw(city, row_caches.BR_SURVEY.format(city))
     if os.path.exists(out):
         with open(out, encoding="utf-8") as f:
             return json.load(f)

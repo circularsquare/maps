@@ -40,6 +40,7 @@ import build_city as b
 import packio
 import enrich_airports as air
 import overpass
+import row_caches
 
 SIZE = {"clinic": 10000.0, "doctors": 4000.0, "dentist": 3000.0}
 VISITS_PER_BED = 1000.0
@@ -88,7 +89,7 @@ def facilities(city, boundary=None, keep=None):
     if boundary is not None:
         q = facilities_query(*overpass.bbox_of(boundary))
         shapely.prepare(boundary)  # T-425: an unprepared covers() is tens of ms on a long coastline
-    data = overpass.fetch(f"{SUB}osm_medical_{city}", q)
+    data = overpass.fetch(SUB + row_caches.MEDICAL.format(city), q)
     rows = []
     for el in data.get("elements", []):
         tags = el.get("tags", {})
@@ -145,7 +146,7 @@ def floor_area(city, hosp):
         return
     # buildings in each site's bounding box (a map_to_area query over the whole pack timed out
     # on the public servers); only those inside a site polygon count below
-    data = overpass.fetch(f"{SUB}osm_hospital_buildings_{city}", buildings_query(sites))
+    data = overpass.fetch(SUB + row_caches.HOSPITAL_BUILDINGS.format(city), buildings_query(sites))
     tree = STRtree([r["poly"] for r in sites])
     seen = set()
     for el in data.get("elements", []):
@@ -317,7 +318,7 @@ def main(city="nyc", dry=False):
         beds=stats, rate_per_resident=0.04, decay_m=5000,
         limitations="OSM coverage of doctors and dentists is uneven; sizes are judgement, not visit counts",
         sources=["OpenStreetMap amenity=hospital|clinic|doctors|dentist, healthcare=* (ODbL), Overpass " +
-                 hashlib.sha256(overpass.cache_bytes(f"{SUB}osm_medical_{city}")).hexdigest()[:16],
+                 hashlib.sha256(overpass.cache_bytes(SUB + row_caches.MEDICAL.format(city))).hexdigest()[:16],
                  f"{rate_src}, {stats.get('rate_from')} {stats.get('year')} (CC BY 4.0)"])
     packio.write(stem, header, buf)
     with open(os.path.join(b.WORK, city + ".medical.audit.json"), "w") as f:

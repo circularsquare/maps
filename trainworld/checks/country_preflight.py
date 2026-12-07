@@ -316,7 +316,7 @@ def main(argv):
             import datetime
             notes.append(f"NOTE reused id: {r['id']} {r['name']}: data/work/{r['id']}.outline.geojson of "
                          f"{datetime.date.fromtimestamp(t.stat().st_mtime)}, an earlier row's; the runner clears it "
-                         f"with the row's other caches (world_run.ROW_CACHES, T-1986)")
+                         f"with the row's other caches (row_caches.ROW_CACHES, T-1986)")
 
     # built neighbours
     reg = json.loads(REGISTRY.read_text(encoding="utf-8"))["cities"]

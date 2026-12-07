@@ -27,6 +27,7 @@ import requests
 import shapely
 
 import overpass
+import row_caches
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKS = os.path.join(ROOT, "data", "packs")
@@ -194,7 +195,7 @@ def rows(city):
 
 def needs(city):
     """A tier 0 education cache without outlines."""
-    p = os.path.join(TIER0, f"osm_education_{city}.csv.gz")
+    p = os.path.join(TIER0, row_caches.OSM_EDUCATION.format(city))
     return os.path.exists(p) and "wkt" not in pd.read_csv(p, nrows=0).columns
 
 

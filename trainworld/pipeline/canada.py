@@ -60,6 +60,7 @@ import build_city as b
 import packio
 import overpass
 import regions
+import row_caches
 import spread
 import water
 
@@ -293,7 +294,7 @@ def osm_places(city, boundary, extract=OSM_EXTRACT, cache=None, land_cap_m2=None
     its own `cache` path). land_cap_m2 caps one land area's weight and land_spread_deg spreads it
     over its area (T-459: Lagos's 23 km2 refinery outweighed every OSM shop and office in the city);
     both off by default, which is every pack built before them."""
-    cache = cache or os.path.join(RAW_CA, f"osm_jobs_{city}.csv.gz")
+    cache = cache or os.path.join(RAW_CA, row_caches.OSM_JOBS.format(city))
     if os.path.exists(cache):
         out = pd.read_csv(cache)
     else:
@@ -981,12 +982,12 @@ def osm_caches(city, boundary, extract=OSM_EXTRACT):
     bb = (w - 0.05, s - 0.05, e + 0.05, n + 0.05)
     mcols = ["osm_id", "osm_way_id", "name", "amenity", "aeroway", "leisure", "natural", "building", "other_tags"]
     t0 = time.time()
-    term = f"{air.SUB}osm_terminals_{city}"
+    term = air.SUB + row_caches.TERMINALS.format(city)
     if not overpass.cache_path(term):
         d = read("multipolygons", columns=mcols, bbox=bb, where="aeroway = 'terminal'")
         _write(term, _elements(d, ["aeroway", "amenity", "building"]), extract)
         print(f"  extract: {len(d)} terminals", flush=True)
-    medn = f"{med.SUB}osm_medical_{city}"
+    medn = med.SUB + row_caches.MEDICAL.format(city)
     kinds = "('hospital','clinic','doctors','dentist')"
     hc = " OR ".join(f"other_tags LIKE '%\"healthcare\"=>\"{k}\"%'" for k in ("hospital", "clinic", "doctor", "dentist"))
     if not overpass.cache_path(medn):
@@ -995,7 +996,7 @@ def osm_caches(city, boundary, extract=OSM_EXTRACT):
         m = read("multipolygons", columns=mcols, bbox=bb, where=f"amenity IN {kinds} OR {hc}")
         _write(medn, _elements(p, [], node=True) + _elements(m, ["amenity", "building"]), extract)
         print(f"  extract: {len(p)} medical points, {len(m)} medical areas", flush=True)
-    bld = f"{med.SUB}osm_hospital_buildings_{city}"
+    bld = med.SUB + row_caches.HOSPITAL_BUILDINGS.format(city)
     if not overpass.cache_path(bld):
         sites = [overpass.polygon(el) for el in overpass.read_cache(medn)["elements"] if el["type"] != "node" and (el["tags"].get("amenity") == "hospital" or el["tags"].get("healthcare") == "hospital")]
         sites = [g for g in sites if g is not None]
@@ -1006,7 +1007,7 @@ def osm_caches(city, boundary, extract=OSM_EXTRACT):
             print(f"  extract: {len(d)} buildings on {len(sites)} hospital sites", flush=True)
         else:
             _write(bld, [], extract)
-    pk = f"{parks.SUB}osm_parks_extract_{city}"
+    pk = parks.SUB + row_caches.PARKS_EXTRACT.format(city)
     if not overpass.cache_path(pk):
         lei = "('park','common','recreation_ground','beach_resort','nature_reserve','garden')"
         m = read("multipolygons", columns=mcols, bbox=bb,

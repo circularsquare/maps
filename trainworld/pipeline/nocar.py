@@ -47,6 +47,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import packio  # noqa: E402
+import row_caches  # noqa: E402
 from read_pack import PACKS, ROOT, load_pack  # noqa: E402
 
 RAW = os.path.join(ROOT, "data", "raw", "t511")
@@ -328,7 +329,7 @@ def share_us(cid, lat, lon):
 
 
 def share_england(cid, lat, lon):
-    path = os.path.join(ROOT, "data", "raw", "tier0", f"lsoa2021_bgc_{cid}.json")  # the build's (england.lsoas)
+    path = os.path.join(ROOT, "data", "raw", "tier0", row_caches.LSOAS.format(cid))  # the build's (england.lsoas)
     with open(path, encoding="utf-8") as f:
         feats = json.load(f)
     from shapely import make_valid
