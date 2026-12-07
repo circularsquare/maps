@@ -470,8 +470,7 @@
       "task": "T-4686",
       "kind": "rebuild",
       "when": "any",
-      "id": "t4686-ph-build",
-      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
+      "id": "t4686-ph-build",      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
       "cmd": [
         "{py}",
         "-I",
@@ -533,8 +532,6 @@
         "run",
         "--rows",
         "mad,bar",
-        "--rebuild",
-        "T-4659",
         "--jobs",
         "{cores}",
         "--port",
@@ -553,7 +550,7 @@
         "t3501-air"
       ],
       "est_min": 100,
-      "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB"
+      "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB. --rebuild dropped 12-07: the 12-06 09:55 run left mad and bar built (its gate Vite failed, fixed by T-5534), which --rebuild refuses; a plain run takes them at the gate. Its ES backup: data/work/pre-T4659/20261206-095528"
     },
     {
       "id": "t4647-uz-plan",
@@ -588,8 +585,6 @@
         "run",
         "--rows",
         "tas,srv,adj,dba,ure,ynk,nmn,sjk,sjl,kby,sxa,kge,kci,ckc,gij,ksp,kbz,trm,bva,ttk,frg,bdt,pyk,nuk,atx,bdv,kca,psd,kku,urt,kcb,sjm,akn,cbv,pse,kcc",
-        "--rebuild",
-        "T-4647",
         "--jobs",
         "{cores}",
         "--port",
@@ -3623,40 +3618,7 @@
       "est_min": 105,
       "need_gb": 5.8,
       "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md"
-    },
-    {
-      "id": "t4876-ber-de",
-      "task": "T-4876",
-      "what": "Rosenheim built again on today's code so MUC get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "rse",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 100,
-      "need_gb": 1.7,
-      "note": "jobs short of the staff figure near the airport: 26,139 (before, packs today: MUC 7116/33254); notes/T-4876.md"
-    },
-    {
+    },    {
       "id": "t4876-mil-it",
       "task": "T-4876",
       "what": "Milan, Venezia built again on today's code so MXP, VCE get their staff figure in jobs, then the solve unit's join and a freeze",
@@ -5056,6 +5018,656 @@
       "est_min": 90,
       "need_gb": 2,
       "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md"
+    },
+    {
+      "id": "t5571-de-plan",
+      "task": "T-5571",
+      "what": "Erding (with Munich airport) moved from Rosenheim's zone to Munich's in the plan, right before their rebuild",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-de-erding.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "sets mun and rse planned; the rebuild job after it takes them"    },
+    {
+      "id": "t5571-de-w1",
+      "task": "T-5571",
+      "what": "rse built again without Erding (the giver first), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "rse",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t5571-de-plan"
+      ],
+      "est_min": 60,
+      "note": "givers first: a build cuts every pack outline on disk out of its own, and mun comes before rse in plan order, so one run of both would build mun against rse's old outline; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-de-w2",
+      "task": "T-5571",
+      "what": "mun built again with Erding (Munich airport), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mun",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t5571-de-w1"
+      ],
+      "est_min": 60,
+      "note": "givers first (see t5571-de-w1); this run also gives MUC its staff figure on today's code, which t4876-ber-de (Rosenheim) was queued for; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-in-plan",
+      "task": "T-5571",
+      "what": "Plan edit: Devanhalli (Bengaluru airport) from dop to ben",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-in-bengaluru.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "sets dop and ben planned; the two builds after it"    },
+    {
+      "id": "t5571-in-w1",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "dop built again without the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dop",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-in-plan"
+      ],
+      "est_min": 60,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-in-w2",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "ben built again with the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ben",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-in-w1"
+      ],
+      "est_min": 60,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-in-vns-plan",
+      "task": "T-5571",
+      "what": "Plan edit: Pindra (Varanasi airport) from bdh to var",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-in-varanasi.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "sets bdh and var planned; the two builds after it"    },
+    {
+      "id": "t5571-in-vns-w1",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "bdh built again without the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bdh",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-in-vns-plan"
+      ],
+      "est_min": 40,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-in-vns-w2",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "var built again with the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "var",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-in-vns-w1"
+      ],
+      "est_min": 40,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-bo-plan",
+      "task": "T-5571",
+      "what": "Plan edit: Warnes (Viru Viru airport) from wae to sac",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-bo-warnes.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "sets wae and sac planned; the two builds after it"    },
+    {
+      "id": "t5571-bo-w1",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "wae built again without the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "wae",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-bo-plan"
+      ],
+      "est_min": 30,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-bo-w2",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "sac built again with the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "sac",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-bo-w1"
+      ],
+      "est_min": 30,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-pk-plan",
+      "task": "T-5571",
+      "what": "Plan edit: Fateh Jang (Islamabad airport) from txl to isl",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-pk-islamabad.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "sets txl and isl planned; the two builds after it"    },
+    {
+      "id": "t5571-pk-w1",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "txl built again without the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "txl",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-pk-plan"
+      ],
+      "est_min": 30,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-pk-w2",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "isl built again with the moved unit, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "isl",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-pk-w1"
+      ],
+      "est_min": 30,
+      "note": "givers first: a build cuts every pack outline on disk out of its own; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-cn-hfe-plan",
+      "task": "T-5571",
+      "what": "Plan edit: fii retired into hef (Feixi (Hefei airport))",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-cn-hefei.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "retires fii into hef in the plan, sets hef planned"    },
+    {
+      "id": "t5571-cn-hfe-ret",
+      "task": "T-5571",
+      "what": "fii unregistered and its pack files moved to data/work/pre-T5571/retired/ before hef rebuilds",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-cn-hefei.json",
+        "retire",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "packs",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t5571-cn-hfe-plan"
+      ],
+      "est_min": 2,
+      "note": "unregisters fii; keep adjacent to t5571-cn-hfe-build"
+    },
+    {
+      "id": "t5571-cn-hfe-build",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "hef built again with Feixi (Hefei airport)'s land, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "hef",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-cn-hfe-ret"
+      ],
+      "est_min": 40,
+      "note": "retired row gives nothing; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-cn-hfe-succ",
+      "task": "T-5571",
+      "what": "successor for retired fii (fii -> hef), so saves naming fii load",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py",
+        "--set",
+        "fii=hef"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "when": "any",
+      "after": [
+        "t5571-cn-hfe-build"
+      ],
+      "est_min": 1
+    },
+    {
+      "id": "t5571-kh-plan",
+      "task": "T-5571",
+      "what": "Plan edit: knd retired into phn (Kandal Stueng (Techo airport))",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-kh-techo.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "retires knd into phn in the plan, sets phn planned"    },
+    {
+      "id": "t5571-kh-ret",
+      "task": "T-5571",
+      "what": "knd unregistered and its pack files moved to data/work/pre-T5571/retired/ before phn rebuilds",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5571/t5571-kh-techo.json",
+        "retire",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "packs",
+      "backup": true,
+      "when": "any",
+      "after": [
+        "t5571-kh-plan"
+      ],
+      "est_min": 2,
+      "note": "unregisters knd; keep adjacent to t5571-kh-build"
+    },
+    {
+      "id": "t5571-kh-build",
+      "task": "T-5571",
+      "kind": "rebuild",
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "what": "phn built again with Kandal Stueng (Techo airport)'s land, then the join and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "phn",
+        "--rebuild",
+        "T-5571",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "after": [
+        "t5571-kh-ret"
+      ],
+      "est_min": 30,
+      "note": "retired row gives nothing; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t5571-kh-succ",
+      "task": "T-5571",
+      "what": "successor for retired knd (knd -> phn), so saves naming knd load",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py",
+        "--set",
+        "knd=phn"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "when": "any",
+      "after": [
+        "t5571-kh-build"
+      ],
+      "est_min": 1
     }
   ]
 }

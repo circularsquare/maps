@@ -593,24 +593,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5574 [P1] {L:track-rework} Station loop on an offset single refused at a double
-  - Context: Since T-5544, 2 tracks to 1 leaves the single at +2 m or -2 m. A station loop there should line up with the double so the joint merges, but the station tool refuses it. The fix belongs in the merge check (why join_across refuses that joint), not a second path in stations.rs.
-  - Goal: A station placed where an offset single meets a double goes in, its loop lined up with the double.
-- T-5579 [P1] {L:track-rework} Platform joint check matches tracks by offset only
-  - Context: Neon review of T-5544: anchor_continues_across in net/stations.rs matches tracks across a joint by offset without checking they connect at the joint (joint_slot). Check against the code first; may tie in with T-5574.
-  - Goal: A platform runs across a joint only where its tracks really connect there.
 - T-5592 [P3] {L:track-rework} Port sides go stale inside a multi-split batch
   - Context: From the T-5583 audit check (finding 2): Ports::add and remove shift end but not side or rank, so a later op in the same batch can read a stale side. No wrong case found by hand yet.
   - Goal: Ports::add and remove keep side and rank aligned with end.
 - T-5600 [P1] {L:track-rework} A station's direction should not depend on piece numbering
   - Context: Neon review of T-5591 (artifacts/trainworld/gemini/t5591-audit.md): a node station's sides come from its lowest-numbered end, so any edit that renames, adds or deletes an end can turn it around. T-5591 mirrors platforms on a single split; multi-split batches (T-5592), unjoin_near_after, DeleteEdge and new lower-id edges still flip it.
   - Goal: No edit turns a station around unless the player turned it; one rule, not a mirror step per edit.
-- T-5601 [P1] {L:track-rework} Lengthened loop near an eased joint leaves ends apart
-  - Context: Found by T-5599 stage 1: a loop station 80 m from a joint where a double eases onto a single, lengthened to 120 m, leaves the double and the loop with ends that don't meet; players see kinked rails. Kept as an ignored test, t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end (scene single_curve). Run it first: T-5596 may have fixed it.
-  - Goal: Lengthening a loop near an eased joint leaves every end meeting; the ignored test is switched on.
 - T-5602 [P3] {L:track-rework} Old saves roll back drawn loops at offset joints
   - Context: Found by T-5579 run 2: loading runs below the join step, so a saved built station whose loop is only drawn, on an offset single meeting a double, has its loop rolled back on load. Fix: move the platform join code from TrackApi down to TrackWorld so loading joins too. The NYC save has no such station.
   - Goal: Old saves keep such loops as drawn.
+- T-5603 [P1] {L:track-rework} Join platform joints wherever an edit is applied (taking, 2026-12-07, agent platform-join-apply)
+  - Context: Survey done (notes/T-5603-survey.md): move the platform join family into world/join.rs, run it in apply_rerouted_inner on forward edits (edits, previews, loading), one platform_clear = half + 1 m for check and joins; delete platform_joins calls; folds T-5601 (single_curve test) and T-5602.
+  - Goal: No edit leaves a joinable joint under a platform, and no player cut is erased.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -622,7 +616,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
   - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
-  - Context: T-5590 landed five library scenes (docs/test-scenes.md). The survey (notes/test-scenes-survey-2026-12-07.md) counts 185 home-made scene builders in 97 test files, 128 raw edits, 64 tests turning auto crossovers off. Also add a scene: a single running into a 150 m curve with a loop station (T-5578's second dropped case).
+  - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
@@ -755,6 +749,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Group Caucasus into one realm and merge East Timor
   - Context: Anita 12-02 (low prio): combine Georgia, Armenia, and Azerbaijan into one Caucasus region/realm, and merge East Timor (Timor-Leste) into Java.
   - Goal: Georgia, Armenia, and Azerbaijan share one Caucasus realm and Timor-Leste is merged into Java.
+- T-5609 [P3] {L:world-rebuild} Iraq rebuild parks 8 rows on its gate checks
+  - Context: Rebuild queue job t4656-iq exited 3 with 8 Iraq rows parked by the gate's checks, including park location coverage below 85%. Find why each row parked and whether the fix is data, a check threshold, or code.
+  - Goal: t4656-iq ships Iraq's rows, or each parked row has a named reason and a fix task.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

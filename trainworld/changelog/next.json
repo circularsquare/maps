@@ -3,6 +3,19 @@
   "line": "",
   "items": [
     {
+      "id": "c410",
+      "text": "A station placed on single track next to double track, where the single was left to one side by changing two tracks to one, now goes in: its passing loop lines up with the double track, and Construct joins them into one piece.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5574",
+      "by": "platform-joints",
+      "at": "2026-12-07T08:35:05Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes unreleased T-5544"
+    },
+    {
       "id": "c409",
       "text": "In a selection's trip panel and its inter-city bubbles, long trips now count both ways, like commutes and everyday trips, so their figures are twice what they were.",
       "edited": null,

@@ -1,6 +1,13 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5605 [P2] {L:world-rebuild} Baguio parks on UK file names (2026-12-07): pipeline/row_caches.py is the one per-row cache list for writers, world_run and land.py; test_row_caches.py; Neon PASS. Requeued t4686-ph-build. notes/T-5605.md.
+- T-5607 [P3] {L:checks} Review launches lose their flag in run counts (2026-12-07): run_history pairs a differently named run with its launch within 300 s; test added; ceiling unchanged. notes/T-5607.md.
+- T-5606 [P2] {L:world-rebuild} Sharof Rashidov fails to build on a geometry error (2026-12-07): cut_packs cuts each pack shape through _meet on _valid shapes; _valid keeps overlapping parts' land; test_osm_units_cut_packs.py; Neon PASS. Real test: requeued t4647-uz. notes/T-5606.md.
+- T-5604 [P1] {L:world-rebuild} Frozen sim copy misses pipeline/longhaul.json (2026-12-07): FROZEN_LINKS = data, app, pipeline in simbin.py for freeze and drop; frozen gate test build compiles (10 min). notes/T-5604.md.
+- T-5574 [P1] {L:track-rework} Station loop on an offset single refused at a double (2026-12-07): One shared platform join step for station placement, Construct and the price trial; 1598 tests pass, NYC figures identical. Neon r2 FAIL findings are on other edit paths, filed as T-5603. notes/T-5579.md.
+- T-5579 [P1] {L:track-rework} Platform joint check matches tracks by offset only (2026-12-07): One shared platform join step for station placement, Construct and the price trial; 1598 tests pass, NYC figures identical. Neon r2 FAIL findings are on other edit paths, filed as T-5603. notes/T-5579.md.
+- T-5601 [P1] {L:track-rework} Lengthened loop near an eased joint leaves ends apart (2026-12-07): closed without code: T-5596 fixed the 80 m ends; the 40-60 m refusals belong to T-5603 (notes/T-5603.md). notes/T-5603.md.
 - T-5594 [P2] {L:map-look} Count a selection's long trips like its other rows (2026-12-07): Long trips counted in legs both ways via LONG_LEGS; Neon code PASS; NYC-Philadelphia run: bubble equals panel total, long trips doubled. notes/T-5594.md.
 - T-5572 [P1] {L:map-look} Weight a line's Average load by segment length (2026-12-07): Code had landed in a4d44b882; NYC top-5 shifts recorded (BNTNM 28.9% to 33.8%, median move 0.8 points). notes/T-5572.md.
 - T-5596 [P1] {L:track-rework} Lengthening a loop skips end shapes on its new track (2026-12-07): Lengthened loops ease only their laid ends; old joint ramps dropped; Neon r2 PASS; 1605 tests pass. notes/T-5596.md.

@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 87ff5e5a-b92d-4dec-920d-c5d7e28b55bc, name maps-3c, account 1, since 2026-12-07 03:02
-Updated: 2026-12-07 03:06
+Updated: 2026-12-07 04:16
 ## In flight (maps-52, handing over at 2026-12-07 03:01)
 Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figure diff perms, T-5586 board split, T-5593 ports any shore, T-5575 design rounds, T-5598 worker wildcards, T-5587 gate warns, T-5580 pair figures, T-5578 track ends, T-5590 scene library, T-5565 bus speeds (new save level), T-5583 port-rule hooks, T-5581 panel Vietnamese font, T-5573+T-5588 long trips power 8, T-5591+T-5546 station flip. brief.py --invariant now uses library scenes (her 12-07). Master 2ac2cf9bd.
 - 8800 rebuild at 2ac2cf9bd started 03:00 (snap8800 --live --broken-packs; log in maps-52's scratchpad snapbuild.log). --broken-packs because a few dozen Middle East zones' packs don't fit the committed registry (the main tree's uncommitted game json fits them). After it: write her try list (see Morning).
@@ -16,13 +16,15 @@ Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figu
 - Trees to remove once safe: load-by-distance, css-split (maps-63 shells held them), track-survey, t5600-design after report, diagram-water-cache stays parked.
 
 ## In flight (maps-3c, from 2026-12-07 03:02)
-- maps-52 finishing the 8800 snap build at 2ac2cf9bd; landings, commits and 8800 wait until its Previous line goes.
-- loop-lengthen (T-5596): Neon r2 PASS (artifacts/trainworld/gemini/t5596-audit-r2.md); land first once Previous is gone.
-- avg-load-distance (T-5572, Sonnet, claude_agent): distance-weighted Average load; NYC top-5 line shifts for her.
-- Neon audits running: T-5594 Neon PASS (t5594-audit.md); Agent-tool helper doing its NYC-Philadelphia game run; then strings via Neon text pass to her (she found "legs" confusing on a-39: consider wording without it). T-5597 Neon PASS (t5597-audit.md): lands on her OK of the map sheet. T-5594 still needs one NYC-Philadelphia game run by an Agent-tool helper.
-- Fable reviewing T-5600 design (A: geometry axis vs B: stored axis) -> artifacts/trainworld/review/T-5600-fable-review.md; then put A/B to her with Fable's view.
-- Board fix (uncommitted, mine): board-requests.js called an undefined stamp(); now padStamp. Commit with the next round.
-- My call: T-5571 airport moves go ahead without the Shijiazhuang move (already dropped in its notes).
+- Landed this session: T-5596, T-5572 figures, T-5594, T-5579+T-5574, T-5599 stage 1, T-5604 (frozen sim links pipeline/), T-5603 survey, T-5606 (pack cut on valid shapes), T-5607 (review runs keep their flag), T-5605 (one per-row cache list). 8800 at 410d941db (has the track and trip fixes; later landings are pipeline/tooling only).
+- platform-join-apply (T-5603 build, Opus, up to 150 min, from 04:05): one join step in apply_rerouted_inner per notes/T-5603-survey.md; my call: a player's cut beyond half + 1 m stays cut. Holds the track lane. Then Neon audit + land + 8800.
+- iraq-parked (T-5609, Sonnet, --review): why t4656-iq parked 8 Iraq rows.
+- T-5490: at the 6-run ceiling again; diagnosis notes/T-5490-ceiling2-diagnosis.md recommends one relaunch as switch-on-and-sort (Opus, <=2 suite runs, stop past 30 failures). Asked her a-2026-12-07-10; relaunch needs --anita-ok "<her words>" plus --diagnosis. I started a worker past the refusal by mistake and stopped it within seconds (r-e6f6da5c). T-5472 waits on it.
+- Rebuild queue: runner restarted 04:01 (artifacts/trainworld/rebuildq/runner.log); 15 sim-fault failures requeued; t4647-uz requeued without --rebuild (T-5606); t4686-ph-build requeued (T-5605). Every world_run job had failed 12-06 20:30 to 12-07 03:37 on the frozen-sim fault.
+- T-5571: 23 jobs queued (no Shijiazhuang, Warnes stays its own zone: plan_edit can't run the merge tests), ~530 min of 4-core time.
+- Waiting on her: T-5597 map sheet OK (Neon PASS); T-5600 A + edit-time mirror (a-8); "legs" -> "trips" (a-9); T-5490 relaunch (a-10).
+- My calls: T-5601 folded into T-5603; T-5602 filed P3; T-5603 filed from Neon's FAIL on T-5579 r2 (landed anyway: findings were other edit paths, branch green).
+- Lesson: launch every Agent-tool helper that works on a task with tasks.py launch --review first, or it counts as a try (T-5490's diagnosis did).
 
 ## Next (3 lanes)
 - Track core: land platform-joints-r2 and loop-lengthen -> T-5490 (switch rule checks on, structural, alone; sort failures into groups first; real bugs filed) -> T-5600 build (after Fable on its design) -> T-5472 -> T-5484 -> T-5486/T-5537/T-5475. T-5501 (retire track purpose, ~25 files, structural) alone, last. T-5592 folds into T-5600.

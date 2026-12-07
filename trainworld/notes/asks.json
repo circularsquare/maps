@@ -40,5 +40,12 @@
     "text": "Long trips in a selection's trip panel now count both ways, like commutes and everyday trips (landed). The panel calls those both-way counts \"legs\" (\"Commutes 17 legs\", \"1.0k legs\"), and you found \"legs\" confusing. Neon's text review suggests dropping \"legs\" from the whole panel and saying \"trips\", with \"both ways\" in the hover where it matters: \"17 trips\", \"1.0k other long trips\", hover \"1.0k long trips per day between these homes and Philadelphia, both ways\". OK to switch the panel to that? It's a small text-only change.",
     "since": "2026-12-07",
     "by": "maps-3c"
+  },
+  {
+    "id": "a-2026-12-07-10",
+    "title": "Relaunch the rule-checks task once (T-5490)",
+    "text": "The task that turns the track rule checks on for all tests hit its 6-try limit again. Three of the six were planning, a review, or a one-minute run blocked by permissions; of the three real tries, two (12-06) drowned in failures from the tests' own setups, and the third fixed those setups and landed. The step that blocked it is gone: the checks' code landed this morning. What's left is small: switch the checks on, run the tests once, sort the failures into a table, delete 2 outdated tests, and switch the other failures off, each naming a filed bug. No fixes in this run; about 30-60 minutes. It stops if more than 30 tests fail. OK to relaunch it once? And OK to switch off tests whose setup breaks a rule by accident, each naming the test-setup task (T-5599), so the checks go on now? I'd say yes to both. The routing rewrite (T-5472) waits on this.",
+    "since": "2026-12-07",
+    "by": "maps-3c"
   }
 ]
