@@ -1,0 +1,23 @@
+{
+ "task": "T-5609",
+ "iso": "IRQ",
+ "set": {
+  "arf": {
+   "gate_relax": {
+    "top_zone_jobs_share": "T-5609: one-town zone, Al-Rifai's centre (0.20)"
+   }
+  },
+  "toz": {
+   "gate_relax": {
+    "pop_vs_plan": "T-5609: the 2024 census by qadha, 0.65x the plan's GHSL people (Tuz Khurmatu with Amirli; GHSL 241,228 in the outline, census 173,059)"
+   }
+  },
+  "aam": {
+   "gate_relax": {
+    "pop_vs_plan": "T-5609: the 2024 census by qadha, 0.53x the plan's GHSL people (Amadiya, qadha 1104: 103,507)",
+    "top_zone_jobs_share": "T-5609: one-town zone, Amadiya's centre (0.22)"
+   }
+  }
+ },
+ "why": "T-5609: the three Iraq rows the T-4656 rebuild parked on gate limits that do not fit them (notes/T-5609.md); relaxes only, no unit change"
+}

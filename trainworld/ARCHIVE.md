@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5609 [P3] {L:world-rebuild} Iraq rebuild parks 8 rows on its gate checks (2026-12-07): Shapes valid at source (plan_sources.polygonal); one _geos wrapper retries GEOS on a grid (reproduced and fixed on akx's real shapes); pop_vs_fua warns only for census-built packs; Neon PASS. Left to the queue: relax arf/toz/aam and rebuild the 8 rows. notes/T-5609.md.
 - T-5605 [P2] {L:world-rebuild} Baguio parks on UK file names (2026-12-07): pipeline/row_caches.py is the one per-row cache list for writers, world_run and land.py; test_row_caches.py; Neon PASS. Requeued t4686-ph-build. notes/T-5605.md.
 - T-5607 [P3] {L:checks} Review launches lose their flag in run counts (2026-12-07): run_history pairs a differently named run with its launch within 300 s; test added; ceiling unchanged. notes/T-5607.md.
 - T-5606 [P2] {L:world-rebuild} Sharof Rashidov fails to build on a geometry error (2026-12-07): cut_packs cuts each pack shape through _meet on _valid shapes; _valid keeps overlapping parts' land; test_osm_units_cut_packs.py; Neon PASS. Real test: requeued t4647-uz. notes/T-5606.md.

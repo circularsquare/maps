@@ -597,7 +597,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-5583 audit check (finding 2): Ports::add and remove shift end but not side or rank, so a later op in the same batch can read a stale side. No wrong case found by hand yet.
   - Goal: Ports::add and remove keep side and rank aligned with end.
 - T-5600 [P1] {L:track-rework} A station's direction should not depend on piece numbering
-  - Context: Neon review of T-5591 (artifacts/trainworld/gemini/t5591-audit.md): a node station's sides come from its lowest-numbered end, so any edit that renames, adds or deletes an end can turn it around. T-5591 mirrors platforms on a single split; multi-split batches (T-5592), unjoin_near_after, DeleteEdge and new lower-id edges still flip it.
+  - Context: Design done (notes/T-5600-design.md; Fable review artifacts/trainworld/review/T-5600-fable-review.md): build A, geometry-derived axis from all ends, plus an edit-time mirror so a reshape past north-south never turns a station, and a load-time correction for old saves. Waits on her OK (a-2026-12-07-8); structural, after T-5490.
   - Goal: No edit turns a station around unless the player turned it; one rule, not a mirror step per edit.
 - T-5602 [P3] {L:track-rework} Old saves roll back drawn loops at offset joints
   - Context: Found by T-5579 run 2: loading runs below the join step, so a saved built station whose loop is only drawn, on an offset single meeting a double, has its loop rolled back on load. Fix: move the platform join code from TrackApi down to TrackWorld so loading joins too. The NYC save has no such station.
@@ -749,9 +749,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5277 [P3] {L:world-rebuild} {after:the rebuild queue} Group Caucasus into one realm and merge East Timor
   - Context: Anita 12-02 (low prio): combine Georgia, Armenia, and Azerbaijan into one Caucasus region/realm, and merge East Timor (Timor-Leste) into Java.
   - Goal: Georgia, Armenia, and Azerbaijan share one Caucasus realm and Timor-Leste is merged into Java.
-- T-5609 [P3] {L:world-rebuild} Iraq rebuild parks 8 rows on its gate checks
-  - Context: Rebuild queue job t4656-iq exited 3 with 8 Iraq rows parked by the gate's checks, including park location coverage below 85%. Find why each row parked and whether the fix is data, a check threshold, or code.
-  - Goal: t4656-iq ships Iraq's rows, or each parked row has a named reason and a fix task.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)

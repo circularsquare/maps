@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 87ff5e5a-b92d-4dec-920d-c5d7e28b55bc, name maps-3c, account 1, since 2026-12-07 03:02
-Updated: 2026-12-07 04:16
+Updated: 2026-12-07 04:58
 ## In flight (maps-52, handing over at 2026-12-07 03:01)
 Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figure diff perms, T-5586 board split, T-5593 ports any shore, T-5575 design rounds, T-5598 worker wildcards, T-5587 gate warns, T-5580 pair figures, T-5578 track ends, T-5590 scene library, T-5565 bus speeds (new save level), T-5583 port-rule hooks, T-5581 panel Vietnamese font, T-5573+T-5588 long trips power 8, T-5591+T-5546 station flip. brief.py --invariant now uses library scenes (her 12-07). Master 2ac2cf9bd.
 - 8800 rebuild at 2ac2cf9bd started 03:00 (snap8800 --live --broken-packs; log in maps-52's scratchpad snapbuild.log). --broken-packs because a few dozen Middle East zones' packs don't fit the committed registry (the main tree's uncommitted game json fits them). After it: write her try list (see Morning).
@@ -17,7 +17,8 @@ Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figu
 
 ## In flight (maps-3c, from 2026-12-07 03:02)
 - Landed this session: T-5596, T-5572 figures, T-5594, T-5579+T-5574, T-5599 stage 1, T-5604 (frozen sim links pipeline/), T-5603 survey, T-5606 (pack cut on valid shapes), T-5607 (review runs keep their flag), T-5605 (one per-row cache list). 8800 at 410d941db (has the track and trip fixes; later landings are pipeline/tooling only).
-- platform-join-apply (T-5603 build, Opus, up to 150 min, from 04:05): one join step in apply_rerouted_inner per notes/T-5603-survey.md; my call: a player's cut beyond half + 1 m stays cut. Holds the track lane. Then Neon audit + land + 8800.
+- platform-join-apply (T-5603 build, Opus, up to 150 min, from 04:05): spinning at 04:45 on the T-5601 test; diagnosis: it pinned a regression (50/60 m loop lengthening now refused, was allowed on master). Let it finish; r2 brief must carry the correction in my scratchpad T-5603-r2-correction.txt (revert the pin, fix check-vs-join order; expect 50/60/80 m to lengthen, 40 m refused).
+- T-5609 landed (Iraq: GEOS wrapper, census gate warns). Queue: t5609-iq-plan (relax arf/toz/aam) then t5609-iq (8 rows, ~90 min). Registry in the working tree lacks 111 zones (Iraq 8, Uzbek 26, mad/bar, 75 retired PH/AU zones awaiting successor jobs): runs ship but freezes/commits stay uncommitted until those land. t4659-es parked mad and bar on a gate browser timeout (openPage 240 s; maybe overlapped the 8800 build): requeue once; diagnose if it repeats.
 - iraq-parked (T-5609, Sonnet, --review): why t4656-iq parked 8 Iraq rows.
 - T-5490: at the 6-run ceiling again; diagnosis notes/T-5490-ceiling2-diagnosis.md recommends one relaunch as switch-on-and-sort (Opus, <=2 suite runs, stop past 30 failures). Asked her a-2026-12-07-10; relaunch needs --anita-ok "<her words>" plus --diagnosis. I started a worker past the refusal by mistake and stopped it within seconds (r-e6f6da5c). T-5472 waits on it.
 - Rebuild queue: runner restarted 04:01 (artifacts/trainworld/rebuildq/runner.log); 15 sim-fault failures requeued; t4647-uz requeued without --rebuild (T-5606); t4686-ph-build requeued (T-5605). Every world_run job had failed 12-06 20:30 to 12-07 03:37 on the frozen-sim fault.

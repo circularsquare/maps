@@ -47,5 +47,12 @@
     "text": "The task that turns the track rule checks on for all tests hit its 6-try limit again. Three of the six were planning, a review, or a one-minute run blocked by permissions; of the three real tries, two (12-06) drowned in failures from the tests' own setups, and the third fixed those setups and landed. The step that blocked it is gone: the checks' code landed this morning. What's left is small: switch the checks on, run the tests once, sort the failures into a table, delete 2 outdated tests, and switch the other failures off, each naming a filed bug. No fixes in this run; about 30-60 minutes. It stops if more than 30 tests fail. OK to relaunch it once? And OK to switch off tests whose setup breaks a rule by accident, each naming the test-setup task (T-5599), so the checks go on now? I'd say yes to both. The routing rewrite (T-5472) waits on this.",
     "since": "2026-12-07",
     "by": "maps-3c"
+  },
+  {
+    "id": "a-2026-12-07-11",
+    "title": "Let pipeline workers reproduce on real data",
+    "text": "A third try on the Iraq geometry fix (T-5609) set off the retry warning. Both earlier tries fixed the code blind: the worker allowlist refused their scripts that would rerun the failing build step on real data (the same happened for the Uzbekistan fix, T-5606), so neither could see the actual error, and Neon failed both. Workflow change to consider: allow workers to run a read-only reproduction script against the main data folder (it reads the inputs, stops at the failing step, writes only to the worker's scratch folder), or have an orchestrator helper run the repro before a pipeline fix starts. I'd do the second now (no permission change) and the first only if you want. What I changed meanwhile: the third try uses one safe wrapper for every geometry operation and must test the exact kind of failure seen. OK?",
+    "since": "2026-12-07",
+    "by": "maps-3c"
   }
 ]

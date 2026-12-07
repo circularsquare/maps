@@ -627,9 +627,30 @@
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
-      "id": "t4656-iq",
-      "task": "T-4656",
-      "what": "Iraq's 38 rows built again on the 2024 census by qadha (admin_totals IQ), then the join and a freeze",
+      "id": "t5609-iq-plan",
+      "task": "T-5609",
+      "what": "gate relaxes for arf, toz and aam (plan edit, no unit change): the one-town job share and the 2024 census below GHSL",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5609/plan_edit_IRQ_relax.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 2,
+      "note": "dry-run 12-07: people and units unchanged; sets the three rows planned; notes/T-5609.md"
+    },
+    {
+      "id": "t5609-iq",
+      "task": "T-5609",
+      "what": "Iraq's 8 rows T-4656 parked built again (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes), then the join and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -637,7 +658,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "bag,mou,bas,erb,alh,aln,kir,kal,duo,alw,akx,akl,aly,bcj,aqr,ard,zak,asm,tlf,aas,aki,ahs,afl,azu,aht,aqn,sqa,arf,ahi,tke,cmm,asi,toz,amh,akm,hlb,aam,ahd",
+        "bag,bas,aln,kir,akx,arf,toz,aam",
         "--rebuild",
         "T-4656",
         "--jobs",
@@ -655,10 +676,10 @@
       "backup": false,
       "when": "any",
       "after": [
-        "t4656-iq-plan"
+        "t5609-iq-plan"
       ],
-      "est_min": 200,
-      "note": "bag 9.21M -> 10.90M people; ahs, cmm, zak, duo have pop_vs_plan relaxes; exit 3 names the restore.py undo"
+      "est_min": 90,
+      "note": "replaces t4656-iq (its 30 other rows shipped on 12-06); the 8 are parked (5 stay parked, 3 planned by the plan edit), both of which --rebuild takes; exit 3 names the restore.py undo"
     },
     {
       "id": "t4656-kw-plan",
