@@ -96,7 +96,7 @@ pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op],
 /// tracks of each piece there, equal at such a node, validate.rs), and each line's run stops there take the other side
 /// and the place naming such a slot mirrored. `PlatformAt::On` keys do not depend on the axis. An edit turning one
 /// sets each line it changes in its own `Op::Line` and re-pushes the kept return after it (`Op::Line` drops it), which
-/// `lines_renamed` does not; a load turns them in place (`TrackWorld::turn_old_axes`).
+/// `lines_renamed` does not (`turned_ops`); a load turns them in place (`TrackWorld::turn_old_axes`).
 pub(super) struct Turned {
     node: u32,
     count: u8,
@@ -104,7 +104,9 @@ pub(super) struct Turned {
 }
 
 impl Turned {
-    pub(super) fn new(net: &Network, node: u32, count: u8) -> Self {
+    /// Station node `node`, which has track ends.
+    pub(super) fn new(net: &Network, node: u32) -> Self {
+        let count = net.edge_recs[(net.node_ports[node as usize].end[0] >> 1) as usize].n();
         let slots = net.station_data(node).map_or(vec![], |d| d.at.all().filter_map(|a| match a { PlatformAt::Slot(s) => Some(*s), _ => None }).collect());
         Turned { node, count, slots }
     }
@@ -149,12 +151,35 @@ impl Turned {
             x.1 ^= 1;
             any = true;
         }
-        for x in net.line_plats[l].iter_mut().filter(|x| x.0 == self.node && x.1 < 2) {
-            (x.1, x.2) = (x.1 ^ 1, self.slot(x.2));
-            any = true;
+        for x in net.line_plats[l].iter_mut() {
+            any |= self.plat(x);
         }
         any
     }
+
+    /// A (station, side, place) platform pick turned where it is at it on a side; whether it is.
+    pub(super) fn plat(&self, x: &mut (u32, u8, u8)) -> bool {
+        let here = x.0 == self.node && x.1 < 2;
+        if here {
+            (x.1, x.2) = (x.1 ^ 1, self.slot(x.2));
+        }
+        here
+    }
+}
+
+/// T-5655 (F2 of artifacts/trainworld/review/T-5600-fable-review.md): the ops turning everything stored by the axis of
+/// each node in `turned` (`Turned`): its slots, and each line stopping there on a side in its own `Op::Line`, its kept
+/// return re-pushed after it, as `via_ops` writes a line.
+pub(super) fn turned_ops(net: &Network, turned: &[Turned]) -> Vec<Op> {
+    let mut ops: Vec<Op> = turned.iter().filter_map(|t| t.station(net)).collect();
+    let stops_at = |l: u32| net.line_runs(l).iter().flatten().any(|s| turned.iter().any(|t| t.node == s.node));
+    for (l, mut d) in (0..net.line_count() as u32).filter(|&l| stops_at(l)).filter_map(|l| Some((l, net.line_data(l)?))) {
+        if turned.iter().fold(false, |any, t| t.runs(&mut d.runs) | any) {
+            ops.push(Op::Line { id: l, data: Some(d) });
+            ops.extend(net.line_back[l as usize].clone().map(|b| Op::Back { id: l, back: Some(b) }));
+        }
+    }
+    ops
 }
 
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its

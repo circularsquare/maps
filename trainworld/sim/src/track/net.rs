@@ -1119,6 +1119,8 @@ pub struct Derived {
     /// T-4037: of `edges`, the pieces only cut again (an anchor placed or removed on them): their shape and tracks as
     /// they were, only their parts new. Sorted.
     pub recut_only: Vec<u32>,
+    /// T-5655: the nodes it turned round (`turned_round`).
+    pub turned: Vec<u32>,
 }
 
 pub struct Network {

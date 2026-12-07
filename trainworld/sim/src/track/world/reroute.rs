@@ -1,3 +1,4 @@
+use super::ops::Turned;
 use super::*;
 use crate::track::ends::LaidEnds;
 
@@ -83,7 +84,7 @@ impl TrackWorld {
         } else {
             None
         };
-        let pre = rerouted.then(|| {
+        let mut pre = rerouted.then(|| {
             let info = impact::op_info(&self.net, &op);
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
@@ -98,6 +99,20 @@ impl TrackWorld {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+        }
+        // T-5655 (R22, R15): a station the edit turned round (its track swung across due north-south) keeps its platforms
+        // and the stops there on their tracks: what is stored by its axis turns with it, in the same edit. Undo, redo and
+        // rollbacks (`!rerouted`, no `pre`) carry it in their ops, so turning it there as well would turn it twice.
+        if let Some((frozen, _)) = pre.as_mut() {
+            let turned: Vec<Turned> = der.turned.iter().map(|&n| Turned::new(&self.net, n)).collect();
+            let ops = super::ops::turned_ops(&self.net, &turned);
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                    frozen.turn(&turned);
                 }
             }
         }
@@ -443,7 +458,7 @@ pub(super) fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Der
     recut.sort_unstable();
     recut.dedup();
     der.recut_only = recut;
-    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved)] {
+    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved), (&mut der.turned, der2.turned)] {
         v.extend(w);
         v.sort_unstable();
         v.dedup();

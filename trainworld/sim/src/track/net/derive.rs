@@ -144,7 +144,12 @@ impl Network {
         }
         for &n in &nodes {
             if self.node_ok(n) {
+                let i = n as usize;
+                let before = t.ports_before.get(&n).map_or(self.node_ports[i], |p| p.0);
                 self.derive_node(n);
+                if turned_round(&before, &self.node_ports[i]) {
+                    d.turned.push(n);
+                }
             }
         }
         // T-3137: single track's ways, then the compile: the touched pieces' tracks and their nodes' moves
@@ -516,6 +521,15 @@ fn node_axis(bearings: impl Iterator<Item = f64> + Clone) -> f64 {
         return along(0.5 * sy.atan2(sx));
     }
     bearings.map(along).max_by(|a, b| a.cos().total_cmp(&b.cos()).then(a.sin().total_cmp(&b.sin()))).unwrap_or(0.0)
+}
+
+/// T-5655: whether a node with ends `before` (as the last derive left them), now `now`, turned round, so that everything
+/// stored by its axis names the other track and side: it kept an end, and every end it kept is on the other side now.
+/// Its axis reversing is not the test: a terminus's one end swung past due south turns its axis by under a right angle.
+/// A node that kept no end has nothing on the ground to turn with.
+fn turned_round(before: &Ports, now: &Ports) -> bool {
+    let mut kept = before.ends().iter().zip(&before.side).filter_map(|(c, &s)| now.ends().iter().position(|x| x == c).map(|j| s != now.side[j])).peekable();
+    kept.peek().is_some() && kept.all(|flipped| flipped)
 }
 
 /// The side of a node with axis `h` that an end leaving it along `th` is on: 1 along the axis, else 0.

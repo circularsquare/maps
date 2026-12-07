@@ -52,6 +52,15 @@ impl Frozen {
             .collect();
         Self { live, broken, stops, plats, picks, vias, backs, cycle_s }
     }
+
+    /// T-5655: the platforms the lines stopped at, as named after the edit turned the stations of `turned` round
+    /// (`turned_ops`), so a stop that stays on its track is not read as moved.
+    pub(super) fn turn(&mut self, turned: &[super::ops::Turned]) {
+        for p in &mut self.plats {
+            p.iter_mut().for_each(|x| turned.iter().for_each(|t| _ = t.plat(x)));
+            p.sort_unstable();
+        }
+    }
 }
 
 fn is_rail_parent(net: &Network, l: u32) -> bool {

@@ -123,7 +123,7 @@ impl TrackWorld {
                 continue;
             }
             found[0] += 1;
-            let t = super::ops::Turned::new(&self.net, n, self.net.edge_recs[(p.end[0] >> 1) as usize].n());
+            let t = super::ops::Turned::new(&self.net, n);
             if let Some(Op::Station { data, .. }) = t.station(&self.net) {
                 let _ = self.net.set_station(n, data);
             }

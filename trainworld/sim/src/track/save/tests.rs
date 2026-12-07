@@ -1986,3 +1986,43 @@ fn t5600_cutting_pieces_at_a_node_station_never_turns_it() {
     assert_eq!((a.redo(), a.redo()), (0, 0));
     assert_eq!((seen(&a), a.save()), (at_start, cut));
 }
+
+/// T-5655: a station an edit turns round keeps its platforms and its stops on their tracks. The `node_station` scene
+/// with a track added at the terminal East, so its platforms stand by slot (1 and 2 of three; a mirror makes them 0
+/// and 1); then East dragged and built twice, each time swinging its one piece across due south: to the north of the
+/// piece's far end (axis -81 degrees, the end now ahead of it, a swing of over a right angle), then to its north-east
+/// (81 degrees, the end behind it: the axis across north-south). Each time East's platforms stand beside the same
+/// tracks, L's trains arrive by East's end and L runs, in no edit's impact list, and preview equals edit (I4). The turn
+/// rides in the Construct's own inverse; Construct clears the undo history, so nothing is undone after it.
+#[test]
+fn t5655_swinging_a_terminus_across_north_south_keeps_its_tracks() {
+    use crate::track::invariants;
+    let s = crate::track::wasm::test_util::scenes::node_station();
+    let (mut a, east, l) = (s.a, s.east, s.line);
+    let into = |a: &crate::track::wasm::TrackApi| a.w.net.node_ports[east as usize].end[0] >> 1;
+    assert_eq!((a.add_track(&[into(&a)], 0), a.construct_all()), (0, 0), "{}", a.issue_text());
+    let seen = |a: &crate::track::wasm::TrackApi| {
+        let net = &a.w.net;
+        let mut plats: Vec<f32> = net.node_platforms(east).filter_map(|p| p.1.at()).map(|at| t5600_off(a, east, into(a), at)).collect();
+        plats.sort_by(f32::total_cmp);
+        let end_side = net.node_ports[east as usize].side[0];
+        let arrive = net.line_runs(l).iter().flatten().filter(|r| r.node == east).all(|r| r.side == end_side);
+        (plats, arrive, !a.line_broken(l) && net.check_line(l).is_ok())
+    };
+    let at_start = seen(&a);
+    assert_eq!((at_start.0.len(), at_start.1, at_start.2), (2, true, true), "{at_start:?}");
+    invariants::set_on(true);
+    let _ = invariants::take_noted();
+    for (x, y, h) in [(8000.0, 1500.0, -81.0), (8500.0, 1500.0, 81.0)] {
+        assert_eq!((a.move_node(east, x, y), a.construct_all()), (0, 0), "{}", a.issue_text());
+        assert!((a.w.net.node_heading[east as usize].to_degrees() - h).abs() < 1.0, "East's axis {}", a.w.net.node_heading[east as usize].to_degrees());
+        assert_eq!(seen(&a), at_start, "East at ({x}, {y})");
+        assert!(a.edit_impact().is_empty(), "L is carried along, not affected: {:?}", a.edit_impact());
+    }
+    let (noted, _) = invariants::take_noted();
+    invariants::set_on(false);
+    assert!(noted.is_empty(), "{noted:?}");
+    let moved = a.save();
+    assert_eq!(a.undo(), 1, "Construct is final (SPEC 6.4): nothing to undo");
+    assert_eq!(a.save(), moved);
+}
