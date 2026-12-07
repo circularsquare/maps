@@ -3,8 +3,13 @@
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
         [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
+    venv\Scripts\python.exe trainworld/tools/gemini_agent.py resume <name> [--note "what changed"] [--timeout 90]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list [--all]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
+
+resume continues the conversation of the latest run of <name> (as the write-up does, agy --conversation) in the same tree,
+model, effort, game and run folder, with the note as what changed (review findings, a new allow rule); one run record, so
+no new try (claude_agent.py resume works the same way).
 
 list shows live runs and runs started in the last 24 h (local time), oldest first; a "running" run whose runner process is
 gone shows as dead?. --all lists every run.
@@ -426,6 +431,42 @@ string you added or changed as old -> new, anything for Anita), saying that the 
 with the line {mark}."""
 
 
+RESUME_PROMPT = """The orchestrator has resumed you. {changed}
+Carry on with your task from where you stopped, in the same tree and under the same worker rules, with {timeout} minutes.
+{game}
+When you're done, reply with your report: {report_lines}, covering the whole task, and end it with the line {mark}."""
+
+
+def resume_prompt(a, game_text):
+    return RESUME_PROMPT.format(changed="What changed: %s" % a.note if a.note else "Try the refused step again.",
+                                timeout=a.timeout, game=game_text, report_lines=reports.REPORT_LINES, mark=MARK)
+
+
+def continued(state, note, at):
+    """The run record reopened for a resume: still one run, so one try, and the wait since it stopped is no agent time."""
+    over = ("ended", "report", "changed", "changed_from", "cost_usd", "num_turns", "game")
+    stopped = run_history.local_epoch(state.get("ended"))
+    idle = max(0, run_history.local_epoch(at) - stopped) if stopped else 0
+    return {**{k: v for k, v in state.items() if k not in over},
+            "status": "running", "pid": os.getpid(), "resumed": at, "idle_s": state.get("idle_s", 0) + idle,
+            "continued": [*state.get("continued", []), {"at": at, "after": state.get("status"), "note": note}]}
+
+
+def set_aside(run_dir, n, names):
+    """Keep the earlier session's output, and clear the flags that would stop the resumed one or keep it unwarned."""
+    for name in names:
+        p = run_dir / name
+        if p.exists():
+            p.replace(run_dir / ("%s-%d%s" % (p.stem, n, p.suffix)))
+    for name in (STOP_FLAG, "warned.flag"):
+        (run_dir / name).unlink(missing_ok=True)
+
+
+def all_changed(before, now_changed):
+    """Files a run changed across its sessions; None when either session's list is unknown."""
+    return None if None in (before, now_changed) else sorted({*before, *now_changed})
+
+
 def notes_file(tree, task, name):
     return Path(tree) / "trainworld" / "notes" / ("%s.md" % (task or name))
 
@@ -465,7 +506,14 @@ def run(a):
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
     state = {"name": a.name, "pid": os.getpid(), "status": "running", "started": now(), "tree": a.tree,
-             "task": a.task, "model": a.model, "trial": a.trial}
+             "task": a.task, "model": a.model, "trial": a.trial, "effort": a.effort or None, "timeout": a.timeout,
+             "game_arg": a.game}
+    changed_before = []
+    if a.resume:
+        old = load_json(state_path, {})
+        changed_before = old.get("changed")
+        state = {**continued(old, a.note, now()), "timeout": a.timeout}
+        set_aside(run_dir, len(state["continued"]), ("agy.log", "report.md", "steps.txt"))
     save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
@@ -484,12 +532,14 @@ def run(a):
         save_json(settings_path, settings(a.tree))
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
-        prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
-                               py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
-                               note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
+        prompt = resume_prompt(a, game_text) if a.resume else PROMPT.format(
+            name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
+            py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
+            note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         env = worker_env(run_dir, tree, a.game, task=a.task)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
+                                   conversation=state.get("conversation"),
                                    cli_log=run_dir / "agy-cli.log", env=env)
         deadline = t0 + a.timeout * 60
         until = stop_at(t0, a.timeout)
@@ -549,7 +599,7 @@ def run(a):
             if s:
                 s.close()
         close_game(tree, state.get("game"), say)
-        state["changed"] = run_history.changed_since(tree, before) if started else []
+        state["changed"] = all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
                                                                  summary(sess, tree, minutes), run_dir / "agy.log")
@@ -647,26 +697,59 @@ def spawn_detached(run_dir, args):
         subprocess.Popen(args, creationflags=flags & ~0x01000000, **kw)
 
 
-def start(a):
-    win_pin.pin_self()
-    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
-    run_dir.mkdir(parents=True, exist_ok=True)
-    args = [sys.executable, str(Path(os.path.abspath(__file__))), "run", a.name, "--brief", str(Path(os.path.abspath(a.brief))),
-            "--tree", a.tree, "--timeout", str(a.timeout), "--model", a.model,
-            "--run-dir", str(run_dir)]
+def run_args(script, a, run_dir):
+    """The command line of the detached `run` that start and resume spawn (claude_agent.py adds its --account)."""
+    args = [sys.executable, str(Path(os.path.abspath(script))), "run", a.name, "--brief", str(Path(os.path.abspath(a.brief))),
+            "--tree", a.tree, "--timeout", str(a.timeout), "--model", a.model, "--run-dir", str(run_dir)]
     if a.task:
         args += ["--task", a.task]
     if a.effort:
         args += ["--effort", a.effort]
     if a.new_tree:
         args.append("--new-tree")
-    if a.trial:
-        args.append("--trial")
     if a.game:
         args += ["--game", a.game]
-    spawn_detached(run_dir, args)
+    return args
+
+
+def start(a):
+    win_pin.pin_self()
+    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir.mkdir(parents=True, exist_ok=True)
+    spawn_detached(run_dir, run_args(__file__, a, run_dir) + (["--trial"] if a.trial else []))
     print("started Gemini agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
           "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir))
+
+
+def resume_run(a, runs_dir, script, label, key, extra=lambda r: [], held=lambda r: None):
+    """Spawn `run --resume` on the latest run of a.name, in its own folder; `key` names the state field holding the
+    conversation (agy) or session (claude) it continues, and `held` says why another process still has it."""
+    mine = [r for r in runs_in(runs_dir) if r.get("name") == a.name]
+    if not mine:
+        print("no %s agent run named %s" % (label, a.name))
+        return 1
+    r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
+    why = ("it is still running" if r.get("status") == "running" and alive(r["pid"]) else
+           "it has no %s" % key.replace("_", " ") if not r.get(key) else
+           "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
+           held(r))
+    if why:
+        print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
+        return 1
+    win_pin.pin_self()
+    run_dir = Path(r["dir"])
+    again = argparse.Namespace(name=a.name, brief=str(run_dir / "brief.md"), tree=r["tree"], task=r.get("task"),
+                               model=r["model"], effort=r.get("effort"), game=r.get("game_arg"), new_tree=False,
+                               timeout=a.timeout or r.get("timeout") or 90)
+    spawn_detached(run_dir, run_args(script, again, run_dir) + extra(r) + ["--resume"] +
+                   (["--note=" + a.note] if a.note else []))
+    print("resumed %s agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
+          "Run folder: %s" % (label, a.name, again.tree, again.timeout, run_dir))
+    return 0
+
+
+def resume(a):
+    return resume_run(a, runs_dir(), __file__, "Gemini", "conversation", extra=lambda r: ["--trial"] if r.get("trial") else [])
 
 
 def stop_runs(runs_dir, name, kind, log_name, label, session=None):
@@ -694,7 +777,7 @@ def stop(a):
     return stop_runs(runs_dir(), a.name, "gemini", "agy.log", "Gemini")
 
 
-def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, add_commands=None):
+def parse_agent_cli(description, default_model, model_choices=None, add_extra=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -714,12 +797,16 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
         if add_extra:
             add_extra(s)
         s.add_argument("--run-dir", help=argparse.SUPPRESS)
+        s.add_argument("--resume", action="store_true", help=argparse.SUPPRESS)   # what `resume` spawns, with --run-dir
+        s.add_argument("--note", help=argparse.SUPPRESS)
+    r = sub.add_parser("resume", help="continue the conversation of a stopped run")
+    r.add_argument("name")
+    r.add_argument("--note", help="what changed: the review's findings, the allow rule added, or where a step's output is")
+    r.add_argument("--timeout", type=int, help="minutes (default: the run's)")
     sub.add_parser("list").add_argument("--all", action="store_true",
                                         help="every run, not only live ones and the last %d h" % RECENT_H)
     t = sub.add_parser("stop")
     t.add_argument("name")
-    if add_commands:
-        add_commands(sub)
     a = ap.parse_args()
     if a.cmd in ("start", "run"):
         a.tree = a.tree or a.name
@@ -740,6 +827,8 @@ def main():
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
+    if a.cmd == "resume":
+        return resume(a)
     if a.cmd == "stop":
         return stop(a)
     list_runs(runs_dir(), a.all)

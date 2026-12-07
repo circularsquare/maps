@@ -13,7 +13,7 @@ Sources, all read-only here:
                              tasks in `tasks` and still reset them
 Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
 in-session record carry "changed": the source files that run changed; one that is still running, or that
-agent_tokens.py backfill found no evidence for, says nothing and counts. A resumed session (claude_agent.py resume) keeps
+agent_tokens.py backfill found no evidence for, says nothing and counts. A resumed session (claude_agent.py / gemini_agent.py resume) keeps
 its one record, so it is the same try; "idle_s", the waits between its sessions, is no agent time.Design and review rounds never count either way: the launch row says which a
 run is ("readonly": "design" | "review", tasks.py launch --design / --review), for the row itself and for the one runner
 or in-session run paired with it, whatever that run is called. A launch paired with a run that is no try doesn't count.

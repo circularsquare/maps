@@ -235,6 +235,24 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual((a.cmd, a.resume, a.note, a.tree, a.task, a.model, a.account, a.effort, a.timeout, a.run_dir),
                          ("run", True, "--list is allowed now", "fix-a", "T-1", "sonnet", 1, "medium", 45, str(self.dir)))
 
+    def test_gemini_resume_continues_the_conversation_in_the_same_run(self):
+        run_dir = gemini_agent.runs_dir() / "fix-a-1"
+        run_dir.mkdir(parents=True)
+        state = {**self.state, "session_id": None, "conversation": "conv-1", "model": "gemini-4-neon-medium", "trial": True}
+        (run_dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        a = argparse.Namespace(name="fix-a", note="findings in review.md", timeout=None)
+        with mock.patch.object(gemini_agent, "spawn_detached") as spawn, \
+                mock.patch.object(gemini_agent.win_pin, "pin_self"), redirect_stdout(io.StringIO()):
+            self.assertEqual(gemini_agent.resume(a), 0)
+        spawned_dir, args = spawn.call_args.args
+        self.assertEqual(spawned_dir, run_dir)
+        with mock.patch.object(sys, "argv", args[1:]), mock.patch.object(Path, "is_file", return_value=True):
+            b = gemini_agent.parse_agent_cli("", "gemini-4-neon-medium",
+                                             add_extra=lambda s: s.add_argument("--trial", action="store_true"))
+        self.assertEqual((b.cmd, b.resume, b.note, b.tree, b.task, b.model, b.effort, b.timeout, b.trial, b.run_dir),
+                         ("run", True, "findings in review.md", "fix-a", "T-1", "gemini-4-neon-medium", "medium", 45,
+                          True, str(run_dir)))
+
     def test_resume_needs_a_session(self):
         self.save({**self.state, "session_id": None})
         rc, spawn = self.resume()
@@ -260,7 +278,7 @@ class ResumeTests(unittest.TestCase):
         self.assertIn("--disallowedTools", cmd)
 
     def test_continued_record_is_the_same_try_without_the_wait(self):
-        again = claude_agent.continued(self.state, "rule added", "2026-12-07 15:00:00")
+        again = gemini_agent.continued(self.state, "rule added", "2026-12-07 15:00:00")
         self.assertEqual((again["status"], again["started"], again["session_id"]), ("running", "2026-12-07 10:00:00", "sid-1"))
         self.assertEqual(again["continued"], [{"at": "2026-12-07 15:00:00", "after": "done", "note": "rule added"}])
         self.save({**again, "status": "done", "ended": "2026-12-07 15:30:00", "changed": ["trainworld/a.py"]})

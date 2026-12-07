@@ -212,6 +212,11 @@ def build(a, root):
     notes_file = notes.split(" ")[0]
     L += line_limit_warning(root, [task_block(live, a.task), text(os.path.join(live, notes_file)), *(a.decisions or []),
                                    todo_item(live, a.todo) if a.todo else ""])
+    if kind in (KINDS["sim"], KINDS["loading"]):   # the rows with Rust tests: the review lands before the full test loop
+        L.append("Code written first: once your change compiles (agent_cargo.py check) and one filtered test of your own case "
+                 "passes, stop before the full tests and end your run with a short report whose first line is \"Code written\" "
+                 "(what you changed, the test you ran), ending with the usual last line. The orchestrator reviews your tree's "
+                 "diff at once and resumes you with the findings; then fix them, run the full tests and the gates, and report.")
     L.append(gate_line(a, kind))
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
@@ -221,7 +226,6 @@ def build(a, root):
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
              f"done or left from your report: say whether it is done, or what is left in one context line. Don't run tasks.py, and don't commit.")
-    # gemini_agent.py has no resume
     L.append("If a command you need is refused, please don't work around it (another spelling, a helper script): stop and tell me which command and why you need it; I'll either allow it or suggest another way, then resume you where you were.")
     L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net.")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")

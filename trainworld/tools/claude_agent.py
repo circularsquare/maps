@@ -27,7 +27,6 @@ tree, model, account, game and run folder, with worker settings built afresh so 
 record (state.json "continued"), so run_history.py counts no new try. It refuses while any process still has the session id
 in its command line. stop ends the runner's whole process tree. Stdlib only.
 """
-import argparse
 import json
 import os
 import subprocess
@@ -266,12 +265,6 @@ The brief:
 """
 
 
-RESUME_PROMPT = """The orchestrator has cleared what stopped you. {changed}
-Carry on with your task from where you stopped, in the same tree and under the same worker rules, with {timeout} minutes.
-{game}
-When you're done, reply with your report: {report_lines}, covering the whole task, and end it with the line {mark}."""
-
-
 def _decode_partial(raw):
     if raw is None:
         return ""
@@ -430,26 +423,6 @@ def _dry_run(a, tree):
     return 0
 
 
-def continued(state, note, at):
-    """The run record reopened for a resume: still one run, so one try, and the wait since it stopped is no agent time."""
-    over = ("ended", "report", "changed", "changed_from", "cost_usd", "num_turns", "game")
-    stopped = run_history.local_epoch(state.get("ended"))
-    idle = max(0, run_history.local_epoch(at) - stopped) if stopped else 0
-    return {**{k: v for k, v in state.items() if k not in over},
-            "status": "running", "pid": os.getpid(), "resumed": at, "idle_s": state.get("idle_s", 0) + idle,
-            "continued": [*state.get("continued", []), {"at": at, "after": state.get("status"), "note": note}]}
-
-
-def set_aside(run_dir, n):
-    """Keep the earlier session's output, and clear the flags that would stop the resumed one or keep it unwarned."""
-    for name in ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "report.md"):
-        p = run_dir / name
-        if p.exists():
-            p.replace(run_dir / ("%s-%d%s" % (p.stem, n, p.suffix)))
-    for name in (gemini_agent.STOP_FLAG, "warned.flag"):
-        (run_dir / name).unlink(missing_ok=True)
-
-
 def run(a):
     tree = trees_dir() / a.tree
     if a.dry_run:
@@ -478,8 +451,9 @@ def run(a):
     if a.resume:
         old = gemini_agent.load_json(state_path, {})
         changed_before = old.get("changed")
-        state = {**continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
-        set_aside(run_dir, len(state["continued"]))
+        state = {**gemini_agent.continued(old, a.note, gemini_agent.now()), "timeout": a.timeout}
+        gemini_agent.set_aside(run_dir, len(state["continued"]),
+                               ("claude.json", "claude-stderr.txt", "claude-wrapup.json", "report.md"))
     gemini_agent.save_json(state_path, state)
     runner_log = open(run_dir / "runner.txt", "a", encoding="utf-8")
 
@@ -497,9 +471,7 @@ def run(a):
         brief, game_text = gemini_agent.prepare_run(a, tree, run_dir, state, state_path, say)
         before, started = run_history.tree_snapshot(tree), True
         if a.resume:
-            prompt = RESUME_PROMPT.format(
-                changed="What changed: %s" % a.note if a.note else "Try the refused step again.",
-                timeout=a.timeout, game=game_text, report_lines=reports.REPORT_LINES, mark=MARK)
+            prompt = gemini_agent.resume_prompt(a, game_text)
         else:
             prompt = PROMPT.format(
                 name=a.name,
@@ -557,8 +529,7 @@ def run(a):
         text = text or ("Failed before finishing: %s" % ex)
     finally:
         gemini_agent.close_game(tree, state.get("game"), say)
-        changed = run_history.changed_since(tree, before) if started else []
-        state["changed"] = None if None in (changed, changed_before) else sorted({*changed_before, *changed})
+        state["changed"] = gemini_agent.all_changed(changed_before, run_history.changed_since(tree, before) if started else [])
         minutes = round((time.time() - t0) / 60)
         foot = "(Claude agent %s, %s, tree %s: %s. Log: %s)" % (
             a.name,
@@ -595,10 +566,6 @@ def run(a):
     return 0 if status == "done" else 1
 
 
-def runs():
-    return gemini_agent.runs_in(runs_dir())
-
-
 def start(a):
     tree = trees_dir() / a.tree
     if a.dry_run:
@@ -606,37 +573,12 @@ def start(a):
     win_pin.pin_self()
     run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
-    gemini_agent.spawn_detached(run_dir, _run_args(a, run_dir))
+    gemini_agent.spawn_detached(run_dir, gemini_agent.run_args(__file__, a, run_dir) + ["--account", str(a.account)])
     print(
         "started Claude agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
         "Run folder: %s" % (a.name, a.tree, a.timeout, run_dir)
     )
     return 0
-
-
-def _run_args(a, run_dir):
-    """The command line of the detached `run` that start and resume spawn."""
-    args = [
-        sys.executable,
-        str(Path(os.path.abspath(__file__))),
-        "run",
-        a.name,
-        "--brief", str(Path(os.path.abspath(a.brief))),
-        "--tree", a.tree,
-        "--timeout", str(a.timeout),
-        "--model", a.model,
-        "--account", str(a.account),
-        "--run-dir", str(run_dir),
-    ]
-    if a.task:
-        args += ["--task", a.task]
-    if a.effort:
-        args += ["--effort", a.effort]
-    if a.new_tree:
-        args.append("--new-tree")
-    if a.game:
-        args += ["--game", a.game]
-    return args
 
 
 def session_held(session_id):
@@ -653,30 +595,9 @@ def session_held(session_id):
 
 
 def resume(a):
-    mine = [r for r in runs() if r.get("name") == a.name]
-    if not mine:
-        print("no Claude agent run named %s" % a.name)
-        return 1
-    r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
-    why = ("it is still running" if r.get("status") == "running" and gemini_agent.alive(r["pid"]) else
-           "it has no session id" if not r.get("session_id") else
-           "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
-           session_held(r["session_id"]))
-    if why:
-        print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
-        return 1
-    win_pin.pin_self()
-    run_dir = Path(r["dir"])
-    again = argparse.Namespace(
-        name=a.name, brief=str(run_dir / "brief.md"), tree=r["tree"], task=r.get("task"), model=r["model"],
-        account=r.get("account", 2), effort=r.get("effort"), game=r.get("game_arg"), new_tree=False,
-        timeout=a.timeout or r.get("timeout") or 90,
-    )
-    args = _run_args(again, run_dir) + ["--resume"] + (["--note=" + a.note] if a.note else [])
-    gemini_agent.spawn_detached(run_dir, args)
-    print("resumed Claude agent %s in tree %s, up to %d min; its report arrives in the inbox (reports.py list). "
-          "Run folder: %s" % (a.name, again.tree, again.timeout, run_dir))
-    return 0
+    return gemini_agent.resume_run(a, runs_dir(), __file__, "Claude", "session_id",
+                                   extra=lambda r: ["--account", str(r.get("account", 2))],
+                                   held=lambda r: session_held(r["session_id"]))
 
 
 def stop(a):
@@ -687,21 +608,11 @@ def _add_claude_args(s):
     s.add_argument("--account", type=int, choices=(1, 2), default=2,
                    help="Claude login account (1: ~/.claude, 2: ~/.claude-2, default 2)")
     s.add_argument("--dry-run", action="store_true", help="print command and prompt info without running claude")
-    s.add_argument("--resume", action="store_true", help=argparse.SUPPRESS)   # what `resume` spawns, with --run-dir
-    s.add_argument("--note", help=argparse.SUPPRESS)
-
-
-def _add_resume_command(sub):
-    s = sub.add_parser("resume", help="continue the session of a stopped run")
-    s.add_argument("name")
-    s.add_argument("--note", help="what changed: the allow rule added, or where the step's output is")
-    s.add_argument("--timeout", type=int, help="minutes (default: the run's)")
 
 
 def main():
     a = gemini_agent.parse_agent_cli(
         __doc__, default_model="opus", model_choices=("opus", "sonnet"), add_extra=_add_claude_args,
-        add_commands=_add_resume_command,
     )
     if a.cmd in ("start", "run"):
         return start(a) if a.cmd == "start" else run(a)
