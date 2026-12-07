@@ -577,12 +577,11 @@ export function dropRun(tk: Tools) {
   if (tk.start) tk.reset();
 }
 
-/** T-4208: the camera moved: a track or station ghost's end follows the still pointer to the map spot now under it */
+/** T-4208: the camera moved: a track or station ghost's end follows the still pointer to the map spot now under it. A
+ * zoom about the pointer leaves that spot but not what is within the snap's pixel reach, so it is found again too. */
 export function cameraMoved(tk: Tools) {
   const p = tk.pointer, t = tool.peek();
   if (!p || touchInput.peek() || (t !== "track" && t !== "station") || (!tk.hover && !tk.hoverBeside)) return;
-  const q = tk.map.project([p.lng, p.lat]);
-  if (Math.hypot(q.x - p.px, q.y - p.py) < 0.5) return;
   tk.move({ point: { x: p.px, y: p.py }, lngLat: tk.map.unproject([p.px, p.py]) } as MapMouseEvent);
 }
 

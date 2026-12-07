@@ -21,7 +21,7 @@ import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
-import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid, mergeSpot } from "./stationTool";
+import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, slid, mergeSpot } from "./stationTool";
 import { touchInput } from "./touch";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
@@ -199,6 +199,13 @@ export function placeMarks(tk: Tools) {
   // the snap ring and the cursor tag
   const kind = t === "station" ? stationKind.peek() : null;
   if (kind !== "port") hidePortGhost();
+  if (t === "station" && !kind) {
+    // Auto with nothing of any mode's under the pointer: no ghost, no tag
+    tk.ring.style.display = "none";
+    tk.tag.style.display = "none";
+    tk.shown = null;
+    return;
+  }
   if (kind === "port") {
     tk.ring.style.display = "none";
     tk.shown = null;
@@ -214,7 +221,7 @@ export function placeMarks(tk: Tools) {
     tk.shown = null;
     const p = tk.pointer;
     if (!p || !tk.hover || tk.ghostSpent) return void (tk.tag.style.display = "none");
-    const b = brtSpot(tk, p.lng, p.lat), here: Snap = { kind: "free", lx: 0, ly: 0 };
+    const b = brtSpot(tk, p.lng, p.lat, brtRoads()), here: Snap = { kind: "free", lx: 0, ly: 0 };
     if (b) {
       // T-4989: refused where the sim would refuse the click's edit
       const c = roadCheck(tk, { kind: "brt", x: b.x, y: b.y, heading: b.heading });
@@ -332,9 +339,9 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
   for (const w of pickWords(tk)) lines.push(row(w));
   const last = lastPlacedName(tk), [lng, lat] = toLngLat(h.lx, h.ly);
   if (last) lines.push(row(tr("tools.fromLast", { distance: distance(metresBetween(lng, lat, last.lng, last.lat)), name: last.name })));
-  const trips = tripsNear(tk, lng, lat);
-  if (trips) {
-    const colour = KIND_COLOUR[stationKind.peek()];
+  const trips = tripsNear(tk, lng, lat), kind = stationKind.peek();
+  if (trips && kind) {
+    const colour = KIND_COLOUR[kind];
     const bar = Object.assign(document.createElement("div"), { className: "size-bar" });
     bar.style.setProperty("--kind", colour);
     const fill = document.createElement("i");
@@ -344,7 +351,7 @@ export function helpLines(tk: Tools, h: Snap, first: string | null): HTMLDivElem
     // T-4105, T-4135: the row starts with the icon of the kind a click would place; no row names the kind
     const icon = Object.assign(document.createElement("span"), { className: "kind-icon" });
     icon.style.color = colour;
-    render(KIND_ICON[stationKind.peek()](), icon);
+    render(KIND_ICON[kind](), icon);
     text.prepend(icon);
     text.className = "near-row";
     lines.push(text, bar);

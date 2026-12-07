@@ -29,7 +29,7 @@ import { buildMode } from "../game/buildMode";
 import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapMode, snapRealTram, snapRoads, snapStreets, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -204,8 +204,8 @@ export class Tools {
       this.place();
     });
     effect(() => { buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value; if (tool.value === "station") this.place(); });
-    // T-3999: an open-ground station's first end goes with the tool or the kind
-    effect(() => { if (tool.value !== "station" || (stationKind.value !== "rail" && stationKind.value !== "tram")) this.cancelFreeStation(); });
+    // T-3999: an open-ground station's first end goes with the tool or the kind; Auto never starts one
+    effect(() => { if (tool.value !== "station" || (stationChoice.value !== "rail" && stationChoice.value !== "tram")) this.cancelFreeStation(); });
     // the place lists name stations where the tiles have no streets (T-065); the view's zones' are
     // fetched when the station tool is picked, not at startup (T-400)
     // and the real stations of the view's region, which name a station on one (T-3571)
@@ -526,7 +526,7 @@ export class Tools {
     if (t === "station") {
       // T-5163: start the worker station check immediately on mousemove instead of waiting for the next animation frame
       const k = stationKind.peek();
-      if (k !== "bus" && k !== "port" && !freeStarted()) checkGhost(this);
+      if ((k === "rail" || k === "tram") && !freeStarted()) checkGhost(this);
       nameAhead(this, e.point.x, e.point.y);
     }
     schedulePaint(this, ghost);
@@ -545,7 +545,6 @@ export class Tools {
       trackClick(this, e);
     } else if (t === "station") {
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
-      this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
       this.carrying(stationClick(this, e));
     }
     else if (t === "line") lineClick(this, e);
@@ -585,15 +584,14 @@ export class Tools {
       this.touchAt = ll;
       this.move(e);
     } else if (t === "station") {
-      this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
-      if (stationKind.peek() === "bus" || stationKind.peek() === "port" || freeStarted() || this.snap(e.point.x, e.point.y, e.lngLat).kind === "free") {
+      this.move(e);
+      const k = stationKind.peek();
+      if ((k !== "rail" && k !== "tram") || freeStarted() || this.hover?.kind === "free") {
         this.touchAt = null;
-        this.move(e);
         this.carrying(stationClick(this, e));
         return;
       }
       this.touchAt = ll;
-      this.move(e);
     } else if (t === "delete") {
       this.touchAt = ll;
       this.move(e);

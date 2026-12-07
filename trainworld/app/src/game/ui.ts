@@ -473,10 +473,10 @@ function savedModes(v: unknown): Partial<Record<GearMode, boolean>> {
 }
 /** T-4479: the Build tab's mode gear (which modes are ticked); a missing entry takes its default in game/modes.ts. */
 export const buildModes = signal<Partial<Record<GearMode, boolean>>>(savedModes(saved.build?.modes));
-/** T-4105: the kind "auto" has found under the pointer (map/stationAuto.ts) */
-export const autoKind = signal<StationKind>("rail");
-/** the kind the station tool places now: the pick, or under "auto" what the pointer is over */
-export const stationKind = computed<StationKind>(() => (stationChoice.value === "auto" ? autoKind.value : stationChoice.value));
+/** T-4105: the kind "auto" has found under the pointer (map/stationAuto.ts); null where nothing is */
+export const autoKind = signal<StationKind | null>(null);
+/** the kind the station tool places now: the pick, or under "auto" what the pointer is over (null: nothing, no station) */
+export const stationKind = computed<StationKind | null>(() => (stationChoice.value === "auto" ? autoKind.value : stationChoice.value));
 /** The tram stop kind is picked, so the station bar steps tram stops' length (T-2926, T-4010). */
 export const stationOnTram = computed(() => stationKind.value === "tram");
 /** T-468: the track bar's settings below are remembered per browser with the rest of the

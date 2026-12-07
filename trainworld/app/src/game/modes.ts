@@ -140,10 +140,12 @@ export function stationKindShown(k: StationKind): boolean {
   return modeShown(STATION_KIND_MODE[k]);
 }
 
-// When a mode is unticked, a hidden track type falls back to Regular and a hidden station kind to Train.
+// When a mode is unticked, a hidden track type falls back to Regular and a hidden station kind to Train, as does Auto
+// once Train is the only kind left (its button goes with the kind row).
 effect(() => {
   if (!trackTypeShown(trackType.value)) setTrackType(2);
   const choice = stationChoice.value;
-  if (choice !== "auto" && !stationKindShown(choice)) stationChoice.value = "rail";
-  if (!stationKindShown(autoKind.value)) autoKind.value = "rail";
+  const shown = choice === "auto" ? (["tram", "bus", "port"] as const).some(stationKindShown) : stationKindShown(choice);
+  if (!shown) stationChoice.value = "rail";
+  if (autoKind.value && !stationKindShown(autoKind.value)) autoKind.value = null;
 });

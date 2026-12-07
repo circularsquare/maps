@@ -841,7 +841,7 @@ switch on, the track tool follows the real network the layer draws.
   refusal in red. The second click places both as one edit; the pointer within 8 px of the first end keeps the last
   heading. Esc, another tool or another kind drops the first end. By touch the first tap places the end and the next
   places the station toward it; the bar's cancel drops the end.
-- **BRT station** [T-3378, T-3999]: never on track. The ghost is a tram stop's box beside the bus route or road the
+- **BRT station** [T-3378, T-3999]: never on track. The ghost is a tram stop's box beside the bus route, busway or road the
   station would take (track-and-service.md 6.7 "BRT stations"), the tag "BRT station" over the help; with neither
   near, "Place BRT stations beside a road" in red. The ghost is also red, with the sim's reason, where the click's own edit would be refused
   (`TrackApi::preview_brt_station`, T-4989). A click or tap places it at once.
@@ -851,10 +851,16 @@ switch on, the track tool follows the real network the layer draws.
   T-4989) the ghost goes and the tag is red with the sim's reason. A click or tap places a blueprint port (US$10M,
   `TrackApi::add_port`), which a ferry line drawn later stops at as at any port.
 - **Auto** [T-4105; `map/stationAuto.ts`]: the first button of the kind group; a browser that never picked starts on Train station
-  (the pick, Auto included, is remembered). The kind comes from what is under the pointer, first match wins: track
-  (a train station, or a tram stop where no train track is within 4 px of the nearest), a road a bus may use or a bus
-  route within 12 px (at least 8 m, at most 50 m), a ferry route, water or a shore a port could take (a port), else a
-  train station on open ground. The ghost is that kind's, and the tag's trips row starts with that kind's toolbar icon (T-4135). The kind holds while a free station's first end is down.
+  (the pick, Auto included, is remembered; with Train station the only kind left, Auto falls back to it). The kind is
+  that of the mode whose own network is under the pointer, first match wins: track (a train station, or a tram stop
+  where no train track is within 4 px of the nearest), a bus route or busway (a BRT station, beside the route or busway
+  as the BRT station's own snap puts it, never beside another road), a ferry route (a port). "Under the pointer" is the
+  station tool's reach for track, 15 px (for a route at most 400 m). With none of these there, no ghost or tag shows
+  and a click places nothing [T-5570]: open ground, a road no route runs on, and a shore with no ferry route take the
+  kind picked by hand. The ghost is that kind's, and the tag's trips row starts with that kind's toolbar icon (T-4135).
+  A click, tap or the touch bar's confirm finds the kind again by the same rule at its own spot, and a zoom with the
+  pointer still finds the ghost's again, so the two never disagree; with trams unticked in the gear their track is not
+  seen. Auto never starts an open-ground station.
 - How a new station is named: [track-and-service.md](track-and-service.md) 6.1. A double click on
   the name in its inspector renames it.
 

@@ -9,7 +9,8 @@ import { count, length, unitMetres, unitShort } from "../game/format";
 import { getWorldFrame } from "../game/cities";
 import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
 import { metresBetween } from "../game/walks";
-import { stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
+import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
+import { buswaysOf } from "./buswayLines";
 import { compass, trackDir } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
 import { newStationName, trackDirection } from "./stationNames";
@@ -87,17 +88,17 @@ export function metresPerPx(tk: Tools, lat: number): number {
   return (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** tk.map.getZoom();
 }
 
-/** T-3999: the nearest point within `m` ground metres on a bus line's route (no ferry's), a point 10 m along it and
- * how far off it is; null where none is. */
-function busRouteNear(lng: number, lat: number, m: number, ferry = false): { at: { lng: number; lat: number }; along: { lng: number; lat: number }; d: number } | null {
+/** The nearest point within `m` ground metres on the buses' own network (their lines' routes and the busways), or with
+ * `ferry` on a ferry line's route, a point 10 m along it and how far off it is; null where none is. */
+function busNetNear(tk: Tools, lng: number, lat: number, m: number, ferry = false): { at: { lng: number; lat: number }; along: { lng: number; lat: number }; d: number } | null {
   const w = clickWorld();
   if (!w) return null;
+  const lines: ArrayLike<number>[] = [];
+  for (const st of Object.values(w.lineStats)) if (st.bus && !!st.bus.ferry === ferry) lines.push(st.bus.routeLL);
+  if (!ferry) lines.push(...buswaysOf(tk.overlay, true).lines);
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = M_PER_DEG;
-  let best = m, out: ReturnType<typeof busRouteNear> = null;
-  for (const st of Object.values(w.lineStats)) {
-    const b = st.bus;
-    if (!b || !!b.ferry !== ferry) continue;
-    const r = b.routeLL;
+  let best = m, out: ReturnType<typeof busNetNear> = null;
+  for (const r of lines) {
     for (let i = 0; i + 3 < r.length; i += 2) {
       const ax = (r[i] - lng) * kx, ay = (r[i + 1] - lat) * ky, dx = (r[i + 2] - r[i]) * kx, dy = (r[i + 3] - r[i + 1]) * ky, l2 = dx * dx + dy * dy;
       if (!l2) continue;
@@ -111,15 +112,10 @@ function busRouteNear(lng: number, lat: number, m: number, ferry = false): { at:
   return out;
 }
 
-/** T-4105: Auto takes the bus kind when a road a bus may use or a bus route is within this many screen pixels of the
- * pointer (at least 8 m, at most `BRT_REACH_M`): a wider reach would cover most of a city's open ground */
-const AUTO_ROAD_PX = 12;
-
-/** T-4105: whether a road or bus route is at the pointer (`ferry`: a ferry route is) */
-export function roadUnder(tk: Tools, lng: number, lat: number, ferry = false): boolean {
-  const m = Math.max(8, Math.min(BRT_REACH_M, AUTO_ROAD_PX * metresPerPx(tk, lat)));
-  if (busRouteNear(lng, lat, m, ferry)) return true;
-  return !ferry && !!tk.street.busRoads.kerb({ lng, lat }, m);
+/** Whether the buses' network (or with `ferry` a ferry route) is under the pointer: within the reach the station tool
+ * snaps to track, never past where a BRT station still snaps to a route, so the spot `brtSpot` takes is on it. */
+export function busNetUnder(tk: Tools, lng: number, lat: number, ferry = false): boolean {
+  return !!busNetNear(tk, lng, lat, Math.min(BUS_ROUTE_MAX_M, SNAP_EDGE_PX * metresPerPx(tk, lat)), ferry);
 }
 
 /** T-4989: whether the sim would take a BRT station or a port at `at`, for its ghost: the worker tries the click's own edit and
@@ -144,13 +140,16 @@ export function roadCheck(tk: Tools, at: RoadStationAt): { ok: boolean | null; w
   return { ok: null, why: "" };
 }
 
-/** T-3378: where a click at `lng, lat` places a BRT station: T-3999: beside the nearest bus route within
- * `BUS_ROUTE_PX`, else beside the nearest road a bus may use within `BRT_REACH_M`; on the click's side of it, its
- * platform along the road (`heading` in the world frame); null where there is none, undefined while the roads load
- * (and no route is near). */
-export function brtSpot(tk: Tools, lng: number, lat: number): { lx: number; ly: number; x: number; y: number; heading: number; ways: Float32Array[]; perM: number } | null | undefined {
-  const route = busRouteNear(lng, lat, Math.max(BUS_ROUTE_MIN_M, Math.min(BUS_ROUTE_MAX_M, BUS_ROUTE_PX * metresPerPx(tk, lat))));
-  const road = tk.street.busRoads.kerb({ lng, lat }, BRT_REACH_M);
+/** A BRT station goes beside any road a bus may use only when picked by hand; Auto keeps to the buses' own network. */
+export const brtRoads = () => stationChoice.peek() === "bus";
+
+/** T-3378: where a click at `lng, lat` places a BRT station: T-3999: beside the nearest bus route or busway within
+ * `BUS_ROUTE_PX`, else (with `roads`) beside the nearest road a bus may use within `BRT_REACH_M`; on the click's side
+ * of it, its platform along the road (`heading` in the world frame); null where there is none, undefined while the
+ * roads load (and no route is near). */
+export function brtSpot(tk: Tools, lng: number, lat: number, roads: boolean): { lx: number; ly: number; x: number; y: number; heading: number; ways: Float32Array[]; perM: number } | null | undefined {
+  const route = busNetNear(tk, lng, lat, Math.max(BUS_ROUTE_MIN_M, Math.min(BUS_ROUTE_MAX_M, BUS_ROUTE_PX * metresPerPx(tk, lat))));
+  const road = roads ? tk.street.busRoads.kerb({ lng, lat }, BRT_REACH_M) : null;
   // a pointer on another road takes that road, so the street beside a route can still have its own station
   const onRoad = road ? metresBetween(lng, lat, road.at.lng, road.at.lat) : Infinity;
   const k = route && !(onRoad <= ON_ROAD_M && route.d > onRoad + ON_ROAD_M) ? route : road;
@@ -166,15 +165,21 @@ export function brtSpot(tk: Tools, lng: number, lat: number): { lx: number; ly: 
 }
 
 export async function stationClick(tk: Tools, e: MapMouseEvent) {
+  // Auto's kind is found at the click's own spot, as the ghost finds it at the pointer's: a mouse click, a tap, or a
+  // touch confirm after the camera moved all place what is under them
+  tk.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
   const kind = stationKind.peek();
+  // Auto with nothing of any mode's under the pointer places nothing
+  if (!kind) return;
   if (kind === "port") return portClick(tk, e);
   if (kind === "bus") {
     // T-3378: a BRT station beside a road; T-3999: only with the bus kind picked, never snapped to track
-    let b = brtSpot(tk, e.lngLat.lng, e.lngLat.lat);
+    const roads = brtRoads();
+    let b = brtSpot(tk, e.lngLat.lng, e.lngLat.lat, roads);
     // a click before the roads there have loaded waits for them a few seconds
     for (let i = 0; b === undefined && i < 50; i++) {
       await new Promise((r) => setTimeout(r, 100));
-      b = brtSpot(tk, e.lngLat.lng, e.lngLat.lat);
+      b = brtSpot(tk, e.lngLat.lng, e.lngLat.lat, roads);
     }
     if (!b) {
       say(tr("tools.notBesideRoad"), true);
