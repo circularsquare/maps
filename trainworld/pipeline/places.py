@@ -28,7 +28,8 @@ import time
 import unicodedata
 
 import requests
-from shapely import contains_xy, make_valid, prepare
+from shapely import contains_xy, get_parts, make_valid, prepare
+from shapely.errors import TopologicalError
 from shapely.geometry import shape
 from shapely.ops import polylabel
 
@@ -101,13 +102,19 @@ def fetch(city, bbox):
 
 def area_centre(geom):
     """An area's bounding box centre as Overpass's `out center` gives it, but a point inside the area when the box
-    centre falls outside it (a crescent or a coastal area: the box centre is in the sea or in another town; T-3661)."""
+    centre falls outside it (a crescent or a coastal area: the box centre is in the sea or in another town; T-3661).
+    OSM outlines may be invalid (a ring crossing itself), which polylabel refuses, so they are repaired first."""
     x0, y0, x1, y1 = geom.bounds
     c = ((x0 + x1) / 2, (y0 + y1) / 2)
-    if contains_xy(geom, *c):
+    area = make_valid(geom)
+    if contains_xy(area, *c):
         return c
-    part = max(getattr(geom, "geoms", [geom]), key=lambda g: g.area)
-    p = polylabel(part, tolerance=0.0005)
+    # twice: make_valid can nest a MultiPolygon beside stray lines in a collection
+    part = max(get_parts(get_parts(area)), key=lambda g: g.area)
+    try:
+        p = polylabel(part, tolerance=0.0005)
+    except (TopologicalError, AttributeError):  # AttributeError: a ring with no area repairs to a line
+        p = part.representative_point()
     return p.x, p.y
 
 
