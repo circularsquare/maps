@@ -39,6 +39,7 @@ Anita + Fable 12-05:
   going to her before saying it is done. A look to change with no numbers: three clearly different versions beside the
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one
   version.
+- **A Claude worker stopped on a refused command**: clear the block (add the allow rule, or run the step and leave its output where the worker can read it), then `claude_agent.py resume <name> [--note "what changed"]` continues that session in its tree, as no new try.
 - **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/`, which workers can read; never your own scratchpad, which they cannot (12-07, T-5581 lost two runs).
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,

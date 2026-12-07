@@ -10,7 +10,9 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
@@ -18,6 +20,7 @@ if str(TOOLS) not in sys.path:
 
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
+import run_history  # noqa: E402
 
 
 class ClaudeAgentLockdownTests(unittest.TestCase):
@@ -193,6 +196,70 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             parsed = json.loads(settings_block)
             self.assertTrue(parsed["disableClaudeAiConnectors"])
             self.assertIn("Bash(git push:*)", parsed["permissions"]["deny"])
+
+
+class ResumeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        maps = Path(tmp.name)
+        self.root = maps / "trainworld"
+        (self.root / "notes").mkdir(parents=True)
+        (maps / ".tw-trees" / "fix-a" / ".git").mkdir(parents=True)
+        self.dir = maps / "artifacts" / "trainworld" / "claude" / "agents" / "fix-a-1"
+        self.dir.mkdir(parents=True)
+        for name, value in (("TREES", maps / ".tw-trees"), ("RUNS", self.dir.parent)):
+            p = mock.patch.object(claude_agent, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.state = {"name": "fix-a", "status": "done", "tree": "fix-a", "task": "T-1", "model": "sonnet", "account": 1,
+                      "effort": "medium", "timeout": 45, "session_id": "sid-1", "started": "2026-12-07 10:00:00",
+                      "ended": "2026-12-07 10:30:00", "changed": [], "report": "r-1"}
+
+    def save(self, state):
+        (self.dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+    def resume(self, **kw):
+        a = argparse.Namespace(name="fix-a", note=None, timeout=None)
+        a.__dict__.update(kw)
+        with mock.patch.object(gemini_agent, "spawn_detached") as spawn, \
+                mock.patch.object(claude_agent.win_pin, "pin_self"), redirect_stdout(io.StringIO()):
+            return claude_agent.resume(a), spawn
+
+    def test_resume_spawns_the_same_run(self):
+        self.save(self.state)
+        rc, spawn = self.resume(note="--list is allowed now")
+        self.assertEqual(rc, 0)
+        run_dir, args = spawn.call_args.args
+        self.assertEqual(run_dir, self.dir)
+        with mock.patch.object(sys, "argv", args[1:]), mock.patch.object(Path, "is_file", return_value=True):
+            a = gemini_agent.parse_agent_cli("", "opus", add_extra=claude_agent._add_claude_args)
+        self.assertEqual((a.cmd, a.resume, a.note, a.tree, a.task, a.model, a.account, a.effort, a.timeout, a.run_dir),
+                         ("run", True, "--list is allowed now", "fix-a", "T-1", "sonnet", 1, "medium", 45, str(self.dir)))
+
+    def test_resume_needs_a_session(self):
+        self.save({**self.state, "session_id": None})
+        rc, spawn = self.resume()
+        self.assertEqual(rc, 1)
+        spawn.assert_not_called()
+
+    def test_resumed_command_continues_the_session_with_worker_limits(self):
+        cmd = claude_agent.build_claude_cmd("claude", "opus", session_id="sid-1", resume=True)
+        self.assertEqual(cmd[cmd.index("--resume") + 1], "sid-1")
+        self.assertNotIn("--session-id", cmd)
+        self.assertEqual(cmd[cmd.index("--permission-mode") + 1], "acceptEdits")
+        self.assertIn("--disallowedTools", cmd)
+
+    def test_continued_record_is_the_same_try_without_the_wait(self):
+        again = claude_agent.continued(self.state, "rule added", "2026-12-07 15:00:00")
+        self.assertEqual((again["status"], again["started"], again["session_id"]), ("running", "2026-12-07 10:00:00", "sid-1"))
+        self.assertEqual(again["continued"], [{"at": "2026-12-07 15:00:00", "after": "done", "note": "rule added"}])
+        self.save({**again, "status": "done", "ended": "2026-12-07 15:30:00", "changed": ["trainworld/a.py"]})
+        h = run_history.history(str(self.root), ["T-1"], "fix-a")
+        self.assertEqual((h["runs"], h["hours"]), (1, 1.0))
+        # the board row a resume puts up is newer than the record's start
+        row = {"name": "fix-a", "started": datetime.fromtimestamp(run_history.latest_start(again)).astimezone().isoformat()}
+        self.assertEqual(run_history.run_folder(str(self.root), row), self.dir.name)
 
 
 if __name__ == "__main__":

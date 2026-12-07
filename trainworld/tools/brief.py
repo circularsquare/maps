@@ -213,7 +213,9 @@ def build(a, root):
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
              f"done or left from your report: say whether it is done, or what is left in one context line. Don't run tasks.py, and don't commit.")
-    L.append("If a command you need to finish is refused by the allowlist, stop immediately and report the exact command.")
+    # gemini_agent.py has no resume
+    resumed = "" if a.model.startswith("gemini") else " The orchestrator will resume this session after clearing the block."
+    L.append("If a command you need to finish is refused by the allowlist, stop immediately and report the exact command." + resumed)
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 

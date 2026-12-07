@@ -579,14 +579,6 @@ RECENT_H = 24      # `list` without --all: live runs and those started this long
 LIST_CAP = 40      # lines `list` prints without --all, newest kept
 
 
-def started_at(r):
-    """Epoch of state.json's `started`, which now() writes in local time with no zone; None when unreadable."""
-    try:
-        return time.mktime(time.strptime(r.get("started") or "", "%Y-%m-%d %H:%M:%S"))
-    except (ValueError, OverflowError):
-        return None
-
-
 def run_rows(runs_dir, all_=False, now_t=None):
     """(rows in start order, count left out). Each row's "state" is state.json's status, except "dead?" for a "running"
     one whose runner pid is gone (a killed runner never writes its end). Without all_, only live runs and runs started in
@@ -594,7 +586,7 @@ def run_rows(runs_dir, all_=False, now_t=None):
     now_t = time.time() if now_t is None else now_t
     rows, left = [], 0
     for r in runs_in(runs_dir):
-        t = started_at(r)
+        t = run_history.latest_start(r)
         live = r.get("status") == "running" and bool(r.get("pid")) and alive(r["pid"])
         if not (all_ or live or (t is not None and now_t - t < RECENT_H * 3600)):
             left += 1
@@ -685,7 +677,7 @@ def stop(a):
     return stop_runs(RUNS, a.name, "gemini", "agy.log", "Gemini")
 
 
-def parse_agent_cli(description, default_model, model_choices=None, add_extra=None):
+def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, add_commands=None):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -709,6 +701,8 @@ def parse_agent_cli(description, default_model, model_choices=None, add_extra=No
                                         help="every run, not only live ones and the last %d h" % RECENT_H)
     t = sub.add_parser("stop")
     t.add_argument("name")
+    if add_commands:
+        add_commands(sub)
     a = ap.parse_args()
     if a.cmd in ("start", "run"):
         a.tree = a.tree or a.name

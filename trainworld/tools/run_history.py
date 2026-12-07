@@ -13,7 +13,8 @@ Sources, all read-only here:
                              tasks in `tasks` and still reset them
 Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
 in-session record carry "changed": the source files that run changed; one that is still running, or that
-agent_tokens.py backfill found no evidence for, says nothing and counts. Design and review rounds never count either way: the launch row says which a
+agent_tokens.py backfill found no evidence for, says nothing and counts. A resumed session (claude_agent.py resume) keeps
+its one record, so it is the same try; "idle_s", the waits between its sessions, is no agent time.Design and review rounds never count either way: the launch row says which a
 run is ("readonly": "design" | "review", tasks.py launch --design / --review), for the row itself and for the one runner
 or in-session run paired with it, whatever that run is called. A launch paired with a run that is no try doesn't count.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
@@ -116,6 +117,11 @@ def local_epoch(s):
         return time.mktime(time.strptime(s or "", "%Y-%m-%d %H:%M:%S"))
     except (ValueError, OverflowError):
         return None
+
+
+def latest_start(run):
+    """When a runner record's current session began: its last resume, else its start."""
+    return local_epoch(run.get("resumed") or run.get("started"))
 
 
 def iso_epoch(s):
@@ -230,8 +236,8 @@ def _latest_runner(agent, runs):
     or None (an in-session agent, or a runner that has not written its state yet)."""
     board_t = iso_epoch(agent.get("started")) if agent.get("started") else None
     matched = [r for r in runs if r.get("name") and r.get("name") == agent.get("name")
-               and (board_t is None or (t := local_epoch(r.get("started"))) is None or t >= board_t - 300)]
-    return max(matched, key=lambda r: local_epoch(r.get("started")) or 0, default=None)
+               and (board_t is None or (t := latest_start(r)) is None or t >= board_t - 300)]
+    return max(matched, key=lambda r: latest_start(r) or 0, default=None)
 
 
 def run_folder(root, agent):
@@ -331,7 +337,7 @@ def history(root, tasks=(), tree=None, now=None, src=None):
             continue
         t1 = local_epoch(r.get("ended")) or (now if r.get("status") == "running" else t0)
         done += 1
-        secs += max(0.0, (t1 or 0) - (t0 or 0)) if t0 else 0.0
+        secs += max(0.0, (t1 or 0) - (t0 or 0) - r.get("idle_s", 0)) if t0 else 0.0
     for r in src["tokens"]:
         if not _is_try(r) or not hit(r, [r.get("task")], [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
             continue
