@@ -1,0 +1,525 @@
+/* trainworld UI, part 2 of 4: the inspector. Same cascade as one file; imported in order from main.ts. */
+/* ---------- inspector ---------- */
+
+.title { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+/* T-5131: keep adjacent title-bar icon buttons tighter (4 px) so 4-5 buttons don't squeeze the name */
+.title > .btn.icon + .btn.icon { margin-left: -6px; }
+/* T-1812: the panel's title row stays at the top of the scrolled panel; it covers the panel's padding
+   (12 px above, 14 px at the sides) and gives back the 6 px it takes below, so nothing moves */
+#inspector > .title:first-child { position: sticky; top: -12px; z-index: 3; background: var(--bg); margin: -12px -14px -6px; padding: 12px 14px 6px; }
+.title .name { font-size: 18px; font-weight: 700; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* T-3416: a very long group name makes a long bullet; it shrinks (ellipsis) so the buttons stay in the panel */
+.title > .badge-edit:has(.group-pill) { flex: 0 1 auto; min-width: 0; max-width: 96px; }
+.name-edit { flex: 1; min-width: 0; font: inherit; font-size: 18px; font-weight: 700; color: var(--text);
+             background: var(--bg); border: 1px solid var(--accent); border-radius: 0; padding: 0 4px; height: 30px; }
+.sub { margin: 2px 0 0 40px; }
+.title:has(.name:first-child) + .sub { margin-left: 0; }
+.swatch { width: 28px; height: 28px; padding: 0; border: 1px solid var(--rule); border-radius: 0;
+          background: var(--c); box-shadow: inset 0 0 0 3px var(--bg); cursor: pointer; flex: none; }
+.st-glyph { width: 30px; height: 30px; display: grid; place-items: center; flex: none; }
+.st-glyph::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #fff;
+                   border: 2.5px solid var(--net-ink); }
+
+/* T-5404: a table of figures (the schedule's, the ledger's): the first column's labels at the start, the
+   figures at the end, each figure column --col-gap past the one before on its start side, all in logical
+   terms so the table mirrors in RTL with no rules of its own.
+   T-1159: 2 px a side, so the demand rows' controls sit as far apart as the Trains and Train length rows' under the table */
+:is(table.sched, table.ledger) { --col-gap: 10px; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+:is(table.sched, table.ledger) th { font-weight: 400; color: var(--muted); font-size: 12px; text-align: end; padding: 0 0 2px; }
+:is(table.sched, table.ledger) td { text-align: end; padding: 2px 0; }
+:is(table.sched, table.ledger) :is(th, td):first-child { text-align: start; }
+:is(table.sched, table.ledger) :is(th, td):not(:first-child) { padding-inline-start: var(--col-gap); }
+table.sched + .rows { margin-top: 4px; }
+table.sched tr.now td:first-child { font-weight: 700; }
+/* T-3521: the schedule panel's Weekdays and Weekends sections: a heading row each, parted by the room
+   above it, not a rule (docs/ui-panels.md "Look"); the Weekends row carries its percent and button */
+table.sched tr.sched-day th { text-align: start; padding: 12px 0 2px; color: var(--text); font-weight: 700; }
+table.sched tr.sched-day:nth-child(2) th { padding-top: 4px; }
+table.sched .sched-day-row { display: flex; align-items: center; gap: 8px; }
+table.sched .sched-day-row .btn.text { margin-inline-start: auto; font-weight: 400; }
+table.sched .sched-day-row .stepper { font-weight: 400; }
+/* T-3543: the headways new lines start with, under the schedule panel's table */
+.sched-default { margin-top: 16px; font-size: 12px; }
+.sched-default .btn.text.mini { font-size: inherit; }
+/* small-text buttons in the schedule window sit 1px tighter on every side (Anita, 2026-11-17) */
+table.sched .btn.text.mini, .sched-default .btn.text.mini { height: 26px; padding: 0 7px; }
+.sched-default-head { font-weight: 700; }
+.sched-default-btns { display: flex; gap: 8px; margin-top: 6px; }
+/* T-692: every cell one line; the demand column takes what the others leave and is cut with an ellipsis */
+table.sched th, table.sched td { white-space: nowrap; }
+table.sched td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* T-625, T-679: a count refused for cash, a headway shorter than the track allows; the headway a
+   line runs at when its track holds it just over the one set (no readout of it); a refused edit's control shakes once */
+table.sched .bad { color: var(--bad); }
+/* T-3542: a row's hours, a typed box as a stepper's value */
+.sched-hours { display: inline-flex; vertical-align: middle; }
+.sched-hours .v { height: 24px; min-width: 52px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 0; margin: 0; padding: 0 5px;
+                  font: inherit; color: var(--text); background: var(--bg); font-variant-numeric: tabular-nums; }
+.sched-hours button.v { cursor: text; }
+.sched-hours button.v:hover { background: var(--shade); }
+.sched-hours input.v { width: 84px; text-align: center; border-color: var(--accent); outline: 0; }
+table.sched tr.sched-short td { padding: 0 0 4px; font-size: 12px; }
+.shake { display: inline-block; animation: shake 300ms linear !important; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+.stepper.shake { display: inline-flex; }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none !important; } }
+/* T-472, T-477: text the player should act on, and each demand level's crowding */
+.crowd-warn { color: var(--warn); }
+.crowd-bad { color: var(--bad); }
+.crowd-dot { display: inline-block; position: relative; width: 8px; height: 8px; border-radius: 50%; margin-inline: 3px 6px; vertical-align: 1px; outline: 1px solid transparent; outline-offset: 1px; }
+/* T-5406: the dot's place while its row's crowding is still to come */
+.crowd-dot.waiting { background: var(--rule); outline-color: var(--muted); }
+.crowd-dot.clickable { cursor: pointer; }
+.crowd-dot.clickable:hover { transform: scale(1.25); }
+/* T-2271: the hover reaches 6 px round the dot (to the row's start edge, short of the level's name) */
+.crowd-dot::before { content: ""; position: absolute; inset-block: -6px; inset-inline: -6px -5px; }
+/* T-2794: a finger on the dot landed on the pane's resize strip beside it, so the tutorial's crowding step would not tick */
+@media (pointer: coarse) { .crowd-dot { z-index: 5; } .crowd-dot::before { inset: -11px; } }
+.rows.sub-rows > li { padding-left: 12px; color: var(--muted); min-height: 24px; }
+svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 112px; stroke-width: initial; }
+.complex-map { margin: 8px 0 4px; }
+.complex-map svg { stroke: none; stroke-width: 1; stroke-linecap: butt; }
+.complex-map-platform { cursor: pointer; }
+.complex-map text { font-size: 12px; stroke: var(--map-land); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
+.complex-map-label { fill: var(--map-ink); }
+.complex-map-scale { fill: var(--muted); }
+/* T-249: back to the complex from a station opened on its own, a link in the subtitle */
+.sub .btn.inline { display: inline; min-height: 0; height: auto; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
+/* T-246, T-250: the complex's lines on top, waiting now and boardings a day */
+.complex-stations { margin-top: 6px; }
+.complex-stations .val { min-width: 40px; }
+.complex-stations .val.bad, .rows .val.bad { color: var(--bad); }
+.rows > li.line-fare-cap { color: var(--bad); font-size: 12px; min-height: 0; padding: 0 0 4px; }
+/* T-3154, T-3173: a station's row: name, a Lines column of up to 3 bullets and a "+", figures, terminal button */
+.rows.pick.complex-stations > li { padding-top: 1px; padding-bottom: 1px; }
+.complex-stations .terminal-slot { flex: none; width: 28px; display: inline-flex; justify-content: flex-end; }
+.complex-stations .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.complex-stations .lines-col { flex: none; width: 66px; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.complex-stations .lines-col .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
+.rows.pick.complex-stations > li.cols { cursor: default; background: none; min-height: 20px; }
+.moves > li { align-items: flex-start; padding: 3px 0; }
+.board-bar { position: relative; display: block; height: 8px; margin: 8px 0 6px; border: 1px solid var(--rule); background: var(--bg); }
+.board-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.board-bar .fill.over { background: var(--warn); }
+.board-bar .seats { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--text); }
+/* T-4243: the train panel's speed dial (ui/inspector/Speedometer.tsx); the rim is a conic gradient under the svg */
+/* her 11-25: the next stop's label over its name, two 24 px rows, with the dial beside them at the panel's right */
+.next-stop { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.next-stop-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.next-stop-text > div { padding: 2px 0; }
+.speedo { position: relative; flex: none; overflow: hidden; }
+.speedo-rim { position: absolute; left: 0; top: 0; border-radius: 50%; }
+.speedo svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; stroke: none; }
+.speedo-needle { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.speedo-hub { fill: var(--bg); stroke: var(--rule); }
+.speedo-fig { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.speedo-unit { font-size: 12px; fill: var(--muted); text-anchor: middle; }
+.rows .grow.chip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.moves .what { display: flex; flex-direction: column; gap: 1px; }
+/* T-164: a station's waiting riders, a line and direction a row */
+.rows.waiting > li { align-items: flex-start; padding: 3px 0; }
+.rows.waiting .what { display: flex; flex-direction: column; gap: 1px; }
+.rows.waiting .bad, .rows.waiting .val { color: var(--bad); }
+table.ledger { --col-gap: 8px; margin-top: 6px; }
+table.ledger td { white-space: nowrap; }
+/* T-3020: a long label wraps so the figures keep their room */
+table.ledger td:first-child { white-space: normal; }
+table.ledger tr.b td { font-weight: 700; }
+/* T-447: the money history charts; T-1111: revenue blue, expenses red, in every theme */
+:root { --revenue: #3a78c9; --expense: #c8423b; }
+:root[data-shade="dark"] { --revenue: #6aa2ea; --expense: #ec7b7b; }
+.hist-title { display: flex; align-items: baseline; margin: 8px 0 2px; }
+.hist-title .right { margin-left: auto; padding-left: 8px; }
+span.hist-fares { color: var(--revenue); }
+span.hist-costs { color: var(--expense); }
+rect.hist-oneoff, path.hist-oneoff { fill: color-mix(in srgb, var(--expense) 28%, var(--bg)); stroke: none; }
+path.hist-oneoff.cap { fill: var(--expense); }
+svg.hist { width: 100%; height: auto; stroke-width: 1.5; }
+.hist-axis { stroke: var(--rule); stroke-width: 1; }
+.hist-switches { display: inline-flex; gap: 6px; }
+/* T-864: the fare curve and its two draggable nodes */
+svg.fare-graph { width: 100%; height: auto; margin: 4px 0 6px; user-select: none; touch-action: none; stroke: none; }
+.fg-grid { stroke: var(--rule); stroke-width: 1; stroke-opacity: .5; }
+.fg-axis { stroke: var(--rule); stroke-width: 1; }
+.fg-label { fill: var(--muted); font-size: 11px; }
+@media (max-width: 600px) and (min-height: 560px) { .fg-label { font-size: var(--fg-fs, 11px); } }
+.fg-curve { fill: none; stroke: var(--accent); stroke-width: 1.8; }
+.fg-hover { fill: transparent; cursor: crosshair; }
+.fg-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
+.fg-dot { fill: var(--accent); pointer-events: none; }
+.fg-node { cursor: move; }
+.fg-hit { fill: transparent; }
+.fg-knob { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
+.fg-node:hover .fg-knob, .fg-knob.sel { stroke: var(--text); }
+/* T-1143: the base fare drags up and down only; the arrows around a node the ways it drags */
+.fg-node.ns, .fg-drag-y .fg-node, .fg-drag-y .fg-hover { cursor: ns-resize; }
+.fg-drag-x .fg-node, .fg-drag-x .fg-hover { cursor: ew-resize; }
+.fg-hint { fill: var(--muted); fill-opacity: .7; pointer-events: none; }
+/* T-1112: a node past the plot, an arrow at its edge; the word between a node's two steppers;
+   T-1130: the undo button beside the zoom */
+.fg-buttons { display: inline-flex; gap: 6px; }
+/* T-3749: the Fare heading's Advanced, undo and zoom buttons on one line, one gap apart */
+.h .right.fare-head { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; }
+/* T-2365: the city view's trips by length (ui/inspector/TripGraph.tsx): soft fills, each layer's top a
+   line in its colour behind a thin gap in the panel's, faint grid at the labelled lengths */
+svg.trip-graph { display: block; width: 100%; height: auto; margin: 2px 0 4px; user-select: none; stroke: none; }
+.tg-grid { stroke: var(--rule); stroke-width: 1; stroke-opacity: .5; }
+.tg-axis { stroke: var(--rule); stroke-width: 1; }
+.tg-area { fill-opacity: .8; }
+:root[data-shade="dark"] .tg-area { fill-opacity: .9; }
+.tg-gap { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linejoin: round; }
+.tg-edge { fill: none; stroke-width: 1.3; stroke-linejoin: round; }
+.tg-label { fill: var(--muted); font-size: 11px; }
+.tg-band { fill: var(--text); fill-opacity: .1; pointer-events: none; }
+.tg-hover { fill: transparent; cursor: crosshair; }
+/* T-3739: "Add point" pressed: the plot takes every click, the curve with the new point dashed over the
+   curve as it is */
+.fg-adding .fg-node, .fg-adding .fg-off { pointer-events: none; }
+.fg-curve.fg-under { stroke-opacity: .35; }
+.fg-curve.fg-ghost { stroke-dasharray: 4 3; }
+.fg-ghost-knob { fill: var(--bg); stroke: var(--accent); pointer-events: none; }
+/* T-3739: the Advanced fares panel */
+/* its top stays put as rows come and go under the graph (the estimate, a point added), so the graph never
+   moves under the pointer */
+.saves-panel.fares-panel { width: min(600px, calc(100vw - 40px)); margin-top: max(20px, 6vh); margin-bottom: auto; }
+.fares-panel .af-tools { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.fares-panel .af-tools .right { margin-left: auto; }
+.fares-panel .af-country { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fare-rows .fr-end { display: inline-flex; align-items: center; gap: 6px; }
+.fare-rows .fr-what.fr-custom { grid-column: 1 / -1; }
+.fare-rows .af-add .btn { margin-right: 6px; }
+.fare-rows .af-add .btn svg { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
+/* T-3915: a thin rule under "Add point", the rows under it the kinds' multiples and the transfer fare */
+.fare-rows .af-rule > .fr-what { grid-column: 1 / -1; align-self: stretch; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); }
+/* T-3915: high speed, bus and BRT (and the transfer fare) on the left, the boats on the right, each its own grid
+   whose last column is the undo button's, so the two columns' steppers line up; one column, the outer grid's,
+   in a narrow panel */
+.fares-panel .saves-inner { container: fares / inline-size; }
+.rows.fare-rows > li.af-cols { display: grid; grid-column: 1 / -1; grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
+.af-cols > .rows.fare-rows { grid-template-columns: minmax(0, 1fr) auto 24px; }
+@container fares (max-width: 479px) {
+  .rows.fare-rows > li.af-cols, .af-cols > .rows.fare-rows { display: contents; }
+  .af-cols > .rows.fare-rows:first-child > li:last-child > * { order: 1; }
+}
+/* T-3749: a step's row has only its bin, in the bins' place */
+.fare-rows .fr-unseen { visibility: hidden; }
+/* T-3751: the end of a stretch a step follows, plain text (the step's row has the box) */
+.fare-rows .fr-what .v.fr-plain { min-width: 0; padding: 0; border-color: transparent; background: none; }
+/* T-3749, T-3751: the panel's fare amounts one width, centred, so rows of different lengths line up */
+.fares-panel .fare-rows:not(.af-countries) .stepper.wide .v { min-width: 64px; }
+.fares-panel .fare-rows:not(.af-countries) .stepper.wide input.v { width: 64px; }
+/* T-3749: the heading "Fares by country" is the column heads' first cell, so no empty line sits under it */
+.rows.fare-rows.af-countries { grid-template-columns: minmax(min-content, 1fr) auto auto auto; grid-template-rows: auto; margin-top: 14px; }
+.af-countries .af-head > span { color: var(--muted); align-self: end; padding-bottom: 2px; border-bottom: 1px solid var(--rule); }
+.af-countries .af-head > span.af-title { color: var(--text); font-weight: 700; }
+/* T-3766: "Fares by [country | city]", the switch in the heading's own words */
+.af-countries .af-head > span.af-by { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.af-countries .af-by .group .btn { font-weight: 400; height: 22px; padding: 0 7px; }
+.af-countries .af-base { justify-self: end; font-variant-numeric: tabular-nums; }
+/* T-3740: the fare areas under the countries: a name box (plain text until hovered), the brush and bin, the prices */
+.rows.fare-rows.af-zones { margin-top: 14px; }
+.af-zones .af-head > span { align-self: end; padding-bottom: 2px; border-bottom: 1px solid var(--rule); }
+.af-zones .af-head > span.af-title { font-weight: 700; }
+.af-zones input.af-name { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0 0 0 -5px; padding: 0 4px; font: inherit; color: var(--text);
+  background: none; border: 1px solid transparent; }
+.af-zones input.af-name:hover { border-color: var(--rule); }
+.af-zones input.af-name:focus { border-color: var(--accent); outline: 0; }
+.af-zones .af-area > .btn.text svg { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
+.af-zones .af-area > .group { justify-self: start; }
+.af-zones .af-area ~ .af-area > * { margin-top: 10px; }
+.af-zones .af-head + .af-area > * { margin-top: 3px; }
+.af-zones .af-off > * { opacity: 0.5; }
+/* a fare zone's number on its colour (the tool's bar, the station panel) */
+.fz-chip { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 3px; box-sizing: border-box; font-weight: 700;
+  text-align: center; font-variant-numeric: tabular-nums; }
+.fare-bar .fz-area { font-weight: 700; }
+.fare-bar .btn.text svg { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
+.fare-bar .btn.text svg.rings-icon { width: 15px; height: 15px; margin-right: 3px; vertical-align: -3px; }
+.fg-off { cursor: pointer; }
+.fg-arrow { fill: var(--accent); stroke: var(--bg); stroke-width: 1; }
+.fg-off:hover .fg-arrow { stroke: var(--text); }
+rect.hist-fares { fill: var(--revenue); stroke: none; }
+rect.hist-costs { fill: var(--expense); stroke: none; }
+.hist-rides { fill: var(--accent); stroke: none; }
+rect.now { fill-opacity: .45; }
+.hist-col { fill: var(--text); fill-opacity: 0; stroke: none; }
+.hist-col:hover { fill-opacity: .07; }
+.hist-x { display: flex; justify-content: space-between; margin-top: 2px; }
+/* T-2684: a label at the column each year starts in, over the history's dates */
+.hist-years { position: relative; height: 1.2em; margin-top: 2px; }
+.hist-years span { position: absolute; top: 0; padding-left: 3px; border-left: 1px solid currentColor; white-space: nowrap; }
+.hist-years span.late { transform: translateX(-100%); padding: 0 3px 0 0; border-left: 0; border-right: 1px solid currentColor; }
+/* T-264: holidays under the history, SkyBanner.tsx HOLIDAY_COLOUR; going out and coming back paler */
+.hist-hols { display: block; width: 100%; height: 4px; margin-top: 3px; }
+.hist-hol { fill: #ff5fa2; stroke: none; }
+.hist-hol.rush { fill: #ffafd0; }
+
+.stepper { display: inline-flex; align-items: stretch; vertical-align: middle; }
+.stepper .btn { height: 24px; min-width: 24px; width: 24px; padding: 0; }
+.stepper .v { min-width: 38px; min-height: 24px; display: grid; place-items: center;
+              border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+              font-variant-numeric: tabular-nums; }
+.stepper.wide .v { min-width: 52px; }
+.stepper button.v, .stepper input.v { font: inherit; color: var(--text); background: var(--bg); border-left: 0; border-right: 0; border-radius: 0; padding: 0 4px; box-sizing: border-box; margin: 0; }
+.stepper button.v { cursor: text; }
+.stepper button.v:hover { background: var(--shade); }
+.stepper input.v { width: 52px; min-width: 0; text-align: center; border-top-color: var(--accent); border-bottom-color: var(--accent); outline: 0; }
+/* T-1234: the fare rows, one grid so the steppers line up; no rules between them, no row wraps.
+   A stretch's end is a typed box alone, between its "0-" and its unit. */
+.rows.fare-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-auto-rows: minmax(28px, auto);
+  align-items: center; column-gap: 6px; white-space: nowrap; }
+.rows.fare-rows > li { display: contents; }
+.fare-rows .fr-what { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.fare-rows .stepper.wide .v { min-width: 56px; }
+.fare-rows .fr-what .v { height: 24px; min-width: 36px; padding: 0 4px; box-sizing: border-box; margin: 0;
+  display: grid; place-items: center; font: inherit; font-variant-numeric: tabular-nums; color: var(--text);
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 0; }
+.fare-rows .fr-what button.v { cursor: text; }
+.fare-rows .fr-what button.v:hover { background: var(--shade); }
+.fare-rows .fr-what input.v { width: 44px; text-align: center; border-color: var(--accent); outline: 0; }
+/* T-2679: the reference country's 1.00x, where the other countries' stepper value sits */
+.fare-rows .fr-ref { justify-self: center; font-variant-numeric: tabular-nums; }
+
+/* stops strip, drawn in the line's colour */
+/* T-2623: the plain list's bar, dots and stretches are shifted half a pixel so they are painted
+   between device pixels as the related lines view's drawing is (its SVG is not snapped to the grid): the
+   same soft edges and the same ring weight in both views */
+.stops { list-style: none; margin: 0; padding: 0; --soft: 0.5px; }
+.stops li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 25px; padding-left: 28px; }
+.stops li::before { content: ""; position: absolute; left: 7px; width: 6px; top: 0; bottom: 0; background: var(--c); transform: translateX(var(--soft)); }
+.stops li:first-child::before { top: 50%; }
+.stops li:last-child::before { bottom: 50%; }
+/* T-1886: the dot centred on the bar's middle (10px) by a transform, since a scaled border is
+   floored to whole pixels and an offset worked out from its width lands left of the bar */
+.stops li::after { content: ""; position: absolute; left: 10px; top: 50%; transform: translate(calc(-50% + var(--soft)), -50%); box-sizing: content-box;
+                   width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 2px solid var(--net-ink); }
+.stops li.xfer::after { width: 10px; height: 10px; }
+/* T-3041: a stop served one way is filled on the loop's side only */
+.stops li.oneway::after { background: linear-gradient(90deg, var(--c) 50%, #fff 50%); }
+/* T-646: the stations a line passes, offered as stops (no dot), and those about to be added (faint dot) */
+.stops li.passed::after { display: none; }
+/* T-4984: a rail line's waypoint row in the stop list, with a small line-coloured dot on the bar */
+.stops li.via { min-height: 22px; color: var(--muted); }
+.stops li.via::after { width: 6px; height: 6px; background: var(--c); border: 1.5px solid var(--bg); box-shadow: 0 0 0 1px var(--net-ink); }
+.stops li.via .stop-name { cursor: pointer; }
+.stops li.adding { color: var(--muted); }
+.stops li.guess-out { display: none; }
+.stops li.adding::after { opacity: 0.45; }
+/* T-1894: while stops are edited, a stop's dot (or a passed station's row in related lines) is a click target */
+.stops .stop-hit { position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; cursor: pointer; z-index: 4; }
+.stops .stop-hit:hover { box-shadow: inset 0 0 0 2px var(--bad); }
+.stops .stop-hit.add:hover { box-shadow: inset 0 0 0 2px var(--text); }
+.stops.related-rows .stop-hit { left: calc(var(--spine) - 10px); }
+/* T-2275: a ferry line's ports moved by dragging their rows */
+.stops.ferry-ports.movable li { cursor: grab; user-select: none; }
+.stops.ferry-ports.dragging li { cursor: grabbing; }
+.stops.ferry-ports li.dragged { opacity: 0.5; }
+.stops.ferry-ports li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.stops.ferry-ports li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.stops.ferry-ports .n { flex: none; }
+/* T-2895, T-2920: a line's stops moved the same way while they are edited; a loop's first and closing stop stay */
+.order li[data-stop]:not(.pinned) { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.order.dragging { touch-action: none; }
+.order.dragging li { cursor: grabbing; }
+.order li.dragged { opacity: 0.5; }
+.order li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.order li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.order li .drop-rev { position: absolute; right: 6px; width: 16px; height: 16px; border-radius: 50%; display: flex;
+                      background: #f2b705; color: #1a1a1a; pointer-events: none; z-index: 4; }
+.order li .drop-rev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.order li .drop-rev.before { top: -8px; }
+.order li .drop-rev.after { bottom: -8px; }
+.h .sort-stops { margin-left: 8px; font-weight: 400; }
+/* T-4896: the exact stops switch, and an exact line's rows numbered in running order */
+.h .exact-toggle { margin-left: 8px; font-weight: 400; }
+.h .exact-toggle + .sort-stops { margin-left: 4px; }
+.stops .visit-n { display: inline-block; min-width: 18px; margin-right: 6px; text-align: right; color: var(--muted); }
+.stops .visit-n.auto { font-style: italic; text-decoration: underline dashed; text-underline-offset: 2px; }
+.stops.exact .btn.icon.mini { color: var(--muted); }
+.stops.exact .btn.icon.mini:hover { color: var(--text); }
+.stops.exact .btn.icon.mini.on { background: var(--tint); color: var(--text); border: 1px solid var(--accent); }
+/* T-4259: a line's stations renamed together, a box per station on the line's bar */
+.stops.rename li { min-height: 28px; }
+.rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 0; }
+.rename-box:focus { border-color: var(--accent); outline: 0; }
+.rename-box.changed { font-weight: 700; }
+.rename-stops .line-stop-actions { margin: 8px 0 12px; }
+/* T-1464: a bus line's stops: a square at each end, a ring at a station, small rings for the street stops */
+.bus-stops { list-style: none; margin: 0; padding: 0; }
+.bus-stops li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 25px; padding-left: 24px; }
+.bus-stops li.street { min-height: 22px; font-size: 12px; }
+.bus-stops .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-stops .n { width: 40px; text-align: right; flex: none; }
+.bus-stops .t { margin-left: 8px; }
+.bus-stops .bs-mk { position: absolute; left: 4px; top: 50%; margin-top: -6px; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--net-ink); border-radius: 50%; background: #fff; }
+.bus-stops .bs-mk.end { border: 2px solid var(--c); border-radius: 2px; }
+.bus-stops li.street .bs-mk { left: 6.5px; margin-top: -3.5px; width: 7px; height: 7px; border-width: 1.5px; border-color: var(--c); }
+.bus-stops li.has-split:not(.is-split) .split-dot { opacity: 0; pointer-events: none; }
+.bus-stops li.has-split:not(.is-split):hover .split-dot, .bus-stops li.has-split:not(.is-split):focus-within .split-dot { opacity: 1; pointer-events: auto; }
+.bus-stops li.has-split:hover .bs-mk, .bus-stops li.has-split:focus-within .bs-mk, .bus-stops li.is-split .bs-mk { opacity: 0; }
+.bus-stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
+/* T-1293: the schedule's copy and paste, small and muted beside the heading */
+.h .sched-copy { display: inline-flex; align-items: center; align-self: center; margin: -2px 0 -2px 6px; font-weight: 400; }
+.sched-copy .btn { color: var(--muted); }
+.sched-copy .btn.icon.mini { width: 24px; min-width: 24px; height: 24px; }
+.sched-copy .btn.mini svg { width: 18px; height: 18px; }
+/* the schedule button stands out: its icon 40% bigger than the chart's (Anita, 2026-11-17) */
+.sched-copy .btn.icon.mini.sched-open { width: 26px; min-width: 26px; height: 26px; }
+.sched-copy .btn.mini.sched-open svg { width: 19.5px; height: 19.5px; }
+/* the chart icon fills 13 of its 16 units where the timetable's fills 11: drawn smaller so the two look one size */
+.sched-copy .btn:hover:not(:disabled) { color: var(--text); }
+.stops .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stops .t { margin-left: 8px; }
+/* T-797: trains reverse at this stop; the map's reversal icon in small */
+.stops .rev-stop { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; border-radius: 50%;
+                   background: #f2b705; color: #1a1a1a; }
+.stops .rev-stop svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* T-4333: split stop circle (two half-size semicircles with a gap; click cycles arrow in / arrow out per direction) */
+.stops li.is-split::after, .stops li.has-split:hover::after, .stops li.has-split:focus-within::after { display: none; }
+.stops li.has-split:not(.is-split) .split-dot { opacity: 0; pointer-events: none; }
+.stops li.has-split:not(.is-split):hover .split-dot, .stops li.has-split:not(.is-split):focus-within .split-dot { opacity: 1; pointer-events: auto; }
+.stops .split-dot, .bus-stops .split-dot { position: absolute; left: calc(-1px + var(--soft, 0px)); top: 50%; width: 22px; height: 22px; margin-top: -11px; display: flex; align-items: center; z-index: 3; }
+.stops.related-rows .split-dot { left: calc(var(--spine) - 11px); }
+/* T-5274: the drawing's stop pill lies over the hidden control and would take the pointer from the row, so the control takes it first */
+@media (hover: hover) { .stops.related-rows li.has-split .split-dot { pointer-events: auto; } }
+.split-half { width: 11px; height: 22px; padding: 0; margin: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none; }
+button.split-half { cursor: pointer; }
+.split-half svg { width: 11px; height: 22px; display: block; overflow: visible; }
+.split-half .so-semi { fill: #fff; stroke: var(--net-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.split-half .so-halo { fill: none; stroke: var(--bg); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.split-half .so-arrow { fill: none; stroke: var(--net-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: var(--accent); }
+.split-half.off { pointer-events: none; }
+/* T-3964: the station view's platform picture: a track per row with its lines at the right, a platform's place
+   above or below it (a grey block, or a dashed box where one could go) */
+.platform-picture { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin: 4px 0 8px; }
+.platform-picture .pp-slot { position: relative; display: flex; height: 8px; align-items: center; }
+.platform-picture .pp-platform { flex: 1; height: 7px; margin: 0 16%; border-radius: 2px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 32%, var(--bg)); }
+.platform-picture .pp-platform:hover { background: color-mix(in srgb, var(--text) 50%, var(--bg)); }
+.platform-picture .pp-platform.add { box-sizing: border-box; background: none; border: 1px dashed var(--muted); }
+.platform-picture .pp-platform.add:hover { background: var(--tint); }
+.platform-picture .pp-platform.fixed { cursor: default; }
+.platform-picture .pp-platform { display: flex; align-items: center; justify-content: center; }
+/* global svg { width: 16px; height: 16px } would otherwise overflow the 7px platform bar and steal hits from the island half above */
+.platform-picture .pp-use { display: block; width: 24px; height: 7px; overflow: visible; pointer-events: none; }
+.platform-picture .pp-use path { fill: none; stroke: var(--bg); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* a taller place to tap than the 7 px block */
+.platform-picture .pp-platform { position: relative; }
+.platform-picture .pp-platform::after { content: ""; position: absolute; inset: -3px 0; }
+.platform-picture .pp-track { height: 16px; display: flex; align-items: center; gap: 4px; }
+.platform-picture .pp-num { flex: none; width: 12px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+/* global svg { height: 16px } would otherwise push the 12px track svg (line at y=6) 2px above centre */
+.platform-picture .pp-track > svg { display: block; flex: 1; min-width: 0; height: 12px; overflow: visible; }
+.platform-picture .pp-lines { min-height: 16px; }
+.platform-picture .pp-chip { cursor: pointer; display: inline-flex; }
+.platform-picture .pp-lines .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
+.platform-picture .pp-gap { height: 6px; }
+/* T-4829: an edge held until Construct in the blueprint's blue; a block being dragged, the gap it can go to, and two edges
+   facing each other across a gap drawn as one island */
+.platform-picture .pp-platform.held { background: #2f62b3; }
+.platform-picture .pp-platform.add.held { background: none; border-color: #2f62b3; }
+:root[data-shade="dark"] .platform-picture .pp-platform.held { background: #8fb6ec; }
+:root[data-shade="dark"] .platform-picture .pp-platform.add.held { background: none; border-color: #8fb6ec; }
+.platform-picture .pp-platform { touch-action: none; }
+.platform-picture .pp-platform.moving { opacity: 0.4; }
+.platform-picture .pp-slot.drop { background: var(--tint); border-radius: 2px; }
+.platform-picture .pp-slot.drop.over { background: color-mix(in srgb, var(--text) 25%, var(--bg)); }
+.platform-picture .pp-platform.isl-a { align-self: flex-end; height: 7.5px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.platform-picture .pp-platform.isl-b { align-self: flex-start; height: 7.5px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.platform-picture .pp-platform.isl-a::after { inset: -3px 0 0; }
+.platform-picture .pp-platform.isl-b::after { inset: 0 0 -3px; }
+/* T-5272: Make a separate station sits at the right end of the group's upper platform slot without adding a row */
+.platform-picture .btn.icon.mini.pp-sep { position: absolute; right: 0; top: 50%; transform: translateY(-50%); height: 16px; min-height: 0; z-index: 1; }
+.platform-picture .btn.icon.mini.pp-sep svg { width: 14px; height: 14px; }
+.platform-picture .btn.icon.pp-add-track { justify-self: center; width: 28px; height: 16px; min-height: 0; padding: 0; margin: 2px 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.platform-picture .btn.icon.pp-add-track:hover:not(:disabled) { color: var(--text); }
+.platform-picture .btn.icon.pp-add-track svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.7; fill: none; }
+/* T-3962: the track chip after a stop's name, and its list of each way's choices */
+.stops .stop-chip { display: inline-flex; vertical-align: -3px; margin-left: 6px; height: 16px; align-items: center; cursor: pointer; }
+.stops .stop-chip svg { display: block; }
+.stops .stop-chip-pop { position: absolute; left: 28px; top: calc(100% - 2px); z-index: 30; padding: 6px 8px; background: var(--bg);
+  border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 4px; }
+.stops .stop-chip-pop .chip-way { display: flex; align-items: center; gap: 4px; min-height: 28px; }
+.stops .stop-chip-pop .way { min-width: 76px; }
+.stops .stop-chip-pop .btn.icon.mini { width: 28px; min-width: 28px; height: 24px; border: 1px solid transparent; }
+.stops .stop-chip-pop .btn.icon.mini.on { border-color: var(--text); }
+.stops .stop-chip-pop .btn.icon.mini:not(.on) { opacity: 0.55; }
+.stops .btn.icon.mini.danger { width: 14px; min-width: 14px; margin: 0 -2px 0 -3px; }
+.stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
+.stops .n { width: 40px; text-align: right; }
+/* flat junctions and crossings on the route (T-629): between the dot above and the next one */
+.stops .route-mark { position: absolute; left: 4px; top: calc(50% + var(--at) * 100%); width: 12px; height: 12px; margin-top: -6px; z-index: 1; transform: translateX(var(--soft)); }
+.stops .route-mark.junction::before { content: ""; position: absolute; left: 1px; top: 1px; width: 6px; height: 6px; background: #fff; border: 2px solid var(--net-ink); transform: rotate(45deg); }
+.stops .route-mark.crossing::before, .stops .route-mark.crossing::after { content: ""; position: absolute; left: 0; top: 4px; width: 12px; height: 4px; background: var(--net-ink); border-radius: 1px; box-shadow: 0 0 0 1px #fff; }
+.stops .route-mark.crossing::before { transform: rotate(45deg); }
+.stops .route-mark.crossing::after { transform: rotate(-45deg); }
+/* T-1168: the stops with the related lines; the drawing (--gw wide, the line at --spine) is one SVG
+   beside the rows, so the rows draw no bar or dot of their own */
+.h .related-toggle, .h .rename-toggle { align-self: center; margin-left: 6px; color: var(--muted); width: 22px; min-width: 22px; height: 22px; }
+.h .related-toggle svg, .h .rename-toggle svg { width: 19px; height: 19px; }
+.h .related-toggle:hover, .h .rename-toggle:hover { color: var(--text); }
+.h .related-toggle + .related-toggle, .h .related-toggle + .rename-toggle { margin-left: 2px; }
+.h .btn.related-toggle.on { background: var(--tint); color: var(--text); }
+.related { position: relative; }
+.related-draw { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
+.related-draw > * { pointer-events: visiblePainted; }
+.related-draw .link { cursor: pointer; }
+.related-draw .pill { fill: #fff; stroke: var(--net-ink); stroke-width: 2; }
+/* T-2602: the stations the line passes, fainter than muted: their names and their pills' rims */
+.related-draw .pill.passed { stroke-opacity: 0.25; }
+.stops.related-rows li.side .stop-name { color: color-mix(in srgb, var(--text) 36%, var(--bg)); }
+.related-bullet { position: absolute; z-index: 2; transform: translate(-50%, -50%); line-height: 0; }
+.stops.related-rows li { padding-left: calc(var(--gw) + 4px); }
+.stops.related-rows { --soft: 0px; }
+.stops.related-rows li::before, .stops.related-rows li::after { display: none; }
+.stops.related-rows .route-mark { left: calc(var(--spine) - 6px); z-index: 2; }
+/* T-1786: a row with more than two crossing lines is 1.5 rows tall, its bullets in two rows */
+.stops.related-rows li.tall { min-height: 38px; }
+.stops .stop-chips2 { flex: none; display: grid; grid-template-rows: 16px 16px; gap: 2px; justify-items: start; }
+.stop-chips2 > span { display: flex; gap: 2px; }
+/* T-1391: a stop row too tight for its name, time and bullets drops the time; a loop's bar goes on
+   past its first and last stops and curves round */
+.stops li[data-tight] .t { display: none; }
+.stops li.loop-end { min-height: 0; height: 12px; }
+.stops li.loop-end::after { display: none; }
+.stops li.loop-end::before { top: 0; bottom: 0; width: 8px; background: none; border: 6px solid var(--c); border-right: 0; }
+.stops li.loop-end.top::before { top: 2px; border-bottom: 0; border-top-left-radius: 11px; }
+.stops li.loop-end.bottom::before { bottom: 2px; border-top: 0; border-bottom-left-radius: 11px; }
+.stops.traffic li.loop-end::before { display: block; }
+/* T-3025: a turned line's loop, a bend at the side of the straight strip, leaving the station it turns at and
+   coming back in at the loop's last station; the strip is shifted right to make room for it */
+.stops.turned, .turned-rel { margin-left: 12px; }
+.stops.related-rows .arc { left: calc(var(--spine) - 17px); }
+.stops.related-rows .arc.start, .stops.related-rows .arc.end { width: 17px; }
+.stops.related-rows .dir { left: calc(var(--spine) - 16.5px); }
+.stops .arc { position: absolute; left: -7px; top: 0; bottom: 0; width: 0; border-left: 6px solid var(--c); pointer-events: none; }
+.stops .arc.start { top: calc(50% - 3px); width: 17px; border-top: 6px solid var(--c); border-top-left-radius: 12px; }
+.stops .arc.end { bottom: calc(50% - 3px); width: 17px; border-bottom: 6px solid var(--c); border-bottom-left-radius: 12px; }
+/* the loop is run one way, so its bend carries the map's white chevron, pointing back up to the station it leaves */
+.stops .dir { position: absolute; left: -6.5px; top: 2px; width: 5px; height: 5px; border-top: 2px solid #fff; border-left: 2px solid #fff; transform: rotate(45deg); pointer-events: none; z-index: 1; }
+/* T-1272: the Traffic view's diagram, each stretch as wide as its load (--w), in halves below a stop's
+   dot and above the next; a crowded stretch has the map's darkening at strength --f and red edges
+   at --e (the map's fullTrack colours, game/shadeTable.ts) */
+:root { --full-mark: #c0392b; }
+:root[data-shade="dark"] { --full-mark: #f0584f; }
+.stops.traffic li::before { display: none; }
+.stops .stretch { position: absolute; left: 2px; width: 16px; transform: translateX(var(--soft)); }
+.stops .stretch.down { top: 50%; bottom: 0; }
+.stops .stretch.up { top: 0; bottom: 50%; }
+.stops .stretch::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(8px - var(--w) / 2); width: var(--w); background: var(--c); }
+/* T-1886: round ends under each stop's dot, like a round line cap */
+.stops .stretch.down::before { top: calc(var(--w) / -2); border-radius: calc(var(--w) / 2) calc(var(--w) / 2) 0 0; }
+.stops .stretch.up::before { bottom: calc(var(--w) / -2); border-radius: 0 0 calc(var(--w) / 2) calc(var(--w) / 2); }
+.stops .stretch.full::before {
+  background: color-mix(in srgb, var(--c), #000 calc(var(--f) * 14%));
+}
+/* T-1284: the red edges are dashes with 1px of the panel's colour between them and the stretch, so they read on a red line */
+.stops .stretch.full::after {
+  --edge: color-mix(in srgb, var(--full-mark) calc(var(--e) * 100%), transparent);
+  --dash: repeating-linear-gradient(to bottom, var(--edge) 0 4px, transparent 4px 7px);
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(8px - var(--w) / 2 - 3px); width: calc(var(--w) + 6px);
+  background: var(--dash) left / 2px 100% no-repeat, var(--dash) right / 2px 100% no-repeat;
+}
+

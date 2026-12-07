@@ -1,0 +1,571 @@
+/* trainworld UI, part 4 of 4: shorter screens and RTL; must stay last. */
+/* ---------- shorter screens ---------- */
+
+@media (max-height: 820px) {
+  .stops li { min-height: 24px; }
+}
+
+/* T-951: a phone held upright. The dock goes under the map instead of beside it, so the map keeps the
+   full width and the container queries above see a 400 px column, not a 125 px strip. Same parts, the
+   dock's tab row now spanning the screen; the tabs' own drag handle for width gives way to the divider. */
+@media (max-width: 600px) and (min-height: 560px) {
+  #game { flex-direction: column; }
+  #main { order: 1; flex: 1 1 0; min-height: 0; }
+  #dock { order: 2; width: 100%; height: calc(var(--phone-h, 40dvh) / var(--ui, 1)); border-right: 0; border-top: 1px solid var(--rule); }
+  .dock-resize { display: none; }
+  /* T-1884: the strip above the tabs drags the dock's height; its touch target reaches 8 px over the map */
+  .dock-grab { display: block; grid-column: 1 / -1; position: relative; height: 9px; background: var(--shade); cursor: row-resize; touch-action: none; }
+  .dock-grab::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: 0; }
+  .dock-grab::after { content: ""; position: absolute; left: calc(50% - 16px); top: 3px; width: 32px; height: 3px; border-radius: 2px; background: var(--rule); }
+  .dock-grab:hover::after, .dock-grab.on::after { background: var(--accent); }
+  /* T-2548: no room for the purpose picker beside the demand row; it is in the settings tab */
+  .demand-selector .purpose-filter { display: none; }
+  #tools { right: 10px; }
+  #tool-notes { width: auto; max-width: none; }
+  .help-panel { left: 0; width: 100%; max-height: calc(100% - 48px); border-left: 0; border-right: 0; }
+  .help-q { min-height: calc(32px / var(--ui, 1)); }
+}
+
+/* T-1259, T-1852, T-1885: under the tab row the tab area takes the dock's whole height, the inspector
+   always beside it (40% and 60% until the divider is dragged); a tab wider than its share scrolls.
+   A phone has it always; T-4712: Settings' "Show left panels side by side" gives it to a wide screen (50%) */
+#dock.dock-cols { display: grid; grid-template-columns: minmax(0, var(--pane-w, 50%)) 0 minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+#dock.dock-cols > .tabs { grid-column: 1 / -1; }
+#dock.dock-cols > :is(.pane, .pane-resize, #inspector) { grid-row: -2; }
+#dock.dock-cols > .pane { grid-column: 1; }
+#dock.dock-cols > .pane-resize { grid-column: 2; }
+#dock.dock-cols > #inspector { grid-column: 3; }
+#dock.dock-cols .pane { height: auto; max-height: none; min-height: 0; padding: 10px 10px 12px; overflow-x: auto; container: pane / inline-size; }
+#dock.dock-cols .pane-resize { width: 13px; height: auto; margin: 0 -6px; cursor: col-resize; touch-action: none; }
+#dock.dock-cols #inspector { min-width: 0; padding: 10px 8px 16px; border-top: 0; border-left: 1px solid var(--rule); }
+#dock.dock-cols #inspector table.sched { --col-gap: 4px; }
+#dock.dock-cols .blueprint-construct { white-space: normal; height: auto; min-height: 28px; }
+#dock.dock-cols { --dock-w: clamp(540px, 40vw, 720px); }
+/* the phone's strip above the tabs is a grid row of its own */
+@media (max-width: 600px) and (min-height: 560px) {
+  #dock.dock-cols { --pane-w: 40%; grid-template-rows: auto auto minmax(0, 1fr); }
+}
+
+/* T-1259: the tab area beside the inspector on a phone: the tools by their icons (names in the
+   hovers), and no Near column in the lines list */
+@container pane (max-width: 200px) {
+  .tool-pick .tool-label { display: none; }
+  .lines-box .w-near, .lines-box .sort-btn.near-off { display: none; }
+  .pane .group { flex-wrap: wrap; }
+  .game-mode { flex-wrap: wrap; }
+  .game-mode .btn.text { white-space: normal; height: auto; min-height: 28px; }
+  .slider .slider-pct { width: 5ch; }
+  .slider .purpose-filter, .slider .purpose-filter select { min-width: 0; max-width: 100%; }
+  /* T-3768: a row's buttons go under its label when both do not fit, so the label is not squeezed to nothing */
+  .rows > li:has(> .val .group) { flex-wrap: wrap; row-gap: 4px; padding: 2px 0; }
+  .rows > li:has(> .val .group) > .grow { flex-basis: auto; }
+  .rows > li:has(> .val .group) > .val { margin-left: auto; }
+  /* T-1885: the money ledger in a narrow column: each row's name on its own line, yesterday and
+     today under it */
+  table.ledger { display: block; }
+  table.ledger tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  table.ledger tr + tr { margin-top: 4px; }
+  table.ledger th:first-child, table.ledger td:first-child { grid-column: 1 / -1; }
+  table.ledger td:first-child { padding-bottom: 0; }
+  table.ledger th:first-child { padding-bottom: 4px; }
+  /* and the fare rows the same way: the name, then its stepper */
+  .rows.fare-rows { grid-template-columns: auto minmax(0, 1fr); }
+  .fare-rows .fr-what { grid-column: 1 / -1; }
+  .fare-rows .stepper.wide .v { min-width: 44px; }
+  /* T-3739: the country list keeps its four columns, the name narrowing */
+  .rows.fare-rows.af-countries { grid-template-columns: minmax(min-content, 1fr) auto auto auto; }
+  .af-countries .fr-what { grid-column: auto; }
+}
+
+/* Browser save slots (T-068). */
+.save-slots { list-style: none; padding: 0; margin: 8px 0; }
+.save-slots > li { padding: 8px; margin: 0 0 6px; border: 1px solid var(--rule); }
+/* T-241: the game being played is marked with the accent, the others have an Open button */
+.save-slots > li.on { border-color: var(--accent); background: var(--tint); }
+/* T-251: the saved games in a centred panel, like the confirmation dialog */
+.saves-panel { width: min(540px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; border: 1px solid var(--rule);
+  background: var(--bg); color: var(--text); overflow: hidden; }
+.saves-panel[open] { display: flex; flex-direction: column; }
+.saves-panel::backdrop { background: rgb(0 0 0 / 28%); }
+/* T-3132: the panels mounted outside the dock (account, leaderboards, Community, Share) take the UI scale as the dock's do */
+#account-root .saves-panel { zoom: var(--ui, 1); }
+.saves-inner { padding: 16px 20px 20px; overflow-y: auto; min-height: 0; }
+.saves-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.saves-head h2 { font-size: 18px; margin: 0; flex: 1; }
+/* T-2850: the close button with the main menu button under it */
+.save-main-menu { margin-left: auto; }
+/* T-1395: where the games are kept, beside Close */
+.save-head-mark { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
+.btn.save-head-mark { border-color: transparent; background: transparent; }
+.btn.save-head-mark:hover { color: var(--text); }
+.save-head-mark svg { width: 16px; height: 16px; }
+.save-card { display: flex; gap: 14px; align-items: stretch; }
+.save-thumb { flex: none; width: 204px; height: 136px; position: relative; overflow: hidden; background: var(--map-land); border: 1px solid var(--rule); }
+.save-thumb img { display: block; width: 100%; height: 100%; }
+/* T-894: a city's name over its panel, in the ink and land of the theme the picture was drawn in */
+.thumb-label { position: absolute; padding: 3px 6px; pointer-events: auto; font-size: 12px; line-height: 1.25;
+  color: var(--thumb-ink); text-shadow: 0 0 2px var(--thumb-land), 0 0 2px var(--thumb-land), 0 0 3px var(--thumb-land);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb-city { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.thumb-figure { color: color-mix(in srgb, var(--thumb-ink) 70%, var(--thumb-land)); }
+.save-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.save-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 8px; justify-content: flex-end; }
+.save-thumb.empty { display: grid; place-items: center; text-align: center; padding: 4px; }
+/* a phone: the picture above the facts, at its own 3:2 */
+@media (max-width: 520px) {
+  .save-card { flex-direction: column; gap: 8px; }
+  .save-card .save-thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; }
+}
+.save-slot-title { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; overflow-wrap: anywhere; }
+.save-playing { flex: none; padding: 0 5px; color: var(--bg); background: var(--accent); }
+.save-slots .pane-foot { margin-top: 6px; }
+.save-actions .save-open, .save-files .save-new { border-color: var(--accent); }
+.save-actions { align-items: center; }
+.save-name { cursor: text; }
+.save-pen { display: inline-grid; place-items: center; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: -2px; }
+.save-pen:hover { color: var(--text); }
+.save-pen svg { width: 14px; height: 14px; }
+.save-name-field { flex: 1; min-width: 0; padding: 1px 5px; font: inherit; font-weight: bold; border: 1px solid var(--rule); background: var(--bg); color: inherit; }
+.save-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.save-when { display: flex; align-items: center; }
+.save-account.warn { color: var(--warn); }
+/* T-2037: a game's other versions, a line at the bottom of its card that opens to list them */
+.save-versions { margin-top: 6px; }
+.save-versions-line { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none;
+  color: var(--muted); font-family: inherit; cursor: pointer; }
+/* the saves panel's card foot: the versions line at the left, the card's buttons at the right on the same row */
+.save-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.save-foot .save-actions { margin: 0 0 0 auto; padding: 0; }
+.save-versions-line:hover, .save-versions-line:focus-visible { color: var(--text); }
+.save-versions-line svg { width: 12px; height: 12px; }
+.save-versions-line.open svg { transform: rotate(90deg); }
+.save-version-list { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.save-version { display: flex; gap: 6px; align-items: center; }
+.save-version > span { flex: 1; min-width: 0; display: flex; align-items: center; }
+.save-version-list .pane-foot { margin-top: 6px; }
+.start-saves li.has-versions .start-save { border-bottom: 0; }
+.start-saves .save-versions { margin: 0; padding: 0 8px 6px; border: 1px solid var(--rule); border-top: 0; background: var(--bg); }
+.purpose-scope { display: flex; gap: 6px; margin: 8px 0; }
+.purpose-scope button { background: transparent; border: 1px solid currentColor; border-radius: 4px; padding: 4px 8px; color: inherit; opacity: .65; cursor: pointer; }
+.purpose-scope button.on { opacity: 1; background: #8882; }
+.purpose-item { padding: 8px 0; }
+.purpose-heading { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+/* T-193: one chart a purpose, departures toward the destination up from the baseline and home down */
+.purpose-mirror { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 5px; }
+.purpose-mirror .slot { display: flex; flex-direction: column; }
+.purpose-mirror .up, .purpose-mirror .down { display: flex; height: 18px; background: #8881; }
+.purpose-mirror .up { align-items: flex-end; border-bottom: 1px solid var(--text); }
+.purpose-mirror .down { align-items: flex-start; }
+.purpose-mirror i { display: block; width: 100%; min-height: 0; }
+.purpose-axis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; font-size: 10px; opacity: .7; margin-top: 3px; text-align: center; }
+
+/* faded text, not opacity: the selector has no background of its own (T-192), so an opacity fade
+   would let the map show through the buttons */
+.demand-selector .demand-pending { color: color-mix(in srgb, var(--text) 40%, var(--bg)); cursor: wait; }
+/* Focused-city demand and purpose charts (T-143). */
+.purpose-summary { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.purpose-pie { width: 88px; height: 88px; flex: 0 0 88px; }
+.purpose-legend { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 0; font-size: 12px; }
+.purpose-legend li { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+.purpose-legend li span { flex: 1; min-width: 0; }
+.purpose-legend b { font-variant-numeric: tabular-nums; }
+/* T-165: riders by purpose under a line's riders or a station's boardings; the purpose the map
+   shows is ringed in the bar and bold in the key */
+.rows > li.purpose-split { display: block; padding: 6px 0 4px; }
+/* T-600: a selected zone's figure with its mode bar under it */
+.rows > li.zone-trips { display: block; padding: 6px 0 6px; }
+.zone-trips .line { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.split-bar { width: 100%; max-width: none; height: 8px; }
+/* T-2664: the line panel's riders block sits tighter: less above Riders, less between it and the bar, a thinner bar */
+.line-day > .h.divided { padding-top: 5px; }
+.line-day .rows > li.purpose-split { padding: 1px 0 4px; }
+.line-day .split-bar { height: 5px; }
+.split-bar .seg.shown { outline: 2px solid var(--text); outline-offset: 0; position: relative; z-index: 1; }
+.split-key { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 12px; font-size: 12px; }
+.split-key li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.split-key .mode-icon { display: inline-flex; }
+
+/* T-144: platform placement preview, aligned with its track. */
+/* T-189: the placement ghost is the platform's outline, curved with the track (map/tools.ts) */
+/* T-311: blue where a click would place the station, red where it would be refused; fixed colours,
+   not the theme accent, so the two always read as yes and no on the basemap and over track */
+.station-ghost { position: absolute; left: 0; top: 0; overflow: visible; opacity: .92; filter: drop-shadow(0 0 1.5px #fff); }
+.station-ghost path { stroke-width: 2px; stroke-linejoin: round; }
+/* T-312: 1 km and 2 km round the station being placed */
+.station-rings { position: absolute; left: 0; top: 0; overflow: visible; }
+.station-rings circle { fill: none; stroke: var(--map-ink); stroke-opacity: .35; stroke-width: 1px; }
+.station-rings text { fill: var(--map-ink); fill-opacity: .6; font-size: calc(11px * var(--ui, 1)); text-anchor: middle; paint-order: stroke; stroke: var(--map-land); stroke-width: 3px; stroke-opacity: .8; }
+.curve-circle { position: absolute; left: 0; top: 0; overflow: visible; }
+.curve-circle circle { fill: none; stroke: var(--map-ink); stroke-opacity: .35; stroke-width: 1px; }
+.curve-circle.bad circle { stroke: #d42a2a; stroke-opacity: .7; }
+.curve-circle line { stroke: var(--map-ink); stroke-opacity: .35; stroke-width: 1px; stroke-dasharray: 1 3; }
+.curve-circle.bad line { stroke: #d42a2a; stroke-opacity: .7; }
+.station-ghost.ok path { fill: #2f6fe0a6; stroke: #1c4fb8; }
+.station-ghost.bad path { fill: #e03c3ca6; stroke: #b91f1f; }
+
+/* T-148, T-1868: the search box under the station ridership row at the map's upper left (in .map-top-left, so
+   zoomed with it); its results open over the map below it */
+.map-search { position: relative; width: 250px; max-width: 100%; }
+.map-search input { display: block; width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--rule);
+  border-radius: 0; background: var(--bg); font-size: 12px; outline: none; }
+.map-search input:focus { border-color: var(--accent); }
+/* T-211: collapsed to a magnifying glass at the box's right end */
+.map-search.closed { width: auto; }
+.map-search-results { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; list-style: none; margin: -1px 0 0; padding: 0; border: 1px solid var(--rule); background: var(--bg); }
+.map-search-results li { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 8px; cursor: pointer; }
+.map-search-results li.on { background: var(--tint); }
+.map-search-results li.none { cursor: default; }
+.map-search-results .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-mark { width: 10px; height: 10px; margin: 0 3px; flex: none; border-radius: 50%; background: #fff; border: 2px solid var(--net-ink); }
+.search-mark.city { border-radius: 0; background: var(--muted); border-color: var(--muted); }
+.search-mark.place { background: none; border-color: var(--muted); }
+/* T-1822: the tutorial card, a flat post-it under the search button. In front of everything drawn on the map
+   (labels, marks, hover tags; the highest of those is 6), under the search results when they open (T-4099). */
+.map-top-left:has(.map-search:not(.closed)) { z-index: 8; }
+.guide { position: absolute; right: 10px; top: 46px; z-index: 7; width: 240px; max-width: calc(100% - 20px);
+  padding: 8px 10px 10px; background: color-mix(in srgb, var(--yellow) 24%, var(--bg)); color: var(--text);
+  zoom: var(--ui, 1); }
+:root[data-shade="dark"] .guide { background: color-mix(in srgb, var(--yellow) 14%, var(--bg)); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide-title { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; text-align: left; cursor: default; }
+.guide-x { width: 22px; min-width: 22px; height: 22px; margin: -2px -4px 0 0; border-color: transparent; background: none; }
+.guide-x:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.guide-x svg { width: 12px; height: 12px; }
+.guide-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; font-size: 12px; }
+.guide-steps li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: start; gap: 8px; line-height: 1.3; }
+.guide-steps li.later { color: var(--muted); }
+.guide-box { width: 12px; height: 12px; margin-top: 1px; border: 1px solid currentColor; }
+.guide-box svg { width: 10px; height: 10px; margin: -0.5px; stroke-width: 2.2; }
+.guide-count { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.guide-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; font-size: 12px; }
+.guide-end .btn { height: 24px; background: none; border-color: currentColor; }
+.guide-end .btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+/* T-1832, T-1868: the "Saved only in this browser" dot, 10 px yellow in a 20 px hit area just right of the
+   search glass; hidden while the search box is open. */
+.keep-dot { position: relative; flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+.keep-dot::before { content: ""; position: absolute; left: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%;
+  background: #f2c200; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
+.keep-dot:hover::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 55%, transparent); }
+.map-find:has(.map-search:not(.closed)) .keep-dot { display: none; }
+.choosing :is(.guide, .keep-dot, .trouble, .map-zoom) { visibility: hidden; }
+/* a phone held upright (T-951): the heading and the step in hand, all six after a tap on the heading */
+@media (max-width: 600px) and (min-height: 560px) {
+  .guide { width: 184px; }
+  .guide-title { cursor: pointer; }
+  .guide:not(.open) .guide-steps li:not(.now) { display: none; }
+  .guide:not(.open) .guide-steps:not(:has(.now)) li:last-child { display: grid; }
+}
+/* T-1433: the trouble list in the map's lower right corner, as far in from the bottom as from the right (T-2571); quiet when shut */
+.trouble { position: absolute; right: 10px; bottom: 10px; z-index: 4; zoom: var(--ui, 1);
+  display: flex; flex-direction: column; align-items: flex-end; max-width: calc(100% - 20px); }
+/* T-3268: zoom buttons stacked at the map's right edge, halfway down, clear of the corners' sky, trouble list and attribution */
+.map-zoom { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 3; zoom: var(--ui, 1);
+  display: flex; flex-direction: column; gap: 4px; }
+/* T-2125: what the last edit did, under the view rows at the upper left: text on the map with a halo,
+   no box, each figure after a green up or red down arrow; the passing note (the feedback's "sent", T-2166) in the same look */
+.edit-note { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; font-size: 12px; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 0 2px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 4px var(--bg); }
+.edit-row { display: flex; align-items: center; gap: 4px; width: fit-content; }
+.edit-row.money-neg { color: var(--bad); }
+.edit-row.estimating { color: var(--muted); }
+.edit-row.estimating .edit-arrow { stroke: var(--muted); }
+/* T-2390: the bullets of the lines whose riders moved most */
+.edit-lines { gap: 3px; margin-top: 1px; text-shadow: none; }
+.edit-arrow { width: 12px; height: 12px; flex: none; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 0 2px var(--bg)); }
+.edit-arrow.up { stroke: var(--good); }
+.edit-arrow.down { stroke: var(--bad); }
+.trouble-btn { grid-auto-flow: column; gap: 5px; color: var(--warn); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trouble-btn svg { width: 20px; height: 20px; stroke-width: 1.8; }
+.trouble-fig.bad { color: var(--bad); }
+.rows.pick.trouble-list { width: 300px; max-width: 100%; max-height: min(260px, 50vh); overflow-y: auto; margin: 0 0 4px;
+  padding: 2px 6px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px; }
+.rows.pick.trouble-list > li { margin: 0 -6px; }
+.trouble-list .val { display: inline-flex; align-items: center; }
+.trouble-fig { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
+.trouble-fig svg, .trouble-mark svg { width: 14px; height: 14px; }
+.trouble-mark { display: inline-flex; flex: none; }
+.trouble-mark.near { color: #d0601c; }
+.trouble-mark.over { color: #c0392b; }
+.trouble-tag { padding: 0 4px; color: #fff; }
+.trouble-tag.near { background: #d0601c; }
+.trouble-tag.over { background: #c0392b; }
+.trouble-rev { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; border-radius: 50%;
+  background: #f2b705; color: #1a1a1a; }
+.trouble-rev svg { width: 13px; height: 13px; stroke-width: 2; }
+.trouble-chips { display: inline-flex; gap: 2px; }
+/* T-349, T-1704, T-1868, T-2202: this narrow, the status tags go under the day and night picture at the
+   top right (TopBar.tsx MapSky), right-aligned and as wide as their text, so no row is kept for them, and
+   the Select bar sits under the rows (the find button's row included) */
+.sky-status { display: none; }
+@container map-column (max-width: 520px) {
+  .map-top-row .status-tag { display: none; }
+  .sky-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 4px; }
+  .sky-status .status-tag { width: max-content; max-width: calc(100cqw - 20px); }
+  #map:has(.sky-status .status-tag) .guide { top: 66px; }
+}
+/* T-1868: with no room for the picture beside the demand row, the purpose filter goes first */
+@container map-column (max-width: 460px) {
+  /* the strip shrinks (to 100 px at 360) so the demand row, Total included, stays on one line (T-4128) */
+  #map { --sky-w: clamp(100px, calc(100cqw / var(--ui, 1) - 300px), 250px); }
+  .demand-selector .purpose-filter { display: none; }
+}
+/* T-1263: on a phone the Select tool's bar sits on the map's bottom edge in one row that fits a 390 px
+   screen and scrolls sideways only below about 360 px; the count has the tool's icon, the elevation is
+   one button that opens the seven above the bar (as the touch bar's does), the actions are icons
+   (names in the hovers); the tool notes sit right above it */
+.blueprint-bar .bp-level, .blueprint-bar .bp-ico, .blueprint-bar .bp-short, .blueprint-levels { display: none; }
+@media (max-width: 600px) and (min-height: 560px) {
+  /* T-5512: dissolve desktop stack so bars dock at bottom while notices stay stacked at top centre */
+  .map-top-center { display: contents; }
+  .map-top-notices { position: absolute; left: 0; right: 0; top: calc(148px * var(--ui, 1)); z-index: 8;
+    display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--ui, 1)); pointer-events: none; }
+  @container map-column (max-width: 520px) { .map-top-notices { top: calc(178px * var(--ui, 1)); } }
+  /* T-2284: 10 px in from the map's edges, clear of the mode aura */
+  .blueprint-bar, .tool-bar { position: absolute; top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
+    flex-wrap: nowrap; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
+  /* T-2282: the track bar in one row; the level, track type and target speed one button each, opening their choices above it */
+  .tool-bar { flex-direction: row; align-items: center; }
+  .tool-bar .tb-row { display: contents; }
+  .tool-bar .tb-row > *, .tool-bar .build-toggles { flex: none; }
+  .tool-bar .tb-wide { display: none; }
+  .tool-bar .btn.tb-narrow { display: inline-grid; place-items: center; }
+  .tool-bar .btn, .tool-bar .btn.icon { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); }
+  .tool-bar .btn.tb-type, .tool-bar .btn.tb-speed-btn { padding: 0 8px; }
+  .tool-bar .build-toggles { gap: 4px; }
+  .tool-bar .tb-level { order: 0; }
+  .tool-bar .tb-type, .tool-bar .tb-count { order: 1; }
+  .tool-bar .tb-ramp { order: 2; }
+  .tool-bar .build-toggles { order: 3; }
+  .tool-bar .tb-speed-btn { order: 4; }
+  .station-bar { gap: 8px; padding-left: 10px; }
+  .tool-bar-pop { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
+  .tool-chip { position: absolute; left: 50%; top: calc(10px * var(--ui, 1)); transform: translateX(-50%); }
+  .tool-bar-pop .btn { height: calc(36px / var(--ui, 1)); }
+  .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
+  .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
+  /* the tool notes (the mode's descriptor first) right above a bar */
+  #main:has(.tool-bar, .blueprint-bar) #tools { bottom: calc(36px / var(--ui, 1) + 26px); }
+  /* T-4330: the selection bar over the Select tool's bar, the tool notes and the level choices over both */
+  .blueprint-bar.under-bar { top: auto; margin: 0 0 calc(36px / var(--ui, 1) + 17px); }
+  #main:has(.under-bar) #tools { bottom: calc(72px / var(--ui, 1) + 43px); }
+  /* T-3516: the track bar's one row is about 500 px of buttons, so on a phone the snap buttons take a row of their own under the rest */
+  @media (max-width: 540px) {
+    .track-bar { flex-wrap: wrap; overflow-x: hidden; }
+    .track-bar .build-toggles { order: 5; flex-basis: 100%; }
+    #main:has(.track-bar) #tools, #main:has(.track-bar) .tool-bar-pop { bottom: calc(76px / var(--ui, 1) + 30px); }
+  }
+  #main:has(.tool-bar-pop, .blueprint-levels) #tools { visibility: hidden; }
+  .blueprint-bar > * { flex: none; }
+  .blueprint-bar .bp-label, .blueprint-bar .bp-levels { display: none; }
+  .blueprint-bar .bp-short { display: inline; }
+  .blueprint-bar .count { min-width: 0; display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+  .blueprint-bar .bp-ico { display: inline-flex; }
+  .blueprint-bar .btn, .blueprint-bar .btn.bp-level { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); padding: 0; }
+  /* T-3746: the bar is the track's only controls, the speed limit included, so the row scrolls; buttons that are only words keep their padding */
+  .blueprint-bar > .btn.text:not(:has(svg)), .blueprint-bar > .group > .btn:not(:has(svg)), .blueprint-bar .bp-limit > .btn { padding: 0 8px; }
+  .blueprint-bar .btn.bp-level { display: inline-grid; }
+  .blueprint-levels .btn.lv { min-width: calc(40px / var(--ui, 1)); }
+  .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; }
+  /* T-3691: eleven levels are wider than a phone held upright: two rows there */
+  :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
+  .under-bar ~ .blueprint-levels { bottom: calc(72px / var(--ui, 1) + 43px); }
+}
+
+/* T-195: the trip explorer's inspector and its canvas over the demand views' */
+#map canvas.overlay.trip { z-index: 2; }
+.trip-modes .trip-bar { width: 100%; max-width: none; height: 10px; margin: 6px 0 2px; }
+.trip-legs > li { min-height: 26px; }
+/* T-870: an other route opened under its row */
+.rows.pick > li.trip-alt-row { display: block; cursor: default; background: var(--tint); padding: 0 6px 4px 18px; }
+.rows.pick > li.rest { cursor: default; }
+.rows.pick > li.rest:hover { background: none; }
+.trip-hbar { width: 60px; flex: none; display: flex; align-items: center; }
+/* T-924: the data sources at the foot of Settings */
+
+/* T-247: the UI scale (Settings, --ui from game/ui.ts). Panels are zoomed whole (every size here is
+   px); the map's own DOM tags keep their placement and only their text is sized, since their
+   positions come from the map. The WebGL map is never scaled. Dock.tsx divides its drags by it. */
+#dock, #topbar, .save-notice, #tools, .map-top-left, .map-sky, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .loading-card, .loading-box, #debug { zoom: var(--ui, 1); }
+.loading-card-wrap { top: calc(var(--bar-h) * var(--ui, 1)); }
+.stn-label, .pi-label, .tool-tag, .intercity-label { font-size: calc(12px * var(--ui, 1)); }
+
+/* T-1491: F2 hides the interface for screenshots (ui/hideUi.ts); the map, network, bubbles, labels and hover tags stay */
+html.ui-hidden :is(#dock, #topbar, #tools, #tool-notes, #debug, .save-notice, .map-top-left, .map-search, .blueprint-bar, .blueprint-levels, .tool-bar, .tool-bar-pop, .tool-chip, .mode-aura, .trouble, .map-zoom, .guide, .keep-dot, .help-panel, .touch-bar-host, .loading-card-wrap, .map-sky, #map .maplibregl-control-container) { display: none !important; }
+/* T-1548: the reminder at the top centre while the mouse moves (ui/hideUi.ts); no transition */
+.ui-hint { display: none; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 1000; pointer-events: none;
+  font-size: 12px; color: var(--map-ink); background: color-mix(in srgb, var(--map-land) 88%, transparent);
+  padding: 3px 8px; border: 1px solid var(--rule); white-space: nowrap; }
+html.ui-hidden .ui-hint.on { display: block; }
+
+/* T-2853: the feedback panel's tags, earlier feedback and reply dot (ui/FeedbackPanel.tsx). No rules between
+   rows; the open thread is set apart by space. */
+.fb-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+.fb-dot.inline { position: static; flex: none; }
+.fb-open { position: relative; }
+.tab.gear { position: relative; }
+.fb-earlier { margin-top: 8px; }
+.fb-earlier .h { margin-top: 12px; }
+.fb-note { margin: 0 0 6px; color: var(--muted); }
+.fb-rows { list-style: none; margin: 0; padding: 0; }
+.fb-rows li { margin: 0 0 2px; }
+.fb-rows li.open { margin-bottom: 10px; }
+.fb-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fb-row:hover, .fb-rows li.open > .fb-row { background: var(--shade); }
+.fb-first { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-date { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fb-thread { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 0; }
+.fb-thread textarea { width: 100%; min-width: 0; padding: 4px 6px; border: 1px solid var(--rule); background: var(--bg);
+  color: var(--text); font: inherit; resize: vertical; }
+.fb-msg { padding: 4px 6px; }
+.fb-msg.anita { background: var(--tint); }
+.fb-who { display: flex; gap: 8px; color: var(--muted); }
+.fb-who span:first-child { font-weight: 700; }
+.fb-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-confirm p { margin: 0 0 6px; }
+.fb-del { border-color: var(--bad); color: var(--bad); }
+@media (pointer: coarse) {
+  .fb-tags .btn, .fb-thread .btn, .fb-confirm .btn { height: 34px; }
+  .fb-row { min-height: 44px; }
+}
+/* T-2962: the new-version notice, as the demand-stopped one without the alarm colour */
+.new-version-note { border-color: var(--accent); }
+.new-version-note .dsn-row .btn { border-color: var(--accent); color: var(--text); }
+/* T-4929, T-4984: a rail line's waypoint, a dot in the line's colour on its track (--vd is the diameter, set by zoom) */
+.via-mark { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--vd); height: var(--vd);
+  margin: calc(var(--vd) / -2) 0 0 calc(var(--vd) / -2); border-radius: 50%; background: var(--c);
+  border: 2px solid var(--map-land, #fff); box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
+.via-mark.dragging { box-shadow: 0 0 0 2px var(--map-land, #fff), 0 0 0 4px var(--c); z-index: 5; }
+.stop-mark.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c), 0 0 12px 6px var(--c); z-index: 4; }
+/* T-3715: every search box shows a light grey clear button while it holds text */
+.find-box { position: relative; display: block; min-width: 0; }
+.find-box > input { padding-right: 24px; }
+.find-box > input::-webkit-search-cancel-button { display: none; appearance: none; }
+.find-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
+  border: 0; background: none; color: var(--muted); cursor: pointer; }
+.find-clear:hover { color: var(--text); }
+.find-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+.find-box.with-icon > input { padding-left: 28px; }
+
+/* T-3963, T-5069, T-5253: the station ghost's preview of the tracks and faint platforms it covers (stationTool.ts) */
+.station-ghost.ok .box-have { fill: #7aa8f059; stroke: #6490d8; }
+.station-ghost.bad .box-have { fill: #e03c3c40; stroke: #b91f1f88; }
+.station-ghost .ghost-platforms path { fill: #d8dde6; fill-opacity: .55; stroke: none; }
+.station-ghost.bad .ghost-platforms path { fill-opacity: .45; }
+.station-ghost .pick-preview path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.station-ghost .pick-preview .pv-on { stroke: #1c4fb8; stroke-width: 2.5px; }
+.station-ghost .pick-preview .pv-have { stroke: #6490d8; stroke-width: 2px; opacity: .75; }
+.station-ghost .pick-preview .pv-off { stroke: #7a869a; stroke-width: 1.5px; opacity: .55; }
+.station-ghost.bad .pick-preview .pv-on { stroke: #991616; }
+.station-ghost.bad .pick-preview .pv-have { stroke: #b94a4a; }
+
+/* ---------- T-3398: RTL layout and directional icons (Arabic) ---------- */
+/* T-5404: an SVG's coordinates are physical, and its text is placed for left-to-right (a bullet's letter from its
+   measured left edge, a chart's text-anchor end left of its x), so no SVG takes the page's direction */
+svg { direction: ltr; }
+:root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
+:root[dir="rtl"] svg.rtl-chevron { transform: rotate(180deg); }
+:root[dir="rtl"] :is(.chevron.open, .help-q.open, .cl-toggle.open, .changelog-sec.open) svg.rtl-chevron { transform: rotate(90deg); }
+
+/* dock, tabs, topbar, inspector */
+:root[dir="rtl"] #dock { border-right: 0; border-left: 1px solid var(--rule); }
+:root[dir="rtl"] #dock.dock-cols #inspector { border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] .tab { border-right: 0; border-left: 1px solid var(--rule); }
+:root[dir="rtl"] .tab.gear { border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] .group > .btn + .btn,
+:root[dir="rtl"] .demand-selector .btn + .btn,
+:root[dir="rtl"] .demand-selector .hint-cell + .btn { margin-left: 0; margin-right: -1px; }
+:root[dir="rtl"] .group.tool-pick > .btn:nth-child(odd) { margin-right: 0; }
+:root[dir="rtl"] .tool-modes > .btn + .btn,
+:root[dir="rtl"] .tool-modes > .btn + .modes-gear { margin-left: 0; margin-right: -1px; }
+:root[dir="rtl"] .tool-modes > .modes-gear:first-child { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] :is(.lines-gear-pop, .modes-gear-pop) { right: auto; left: 0; }
+:root[dir="rtl"] #topbar { padding: 0 16px 0 10px; }
+:root[dir="rtl"] .clock { padding-left: 0; padding-right: 14px; border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] .pct { text-align: right; }
+
+/* text alignment, margins and indents */
+:root[dir="rtl"] .h .right { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: 8px; }
+:root[dir="rtl"] .h .pending-note,
+:root[dir="rtl"] .discord-link,
+:root[dir="rtl"] .list-vis,
+:root[dir="rtl"] .save-main-menu,
+:root[dir="rtl"] .stt-day,
+:root[dir="rtl"] .sp-title .cp-switch,
+:root[dir="rtl"] .sp-title .sp-close,
+:root[dir="rtl"] .cp-meta,
+:root[dir="rtl"] .sp-left .h.set-by .related-toggle,
+:root[dir="rtl"] .rows > li.offer .btn,
+:root[dir="rtl"] .tool-bar .btn.tb-advanced,
+:root[dir="rtl"] .cm-bar .cm-search,
+:root[dir="rtl"] .cm-ask-browse { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] .sp-title .cp-switch + .sp-close { margin-left: 0; margin-right: 8px; }
+:root[dir="rtl"] .sp-title .sp-mode { margin-left: 0; margin-right: 14px; }
+:root[dir="rtl"] .sp-left .h.set-by .right { margin-left: 0; margin-right: 12px; }
+:root[dir="rtl"] .help-q,
+:root[dir="rtl"] .start-save,
+:root[dir="rtl"] .side-sites .btn.text,
+:root[dir="rtl"] .guide-title,
+:root[dir="rtl"] .fb-row,
+:root[dir="rtl"] button.status-tag,
+:root[dir="rtl"] .changelog-sec,
+:root[dir="rtl"] .cl-toggle,
+:root[dir="rtl"] .cm-open { text-align: right; }
+:root[dir="rtl"] .guide-count,
+:root[dir="rtl"] .lb-rank,
+:root[dir="rtl"] .tool-tag .tip-ends span:last-child,
+:root[dir="rtl"] .tool-tag .tip-grid > .num { text-align: left; }
+:root[dir="rtl"] .help-panel { left: auto; right: calc(100% + 1px); }
+:root[dir="rtl"] .help-a { margin: 0 16px 6px 0; }
+:root[dir="rtl"] .help-topic ul,
+:root[dir="rtl"] .changelog-list ul { padding-left: 0; padding-right: 18px; }
+:root[dir="rtl"] .mode-sq,
+:root[dir="rtl"] .h .mk,
+:root[dir="rtl"] .blueprint-bar .count { margin-right: 0; margin-left: 6px; }
+:root[dir="rtl"] .tool-tag .tip-swatch { margin-right: 0; margin-left: 4px; }
+:root[dir="rtl"] .settings-top .login-text { margin-left: 0; margin-right: 4px; }
+:root[dir="rtl"] .save-sandbox,
+:root[dir="rtl"] .save-cloud,
+:root[dir="rtl"] .save-pen,
+:root[dir="rtl"] .purpose-filter { margin-left: 0; margin-right: 6px; }
+:root[dir="rtl"] .slider .purpose-filter,
+:root[dir="rtl"] .lang-row .purpose-filter,
+:root[dir="rtl"] .new-game-real .purpose-filter { margin-right: 0; }
+:root[dir="rtl"] .purpose-filter { padding: 0 6px 0 0; }
+:root[dir="rtl"] .purpose-filter select { padding: 0 0 0 4px; }
+:root[dir="rtl"] .lines-box .rows > li.in-group { padding-left: 6px; padding-right: calc(6px + 18px * var(--depth, 1)); }
+:root[dir="rtl"] .lines-box.vis-on .rows > li.in-group { padding-right: 6px; }
+:root[dir="rtl"] .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: 0; margin-left: calc(18px * var(--depth, 1) - 2px); }
+:root[dir="rtl"] .blueprint-items > li.bp-sub { padding-left: 6px; padding-right: 50px; }
+:root[dir="rtl"] .bp-fold-gap { margin-left: 0; margin-right: -6px; }
+:root[dir="rtl"] .diagram-cities-list { left: auto; right: 0; }
+:root[dir="rtl"] .diagram-cities-list li.realm { padding-left: 8px; padding-right: 2px; }
+:root[dir="rtl"] .diagram-cities-list li.in-realm { padding-left: 8px; padding-right: 46px; }
+:root[dir="rtl"] .find-box > input { padding-right: 6px; padding-left: 24px; }
+:root[dir="rtl"] .find-clear { right: auto; left: 2px; }
+:root[dir="rtl"] .find-icon { left: auto; right: 8px; }
+:root[dir="rtl"] .find-box.with-icon > input { padding-left: 24px; padding-right: 28px; }
+:root[dir="rtl"] .acct-start { right: auto; left: 10px; }
+:root[dir="rtl"] .start-box:has(.acct-start) h1 { padding-right: 0; padding-left: 32px; }
+:root[dir="rtl"] .fb-dot { right: auto; left: 3px; }
+:root[dir="rtl"] .fb-thumb-x { right: auto; left: 2px; }
+:root[dir="rtl"] .cm-note { left: auto; right: 8px; }
+:root[dir="rtl"] .cm-trips-tick { margin-right: 0; margin-left: 4px; }
+
+/* map overlays: keep MapLibre canvas/controls LTR, mirror the game's own map corners */
+:root[dir="rtl"] #map .maplibregl-canvas-container,
+:root[dir="rtl"] #map .maplibregl-control-container { direction: ltr; }
+:root[dir="rtl"] .map-top-left { left: auto; right: 10px; }
+:root[dir="rtl"] .map-sky { right: auto; left: 10px; }
+:root[dir="rtl"] .sky-like p { text-align: left; }
+:root[dir="rtl"] .holiday-dot { margin: 0 0 2px 5px; }
+:root[dir="rtl"] .no-market-note { padding: 4px 10px 4px 4px; }
+
+/* phone layout overrides in RTL */
+@media (max-width: 760px) {
+  :root[dir="rtl"] #dock { border-left: 0; border-top: 1px solid var(--rule); }
+  :root[dir="rtl"] #topbar .clock { padding-right: 0; border-right: 0; }
+  :root[dir="rtl"] .help-panel { right: 0; border-left: 0; border-right: 0; }
+}

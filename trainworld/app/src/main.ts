@@ -10,6 +10,9 @@
 // T-4126: before anything reads storage
 import "./game/trackStorage";
 import "./ui/style.css";
+import "./ui/style-inspector.css";
+import "./ui/style-main.css";
+import "./ui/style-screens.css";
 import "./ui/zenmaru.css";
 // each language's font faces (T-2636); here, not in i18n/index.ts, which the workers import and where CSS injection throws
 import "./i18n/huninn.css";

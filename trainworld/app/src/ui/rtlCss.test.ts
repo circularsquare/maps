@@ -1,9 +1,14 @@
-// T-5404: style.css mirrors for Arabic in one of two ways per rule: the base rule in logical terms (start, end,
+// T-5404: the style files (style*.css) mirror for Arabic in one of two ways per rule: the base rule in logical terms (start, end,
 // inline), or physical terms with a `:root[dir="rtl"]` copy that swaps them. Both on one selector flips it twice,
 // which is how the schedule's and ledger's columns lost their gaps. Every override is checked against every base
 // rule with its selector, so the whole class is covered, not the reported tables.
 // Run with: npx vite-node src/ui/rtlCss.test.ts
-import style from "./style.css?raw";
+import base1 from "./style.css?raw";
+import base2 from "./style-inspector.css?raw";
+import base3 from "./style-main.css?raw";
+import base4 from "./style-screens.css?raw";
+
+const style = [base1, base2, base3, base4].join("\n");
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
