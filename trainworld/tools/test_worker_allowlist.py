@@ -27,7 +27,9 @@ import brief  # noqa: E402
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
 import watch  # noqa: E402
+import testroot  # noqa: E402
 import worker_allowlist as wl  # noqa: E402
+import twpaths  # noqa: E402
 
 ALLOWED = [
     "python trainworld/tools/agent_cargo.py test",
@@ -43,7 +45,6 @@ ALLOWED = [
     "python trainworld/tools/test_tasks.py",
     "python trainworld/pipeline/test_seams.py",
     "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
-    wl._bash_path(f"{wl.MAPS.as_posix()}/{wl.VENV_PY}") + " trainworld/tools/changelog.py add x --task T-1 --by w",
     "python trainworld/pipeline/seams.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
     "node trainworld/checks/line-limit.mjs",
@@ -109,9 +110,8 @@ def rules():
 def parked_patches(test):
     """Patch files under artifacts/trainworld/ for the git apply rule (P11), removed after the test: good touches a sim
     file, the rest a bookkeeping doc, a linked folder, CLAUDE.md after -p1 drops x/, and .git; missing is not there."""
-    import shutil
-    d = tempfile.mkdtemp(dir=wl.MAPS / "artifacts" / "trainworld")
-    test.addCleanup(shutil.rmtree, d, True)
+    d = twpaths.maps() / "artifacts" / "trainworld" / "parked"
+    d.mkdir(parents=True, exist_ok=True)
     out = {}
     for name, (old, new) in {"good": ("a/trainworld/sim/src/x.rs", "b/trainworld/sim/src/x.rs"),
                              "docs": ("a/trainworld/TASKS.md", "b/trainworld/TASKS.md"),
@@ -126,7 +126,13 @@ def parked_patches(test):
     return out
 
 
-class SharedRules(unittest.TestCase):
+class Rooted(unittest.TestCase):
+    """The rules name the maps root: a test's own (testroot), so its parked patches never land in the real artifacts/."""
+    def setUp(self):
+        testroot.make(self)
+
+
+class SharedRules(Rooted):
     def test_both_runners_render_the_shared_lists(self):
         g, c = rules()
         for r in wl.agy_allow(gemini_agent.agy_session.SEP, gemini_agent.agy_session.SAFE, gemini_agent.agy_session.ARG):
@@ -139,7 +145,8 @@ class SharedRules(unittest.TestCase):
             self.assertIn(r, c["deny"])
 
     def test_same_verdicts_for_both(self):
-        for cmd in ALLOWED:
+        venv_changelog = wl._bash_path(f"{twpaths.maps().as_posix()}/{wl.VENV_PY}") + " trainworld/tools/changelog.py add x --task T-1 --by w"
+        for cmd in ALLOWED + [venv_changelog]:
             self.assertEqual(wl.verdict(cmd), {"gemini": True, "claude": True}, cmd)
         for cmd in DENIED:
             self.assertEqual(wl.verdict(cmd), {"gemini": False, "claude": False}, cmd)
@@ -183,7 +190,7 @@ class SharedRules(unittest.TestCase):
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), both)
 
     def test_scratch_folder_is_written_and_runs_only_own_scripts_on_the_venv(self):
-        mine, py = wl.scratch_dir("mine"), f"{wl.MAPS.as_posix()}/{wl.VENV_PY}"
+        mine, py = wl.scratch_dir("mine"), f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         for cmd in (f"{py} -I {mine}/repro.py", f"{py} {mine}/geos_version.py", f"{py} -I {mine}/peek.py a.json --zone uz",
                     f"{wl.VENV_PY} -I {mine}/repro.py", wl._bash_path(py) + f" {wl._bash_path(mine)}/repro.py",
@@ -215,7 +222,7 @@ class SharedRules(unittest.TestCase):
         near misses refused."""
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         claude_only = {"gemini": False, "claude": True}
-        trees, maps = f"{wl.TREES.as_posix()}", wl.MAPS.as_posix()
+        trees, maps = wl.trees_posix(), twpaths.maps().as_posix()
         parked = parked_patches(self)
         patch, diff = parked["good"], parked["good"][:-len("patch")] + "diff"
         cases = [
@@ -381,10 +388,10 @@ class SharedRules(unittest.TestCase):
         save = {"command": f"python trainworld/checks/save_net.py a.save {wl.scratch_dir('mine')}/n.net"}
         self.assertEqual(self.hook(save, "--worker", cwd=tree), 0)
         self.assertEqual(self.hook(save, "--worker", cwd="C:/m/.tw-trees/other"), 2)
-        run = {"command": f"{wl.MAPS.as_posix()}/{wl.VENV_PY} -I {wl.scratch_dir('mine')}/repro.py"}
+        run = {"command": f"{twpaths.maps().as_posix()}/{wl.VENV_PY} -I {wl.scratch_dir('mine')}/repro.py"}
         self.assertEqual(self.hook(run, "--worker", cwd=tree), 0)
         self.assertEqual(self.hook(run, "--worker", cwd="C:/m/.tw-trees/other"), 2)
-        sub = {"command": f"{wl.MAPS.as_posix()}/{wl.VENV_PY} {wl.scratch_dir('mine')}/a/repro.py"}
+        sub = {"command": f"{twpaths.maps().as_posix()}/{wl.VENV_PY} {wl.scratch_dir('mine')}/a/repro.py"}
         self.assertEqual(self.hook(sub, "--worker", cwd=tree), 2)
         for tool, want in (("Read", 0), ("Grep", 0), ("Edit", 2), ("Write", 2), ("NotebookEdit", 2), (None, 2)):   # P12
             for p in (f"{tree}/trainworld/TASKS.md", f"{tree}/trainworld/data/x.json", f"{tree}/artifacts/trainworld/a.md"):
@@ -400,15 +407,13 @@ class SharedRules(unittest.TestCase):
         self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
 
-class BriefCommands(unittest.TestCase):
+class BriefCommands(Rooted):
     def build(self, ids="none"):
-        with tempfile.TemporaryDirectory() as d:
-            root = os.path.join(d, "trainworld")
-            os.makedirs(os.path.join(root, "notes"))
-            Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
-            a = argparse.Namespace(task="T-1", kind="tooling", model="opus", tree="t1", port=6123, ids=ids,
-                                   decisions=None, invariant=False, todo=None, change=None, max_branches=None)
-            return brief.build(a, root)
+        root = twpaths.main()
+        Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
+        a = argparse.Namespace(task="T-1", kind="tooling", model="opus", tree="t1", port=6123, ids=ids,
+                               decisions=None, invariant=False, todo=None, change=None, max_branches=None)
+        return brief.build(a, str(root))
 
     def test_every_command_the_brief_gives_is_allowed(self):
         for ids in ("none", "T-2"):

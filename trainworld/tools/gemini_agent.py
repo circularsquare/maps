@@ -30,8 +30,8 @@ timeout too; `stop` does it after killing the runner) runs `play.mjs stop --port
 pids and port recorded in state.json, nothing broader. If the game can't be opened the agent is told and works without.
 The runner dying hard leaves the game to its --idle stop. Quoted arguments pass the command rules (agy_session.ARG: "..."
 without $ or backtick, '...'): git grep -e "a" -e "b", git grep -E "a|b", play.mjs do '<js>'; an unquoted | ; & ( ) { } is
-still refused. TW_MAPS_ROOT (env) points trees, runs, venv and cores.py at the main maps root, to try a copy of this file
-from a worktree.
+still refused. Trees, runs, venv and cores.py are the main maps root's (tools/twpaths.py), also from a worktree's copy of
+this file.
 
 What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
 - Its tools are only those of the custom agent trainworld-coder (written to ~/.gemini/config/agents/ each run): read,
@@ -70,15 +70,22 @@ import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 
 TW = HERE.parent
-MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)   # the maps root (trees, runs, venv, cores.py); set only to try a copy of this file from a worktree (T-4261)
-TREES = MAPS / ".tw-trees"
-RUNS = MAPS / "artifacts" / "trainworld" / "gemini" / "agents"
 ROUNDS = TW / "notes" / "gemini-agent-rounds.json"
-PY = MAPS / "venv" / "Scripts" / "python.exe"
+
+
+def trees_dir():
+    return twpaths.maps() / ".tw-trees"
+
+
+def runs_dir():
+    return twpaths.maps() / "artifacts" / "trainworld" / "gemini" / "agents"
+
+
 ASK_ROUNDS = 3                     # her 11-25: ask the first three runs about their permissions
 MARK = "END OF REPORT"
 ANS_MARK = "END OF ANSWER"
@@ -119,7 +126,7 @@ def settings(tree=None):
                 *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
-                "read_file(%s)" % MAPS.as_posix(),
+                "read_file(%s)" % twpaths.maps().as_posix(),
             ],
             "deny": agy_session.backstop_rules(agent_tree=False) + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny(tree)
@@ -174,8 +181,8 @@ def hidden():
     return {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
 
 
-def sh(cmd, cwd=MAPS, timeout=600):
-    r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+def sh(cmd, cwd=None, timeout=600):
+    r = subprocess.run(cmd, cwd=str(cwd or twpaths.maps()), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, **hidden())
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
@@ -290,15 +297,16 @@ def _play_error(out, vite_log):
 
 
 def _resolve_game(tree, what):
-    """Resolve a .save path against tree, MAPS, and trainworld/ so bare names like T-007-real-nyc.save work in worktrees."""
+    """Resolve a .save path against tree, the maps root, and trainworld/ so bare names like T-007-real-nyc.save work in worktrees."""
     if not what or not what.lower().endswith(".save"):
         return what
     p = Path(what)
     if p.is_absolute():
         return str(p)
-    candidates = [tree / what, MAPS / what]
+    maps = twpaths.maps()
+    candidates = [tree / what, maps / what]
     if len(p.parts) == 1:
-        candidates += [tree / "trainworld" / what, MAPS / "trainworld" / what]
+        candidates += [tree / "trainworld" / what, maps / "trainworld" / what]
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate.resolve())
@@ -367,7 +375,7 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     if not (tree / ".git").exists():
         raise RuntimeError("no tree at %s (make it with agent-tree.mjs new, or pass --new-tree)" % tree)
     if a.task:
-        code, out = sh([str(PY), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
+        code, out = sh([str(twpaths.maps() / "venv" / "Scripts" / "python.exe"), str(TW / "tools" / "tasks.py"), "start", a.task, "--agent", a.name,
                         "--model", a.model, "--tree", a.tree])
         say("tasks.py start: exit %d %s" % (code, out.strip()))
     brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
@@ -452,7 +460,7 @@ def scribe_settings(note_path):
 
 def run(a):
     win_pin.pin_self()
-    run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
+    run_dir = Path(a.run_dir) if a.run_dir else runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
     state = {"name": a.name, "pid": os.getpid(), "status": "running", "started": now(), "tree": a.tree,
@@ -464,7 +472,7 @@ def run(a):
         runner_log.write("%s %s\n" % (now(), msg))
         runner_log.flush()
 
-    tree = TREES / a.tree
+    tree = trees_dir() / a.tree
     t0 = time.time()
     sess, wrap, text, status = None, None, "", "failed"
     before, started = None, False
@@ -580,7 +588,7 @@ def runs_in(runs_dir):
 
 
 def runs():
-    return runs_in(RUNS)
+    return runs_in(runs_dir())
 
 
 RECENT_H = 24      # `list` without --all: live runs and those started this long ago at most (T-5500)
@@ -620,8 +628,8 @@ def list_runs(runs_dir, all_=False):
 
 
 def alive(pid):
-    if str(MAPS) not in sys.path:
-        sys.path.append(str(MAPS))
+    if str(TW.parent) not in sys.path:   # this checkout's cores.py (code only: it finds the ledger itself)
+        sys.path.append(str(TW.parent))
     import cores
     return cores.alive(int(pid))
 
@@ -631,7 +639,7 @@ def spawn_detached(run_dir, args):
     # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached process has no console, so the venv's python.exe redirector and
     # every console program the run starts would each open a window on her screen; a hidden console is inherited.
     flags = 0x08000000 | 0x200 | 0x01000000  # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, CREATE_BREAKAWAY_FROM_JOB
-    kw = dict(cwd=str(MAPS), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
+    kw = dict(cwd=str(twpaths.maps()), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
     try:
         subprocess.Popen(args, creationflags=flags, **kw)
     except OSError:                       # a job that forbids breakaway: still detached from this console
@@ -640,7 +648,7 @@ def spawn_detached(run_dir, args):
 
 def start(a):
     win_pin.pin_self()
-    run_dir = RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
     args = [sys.executable, str(Path(os.path.abspath(__file__))), "run", a.name, "--brief", str(Path(os.path.abspath(a.brief))),
             "--tree", a.tree, "--timeout", str(a.timeout), "--model", a.model,
@@ -668,7 +676,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
     for r in live:
         if alive(r["pid"]):
             end_tree(r["pid"])
-        close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))
+        close_game(trees_dir() / r["tree"], r.get("game"), lambda m: print(m))
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
         extra = {"session": session} if session else {}
         rec = reports.Box(str(TW)).add(name, text, task=r.get("task"), kind=kind, model=r.get("model"),
@@ -682,7 +690,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
 
 
 def stop(a):
-    return stop_runs(RUNS, a.name, "gemini", "agy.log", "Gemini")
+    return stop_runs(runs_dir(), a.name, "gemini", "agy.log", "Gemini")
 
 
 def parse_agent_cli(description, default_model, model_choices=None, add_extra=None, add_commands=None):
@@ -733,7 +741,7 @@ def main():
         return start(a) if a.cmd == "start" else run(a)
     if a.cmd == "stop":
         return stop(a)
-    list_runs(RUNS, a.all)
+    list_runs(runs_dir(), a.all)
     return 0
 
 

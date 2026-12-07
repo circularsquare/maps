@@ -35,10 +35,8 @@ def make(test):
     tw = base / "trainworld"
     (tw / "notes").mkdir(parents=True)
     twpaths.mark_test(base)
-    os.environ.pop("CORES_LEDGER", None)
-    shared_lock.LOCKS = shared_lock._dir(tw)            # a lock taken without a root
     paths = {f"rebuildq.{n}": getattr(rebuildq, n) for n in rebuildq.ROOT_PATHS}
-    paths.update({"watch.TW": watch.tw(), "cores ledger": cores.ledger_path(), "shared_lock.LOCKS": shared_lock.LOCKS})
+    paths.update({"watch.TW": watch.tw(), "cores ledger": cores.ledger_path(), "a lock without a root": shared_lock._dir(None)})
     outside = [f"{k} = {p}" for k, p in paths.items() if not inside(p, base)]
     if outside:
         raise RuntimeError(f"test paths outside {base}, nothing ran: " + "; ".join(outside))

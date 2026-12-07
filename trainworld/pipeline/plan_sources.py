@@ -45,15 +45,24 @@ from country_rules import (  # noqa: E402
     SOLVE_REGIONS,
     ZONE_RULES,
 )
-from maps_root import MAPS  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
+sys.path.append(str(Path(__file__).resolve().parents[1] / "tools"))
+import twpaths  # noqa: E402  (the main checkout: an agent tree lacks citybrowser/)
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/worldplan"
 WORK = ROOT / "data/work/worldplan"
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "pipeline/world_plan.json"
-ARTIFACTS = MAPS / "artifacts/trainworld"
-UCDB = MAPS / "citybrowser/data/GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A.gpkg"
+UCDB_LAYER = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
+
+
+def artifacts():
+    return twpaths.maps() / "artifacts/trainworld"
+
+
+def ucdb():
+    return twpaths.maps() / f"citybrowser/data/{UCDB_LAYER}.gpkg"
+
 ITL3 = ROOT / "data/raw/tier0/itl3_jan2025_uk_bgc.geojson"
 NE = ROOT / "data/raw/world_field/ne_10m_admin_0_countries.zip"
 NE_PLACES = ROOT / "data/raw/world_field/ne_10m_populated_places_simple.zip"
@@ -554,9 +563,9 @@ def load_fua():
 
 def load_ucdb(ne):
     """GHSL's urban centres, their centroids by id, and each one's country."""
-    lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
-    uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"])
-    cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+    src = ucdb()
+    uc = pyogrio.read_dataframe(src, layer=UCDB_LAYER, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"])
+    cen = pyogrio.read_dataframe(src, layer="UC_centroids")
     cen = dict(zip(cen.ID_UC_G0, cen.geometry))
     return uc, cen, iso_at(ne, STRtree([g for _, g in ne]), [cen[i] for i in uc.ID_UC_G0])
 

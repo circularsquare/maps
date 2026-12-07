@@ -18,10 +18,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
-MAPS = TW.parent
 sys.path.insert(0, str(TW / "tools"))
 
 import run_history  # noqa: E402
+import twpaths  # noqa: E402
 
 AREAS = [
     ("track", "Track and stations"),
@@ -188,7 +188,8 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 def cores():
     """The ledger as `cores.py list` prints it: claims, claimed, cap, machine."""
     try:
-        out = subprocess.run([sys.executable, str(MAPS / "cores.py"), "list"], cwd=MAPS,
+        maps = twpaths.maps()
+        out = subprocess.run([sys.executable, str(maps / "cores.py"), "list"], cwd=maps,
                              capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return None
@@ -209,7 +210,7 @@ def cores():
 def rebuild_queue():
     """The rebuild queue as `rebuildq.py status --json` gives it (running, queued, waits, last), or None."""
     try:
-        out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=MAPS,
+        out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=twpaths.maps(),
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
                              creationflags=_NO_WINDOW).stdout
         return json.loads(out)
@@ -219,7 +220,7 @@ def rebuild_queue():
 
 def git_head():
     try:
-        out = subprocess.run(["git", "rev-parse", "--short", "master"], cwd=MAPS,
+        out = subprocess.run(["git", "rev-parse", "--short", "master"], cwd=twpaths.maps(),
                              capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW)
         return out.stdout.strip() or None if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
@@ -237,7 +238,7 @@ def filter_live_agents(agents, root=TW, alive_fn=None):
 def worktrees():
     """git worktrees: [{name (folder), branch, date (last commit, ISO), main}]; [] if git fails."""
     try:
-        out = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=MAPS,
+        out = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=twpaths.maps(),
                              capture_output=True, text=True, timeout=10, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return []

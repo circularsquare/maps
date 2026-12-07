@@ -17,6 +17,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import agent_cargo  # noqa: E402
+import testroot  # noqa: E402
 
 
 class DemandTouchedTests(unittest.TestCase):
@@ -92,6 +93,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
 
     def _run_main(self, argv):
+        testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
             agent_cargo.SIM = tmp
@@ -286,24 +288,23 @@ class TreeFlagTests(unittest.TestCase):
     def test_set_tree_updates_module_paths_and_main_uses_it(self):
         orig = (agent_cargo.TREE, agent_cargo.MAPS_CORES, agent_cargo.SIM, agent_cargo.APP)
         try:
-            with tempfile.TemporaryDirectory() as tmp:
-                main_cores = Path(tmp) / "cores.py"
-                main_cores.write_text("# cores\n", encoding="utf-8")
-                tree = Path(tmp) / ".tw-trees" / "demo-2"
-                tree.mkdir(parents=True)
-                (tree / ".git").write_text("gitdir: ../../.git/worktrees/demo-2\n", encoding="utf-8")
+            maps = testroot.make(self).parent
+            main_cores = maps / "cores.py"
+            main_cores.write_text("# cores\n", encoding="utf-8")
+            tree = maps / ".tw-trees" / "demo-2"
+            tree.mkdir(parents=True)
+            (tree / ".git").write_text("gitdir: ../../.git/worktrees/demo-2\n", encoding="utf-8")
 
-                with mock.patch.object(agent_cargo, "maps_root", return_value=tmp), \
-                     mock.patch.object(agent_cargo.win_pin, "pin_self"), \
-                     mock.patch.object(agent_cargo, "tested", return_value=0) as m_tested:
-                    with self.assertRaises(SystemExit) as cm:
-                        agent_cargo.main(["--tree", "demo-2", "tested"])
-                    self.assertEqual(cm.exception.code, 0)
-                    m_tested.assert_called_once()
-                    self.assertEqual(agent_cargo.TREE, os.path.abspath(str(tree)))
-                    self.assertEqual(agent_cargo.SIM, os.path.join(os.path.abspath(str(tree)), "trainworld", "sim"))
-                    self.assertEqual(agent_cargo.APP, os.path.join(os.path.abspath(str(tree)), "trainworld", "app"))
-                    self.assertEqual(agent_cargo.MAPS_CORES, str(main_cores))
+            with mock.patch.object(agent_cargo.win_pin, "pin_self"), \
+                 mock.patch.object(agent_cargo, "tested", return_value=0) as m_tested:
+                with self.assertRaises(SystemExit) as cm:
+                    agent_cargo.main(["--tree", "demo-2", "tested"])
+                self.assertEqual(cm.exception.code, 0)
+                m_tested.assert_called_once()
+                self.assertEqual(agent_cargo.TREE, os.path.abspath(str(tree)))
+                self.assertEqual(agent_cargo.SIM, os.path.join(os.path.abspath(str(tree)), "trainworld", "sim"))
+                self.assertEqual(agent_cargo.APP, os.path.join(os.path.abspath(str(tree)), "trainworld", "app"))
+                self.assertEqual(agent_cargo.MAPS_CORES, str(main_cores))
         finally:
             agent_cargo.TREE, agent_cargo.MAPS_CORES, agent_cargo.SIM, agent_cargo.APP = orig
 

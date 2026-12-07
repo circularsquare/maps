@@ -16,20 +16,19 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { constants as osConstants, cpus, getPriority, setPriority } from 'node:os';
-import { basename } from 'node:path';
+import path, { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { maps } from './twpaths.mjs';
 
 // cores.py finds the shared ledger itself from a worktree; the registry of which cores each check holds is the main tree's
 const TREE = fileURLToPath(new URL('../../', import.meta.url));
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+[\\/]?$/, '/').replace(/[\\/]\.tw-snap[\\/]?$/, '/');
-const ARTIFACTS = MAPS + 'artifacts/trainworld/';
 const WIN_PIN = TREE + 'trainworld/tools/win_pin.py';
 
-const registryPath = () => process.env.TW_CORE_REGISTRY || (ARTIFACTS + 'check-cores.json');
-const ledgerPath = () => process.env.CORES_LEDGER || (MAPS + 'cores.json');
+const registryPath = () => process.env.TW_CORE_REGISTRY || path.join(maps(), 'artifacts/trainworld/check-cores.json');
+const ledgerPath = () => path.join(maps(), 'cores.json');
 const pythonExe = () => {
   if (process.env.TW_PYTHON) return process.env.TW_PYTHON;
-  const venv = MAPS + 'venv/Scripts/python.exe';
+  const venv = path.join(maps(), 'venv/Scripts/python.exe');
   return existsSync(venv) ? venv : 'python';
 };
 let PLAN = null;

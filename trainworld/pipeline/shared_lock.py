@@ -30,8 +30,10 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-LOCKS = ROOT / "data/work/world_run/locks"
+CHECKOUT = Path(__file__).resolve().parents[2]   # this file's checkout: code (cores.py, tools/twpaths.py), never data
+sys.path.append(str(CHECKOUT / "trainworld" / "tools"))
+import twpaths  # noqa: E402
+
 WAIT_SAY_S = 5.0
 
 _guard = threading.Lock()
@@ -39,7 +41,7 @@ _mine = {}  # path -> [RLock, depth, fd]
 
 
 def _dir(root):
-    return Path(root) / "data/work/world_run/locks" if root else LOCKS
+    return Path(root or twpaths.tree()) / "data/work/world_run/locks"
 
 
 def _try(fd):
@@ -164,8 +166,8 @@ def pid_alive(pid):
     """Whether process `pid` runs (the core ledger's check, cores.py at the maps root)."""
     if not pid:
         return False
-    if str(ROOT.parent) not in sys.path:
-        sys.path.append(str(ROOT.parent))
+    if str(CHECKOUT) not in sys.path:
+        sys.path.append(str(CHECKOUT))
     import cores
     return cores.alive(int(pid))
 
@@ -187,7 +189,7 @@ def lock_file_live(path, limit_s=45 * 60):
     return age <= limit_s and pid_alive(pid)
 
 
-def app_busy(root=ROOT):
+def app_busy(root):
     """T-4571, T-4881: why root's app/ is not fit to read now, or None. checks/agent-tree.mjs holds data/work/landing.lock from
     before a landing's merge until its commit is in, and a process whose landing changed sim/ keeps
     data/work/wasm-rebuild/<pid>.json until it has rebuilt the main tree's WASM (the same rule as its wasmMarkers)."""
@@ -200,7 +202,7 @@ def app_busy(root=ROOT):
     return None
 
 
-def wait_app(root=ROOT, say=None):
+def wait_app(root, say=None):
     """Waits while app_busy(root) gives a reason (readers of the main tree's app/ and WASM: a gate's app/ copy, the corridor
     file, freeze.py build of the main tree); says each reason once."""
     said = None

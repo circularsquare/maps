@@ -520,7 +520,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `gemini_agent.py`, `gemini_audit.py`, `claude_agent.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini/Claude agents, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, chained jobs, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (handoff.py status, watch.py)
-- `twpaths.py`, `testroot.py`: the maps root, main tree and shared data, asked at each use (refused to a test without its own root, and the main tree to a worker run); a test's own root
+- `twpaths.py` (`checks/twpaths.mjs` its twin), `testroot.py`: the maps root, main tree, shared data and own tree, asked at each use (refused to a test without its own root, and the main tree to a worker run); a test's own root
 - `mcp_server.mjs`: local stdio MCP server for `window.trainsworld.bridge`
 
 ### Benches, deploy and tables
@@ -555,7 +555,7 @@ Playbooks: `docs/adding-a-country.md`, `docs/world-run.md`, `docs/adding-a-city-
 ### Core build and enrichment
 
 - `build_city.py`: builds city packs into `data/packs/` and US boundaries
-- `simbin.py`, `packio.py`, `maps_root.py`, `shared_lock.py`, `netget.py`: sim runner, atomic pack I/O, root path, locks, retried fetches
+- `simbin.py`, `packio.py`, `shared_lock.py`, `netget.py`: sim runner, atomic pack I/O, locks, retried fetches
 - `read_pack.py`, `look_pack.py`, `look_water.py`, `readsave.py`: pack/save inspection and debug images
 - `coarse_zones.py`, `merge_cells.py`: 4 km coarsening and final res-9 -> res-8 merge (`--undo`, `--through`)
 - `routes.py`, `parts_run.py`: routed walks/drives and land-part splits

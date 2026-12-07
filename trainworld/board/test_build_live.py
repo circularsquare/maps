@@ -25,16 +25,15 @@ import build  # noqa: E402
 import gemini_agent  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
+import testroot  # noqa: E402
 
 LOCAL = "%Y-%m-%d %H:%M:%S"
 
 
 class BoardSelfHealTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.maps = Path(self.tmp.name)
-        self.root = self.maps / "trainworld"
-        (self.root / "notes").mkdir(parents=True)
+        self.root = testroot.make(self)
+        self.maps = self.root.parent
         (self.root / "TASKS.md").write_text(
             "# Tasks\n\n"
             "- T-1 [P2] {L:x} First task. (taking, 2026-12-06, agent alpha)\n"
@@ -42,9 +41,6 @@ class BoardSelfHealTests(unittest.TestCase):
             encoding="utf-8",
         )
         (self.root / "LINES.md").write_text("## Ops {area:ops}\n- x | X | about\n", encoding="utf-8")
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def _write_state(self, kind, name, status, pid=None, offset_s=0):
         d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
@@ -85,7 +81,6 @@ class BoardSelfHealTests(unittest.TestCase):
         runs_dir = self.maps / "artifacts" / "trainworld" / "gemini" / "agents"
         self._write_state("gemini", "alpha", "running", pid=99999999)
         with mock.patch.object(gemini_agent, "TW", self.root), \
-                mock.patch.object(gemini_agent, "TREES", self.maps / ".tw-trees"), \
                 mock.patch.object(gemini_agent, "alive", return_value=False), \
                 mock.patch.object(gemini_agent, "close_game"), \
                 redirect_stdout(io.StringIO()):

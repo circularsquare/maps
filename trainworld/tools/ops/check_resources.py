@@ -32,10 +32,15 @@ import sys
 import time
 import urllib.request
 
-MAPS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-SHONEI = os.path.join(MAPS, "..", "shonei-server")
-WEBSITE = os.path.join(MAPS, "..", "website")
-HISTORY = os.path.join(MAPS, "artifacts", "trainworld", "ops", "history.jsonl")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import twpaths  # noqa: E402
+
+
+def beside_maps(*parts):
+    """A path beside the maps root (shonei-server, website): the main checkout's, also from a worktree."""
+    return os.path.join(os.path.dirname(str(twpaths.maps())), *parts)
+
+
 SERVER = "root@5.161.112.237"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", SERVER]
 UA = {"User-Agent": "ops-check"}
@@ -83,7 +88,7 @@ def code_limits():
     for name, (fname, default) in CODE_LIMITS.items():
         out[name], src[name] = default, f"default (no {fname})"
         try:
-            text = open(os.path.join(SHONEI, fname), encoding="utf-8").read()
+            text = open(beside_maps("shonei-server", fname), encoding="utf-8").read()
         except OSError:
             continue
         m = re.search(rf"\b{name}\s*(?:int64|int)?\s*=\s*([0-9_]+)(?:\s*<<\s*([0-9]+))?", text)
@@ -91,7 +96,7 @@ def code_limits():
             out[name] = int(m.group(1).replace("_", "")) << int(m.group(2) or 0)
             src[name] = f"{fname} {name}"
     try:
-        text = open(os.path.join(SHONEI, "noritetsu.go"), encoding="utf-8").read()
+        text = open(beside_maps("shonei-server", "noritetsu.go"), encoding="utf-8").read()
         m = re.search(r"newAccounts:\s*rate\.NewLimiter\(perHour\((\d+)\)", text)
         out["noriSignupsPerHour"], src["noriSignupsPerHour"] = (int(m.group(1)), "noritetsu.go newAccounts") if m else (300, "default")
     except OSError:
@@ -386,13 +391,13 @@ def domain_days(name):
 
 
 def website_repo():
-    url = subprocess.run(["git", "-C", WEBSITE, "remote", "get-url", "origin"], capture_output=True, text=True).stdout
+    url = subprocess.run(["git", "-C", beside_maps("website"), "remote", "get-url", "origin"], capture_output=True, text=True).stdout
     m = re.search(r"github\.com[:/](.+?)(?:\.git)?\s*$", url)
     return m.group(1) if m else None
 
 
 def site_bytes():
-    r = subprocess.run(["git", "-C", WEBSITE, "ls-tree", "-r", "-l", "HEAD"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", beside_maps("website"), "ls-tree", "-r", "-l", "HEAD"], capture_output=True, text=True)
     tot = 0
     for line in r.stdout.splitlines():
         p = line.split(None, 4)
@@ -402,7 +407,7 @@ def site_bytes():
 
 
 def newest_wasm():
-    d = os.path.join(WEBSITE, "trainsworld", "assets")
+    d = beside_maps("website", "trainsworld", "assets")
     try:
         files = [f for f in os.listdir(d) if f.endswith(".wasm")]
     except OSError:
@@ -464,7 +469,7 @@ class PackRow(Row):
         return self.packs_flag
 
 
-def packs_row(maps_root=MAPS):
+def packs_row(maps_root):
     """T-5435: HEAD's game json against data/packs, what the next 8800 build or publish would ship."""
     ops_dir = os.path.dirname(os.path.abspath(__file__))
     if ops_dir not in sys.path:
@@ -477,7 +482,7 @@ def packs_row(maps_root=MAPS):
                    "; ".join([r.short(), *r.lines()]), report=r)
 
 
-def worktrees_row(maps_root=MAPS, **scan_kwargs):
+def worktrees_row(maps_root, **scan_kwargs):
     ops_dir = os.path.dirname(os.path.abspath(__file__))
     if ops_dir not in sys.path:
         sys.path.insert(0, ops_dir)
@@ -526,6 +531,8 @@ def main():
     ap.add_argument("--no-history", action="store_true", help="do not append this run to the history file")
     a = ap.parse_args()
     now = time.time()
+    maps = str(twpaths.maps())
+    history_file = os.path.join(maps, "artifacts", "trainworld", "ops", "history.jsonl")
     lim, lim_src = code_limits()
     rows, errors = [], []
 
@@ -745,28 +752,28 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import disk
         import shutil
-        du = shutil.disk_usage(MAPS)
+        du = shutil.disk_usage(maps)
         free = du.free / disk.GB
         lvl = disk.level(free)
-        rows.append(FreeRow("home", f"drive {os.path.splitdrive(MAPS)[0] or '/'}", du.used, None, "B", None,
+        rows.append(FreeRow("home", f"drive {os.path.splitdrive(maps)[0] or '/'}", du.used, None, "B", None,
                             f"{free:.1f} GB free; LOW under {disk.WARN_GB} GB, URGENT under {disk.URGENT_GB} GB", level=lvl))
     except Exception as e:
         errors.append(f"local disk: {e}")
 
     # stale unowned .tw-trees/ folders (>24 h) and prunable ghost worktree entries (T-5283)
     try:
-        rows.append(worktrees_row(MAPS))
+        rows.append(worktrees_row(maps))
     except Exception as e:
         errors.append(f"local worktrees: {e}")
     try:
-        rows.append(packs_row(MAPS))
+        rows.append(packs_row(maps))
     except (Exception, SystemExit) as e:  # load_game's SystemExit: a check that cannot run is an error line, not the end
         errors.append(f"city packs: {e}")
 
     # history-based growth for the rows that have none yet
     history = []
     try:
-        history = [json.loads(l) for l in open(HISTORY, encoding="utf-8") if l.strip()]
+        history = [json.loads(l) for l in open(history_file, encoding="utf-8") if l.strip()]
     except OSError:
         pass
     for r in rows:
@@ -794,8 +801,8 @@ def main():
 
     rec = {"t": now, "used": {r.key: r.used for r in rows if r.used is not None}}
     if not a.no_history:
-        os.makedirs(os.path.dirname(HISTORY), exist_ok=True)
-        with open(HISTORY, "a", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(history_file), exist_ok=True)
+        with open(history_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec) + "\n")
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:

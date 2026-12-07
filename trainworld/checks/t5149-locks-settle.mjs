@@ -208,9 +208,18 @@ test('rebaseOnto auto-settles next.json UU conflict, parkChangelog revert, and e
   }
 });
 
+// agent-tree.mjs keeps landing.lock and wasm-rebuild/ in <maps root>/trainworld/data/work; a child given TW_TEST_ROOT
+// (checks/twpaths.mjs) takes a temp folder for the maps root, and tmp below is its work folder.
+const makeWork = (prefix) => {
+  const work = path.join(fs.mkdtempSync(path.join(os.tmpdir(), prefix)), 'trainworld', 'data', 'work');
+  fs.mkdirSync(work, { recursive: true });
+  return work;
+};
+const rootOf = (work) => path.resolve(work, '..', '..', '..');
+
 // --- 4. waitWasm never holds landing.lock while waiting on wasm-rebuild markers (T-5269) ---
 await testAsync('waitWasm releases landing.lock before waiting on a live wasm-rebuild marker', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5269-'));
+  const tmp = makeWork('tw-t5269-');
   const wasmDir = path.join(tmp, 'wasm-rebuild');
   const lockFile = path.join(tmp, 'landing.lock');
   fs.mkdirSync(wasmDir, { recursive: true });
@@ -232,7 +241,7 @@ await testAsync('waitWasm releases landing.lock before waiting on a live wasm-re
       cwd: MAPS,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
     });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d.toString('utf8'); });
@@ -249,13 +258,13 @@ await testAsync('waitWasm releases landing.lock before waiting on a live wasm-re
     assert.ok(out.includes('WAIT_DONE'), `expected WAIT_DONE; stdout=${out}`);
   } finally {
     try { holder.kill(); } catch { /* exited */ }
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
   }
 });
 
 // --- 5. Strict lock-order & --and handoff invariant (T-5375) ---
 await testAsync('holdLanding refuses to acquire landing.lock while holding a wasm-rebuild marker', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-guard-'));
+  const tmp = makeWork('tw-t5375-guard-');
   const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
   const code = [
     `import assert from 'node:assert/strict';`,
@@ -271,7 +280,7 @@ await testAsync('holdLanding refuses to acquire landing.lock while holding a was
       cwd: MAPS,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
     });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d.toString('utf8'); });
@@ -280,12 +289,12 @@ await testAsync('holdLanding refuses to acquire landing.lock while holding a was
     assert.equal(exitCode, 0, `guard child exited ${exitCode}: stdout=${out} stderr=${err}`);
     assert.ok(out.includes('GUARD_OK'), `expected GUARD_OK; stdout=${out}`);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
   }
 });
 
 await testAsync('runLandingRound keeps landing.lock across sim trees, defers wasm-rebuild until handoff, and handles later-tree failure', async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-handoff-'));
+  const tmp = makeWork('tw-t5375-handoff-');
   const lockFile = path.join(tmp, 'landing.lock');
   const wasmDir = path.join(tmp, 'wasm-rebuild');
   const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
@@ -339,7 +348,7 @@ await testAsync('runLandingRound keeps landing.lock across sim trees, defers was
       cwd: MAPS,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
     });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d.toString('utf8'); });
@@ -348,7 +357,7 @@ await testAsync('runLandingRound keeps landing.lock across sim trees, defers was
     assert.equal(exitCode, 0, `handoff child exited ${exitCode}: stdout=${out} stderr=${err}`);
     assert.ok(out.includes('HANDOFF_OK'), `expected HANDOFF_OK; stdout=${out}`);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(rootOf(tmp), { recursive: true, force: true });
   }
 });
 
@@ -395,7 +404,7 @@ await testAsync('concurrent --and + second finish shapes never deadlock across l
       cwd: MAPS,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+      env: { ...process.env, TW_TEST_ROOT: rootOf(tmp) },
     });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d.toString('utf8'); });
@@ -446,7 +455,7 @@ await testAsync('concurrent --and + second finish shapes never deadlock across l
   ];
 
   for (const shape of shapes) {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-shape-'));
+    const tmp = makeWork('tw-t5375-shape-');
     const procs = shape.workers.map((w) => runWorker(tmp, w));
     try {
       const timeoutMs = 15000;
@@ -464,7 +473,7 @@ await testAsync('concurrent --and + second finish shapes never deadlock across l
       assert.deepEqual(leftoverMarkers, [], `${shape.name}: wasm-rebuild markers must be cleaned up`);
     } finally {
       for (const p of procs) { try { p.child.kill(); } catch { /* exited */ } }
-      fs.rmSync(tmp, { recursive: true, force: true });
+      fs.rmSync(rootOf(tmp), { recursive: true, force: true });
     }
   }
 });

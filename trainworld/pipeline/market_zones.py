@@ -46,7 +46,7 @@ from build_city import R_EARTH
 from intercity import park_by_cell
 import market_rows
 import shared_lock
-from maps_root import MAPS
+import twpaths  # (on the path through shared_lock) the main checkout: an agent tree lacks flights/
 import simbin
 import borders
 
@@ -128,7 +128,12 @@ SITE_M, ZONE_M = 600, 6000
 # FR24 file, read here only: its terms forbid passing the data on, so only these choices leave it
 # (without it: large airports, no direct flights).
 OURAIRPORTS_CSV = ROOT / "data/raw/t142b/ourairports-airports.csv"
-FLIGHTS = MAPS / "flights/routes_fr24.json"
+
+
+def flights():
+    return twpaths.maps() / "flights/routes_fr24.json"
+
+
 AIR_RADIUS_KM, AIR_MIN_PAX, DIRECT_MIN_PAX, AIR_MAX = 150.0, 1e6, 5e4, 8
 AIR_SOURCE = "airports: OurAirports (public domain), chosen and flagged direct by FR24 passengers (maps/flights, offline, T-378)"
 
@@ -142,8 +147,8 @@ def airports_by_zone(reg, only=None):
             if r["scheduled_service"] == "yes" and r["type"] in ("large_airport", "medium_airport") and r["iata_code"]:
                 ports.append((r["iata_code"], float(r["longitude_deg"]), float(r["latitude_deg"]), r["type"]))
     pax, routes, fr = {}, {}, {}
-    if FLIGHTS.exists():
-        f = json.loads(FLIGHTS.read_text(encoding="utf-8"))
+    if flights().exists():
+        f = json.loads(flights().read_text(encoding="utf-8"))
         fr = {k: (v[0], v[1]) for k, v in f["airports"].items()}
         for a, b, n, *_ in f["routes"]:
             pax[a] = pax.get(a, 0) + n

@@ -116,7 +116,7 @@ def uc_centres():
     urban), Mollweide."""
     if not _UC:
         import pyogrio
-        df = pyogrio.read_dataframe(wp.UCDB, layer="GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A",
+        df = pyogrio.read_dataframe(wp.ucdb(), layer="GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A",
                                     columns=["ID_UC_G0", "GC_POP_TOT_2025", "GC_UCB_YOB_2025"])
         gs = [wp.polygonal(g) for g in df.geometry]
         _UC.extend([shapely.STRtree(gs), df.GC_POP_TOT_2025.to_numpy(float), [g.centroid for g in gs], gs,

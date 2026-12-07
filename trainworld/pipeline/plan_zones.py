@@ -45,7 +45,7 @@ from plan_sources import (  # noqa: E402
     OUT,
     REGISTRY,
     TOUCH_M,
-    UCDB,
+    UCDB_LAYER,
     UNIT_SHARE,
     WORK,
     ZONE_NAMES,
@@ -89,6 +89,7 @@ from plan_sources import (  # noqa: E402
     territory_whole,
     to_ll,
     to_moll,
+    ucdb,
 )
 
 # whole-country zones (T-723, docs/zones.md 2)
@@ -863,10 +864,9 @@ def reach_people(pop, pts, km):
 def city_units(units, ids, city_pop=None):
     """The units of `ids` holding the centroid of a GHSL urban centre (UCDB R2024A) of `city_pop`
     (CITY_POP) or more people (T-1191)."""
-    lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
-    uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_POP_TOT_2025"], read_geometry=False)
+    uc = pyogrio.read_dataframe(ucdb(), layer=UCDB_LAYER, columns=["ID_UC_G0", "GC_POP_TOT_2025"], read_geometry=False)
     big = set(uc.ID_UC_G0[uc.GC_POP_TOT_2025 >= (city_pop or CITY_POP)])
-    cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+    cen = pyogrio.read_dataframe(ucdb(), layer="UC_centroids")
     pts = [g for i, g in zip(cen.ID_UC_G0, cen.geometry) if i in big]
     if not ids or not pts:
         return set()
@@ -879,10 +879,9 @@ def city_fuas(zby, ids, city_pop=None):
     """T-1239: the units of `ids` with FUA_SHARE of their free people in the GHSL functional urban area
     of a city, the biggest urban centre (UCDB R2024A) inside it, of `city_pop` (CITY_POP) or more:
     {unit: (the FUA's name, the centre's centroid)}. Mission is in Abbotsford's."""
-    lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
-    uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_POP_TOT_2025"], read_geometry=False)
+    uc = pyogrio.read_dataframe(ucdb(), layer=UCDB_LAYER, columns=["ID_UC_G0", "GC_POP_TOT_2025"], read_geometry=False)
     upop = dict(zip(uc.ID_UC_G0, uc.GC_POP_TOT_2025))
-    cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+    cen = pyogrio.read_dataframe(ucdb(), layer="UC_centroids")
     cid, cpt = list(cen.ID_UC_G0), list(cen.geometry)
     ctree = STRtree(cpt)
     fua, fgeom = load_fua()
@@ -943,10 +942,9 @@ def fua_centres(iso, least, min_fua=None):
     centre polygon)], Mollweide."""
     floor = least if min_fua is None else min_fua
     fua, fgeom = load_fua()
-    lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
-    uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"])
+    uc = pyogrio.read_dataframe(ucdb(), layer=UCDB_LAYER, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"])
     ug = {i: (n, p, polygonal(g)) for i, n, p, g in zip(uc.ID_UC_G0, uc.GC_UCN_MAI_2025, uc.GC_POP_TOT_2025, uc.geometry)}
-    cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+    cen = pyogrio.read_dataframe(ucdb(), layer="UC_centroids")
     cid, ctree = list(cen.ID_UC_G0), STRtree(list(cen.geometry))
     out = []
     for f in range(len(fua)):
@@ -983,9 +981,8 @@ def centre_name(geom, unit_name=""):
     FUA holding it names alike is skipped. T-5057: a unit holding the centre's centroid gives way to it too, as a city's
     district does (Ortahisar to Trabzon); Townsville's centre is skipped by its FUA's name."""
     if not _CENTRES:
-        lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
-        uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
-        cen = pyogrio.read_dataframe(UCDB, layer="UC_centroids")
+        uc = pyogrio.read_dataframe(ucdb(), layer=UCDB_LAYER, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"], read_geometry=False)
+        cen = pyogrio.read_dataframe(ucdb(), layer="UC_centroids")
         info = {i: (str(n), float(p)) for i, n, p in zip(uc.ID_UC_G0, uc.GC_UCN_MAI_2025, uc.GC_POP_TOT_2025) if p >= CENTRE_NAME_MIN}
         pts = [(i, g) for i, g in zip(cen.ID_UC_G0, cen.geometry) if i in info]
         _CENTRES["info"] = [info[i] for i, _ in pts]

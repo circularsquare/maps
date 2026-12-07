@@ -6,7 +6,6 @@ Run from the maps root:
 import io
 import json
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -19,6 +18,7 @@ if str(TOOLS) not in sys.path:
 import claude_agent  # noqa: E402
 import claude_play  # noqa: E402
 import gemini_agent  # noqa: E402
+import testroot  # noqa: E402
 
 
 class ClaudePlayLockdownTests(unittest.TestCase):
@@ -153,44 +153,33 @@ class ClaudePlayLockdownTests(unittest.TestCase):
         self.assertIn("2", srv["args"])
 
     def test_dry_run_outputs_isolated_cmd_mcp_and_settings(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            logs_dir = Path(tmp) / "logs"
-            argv = [
-                "claude_play.py",
-                "--account", "2",
-                "--port", "6115",
-                "--dry-run",
-                "Smoke playtest",
-            ]
-            buf = io.StringIO()
-            with (
-                mock.patch.object(sys, "argv", argv),
-                mock.patch.object(claude_play, "LOGS", logs_dir),
-                redirect_stdout(buf),
-            ):
-                rc = claude_play.main()
-            self.assertEqual(rc, 0)
-            self.assertFalse(logs_dir.exists())
-            out = buf.getvalue()
-            self.assertIn("--setting-sources", out)
-            self.assertIn("--settings", out)
-            self.assertIn("--strict-mcp-config", out)
-            self.assertIn("MCP_CONFIG:", out)
-            self.assertIn("WORKER_SETTINGS:", out)
+        testroot.make(self)
+        argv = ["claude_play.py", "--account", "2", "--port", "6115", "--dry-run", "Smoke playtest"]
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), redirect_stdout(buf):
+            rc = claude_play.main()
+        self.assertEqual(rc, 0)
+        self.assertFalse(claude_play.logs_dir().exists())
+        out = buf.getvalue()
+        self.assertIn("--setting-sources", out)
+        self.assertIn("--settings", out)
+        self.assertIn("--strict-mcp-config", out)
+        self.assertIn("MCP_CONFIG:", out)
+        self.assertIn("WORKER_SETTINGS:", out)
 
-            mcp_block = out.split("MCP_CONFIG:\n", 1)[1].split("\nWORKER_SETTINGS:\n", 1)[0]
-            settings_block = out.split("WORKER_SETTINGS:\n", 1)[1].split("\nPROMPT:\n", 1)[0]
+        mcp_block = out.split("MCP_CONFIG:\n", 1)[1].split("\nWORKER_SETTINGS:\n", 1)[0]
+        settings_block = out.split("WORKER_SETTINGS:\n", 1)[1].split("\nPROMPT:\n", 1)[0]
 
-            parsed_mcp = json.loads(mcp_block)
-            self.assertEqual(list(parsed_mcp["mcpServers"].keys()), [claude_play.MCP_SERVER_NAME])
+        parsed_mcp = json.loads(mcp_block)
+        self.assertEqual(list(parsed_mcp["mcpServers"].keys()), [claude_play.MCP_SERVER_NAME])
 
-            parsed_settings = json.loads(settings_block)
-            self.assertTrue(parsed_settings["disableClaudeAiConnectors"])
-            self.assertFalse(parsed_settings["enableAllProjectMcpServers"])
-            self.assertIn(f"mcp__{claude_play.MCP_SERVER_NAME}__*", parsed_settings["permissions"]["allow"])
-            self.assertNotIn("mcp__*", parsed_settings["permissions"]["deny"])
-            self.assertIn("Bash", parsed_settings["permissions"]["deny"])
-            self.assertIn("Bash(git push:*)", parsed_settings["permissions"]["deny"])
+        parsed_settings = json.loads(settings_block)
+        self.assertTrue(parsed_settings["disableClaudeAiConnectors"])
+        self.assertFalse(parsed_settings["enableAllProjectMcpServers"])
+        self.assertIn(f"mcp__{claude_play.MCP_SERVER_NAME}__*", parsed_settings["permissions"]["allow"])
+        self.assertNotIn("mcp__*", parsed_settings["permissions"]["deny"])
+        self.assertIn("Bash", parsed_settings["permissions"]["deny"])
+        self.assertIn("Bash(git push:*)", parsed_settings["permissions"]["deny"])
 
 
 if __name__ == "__main__":

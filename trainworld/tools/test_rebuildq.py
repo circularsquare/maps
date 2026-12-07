@@ -185,6 +185,9 @@ class RealTreeRefused(unittest.TestCase):
             for name in rebuildq.ROOT_PATHS:
                 with self.assertRaises(twpaths.Refused):
                     getattr(rebuildq, name)
+            for fn in (twpaths.tree, lambda: testroot.shared_lock._dir(None)):
+                with self.assertRaises(twpaths.Refused):
+                    fn()
 
     def test_worker_run_gets_the_ledger_not_the_main_tree(self):
         from unittest import mock
@@ -192,6 +195,7 @@ class RealTreeRefused(unittest.TestCase):
         with mock.patch.dict(os.environ, {twpaths.OVERRIDE: "", "TW_WORKER_RUN": "run-a"}), \
                 mock.patch.object(twpaths, "in_test", return_value=False):
             self.assertTrue((twpaths.maps() / ".git").exists())
+            self.assertEqual(twpaths.tree(), testroot._TW)   # its own tree
             for fn in (twpaths.main, twpaths.data):
                 with self.assertRaises(twpaths.Refused):
                     fn()

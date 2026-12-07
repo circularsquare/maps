@@ -17,21 +17,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/branch-delta.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
-
-
-def main_root(root):
-    """The first worktree's trainworld/ (the main tree), where TASKS.md, TODO.md and the board are current."""
-    try:
-        wl = subprocess.run(["git", "-C", os.path.dirname(root), "worktree", "list", "--porcelain"], capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", timeout=8).stdout
-        first = next(l[9:] for l in wl.split("\n") if l.startswith("worktree "))
-        return os.path.join(first, "trainworld")
-    except (OSError, subprocess.SubprocessError, StopIteration):
-        return root
 
 
 def text(path):
@@ -203,7 +193,7 @@ def gate_line(a, kind):
 
 
 def build(a, root):
-    live = main_root(root)
+    live = str(twpaths.main())   # where TASKS.md, TODO.md and the board are current
     title, notes = task_info(live, a.task, root)
     kind, row = budget_row(root, a.kind)
     tree_path = f"C:/Users/anita/projects/maps/.tw-trees/{a.tree}"

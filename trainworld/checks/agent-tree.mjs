@@ -45,6 +45,7 @@ import { grossBetween } from './branch-delta.mjs';
 import { appendLedger, dayLine, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
+import { maps as twMaps } from './twpaths.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
@@ -956,7 +957,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
 // never interleave. A queued landing waits for it as long as its holder lives; a dead holder's, or one 45 minutes old, is taken over.
 // Gates and rebuildq wait for it on the same terms. A merge window (hold) is the same file with no pid, a tree and an until: other
 // trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
-const workDir = process.env.TW_AGENT_TREE_WORK_DIR || path.join(maps, 'trainworld', 'data', 'work');
+const workDir = path.join(twMaps(), 'trainworld', 'data', 'work');
 const landingLock = path.join(workDir, 'landing.lock');
 const LOCK_STALE_MIN = 45;
 // T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process

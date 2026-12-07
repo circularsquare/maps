@@ -25,6 +25,9 @@ import pathlib
 import sys
 import time
 
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import twpaths  # noqa: E402
+
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 IDLE_PRIORITY_CLASS = 0x00000040
 NORMAL_PRIORITY_CLASS = 0x00000020
@@ -55,28 +58,14 @@ _IO_PRIORITY_MAP = {
 _ATEXIT_REGISTERED = set()
 
 
-def maps_root():
-    """The main maps checkout (also when this file runs inside .tw-trees/<name>/ or .tw-snap/)."""
-    if os.environ.get("TW_MAPS_ROOT"):
-        return pathlib.Path(os.environ["TW_MAPS_ROOT"]).resolve()
-    tree = pathlib.Path(__file__).resolve().parents[2]
-    if tree.parent.name == ".tw-trees":
-        return tree.parent.parent
-    if tree.name == ".tw-snap":
-        return tree.parent
-    return tree
-
-
 def ledger_path():
-    if os.environ.get("CORES_LEDGER"):
-        return pathlib.Path(os.environ["CORES_LEDGER"]).resolve()
-    return maps_root() / "cores.json"
+    return twpaths.maps() / "cores.json"
 
 
 def registry_path():
     if os.environ.get("TW_CORE_REGISTRY"):
         return pathlib.Path(os.environ["TW_CORE_REGISTRY"]).resolve()
-    return maps_root() / "artifacts" / "trainworld" / "check-cores.json"
+    return twpaths.maps() / "artifacts" / "trainworld" / "check-cores.json"
 
 
 def read_cap(path=None):

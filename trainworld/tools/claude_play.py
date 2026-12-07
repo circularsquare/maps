@@ -27,15 +27,19 @@ from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
 TW = HERE.parent
-MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)
-for _p in (str(HERE), str(MAPS)):
+for _p in (str(HERE), str(TW.parent)):   # claude2.py: this checkout's copy
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import claude2  # noqa: E402
 import claude_agent  # noqa: E402
 import claude_audit  # noqa: E402
+import twpaths  # noqa: E402
 
-LOGS = MAPS / "artifacts" / "trainworld" / "claude-play"
+
+def logs_dir():
+    return twpaths.maps() / "artifacts" / "trainworld" / "claude-play"
+
+
 MCP_SERVER_NAME = "trainsworld-play"
 MCP_SERVER = TW / "mcp" / "server.mjs"
 
@@ -243,7 +247,8 @@ def main() -> int:
         raise SystemExit("node not found on PATH")
 
     full_prompt = "\n\n".join(p for p in parts if p)
-    cwd = Path(a.cwd) if a.cwd else MAPS
+    cwd = Path(a.cwd) if a.cwd else twpaths.maps()
+    logs = logs_dir()
 
     mcp_cfg = build_mcp_config(
         node_bin,
@@ -257,8 +262,8 @@ def main() -> int:
     mcp_cfg_json = json.dumps(mcp_cfg, indent=2) + "\n"
     settings_json = json.dumps(worker_settings(), indent=2) + "\n"
     stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
-    mcp_cfg_path = LOGS / f"mcp-config-{stamp}.json"
-    settings_path = LOGS / f"worker-settings-{stamp}.json"
+    mcp_cfg_path = logs / f"mcp-config-{stamp}.json"
+    settings_path = logs / f"worker-settings-{stamp}.json"
     cmd = build_claude_cmd(
         claude_bin,
         mcp_cfg_path,
@@ -277,11 +282,11 @@ def main() -> int:
         print("PROMPT:\n" + full_prompt)
         return 0
 
-    LOGS.mkdir(parents=True, exist_ok=True)
+    logs.mkdir(parents=True, exist_ok=True)
     claude_audit.write_utf8(mcp_cfg_path, mcp_cfg_json)
     claude_audit.write_utf8(settings_path, settings_json)
 
-    log_path = LOGS / f"play-{stamp}.json"
+    log_path = logs / f"play-{stamp}.json"
     return claude_audit.run_claude_cli(
         cmd, full_prompt, cwd, a.account, a.timeout, log_path, "claude_play",
         out_path=a.out, as_json=a.json, cleanup_paths=(mcp_cfg_path, settings_path),

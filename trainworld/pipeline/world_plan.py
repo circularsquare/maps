@@ -70,7 +70,6 @@ from country_rules import (  # noqa: E402
 )
 from plan_sources import (  # noqa: E402
     ARCHIPELAGO_KM as ARCHIPELAGO_KM,
-    ARTIFACTS as ARTIFACTS,
     CAP as CAP,
     CENSUS_PRE_SHARE as CENSUS_PRE_SHARE,
     FUA_SHARE as FUA_SHARE,
@@ -85,12 +84,12 @@ from plan_sources import (  # noqa: E402
     RAW as RAW,
     REGISTRY as REGISTRY,
     ROOT as ROOT,
-    UCDB as UCDB,
     UNIT_SHARE as UNIT_SHARE,
     WORK as WORK,
     Land as Land,
     Pop as Pop,
     Unit as Unit,
+    artifacts as artifacts,
     bridge_metro as bridge_metro,
     census_isos as census_isos,
     countries as countries,
@@ -126,6 +125,7 @@ from plan_sources import (  # noqa: E402
     territory_whole as territory_whole,
     to_ll as to_ll,
     to_moll as to_moll,
+    ucdb as ucdb,
 )
 from plan_zones import (  # noqa: E402
     FAR_SHARE as FAR_SHARE,
@@ -746,8 +746,8 @@ def picture(feats, pk, n=50):
     axes[0].set_title(f"The next {len(nxt)} planned packs (colours, by order) and existing packs (grey)", fontsize=11)
     axes[1].set_title("Europe", fontsize=11)
     fig.tight_layout()
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    path = ARTIFACTS / "t536-next50.png"
+    path = artifacts() / "t536-next50.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=110)
     log(f"picture: {path}")
 
@@ -796,11 +796,11 @@ def airport_misfits(ports, zones):
 
 def airport_check():
     """Every registered pack's outline against OurAirports' scheduled large and medium airports with FR24 passengers
-    (market_zones' sources), listed as airport_misfits; written to ARTIFACTS/airport-zones.json."""
-    from market_zones import FLIGHTS, OURAIRPORTS_CSV
+    (market_zones' sources), listed as airport_misfits; written to artifacts/trainworld/airport-zones.json."""
+    from market_zones import OURAIRPORTS_CSV, flights
     import csv
     pax = collections.Counter()
-    f = json.loads(FLIGHTS.read_text(encoding="utf-8"))
+    f = json.loads(flights().read_text(encoding="utf-8"))
     fr = {k: (v[0], v[1]) for k, v in f["airports"].items()}
     for a, b, n, *_ in f["routes"]:
         pax[a] += n
@@ -826,8 +826,8 @@ def airport_check():
             f"{m['km']} km)")
     log(f"{len(found)} airports over {AIR_PAX / 1e6:.0f}M passengers in another zone than their city's, "
         f"of {sum(p[4] >= AIR_PAX for p in ports)}; {len(zones)} zones")
-    ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    (ARTIFACTS / "airport-zones.json").write_text(json.dumps(found, indent=1, ensure_ascii=False), encoding="utf-8")
+    artifacts().mkdir(parents=True, exist_ok=True)
+    (artifacts() / "airport-zones.json").write_text(json.dumps(found, indent=1, ensure_ascii=False), encoding="utf-8")
     return found
 
 
@@ -981,8 +981,8 @@ def main(argv):
         log(f"largest overlap between planned extents or with a pack: {overlaps(feats, st['packs']):.3f} km2")
         picture(feats, st["packs"])
         res = test(st)
-        ARTIFACTS.mkdir(parents=True, exist_ok=True)
-        (ARTIFACTS / "t536-coverage.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+        artifacts().mkdir(parents=True, exist_ok=True)
+        (artifacts() / "t536-coverage.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

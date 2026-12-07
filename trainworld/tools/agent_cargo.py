@@ -56,6 +56,7 @@ import time
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
+import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 
 TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
@@ -89,24 +90,8 @@ def _pid_alive(pid):
         return False
 
 
-def maps_root():
-    """The main maps checkout (also when this file runs from inside a worktree)."""
-    try:
-        r = subprocess.run(
-            ["git", "-C", TREE, "rev-parse", "--git-common-dir"],
-            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
-        )
-        common = r.stdout.strip()
-        if common:
-            return os.path.dirname(os.path.abspath(os.path.join(TREE, common)))
-    except (OSError, subprocess.CalledProcessError):
-        pass
-    parent = os.path.dirname(TREE)
-    return os.path.dirname(parent) if os.path.basename(parent) == ".tw-trees" else TREE
-
-
 def seed_paths(maps=None):
-    maps = maps or maps_root()
+    maps = maps or str(twpaths.maps())
     trees = os.path.join(maps, ".tw-trees")
     root = os.path.join(trees, "_seed")
     return (
@@ -365,7 +350,7 @@ def seed_target(wasm=False):
     trees = os.path.dirname(TREE)
     if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED"):
         return
-    maps = maps_root()
+    maps = str(twpaths.maps())
     _, _, seed, stamp_file, seed_lock, _, readers_dir = seed_paths(maps)
     tgt = os.path.join(SIM, "target")
     if not os.path.isdir(seed):
@@ -912,7 +897,7 @@ def test_record():
     gd = git_dir()
     if gd and os.access(gd, os.W_OK):
         return os.path.join(gd, "tw-test-record.jsonl")
-    return os.path.join(maps_root(), "artifacts", "trainworld", "agent-cargo", os.path.basename(TREE) + ".jsonl")
+    return os.path.join(str(twpaths.maps()), "artifacts", "trainworld", "agent-cargo", os.path.basename(TREE) + ".jsonl")
 
 
 def append_record(path, rec):
@@ -1253,7 +1238,7 @@ def warm_seed(argv):
             print(f"unknown warm-seed option: {a}", file=sys.stderr)
             return 2
 
-    maps = maps_root()
+    maps = str(twpaths.maps())
     main_sim = os.path.join(maps, "trainworld", "sim")
     if not os.path.isdir(main_sim):
         print(f"skipping _seed refresh: no {main_sim}", file=sys.stderr)
@@ -1458,7 +1443,7 @@ def resolve_tree_dir(tree_name, maps=None):
         raise ValueError(
             f"invalid --tree name {tree_name!r}: use a worktree name under .tw-trees/ (letters, digits, . _ - only)"
         )
-    root = maps or maps_root()
+    root = maps or str(twpaths.maps())
     target = os.path.join(root, ".tw-trees", tree_name)
     if not os.path.isdir(target) or not os.path.exists(os.path.join(target, ".git")):
         raise ValueError(f"worktree not found: {target}")
@@ -1470,7 +1455,7 @@ def set_tree(tree_path):
     global TREE, MAPS_CORES, SIM, APP
     TREE = os.path.abspath(tree_path)
     cores_path = os.path.join(TREE, "cores.py")
-    MAPS_CORES = cores_path if os.path.isfile(cores_path) else os.path.join(maps_root(), "cores.py")
+    MAPS_CORES = cores_path if os.path.isfile(cores_path) else os.path.join(str(twpaths.maps()), "cores.py")
     SIM = os.path.join(TREE, "trainworld", "sim")
     APP = os.path.join(TREE, "trainworld", "app")
 

@@ -189,7 +189,7 @@ def worker_deny_rules(tree=None):
 
 def worker_hooks():
     """Safety PreToolUse hooks only (aws/guard.py + ops/tree_guard.py); never inherits orchestrator hooks."""
-    maps_posix = worker_allowlist.MAPS.as_posix()   # the same root as the settings' allow rules
+    maps_posix = twpaths.maps().as_posix()
     py_posix = maps_posix + "/venv/Scripts/python.exe"
     return {
         "PreToolUse": [

@@ -19,16 +19,14 @@ the read-only forms in PIPELINE_READS. The NYC figure diff writes only where fig
 and agy_deny; Claude: claude_refusal). Every Python command is accepted in each spelling workers use: python, py or the venv's python.exe by a
 relative or absolute path, with or without -I, with / or \\ in the paths.
 """
-import os
 import re
 import sys
 from pathlib import Path
 
+import twpaths   # the maps root the rules name, asked at each use
+
 TW = Path(__file__).resolve().parent.parent
-MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)   # as the runners set it
 CHECKS = TW / "checks"
-SCRATCH = MAPS / "artifacts" / "trainworld" / "scratch"
-TREES = MAPS / ".tw-trees"
 # agent-tree.mjs makes and lands trees; a worker runs only these two, on its own tree (CLAUDE.md "Git worktrees").
 # Deny rules beat allow rules, so agent-tree is not denied by name: it is left out of the checks a worker may run, and
 # the two own-tree commands are allowed one by one.
@@ -102,12 +100,16 @@ def _bash_path(p):
 def scratch_dir(tree):
     """The worker's folder for screenshots and other files it writes (scratch_run runs its .py files), outside its tree and outside the temp folder (which
     both runners deny): artifacts/trainworld/scratch/<tree>. The brief names it; prepare_run makes it."""
-    return (SCRATCH / Path(tree).name).as_posix()
+    return (twpaths.maps() / "artifacts" / "trainworld" / "scratch" / Path(tree).name).as_posix()
+
+
+def trees_posix():
+    return (twpaths.maps() / ".tw-trees").as_posix()
 
 
 def py_spellings():
     """The interpreters as workers type them, forward slashes; claude_allow adds the backslash forms."""
-    absolute = f"{MAPS.as_posix()}/{VENV_PY}"
+    absolute = f"{twpaths.maps().as_posix()}/{VENV_PY}"
     return ("python", "python3", "py", VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute))
 
 
@@ -328,7 +330,7 @@ def claude_allow(tree=None):
     out.append("Bash(node --check trainworld/*)")   # claude_refusal: one file, nothing else (P4)
     out += [f"Bash(node --test trainworld/{d}/*.test.mjs)" for d in NODE_TEST_DIRS]   # claude_refusal: the arguments (P6)
     out += [f"Bash(git {v}:*)" for v in GIT_READS_EXTRA]
-    for trees in (TREES.as_posix(), _bash_path(TREES.as_posix())):   # claude_refusal: the target and the verb (P8)
+    for trees in (trees_posix(), _bash_path(trees_posix())):   # claude_refusal: the target and the verb (P8)
         out += [f"Bash(git -C {trees}/* {v}{a})" for v in GIT_C_VERBS for a in ("", " *")]
     out.append("Bash(git apply:*)")   # claude_refusal: the options, the patch and the tree (P11)
     if tree:
@@ -368,7 +370,7 @@ def prompt_lines(tree=None):
     ]
     if tree:
         out.append(f"your scratch folder {scratch_dir(tree)} takes files you write (screenshots: play.mjs shot); "
-                   f"{MAPS.as_posix()}/{VENV_PY} [-I] {scratch_dir(tree)}/<name>.py [args] or node "
+                   f"{twpaths.maps().as_posix()}/{VENV_PY} [-I] {scratch_dir(tree)}/<name>.py [args] or node "
                    f"{scratch_dir(tree)}/<name>.mjs [args] runs a script you wrote directly in it, for a read-only "
                    "reproduction of a failing build step on real data (write only in that folder)")
     return out
@@ -437,18 +439,19 @@ def _node_refusal(part, tree):
 def _git_refusal(part, n_parts, tree):
     """Why a git part (shell form) is refused beyond the exact rules, or None: git -C reads another agent tree (P8), and
     git apply applies one parked patch under artifacts/trainworld/ in the worker's own tree, alone in its command (P11)."""
-    maps = "|".join(_lit(m.lower()) for m in (MAPS.as_posix(), _bash_path(MAPS.as_posix())))
+    root = twpaths.maps().as_posix()
+    maps = "|".join(_lit(m.lower()) for m in (root, _bash_path(root)))
     if part.startswith("git -c "):   # git -C in shell form; git -c name=value is denied by its own rule as well
         m = re.fullmatch(r"git -c (\S+) (\S+)( .*)?", part)
         if not (m and ".." not in m[1] and re.fullmatch(r"(%s)/\.tw-trees/[^/ ]+(/trainworld)?/?" % maps, m[1]) and m[2] in GIT_C_VERBS):
-            return f"git -C only reads another agent tree: git -C {TREES.as_posix()}/<tree> {'|'.join(GIT_C_VERBS)} ..."
+            return f"git -C only reads another agent tree: git -C {trees_posix()}/<tree> {'|'.join(GIT_C_VERBS)} ..."
     elif re.match(r"git apply( |$)", part):
         words = part.split()[2:]
         seg = r"[a-z0-9_]([a-z0-9_.-]*[a-z0-9_-])?"   # no . or .. step, no trailing dot (Windows drops it)
         patch = r"(%s)/artifacts/trainworld/(?!scratch)%s(/%s)*\.(patch|diff)" % (maps, seg, seg)
         if not (tree and n_parts == 1 and words and re.fullmatch(patch, words[-1]) and ".." not in words[-1]
                 and all(w in GIT_APPLY_OPTS for w in words[:-1])):
-            return (f"git apply takes one patch under {MAPS.as_posix()}/artifacts/trainworld/ (not scratch/), from your "
+            return (f"git apply takes one patch under {root}/artifacts/trainworld/ (not scratch/), from your "
                     f"own tree, alone in its command, with only {' '.join(GIT_APPLY_OPTS)}")
         return _patch_refusal(words[-1])
     return None
@@ -519,7 +522,7 @@ def _part_refusal(part, n_parts, tree, rules, figures):
         return f"refused for workers: {part}"
     if _scratch_refusal(part, tree):
         return (f"refused: a worker runs only its own script directly in its scratch folder, with the venv's python: "
-                f"{MAPS.as_posix()}/{VENV_PY} [-I] {scratch_dir(tree) if tree else '(your scratch folder)'}/<name>.py, "
+                f"{twpaths.maps().as_posix()}/{VENV_PY} [-I] {scratch_dir(tree) if tree else '(your scratch folder)'}/<name>.py, "
                 f"or node on one .mjs there ({part})")
     why = _node_refusal(part, tree)
     if why:
