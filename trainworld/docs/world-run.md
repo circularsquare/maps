@@ -316,6 +316,13 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   again; if dropping a zone is intended, run `pipeline/zone_successors.py` first. `freeze.py shipped` lists both.
   A build on a freeze and `snap8800` with a named freeze refuse a freeze registry that lacks a zone the commit's registry
   ships and its `zone-successors.json` does not name (T-4767). `freeze.py --force` freezes anyway; a build has no override.
+  Only a publishable freeze ships (T-5705 A1: manifest `publishable`, `freeze.publishable_at`): judged as of when it was
+  made, one lacking no zone once shipped (its manifest records `carried`, `dropped` by `--force` and `unchecked`; a freeze
+  older than that record is classified against the last commit before it), lacking no file and holding the drives
+  table. A zone shipped after a freeze is not held against it. `freeze.py build` and `tools/deploy.py` preflight refuse any other,
+  naming its zones ("Tashkent and 35 more in UZ are being rebuilt"); deploy also refuses a build on live data/packs
+  whose registry lacks a pending or lost zone, a build whose freeze has rotated out, and with `--skip-data` an R2
+  version without market-drives.bin. `freeze.py list` shows which freezes are publishable.
 - **Clean up**: the region's `.osm.pbf` files and the OSM caches the runner made go once the
   region is done (`--keep-downloads` keeps them); caches already on disk before, and the small
   `.admin.fgb`, stay.

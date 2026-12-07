@@ -11,6 +11,8 @@ Run from the maps root. Nothing here commits or pushes; it prints the git comman
 During a batch, publish a build on a freeze (T-928) rather than one that copied data/packs mid-batch:
 `python -I trainworld/pipeline/freeze.py build` (the newest freeze, the .tw-snap tree's code) prints
 its dist, then `--dist <that dist>` here: the registry comes from the freeze (`frozen.json` names it).
+The preflight refuses a freeze that is not publishable (freeze.py, T-5705), and a build on live data whose registry
+lacks a zone once shipped.
 
 What goes where. The build's `packs/` folder (city packs, market packs, outlines,
 real saves, real-network graphs: about 1 GB in about 4,000 files) goes to
@@ -74,6 +76,7 @@ sys.path.insert(0, os.path.join(HERE, "release"))
 import builds as builds_table  # noqa: E402  T-3770: build id -> release
 sys.path.insert(0, os.path.join(HERE, "ops"))
 import pack_integrity  # noqa: E402  T-5435: the zones against their packs, shared with snap8800.py and check_resources.py
+import freeze  # noqa: E402  on the path pack_integrity puts pipeline/ on
 
 DIST = os.path.join(MAPS, ".tw-snap", "trainworld", "app", "dist")
 WEBSITE = os.path.join(os.path.dirname(MAPS), "website")
@@ -167,11 +170,16 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     frozen = json.load(open(fz, encoding="utf-8")) if os.path.isfile(fz) else None
     if frozen:
         app = app or frozen["app"]
-        sys.path.insert(0, os.path.join(TW, "pipeline"))
-        import freeze  # noqa: E402
-        bad = freeze.check(frozen["freeze"]) if os.path.isdir(frozen["freeze"]) else ["the freeze folder is gone"]
+        if not os.path.isdir(frozen["freeze"]):  # its registry is the one checked against the packs below
+            return [f"freeze {frozen['stamp']} is gone (newer freezes rotated it out), so neither its registry nor whether it is "
+                    f"publishable can be checked: build the newest publishable freeze (freeze.py list)"], warnings, {}
+        bad = freeze.check(frozen["freeze"])
         if bad:
             warnings.append(f"freeze {frozen['stamp']} changed since the build ({len(bad)} files: {bad[0]}); the build copied it as it was")
+        # T-5705 A1: never publish a freeze carrying or lacking a zone, or without its intercity drives
+        why = freeze.publishable_at(frozen["freeze"])
+        if why:
+            problems.append(f"freeze {frozen['stamp']} is not publishable: {'; '.join(why[:12])}. Build the newest publishable one (freeze.py list)")
     # T-4199: the corridor file freeze.py build made (strict: fareBits current, the freeze's drives) is the one in the build;
     # whether the shipped WASM accepts it is only known by running that WASM (it holds the source key), which the build's
     # own corridor_file.mjs run did on the tree's WASM
@@ -203,6 +211,16 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
 
     reg, rows = pack_integrity.load_game(game=os.path.join(frozen["freeze"], "game") if frozen else os.path.join(app, "src", "game"))
     ids = [c["id"] for c in reg["cities"]]
+    if not frozen:  # a build on live data/packs: the same rule as a freeze's, on the app's registry
+        root = os.path.dirname(app)
+        base = freeze.baseline(root)
+        got = freeze.classify(set(ids), root, base)
+        if got is None:
+            problems.append(freeze.shipped_message(None, "the build's registry", base))
+        elif got[0] or got[1]:
+            why = freeze.zones_in_words(freeze.zone_states(got, root, base))
+            problems.append(f"the build's registry lacks zones once shipped: {'; '.join(why[:12])}. Publish a build on the "
+                            f"newest publishable freeze (freeze.py list, freeze.py build)")
     missing = []
     live = r2_files(r2_version) if r2_version else None
     if r2_version and live is None:
@@ -212,7 +230,7 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
         problems += pack_integrity.check(reg, rows, packs).lines()
     if live is not None:
         missing += [c + ext for c in ids for ext in PACK_EXT if c + ext not in live]
-        missing += [] if "outlines.json" in live else ["outlines.json"]
+        missing += [f for f in ("outlines.json", "market-drives.bin") if f not in live]
     for f in ([] if r2_version else ["outlines.json", "realgraph/index.json"]):
         if not os.path.isfile(os.path.join(packs, f)):
             missing.append(f)

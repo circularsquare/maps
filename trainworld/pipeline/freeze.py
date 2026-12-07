@@ -1,7 +1,7 @@
 """T-928: the published data's last good state, frozen, so a publish never waits for a batch.
 
     python -I pipeline/freeze.py [--label L] [--force] [--root DIR]   freeze the data now
-    python -I pipeline/freeze.py list [--root DIR]                    the freezes, newest first
+    python -I pipeline/freeze.py list [--root DIR]                    the freezes, newest first, publishable or why not
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
     python -I pipeline/freeze.py build [stamp] [--tree DIR] [--out DIR] [--root DIR]
                                                                       the tree's app built on the freeze
@@ -26,6 +26,12 @@ ever shipped, unless its successor chain (zone-successors.json) ends at a regist
 either stops a freeze (a freeze taken then would publish saves naming it into nothing). Ever shipped (`baseline`) is
 pipeline/zones_shipped.json (in git, written by every run commit) with HEAD's and the newest freeze's registries.
 `--force` freezes anyway; `build` has no override.
+
+A freeze is publishable (manifest `publishable`, `publishable_at()` the rule, T-5705 A1) only when, judged against the
+world as it was when it was made, it lacks no zone once shipped (its manifest records `carried`, `dropped` by --force and
+`unchecked`; a freeze made before that record gets it from classify as of the last commit before it), lacks no file the
+build copies and holds the intercity drive table (market-drives.bin): `build` and tools/deploy.py refuse any other,
+naming the zones. `list` shows which are.
 
 `build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
 are laid over the tree's for the build only (`git checkout` puts the tree's back), and the market's
@@ -152,32 +158,52 @@ def seed_shipped(root):
     return rows
 
 
-def rebuilding(root):
+def tracked(root, rel, rev, empty):
+    """rel (from root) in the working tree, or as committed at rev; `empty` when it is not there."""
+    if rev is not None:
+        got = git_json(root, rev, rel)
+        return empty if got is None else got
+    f = Path(root) / rel
+    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else empty
+
+
+def plan_rows(root, rev=None):
+    return {r["id"]: r for r in tracked(root, "pipeline/world_plan.json", rev, {"metros": []})["metros"]}
+
+
+def rebuilding(root, rev=None):
     """Plan rows a gate will register (with units, not shipped): planned, held, built, gated or parked."""
-    f = Path(root) / "pipeline/world_plan.json"
-    plan = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {"metros": []}
-    return {r["id"] for r in plan["metros"] if r.get("units") and r.get("status") != "shipped"}
+    return {z for z, r in plan_rows(root, rev).items() if r.get("units") and r.get("status") != "shipped"}
 
 
-def classify(have, root, base):
+def classify(have, root, base, rev=None):
     """T-5705: (pending, lost), the ids of the baseline `base` that `have` (a registry's ids) lacks, each followed through
     zone-successors.json as saveFile's zoneNow does. Ending at a registered zone or an entry of none: resolved (in
     neither list). Ending at a row being rebuilt (`rebuilding`): pending, as its gate puts it back. Anything else (a
-    shipped row the registry lacks, no row and no entry, a loop): lost. None when the baseline could not be read."""
+    shipped row the registry lacks, no row and no entry, a loop): lost. None when the baseline could not be read.
+    Plan and successors are the working tree's, or as committed at `rev`."""
     if base is None:
         return None
-    f = Path(root) / "app/src/game/zone-successors.json"
-    table = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
-    rows = rebuilding(root)
+    table, rows = successor_table(root, rev), rebuilding(root, rev)
     pending, lost = [], []
     for zid in sorted(set(base) - set(have)):
-        z, seen = zid, set()
-        while z is not None and z not in have and z in table and z not in seen:
-            seen.add(z)
-            z = table[z]
+        z, looped = chain_end(zid, have, table)
         if z is not None and z not in have:
-            (pending if z in rows and z not in seen else lost).append(zid)
+            (pending if z in rows and not looped else lost).append(zid)
     return pending, lost
+
+
+def successor_table(root, rev=None):
+    return tracked(root, "app/src/game/zone-successors.json", rev, {})
+
+
+def chain_end(z, have, table):
+    """(where z's successor chain stops: a registered id, None, or an id with no entry; whether it looped)."""
+    seen = set()
+    while z is not None and z not in have and z in table and z not in seen:
+        seen.add(z)
+        z = table[z]
+    return z, z in seen
 
 
 def shipped_message(got, what, base):
@@ -196,6 +222,82 @@ def shipped_message(got, what, base):
         parts.append(f"lacks {len(pending)} zone{'s' if len(pending) > 1 else ''} being rebuilt, parked or planned: {named(pending)}. "
                      f"Their gates put them back: wait for that, then freeze again")
     return f"{what} " + "; and ".join(parts) if parts else None
+
+
+def zone_states(got, root, base, rev=None):
+    """id -> {name, country, status} of classify's (pending, lost), the shape a freeze's manifest `carried` holds:
+    status and country are those of the plan row the id's successor chain ends at (itself when it has no entry), status
+    `lost` for a lost id."""
+    plan, table = plan_rows(root, rev), successor_table(root, rev)
+    pending, lost = got
+    ends = {z: plan.get(chain_end(z, set(), table)[0], {}) for z in pending + lost}
+    return {z: {"name": base[z]["name"] or z, "country": ends[z].get("iso2", ""),
+                "status": "lost" if z in lost else ends[z].get("status", "rebuilding")} for z in pending + lost}
+
+
+def lacking_record(got, root, base, rev=None):
+    """T-5705: what a freeze lacks (classify's `got` on its registry), as its manifest records it at freeze time:
+    `dropped` (zone_states of the pending and lost ids) and `unchecked` (the baseline could not be read)."""
+    return {"dropped": zone_states(got, root, base, rev) if got else {}, "unchecked": got is None}
+
+
+VERBS = {"parked": ("is parked", "are parked"), "lost": ("is gone with no successor", "are gone with no successor")}
+
+
+def zones_in_words(rows):
+    """zone_states rows as phrases by state and country: "Tashkent and 35 more in UZ are being rebuilt"."""
+    groups = {}
+    for z in sorted(rows, key=lambda z: (rows[z]["name"], z)):
+        r = rows[z]
+        verb = VERBS.get(r["status"], ("is being rebuilt", "are being rebuilt"))
+        groups.setdefault((verb, r.get("country") or ""), []).append(r["name"])
+    return [f"{names[0]}{' and ' + str(len(names) - 1) + ' more' if len(names) > 1 else ''}{' in ' + cc if cc else ''} "
+            f"{verb[len(names) > 1]}" for (verb, cc), names in groups.items()]
+
+
+def publishable(man, cities):
+    """T-5705 A1: why a freeze may not be published, in plain words ([] when it may), from what its manifest recorded at
+    freeze time: it lacks a zone once shipped (`carried`: kept only so commits, freezes and 8800 keep moving; `dropped`
+    by --force; `unchecked`: the baseline could not be read), lacks a file the build copies, or has no intercity drive
+    table. `cities` is the freeze's registry, naming a zone that lacks files."""
+    why = zones_in_words({**(man.get("carried") or {}), **(man.get("dropped") or {})})
+    if man.get("unchecked"):
+        why.append(shipped_message(None, "its registry", None))
+    names, lacks, other = {c["id"]: c for c in cities}, {}, []
+    for f in man["missing"]:
+        z = next((f[:-len(x)] for x in ZONE_FILES if f.endswith(x) and f[:-len(x)] in names), None)
+        if z is None:
+            other.append(f)
+        else:
+            lacks.setdefault(z, []).append(f)
+    why += [f"{names[z].get('name') or z}{' in ' + names[z]['country'] if names[z].get('country') else ''} lacks "
+            f"{', '.join(fs)}" for z, fs in lacks.items()]
+    why += [f"{f} is missing" for f in other]
+    if "packs/market-drives.bin" not in man["files"]:
+        why.append("it has no intercity drive table (market-drives.bin)")
+    return why
+
+
+def publishable_at(path):
+    """publishable() of the freeze at `path` (data/frozen/<stamp> of a trainworld root). A freeze made before freezes
+    recorded what they lack (no `dropped`) gets that record now, as of its own time: classify against the last commit
+    before it was made (its zones_shipped.json, registry, plan and successors) with its own registry, so a forced one
+    is still caught and a zone shipped after it is not held against it."""
+    path = Path(path)
+    man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    cities = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))["cities"]
+    if "dropped" not in man:
+        root = path.parents[2]
+        rev = git(root, "log", "-1", "--format=%H", f"--until={man['made']}") or None
+        head = git_json(root, rev, "app/src/game/registry.json") if rev else None
+        base = None if head is None else {**(git_json(root, rev, SHIPPED) or {}), **registry_rows([head, {"cities": cities}])}
+        man = {**man, **lacking_record(classify({c["id"] for c in cities}, root, base, rev), root, base, rev)}
+    return publishable(man, cities)
+
+
+def git(repo, *args):
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return r.stdout.strip() if r.returncode == 0 else ""
 
 
 def lacks_message(lost, what, rev):
@@ -236,13 +338,15 @@ def _freeze(root, label, force):
     files, missing = build_files(root)
     have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
     base = baseline(root)
-    problem = shipped_message(classify(have, root, base), "not frozen: registry.json", base)
+    got = classify(have, root, base)
+    problem = shipped_message(got, "not frozen: registry.json", base)
     if problem and not force:
         sys.exit(problem + "; --force freezes anyway")
     if problem:
         print(f"forced: {problem}", flush=True)
     if missing and not force:
         sys.exit(f"not frozen: {len(missing)} files the build copies are missing: {', '.join(missing[:8])}")
+    record = lacking_record(got, root, base)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     base = frozen_dir(root)
     tmp = base / f"{stamp}.part"
@@ -250,7 +354,7 @@ def _freeze(root, label, force):
     (tmp / "game").mkdir()
     packs = root / "data/packs"
     man = {"stamp": stamp, "label": label, "made": datetime.datetime.now().isoformat(timespec="seconds"),
-           "missing": missing, "files": {}}
+           "missing": missing, **record, "files": {}}
     for rel in files:
         src, dst = packs / rel, tmp / "packs" / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -263,7 +367,9 @@ def _freeze(root, label, force):
             shutil.copy2(src, tmp / "game" / g)
             st = (tmp / "game" / g).stat()
             man["files"]["game/" + g] = [st.st_size, st.st_mtime_ns]
-    man["zones"] = len(json.loads((tmp / "game/registry.json").read_text(encoding="utf-8"))["cities"])
+    cities = json.loads((tmp / "game/registry.json").read_text(encoding="utf-8"))["cities"]
+    why = publishable(man, cities)
+    man["zones"], man["publishable"] = len(cities), not why
     (tmp / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
     os.replace(tmp, base / stamp)
     gone = []
@@ -272,7 +378,7 @@ def _freeze(root, label, force):
         gone.append(old.name)
     print(f"froze {len(files)} pack files and {sum(1 for k in man['files'] if k.startswith('game/'))} game files of "
           f"{man['zones']} zones as {base / stamp} in {time.time() - t0:.1f} s"
-          f"{'; ' + str(len(missing)) + ' missing' if missing else ''}{'; removed ' + ' '.join(gone) if gone else ''}", flush=True)
+          f"{'; not publishable: ' + '; '.join(why[:6]) if why else ''}{'; removed ' + ' '.join(gone) if gone else ''}", flush=True)
     return base / stamp
 
 
@@ -315,6 +421,10 @@ def build(path, tree, out):
     bad = check(path)
     if bad:
         sys.exit(f"freeze {path.name} is not as frozen: {'; '.join(bad[:5])}")
+    why = publishable_at(path)
+    if why:
+        sys.exit(f"no build: freeze {path.name} is not publishable: {'; '.join(why[:12])}. Build the newest publishable "
+                 f"one (freeze.py list)")
     frozen_reg = json.loads((path / "game/registry.json").read_text(encoding="utf-8"))
     problem = lacks_message(unshipped({c["id"] for c in frozen_reg["cities"]}, tree / "trainworld"),
                             f"freeze {path.name}'s registry", "the tree's HEAD")
@@ -385,8 +495,9 @@ def main(argv):
         freeze(root, opt("--label", ""), "--force" in argv, "--locked" in argv)
     elif cmd == "list":
         for p in freezes(root):
-            man = json.loads((p / "manifest.json").read_text(encoding="utf-8"))
-            print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files{'  ' + str(len(check(p))) + ' changed' if check(p) else ''}")
+            man, why, bad = json.loads((p / "manifest.json").read_text(encoding="utf-8")), publishable_at(p), check(p)
+            print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files, "
+                  f"{'not publishable: ' + '; '.join(why[:3]) if why else 'publishable'}{'  ' + str(len(bad)) + ' changed' if bad else ''}")
     elif cmd == "shipped":
         base = baseline(root)
         got = classify({c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}, root, base)

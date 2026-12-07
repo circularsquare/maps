@@ -1,8 +1,9 @@
 """T-5705 S1: zones ever shipped are remembered in git (pipeline/zones_shipped.json); a commit refuses only a lost zone,
-a freeze a lost or pending one. On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
+a freeze a lost or pending one. S2: only a publishable freeze is built or deployed. On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -154,6 +155,159 @@ class FreezeBaseline(unittest.TestCase):
             zone_successors.main()
         self.assertIn("d (D) -> ", out.getvalue())
         self.assertNotIn("c (C)", out.getvalue())
+
+
+class Publishable(unittest.TestCase):
+    """S2 (A1): only a freeze carrying nothing, lacking nothing and holding the drives table is built or deployed."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.r = Root(self.tmp.name)
+        self.r.write("app/src/game/market-rows.json", {})
+        (self.r.p / "data/packs/market-drives.bin").write_bytes(b"\0")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def inside(self, *paths):
+        for p in paths:
+            self.assertTrue(Path(p).resolve().is_relative_to(Path(self.tmp.name).resolve()), p)
+
+    def frozen(self, force=False, **extra):
+        path = self.r.freeze(force=force)
+        self.inside(path)
+        if extra:
+            man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+            (path / "manifest.json").write_text(json.dumps({**man, **extra}), encoding="utf-8")
+        return path
+
+    def refused_build(self, path):
+        tree, out = self.r.p / "tree", self.r.p / "out"
+        self.inside(path, tree, out)
+        with self.assertRaises(SystemExit) as x:
+            freeze.build(path, tree, out)
+        self.assertFalse(out.exists())
+        return str(x.exception.code)
+
+    def test_complete_freeze_is_publishable(self):
+        path = self.frozen()
+        self.assertEqual(freeze.publishable_at(path), [])
+        self.assertTrue(json.loads((path / "manifest.json").read_text(encoding="utf-8"))["publishable"])
+
+    def test_carried_zones_named_in_words(self):
+        carried = {"tas": {"name": "Tashkent", "country": "UZ", "status": "built"},
+                   "srv": {"name": "Samarkand", "country": "UZ", "status": "built"},
+                   "ang": {"name": "Angeles", "country": "PH", "status": "parked"}}
+        msg = self.refused_build(self.frozen(carried=carried))
+        self.assertIn("not publishable: Angeles in PH is parked; Samarkand and 1 more in UZ are being rebuilt", msg)
+
+    def test_missing_files_refuse(self):
+        (self.r.p / "data/packs/c.market.json").unlink()
+        path = self.frozen(force=True)
+        self.assertFalse(json.loads((path / "manifest.json").read_text(encoding="utf-8"))["publishable"])
+        self.assertIn("C lacks c.market.json", self.refused_build(path))
+
+    def test_no_drives_refuses_and_old_freezes_count_by_files(self):
+        (self.r.p / "data/packs/market-drives.bin").unlink()
+        path = self.frozen(publishable=None)  # a pre-S2 manifest: no `carried`, the field ignored
+        self.assertEqual(freeze.publishable_at(path), ["it has no intercity drive table (market-drives.bin)"])
+        self.assertIn("no intercity drive table", self.refused_build(path))
+
+    def test_forced_freeze_records_dropped_zones_and_is_refused(self):
+        self.r.registry(["a", "b", "c"])
+        self.r.write("pipeline/world_plan.json", {"metros": [{"id": z, "status": "shipped", "units": {"u": 1}} for z in "abc"]
+                     + [{"id": "d", "name": "D", "iso2": "IQ", "status": "built", "units": {"u": 1}}]})
+        path = self.frozen(force=True)
+        man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(man["dropped"], {"d": {"name": "D", "country": "IQ", "status": "built"}})
+        self.assertFalse(man["publishable"])
+        self.assertIn("not publishable: D in IQ is being rebuilt", self.refused_build(path))
+
+    def pre_s2(self, path):
+        """The manifest as a freeze made before freezes recorded what they lack left it."""
+        man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+        for k in ("dropped", "unchecked", "publishable"):
+            del man[k]
+        (path / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+
+    def ship_later(self, zid):
+        """A newer zone registered and committed after every freeze (committer date far ahead, so --until never picks it)."""
+        self.r.registry(["a", "b", "c", "d", zid])
+        freeze.write_shipped(self.r.p, freeze.registry_rows([self.r.read("app/src/game/registry.json")]))
+        self.r.git("add", "-A")
+        subprocess.run(["git", "-C", str(self.r.p), "commit", "-q", "-m", "later", "--date", "2090-01-01T00:00:00"], check=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": "2090-01-01T00:00:00"}, creationflags=NO_WINDOW)
+
+    def test_old_forced_freeze_without_record_is_judged_as_of_its_commit(self):
+        self.r.registry(["a", "b", "c"])
+        self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
+        self.assertIsNone(self.r.commit()[1])  # HEAD drops d; zones_shipped.json keeps it
+        path = self.frozen(force=True)
+        self.pre_s2(path)
+        self.r.plan({z: "shipped" for z in "abcd"})  # today's plan no longer says parked: the freeze's time does
+        self.assertEqual(freeze.publishable_at(path), ["D is parked"])
+
+    def test_complete_freeze_stays_publishable_after_a_newer_zone_ships(self):
+        old = self.frozen()
+        self.pre_s2(old)
+        old = old.rename(old.parent / "20000101-000000")  # the next freeze may come in the same second
+        self.inside(old)
+        recorded = self.frozen()
+        self.ship_later("e")
+        self.assertEqual(freeze.publishable_at(old), [])
+        self.assertEqual(freeze.publishable_at(recorded), [])
+
+    def test_deploy_skip_data_checks_drives_on_r2(self):
+        path = self.frozen()
+        d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})
+        deploy = self.deploy()
+        on_r2 = {z + x for z in "abcd" for x in freeze.ZONE_FILES} | {"outlines.json"}
+        with mock.patch.object(deploy, "r2_files", lambda v: on_r2):
+            problems = deploy.preflight(str(d), allow_dirty=True, r2_version="v-test")[0]
+        self.assertTrue(any("market-drives.bin" in p for p in problems), problems)
+
+    def test_deploy_refuses_a_rotated_freeze_without_crashing(self):
+        gone = self.r.p / "data/frozen/20000101-000000"
+        d = self.dist({"freeze": str(gone), "stamp": gone.name, "app": str(self.r.p / "app"), "corridors": {"sha256": "x"}})
+        problems = self.deploy().preflight(str(d), allow_dirty=True)[0]
+        self.assertEqual(len(problems), 1)
+        self.assertIn("freeze 20000101-000000 is gone", problems[0])
+
+    def deploy(self):
+        if "web_wrap" not in sys.modules:  # religiondots/ is beside the main tree only
+            sys.modules["web_wrap"] = type(sys)("web_wrap")
+        sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
+        import deploy
+        return deploy
+
+    def dist(self, frozen=None):
+        d = self.r.p / "dist"
+        self.inside(d)
+        (d / "packs").mkdir(parents=True)
+        (d / "assets").mkdir()
+        (d / "index.html").write_text("", encoding="utf-8")
+        if frozen:
+            (d / "frozen.json").write_text(json.dumps(frozen), encoding="utf-8")
+        return d
+
+    def test_deploy_refuses_a_freeze_not_publishable(self):
+        path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
+        d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})
+        problems = self.deploy().preflight(str(d), allow_dirty=True)[0]
+        self.assertIn(f"freeze {path.name} is not publishable: Angeles in PH is parked. Build the newest publishable one "
+                      f"(freeze.py list)", problems)
+
+    def test_deploy_refuses_live_data_lacking_a_pending_zone(self):
+        self.r.registry(["a", "b", "c"])
+        self.r.write("pipeline/world_plan.json", {"metros": [{"id": z, "status": "shipped", "units": {"u": 1}} for z in "abc"]
+                     + [{"id": "d", "name": "D", "iso2": "IQ", "status": "built", "units": {"u": 1}}]})
+        app = self.r.p / "app"
+        self.inside(app)
+        problems = self.deploy().preflight(str(self.dist()), allow_dirty=True, app=str(app))[0]
+        self.assertTrue(any(p.startswith("the build's registry lacks zones once shipped: D in IQ is being rebuilt") for p in problems), problems)
+        self.r.registry(["a", "b", "c", "d"])
+        problems = self.deploy().preflight(str(self.r.p / "dist"), allow_dirty=True, app=str(app))[0]
+        self.assertFalse(any("once shipped" in p for p in problems), problems)
 
 
 if __name__ == "__main__":
