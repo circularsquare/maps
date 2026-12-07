@@ -102178,32 +102178,6 @@
       "realm": "ru-east"
     },
     {
-      "id": "khd",
-      "name": "Kholmsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 142.7389,
-        "lat": 46.9506
-      },
-      "center": [
-        142.7389,
-        46.9506
-      ],
-      "zoom": 10.5,
-      "utcOffset": 11,
-      "market": -1,
-      "box": [
-        141.184,
-        45.874,
-        143.644,
-        49.842
-      ],
-      "place": 5683,
-      "country": "RU",
-      "localTrips": 965229.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "pep",
       "name": "Petropavlovsk-Kamchatsky",
       "kind": "zone",

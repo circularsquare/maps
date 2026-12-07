@@ -211625,7 +211625,7 @@
    "id": "khd",
    "name": "Kholmsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211689,22 +211689,16 @@
     }
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 88.2,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 17.8,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
-    },
+    "run_batch": "20261207-144517",
     "built": "2026-11-04T04:30:10",
-    "gate": {
-     "warn": []
-    },
     "gated": "2026-11-04T05:23:54",
-    "shipped": "2026-11-04T13:12:00"
+    "shipped": "2026-11-04T13:12:00",
+    "claim": "20261207-144517",
+    "steps": {
+     "build": 3.5
+    },
+    "reason": "build failed: ile \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 749, in state_units\n    st = load_state()\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 579, in load_state\n    with open(WORK / \"state.pkl\", \"rb\") as f:\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\worldplan\\\\state.pkl'",
+    "parked": "2026-12-07T15:08:21"
    }
   },
   {
