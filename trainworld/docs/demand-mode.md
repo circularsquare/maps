@@ -274,7 +274,10 @@ them, or with them made for other zones, has every walk and drive straight x 1.3
   supercells of 4 x 4 squares per region beyond (8 x 8 in a countryside zone, T-1084)
   (`drive_far`, `drive_super`). The roads are
   every public road but service ways; each place joins its nearest road point on its own land part
-  (below; any road point where its part has none) whose straight line crosses no water, at 1.3x that line. The speeds stay the density model's above: only the
+  (below; any road point where its part has none) whose straight line crosses no water, at 1.3x that line.
+  Only roads in a joined piece of 200 junctions or more count; a pack with none within 20 km of its
+  grid (an island such as Mapun, T-5718) drives every pair at 1.3x the straight line, as a far pair
+  with no road does. The speeds stay the density model's above: only the
   road's length comes from the routes. The factor is multiplied by `road_routed_scale`,
   1.3 / 1.210 (New York's commute- and distance-weighted routed factor): the density speeds were
   fitted on New York with 1.3, so New York keeps its fitted level and other places their
