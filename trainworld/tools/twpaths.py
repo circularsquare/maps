@@ -20,6 +20,7 @@ rename or write-open outside writable(). Python only: node, git and cmd are not 
 
 Standard library only (cores.py imports it, and it loads before any package).
 """
+import _thread
 import os
 import sys
 from pathlib import Path
@@ -121,6 +122,49 @@ def _prefix(path, folder=True):
     return p.rstrip(os.sep) + os.sep if folder else p
 
 
+def _tempdir():
+    """tempfile.gettempdir(), worked out here the same way: the first candidate a probe file can be written in. The
+    guard's hook may run inside gettempdir()'s own first call, which writes that probe while holding a lock, so asking
+    tempfile (or importing it) from the hook deadlocks."""
+    t = sys.modules.get("tempfile")
+    if t is not None and getattr(t, "tempdir", None) is not None:   # settled, or set by the program
+        return os.fsdecode(t.tempdir)
+    dirs = [d for d in map(os.environ.get, ("TMPDIR", "TEMP", "TMP")) if d]
+    if os.name == "nt":
+        dirs += [os.path.expanduser(r"~\AppData\Local\Temp"), os.environ.get("SYSTEMROOT", "%SYSTEMROOT%") + r"\Temp",
+                 r"c:\temp", r"c:\tmp", r"\temp", r"\tmp"]
+    else:
+        dirs += ["/tmp", "/var/tmp", "/usr/tmp"]
+    try:
+        dirs.append(os.getcwd())
+    except OSError:
+        dirs.append(os.curdir)
+    flags = os.O_RDWR | os.O_CREAT | os.O_EXCL
+    for name in ("O_NOFOLLOW", "O_NOINHERIT", "O_BINARY"):
+        flags |= getattr(os, name, 0)
+    for d in dirs:
+        d = d if d == os.curdir else os.path.abspath(d)
+        for _ in range(100):
+            probe = os.path.join(d, "tw" + os.urandom(4).hex())
+            try:
+                fd = os.open(probe, flags, 0o600)
+                try:
+                    os.write(fd, b"blat")
+                finally:
+                    os.close(fd)
+                    os.unlink(probe)
+                return d
+            except FileExistsError:
+                pass
+            except PermissionError:   # on Windows also a folder by that name
+                if os.name == "nt" and os.path.isdir(d) and os.access(d, os.W_OK):
+                    continue
+                break
+            except OSError:
+                break
+    raise FileNotFoundError(f"no usable temporary folder in {dirs}")
+
+
 def writable():
     """Where this process may delete, rename or write, links resolved, as prefixes: a folder's ends in a separator, a
     file's does not, so the .tmp and .lock beside it pass too. None for anywhere.
@@ -128,12 +172,11 @@ def writable():
       - a worker run: the temp folder, its tree and the tree's git dir, its scratch folder, the runner's flag files, the
         cores ledger and the warm seed's lock and reader marks (agent_cargo.py);
       - anything else (the orchestrator, the pipeline, the board): None."""
-    import tempfile
-    temp = [_prefix(tempfile.gettempdir())]
     if os.environ.get(OVERRIDE) or in_test():
-        return temp
+        return [_prefix(_tempdir())]
     if not os.environ.get("TW_WORKER_RUN"):
         return None
+    temp = [_prefix(_tempdir())]
     seed = maps() / ".tw-trees" / "_seed"
     files = [*ledgers().values(), seed / "seed.lock", *filter(None, map(os.environ.get, WORKER_FLAGS))]
     out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
@@ -173,19 +216,22 @@ def refusal(event, args, roots):
 
 
 def guard():
-    """Installs the audit hook; it asks writable() again only when the test or worker state changes."""
-    seen = {"key": None, "roots": None, "busy": False}
+    """Installs the audit hook; it asks writable() again only when the test or worker state changes. The hook imports
+    nothing and takes no lock (it can run inside an import or inside tempfile), so writable() must not either."""
+    seen = {"key": None, "roots": None, "busy": set()}   # busy: threads inside writable(), whose own writes pass
 
     def hook(event, args):
-        if seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open" else event not in _ENTRY_EVENTS):
+        tid = _thread.get_ident()
+        if tid in seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open"
+                                                   else event not in _ENTRY_EVENTS):
             return
         key = (os.environ.get(OVERRIDE), os.environ.get("TW_WORKER_RUN"), os.environ.get(WORKER_TREE), in_test())
         if key != seen["key"]:
-            seen["busy"] = True   # writable() opens files itself (tempfile probes the temp folder)
+            seen["busy"].add(tid)   # writable() probes the temp folder itself
             try:
                 seen["roots"], seen["key"] = writable(), key
             finally:
-                seen["busy"] = False
+                seen["busy"].discard(tid)
         why = seen["roots"] is not None and refusal(event, args, seen["roots"])
         if why:
             raise PermissionError(why)

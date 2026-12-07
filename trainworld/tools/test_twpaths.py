@@ -2,6 +2,9 @@
 deletes and writes. Everything is under one temp folder; the child's own temp folder is a part of it, so "outside" is
 still in temp.
 
+The children run with -S, so the venv's installed .pth (the main tree's copy) stays out and this tree's copy is the
+one tested.
+
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_twpaths.py
 """
 import _winapi
@@ -32,6 +35,39 @@ for op, p in json.loads(sys.argv[2]):
         out.append("refused" if "T-5727" in str(e) else "error")
 print(json.dumps(out))
 """
+# Each call in a thread given 20 s: a hook that re-enters tempfile or a lock the call holds hangs it for good. The
+# first call is the process's first write-open (gettempdir's probe), the one that hung under the 17:36 guard.
+HANG_CHILD = """
+import json, os, shutil, subprocess, sys, tempfile, threading
+exec(sys.argv[1]); exec(sys.argv[1])
+def rmtree():
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, "f.txt"), "w").close()
+    shutil.rmtree(d)
+def named():
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(b"x")
+def child():   # a guarded grandchild doing its own first tempfile call
+    subprocess.run([sys.executable, "-S", "-c", sys.argv[1] + "; import tempfile; tempfile.mkdtemp()"], check=True,
+                   timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)
+out = []
+for name, call in (("mkdtemp", tempfile.mkdtemp), ("named", named), ("rmtree", rmtree), ("subprocess", child)):
+    got = []
+    def run():
+        try:
+            call()
+            got.append("ok")
+        except Exception as e:
+            got.append(repr(e))
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(20)
+    out.append(got[0] if got else "hung")
+    if not got:
+        break
+print(json.dumps(out), flush=True)
+os._exit(0)
+"""
 
 
 class WriteGuard(unittest.TestCase):
@@ -47,8 +83,8 @@ class WriteGuard(unittest.TestCase):
 
     def run_child(self, ops, **env):
         clean = {k: v for k, v in os.environ.items() if not k.startswith("TW_")}
-        clean.update(TEMP=str(self.base / "temp"), TMP=str(self.base / "temp"), **env)
-        r = subprocess.run([sys.executable, "-I", "-c", CHILD, twpaths.pth_line(TWPATHS), json.dumps([[o, str(self.base / p)] for o, p in ops]),
+        clean.update(TMPDIR=str(self.base / "temp"), TEMP=str(self.base / "temp"), TMP=str(self.base / "temp"), **env)
+        r = subprocess.run([sys.executable, "-I", "-S", "-c", CHILD, twpaths.pth_line(TWPATHS), json.dumps([[o, str(self.base / p)] for o, p in ops]),
                             str(self.base / "temp" / "src.txt")], env=clean, capture_output=True, text=True,
                            creationflags=subprocess.CREATE_NO_WINDOW)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -72,6 +108,18 @@ class WriteGuard(unittest.TestCase):
 
     def test_other_runs_are_untouched(self):
         self.assertEqual(self.run_child([("write", "outside/a.txt"), ("unlink", "outside/a.txt")]), ["ok", "ok"])
+
+    def test_tempfile_and_subprocess_never_hang(self):
+        runs = {"normal": {}, "worker": {"TW_WORKER_RUN": "run-a", "TW_WORKER_TREE": str(self.base / "tree")},
+                "test": {"TW_TEST_ROOT": str(self.base / "temp")}}
+        for name, env in runs.items():
+            with self.subTest(name):
+                clean = {k: v for k, v in os.environ.items() if not k.startswith("TW_")}
+                clean.update(TMPDIR=str(self.base / "temp"), TEMP=str(self.base / "temp"), TMP=str(self.base / "temp"), **env)
+                r = subprocess.run([sys.executable, "-I", "-S", "-c", HANG_CHILD, twpaths.pth_line(TWPATHS)], env=clean,
+                                   capture_output=True, text=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(json.loads(r.stdout), ["ok"] * 4, r.stderr)
 
 
 if __name__ == "__main__":
