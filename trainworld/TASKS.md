@@ -197,21 +197,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} {after:the 0.5 code freeze} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5716 [P2] {L:checks} Workflow deletions from the simplification review (taking, 2026-12-07, agent workflow-deletions)
-  - Context: Fable review 12-07, your answers: delete branch counting entirely (gate, report and the decisions tally in finish; replaced 12-07 by each report's complexity added/removed lines); try counters merge into one; checklists.md folded into the landing section and the publish skill; numbers out of docs; one-off dated rules trimmed. Agent-count nag stays. After T-5715 stage 2. About 75 minutes.
-  - Goal: Fewer rules and gates, each in one place
-- T-5717 [P2] {L:checks} {after:T-5716} Each worktree gets its own data work folder
-  - Context: Your 12-07 yes to Neon's smaller version (artifacts/trainworld/gemini/tree-links-opinion/verdict.md): trees link packs, raw, terrain, terrain-world-v2 and sources one by one and get their own empty data/work, so no tree script can reach the landing lock, queue state, run locks or backups. venv, node_modules and artifacts stay linked. After T-5716. About 45 minutes.
-  - Goal: No worktree can touch the shared locks, queue state or backups
 - T-5725 [P1] {L:checks} Rebuild what the 13:50 test wipe deleted from data/work
   - Context: A unit test deleted almost all of trainworld/data/work at 13:50 today (diagnosis: artifacts/trainworld/review/diag-gedtm30-missing-2026-12-07.md). Lost: the world plan state, world_field, the drives slope cache and route caches, terrain-fine-world, res9 copies, old backups. Joins and row builds now park or fail. The queue runner is stopped until this is done.
   - Goal: Every cache a run or join reads is back, and no job fails or runs quietly wrong for want of one.
-- T-5727 [P1] {L:checks} {after:T-5716} Python refuses deletes outside allowed folders
-  - Context: Your 12-07 yes after the 13:47 wipe (artifacts/trainworld/review/diag-deletions-2026-12-07.md): a guard loaded when the venv's Python starts refuses deletes and overwrites outside a temp folder in any test, and outside the worker's tree, scratch and a short shared list in a worker run; the worker allowlist accepts only the venv's python. About 90 minutes.
-  - Goal: No test or worker run can delete shared data again.
-- T-5728 [P1] {L:checks} {after:T-5727} The board watch notices shared files disappearing
+- T-5728 [P1] {L:checks} The board watch notices shared files disappearing
   - Context: Your 12-07 yes: the board watch lists the shared folders (data/work, notes, TASKS.md) every 15 minutes and after each landing, and reports anything missing at once, with its size, so a deletion is measured in full the moment it happens. About 40 minutes. artifacts/trainworld/review/diag-deletions-2026-12-07.md
   - Goal: A deletion of shared files reaches you within 15 minutes, with its full size.
+- T-5737 [P2] {L:checks} Real-network test saves live in data/built
+  - Context: data/work/realnet (the real NYC and Japan saves that realnet.py builds, read by about 15 checks, calibration scripts and opt-in sim tests) was lost in the 13:50 wipe and, under T-5717, trees no longer see data/work. Move its path to data/built/realnet and rebuild it when a check next needs it. About 30 minutes.
+  - Goal: Real-network checks and tests find their saves in every tree.
+- T-5738 [P1] {L:checks} Agent Rust test builds take half as long
+  - Context: Track workers spend 63% of their time compiling (artifacts/trainworld/review/track-worker-time-2026-12-07.md): each agent_cargo.py test run rebuilds the whole sim crate, 4-6 minutes, 6-7 times a run. Measure where the minutes go first, then pick the simplest cut. About 60 minutes for the measure.
+  - Goal: A typical track run drops from about 47 to about 33 minutes.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -632,24 +629,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5600 [P1] {L:track-rework} Station direction prep, mirror helper, old save fixture
   - Context: Stage 1 landed 12-07 (port side fix, Turned split mirror helper, node_station scene, old-save fixture). Left: stage 2 T-5654 (compass rule + save level bump), then stages 3-4 per artifacts/trainworld/review/T-5600-fable-review.md.
   - Goal: Prep that lets stage 2 change the rule safely; master unchanged in behaviour.
-- T-5656 [P2] {L:track-rework} A platform's side is saved against its own track
+- T-5656 [P2] {L:track-rework} A platform's side is saved against its own track (taking, 2026-12-07, agent platform-side)
   - Context: Your 12-07 call, replacing the mirror extension: a platform's edge is saved as left or right of its own track's drawn direction, not by compass, so a reshape can never flip it. Deletes the 28 compass-to-track conversions and re_mid's repair. Fable's stage 1 (artifacts/trainworld/review/station-direction-fable-2026-12-07.md). 2 landings, about 135 minutes.
   - Goal: Dragging track never moves a platform to the other side of its track.
-- T-5659 [P1] {L:track-rework} One function writes a routed loop (taking, 2026-12-07, agent loop-writer-r2)
-  - Context: The five copies of route the loop, settle Auto stops, set run 0 and build the stored return become one writer. No line is routed differently. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-2
-  - Goal: One writer for routed loops, about -30 lines
-- T-5660 [P1] {L:track-rework} {after:T-5659} Store the return on every edit
-  - Context: Every place that writes a line route also writes its return, plus a backstop in the after-edit pass for any line with no stored return. No route changes. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3a
-  - Goal: Every edit leaves a stored return
+- T-5660 [P1] {L:track-rework} A line's return is part of its own record
+  - Context: Replaces the put-back plan (artifacts/trainworld/review/return-in-line-record-2026-12-07.md): the return moves into the line record and the separate return op goes, so undo is exact without the T-5197 special cases; set_line keeps today's clear rule, no line behaves differently, no save change. Check every batch with two ops on one line. About 70 minutes.
+  - Goal: One write carries a line and its return; undo needs no special cases.
 - T-5661 [P1] {L:track-rework} {after:T-5660} Open simple lines use the full-loop router
   - Context: Lines that are not loops go through the full-loop router instead of stop to stop; some routes may move. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3b
   - Goal: Simple lines routed by the one router, about -60 lines
 - T-5662 [P1] {L:track-rework} {after:T-5619} Saves get every line its return on load
   - Context: A fill pass after migrate_runs gives each two-way rail line without a return one. Only adds returns. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4a
   - Goal: Every loaded line has a stored return
-- T-5663 [P1] {L:track-rework} {after:T-5668} Rule check requires the stored return
-  - Context: The track rule check I1 now requires a stored return on running two-way lines; test helper fixed once. About 60 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4b
-  - Goal: I1 checks the stored return
+- T-5663 [P1] {L:track-rework} {after:T-5668} Route writers pass the return, no put-back
+  - Context: Landing 2 of the return-in-record change: route writers pass the return from T-5659's writer, the clear rule and the after-edit put-back go, and a test-build check flags a write that changed the route but kept the old return. T-5663's rule-check line folds into T-5664. About 50 minutes.
+  - Goal: No code puts a missing return back after an edit.
 - T-5664 [P1] {L:track-rework} {after:T-5663} One check judges both runs
   - Context: The return checks fold into check_route_with, which takes the return run. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-5
   - Goal: One line check for both runs, about -40 lines
@@ -751,9 +745,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
   - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
 - T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform
-  - Context: The ban dates from when each click made its own piece; platforms already cross joints that cannot be joined, and your 12-03 call says split and unsplit track behave the same. Passing tracks follow a platform across pieces, then the gluing after every edit is deleted. About 2 landings. Detail: artifacts/trainworld/review/joints-under-platforms-2026-12-07.md.
+  - Context: Landing 1 done 12-07: passing tracks and loops follow a platform across joints. Left: drop the joinable-joint refusal and the gluing step (R41 and E8 become one row), draw a platform across all its pieces on the map, carry passing tracks across a joint in the run-out, revisit PLATFORM_HOPS. About 90 minutes.
   - Goal: No code glues track pieces together under stations; a station behaves the same on split or unsplit track.
-- T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it
+- T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it (taking, 2026-12-07, agent edit-marks)
   - Context: Your 12-07 call, from the simplicity review (artifacts/trainworld/review/track-simplicity-carbon-2026-12-07.md, laid_by): today the after-edit code guesses which ends an edit laid by comparing before and after, which broke twice (split plus widen, loop lengthen). The code that lays track marks it on the edit instead, and the guessing goes. About 1 landing.
   - Goal: No code guesses what an edit laid.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -1058,6 +1052,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: The boarding account lets a train empty fully mid-line.
   - Goal: The boarding account no longer empties trains mid-line.
   - Other: Notes: notes/someday.md
+- T-5740 [P4] {L:demand-ideas} Pilgrimage and festival travel surges
+  - Context: Your 12-07 idea: Hajj (Mecca, the Haramain high-speed line and the Mashair metro) as a demand event, maybe others: Kumbh Mela (Prayagraj), Chhath (Bihar), Rath Yatra (Puri), Durga Puja (Kolkata), Arbaeen (Karbala), Eid homecoming (Indonesia's mudik), Chinese New Year. A complicating factor for demand, so the design comes to you first.
+  - Goal: Big yearly pilgrimages and festivals bring their real crowds to the places they happen.
 - T-738 [P4] {L:airports} Flight data for long-distance demand
   - Context: Your idea: use flight data for long-distance demand.
   - Goal: Long-distance demand uses flight data, or the idea is dropped.

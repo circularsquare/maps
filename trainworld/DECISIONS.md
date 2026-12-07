@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-07 (Anita): Master need not keep working after every stage of a chain when keeping it working slows the chain down; stages that exist only to bridge the gap may merge, and 8800 waits for the chain to come back to a working state. Replaces the 11-29 "each slice keeps master working" part.
 - 2026-12-07 (Anita): A balloon line runs one way around its loop, as on live; running one balloon line both ways with two sets of trains is a later task after 0.5 (players ask for it).
 - 2026-12-07 (Anita): Old saves keep only what the live (published) game has: anything that exists only on 8800 or unpublished builds needs no conversion, since only she has those saves. One-direction stops are on live, so they are kept. Don't ask again.
 - 2026-12-07 (T-5666): A loop line's crossovers are judged lap by lap, each by the lap that lays it; the lie: a crossover gaining under 20 s per lap but more over both laps is not laid. A joint two-lap choice was ruled out as not worth a design round (notes/T-5658-design.md).
@@ -580,6 +581,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-07 (T-5727, T-5717): Workers and tests are kept off shared files at the boundary (a venv Python write guard, a tree-own data/work) instead of by command lists; workers run only the venv python. notes/T-5727.md
+- 2026-12-07 (T-5736): A queue job is done only when its command shipped what it asked for: commands exit non-zero otherwise, and a freeze refused only for other zones is a note. notes/T-5736.md
 - 2026-12-06 (Anita): Stop repeating unanswered asks in every message (supersedes 12-05 T-5502 repeat rule); track them in `notes/asks.json` and when Anita asks for a summary, present every unanswered item in plain English with full context as if she has little prior context.
 - 2026-12-06 (Anita): Stop using catch-all tasks as multi-day buckets across unrelated waves (like `T-5423`'s 17 runs). Close a task when its bounded scope lands; file separate IDs for unrelated follow-up cleanup batches instead of piling `--left` runs onto one ID.
 - 2026-12-06 (Anita): Refine Track-core lane rule (`artifacts/trainworld/claude-reviews/track-core-lane-fable.md`): structural rewrites run alone; otherwise up to 3 localized track fixes with disjoint production files run in parallel (`*_tests.rs` never collides; later landings rebase + rerun `agent_cargo.py test`). Frequently re-classify active work as blocking vs parallelizable.

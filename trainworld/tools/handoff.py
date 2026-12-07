@@ -115,7 +115,7 @@ def agent_runs(now_t):
     ga = _gemini_agent()
     import claude_agent
     rows = []
-    for kind, runs_dir in (("gemini", ga.RUNS), ("claude", claude_agent.runs_dir())):
+    for kind, runs_dir in (("gemini", ga.runs_dir()), ("claude", claude_agent.runs_dir())):
         rows += [(kind, r) for r in ga.run_rows(runs_dir, now_t=now_t)[0] if r.get("status") == "running"]
     return sorted(rows, key=lambda kr: kr[1]["t"])
 

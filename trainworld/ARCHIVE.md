@@ -1,6 +1,16 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5739 [P1] {L:checks} The review starts as soon as the code is written (2026-12-07): brief line for sim/loading work; gemini_agent.py resume; shared resume code.
+- T-5717 [P2] {L:checks} Each worktree gets its own data work folder (2026-12-07): agent-tree.mjs linkTree; old trees keep the single link until removed.
+- T-5736 [P1] {L:world-tooling} Queue jobs show done only when their output shipped (2026-12-07): Run.end exit rule, problem/note split, pack_gate park exit.
+- T-5727 [P1] {L:checks} Python refuses deletes outside allowed folders (2026-12-07): twpaths.writable() guard via a venv .pth; workers venv python only.
+- T-5735 [P2] {L:map-look} Selected track fades everything else, like a selected line (2026-12-07): one built width (live double-track 1.24x) at every zoom; whole-piece picks fade the rest; oval kept for one-track and part picks.
+- T-5733 [P1] {L:map-look} Train lines as thick as live when zoomed out, smoothly (2026-12-07): one built width (live double-track 1.24x) at every zoom; whole-piece picks fade the rest; oval kept for one-track and part picks.
+- T-5734 [P2] {L:small-fixes} Line sort setting says line symbol, not bullet (2026-12-07): Line bullet -> Line symbol in the sort setting.
+- T-5659 [P1] {L:track-rework} One function writes a routed loop (2026-12-07): CycleInput::route + apply_runs; on_track two-runs-or-untouched; Opus review findings fixed; NYC figures identical. notes/T-5659.md.
+- T-5730 [P1] {L:checks} Market step refuses a pack missing its joint commutes (2026-12-07): check once in market_zones._main on solved packs; covers joins, heal_market, intercity --group, light_pass; Neon review findings fixed. notes/T-5730.md.
+- T-5716 [P2] {L:checks} Workflow deletions from the simplification review (2026-12-07): branch-delta.mjs and its flags gone; track-rules Part C gone; checklists.md folded; numbers and one-off rules out of orchestrator docs; -592 lines net. notes/T-5716.md.
 - T-5726 [P1] {L:track-rework} Test a balloon saved as a ring from its loop (2026-12-07): closed without code: The balloon design converged on a stored balloon flag (notes/T-5658-balloon-simpler.md, Revised), so the ring-model proof is not needed.
 - T-5715 [P1] {L:checks} One paths module that refuses the real tree in tests (2026-12-07): Stage 2: twpaths.tree(), checks/twpaths.mjs, overrides removed, maps_root.py deleted; T-5715 done. notes/T-5715.md.
 - T-5655 [P1] {L:track-rework} Edit-time mirror keeps node stations facing the same way (2026-12-07): turned_round trigger, one mirror step after the first derive on forward edits; Neon PASS non-blocking; to be deleted by T-5481. notes/T-5655.md.

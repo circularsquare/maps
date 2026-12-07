@@ -135,7 +135,7 @@ new standing process.
 - **Before you report**, run the landing's source gates: `node trainworld/checks/gates.mjs --change <fix|feature|delete|refactor|docs|tooling>` (your brief names the kind when known).
 - **Typecheck** with `npm run check --prefix app`. No full builds, no commits: landing is the orchestrator's commit
   (a brief that touches shonei-server may say to commit there; pushing and deploying stay the orchestrator's).
-- **Rust**: keep the crate compiling between edits. After a sim/ change, `python trainworld/tools/agent_cargo.py
+- **Rust**: keep the crate compiling between edits. After a sim/ change, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py
   test` (skips `--features demand` when `sim/src/demand` and `sim/Cargo.toml` are untouched; pass `--demand` to run both; `check` is the quick compile of every target and feature set that landing runs); build your tree's WASM with `agent_cargo.py wasm` only when `app/` typecheck or game checks need it (not `npm run wasm`, the shipped build for landing).
   Add a function to the WASM interface in
   Rust before any app code calls it.
@@ -169,7 +169,7 @@ new standing process.
   | UI, text, CSS | typecheck + 1 screenshot (about 5 min); no benchmarks |
   | App logic | typecheck + 1 game run showing the fix; no benchmarks |
   | Edit speed | the above + 1 `edit_bench` run on NYC, new build only |
-  | Trip figures, sim | Rust tests + 1 figure diff on the real NYC save (total, lines that move most); a speedup adds 1 `perf_bench` NYC run |
+  | Trip figures, sim | Rust tests; no figure diff in the tree: the orchestrator runs 1 on the real NYC save (total, lines that move most) at landing, beside it, not blocking it (her 12-07); a speedup adds 1 `perf_bench` NYC run |
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
 
   At most 2 benchmark runs per tree, ever; never re-run to average out noise. Don't build the old version to compare:
