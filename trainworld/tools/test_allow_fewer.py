@@ -146,6 +146,28 @@ class AllowFewer(unittest.TestCase):
         self.set_agents(agent_names(tasks.MIN_AGENTS))              # reason gone: the nudge is back
         self.assertIsNotNone(self.idle(12))
 
+    def short(self, *words):
+        return self.run_cmd(tasks.cmd_upnext, action="short", ids=list(words), at=None)
+
+    def test_upnext_short(self):
+        # T-1 and T-2 are ready but not queued: Up next holds 0 of UPNEXT_MIN
+        self.assertEqual(self.short("ok"), 2)
+        self.assertEqual(self.short("everything", "else", "waits", "on", "T-1"), 0)
+        self.assertEqual(tasks.active_upnext_short(self.r), "everything else waits on T-1")
+        # a new startable task ends it
+        with open(self.r.root + "/TASKS.md", "a", encoding="utf-8") as f:
+            f.write("- T-3 [P2] {L:x} Third task. Open.\n")
+        self.assertIsNone(tasks.active_upnext_short(self.r))
+        # a task leaving the ready set does not
+        self.assertEqual(self.short("T-3", "is", "fine", "too"), 0)
+        Path(self.r.root, "TASKS.md").write_text(TASKS_MD, encoding="utf-8")
+        self.assertIsNotNone(tasks.active_upnext_short(self.r))
+
+    def test_upnext_short_refused_when_full(self):
+        self.run_cmd(tasks.cmd_upnext, action="add", ids=["T-1", "T-2"], at=None)
+        self.assertEqual(self.short("nothing", "to", "excuse"), 1)
+        self.assertNotIn("upnext_short", self.r.board())
+
     def test_handoff_line(self):
         import handoff
         self.set_agents(agent_names(tasks.MIN_AGENTS))

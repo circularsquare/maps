@@ -14,6 +14,9 @@ title and Goal when given, to what is left; priority, tags, taking mark and the 
 (title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
+upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
+startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
+(the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
 launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A working launch with no --task is
@@ -335,9 +338,38 @@ def start_candidates(r):
     return agents, upnext, others, titles
 
 
+def active_upnext_short(r):
+    """The standing reason Up next may hold under UPNEXT_MIN startable tasks, or None. It holds while every ready task
+    now was already ready when the reason was given; a task that became startable since ends it."""
+    try:
+        us = r.board().get("upnext_short")
+        _, upnext, others, _ = start_candidates(r)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(us, dict) or not us.get("reason"):
+        return None
+    return us["reason"] if set(upnext + others) <= set(us.get("ready") or []) else None
+
+
 def cmd_upnext(r, a):
     b = r.board()
     q = list(b.get("upnext") or [])
+    if a.action == "short":
+        reason = " ".join(" ".join(a.ids).split())
+        _, upnext, others, _ = start_candidates(r)
+        if len(reason) < ALLOW_FEWER_MIN_CHARS:
+            print(f"upnext short: give a real reason (at least {ALLOW_FEWER_MIN_CHARS} characters)")
+            return 2
+        if len(upnext) >= UPNEXT_MIN:
+            print(f"upnext short: Up next holds {len(upnext)} startable tasks (keep {UPNEXT_MIN}); nothing to excuse")
+            return 1
+        b["upnext_short"] = {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                             "ready": sorted(upnext + others)}
+        r.save_board(b)
+        print(f"upnext short ({len(upnext)}/{UPNEXT_MIN}): {reason} (clears when another task becomes startable)")
+        return 0
+    if b.get("upnext_short") and not active_upnext_short(r):
+        del b["upnext_short"]
     if a.action == "list":
         have = open_heads(r)
         print("\n".join(f"{i}. {t}" + (f"  (blocked: {blocker(have[t], set(have))})" if t in have and blocker(have[t], set(have)) else "")
@@ -1237,7 +1269,7 @@ def main():
     c.add_argument("--reason", required=True)
     c.add_argument("--notes")
     u = sub.add_parser("upnext")
-    u.add_argument("action", choices=["add", "remove", "list"])
+    u.add_argument("action", choices=["add", "remove", "list", "short"])
     u.add_argument("ids", nargs="*")
     u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
     l = sub.add_parser("launch")
