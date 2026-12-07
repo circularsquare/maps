@@ -2194,6 +2194,61 @@ fn t5474_set_records_are_stored_as_given() {
     }
 }
 
+/// T-5578 (R4, R6): every end an edit lays meets the rail across its node (`end_eases` over every piece owes nothing),
+/// also where the edit cuts a piece and lays its parts again in one batch, the parts carrying the records the cut sliced
+/// off the piece's eased end: passing tracks on either double of a joint where one double eases into the other's
+/// spacing, the station 40 to 80 m from the joint.
+#[test]
+fn t5578_cut_and_laid_parts_meet_at_every_end() {
+    let all = |a: &TrackApi| (0..a.w.net.edge_count() as u32).collect::<Vec<u32>>();
+    let meets = |a: &TrackApi, label: &str| {
+        let owed = a.w.net.end_eases(&all(a));
+        assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
+    };
+    let station = |a: &TrackApi| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0);
+    // passing tracks laid; a cut part laid again carrying records sliced off its piece
+    let (mut laid, mut carried, mut refused) = (0, false, vec![]);
+    let (a0, _) = t5418_scene(0);
+    let j = node_near(&a0, 300.0, 0.0);
+    let eased: Vec<u32> = all(&a0).into_iter().filter(|&e| a0.w.net.edge_ok(e) && !a0.w.net.edge_recs[e as usize].eases().is_empty()).collect();
+    assert!(!eased.is_empty(), "a piece's end is eased");
+    for &e in &eased {
+        for s in [40.0, 50.0, 60.0, 80.0] {
+            if s > a0.w.net.edge_len[e as usize] / 2.0 {
+                continue;
+            }
+            let place = |a: &mut TrackApi| {
+                let len = a.w.net.edge_len[e as usize];
+                let from_a = a.w.net.edge_a[e as usize] == j;
+                let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), if from_a { s } else { len - s });
+                (a.add_station(2, e, x, y, 60, "Stn".into()) == 0).then(|| station(a)).flatten()
+            };
+            let label = format!("piece {e}, station {s} m from the joint");
+            let (mut a, _) = t5418_scene(0);
+            meets(&a, &format!("{label}, before"));
+            let Some(m) = place(&mut a) else {
+                refused.push(format!("{label}: {}", a.issues()));
+                continue;
+            };
+            meets(&a, &format!("{label}, station placed"));
+            // the reproduction: the passing tracks' edit lays a cut part again with its sliced records
+            let (mut b, _) = t5418_scene(0);
+            let n = place(&mut b).unwrap();
+            let (ops, _) = b.w.passing_ops(n, false).unwrap();
+            let cut: Vec<u32> = ops.iter().flat_map(|o| if let Op::Split { edge, new_edge, .. } = o { vec![*edge, *new_edge] } else { vec![] }).collect();
+            carried |= ops.iter().any(|o| matches!(o, Op::Edge { id, data: Some(d) } if cut.contains(id) && d.tracks.n() == 4 && !d.tracks.eases().is_empty()));
+            if a.add_passing_tracks(&[m]) != 0 {
+                refused.push(format!("{label}, passing tracks: {}", a.issues()));
+                continue;
+            }
+            laid += 1;
+            meets(&a, &format!("{label}, passing tracks"));
+        }
+    }
+    assert!(carried, "a cut part laid again carries the records sliced off its piece");
+    assert!(laid >= 2, "passing tracks laid {laid}: {refused:?}");
+}
+
 /// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1
 /// to 4 to every other, either running side, on a chain whose middle piece runs the other way (so an odd new track or a
 /// single's kept track lands on one side of the whole chain, with no zigzag for the ends to be eased across).

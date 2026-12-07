@@ -86,11 +86,11 @@ impl TrackWorld {
             let info = impact::op_info(&self.net, &op);
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
-        let laid = rerouted.then(|| laid_by(&self.net, &op));
+        let sent = rerouted.then(|| op.clone());
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch)?;
         // T-5474 (R4): the ends of the track the edit laid are stored where they meet the rails across, in the same edit;
         // undo and redo put back the records as they were
-        if let Some(laid) = laid {
+        if let Some(laid) = sent.map(|op| laid_by(&op, &inv)) {
             let ops = self.end_ops(&laid);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
@@ -361,11 +361,13 @@ impl TrackWorld {
     }
 }
 
-/// T-5474 (R3, R12): the pieces `op` lays: new ones, and live ones it rebuilds (ends, curve or tracks). Records it sets
-/// itself are stored as given, and a piece it only reconnects, rejoins or turns one-way keeps its rails.
-fn laid_by(net: &super::net::Network, op: &Op) -> Vec<u32> {
-    fn rebuilt(net: &super::net::Network, id: u32, d: &super::net::EdgeData) -> bool {
-        let Some(old) = net.edge_data(id) else { return true };
+/// The pieces `op` (applied, its inverse `inv`) lays: new ones, and live ones it rebuilds (ends, curve
+/// or tracks). Records it sets itself are stored as given, and a piece it only reconnects, rejoins or turns one-way keeps
+/// its rails. Each `Op::Edge` is judged against the piece as it was just before it (the records an earlier op of
+/// the batch gave it, such as a split slicing its piece's onto both halves, are the piece's, not set by this one).
+fn laid_by(op: &Op, inv: &Op) -> Vec<u32> {
+    fn rebuilt(old: Option<&super::net::EdgeData>, d: &super::net::EdgeData) -> bool {
+        let Some(old) = old else { return d.tracks.eases().is_empty() };
         let (new, was) = (&d.tracks, &old.tracks);
         let given = new.eases() != was.eases() && !new.eases().is_empty();
         let laid_again = (d.a, d.b) != (old.a, old.b)
@@ -375,15 +377,24 @@ fn laid_by(net: &super::net::Network, op: &Op) -> Vec<u32> {
             || (0..new.recs().len()).any(|s| new.recs()[s].key != was.recs()[s].key || new.slot_off_m(s) != was.slot_off_m(s));
         laid_again && !given
     }
-    fn walk(net: &super::net::Network, op: &Op, out: &mut Vec<u32>) {
-        match op {
-            Op::Edge { id, data: Some(d) } if if net.edge_ok(*id) { rebuilt(net, *id, d) } else { d.tracks.eases().is_empty() } => out.push(*id),
-            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, out)),
+    // (`apply_raw`: an `Op::Edge`'s inverse is the piece as it was, first in a batch putting back pruned spreads; a
+    // batch's is its ops' inverses in reverse)
+    fn was(inv: &Op) -> Option<&super::net::EdgeData> {
+        match inv {
+            Op::Edge { data, .. } => data.as_ref(),
+            Op::Batch(v) => v.first().and_then(was),
+            _ => None,
+        }
+    }
+    fn walk(op: &Op, inv: &Op, out: &mut Vec<u32>) {
+        match (op, inv) {
+            (Op::Edge { id, data: Some(d) }, _) if rebuilt(was(inv), d) => out.push(*id),
+            (Op::Batch(v), Op::Batch(w)) if v.len() == w.len() => v.iter().zip(w.iter().rev()).for_each(|(o, i)| walk(o, i, out)),
             _ => {}
         }
     }
     let mut out = vec![];
-    walk(net, op, &mut out);
+    walk(op, inv, &mut out);
     out.sort_unstable();
     out.dedup();
     out
