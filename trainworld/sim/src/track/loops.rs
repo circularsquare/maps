@@ -7,7 +7,7 @@
 //! keeps the drawn loop: one platform track both ways, the single-track section cut there (capacity.rs).
 
 use super::net::conns::EndAt;
-use super::net::{EdgeData, Network};
+use super::net::{EdgeData, Network, PlatformAt};
 use super::params::TrackKind;
 use super::tracks::{Join, TrackRec, Tracks};
 use super::world::{Op, TrackWorld};
@@ -59,40 +59,88 @@ pub fn on_loop(net: &Network, n: u32, built: bool) -> bool {
     if !net.node_ok(n) || net.platform_len(n) == 0 {
         return false;
     }
-    let (pieces, cap): (Vec<u32>, f64) = match net.anchor_of(n) {
-        Some((e, _)) => {
+    let (pieces, longest, cap): (Vec<u32>, f64, f64) = match net.anchor_of(n) {
+        Some(_) => {
+            let pieces = station_pieces(net, n);
             // (built: the constructed stations alone, one still in the blueprint adds no room)
-            let on: Vec<u32> = net.anchors_on(e).filter(|&m| !built || m == n || net.station_built(m)).collect();
+            let mut on: Vec<u32> = pieces.iter().flat_map(|&e| net.anchors_on(e)).filter(|&m| !built || m == n || net.station_built(m)).collect();
+            on.sort_unstable();
+            on.dedup();
             let room = on.iter().map(|_| LOOP_PLATFORM_M + 2.0 * RUN_OUT_M).sum::<f64>();
-            (vec![e], room + 2.0 * CUT_ROOM_M + MIN_WINDOW_M * (on.len() as f64 - 1.0))
+            let long = pieces.iter().map(|&e| net.edge_len[e as usize]).sum();
+            (pieces, long, room + 2.0 * CUT_ROOM_M + MIN_WINDOW_M * (on.len() as f64 - 1.0))
         }
-        None => (net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&c| !built || net.edge_built[c as usize]).collect(), LOOP_PLATFORM_M + RUN_OUT_M + CUT_ROOM_M),
+        None => {
+            let pieces: Vec<u32> = station_pieces(net, n).into_iter().filter(|&c| !built || net.edge_built[c as usize]).collect();
+            let long = pieces.iter().map(|&e| net.edge_len[e as usize]).fold(0.0, f64::max);
+            (pieces, long, LOOP_PLATFORM_M + RUN_OUT_M + CUT_ROOM_M)
+        }
     };
     let tracks = |e: u32| if built { net.built_tracks(e) as usize } else { net.edge_recs[e as usize].n() as usize };
     // what lies beyond a far end: pieces that are not double, with no station on them; some single track at one end at
     // least. `built`: the constructed network alone, a piece or a station in the blueprint is not there to be read
     let double = |e: u32| if built { net.built_tracks(e) >= 2 } else { net.edge_recs[e as usize].n() >= 2 };
     let there = |c: u32| net.edge_ok(c) && (!built || net.edge_built[c as usize]);
-    let single_beyond = |e: u32| {
+    // (the station's pieces are one loop, their joints with each other inside it: an anchor's platform runs on across
+    // them (T-5410), a node station stands on one)
+    let single_beyond = || {
         let mut meets = false;
-        for which in 0..2u32 {
-            let k = net.end_node(e, which);
-            if k == n {
-                continue;
+        for &e in &pieces {
+            for which in 0..2u32 {
+                let k = net.end_node(e, which);
+                if k == n {
+                    continue;
+                }
+                let others: Vec<u32> = net.node_ports[k as usize].ends().iter().map(|&c| c >> 1).filter(|&c| !pieces.contains(&c) && there(c)).collect();
+                if (net.platform_len(k) != 0 && (!built || net.station_built(k))) || others.iter().any(|&c| double(c)) {
+                    return false;
+                }
+                meets |= !others.is_empty();
             }
-            let others: Vec<u32> = net.node_ports[k as usize].ends().iter().map(|&c| c >> 1).filter(|&c| c != e && there(c)).collect();
-            if (net.platform_len(k) != 0 && (!built || net.station_built(k))) || others.iter().any(|&c| double(c)) {
-                return false;
-            }
-            meets |= !others.is_empty();
         }
         meets
     };
-    !pieces.is_empty() && pieces.iter().all(|&e| net.edge_ok(e) && tracks(e) == 2 && !crossover(net, e) && net.edge_len[e as usize] <= cap && single_beyond(e))
+    !pieces.is_empty() && longest <= cap && pieces.iter().all(|&e| net.edge_ok(e) && tracks(e) == 2 && !crossover(net, e)) && single_beyond()
+}
+
+/// The pieces station `n`'s loop takes: an anchor's piece and those its platform runs on onto across a loop's joint
+/// (`Network::anchor_stretch`, `loop_joint`), a node station's pieces at the node.
+pub(crate) fn station_pieces(net: &Network, n: u32) -> Vec<u32> {
+    match net.anchor_of(n) {
+        Some(_) => net.anchor_stretch(n, f64::INFINITY, &|j| loop_joint(net, j)).into_iter().map(|x| x.0).collect(),
+        None => net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).collect(),
+    }
+}
+
+/// T-5722: a loop runs on across node `j`: a plain joint of two pieces as many tracks, running the same ways.
+fn loop_joint(net: &Network, j: u32) -> bool {
+    let p = &net.node_ports[j as usize];
+    let [a, b] = [p.end[0] >> 1, p.end[1] >> 1];
+    p.n == 2 && a != b && net.edge_recs[a as usize].n() == net.edge_recs[b as usize].n() && net.edge_way(a) == net.edge_way(b)
+}
+
+/// The anchors `wants` names whose platform with `RUN_OUT_M` each side reaches piece `e` (`Network::anchor_stretch`),
+/// each with that stretch of `e`, by their records (an edit's batch has not derived its cuts yet).
+fn anchors_reaching(net: &Network, e: u32, wants: &dyn Fn(u32) -> bool) -> Vec<(u32, (f64, f64))> {
+    let near = net.pieces_near(&[e]);
+    let mut on: Vec<u32> = net
+        .platforms
+        .iter()
+        .flatten()
+        .filter(|p| matches!(p.at(), Some(PlatformAt::On { piece, .. }) if near.contains(&piece)) && net.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0))
+        .map(|p| p.node)
+        .filter(|&m| wants(m))
+        .collect();
+    on.sort_unstable();
+    on.dedup();
+    on.into_iter()
+        .filter_map(|m| net.anchor_stretch(m, net.platform_len(m) as f64 / 2.0 + RUN_OUT_M, &|j| loop_joint(net, j)).into_iter().find(|x| x.0 == e).map(|x| (m, x.1)))
+        .collect()
 }
 
 /// The stretches of piece `e`, from end a, m, that the stations `wants` names keep or get double: from a station at
-/// an end its platform's reach and `RUN_OUT_M`, around an anchor on it its platform and `RUN_OUT_M` each side. Run
+/// an end its platform's reach and `RUN_OUT_M`, around an anchor its platform and `RUN_OUT_M` each side, followed across
+/// the joints its platform runs on over (`anchors_reaching`). Run
 /// together where less than `MIN_WINDOW_M` is left between, and out to an end where less than `CUT_ROOM_M` is.
 pub fn station_windows(net: &Network, e: u32, wants: &dyn Fn(u32) -> bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
@@ -111,23 +159,19 @@ pub fn station_windows(net: &Network, e: u32, wants: &dyn Fn(u32) -> bool) -> Ve
             keep.push((a.max(0.0), b.min(len)));
         }
     }
-    for (m, mid) in net.anchors_by_record(e) {
-        if wants(m) {
-            let r = net.platform_len(m) as f64 / 2.0 + RUN_OUT_M;
-            let (mut a, mut b) = (mid - r, mid + r);
-            if let Ok(pushes) = net.station_spread(m) {
-                for p in pushes.iter().filter(|p| p.piece == e) {
-                    a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
-                    b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
-                }
+    for (m, (mut a, mut b)) in anchors_reaching(net, e, wants) {
+        if let Ok(pushes) = net.station_spread(m) {
+            for p in pushes.iter().filter(|p| p.piece == e) {
+                a = a.min(p.s[0] - p.l[0] - RUN_OUT_M);
+                b = b.max(p.s[1] + p.l[1] + RUN_OUT_M);
             }
-            keep.push((a.max(0.0), b.min(len)));
         }
+        keep.push((a.max(0.0), b.min(len)));
     }
     keep.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out: Vec<(f64, f64)> = vec![];
-    for (a, b) in keep {
-        let (a, b) = (if a < CUT_ROOM_M { 0.0 } else { a }, if b > len - CUT_ROOM_M { len } else { b });
+    for w in keep {
+        let (a, b) = snap_window(len, w);
         match out.last_mut() {
             Some(k) if a < k.1 + MIN_WINDOW_M => k.1 = k.1.max(b),
             _ => out.push((a, b)),
@@ -136,10 +180,17 @@ pub fn station_windows(net: &Network, e: u32, wants: &dyn Fn(u32) -> bool) -> Ve
     out
 }
 
-/// The stations whose loops piece `e` is to take: an anchor on it, a station at either end (`wants_loop`).
+/// Stretch `(a, b)` of a piece `len` m long run out to an end less than `CUT_ROOM_M` away.
+pub(crate) fn snap_window(len: f64, (a, b): (f64, f64)) -> (f64, f64) {
+    (if a < CUT_ROOM_M { 0.0 } else { a }, if b > len - CUT_ROOM_M { len } else { b })
+}
+
+/// The stations whose loops piece `e` is to take: an anchor whose platform reaches it, a station at either end
+/// (`wants_loop`).
 fn loop_stations(net: &Network, e: u32) -> Vec<u32> {
-    let ends = (0..2u32).map(|w| net.end_node(e, w));
-    ends.chain(net.anchors_on(e)).filter(|&n| net.platform_len(n) > 0 && wants_loop(net, n)).collect()
+    let wants = |n: u32| net.platform_len(n) > 0 && wants_loop(net, n);
+    let ends = (0..2u32).map(|w| net.end_node(e, w)).filter(|&n| wants(n));
+    ends.chain(anchors_reaching(net, e, &wants).into_iter().map(|x| x.0)).collect()
 }
 
 /// One single-track piece's loops: the stretches made double (`station_windows`).
@@ -160,10 +211,7 @@ impl LoopPlan {
 pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
     let mut pieces: Vec<u32> = vec![];
     for &n in stations {
-        match net.anchor_of(n) {
-            Some((e, _)) => pieces.push(e),
-            None => pieces.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
-        }
+        pieces.extend(station_pieces(net, n));
     }
     pieces.sort_unstable();
     pieces.dedup();
@@ -398,10 +446,7 @@ impl TrackWorld {
         let mut loop_pieces = laid_parts.clone();
         for n in 0..self.net.node_count() as u32 {
             if on_loop(&self.net, n, false) {
-                match self.net.anchor_of(n) {
-                    Some((e, _)) => loop_pieces.push(e),
-                    None => loop_pieces.extend(self.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
-                }
+                loop_pieces.extend(station_pieces(&self.net, n));
             }
         }
         if !loop_pieces.is_empty() {

@@ -1089,6 +1089,29 @@ fn t5610_a_joint_past_an_unjoinable_one_under_a_platform_joins_in_the_edit() {
     assert_eq!(a.set_station_props(s.mid, 240, "Mid".into()), 0, "{}", a.issue_kinds());
 }
 
+/// T-5722 (T-5410: split track is one track): Mid's passing tracks follow its platforms across a joint that can't be
+/// joined (unlike limits) as on one piece, out to `RUN_OUT_M` past them, instead of stopping at the joint.
+#[test]
+fn t5722_passing_tracks_follow_a_platform_across_a_joint() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_point(s.main, 1540.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_limit(&[piece_near(&a, 1600.0, 0.0)], 80), 0, "{}", a.issue_kinds());
+    // the platforms 1440..1560, 20 m past the joint
+    assert_eq!(a.set_station_props(s.mid, 120, "Mid".into()), 0, "{}", a.issue_kinds());
+    let joint = node_near(&a, 1540.0, 0.0);
+    assert_eq!(a.w.net.node_ports[joint as usize].n, 2, "the platform runs across the joint");
+    assert_eq!(a.add_passing_tracks(&[s.mid]), 0, "{}", a.issue_kinds());
+    let tracks = |a: &TrackApi, x: f64| a.w.net.edge_recs[piece_near(a, x, 0.0) as usize].n();
+    for x in [1420.0, 1500.0, 1550.0, 1575.0] {
+        assert_eq!(tracks(&a, x), 4, "passing tracks at {x}");
+    }
+    assert_eq!(tracks(&a, 2000.0), 2, "none past the run-out");
+    assert!(a.w.net.node_ok(joint), "the joint kept");
+    assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "", "rule checks");
+}
+
 /// T-5602: a built station on the offset single, 100 m from the joint, its loop only drawn, as an old save holds it:
 /// loading lays the loop lined up with the double and joins the joint under its platform, so the loop is kept.
 #[test]

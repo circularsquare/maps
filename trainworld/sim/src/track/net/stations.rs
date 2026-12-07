@@ -1034,9 +1034,7 @@ impl Network {
             for hop in &side.hops {
                 let (next_e, next_w, covered) = (hop.piece, hop.end, hop.covered);
                 let next_len = self.edge_len[next_e as usize];
-                let need_plat = (half - covered).max(0.0);
-                if need_plat > 0.0 {
-                    let (na, nb) = if next_w == 0 { (0.0, need_plat.min(next_len)) } else { ((next_len - need_plat).max(0.0), next_len) };
+                if let Some((na, nb)) = hop.span(next_len, half) {
                     if geom::on_ramp(self.edge_vert(next_e), na, nb) {
                         out.push(Issue::PlatformNotLevel { node: n });
                     }
@@ -1165,6 +1163,11 @@ impl Network {
     /// within `PLATFORM_HOPS + 1` joints of one (its hops, then the piece across its stop). An edit looks only at the
     /// stations near what it touched, so its cost does not grow with the world.
     pub(crate) fn anchors_near(&self, pieces: &[u32]) -> Vec<u32> {
+        self.pieces_near(pieces).into_iter().flat_map(|e| self.anchors_on(e)).collect()
+    }
+
+    /// `pieces` and the live pieces within `PLATFORM_HOPS + 1` joints of one (`anchors_near`).
+    pub(crate) fn pieces_near(&self, pieces: &[u32]) -> std::collections::HashSet<u32> {
         let mut seen: std::collections::HashSet<u32> = pieces.iter().copied().collect();
         let mut ring: Vec<u32> = seen.iter().copied().collect();
         for _ in 0..=PLATFORM_HOPS {
@@ -1176,7 +1179,21 @@ impl Network {
             }
             ring = next;
         }
-        seen.into_iter().flat_map(|e| self.anchors_on(e)).collect()
+        seen
+    }
+
+    /// The stretch within `out` m of anchor `n`'s middle along its platform tracks, per piece (from end a, m): on its
+    /// piece, and on each piece its platform runs on onto (`platform_walk`) from the joint it enters there, while
+    /// `across` takes that joint node, each cut at its piece's ends; so a station's track split into pieces takes the
+    /// stretch one piece would (T-5410). Empty where `n` is not an anchor.
+    pub(crate) fn anchor_stretch(&self, n: u32, out: f64, across: &dyn Fn(u32) -> bool) -> Vec<(u32, (f64, f64))> {
+        let (Some((e, mid)), Some(sides)) = (self.anchor_of(n), self.platform_walk(n)) else { return vec![] };
+        let len = self.edge_len[e as usize];
+        let hops = sides
+            .iter()
+            .flat_map(|s| s.hops.iter().take_while(|h| across(self.end_node(h.piece, h.end))))
+            .filter_map(|h| Some((h.piece, h.span(self.edge_len[h.piece as usize], out)?)));
+        std::iter::once((e, ((mid - out).max(0.0), (mid + out).min(len)))).chain(hops).collect()
     }
 
     /// T-5232: whether all of an anchor's platform tracks (`cur_keys`) on `cur_e` continue cleanly 1-to-1 across
@@ -1291,6 +1308,15 @@ pub(crate) struct PlatformHop {
     pub end: u32,
     pub covered: f64,
     pub keys: Vec<u8>,
+}
+
+impl PlatformHop {
+    /// The stretch of this piece (`len` m long) lying within `out` m of the anchor's middle, from end a, m; None where
+    /// none does.
+    pub(crate) fn span(&self, len: f64, out: f64) -> Option<(f64, f64)> {
+        let left = out - self.covered;
+        (left > 0.0).then(|| if self.end == 0 { (0.0, left.min(len)) } else { ((len - left).max(0.0), len) })
+    }
 }
 
 /// The joint the platform stops at too near: piece `piece`'s end `end`, `covered` m from the anchor's middle.

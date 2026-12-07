@@ -208,14 +208,16 @@ fn edge_now(n: &Network, e: usize) -> EdgeK {
     EdgeK { ends: Some([n.edge_a[e], n.edge_b[e]]), up, km, cost: [Fx::of(c), if n.edge_built[e] { Fx::of(c - n.planned_cost(e as u32)) } else { Fx::default() }] }
 }
 
-/// The nodes whose station reads node `v`: the stations on the pieces at `v` or among `pieces`, and at their ends
-/// (`loops::on_loop` prices a station by what lies beyond its piece).
+/// The nodes whose station reads node `v`: the stations at the ends of the pieces at `v` or among `pieces`, and the
+/// anchors on them or whose platforms run on onto them (`loops::on_loop` prices a station by what lies beyond its
+/// pieces).
 fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
     let ports: Vec<u32> = if (v as usize) < n.node_ports.len() && n.node_alive[v as usize] { n.node_ports[v as usize].ends().iter().map(|&c| c >> 1).collect() } else { vec![] };
-    for y in pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)) {
+    let ys: Vec<u32> = pieces.iter().copied().chain(ports).filter(|&y| n.edge_ok(y)).collect();
+    for &y in &ys {
         out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
-        out.extend(n.anchors_on(y));
     }
+    out.extend(n.anchors_near(&ys));
 }
 
 fn node_now(n: &Network, i: usize) -> NodeK {
