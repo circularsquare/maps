@@ -44,14 +44,47 @@ def _wait_landing(root, say=None):
         time.sleep(5)
 
 
-# The folders beside sim/ that its sources reach with "../" paths (include_str! of app/src/game files,
-# pipeline/longhaul.json (T-5604); data/). Linked, not copied, into the frozen copy; freeze and drop both
-# walk this one list.
+# The folders that sim/ and app/ sources reach outside themselves (include_str! of app/src/game files,
+# pipeline/longhaul.json (T-5604, T-5625); data/): a frozen copy of either has them beside it, linked, not
+# copied. The gate's app copy is app/ itself, so it links that one's node_modules instead.
 FROZEN_LINKS = ("data", "app", "pipeline")
+APP_LINKS = ("app/node_modules", *(n for n in FROZEN_LINKS if n != "app"))
+
+
+def link_into(root, top, names):
+    """Junction each of `root`'s folders in `names` to the same place under `top`."""
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    for name in names:
+        target = (Path(root) / name).resolve()
+        if not target.exists():
+            continue
+        link = Path(top) / name
+        if os.name == "nt":
+            r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                               capture_output=True, text=True, creationflags=flags)
+            if r.returncode:
+                raise OSError(f"could not link {name} into the frozen copy: {r.stdout}{r.stderr}")
+        else:
+            os.symlink(target, link, target_is_directory=True)
+
+
+def drop_linked(top, names):
+    """Remove a frozen copy: junctions first (rmdir, never rmtree through them), then the rest."""
+    if top is None:
+        return
+    top = Path(top)
+    for name in names:
+        link = top / name
+        if os.path.lexists(link):
+            try:
+                os.rmdir(link) if os.name == "nt" else os.unlink(link)
+            except OSError:
+                return  # never rmtree while a junction to data/ or app/ could still be live
+    shutil.rmtree(top, ignore_errors=True)
 
 
 def freeze_sim(root, say=None):
-    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with `data` and `app`
+    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with FROZEN_LINKS
     junctions beside it, so a data run builds from the sim it started with even if landings change or
     break the main tree's sim/ mid-run. Returns (top, sim_dir), or (None, None) when root has no
     sim/Cargo.toml."""
@@ -63,19 +96,7 @@ def freeze_sim(root, say=None):
     top = Path(tempfile.mkdtemp(prefix="tw-frozen-sim-"))
     try:
         shutil.copytree(src, top / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        for name in FROZEN_LINKS:
-            target = (root / name).resolve()
-            if not target.exists():
-                continue
-            link = top / name
-            if os.name == "nt":
-                r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
-                                   capture_output=True, text=True, creationflags=flags)
-                if r.returncode:
-                    raise OSError(f"could not link {name} into frozen sim copy: {r.stdout}{r.stderr}")
-            else:
-                os.symlink(target, link, target_is_directory=True)
+        link_into(root, top, FROZEN_LINKS)
     except BaseException:
         drop_frozen_sim(top)
         raise
@@ -83,18 +104,7 @@ def freeze_sim(root, say=None):
 
 
 def drop_frozen_sim(top):
-    """Remove a frozen sim copy: junctions first (rmdir, never rmtree through them), then the rest."""
-    if top is None:
-        return
-    top = Path(top)
-    for name in FROZEN_LINKS:
-        link = top / name
-        if os.path.lexists(link):
-            try:
-                os.rmdir(link) if os.name == "nt" else os.unlink(link)
-            except OSError:
-                return  # never rmtree while a junction to data/ or app/ could still be live
-    shutil.rmtree(top, ignore_errors=True)
+    drop_linked(top, FROZEN_LINKS)
 
 
 @contextlib.contextmanager

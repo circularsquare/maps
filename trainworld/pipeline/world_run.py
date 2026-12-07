@@ -524,7 +524,7 @@ class Run:
 
     # ---------------------------------------------------------------- one step
 
-    def step(self, name, args, log, threads=None, env=None, quiet=False, big=False, limit=None):
+    def step(self, name, args, log, threads=None, env=None, quiet=False, big=False, limit=None, abort=None):
         """(ok, seconds, the RESULT line's value or the log's last lines). A step outside a row's
         build gets every core of --jobs: a run's regions go one at a time, so its builds are idle."""
         t = threads or self.jobs
@@ -546,15 +546,16 @@ class Run:
             p = subprocess.Popen([sys.executable, "-I", "-u", os.path.abspath(__file__), "step", name, *args],
                                  stdout=f, stderr=subprocess.STDOUT, env=e, cwd=str(MAPS), creationflags=flags)
             limit = limit or STEP_LIMIT_S.get(name, STEP_LIMIT_S[None]) * (4 if big else 1)
-            size, still, said = -1, time.time(), False
+            size, still, said, why = -1, time.time(), False, None
             while True:
                 try:
-                    code = p.wait(timeout=min(30, hush / 4))
+                    code = p.wait(timeout=2 if abort else min(30, hush / 4))
                     break
                 except subprocess.TimeoutExpired:
                     pass
                 now = time.time()
-                if now - t0 >= limit:
+                why = abort() if abort else None
+                if why or now - t0 >= limit:
                     self.kill(p)
                     code = None
                     break
@@ -575,12 +576,12 @@ class Run:
                 except ValueError:
                     pass
         if code is None:
-            res = f"stopped after {limit / 60:.0f} minutes (STEP_LIMIT_S); last lines: " + " | ".join(text.rstrip().splitlines()[-3:])
+            res = why or f"stopped after {limit / 60:.0f} minutes (STEP_LIMIT_S); last lines: " + " | ".join(text.rstrip().splitlines()[-3:])
         elif res is None:
             res = "\n".join(text.rstrip().splitlines()[-6:])
         if not quiet:
             print(f"    {name} {' '.join(a for a in args if len(a) < 60)[:80]}: "
-                  f"{'ok' if code == 0 else 'TIMED OUT' if code is None else 'FAILED'} {secs:.0f} s", flush=True)
+                  f"{'ok' if code == 0 else 'STOPPED' if why else 'TIMED OUT' if code is None else 'FAILED'} {secs:.0f} s", flush=True)
         return code == 0, secs, res
 
     @staticmethod
@@ -1498,11 +1499,14 @@ class Run:
             args += ["--log", f"{i}={log}"]
             (gd / f"{i}.json").unlink(missing_ok=True)
         try:
-            ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env)
+            ok, _, tail = self.step("pack_gate", args, f"{L}.gate.log", env=env, abort=self.vite_error if self.browser else None)
+            broken = self.vite_error() if self.browser else None
         finally:
             self.stop_vite()
         try:
             self.check_sim()  # the junctions went during the gate (T-613): its rates test read nothing
+            if broken:
+                raise RunFault(f"the gate's Vite: {broken}; the rows stay built for the next run (see {L}.vite.log)")
         except RunFault:
             self.unregister(ids)
             raise
@@ -1552,6 +1556,7 @@ class Run:
         self.check_port()
         log = open(f"{L}.vite.log", "a", encoding="utf-8")
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+        self.vite_log = (log.name, os.path.getsize(log.name))  # appended to: an earlier gate's errors don't count
         env = dict(os.environ, TW_APP_DIR=str(self.freeze_app(L)))
         self.vite = subprocess.Popen(["node", str(REAL / "checks/dev-nowatch.mjs"), str(self.port)], cwd=str(MAPS),
                                      stdout=log, stderr=subprocess.STDOUT, creationflags=flags, env=env)
@@ -1573,8 +1578,8 @@ class Run:
 
     def freeze_app(self, L):
         """T-2298: serve a copy of app/ made after registration so mid-gate WASM/UI landings cannot change the page
-        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). node_modules and data are junctions (vite.config.ts
-        reads ../data/*); sim/save-levels is copied alongside app/ so saveLevel() stays frozen with its WASM (T-5534)."""
+        (waits on landing.lock and WASM rebuilds: T-4571, T-4881). What it reaches outside app/ is linked (simbin.APP_LINKS);
+        sim/save-levels is copied alongside app/ so saveLevel() stays frozen with its WASM (T-5534)."""
         import tempfile
         shared().wait_app(REAL)
         self.drop_frozen()
@@ -1582,28 +1587,23 @@ class Run:
         top = Path(tempfile.mkdtemp(prefix="tw-frozen-"))
         shutil.copytree(src, top / "app", ignore=shutil.ignore_patterns("node_modules", "dist"))
         shutil.copytree(self.root / "sim" / "save-levels", top / "sim" / "save-levels")
-        for name, target in (("app/node_modules", src / "node_modules"), ("data", self.root / "data")):
-            target = target.resolve()
-            if os.name == "nt":
-                r = subprocess.run(["cmd", "/c", "mklink", "/J", str(top / name), str(target)],
-                                   capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
-                if r.returncode:
-                    raise RunFault(f"could not link {name} into the gate's app copy: {r.stdout}{r.stderr}")
-            else:
-                os.symlink(target, top / name, target_is_directory=True)
+        try:
+            simbin_mod().link_into(self.root, top, simbin_mod().APP_LINKS)
+        except OSError as x:
+            raise RunFault(f"the gate's app copy: {x}")
         self.frozen = top
         print(f"    the gate's app/ is frozen at {top / 'app'}", flush=True)
         return top / "app"
 
     def drop_frozen(self):
-        """Remove the frozen copy: the links first (rmdir, never rmtree through them), then the rest."""
         top, self.frozen = self.frozen, None
-        if top is None:
-            return
-        for name in ("app/node_modules", "data"):
-            with contextlib.suppress(OSError):
-                os.rmdir(top / name) if os.name == "nt" else os.unlink(top / name)
-        shutil.rmtree(top, ignore_errors=True)
+        simbin_mod().drop_linked(top, simbin_mod().APP_LINKS)
+
+    def vite_error(self):
+        """The first import the gate's Vite could not resolve, or None: the page would only time out (T-5625)."""
+        path, start = self.vite_log
+        m = re.search(r"Failed to resolve import [^\r\n\x1b]*", Path(path).read_bytes()[start:].decode("utf-8", "replace"))
+        return m[0] if m else None
 
     def stop_vite(self):
         """The runner's own Vite only: its PID and its children."""

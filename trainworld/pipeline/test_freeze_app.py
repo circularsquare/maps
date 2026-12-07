@@ -1,5 +1,7 @@
-"""T-5534: world_run.Run.freeze_app copies sim/save-levels alongside app/ so frozen Vite's saveLevel() starts."""
+"""The gate's frozen app/ copy has what the app reaches outside app/ (T-5534, T-5625), and a Vite that cannot
+resolve an import stops the gate's step."""
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import simbin  # noqa: E402
 import world_run  # noqa: E402
 
 
@@ -24,6 +27,8 @@ class FreezeAppTests(unittest.TestCase):
             (root / "app" / "vite.config.ts").write_text("// stub\n", encoding="utf-8")
             (root / "data" / "packs").mkdir(parents=True)
             (root / "data" / "packs" / "keep.bin").write_text("pack", encoding="utf-8")
+            (root / "pipeline").mkdir()
+            (root / "pipeline" / "longhaul.json").write_text("{}", encoding="utf-8")
             levels = root / "sim" / "save-levels"
             levels.mkdir(parents=True)
             (levels / "BASE").write_text("40\n", encoding="utf-8")
@@ -43,6 +48,10 @@ class FreezeAppTests(unittest.TestCase):
                 self.assertEqual((top / "data" / "packs" / "keep.bin").read_text(encoding="utf-8"), "pack")
                 self.assertEqual((top / "sim" / "save-levels" / "BASE").read_text(encoding="utf-8"), "40\n")
                 self.assertEqual((top / "sim" / "save-levels" / "T-5044.level").read_text(encoding="utf-8"), "example\n")
+
+                for name in simbin.APP_LINKS:
+                    self.assertTrue((top / name).exists(), f"frozen app copy missing {name}")
+                self.assertTrue((top / "pipeline" / "longhaul.json").exists())
 
                 # Frozen copy is isolated from later edits in root/sim/save-levels/
                 (levels / "T-9999.level").write_text("later\n", encoding="utf-8")
@@ -68,6 +77,24 @@ class FreezeAppTests(unittest.TestCase):
             self.assertTrue((root / "app" / "node_modules" / "keep.txt").exists())
             self.assertTrue((root / "data" / "packs" / "keep.bin").exists())
             self.assertTrue((levels / "BASE").exists())
+            self.assertTrue((root / "pipeline" / "longhaul.json").exists())
+
+    def test_unresolved_import_stops_the_step(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = world_run.Run({"jobs": 1, "root": tmp})
+            log = Path(tmp) / "region1.vite.log"
+            log.write_text('Failed to resolve import "old" from "x"\n', encoding="utf-8")
+            run.vite_log = (str(log), log.stat().st_size)
+            self.assertIsNone(run.vite_error())
+            with log.open("a", encoding="utf-8") as f:
+                f.write('\x1b[31mPre-transform error: Failed to resolve import "a.json" from "b.ts".\x1b[39m\n')
+            step = mock.Mock()
+            step.wait.side_effect = subprocess.TimeoutExpired("pack_gate", 2)
+            with mock.patch.object(world_run.subprocess, "Popen", return_value=step), mock.patch.object(run, "kill") as kill:
+                ok, _, why = run.step("pack_gate", [], Path(tmp) / "gate.log", abort=run.vite_error)
+            kill.assert_called_once_with(step)
+            self.assertFalse(ok)
+            self.assertEqual(why, 'Failed to resolve import "a.json" from "b.ts".')
 
 
 if __name__ == "__main__":
