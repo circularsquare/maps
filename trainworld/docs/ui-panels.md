@@ -707,8 +707,8 @@ remembered width), so a list or Settings and the selected line or station are in
 
 **Font** [T-698, T-703, T-1524]: Nunito, the only font and not a setting; a font choice stored
 by an older version is dropped on load. Nunito is self-hosted (`public/fonts/`,
-Latin and Latin extended subsets of the variable file, about 75 kB, SIL OFL) and has no Japanese, so
-kana and kanji fall back to Zen Maru Gothic, which `index.html` loads from Google Fonts. The panels,
+Latin, Latin extended, Vietnamese and Cyrillic subsets of the variable file, SIL OFL) and has no Japanese, so
+kana and kanji fall back to Zen Maru Gothic (`ui/zenmaru.css`). The panels,
 station names and map controls follow the `--font` variable (`style.css`; `game/fonts.ts` loads the
 files), and station names and capacity tags are measured again once it has loaded. The map's own
 labels are glyph tiles and are Zen Maru Gothic.
