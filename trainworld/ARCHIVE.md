@@ -1,6 +1,19 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5623 [P2] {L:map-look} Extended Zen Maru in the panels and station names (2026-12-07): One rounded font for every Latin name on the map, in panels and station names; 16 KB woff2 per weight; typecheck and builder tests pass; sheet artifacts/trainworld/review/T-5623-panels.png. notes/T-5623.md.
+- T-5634 [P2] {L:fares} Editing a line resets its fare settings (2026-12-07): closed without code: Anita 12-07: already fixed.
+- T-5637 [P2] {L:timetables} Trains run weekday timetable on a public holiday (2026-12-07): closed without code: Anita 12-07: weekday timetables on holidays are deliberate, for the busy holidays.
+- T-5646 [P3] {L:map-look} Round line symbols come out as rounded rectangles (2026-12-07): closed without code: Anita 12-07: no round line symbols, the current options are enough.
+- T-5642 [P2] {L:passing-tracks} Check whether fast trains still fail to overtake (2026-12-07): closed without code: Anita 12-07: overtaking is likely moot after the track rework; recheck if reported again.
+- T-5639 [P2] {L:track-rework} Line stops short of platform end, trains halt off platform (2026-12-07): closed without code: Anita 12-07: line, track and stop bugs from before the track rework are likely moot after it; recheck if reported again.
+- T-5636 [P2] {L:track-drawing} Track placement preview missing until second click (2026-12-07): closed without code: Anita 12-07: line, track and stop bugs from before the track rework are likely moot after it; recheck if reported again.
+- T-5610 [P1] {L:track-rework} Platforms across an unjoinable joint still refuse further joins (2026-12-07): anchors_near limits the join walk to ~27 of NYC's 934 stations per edit; PLATFORM_HOPS shared by walk and search; 1616 Rust tests pass; Neon r1 OK on correctness. notes/T-5610.md.
+- T-5635 [P2] {L:track-rework} Line speed limit snaps back from 110 to 130 (2026-12-07): closed without code: Anita 12-07: line, track and stop bugs from before the track rework are likely moot after it; recheck if reported again.
+- T-5633 [P2] {L:trams} Tram line sharing track collapses to two stations (2026-12-07): closed without code: Anita 12-07: line, track and stop bugs from before the track rework are likely moot after it; recheck if reported again.
+- T-5632 [P2] {L:track-rework} One-direction station shows full circle, cannot be a stop (2026-12-07): closed without code: Anita 12-07: line, track and stop bugs from before the track rework are likely moot after it; recheck if reported again.
+- T-5626 [P1] {L:world-rebuild} Place centres crash on an invalid area polygon (2026-12-07): area_centre repairs with make_valid, falls back to representative_point; cyp and ilc place lists build on real inputs; 2 unit tests. notes/T-5626.md.
+- T-5625 [P1] {L:world-rebuild} Gate's frozen app copy misses pipeline/longhaul.json (2026-12-07): freeze_app and the sim freeze share one link list (node_modules, data, pipeline); Vite import errors fault the gate within seconds; unit tests pass. notes/T-5625.md.
 - T-5584 [P2] {L:region-redraws} Dense countryside gets bigger zones (2026-12-07): closed without code: Her 12-07: no bigger zones; aim for a middle ground between population and area, which merging the super dense zones already gives.
 - T-5597 [P2] {L:map-look} Extend Zen Maru with the letters map labels lack (2026-12-07): Extended Zen Maru (Zen Maru Gothic TW, OFL kept) for map glyphs; Neon PASS; her OK 12-07. Panels follow as T-5623. notes/T-5597.md.
 - T-5618 [P3] {L:cleanup} Translation merge rewrites whole language files (2026-12-07): l10n-write.mjs editJson shared by merge and drop; byte-identical rewrite test; unchanged merge leaves no diff. notes/T-5618.md.
