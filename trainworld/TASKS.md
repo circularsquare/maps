@@ -197,10 +197,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} {after:the 0.5 code freeze} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5715 [P1] {L:checks} One paths module that refuses the real tree in tests
-  - Context: Stage 1 landed 12-07 (tools/twpaths.py; rebuildq, cores, tasks, handoff, asks, claude_agent, watch, testroot). Left, stage 2: the TW_MAPS_ROOT and CORES_LEDGER finders (gemini_agent, claude_play, worker_allowlist, win_pin, checks/cores.mjs with a .mjs twin), pipeline/maps_root.py, agent_cargo, shared_lock, board/build.py, brief.py.
-  - Goal: No test or worker script can reach a shared file by accident
-- T-5716 [P2] {L:checks} Workflow deletions from the simplification review
+- T-5716 [P2] {L:checks} Workflow deletions from the simplification review (taking, 2026-12-07, agent workflow-deletions)
   - Context: Fable review 12-07, your answers: delete branch counting entirely (gate, report and the decisions tally in finish; replaced 12-07 by each report's complexity added/removed lines); try counters merge into one; checklists.md folded into the landing section and the publish skill; numbers out of docs; one-off dated rules trimmed. Agent-count nag stays. After T-5715 stage 2. About 75 minutes.
   - Goal: Fewer rules and gates, each in one place
 - T-5717 [P2] {L:checks} {after:T-5716} Each worktree gets its own data work folder
@@ -209,6 +206,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5725 [P1] {L:checks} Rebuild what the 13:50 test wipe deleted from data/work
   - Context: A unit test deleted almost all of trainworld/data/work at 13:50 today (diagnosis: artifacts/trainworld/review/diag-gedtm30-missing-2026-12-07.md). Lost: the world plan state, world_field, the drives slope cache and route caches, terrain-fine-world, res9 copies, old backups. Joins and row builds now park or fail. The queue runner is stopped until this is done.
   - Goal: Every cache a run or join reads is back, and no job fails or runs quietly wrong for want of one.
+- T-5727 [P1] {L:checks} {after:T-5716} Python refuses deletes outside allowed folders
+  - Context: Your 12-07 yes after the 13:47 wipe (artifacts/trainworld/review/diag-deletions-2026-12-07.md): a guard loaded when the venv's Python starts refuses deletes and overwrites outside a temp folder in any test, and outside the worker's tree, scratch and a short shared list in a worker run; the worker allowlist accepts only the venv's python. About 90 minutes.
+  - Goal: No test or worker run can delete shared data again.
+- T-5728 [P1] {L:checks} {after:T-5727} The board watch notices shared files disappearing
+  - Context: Your 12-07 yes: the board watch lists the shared folders (data/work, notes, TASKS.md) every 15 minutes and after each landing, and reports anything missing at once, with its size, so a deletion is measured in full the moment it happens. About 40 minutes. artifacts/trainworld/review/diag-deletions-2026-12-07.md
+  - Goal: A deletion of shared files reaches you within 15 minutes, with its full size.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -632,7 +635,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5656 [P2] {L:track-rework} A platform's side is saved against its own track
   - Context: Your 12-07 call, replacing the mirror extension: a platform's edge is saved as left or right of its own track's drawn direction, not by compass, so a reshape can never flip it. Deletes the 28 compass-to-track conversions and re_mid's repair. Fable's stage 1 (artifacts/trainworld/review/station-direction-fable-2026-12-07.md). 2 landings, about 135 minutes.
   - Goal: Dragging track never moves a platform to the other side of its track.
-- T-5659 [P1] {L:track-rework} One function writes a routed loop (taking, 2026-12-07, agent loop-writer)
+- T-5659 [P1] {L:track-rework} One function writes a routed loop (taking, 2026-12-07, agent loop-writer-r2)
   - Context: The five copies of route the loop, settle Auto stops, set run 0 and build the stored return become one writer. No line is routed differently. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-2
   - Goal: One writer for routed loops, about -30 lines
 - T-5660 [P1] {L:track-rework} {after:T-5659} Store the return on every edit
@@ -725,9 +728,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5726 [P1] {L:track-rework} Test a balloon saved as a ring from its loop (taking, 2026-12-07, agent ring-proof)
-  - Context: Proof for the balloon design round (notes/T-5658-balloon-simpler.md, Next step): test-only, in net/cycle_tests.rs circle mode: the restarted list on teardrop_tail one way and both ways, the stub layout, and a loop with no station. Decides whether balloon-kind (T-5695) lands or the ring model replaces it. About 25 minutes.
-  - Goal: Tests show whether a restarted loop list routes as the balloon did.
+- T-5729 [P1] {L:track-rework} {after:T-5695} A balloon line's kind is stored on the line
+  - Context: Fable and Carbon agreed 12-07 (notes/T-5658-balloon-simpler.md, Revised): store balloon: bool on the line in a small save block, filled once from lap_kind for older saves; set by the player's act, never worked out again from the path. About 30 loop_kind call sites. About 45 minutes.
+  - Goal: No code works out whether a line is a balloon from its path.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -747,7 +750,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5619 [P1] {L:track-simplify} {after:T-5667} Lines wrap onto their next run with no stored move
   - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
   - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
-- T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform (taking, 2026-12-07, agent platform-seams)
+- T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform
   - Context: The ban dates from when each click made its own piece; platforms already cross joints that cannot be joined, and your 12-03 call says split and unsplit track behave the same. Passing tracks follow a platform across pieces, then the gluing after every edit is deleted. About 2 landings. Detail: artifacts/trainworld/review/joints-under-platforms-2026-12-07.md.
   - Goal: No code glues track pieces together under stations; a station behaves the same on split or unsplit track.
 - T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it

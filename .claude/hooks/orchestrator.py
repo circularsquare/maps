@@ -8,9 +8,7 @@
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
     agent-guard    stops a handed-over orchestrator from starting new agents
-    reply-nudge    (PostToolUse) once per message: if her latest message has gone REPLY_AFTER seconds
-                   with no reply text from this orchestrator, add a reminder to the tool result;
-                   also the agent floor and Up next nag (floor_nag, once per FLOOR_NAG_GAP; T-4667, her 12-07: it was a Stop block that hid her answers), the intake reminder and the read-code reminder (post is the same command), and a
+    post           (PostToolUse) the intake reminder and the read-code reminder, and a
                    subagent's one note when its context passes 400k (T-4600)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
                    app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
@@ -173,8 +171,6 @@ def early(data, tokens):
 
 
 FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
-FLOOR_NAG_GAP = 600           # seconds between two floor / Up next nags per session (her 12-07: nags at PostToolUse, not Stop)
-FLOOR_CHECK_GAP = 60          # seconds between two looks at the board for it
 QUIET_BUDGET = 6              # seconds the quiet check may take (a quiet agent costs a git call); the Stop hook times out at 10
 
 
@@ -220,36 +216,6 @@ def _quiet_block(tasks, r, sid, agents):
         "changes).")}
 
 
-def floor_condition(tasks, r, agents, upnext, others, titles):
-    """The one place the floor is judged (T-4667, her 11-28): (signature, nag text) when
-      - unless a tasks.py allow-fewer reason stands (MIN_AGENTS up to MAX_AGENTS-1, never below MIN_AGENTS): fewer than TARGET_AGENTS board agents:
-        start the top of Up next, or fill it; or more than SPARE_CORES cores free under MAX_AGENTS: start the top one;
-      - else Up next holds fewer than UPNEXT_MIN startable tasks (unless a tasks.py upnext short reason stands):
-        unblock or refill it.
-    else None. A cores.py that can't be read counts as no spare cores."""
-    n = len(agents)
-    free = None if n < tasks.MIN_AGENTS else tasks.free_cores(str(MAPS))[1]
-    allowed = n >= tasks.MIN_AGENTS and bool(tasks.active_allow_fewer(r=r))
-    if n < tasks.TARGET_AGENTS and not allowed:
-        top = upnext[0] if upnext else None
-        start = (f"Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent (docs/orchestrator.md)"
-                 if top else "Put a ready in-scope task in Up next and start it (tasks.py upnext add, tasks.py launch)")
-        reason = (f"Only {n} agents run on the board (hard floor {tasks.MIN_AGENTS}, no bypass). {start}."
-                  if n < tasks.MIN_AGENTS else
-                  f"Only {n} agents run on the board (target {tasks.TARGET_AGENTS}). {start}, or if fewer is genuinely "
-                  'right say why: tasks.py allow-fewer "<reason>" (clears on launch/release).')
-        return f"floor:{top}:{n}", reason
-    if tasks.wants_start(n, free, allowed) and upnext:
-        top = upnext[0]
-        return f"start:{top}:{n}", (f"{free} cores are free and only {n} agents run. Start {top} ({titles.get(top, '')}) from Up next now: "
-                                    "tasks.py launch, then Agent (docs/orchestrator.md).")
-    if len(upnext) < tasks.UPNEXT_MIN and not tasks.active_upnext_short(r):
-        pick = ", ".join(others[:4])
-        return f"refill:{len(upnext)}:{n}", (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
-                                             f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "") + ".")
-    return None
-
-
 def _is_floor_orchestrator(data):
     sid = data.get("session_id", "")
     if data.get("agent_id") or not sid:
@@ -261,38 +227,12 @@ def floor_block(data):
     """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
     FLOOR_PROJECT's handoff.md only. The only Stop block left is a board agent gone quiet (_quiet_block, T-4670):
     check its output file, start a fresh agent on its tree if dead. The floor and Up next nags are not blocks any
-    more: floor_nag gives them at PostToolUse, so the closing message is not replaced by a short one (her 12-07)."""
+    more (her 12-07)."""
     if not _is_floor_orchestrator(data):
         return None
     tasks, r = _floor_tasks()
     agents = tasks.start_candidates(r)[0]
     return _quiet_block(tasks, r, data.get("session_id", ""), agents)
-
-
-def floor_nag(data):
-    """PostToolUse: the floor_condition text, at most once per FLOOR_NAG_GAP per session while it holds, else None.
-    The condition is looked up at most once per FLOOR_CHECK_GAP (it reads the board). Never blocks."""
-    return None  # her 12-07: one nag source only, watch.py's idle line (at most every 5 minutes, only when it changes)
-    if not _is_floor_orchestrator(data):
-        return None
-    sid = data["session_id"]
-    state = STATE_DIR / f"{sid}.floornag.json"
-    now = time.time()
-    try:
-        st = json.loads(state.read_text())
-    except (OSError, ValueError):
-        st = {}
-    if now - st.get("nagged", 0) < FLOOR_NAG_GAP or now - st.get("checked", 0) < FLOOR_CHECK_GAP:
-        return None
-    st["checked"] = now
-    tasks, r = _floor_tasks()
-    agents, upnext, others, titles = tasks.start_candidates(r)
-    found = floor_condition(tasks, r, agents, upnext, others, titles)
-    if found:
-        st["nagged"] = now
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps(st))
-    return found[1] if found else None
 
 
 def stop(data):
@@ -329,99 +269,6 @@ def stop(data):
                                  "session first, else next_orchestrator.py with its flags), and wind down per "
                                  "/handoff once it messages you (Anita 2026-11-16). After handing over, send her "
                                  "one line, 'talk to <new name> now', and nothing more.", replace=True)
-
-
-REPLY_AFTER = 60    # Anita 2026-11-28: a reply within a minute (was 180 from 11-23)
-NUDGE_TAIL = 3_000_000
-
-
-def _ts(s):
-    from datetime import datetime
-    try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-    except (ValueError, AttributeError):
-        return 0.0
-
-
-def _prompt_text(prompt):
-    if isinstance(prompt, list):
-        return "".join(b.get("text", "") for b in prompt if isinstance(b, dict))
-    return prompt if isinstance(prompt, str) else ""
-
-
-def waiting_message(transcript):
-    """(time sent, key) of her latest message if no main-thread reply text follows it, else None.
-    Reads the transcript backwards: the first reply or message found decides. A mid-turn message is a
-    queued_command attachment (origin human); its enqueue entry holds the time she sent it."""
-    try:
-        with open(transcript, "rb") as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - NUDGE_TAIL))
-            lines = f.read().decode("utf-8", errors="replace").splitlines()
-    except OSError:
-        return None
-    for i in range(len(lines) - 1, -1, -1):
-        line = lines[i]
-        human = '"kind":"human"' in line
-        if not human and '"type":"assistant"' not in line:
-            continue
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
-        if e.get("type") == "assistant":
-            if e.get("isSidechain"):
-                continue
-            content = (e.get("message") or {}).get("content")
-            if isinstance(content, list) and any(
-                    isinstance(b, dict) and b.get("type") == "text" and (b.get("text") or "").strip() for b in content):
-                return None
-            continue
-        att = e.get("attachment")
-        if e.get("type") == "user" and (e.get("origin") or {}).get("kind") == "human":
-            return _ts(e.get("timestamp")), e.get("uuid") or e.get("timestamp")
-        if e.get("type") == "attachment" and att and att.get("type") == "queued_command" \
-                and (att.get("origin") or {}).get("kind") == "human":
-            sent = _ts(e.get("timestamp"))
-            want = _prompt_text(att.get("prompt")).strip()
-            for j in range(i - 1, max(-1, i - 400), -1):
-                if '"enqueue"' in lines[j] and want[:40] and want[:40] in lines[j]:
-                    try:
-                        q = json.loads(lines[j])
-                    except ValueError:
-                        continue
-                    if q.get("operation") == "enqueue" and (q.get("content") or "").strip() == want:
-                        sent = _ts(q.get("timestamp")) or sent
-                        break
-            return sent, e.get("uuid") or e.get("timestamp")
-    return None
-
-
-def reply_nudge(data):
-    """The reminder text, or None."""
-    return None  # her 12-07: no reply nag; reply whenever, and at once only when she asks for a reply
-    if data.get("agent_id"):          # a subagent's tool call, not the orchestrator
-        return None
-    sid = data.get("session_id", "")
-    found = waiting_message(data.get("transcript_path", ""))
-    if not sid or not found:
-        return None
-    sent, key = found
-    waited = time.time() - sent
-    if waited < REPLY_AFTER:
-        return None
-    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
-        return None
-    state = STATE_DIR / f"{sid}.nudge"
-    try:
-        if state.read_text() == str(key):
-            return None
-    except OSError:
-        pass
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state.write_text(str(key))
-    return (f"Anita's message has waited {int(waited // 60)} min with no reply: reply to her "
-            "now (a short text message, even mid-task), then go on.")
 
 
 INTAKE_LIMIT = 40_000    # chars of tool output an orchestrator takes in before the delegate reminder (Anita 2026-11-27)
@@ -466,7 +313,7 @@ def intake(data):
     if data.get("agent_id") or not sid:
         return None
     size = _intake_size(data)
-    if size is None:
+    if size is None or not _reads_code(data):   # her 12-07 (option B): only code read counts, not docs or output
         return None
     if not any(sid in orch for _, _, orch, _, _ in handoffs()):
         return None
@@ -547,21 +394,41 @@ def _reads_code(data):
     return False
 
 
+SHORT_READ = 50          # lines: a short function looked up by name never counts (her 12-07, option B)
+LONG_READ = 150          # lines: one read this long gets the reminder
+READS_IN_WINDOW = 3      # or this many code reads of SHORT_READ lines or more within READ_WINDOW
+READ_WINDOW = 600
+
+
 def read_nudge(data):
-    """Reminder text when an orchestrator reads code, at most once per READ_GAP, else None. Never blocks."""
+    """Reminder text when an orchestrator reads a long code file, or a third one within READ_WINDOW; short reads
+    never count. At most once per READ_GAP, else None. Never blocks."""
     sid = data.get("session_id", "")
     if data.get("agent_id") or not sid or not _reads_code(data):
         return None
     if not any(sid in orch for _, _, orch, _, _ in handoffs()):
         return None
-    state = STATE_DIR / f"{sid}.readnudge"
+    resp = data.get("tool_response")
+    text = resp.get("result") or resp.get("stdout") or "" if isinstance(resp, dict) else resp
+    lines = str(text or "").count("\n") + 1
+    if lines < SHORT_READ:
+        return None
+    state = STATE_DIR / f"{sid}.readnudge.json"
+    now = time.time()
     try:
-        if time.time() - state.stat().st_mtime < READ_GAP:
-            return None
-    except OSError:
-        pass
+        st = json.loads(state.read_text())
+    except (OSError, ValueError):
+        st = {}
+    reads = [t for t in st.get("reads", []) if now - t < READ_WINDOW] + [now]
+    st["reads"] = reads
+    due = lines >= LONG_READ or len(reads) >= READS_IN_WINDOW
+    if not due or now - st.get("at", 0) < READ_GAP:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps(st))
+        return None
+    st["at"], st["reads"] = now, []
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state.write_text("1")
+    state.write_text(json.dumps(st))
     return ("You are reading code. Brief an agent with the question instead (docs/orchestrator.md, rule 2); "
             "reviewing a diff is yours.")
 
@@ -633,7 +500,7 @@ def agent_budget(data):
 def post(data):
     """PostToolUse: every reminder that is due, as one additionalContext."""
     parts = []
-    for fn in (take_held, reply_nudge, floor_nag, intake, read_nudge, agent_budget):
+    for fn in (take_held, intake, read_nudge, agent_budget):
         try:
             text = fn(data)
         except Exception:

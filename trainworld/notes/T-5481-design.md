@@ -1,76 +1,76 @@
-# T-5481 design: one station model in the fewest landings (Fable, 2026-12-07)
-Read-only round: nothing built or run, no code or task changed. Advisor called twice. Builds on T-5656; after T-5484.
+# T-5481 design: one station model in the fewest landings (Fable, 2026-12-07, revised after review)
+Read-only round: nothing built or run. Revised after Carbon's review
+(artifacts/trainworld/review/T-5481-design-carbon-2026-12-07.md): its model replaces the first draft's. Last section.
 
 ## Summary for Anita
-1. The simplest model: every station belongs to one piece of track and counts everything along that piece's own drawn direction: which track a platform is on, and which way a train arrives. Stations in the middle of a piece already work this way.
-2. A station on a joint or a track end becomes the same thing, with its piece ending under it. Nothing saved reads the compass or a count across the joint any more, so no edit can turn a station and there is nothing to mirror after edits.
-3. Cost: 6 landings, about 400 minutes, up to about 500 with fix runs. The matching part of the earlier estimate was 8-9 landings, 520-900 minutes. It goes after the stop-list work and the split-and-join helper.
-4. Deleted: saving a platform as a number counted across the joint, the mirror step after edits (if it has landed by then; if not, it never needs building), and the renumbering when a track is added or removed beside a station. The step that turns stations when an old save loads is replaced by a one-time conversion, which is the only place left that turns anything.
-5. What you would notice: nothing in normal play. Old saves load with platforms on the same tracks; at a few odd-angled joints a line may pick its platform again. Saves written afterwards can't be opened by older versions.
-6. Not covered: a station sitting on a junction of three or more pieces cannot name one track per platform, so it keeps today's rule. One ask at the end.
+1. The simplest model: every station on track belongs to one piece of track and counts everything along that piece's own drawn direction: which track a platform is on, and which way a train arrives. Stations in the middle of a piece already work this way.
+2. A station on a joint or a track end becomes the same thing, with its piece ending under it. No exceptions among stations on track: on single track too, and where pieces with different numbers of tracks meet the station belongs to the wider one. Only stations with no track (ports, bus stations) keep the old form.
+3. Cost: 4 landings, or 5 if the first has to be split, about 330 minutes, up to about 430 with fix runs. The first draft of this plan was 6 landings and the estimate before it 8-9. It goes after the stop-list work and the split-and-join helper.
+4. Deleted: saving a platform as a number counted across the joint, the mirror step after edits (landed today as a stopgap), the renumbering when a track is added or removed beside a station, and the reset to the old form when a piece drops from two tracks to one. The step that turns stations when an old save loads is replaced by a one-time conversion, the only place left that turns anything.
+5. What you would notice: nothing in normal play. Old saves load with platforms on the same tracks; where a line's platform pick cannot be read, that line picks again. Saves written afterwards can't be opened by older versions.
+6. The junction question is gone: the game already refuses a station where three or more pieces meet, so none can be built. Nothing to ask you.
 
 ## Model and invariant
-A station is at (piece, track, where along). "Where along" may be the piece's end: that is a station on a joint or a
-track end, and that piece is its **home piece**. A platform is a track of the home piece (`PlatformAt::On`). A stop's
-side means travelling with or against the home piece's a-to-b, already `arrive_side`'s rule at a cut. At a piece end
-the saved `mid` says only which end, read through one accessor, so a reshape leaves nothing stale. A piece's id or
-direction changes only in a split, a join or a delete: three known places, no step after every edit.
+Every station whose node has 0, 1 or 2 track ends stores `PlatformAt::On` on one **home piece**: the piece it stands
+in, or one that ends under it. Home is whatever the platforms name: it is chosen at placement and at conversion (the
+wider piece where track counts differ) and never re-picked after an edit. Where along is typed, `Where::Mid(m)` or
+`Where::End(0|1)`, replacing `mid: f64`, so no reader can take an end for a distance and a reshape leaves nothing
+stale. `derive_node` gives every such station its home piece's a-to-b heading, so a stop's side means with or against
+the home piece everywhere (`arrive_side`'s rule at a cut already). `PlatformPlace::Axis` is left for nodes with no
+track ends; `node_axis` is never read for a station. 3+ ends cannot hold a station (`check_station`, net/stations.rs
+960, `Issue::StationJunction`); a station with ends and no home piece is an invalid state, reported by validate,
+and reads `node_axis` like a plain joint. A piece's id or direction changes only in a split, a join or a delete.
 Invariant: **no edit changes which physical track a platform or a pinned stop is on, or which way its trains arrive,
-unless the player edited it.** Rows R14, R15, R18, R22, R32 and precedence line 2; notes/track-single-unit.md item 1
-(a slot is a position in a bundle, a key is the track itself). A bug class removed: no new row.
-Not chosen: (a) moving every station off its joint onto a piece: platforms move half a length on load, placing can
-fail, stop ids change. (b) Naming the track but leaving sides on the compass: the mirror stays for sides. T-5600
-rejected keying a station to a track (its option C) because a deleted track needs a fallback; here that is a rename at
-the one place a piece is deleted (`Op::DeleteEdge` in world/ops.rs), beside the split and join carries, not a mirror.
+unless the player edited it.** Rows R14, R15, R18, R22, R32, precedence line 2; notes/track-single-unit.md item 1. No
+new row.
 
 ## A stop's side (constraint 2)
-The field, what the router writes and every reader stay. One line changes: `derive_node` gives a station that names
-its tracks its home piece's heading (the anchor branch's own expression) instead of `node_axis`, so its two sides are
-numbered as an on-piece station's are. Saved side values are renumbered once, on load. Without that line a north-south
-drag still flips stop sides and the mirror cannot go. The readers of `node_heading` with a side (perdir.rs 151-723,
-stops.rs 71, links.rs 1401, onetrack.rs 145) add 0 or pi by side or go through `axis_along_heading`; none assumes
-east, and anchors already hand them a-to-b headings. The review's stage 4 (2 router landings) is not needed.
+The field, what the router writes and every reader stay. Only the numbering's ruler changes (the `derive_node` line),
+and saved side values are renumbered once on load. Without it a north-south drag flips pinned stops and the mirror
+cannot go. Readers of `node_heading` with a side (perdir.rs 151-723, stops.rs 71, links.rs 1401) add 0 or pi by side;
+none assumes east (Carbon checked the same). No router landing.
 
 ## Landings
-Minutes from finished runs: T-5429 39+33, T-4771 76+15, T-5591 29, T-5603 61+49+20. T-5654 was priced at 90.
+Minutes from finished runs: T-5429 39+33, T-4771 76+15, T-5603 61+49+20; T-5654 was priced 90.
 | # | What | Min | Why master works alone after it |
 |---|---|---|---|
-| 1 | **End stations are carried.** `home_of(n)`: an anchor's piece and middle, or an end station's home piece and end. Split and join carry a station at a piece end as they carry one inside it (today they loop `anchors_by_record` / `anchors_on`, which skip nodes with ends): one site in T-5532's helper, 6 without it. `Op::DeleteEdge`'s one apply point hands platforms, places and sides to the track in line (`plats_renamed`); with no piece left the station loses its track as today. Opus | 60 | Nothing writes an end `On` yet (no writer on master: every `On` write is behind `anchor_of`); tests build one |
-| 2 | **Readers.** Nothing has read an `On` at a node with ends. About 20 readers outside an `anchor_of` guard use `mid` as a distance (net/spread.rs, net/stations.rs, world/ops.rs 578 and 1225-1299, wasm/demand.rs 108, layout.rs 30, move_plan); they take it from the accessor. Track-to-platform matching (`platform_on`, lines.rs 1158, crossings.rs 420, links.rs 1395) goes through `home_of` | 70 | Still nothing writes one; tests from 1 extended |
-| 3 | **Edits write tracks.** `station_to_tracks(n)`: a `Slot` list becomes `On` on the home piece and lines' places are renamed (wasm/draw.rs 213-240, generalised). Each `Slot` writer converts first, then writes `On`: onetrack.rs 136/162, oneway.rs 206/684, platpic.rs 246, passing.rs 315-329, crossings.rs 373 | 70 | Axis untouched: an end `On` reads through `slot_on`, whose two flips cancel. A list is all `Slot` or all `On` |
-| 4 | **New stations name tracks.** On a track end or a plain joint (1 end, or 2 with equal track counts) a station gets an `On` per track, or the one picked, where `station_ops` saves an empty list today | 55 | Placement only. Proof adds station price and upkeep unchanged (`platform_tracks_of`, `one_platform`) |
-| 5 | **Ruler, load, level: one unit.** The `derive_node` line. One network function replaces `turn_old_axes`, in its place before `migrate_runs`, `merge_old_stations` and `keep_plats`: each station node with ends runs `station_to_tracks` under the ruler its save used (below level 76 the lowest end: mirrored exactly when the home piece ends there with b; at 76 the compass), an empty list on 1-2 equal ends becomes `On` as in 4, stop sides flip where the home piece runs against the old ruler, and what it cannot read becomes Auto. Called by load and by paste. Takes over 84-4a's table flip; legacy.rs's merge then uses the join carry. Opus, flagged | 90 | Any subset misreads saves. After it no `Slot` exists at runtime. Proof: T-5600's old-save fixture test, NYC figures, station prices and upkeep unchanged, counts reported, load-invariants |
-| 6 | **Delete.** Remove the variant; the compiler lists every reader | 60 | Pure deletion |
-6 landings, 405 minutes. Landings 1 and 5 are the likely fix runs (about 50 each): up to about 500.
+| 1 | **Type, lookup, carry.** `mid: f64` becomes `Where` (56 sites outside tests bind `mid`; the compiler lists each, save/frame.rs 113 and the spans at world/ops.rs 578 and 1299 among them). `home_of(n)`. validate.rs 261-267 accepts an end `On`. Split, join, `anchor_follow_ops` and `Op::DeleteEdge` carry an end station (T-5532's helper for the first two); `anchor_followed` then re-lays an end station's platforms when its home piece loses a track, which is `axis_relay_ops`'s job today (net/stations.rs 449-454 already does it for on-piece stations). The delete hand-over to the track in line writes each line as `turned_ops` does: its own `Op::Line`, `Op::Back` re-pushed, `Frozen` told, sides flipped where the survivor runs the other way. Opus | 90 | Nothing writes an `End` yet; tests build one. If the type change fills the run it lands alone and the carry follows |
+| 2 | **Readers and edit tools.** Each tool's on-piece branch widens from `anchor_of` to `home_of` (onetrack.rs 126, oneway.rs 199, passing.rs 276, platpic.rs 212). platpic.rs takes its rows from the home piece, not `ends().first()`, and refuses edges on an `End`. `place_slot`, `station_tracks`, `station_base_built`, `wants_loop`, `through_station` and rebuild.rs 480 read `home_of`. `slots_moved` stops renaming `On` keys (crossings.rs 336, links.rs 1551). Of the 15 `anchor_of(..).is_none()` guards, the 4 that mean "holds slots" (oneway.rs 305 and 665, links.rs 1365 and 1539) test for `Slot`; the rest mean "has track ends" and stay. A train's track is matched to the home track by the stored links, one lookup: slot to slot on equal counts (`joint_slot`), else `linked_ends`, where several mates resolve by the train's path or the pinned key and no mate means no platform on that track. This matching at unequal joints is the call that needs most care | 80 | Still nothing writes an `End`; `Slot` stations take today's branches |
+| 3 | **Switchover, one unit.** The `derive_node` line; `turned_round` and `turned_ops` go with it (else a hand-over flips sides twice). `station_ops` places `End` platforms, two on single track as `anchor_at` lays them. Decode puts an old save's slot numbers in a load-only table (84-4a's) and never builds `Slot`. One network function after the first derive, called by load and by paste, turns table rows and empty lists into `End` platforms under the ruler the save used (lowest end below level 76, compass at 76) and flips stop sides, or frees to Auto what it cannot read. Save level: an end is written in the on-piece form with a marker in place of the millimetres (`put_place`), and picks are read through the home piece, not by matching `Slot` (`plat_place`, save.rs 554). Opus, flagged | 100 | Any subset misreads saves or flips twice. After it no `Slot` and no on-track `Axis` at runtime. Proof: T-5600's fixture, NYC figures, station prices and upkeep, old saves' passing loops laid, load-invariants |
+| 4 | **Delete.** `Slot`, `Turned`, `turn_old_axes`, `axis_relay_ops`, `axis_slots`, `axis_swap`, `shift_slot_stations`, the by-slot and by-axis branches of the five edit tools, the save writer's slot form | 60 | Pure deletion; the compiler lists the rest |
+330 minutes. Landings 1 and 3 are the likely fix runs (about 50 each): up to about 430. T-5532 first.
 
 ## Old saves (constraint 1)
-Where platforms are must convert (a platform on the wrong track changes service). Lines' picks are kept where they
-read cleanly and dropped to Auto otherwise (her rule). The function is about 60 lines against `turn_old_axes`'s 35:
-still one load step and one save level, and the last code that turns a station. No rail moves (`face` 0, no edges).
+Platform positions must convert (the wrong track changes service); picks are kept where they read cleanly, else
+Auto. One function, about 60 lines against `turn_old_axes`'s 35: one load step, one level, the last code that turns
+a station. No rail moves (`face` 0). Paste works from an un-derived decode (wasm/copy.rs 153), so landing 3 derives
+the clip and makes the same call; if that cannot be done there, an older clip's joint and end stations are left out
+by paste's existing leave-out path. Either way nothing is pasted unconverted, which closes T-5706.
 
 ## Deleted, and what stays
-- Gone: `PlatformAt::Slot` (47 uses outside tests), `Turned`, `turn_old_axes`, `axes_old`, `axes_turned`, T-5655's
-  step, the by-slot blocks in draw.rs 213-240, links.rs `shift_slot_stations`, oneway.rs 674-684, passing.rs 313-329,
-  platpic.rs `axis_slots`, the `Slot` arms of `slots_moved` and validate.rs 264, the save writer's slot form (the
-  reader stays for old saves), `slot_parity_tests`. By my count of the sites, 200-350 lines net outside tests.
-- Stays as a lookup, nothing saved against it: `axis_slot` (21 uses), `axis_swap`, `slot_on`, which match a train's
-  track on one side of a joint to the platform's track on the other. Equal track counts there stay required.
-- Stays for stations with no per-track platforms (junctions of 3+ pieces, old joints of unequal track counts, ports,
-  BRT, trackless): `PlatformPlace::Axis`, `StationData::one`, `axis_along_heading`, `one_for_side`, `node_axis`.
-  The audit's 1,500-2,500 lines assumed this went too; it does not.
+- Gone: landing 4's list, T-5655's step (landing 3), the `Slot` uses (42 in code outside tests), oneway.rs 674-684,
+  passing.rs 313-329, draw.rs 213-240, the `Slot` arms of `slots_moved`, validate.rs 264 and net/store.rs 779.
+- Stays: `PlatformPlace::Axis` for nodes with no track ends; `node_axis` for plain joints; `axis_slot` (13 code
+  sites, 7 after) as a lookup over the links, nothing saved against it.
+- Left open, as on master: a one-way station's saved way (`StationData::one`) reads the compass for every station.
+  Landing 4 should check whether it can be read from the platforms; else it belongs with T-5656.
 
 ## Other tasks
-- T-5655: not on master. If it lands, landing 6 deletes its step. If it is dropped, the north-south drag gap stays
-  open until landing 5; nothing here needs the step.
-- T-5706: closed by landing 5, only because the conversion is one network function that paste also calls.
-- T-5532: not removed. Do it first; it is where landing 1 puts the end-station case.
-- T-5545: not removed: it is which side the router writes for a first stop, and no router write changes here.
-- T-5656: unchanged, comes first. End stations keep platforms with no edges; islands at a joint are a later task.
+- T-5655: landed (bb718275f) as a stopgap; landing 3 deletes it. T-5706: closed by landing 3.
+- T-5532: not removed; first. T-5545: not removed, no router write changes. T-5656: unchanged, first.
+- T-5484's 84-4a: its load table also carries the old slot numbers; its flip at turned stations moves to landing 3.
 
 ## What a player would notice
-Nothing in normal play: platforms and pinned stops at a station on a joint or track end stay on their tracks under any
-edit. A new station there has a platform per track from the start. Old saves: summary line 5. No changelog item.
+Nothing in normal play. A new station on a track end or joint has a platform per track from the start, and can no
+longer fall back to the old form when a track beside it is removed. The existing move of a station off a joint when
+added track makes the counts differ (`Issue::StationClear`, crossings.rs 329) stays. Old saves: summary line 5. No changelog item.
 
-Ask Anita: stations sitting on a junction of three or more pieces (and old ones where pieces of different track counts
-meet) keep today's rule, so a drag through due north-south can still make a line pick its platform again there. OK to
-leave them? I would: the only fix is moving those stations off the junction when a save loads.
+## What the review changed
+All 6 blocking findings hold in the code: (1) validate.rs 264 rejects an `On` at a node with ends; (2) single-track
+stations need two platforms for `wants_loop`, and `anchor_follow_ops`, `station_tracks`, `station_base_built` skip
+nodes with ends; (3) `plats_moved` leaves run sides alone and `lines_renamed` drops the kept return, and T-5655 (on
+master since this round began) would flip a hand-over twice; (4) `slots_moved` renames `On` keys and
+`axis_relay_ops` resets stations to the old form; (5) platpic.rs 164 writes edges on any `On` and reads rows from the
+first end; (6) decode builds `Slot` before any derive. The reader gaps in its finding 7 and its counts hold too.
+Adopted from it: no on-track exception, the typed `Where`, no per-edit converter, the atomic switchover. Mine: the
+load table moves to landing 3 so 4 is pure deletion, and 330 minutes against its 280 (56 sites, and landing 3's load).

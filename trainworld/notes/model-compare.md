@@ -33,3 +33,5 @@ Columns: date | task | kind | model | minutes | first review (who: verdict) | ro
 | 12-07 | T-5655 station mirror | track (stopgap) | Opus | 90 + 35 | Neon: PASS (non-blocking) | 1 + 1 resume | first run stopped on a wrong undo assertion in its own test |
 | 12-07 | T-5719 unchanged retry | tooling | Opus | 10 | none (tooling) | 1 | clean |
 | 12-07 | T-5720 feedback once | tooling | Opus | 5 | none (tooling) | 1 | clean; one skill line blocked by permissions |
+| 12-07 | T-5659 one loop writer | track refactor | Neon | ~25 | Opus: FAIL | 1 | merged routing and writing: on_track writes d on "no cycle", Option<Option> spread to six callers (complexity moved, not removed) |
+| 12-07 | T-5722 s1 platform seams | track | Opus | 25 | Neon: pending | 1 | |
