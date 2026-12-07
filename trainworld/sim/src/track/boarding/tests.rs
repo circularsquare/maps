@@ -33,7 +33,7 @@ fn ride_km_follows_the_alighting_shares() {
     // stops 0, 10, 20 and 120 km; half of whoever is aboard gets off at each middle stop
     let n = 4;
     let alpha: Vec<f64> = (0..PERIODS).flat_map(|_| [0.0, 0.5, 0.5, 1.0]).collect();
-    let km = ride_km(&alpha, &[0.0, 10_000.0, 20_000.0, 120_000.0], n);
+    let km = ride_km(&alpha, &seg_m(&[0.0, 10_000.0, 20_000.0, 120_000.0], n), n);
     let want = [10.0 + 0.5 * (10.0 + 0.5 * 100.0), 10.0 + 0.5 * 100.0, 100.0, 0.0];
     for p in 0..PERIODS {
         for k in 0..n {

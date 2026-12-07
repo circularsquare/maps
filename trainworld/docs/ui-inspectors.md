@@ -443,8 +443,9 @@ Today for a running line:
   in the alert red when negative; the hover gives "Expected profit today: $x", fares, running trains and upkeep share, T-867, T-1443,
   and when the line's day is not a weekday one more line, "Today is a weekend", "Today is a holiday
   (Thanksgiving Day)" (no name when the calendar has none) or "Today is a holiday travel day", so a loss
-  on it does not alarm, T-1893 `dayNote` in `game/today.ts`; the running cost is at the trains and cars the fares' demand result was solved with, so after a train count change both move when the new result lands, T-1492), the **Average load** in a percentage [T-820] (rider-seconds
-  aboard over the seconds each trip is under way times the riders a vehicle holds at its rated load, 160 a car,
+  on it does not alarm, T-1893 `dayNote` in `game/today.ts`; the running cost is at the trains and cars the fares' demand result was solved with, so after a train count change both move when the new result lands, T-1492), the **Average load** in a percentage [T-820] (each
+  trip's riders aboard averaged over the km between its stops, the distance fares and running costs go by, not the
+  minutes [T-5572], over the riders a vehicle holds at its rated load, 160 a car,
   over every trip of today's kind of day from `linePeriods`, so able to pass 100%, at most crush's 150% [T-2186];
   one rule for trains, buses and boats [T-2373, T-2919]: a bus's rated load is 53 of 80 at crush and a
   boat's 320 of 480; `averageLoad` in `ui/inspector/schedule.tsx`; the hover says so),

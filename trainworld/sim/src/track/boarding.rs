@@ -273,6 +273,9 @@ pub struct RunAccount {
     pub stop_open: Vec<f64>,
     /// Per period and stop (`p * n + k`), the km a boarder there rides on this line (`ride_km`).
     pub ride_km: Vec<f64>,
+    /// Per stretch (stop k to k + 1), its metres (`seg_m`, T-5572), kept with the loads they weigh so what is
+    /// worked out from the account stands with it while the line's stops are being edited.
+    pub seg_m: Vec<f64>,
     /// Per stretch (stop k to k + 1 in this run's order) and hour of the day (`k * 24 + h`), the
     /// mean riders aboard the trains leaving its first stop in that hour, 0 with none
     /// (`hour_loads`, T-2236).
@@ -1331,7 +1334,7 @@ impl Boarding {
     /// line's own stop order (both directions), then its trains in service at `t` and how many
     /// of them are packed full on their trip (`DayKept::under_way`, T-472), then the trips counted, the
     /// number the full ones are out of (T-481), then for the period now on `t`'s kind of day the
-    /// rider-seconds waited after full trains, riders arriving and rider-seconds aboard
+    /// rider-seconds waited after full trains, riders arriving and the trips' riders aboard by distance
     /// (`crowding`, T-491), the riders who came to the stops in the window, turned away and left behind included, each
     /// once (`day::Stop::came`, T-4232), and the busiest hour's load in the period on the fullest stretch as
     /// a share of the rated load (`period_peaks`, T-2236).
@@ -1441,7 +1444,8 @@ impl Boarding {
     /// arriving at the line's platforms, riders a full train left behind, rider-seconds spent
     /// waiting for a later train after a full one (each left behind waits the gap to the next
     /// departure; T-1255: each rider who went another way counts `WAIT_FOR_ROOM_S`), and
-    /// rider-seconds aboard (T-491: the ride the wait is weighed against); then the waiting
+    /// each trip's riders aboard averaged over the distance between its stops, summed over the trips
+    /// (T-5572: the line panel's Average load); then the waiting
     /// rider-seconds and the riders arriving each times the km they ride (`ride_km`), so the app
     /// can weigh riders by the fare they pay (T-818); then the riders who went another way; then
     /// the waiting rider-seconds and the riders arriving at the platforms where trains come full
@@ -1454,6 +1458,9 @@ impl Boarding {
             if m == 0 {
                 continue;
             }
+            // T-5572: by the stretches' km, as fares and running costs go, not their minutes
+            let seg_m = &ra.seg_m;
+            let trip_m: f64 = seg_m.iter().sum();
             for j in 0..m {
                 let p = &mut out[period_at(ra.trains.deps[j])];
                 p[0] += 1.0;
@@ -1461,9 +1468,8 @@ impl Boarding {
                 if load.iter().any(|&v| v as f64 >= cap - 0.5) {
                     p[1] += 1.0;
                 }
-                let sd = &ra.stop_dep_of(j);
-                for k in 0..n.saturating_sub(1).min(sd.len().saturating_sub(1)) {
-                    p[5] += load[k] as f64 * (sd[k + 1] - sd[k]).max(0.0);
+                if trip_m > 0.0 {
+                    p[5] += seg_m.iter().zip(load).map(|(&d, &v)| d * v as f64).sum::<f64>() / trip_m;
                 }
             }
             let km = |p: usize, k: usize| ra.ride_km.get(p * n + k).copied().unwrap_or(0.0);
@@ -1547,7 +1553,7 @@ impl Boarding {
                     add("load", v(ra.load.capacity(), 4));
                     add("queues", ra.queues.heap_bytes());
                     add("left_h, wait_h, hour_load", v(ra.left_h.capacity() + ra.wait_h.capacity() + ra.hour_load.capacity(), 4));
-                    add("stop_open, ride_km", v(ra.stop_open.capacity() + ra.ride_km.capacity(), 8));
+                    add("stop_open, ride_km, seg_m", v(ra.stop_open.capacity() + ra.ride_km.capacity() + ra.seg_m.capacity(), 8));
                     add("arrivals", v(ra.arrivals.capacity(), size_of::<Arrivals>()));
                     for a in &ra.arrivals {
                         if let Some(x) = &a.masked {
@@ -1688,18 +1694,21 @@ fn alight_shares(lr: &LineRiders, r: usize, wrap: bool) -> Vec<f64> {
 /// Per period and stop (`p * n + k`), the km a rider boarding there rides on average (T-818): each
 /// stop lets off its share of whoever is aboard, as `simulate` does, so a boarder rides on past
 /// stop j with the chance `1 - alpha` of every stop before it.
-fn ride_km(alpha: &[f64], stop_s: &[f64], n: usize) -> Vec<f64> {
+fn ride_km(alpha: &[f64], seg_m: &[f64], n: usize) -> Vec<f64> {
     let mut out = vec![0.0; PERIODS * n];
-    if stop_s.len() < n {
-        return out;
-    }
     for p in 0..PERIODS {
         for k in (0..n.saturating_sub(1)).rev() {
             let on = if k + 2 < n { (1.0 - alpha[p * n + k + 1]) * out[p * n + k + 1] } else { 0.0 };
-            out[p * n + k] = (stop_s[k + 1] - stop_s[k]).max(0.0) / 1000.0 + on;
+            out[p * n + k] = seg_m[k] / 1000.0 + on;
         }
     }
     out
+}
+
+/// `RunAccount::seg_m`: the metres of each of the `n - 1` stretches along the run's `stop_s`, all 0
+/// when it has fewer than `n` stops.
+fn seg_m(stop_s: &[f64], n: usize) -> Vec<f64> {
+    (0..n.saturating_sub(1)).map(|k| if stop_s.len() < n { 0.0 } else { (stop_s[k + 1] - stop_s[k]).max(0.0) }).collect()
 }
 
 /// The account's day starts at this hour, when platforms are usually empty.
@@ -1799,7 +1808,8 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
         })
         .collect();
     let alpha = alight_shares(lr, r, wrap);
-    let ride_km = ride_km(&alpha, &ls.runs[r].stop_s, n);
+    let seg_m = seg_m(&ls.runs[r].stop_s, n);
+    let ride_km = ride_km(&alpha, &seg_m, n);
     let time = |i: usize, k: usize| trips[i].dep + stop_dep(&trips[i]).get(k).copied().unwrap_or(0.0);
     // the last day's trips are the account, by time of day
     let kept = |i: usize| trips[i].dep >= t0;
@@ -1834,6 +1844,7 @@ fn simulate_carry(net: &Network, svc: &Service, l: usize, r: usize, lr: &LineRid
         open,
         stop_open: vec![f64::NEG_INFINITY; n],
         ride_km,
+        seg_m,
         hour_load: vec![],
     };
     let (mut q_kept, mut gone_kept, mut left_kept) = (vec![0.0f32; mk * n], vec![0.0f32; mk * n], vec![0.0f32; mk * n]);

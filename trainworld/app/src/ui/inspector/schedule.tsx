@@ -21,7 +21,7 @@ import { DAY_KIND_NAME } from "../../game/days";
 import { kindIn, lineCountry, rowIn } from "../../game/holidays";
 import { ask, display, setDisplay } from "../../game/ui";
 import { useClockQuery } from "../useClockQuery";
-import { DEMAND_INDEX, DEMANDS, loopHalves, type Demand, type LineInput, type LineStats } from "../../game/types";
+import { DEMANDS, loopHalves, type Demand, type LineInput, type LineStats } from "../../game/types";
 import { pendingLabel } from "../../game/lineFigures";
 import { headwaysFor, lineKind, makeDefaultHeadway, newHeadway, applyDefaultHeadway } from "../../game/newHeadway";
 import { liveMoney, moneyState, type MoneyState } from "../../game/money";
@@ -649,21 +649,20 @@ export function useLinePeriods(id: string, l: LineInput | undefined): { kind: nu
   return { kind, periods };
 }
 
-/** T-820, T-2373: the day's rider-seconds aboard over what the trips hold at the vehicle's rated load
- * (T-2186: a train's 160 a car, so past 1 up to crush's 1.5; a bus's 80, which is its crush; a boat's
- * 320, up to 480), each trip taken as its level's time from the first stop to the last; null with no
- * trips. */
+/** T-820, T-2373, T-5572: the day's trips' riders aboard, each trip's averaged over its km as fares and
+ * running costs are (`crowding` in boarding.rs), over what the trips hold at the vehicle's rated load
+ * (T-2186: a train's 160 a car, so past 1 up to crush's 1.5; a bus's 53 of 80; a boat's 320 of 480);
+ * null with no trips. */
 function averageLoad(v: Float64Array, st: LineStats): number | null {
   const { rated, crush } = capacity(vehicleCars(st));
-  let aboard = 0, room = 0;
+  let aboard = 0, trips = 0;
   for (let i = 0; i < PERIODS.length; i++) {
     const o = i * PERIOD_STRIDE;
     if (!(v[o] > 0)) continue;
-    const times = st.fromStartByLevel[DEMAND_INDEX[PERIODS[i].demand]] ?? st.fromStartS;
     aboard += v[o + 5];
-    room += v[o] * (times[times.length - 1] ?? 0) * rated;
+    trips += v[o];
   }
-  return room > 0 ? Math.min(crush / rated, aboard / room) : null;
+  return trips > 0 && rated > 0 ? Math.min(crush / rated, aboard / (trips * rated)) : null;
 }
 
 /** The line's past 24 hours (T-446, game/today.ts): riders, `extra` rows (hidden while the riders are
