@@ -113,6 +113,7 @@ def settings(tree=None):
                 *worker_allowlist.agy_allow(SEP, SAFE, ARG),
                 *worker_allowlist.agy_write(tree),
                 *worker_allowlist.agy_scratch_run(SEP, tree, ARG),
+                *worker_allowlist.agy_more_allow(SEP, ARG),
                 *worker_allowlist.agy_figure_allow(SEP, tree),
                 worker_allowlist.agy_checks(SEP, SAFE),
                 *worker_allowlist.agy_tree_allow(SEP, tree),

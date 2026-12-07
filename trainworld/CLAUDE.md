@@ -38,7 +38,7 @@ new standing process.
 - **Voice**: her global CLAUDE.md "User-facing text", the wiki included. "Trips" for what people want to take
   (demand); "rides" and "riders" only for what happens on the player's system. "Manually", never "by hand". "Disembark", never "get off".
   "Segment" for a stretch of track, never "run". "Reverse" for a train or tram changing direction partway (her
-  11-24: normal train terminology). American "turn around", never "turn round" or "round" for "around".
+  11-24: normal train terminology). "Turn back" for a train or tram changing direction at the end of a line (her 12-06); American "around", never "round". Units, rates and durations: `docs/text-style.md`.
 - **Speed and waiting**, game text and changelog alike, one phrase per wait: a game or city "loads"; the map catching
   up to an edit "shows up" ("deleting a station shows up faster"); the numbers updating after a change are
   "calculating trips" ("trips are calculated 10x faster"), never "settle", "demand" or "rides"; memory "uses N MB
@@ -95,14 +95,14 @@ new standing process.
 - **Tasks**: written to her and very short; leave out what you're unsure of. Examples: notes/T-3394.md.
   - Priorities: P1 now, P2 this milestone, P3 later, P4 lowest (set by her on the board). Someday tasks are P4 and
     don't count as open.
-  - Use only the ids your brief gives you. A new task joins an existing line or adds one. File it with `tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "..."] [--other "..."] [--section "..."]`
+  - Use only the ids your brief gives you. A new task joins an existing line or adds one. A worker gives its line, title, context and goal in its report; the orchestrator files it with `tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "..."] [--other "..."] [--section "..."]`
     (from a tree too: it writes the main tree's TASKS.md beside the line's other tasks, checks the format and word limits, and refuses a used id; `--dry-run` shows the result).
-  - `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
+  - The orchestrator runs (a worker says done, or what is left, in its report): `venv\Scripts\python.exe trainworld/tools/tasks.py start <ids> --agent <name>` only for a task you pick up beyond your brief's (the orchestrator's launch marks that one), `done <id>
     --outcome "..."` when done (it also sets the line's `done:` and takes the id out of other tasks' `{after:}` tags), `check` for malformed lines and an `{after:}` naming a task that is no longer open.
   - Longer detail goes in `notes/T-###.md` (linked in Other). Keep her words where short; cut quotes to the part that asks.
   - Rewrite a task's fields, never append to the head line. When the main work is done but the task stays open, rewrite
-    its title, Context and Goal to the part that's left, with `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
-    (edits the main tree's TASKS.md from a tree too, checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
+    its title, Context and Goal to the part that's left (a worker writes them in its report; the orchestrator runs `tasks.py left <id> --context "..." [--title "..."] [--goal "..."]`
+    `, which checks the limits); `finish` takes `--left <id> "<context>"` or `--no-task`.
   - A left task restates its Goal as what the rest would still give a player (seconds off a wait, a fix they would see). The orchestrator judges at landing, with a second opinion when unsure, whether that is worth doing; if not, the task is closed (her 11-30).
 - **Done** means it runs, the spec matches, any decision is recorded, the switches, probes and one-off scripts the
   task added are gone (or named in the report with why they stay; a replaced tool goes with its allowlist and doc
@@ -171,7 +171,7 @@ new standing process.
   | Loading, memory | the above + 1 `perf_bench` NYC run, judged on bytes and memory first |
 
   At most 2 benchmark runs per tree, ever; never re-run to average out noise. Don't build the old version to compare:
-  compare against master's stored numbers. Timing runs use the core hold (her 11-28), not a wait for a quiet machine:
+  compare against master's stored numbers. The orchestrator runs the timing runs (a worker asks for them in its report), with the core hold (her 11-28), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
   (same for `edit_bench.mjs`; it pins the run to 2 physical cores, moves everything else off, T-4603). Big saves (her Asia save, Tokyo, Belgrade) only when
   your brief names the save and why, 1 run.

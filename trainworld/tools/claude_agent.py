@@ -56,7 +56,7 @@ _GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "
 _GIT_DENY_SUBCOMMANDS = (
     "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
     "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
-    "am", "apply", "gc", "prune", "update-ref", "config", "remote", "submodule",
+    "am", "gc", "prune", "update-ref", "config", "remote", "submodule",
     "filter-branch", "add",
 )
 
@@ -126,7 +126,6 @@ def worker_deny_rules(tree=None):
     # Dangerous git flags before subcommand or in read commands (mirrors agy_session.git_option_denies).
     deny += [
         "Bash(git -c:*)",
-        "Bash(git -C:*)",
         "Bash(git -p:*)",
         "Bash(git --git-dir:*)",
         "Bash(git --work-tree:*)",
@@ -242,6 +241,10 @@ Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki
 - Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and leave changes uncommitted (the orchestrator lands them). Before editing, check `git status` and leave other agents' files alone.
 - Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account.
 - Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
+- In Bash, name paths inside your tree from the tree root: no `../` and no `/c/...`. The exceptions take main-tree paths: your scratch-folder scripts, `git -C <another tree> diff|log|show ...` and `git apply [-3] <patch under artifacts/trainworld/>`. Read a file outside your tree (artifacts, the main TASKS.md, data/, other trees) with the Read or Grep tool by its main-tree path.
+- Run commands from the tree root without `cd`, and never `cd` before git. No shell variables, `$?`, PIPESTATUS, loops or `sleep`: wait on a log with `node trainworld/checks/wait.mjs <file> <pattern> <seconds>`, and read exit codes from the tool result.
+- Run Python as `python` and checks as `node trainworld/checks/<check>.mjs`. Figure-diff outputs are named `figures-<name>`.
+- Files you write go in your scratch folder (your brief names it), never the temp folder or `artifacts/<task>`.
 - One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
 - If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
 {game}

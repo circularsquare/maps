@@ -2,7 +2,8 @@
 to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), and any Bash `git rm` that git_rm_guard.py does
 not allow (T-5503). With --worker (claude_agent.py's workers) it also refuses a Bash command that
 worker_allowlist.claude_refusal refuses: Claude's deny rules again in any case and without quotes, any "..", and a
-figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder.
+figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder. The path checks are for
+writes: Read, Grep and Glob pass them.
 
 TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are edited in the main tree only; an edit made under
 maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2026-11-17/18). Reads the hook JSON on
@@ -20,6 +21,7 @@ import git_rm_guard  # noqa: E402
 import worker_allowlist  # noqa: E402
 
 DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md")
+READ_TOOLS = ("Read", "Grep", "Glob")
 TREE = re.compile(r"^(.*?)[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](trainworld[\\/](?:TASKS|DECISIONS|ARCHIVE|LINES)\.md)$", re.I)
 LINK = re.compile(r"^.*?[\\/]\.tw-trees[\\/]([^\\/]+)[\\/](%s)(?:[\\/].*)?$"
                   % "|".join(re.escape(j).replace("/", r"[\\/]") for j in worker_allowlist.JUNCTIONS), re.I)
@@ -50,7 +52,9 @@ def main():
     except Exception:
         return 0                                   # never block on a malformed call
     ti = data.get("tool_input") or {}
-    msg = verdict(ti.get("file_path") or ti.get("notebook_path") or "") or git_rm_guard.verdict(ti.get("command"))
+    # the path checks guard writes; a read of a bookkeeping doc or through a link is fine (P12 of the 12-07 sweep)
+    path = "" if data.get("tool_name") in READ_TOOLS else ti.get("file_path") or ti.get("notebook_path") or ""
+    msg = verdict(path) or git_rm_guard.verdict(ti.get("command"))
     if not msg and ti.get("command") and "--worker" in sys.argv[1:]:
         import claude_agent   # only here: a heavier import, and the main session's hook never needs it
         msg = worker_allowlist.claude_refusal(ti["command"], claude_agent.worker_deny_rules(),

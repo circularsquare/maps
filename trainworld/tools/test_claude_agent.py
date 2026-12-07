@@ -87,7 +87,6 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             "Bash(git * push:*)",
             "Bash(git reset:*)",
             "Bash(git stash:*)",
-            "Bash(git -C:*)",
             "Bash(git -c:*)",
             "Bash(git * --output*)",
             "Bash(aws:*)",
@@ -96,13 +95,13 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             "Bash(taskkill:*)",
             "Bash(*8800*)",
             "Bash(*smoke.mjs*)",
-            "Bash(*tools/ops/*)",
-            "Bash(*tools/aws/*)",
-            "Bash(*/cores.py*)",
-            "Bash(* cores.py*)",
-            "Bash(*/tasks.py*)",
-            "Bash(*\\tasks.py*)",
-            "Bash(*/handoff.py*)",
+            "Bash(*python*tools/ops/*)",
+            "Bash(*python*tools/aws/*)",
+            "Bash(*python*/cores.py*)",
+            "Bash(*python* cores.py*)",
+            "Bash(*python*/tasks.py*)",
+            "Bash(*python*\\tasks.py*)",
+            "Bash(*python*/handoff.py*)",
             "Bash(python -c:*)",
             "mcp__*",
         ):
@@ -152,7 +151,7 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         for rule in (
             "Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git stash:*)", "Bash(git checkout:*)",
             "Bash(cargo:*)", "Bash(taskkill:*)", "Bash(*8800*)", "Bash(node --test*agent-tree.mjs*)", "Bash(*smoke.mjs*)",
-            "Bash(*tools/ops/*)", "Bash(*/deploy.py*)", "Bash(python -c:*)", "Bash(python3 -c:*)", "Bash(py -c:*)",
+            "Bash(*python*tools/ops/*)", "Bash(*python*/deploy.py*)", "Bash(python -c:*)", "Bash(python3 -c:*)", "Bash(py -c:*)",
             "Bash(rm -rf:*)", "Bash(*boto3*)", "mcp__*",
         ):
             self.assertIn(rule, deny)
