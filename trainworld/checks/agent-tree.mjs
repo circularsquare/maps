@@ -52,7 +52,10 @@ const here = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const maps = path.dirname(path.resolve(here, git(here, 'rev-parse', '--git-common-dir')));
 const trees = path.join(maps, '.tw-trees');
 // Untracked in git, so a new tree gets them as junctions to the main tree's.
-const LINKS = ['trainworld/data', 'trainworld/app/node_modules', 'artifacts/trainworld', 'venv'];
+const LINKS = ['trainworld/app/node_modules', 'artifacts/trainworld', 'venv'];
+// T-5717: data/ is a folder of the tree's own holding a junction per folder of the main tree's data/ but work/, which the
+// tree has empty and of its own, so nothing run in a tree reaches the landing lock, queue state, run locks or backups.
+const DATA = 'trainworld/data', OWN_DATA = 'work';
 
 // `finish` sets LOG: everything the steps print (git warnings, wasm build) goes to that file, and a failure throws.
 let LOG = null;
@@ -516,14 +519,20 @@ function holders(dir) {
   return found;
 }
 
-const relink = (dir) => {
-  for (const rel of LINKS) {
-    const target = path.join(maps, rel), p = path.join(dir, rel);
+// The tree's links to the main tree (`root`), made where missing: for a new tree, and again after unlinkJunctions (which also
+// turns a tree from before T-5717, whose whole data/ was one junction, into the split data/).
+export function linkTree(dir, root = maps) {
+  const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+  const data = path.join(root, DATA);
+  const shared = isDir(data) ? fs.readdirSync(data).filter((n) => n !== OWN_DATA && isDir(path.join(data, n))).map((n) => `${DATA}/${n}`) : [];
+  for (const rel of [...LINKS, ...shared]) {
+    const target = path.join(root, rel), p = path.join(dir, rel);
     if (!fs.existsSync(target) || fs.existsSync(p)) continue;
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.symlinkSync(target, p, 'junction');
   }
-};
+  if (!isLink(path.join(dir, DATA))) fs.mkdirSync(path.join(dir, DATA, OWN_DATA), { recursive: true });
+}
 
 // Removes a tree and its branch. Never kills anything; names what may hold it when git cannot remove it.
 function removeTree(dir, branch) {
@@ -543,7 +552,7 @@ function removeTree(dir, branch) {
       // git can drop the checkout and leave the folder (empty, or holding what it could not delete)
       if (fs.existsSync(dir) && !fs.existsSync(path.join(dir, '.git'))) { try { fs.rmdirSync(dir); } catch { /* not empty */ } }
       if (fs.existsSync(dir)) {
-        if (fs.existsSync(path.join(dir, '.git'))) relink(dir);
+        if (fs.existsSync(path.join(dir, '.git'))) linkTree(dir);
         const h = holders(dir);
         fail(`${dir} was not removed (${e.message.split('\n')[0]}). Possibly held by:\n  ${h.join('\n  ')}\nClose or stop them yourself, then: node trainworld/checks/agent-tree.mjs remove ${path.basename(dir)}`);
       }
@@ -1514,7 +1523,7 @@ function finishRound(specs) {
   process.exit(1);
 }
 
-export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding };
+export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding, unlinkJunctions };
 
 // Idle trees: a tree with no live board agent whose trainworld/sim/target nothing has written for PARK_HOURS loses it; the next
 // agent_cargo.py run in the tree copies the seed back. Never the main tree, _seed or seed-copies, or while a landing holds landing.lock.
@@ -1596,12 +1605,7 @@ if (cmd === 'new') {
   excludeTrees();
   fs.mkdirSync(trees, { recursive: true });
   addWorktree(dir, '-b', branch, dir, from);
-  for (const rel of LINKS) {
-    const target = path.join(maps, rel);
-    if (!fs.existsSync(target)) continue;
-    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.symlinkSync(target, path.join(dir, rel), 'junction');
-  }
+  linkTree(dir);
   // Generated WASM bindings, so the app runs before the first `npm run wasm`; a copy, since they differ by branch.
   const wasm = path.join(maps, 'trainworld', 'app', 'src', 'wasm');
   if (fs.existsSync(wasm)) fs.cpSync(wasm, path.join(dir, 'trainworld', 'app', 'src', 'wasm'), { recursive: true });
