@@ -579,6 +579,9 @@ export interface Flows {
   cutWalk: number;
   cutDrive: number;
   cutNone: number;
+  /** Of the local trips above, those with the far end in the selection too, by rail,
+   * walking, driving and no route: a Total selection has them in both its ends */
+  inside: [number, number, number, number];
   /** Same local trip legs as the bubbles, separated by activity and departure direction. */
   purposes: PurposeTrips[];
   /** The far end and totals of each local purpose on its own, for the map's purpose filter
@@ -586,7 +589,7 @@ export interface Flows {
   byPurpose?: Map<PurposeKey, FarEnd>;
 }
 
-export type FarEnd = Pick<Flows, "rail" | "walk" | "drive" | "none" | "cells" | "farRail" | "farWalk" | "farDrive" | "farNone" | "cutRail" | "cutWalk" | "cutDrive" | "cutNone">;
+export type FarEnd = Pick<Flows, "rail" | "walk" | "drive" | "none" | "cells" | "farRail" | "farWalk" | "farDrive" | "farNone" | "cutRail" | "cutWalk" | "cutDrive" | "cutNone" | "inside">;
 
 export interface PurposeTrips {
   name: string;

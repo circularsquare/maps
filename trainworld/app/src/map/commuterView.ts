@@ -37,7 +37,8 @@ import { logShare, modeBar, purposeLines, type PurposeSplit } from "./modeBar";
 import { addFinder, discAt, pointerAt, type Pointer } from "./demandHover";
 import { bubbleLevel, LINE, type DemandOverlay } from "./demandOverlay";
 import { anchor, anchorShift, kAtY, toLocal, type Anchor } from "./geo";
-import { purposeRows, ROW_PURPOSES } from "./purposeRows";
+import { purposeRows, ROW_PURPOSES, rowModes } from "./purposeRows";
+import { totalFlows, type Shared } from "./selectionTotal";
 
 
 export interface Place {
@@ -45,8 +46,9 @@ export interface Place {
   riders: number;
 }
 /** A bubble selection as the inspector shows it. `far` is null while its far end is being asked for. */
-/** `totals`: the selection's trip legs by train, walking, driving and no route (T-2215) */
-export const commuterPick = signal<{ sel: Selection; totals: [number, number, number, number]; purposes?: PurposeTrips[]; far: { totals: [number, number, number, number]; places: Place[] } | null;
+/** `totals`: the selection's trip legs by train, walking, driving and no route (T-2215); null while a
+ * Total selection waits for its far end, which says what its two ends share */
+export const commuterPick = signal<{ sel: Selection; totals: [number, number, number, number] | null; purposes?: PurposeTrips[]; far: { totals: [number, number, number, number]; places: Place[] } | null;
   /** the map's purpose filter the totals and far end count (T-158) */
   purpose?: PurposeFilter;
   /** the selection's centre, longitude and latitude (T-323) */
@@ -100,30 +102,9 @@ const endTotal = (m: CellModes, end: BubbleEnd): Float32Array => {
 /** The far end of a selection at `end`: Total's far end is both ends too. */
 const otherEnd = (end: BubbleEnd): BubbleEnd => (end === "home" ? "work" : end === "work" ? "home" : "both");
 
-/** Two directions' far ends as one (T-1903: a Total selection's), cells merged. */
-function mergeFar(a: FarEnd, b: FarEnd): FarEnd {
-  const at = new Map<number, number>(), cells: number[] = [];
-  for (const f of [a, b]) for (const c of f.cells) if (!at.has(c)) (at.set(c, cells.length), cells.push(c));
-  const n = cells.length, rail = new Float32Array(n), walk = new Float32Array(n), drive = new Float32Array(n), none = new Float32Array(n);
-  for (const f of [a, b]) for (let k = 0; k < f.cells.length; k++) {
-    const i = at.get(f.cells[k])!;
-    (rail[i] += f.farRail[k]), (walk[i] += f.farWalk[k]), (drive[i] += f.farDrive[k]), (none[i] += f.farNone[k]);
-  }
-  return { rail: a.rail + b.rail, walk: a.walk + b.walk, drive: a.drive + b.drive, none: a.none + b.none, cells: Uint32Array.from(cells), farRail: rail, farWalk: walk, farDrive: drive, farNone: none,
-    cutRail: a.cutRail + b.cutRail, cutWalk: a.cutWalk + b.cutWalk, cutDrive: a.cutDrive + b.cutDrive, cutNone: a.cutNone + b.cutNone };
-}
-function mergeFlows(h: Flows, w: Flows): Flows {
-  let byPurpose: Flows["byPurpose"];
-  if (h.byPurpose || w.byPurpose) {
-    byPurpose = new Map();
-    for (const k of new Set([...(h.byPurpose?.keys() ?? []), ...(w.byPurpose?.keys() ?? [])])) {
-      const x = h.byPurpose?.get(k), y = w.byPurpose?.get(k);
-      byPurpose.set(k, x && y ? mergeFar(x, y) : (x ?? y)!);
-    }
-  }
-  // the timing charts sum rows of one name (ui/inspector/PurposeBreakdown.tsx)
-  return { ...mergeFar(h, w), version: h.version, end: h.end, purposes: [...h.purposes, ...w.purposes], byPurpose };
-}
+/** A Total selection's two answers, and what they share (`totalFlows`). */
+type Parts = { home: Flows; work: Flows; shared: Shared };
+
 /** The discs (`DISC` floats each) whose centres are in the box between two pointers: their indices. */
 const discsIn = (discs: Float32Array, a: Anchor, p0: Pointer, p1: Pointer): number[] => {
   const [x0, y0] = toLocal(p0.lng, p0.lat, a), [x1, y1] = toLocal(p1.lng, p1.lat, a);
@@ -1063,7 +1044,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   let lastFlowKey: unknown = null;
   const flowRetry = signal(0);
   /** the selection's last far-end answer, every purpose in it (T-158) */
-  let lastFlows: { sel: Selection; dv: DemandView | null; f: Flows; parts?: { home: Flows; work: Flows } } | null = null;
+  let lastFlows: { sel: Selection; dv: DemandView | null; f: Flows; parts?: Parts } | null = null;
   /** what `farCells` was summed from */
   let farSource: { f: Flows; purpose: PurposeFilter } | null = null;
   /** T-2892: `of`, a `farCells`, summed again by purpose; only under the Purpose scheme */
@@ -1174,18 +1155,29 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
    * while a solve is under way, when a purpose's regional part may lag all purposes' (each is kept
    * apart while the workers are busy) and the difference would show as inter-city trips: the rows
    * on show stay, and the result's final asks again (`refreshPick`) */
-  const regionalRows = async (sel: Extract<Selection, { kind: "commuters" }>, f: Flows): Promise<PurposeTrips[] | null> => {
+  const regionalRows = async (sel: Extract<Selection, { kind: "commuters" }>, f: Flows, parts: Parts | undefined): Promise<PurposeTrips[] | null> => {
     for (let tries = 0; tries < 5; tries++) {
       if (!demandView.peek()?.final || demandUpdating.peek()) return null;
       const [all, ...ms] = await Promise.all([cellModes("all"), ...ROW_PURPOSES.map(([k]) => cellModes(k))]);
       if (selection.peek() !== sel) return f.purposes;
       if (all && ms.every((m) => m && m.version === all.version && m.day === all.day)) {
         const by = new Map(ROW_PURPOSES.map(([k], i) => [k, ms[i]!]));
-        return purposeRows(f.purposes, sel.cells, (m) => endModes(m, sel.end), all, by, all.day);
+        const legs = (m: CellModes, key: PurposeFilter) => rowModes(selectionLegs(m, sel, key, parts));
+        return purposeRows(f.purposes, legs, all, by, all.day);
       }
       await new Promise((done) => setTimeout(done, 1500));
     }
     return f.purposes;
+  };
+
+  /** The selection's trip legs by train, walking, driving and no route from `purpose`'s cell legs
+   * `m`, each trip once: a Total selection's less what its two ends share (`parts`). */
+  const selectionLegs = (m: CellModes, sel: Extract<Selection, { kind: "commuters" }>, purpose: PurposeFilter, parts: Parts | undefined): [number, number, number, number] => {
+    const ends = endModes(m, sel.end);
+    const out: [number, number, number, number] = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k++) for (const c of sel.cells) out[k] += ends[k][c];
+    parts?.shared(purpose).forEach((v, k) => (out[k] = Math.max(0, out[k] - v)));
+    return out;
   };
 
   const refreshPick = () => {
@@ -1193,9 +1185,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     if (sel?.kind !== "commuters" || !shown) return;
     const t0 = performance.now();
     const m = shown.modes;
-    const [mt, mw, md, mu] = endModes(m, sel.end);
-    const totals: [number, number, number, number] = [0, 0, 0, 0];
-    for (const c of sel.cells) (totals[0] += mt[c]), (totals[1] += mw[c]), (totals[2] += md[c]), (totals[3] += mu[c]);
+    const [mt, mw, md] = endModes(m, sel.end);
     // T-323: the selection's centre (longitude, latitude), its cells weighted by their trip legs, for
     // the panel's closest stations
     let at: [number, number] | undefined;
@@ -1209,8 +1199,11 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     }
     const prev = commuterPick.peek();
     const purpose = shown.purpose;
-    const keepFar = prev?.sel === sel && prev.purpose === purpose ? prev.far : null;
-    commuterPick.value = { sel, totals, far: keepFar, purposes: prev?.sel === sel ? prev.purposes : undefined, purpose, at };
+    const kept = prev?.sel === sel && prev.purpose === purpose ? prev : null;
+    // a Total's totals come only with its far end (below): `shown`'s legs may be of an earlier result
+    // than the one that says what its two ends share. Until then those on show stay
+    const totals = sel.end !== "both" ? selectionLegs(m, sel, purpose, undefined) : kept?.totals ?? null;
+    commuterPick.value = { sel, totals, far: kept?.far ?? null, purposes: prev?.sel === sel ? prev.purposes : undefined, purpose, at };
     drawPick();
     commuterStats.selectMs = performance.now() - t0;
     // the far end: asked again when the selection or the demand result changes, and summed
@@ -1225,15 +1218,18 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const one = (end: "home" | "work", cells: Uint32Array) => retryStale(flows(end, cells), flowRetry, () => ask === flowAsk);
     const both = async (cells: Uint32Array) => {
       const [h, w] = await Promise.all([one("home", cells), one("work", cells)]);
-      return h && w ? { f: mergeFlows(h, w), parts: { home: h, work: w } } : null;
+      if (!h || !w) return null;
+      const { f, shared } = totalFlows(h, w, cells);
+      return { f, parts: { home: h, work: w, shared } };
     };
     const answer = lastFlows?.sel === sel && lastFlows.dv === dv ? Promise.resolve({ f: lastFlows.f, parts: lastFlows.parts })
       : sel.end === "both" ? both(Uint32Array.from(sel.cells)) : one(sel.end, Uint32Array.from(sel.cells)).then((f) => (f ? { f, parts: undefined } : null));
-    void answer.then(async (got) => {
+    const asked = sel.end === "both" ? cellModes(purpose) : null;
+    void Promise.all([answer, asked]).then(async ([got, bothLegs]) => {
       if (ask !== flowAsk || selection.peek() !== sel || !worker) return;
       // null: the workers moved on, or (T-2523) hold no solve of the result shown yet (a cached result's, until
       // its fresh solve is sent): asked again at the next result, or by `retryStale`
-      if (!got) return;
+      if (!got || (asked && !bothLegs)) return;
       const f = got.f;
       lastFlows = { sel, dv, f, parts: got.parts };
       commuterStats.flowsAt = performance.now();
@@ -1250,7 +1246,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
         sync(worker!);
         worker!.postMessage(msg);
       });
-      if (ask !== flowAsk || selection.peek() !== sel) return;
+      const cur = commuterPick.peek();
+      if (ask !== flowAsk || selection.peek() !== sel || cur?.sel !== sel) return;
       const t2 = performance.now();
       commuterStats.summedAt = t2;
       farCells = summed.levels;
@@ -1258,9 +1255,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       farAnchor = summed.anchor;
       // T-3510: the purpose rows with the trips with other places come after the far end (the rows
       // already shown for this selection stay meanwhile)
-      const shownRows = commuterPick.peek()?.sel === sel ? commuterPick.peek()?.purposes : undefined;
-      commuterPick.value = { sel, totals, purposes: shownRows, far: { totals: ft, places: places(farCells, farAnchor) }, purpose, at };
-      void regionalRows(sel, f).then((rows) => {
+      commuterPick.value = { ...cur, totals: bothLegs ? selectionLegs(bothLegs, sel, purpose, got.parts) : cur.totals, far: { totals: ft, places: places(farCells, farAnchor) } };
+      void regionalRows(sel, f, got.parts).then((rows) => {
         const cur = commuterPick.peek();
         if (ask !== flowAsk || selection.peek() !== sel || cur?.sel !== sel || (!rows && cur.purposes)) return;
         commuterPick.value = { ...cur, purposes: rows ?? f.purposes };

@@ -101,7 +101,7 @@ fn t2214_sado_ferry() {
     let fr = a.flow_rail(0, &sado_cells);
     let fl = a.flows(0, &sado_cells, &fr);
     let k = fl[6] as usize;
-    assert_eq!(fl.len(), 9 + 5 * k);
+    assert_eq!(fl.len(), 13 + 5 * k);
     let (mut off_r, mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64, 0f64);
     for i in 0..k {
         let c = fl[7 + i] as usize;
@@ -138,7 +138,7 @@ fn t2214_sado_ferry() {
                 eoff_u += un;
             }
         }
-        pos += 31 + 5 * m;
+        pos += 35 + 5 * m;
     }
     assert_eq!(pos, esp.len());
     println!("Sado everyday far end: off island walk {eoff_w:.4} drive {eoff_d:.4} no-way {eoff_u:.1}; on island no-way {eon_u:.4}");
@@ -203,7 +203,7 @@ fn t2256_far_end_parts() {
             let fr = if with_ferry { a.flow_rail(end, &island) } else { vec![] };
             let fl = a.flows(end, &island, &fr);
             let k = fl[6] as usize;
-            assert_eq!(fl.len(), 9 + 5 * k);
+            assert_eq!(fl.len(), 13 + 5 * k);
             let (mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64);
             let mut far_sum = [0f64; 4];
             for i in 0..k {
@@ -256,6 +256,28 @@ fn t2256_far_end_parts() {
             for m in 0..4 {
                 assert!((mgot[m] - mwant[m]).abs() <= 1e-3 * mtot.max(1.0), "mixed m={m}: {} vs {}", mgot[m], mwant[m]);
             }
+            // with every cell selected, all walking, driving and no-way legs are inside it
+            let all = [0u32, 1, 2, 3];
+            let afr = if with_ferry { a.flow_rail(end, &all) } else { vec![] };
+            let afl = a.flows(end, &all, &afr);
+            let ak = afl[6] as usize;
+            let inside = &afl[9 + 5 * ak..];
+            for (m, want) in [(1, afl[1]), (2, afl[2]), (3, afl[7 + 4 * ak])] {
+                assert!((inside[m] - want).abs() <= 1e-3 * want.max(1.0), "inside m={m}: {} vs {want}", inside[m]);
+            }
+        }
+        // and the everyday legs too, kind by kind
+        for end in 0..2 {
+            let esp = e.selection_sparse_day(end, &[0, 1, 2, 3], WEEKDAY as u32);
+            let mut pos = 0;
+            for _ in 0..e.purpose_count() {
+                let m = esp[pos + 30] as usize;
+                for mode in 0..4 {
+                    let far: f32 = esp[pos + 31 + (mode + 1) * m..pos + 31 + (mode + 2) * m].iter().sum();
+                    assert!((esp[pos + 31 + 5 * m + mode] - far).abs() <= 1e-3 * far.max(1.0), "inside {mode}: {far}");
+                }
+                pos += 35 + 5 * m;
+            }
         }
 
         // Everyday selection_sparse_day from island homes
@@ -275,7 +297,7 @@ fn t2256_far_end_parts() {
                     eoff_u += un;
                 }
             }
-            pos += 31 + 5 * m;
+            pos += 35 + 5 * m;
         }
         assert_eq!(pos, esp.len());
         assert_eq!(eoff_w, 0.0, "everyday with_ferry={with_ferry}: off-island walk");

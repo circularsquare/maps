@@ -157,15 +157,14 @@ hover and clicks. They do not enlarge the station's click target.
 - **What**: every modelled trip leg at the chosen end (`cellModes`, [demand-views.md](demand-views.md)), the
   zone's res-9 cells summed into their H3 parent by zoom, each bubble at its trips' weighted
   centre. With the local legs come the regional layer's legs with other places [T-3503]: at the
-  homes the longer trips leaving the zone and the commutes and everyday outings across a zone line
-  of the people living there; at the destinations the longer trips arriving, the commutes of the
-  people working there and the outings coming there (airports' at their terminals, "Airports"
-  below). A local leg has both ends in the zone, a regional one one, so Homes adds up to the zone's
-  local legs L plus its regional legs leaving, Destinations to L plus those arriving, Total to 2L
-  plus all of them, and zoomed out (below) the zone's bubble is L plus all of them under either
-  button. The market's trips between two parts of one zone (its longer trips and long commutes,
-  T-3509) count the same way (a longer trip under Homes where it starts and under Destinations
-  where it ends, a commute at the home and at the job) and are in L, the zone's Trips within;
+  homes the longer trips, commutes and everyday outings across a zone line of the people living
+  there; at the destinations other zones' people's longer trips there, the commutes of the people
+  working there and the outings coming there (airports' at their terminals, "Airports" below), all
+  in legs there and back. Of a pair of 6 km zones' longer trips, each zone's residents make the part
+  the trip rule gives from their side (`Market::residents`) [T-5624], so no longer trip is at both
+  the homes and the destinations of one zone. The market's trips between two parts of one zone (its
+  longer trips and long commutes, T-3509) count the same way (under Homes where the traveller lives,
+  under Destinations where they go);
   trips with places that have no zone are left out, as the zone
   figures leave them out. Each 600 m square takes its 6 km zone's
   share as a selection counts it, by people at the homes, attraction at the destinations, jobs at a
@@ -330,7 +329,7 @@ riders counters keep their own smoothing (Live feel).
   clears the selection.
 - **On the map**: the other bubbles hide; the selected ones are outlined, and their far end
   (destinations for Homes, homes for Destinations, both for Total: the two `flows` answers merged
-  cell by cell [T-1903]) is drawn as bubbles sized among themselves (the
+  cell by cell [T-1903], a local trip with both ends selected once, `map/selectionTotal.ts` [T-5624]) is drawn as bubbles sized among themselves (the
   biggest about its hexagon's area) and coloured by their own mix (`flows`) [T-098]. A click on a
   far-end bubble opens the trip explorer for the pair [T-208]; the explorer counts one way, so from
   a Total selection it opens as homes or destinations, whichever way has more of the pair's trips
@@ -358,7 +357,12 @@ riders counters keep their own smoothing (Live feel).
   zone bubble's colour, running from that bubble toward the selected one). Under every bubble, no hover (`setLines` in
   `map/demandOverlay.ts`).
 - **The inspector** (`ui/inspector/CommutersInspector.tsx`): titled "Trips from homes here",
-  "Trips to destinations here" or "Trips to and from here" (Total, both ends' legs summed [T-1903]); the selection's trip legs, local
+  "Trips to destinations here" or "Trips to and from here" (Total [T-1903]: both ends' legs, less the local legs
+  with both ends in the selection, which both have (`Flows.inside`) [T-5624]; the regional market's trips between
+  two selected zones still count twice; a bubble itself, selected or not, still adds its two ends; Total's figures
+  are worked out with its far end, from cell legs asked for alongside it, never from the bubbles' own, which may be of
+  an earlier result); the selection's
+  trip legs, local
   and with other places as its bubbles count them [T-3503] ("Trip legs per day"), and
   split (Train, Walking, Driving, and No route where it has any, its hover "No road joins their two ends", T-2215; the
   far-end bubbles show No route the same way, T-2256); no list of far-end places and no inter-city trips by place (the far end is on the map only) [T-1668]; for a single area the closest stations from its trip-weighted centre
@@ -402,7 +406,9 @@ inspector lists no commuters or inter-city riders [T-1812].
   filter, which draws only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
   where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). Every kind
-  is counted in legs, there and back, a long trip twice (`selectionFlows`, `LONG_LEGS`) [T-5594]. The focused zone's own far 6 km zones
+  is counted in legs, there and back, a long trip twice (`selectionFlows`, `LONG_LEGS`) [T-5594]: Homes has the trips
+  of the selection's residents, Destinations those of other places' people to it, and Total adds the two
+  [T-5624]. The focused zone's own far 6 km zones
   are drawn only from 50 km of the selection's busiest cell (`OWN_FAR_M`), past where its local everyday outings
   end, so they don't sit among its local far end (T-139); zoomed out, the focused zone is never one of the
   labelled bubbles [T-4140].

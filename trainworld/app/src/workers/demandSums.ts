@@ -230,7 +230,10 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
   const n = p[6];
   const at = (k: number) => p.subarray(7 + k * n, 7 + (k + 1) * n);
   const hasFarNone = p.length >= 9 + 5 * n;
+  // (flows.rs: four legs inside the selection after the no-way parts)
+  const inside = [0, 1, 2, 3].map((m) => 2 * p[9 + 5 * n + m]) as Flows["inside"];
   const result: Omit<Flows, "version" | "end"> = {
+    inside,
     rail: 2*p[0],
     walk: 2*p[1],
     drive: 2*p[2],
@@ -248,7 +251,7 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
   };
   // each purpose on its own for the map's filter (T-158): work is the commute answer as it is
   const { rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone } = result;
-  const byPurpose = new Map<PurposeKey, FarEnd>([["work", { rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone }]]);
+  const byPurpose = new Map<PurposeKey, FarEnd>([["work", { inside, rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone }]]);
   result.byPurpose = byPurpose;
   let work: Float32Array | null = null;
   let purposeNames: string[] | null = null;
@@ -278,9 +281,10 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
     const merged = mergeEveryday(everyday, kinds, (kind) => (EVERYDAY_KEYS[kind] ? shownKey(EVERYDAY_KEYS[kind]) : null), result, [result.rail, result.walk, result.drive, result.none]);
     if (!merged) return null;
     merged.timing.forEach((t, kind) => result.purposes.push(purpose(purposeNames![kind], t)));
-    for (const [key, { far, total }] of merged.shown)
-      byPurpose.set(key as PurposeKey, { rail: total[0], walk: total[1], drive: total[2], none: total[3], cutRail: 0, cutWalk: 0, cutDrive: 0, cutNone: 0, ...far });
+    for (const [key, { far, total, inside }] of merged.shown)
+      byPurpose.set(key as PurposeKey, { inside, rail: total[0], walk: total[1], drive: total[2], none: total[3], cutRail: 0, cutWalk: 0, cutDrive: 0, cutNone: 0, ...far });
     Object.assign(result, merged.far);
+    result.inside = merged.inside.map((v, m) => v + inside[m]) as Flows["inside"];
     [result.rail, result.walk, result.drive, result.none] = merged.legs;
   }
   return result;

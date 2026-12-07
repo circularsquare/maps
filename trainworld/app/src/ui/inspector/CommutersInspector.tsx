@@ -57,11 +57,11 @@ export function CommutersInspector() {
   return (
     <>
       <div class="title">
-        <TitleMark totals={p.totals} />
+        <TitleMark totals={p.totals ?? [0, 0, 0, 0]} />
         <span class="name">{t("commutersInspector.title", { end })}</span>
       </div>
       <div class="sub muted" data-tip={t("commutersInspector.legsTip")}>{t("commutersInspector.areas", { count: p.sel.areas })}</div>
-      <Modes totals={p.totals} />
+      {p.totals && <Modes totals={p.totals} />}
       {p.at && p.sel.areas === 1 && <ClosestStations lng={p.at[0]} lat={p.at[1]} />}
       {p.purpose && p.purpose !== "all" && <p class="muted small">
         {t("commutersInspector.only", { purpose: capitalise(purposeWords(p.purpose)) })}

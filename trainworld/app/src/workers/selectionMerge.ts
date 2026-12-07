@@ -1,8 +1,9 @@
 // A bubble selection's everyday far end, added up over the demand workers (T-285, T-2256; used by
 // demandClient.ts `flows`). Each worker answers `EverydayApi.selection_sparse_day` for its periods:
 // per purpose kind 30 timing values, m, then m far cells (ascending), their rail, walking,
-// driving and no-way legs. Only the far cells the selection's samples reach are sent. No imports,
-// so a check script can run it under Node.
+// driving and no-way legs, then the four legs among them whose far cell is selected too.
+// Only the far cells the selection's samples reach are sent. No imports, so a check script can run
+// it under Node.
 
 /** Far cells (ascending) with their legs by mode. */
 export interface FarCells {
@@ -17,7 +18,9 @@ export interface EverydayMerge {
   /** each kind's 30 timing values (outward then return, mode-major, five periods), summed */
   timing: Float32Array[];
   /** per shown purpose (`keyOf`): its far cells and its legs by mode (rail, walk, drive, none) */
-  shown: Map<string, { far: FarCells; total: [number, number, number, number] }>;
+  shown: Map<string, { far: FarCells; total: [number, number, number, number]; inside: [number, number, number, number] }>;
+  /** every kind's legs with both ends in the selection, the commutes' not among them */
+  inside: [number, number, number, number];
   /** every kind's far cells and the commutes' (`commute`) together */
   far: FarCells;
   /** the commutes' legs by mode (`start`) with every kind's added, kind by kind */
@@ -38,11 +41,11 @@ export function mergeEveryday(packed: Float32Array[], kinds: number, keyOf: (kin
     const o: number[] = [];
     let p = 0;
     for (let kind = 0; kind < kinds; kind++) {
-      if (p + 31 > v.length) return null;
+      if (p + 35 > v.length) return null;
       o.push(p);
       const m = v[p + 30];
       if (m > 0) top = Math.max(top, v[p + 30 + m]);
-      p += 31 + 5 * m;
+      p += 35 + 5 * m;
     }
     if (p !== v.length) return null;
     at.push(o);
@@ -56,7 +59,8 @@ export function mergeEveryday(packed: Float32Array[], kinds: number, keyOf: (kin
   for (let c = 0; c <= top; c++) if (slot[c] === 0) { slot[c] = union.length; union.push(c); }
   const U = union.length;
   const far = [new Float32Array(U), new Float32Array(U), new Float32Array(U), new Float32Array(U)];
-  const shownAcc = new Map<string, { far: Float32Array[]; total: [number, number, number, number] }>();
+  const shownAcc = new Map<string, { far: Float32Array[]; total: [number, number, number, number]; inside: [number, number, number, number] }>();
+  const inside: [number, number, number, number] = [0, 0, 0, 0];
   const timing: Float32Array[] = [];
   const legs: [number, number, number, number] = [start[0], start[1], start[2], start[3]];
   // one kind summed over the workers at a time; `touched` its slots
@@ -67,9 +71,11 @@ export function mergeEveryday(packed: Float32Array[], kinds: number, keyOf: (kin
     for (const s of touched) { kindLegs[0][s] = kindLegs[1][s] = kindLegs[2][s] = kindLegs[3][s] = 0; seen[s] = 0; }
     touched.length = 0;
     const t = new Float32Array(30);
+    const ki: [number, number, number, number] = [0, 0, 0, 0];
     packed.forEach((v, r) => {
       const p = at[r][kind], m = v[p + 30];
       for (let k = 0; k < 30; k++) t[k] += v[p + k];
+      for (let k = 0; k < 4; k++) ki[k] += v[p + 31 + 5 * m + k];
       for (let i = 0; i < m; i++) {
         const s = slot[v[p + 31 + i]];
         if (!seen[s]) { seen[s] = 1; touched.push(s); }
@@ -85,11 +91,11 @@ export function mergeEveryday(packed: Float32Array[], kinds: number, keyOf: (kin
     const key = keyOf(kind);
     if (key !== null) {
       let acc = shownAcc.get(key);
-      if (!acc) shownAcc.set(key, (acc = { far: [new Float32Array(U), new Float32Array(U), new Float32Array(U), new Float32Array(U)], total: [0, 0, 0, 0] }));
+      if (!acc) shownAcc.set(key, (acc = { far: [new Float32Array(U), new Float32Array(U), new Float32Array(U), new Float32Array(U)], total: [0, 0, 0, 0], inside: [0, 0, 0, 0] }));
       for (const s of touched) for (let m = 0; m < 4; m++) acc.far[m][s] += kindLegs[m][s];
-      for (let m = 0; m < 4; m++) acc.total[m] += kt[m];
+      for (let m = 0; m < 4; m++) (acc.total[m] += kt[m]), (acc.inside[m] += ki[m]);
     }
-    for (let m = 0; m < 4; m++) legs[m] += kt[m];
+    for (let m = 0; m < 4; m++) (legs[m] += kt[m]), (inside[m] += ki[m]);
   }
   const keep = (f: Float32Array[]): FarCells => {
     const own: number[] = [];
@@ -102,11 +108,11 @@ export function mergeEveryday(packed: Float32Array[], kinds: number, keyOf: (kin
       farNone: Float32Array.from(own, (s) => f[3][s]),
     };
   };
-  const shown = new Map<string, { far: FarCells; total: [number, number, number, number] }>();
-  for (const [key, { far: f, total }] of shownAcc) shown.set(key, { far: keep(f), total });
+  const shown: EverydayMerge["shown"] = new Map();
+  for (const [key, { far: f, total, inside }] of shownAcc) shown.set(key, { far: keep(f), total, inside });
   for (let i = 0; i < commute.cells.length; i++) {
     const s = slot[commute.cells[i]];
     far[0][s] += commute.farRail[i]; far[1][s] += commute.farWalk[i]; far[2][s] += commute.farDrive[i]; far[3][s] += commute.farNone[i];
   }
-  return { timing, shown, far: keep(far), legs };
+  return { timing, shown, inside, far: keep(far), legs };
 }

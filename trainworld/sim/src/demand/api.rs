@@ -360,6 +360,7 @@ pub fn release_skims() {
 
 mod fares;
 mod flows;
+pub(super) use flows::{chosen_cells, inside_legs};
 mod pass;
 mod readers;
 mod service;

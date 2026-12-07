@@ -383,8 +383,10 @@ impl IntercityApi {
                 if !pr.solved() {
                     no_alt = true;
                 }
-                // T-1373, T-1374: a rush day's trips lean by their places and zones
-                let t = || w[z] * trips * sh * (1. + (lean * m.zone_lean(za, zb)) as f64);
+                // T-1373, T-1374: a rush day's trips lean by their places and zones; a selection's
+                // are those of the residents of the end they start at, as `selection` counts them
+                let theirs = || if both { 1. } else { m.residents(za, zb) };
+                let t = || w[z] * trips * theirs() * sh * (1. + (lean * m.zone_lean(za, zb)) as f64);
                 if trips < m.rule.min_trips {
                     if m.lumped(za, zb, trips) {
                         lump += t();

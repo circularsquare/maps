@@ -342,10 +342,12 @@ fn intercity_selection_places_conserve_and_rail_is_within_all() {
     let all = a.selection_flows(0, &[0., 0.], &[1.]);
     assert_eq!(all[0], 1.);
     let pairs = a.all_pairs();
-    let want: f64 = pairs.iter().filter(|p| a.m.zones[p.a as usize].place == 0).map(|p| p.trips).sum();
+    // those of the residents of the end each starts at
+    let theirs = |p: &Pair| p.trips * a.m.residents(&a.m.zones[p.a as usize], &a.m.zones[p.b as usize]);
+    let want: f64 = pairs.iter().filter(|p| a.m.zones[p.a as usize].place == 0).map(theirs).sum();
     assert!(want > 0.);
     assert!((sum_markets(&all, 0) - want).abs() < 1e-6 * want.max(1.), "{all:?} vs {want}");
-    let want_in: f64 = pairs.iter().filter(|p| a.m.zones[p.b as usize].place == 0).map(|p| p.trips).sum();
+    let want_in: f64 = pairs.iter().filter(|p| a.m.zones[p.b as usize].place == 0).map(theirs).sum();
     assert!((sum_markets(&all, 4) - want_in).abs() < 1e-6 * want_in.max(1.));
     for m in 0..MARKETS {
         for e in [0, 4] {
@@ -1187,6 +1189,29 @@ fn airport_pairs_across_a_zone_line() {
     assert!((at.iter().step_by(3).sum::<f64>() - 200.).abs() < 1e-3);
     assert!((at[0] - 200. / n as f64).abs() < 1e-3);
 }
+/// One place's residents' longer trips to another are the very trips ending there from it, so a
+/// selection's two ends hold different trips between two places.
+#[test]
+fn a_pairs_trips_are_split_by_whose_they_are() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    let mut a = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+    world_lines(&mut a, true, true);
+    solve_all(&mut a);
+    let all_q = (1u32 << PERIODS) - 1;
+    let day = WEEKDAY as u32;
+    let sites: Vec<(Vec<f32>, Vec<f32>)> = (0..2usize)
+        .map(|place| {
+            let g = a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == place).unwrap();
+            ((0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect(), vec![1f32; g.city.len()])
+        })
+        .collect();
+    let all: Vec<Vec<f64>> = (0..2).map(|p| a.unpack_selection(&a.selection_all_day(p as u32, &sites[p].0, &sites[p].1, &[], day, all_q))).collect();
+    for (p, q) in [(0, 1), (1, 0)] {
+        let (from, to) = (all[p][1 + 8 * q], all[q][1 + 8 * p + 4]);
+        assert!(from > 0. && (from - to).abs() <= 1e-6 * from, "{p} to {q}: {from} leaving, {to} arriving");
+    }
+}
 /// T-3503: `zone_legs` over every site of a place adds up to a selection of all of them, its trips
 /// with other places at each end (longer trips, commutes, everyday outings), all modes and rail;
 /// and `everyday_place_legs` counts each outing at both its places.
@@ -1218,8 +1243,8 @@ fn zone_legs_add_up_to_a_whole_place_selection() {
                 let (mut want, mut want_rail, mut want_walk) = (0f64, 0f64, 0f64);
                 for p in 0..np {
                     // T-3509: longer trips and commutes with the place's own zones too
-                    want += all[1 + 8 * p + 4 * end];
-                    want_rail += rail[1 + 8 * p + 4 * end + 1];
+                    want += selection::LEGS_OF_LONG * all[1 + 8 * p + 4 * end];
+                    want_rail += selection::LEGS_OF_LONG * rail[1 + 8 * p + 4 * end + 1];
                     if p == place {
                         own += all[1 + 8 * p + 4 * end];
                     }
@@ -1511,7 +1536,8 @@ fn trips_with_places_that_have_no_zone_add_up() {
     let g = &a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == 2).unwrap();
     let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
     let v = a.selection_flows(2, &xy, &vec![1.; g.city.len()]);
-    let away = v[v.len() - 2];
+    // (half of them its residents' and half others')
+    let away = v[v.len() - 2] + v[v.len() - 1];
     assert!((away - a.m.cw.leaving_by[2]).abs() < 1e-6 * away, "{away} {}", a.m.cw.leaving_by[2]);
     assert!(v[v.len() - 1] > 0.);
 }

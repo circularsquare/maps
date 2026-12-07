@@ -1,4 +1,9 @@
 use super::*;
+use super::market::end_shares;
+
+/// A longer trip's legs, there and back (the app's `LONG_LEGS`): `zone_legs` is in legs, a selection's
+/// answer in trips.
+pub(super) const LEGS_OF_LONG: f64 = 2.;
 
 /// T-2747: a far zone's numbers in a selection's answer: (all, rail) of the longer trips starting
 /// in the selection and of those ending there, the same of the commutes, then per `E_CROSS` kind
@@ -339,28 +344,34 @@ impl IntercityApi {
         // T-4759: a far zone's pairs with the selection under `min_trips` too (`Market::lumped`), added up per far zone
         // as the zone row is scanned, so no row is kept; the periods' shares and the lean are the same for every
         // pair of a zone, so they are summed once (`by_far`: trips starting, ending)
+        // starting are the selection's residents' share of a pair's trips each way, ending the others'
+        // (`Market::residents`); a far place's are held per end
         let share_sum: f64 = (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| share_out(day, LONGER, q) as f64).sum();
         let mut by_far = vec![[0f64; 2]; nz];
         const NONE: u32 = u32::MAX;
         let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
         let closed_rules = m.closed_places(market as usize, &closed);
-        let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize)>, Vec<(usize, f64)>)> = HashMap::new();
+        let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize, f64)>, Vec<(usize, [f64; 2])>)> = HashMap::new();
         // T-378: each zone's trips each way with places that have no zone: its departures less
         // its trips with every place, as `Market::leaving_by` is a place's
         let mut away_z: HashMap<usize, f64> = HashMap::new();
         for z in (0..nz).filter(|&z| pop_w[z] > 0. || attr_w[z] > 0.) {
             let at = |a: usize, b: usize| self.pair_at(a, b);
-            let (kept, lumps) = m.zone_row(z, |b, t| {
-                for (dir, w) in [(0, pop_w[z]), (1, attr_w[z])] {
+            let mut lumped_by: HashMap<usize, [f64; 2]> = HashMap::new();
+            let (kept, lumps) = m.zone_row(z, |b, t, res| {
+                let by = lumped_by.entry(m.zones[b].place).or_default();
+                for ((dir, w), part) in [(0, pop_w[z]), (1, attr_w[z])].into_iter().zip(end_shares(res)) {
+                    by[dir] += t * part;
                     if w > 0. {
-                        by_far[b][dir] += w * t * share_sum * lean(dir, &m.zones[z], Some(&m.zones[b]), m.zones[b].place);
+                        by_far[b][dir] += w * t * part * share_sum * lean(dir, &m.zones[z], Some(&m.zones[b]), m.zones[b].place);
                     }
                 }
             });
-            let row: Vec<_> = kept.into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
-            let mut far: Vec<_> = closed_rules.iter().map(|c| c.eachway(m, &m.zones[z])).filter(|(_, t)| *t > 0.).collect();
-            far.extend(lumps);
-            let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
+            let row: Vec<_> = kept.into_iter().map(|(b, trips, res)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize), res)).collect();
+            let shut: Vec<_> = closed_rules.iter().map(|c| c.eachway(m, &m.zones[z])).filter(|f| f.1 > 0.).collect();
+            let known = row.iter().map(|r| r.3).sum::<f64>() + shut.iter().map(|f| f.1).sum::<f64>() + lumps.iter().map(|f| f.1).sum::<f64>();
+            let mut far: Vec<(usize, [f64; 2])> = shut.iter().map(|&(p, t, res)| (p, end_shares(res).map(|s| t * s))).collect();
+            far.extend(lumps.iter().map(|&(p, _)| (p, lumped_by[&p])));
             // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
             let shift = m.known_shift(z, &closed);
             let known = if shift != 0. { known + shift } else { known };
@@ -371,7 +382,7 @@ impl IntercityApi {
         // `shownCount`), so the answer stays as long as the selection's far zones with trips
         for (b, t) in by_far.iter().enumerate().filter(|(_, t)| t[0] + t[1] > 0.) {
             let g = m.zones[b].gid as usize;
-            if t[0] + t[1] >= 0.5 || zones.get(g).is_some() {
+            if LEGS_OF_LONG * (t[0] + t[1]) >= 0.5 || zones.get(g).is_some() {
                 let s = zones.at(g);
                 zones.v[s][0] += t[0];
                 zones.v[s][2] += t[1];
@@ -391,18 +402,19 @@ impl IntercityApi {
             for (dir, weights) in [(0usize, &pop_w), (1usize, &attr_w)] {
                 for (z, &w) in weights.iter().enumerate().filter(|(_, w)| **w > 0.) {
                     let (row, far) = &rows[&z];
-                    head[away + dir] += w * away_z[&z] * sh;
+                    // (which end a place with no zone's travellers live at is not known: half each)
+                    head[away + dir] += w * away_z[&z] * sh * 0.5;
                     if !spread.is_empty() {
                         spread.fill((0., 0.));
-                        for &(b, out_i, in_i, trips, _) in row {
+                        for &(b, out_i, in_i, trips, ..) in row {
                             let e = &mut spread[m.zones[b as usize].place];
                             e.0 += rail(per, if dir == 0 { out_i } else { in_i }) as f64;
                             e.1 += if self.solvable(z, b as usize) { trips } else { 0. };
                         }
                     }
-                    for &(b, out_i, in_i, trips, s) in row {
+                    for &(b, out_i, in_i, trips, s, res) in row {
                         let zb = &m.zones[b as usize];
-                        let k = lean(dir, &m.zones[z], Some(zb), zb.place);
+                        let k = lean(dir, &m.zones[z], Some(zb), zb.place) * end_shares(res)[dir];
                         let all = w * trips * sh * k;
                         let pair_r = match spread.get(zb.place) {
                             Some(&(r, t)) if t > 0. && self.solvable(z, b as usize) => (r * trips / t) as f32,
@@ -419,7 +431,7 @@ impl IntercityApi {
                         zones.v[s][2 * dir + 1] += r;
                     }
                     for &(p, trips) in far {
-                        let all = w * trips * sh * lean(dir, &m.zones[z], None, p);
+                        let all = w * trips[dir] * sh * lean(dir, &m.zones[z], None, p);
                         let o = 1 + 8 * p + 4 * dir;
                         head[o] += all;
                         head[o + 2] += all * m.places[p].x as f64;
@@ -585,34 +597,35 @@ impl IntercityApi {
                 }
                 let za = &m.zones[z];
                 let (mut known_kept, mut known_lump) = (0., 0.);
+                // the lumped pairs of the far place being scanned, by end
+                let lumped = std::cell::Cell::new([0f64; 2]);
                 m.zone_row_each(
                     z,
-                    |b, t, kept| {
+                    |b, t, res, kept| {
                         let zb = &m.zones[b];
-                        if kept {
+                        let by_end = end_shares(res).map(|s| t * s);
+                        let into = if kept {
                             known_kept += t;
                             has_kept[b] = true;
-                            if w[0] > 0. {
-                                by_kept[b][0] += w[0] * t * share_sum * lean(0, za, Some(zb), zb.place);
-                            }
-                            if w[1] > 0. {
-                                by_kept[b][1] += w[1] * t * share_sum * lean(1, za, Some(zb), zb.place);
-                            }
+                            &mut by_kept[b]
                         } else {
-                            if w[0] > 0. {
-                                by_lump[b][0] += w[0] * t * share_sum * lean(0, za, Some(zb), zb.place);
-                            }
-                            if w[1] > 0. {
-                                by_lump[b][1] += w[1] * t * share_sum * lean(1, za, Some(zb), zb.place);
+                            let l = lumped.get();
+                            lumped.set([l[0] + by_end[0], l[1] + by_end[1]]);
+                            &mut by_lump[b]
+                        };
+                        for dir in 0..2 {
+                            if w[dir] > 0. {
+                                into[dir] += w[dir] * by_end[dir] * share_sum * lean(dir, za, Some(zb), zb.place);
                             }
                         }
                     },
                     |p, trips| {
                         known_lump += trips;
+                        let by_end = lumped.replace([0.; 2]);
                         let pl = &m.places[p];
                         for dir in 0..2 {
                             if w[dir] > 0. {
-                                let all = w[dir] * trips * share_sum * lean(dir, za, None, p);
+                                let all = w[dir] * by_end[dir] * share_sum * lean(dir, za, None, p);
                                 let o = 1 + 8 * p + 4 * dir;
                                 head[o] += all;
                                 head[o + 2] += all * pl.x as f64;
@@ -623,13 +636,13 @@ impl IntercityApi {
                 );
                 let mut known = known_kept + known_lump;
                 for c in &closed_rules {
-                    let (p, trips) = c.eachway(m, za);
+                    let (p, trips, res) = c.eachway(m, za);
                     if trips > 0. {
                         known += trips;
                         let pl = &m.places[p];
                         for dir in 0..2 {
                             if w[dir] > 0. {
-                                let all = w[dir] * trips * share_sum * lean(dir, za, None, p);
+                                let all = w[dir] * trips * end_shares(res)[dir] * share_sum * lean(dir, za, None, p);
                                 let o = 1 + 8 * p + 4 * dir;
                                 head[o] += all;
                                 head[o + 2] += all * pl.x as f64;
@@ -644,13 +657,13 @@ impl IntercityApi {
                 }
                 let az = (za.dep - known).max(0.);
                 if w[0] > 0. {
-                    head[away] += w[0] * az * share_sum;
+                    head[away] += w[0] * az * share_sum * 0.5;
                 }
                 if w[1] > 0. {
-                    head[away + 1] += w[1] * az * share_sum;
+                    head[away + 1] += w[1] * az * share_sum * 0.5;
                 }
             }
-            let n_far = (0..nz).filter(|&b| has_kept[b] || by_lump[b][0] + by_lump[b][1] >= 0.5).count();
+            let n_far = (0..nz).filter(|&b| has_kept[b] || LEGS_OF_LONG * (by_lump[b][0] + by_lump[b][1]) >= 0.5).count();
             zones.reserve(n_far);
             for b in 0..nz {
                 if has_kept[b] {
@@ -668,7 +681,7 @@ impl IntercityApi {
                     zones.v[s][2] += k[1] + by_lump[b][1];
                 } else {
                     let l = by_lump[b];
-                    if l[0] + l[1] >= 0.5 {
+                    if LEGS_OF_LONG * (l[0] + l[1]) >= 0.5 {
                         let s = zones.at(m.zones[b].gid as usize);
                         zones.v[s][0] += l[0];
                         zones.v[s][2] += l[1];
@@ -760,6 +773,8 @@ impl IntercityApi {
         let tail = 1 + 8 * np;
         let (_, sel_z) = Self::selected_weights(m, market as usize, xy, share);
         let air_w = Self::selected_air(m, market as usize, air);
+        // the part of a pair's longer trips at the selection's end `dir`, as `selection_all` splits them
+        let at_end = |dir: usize, here: &Zone, b: usize| end_shares(m.residents(here, &m.zones[b]))[dir];
         let sign = lean_sign(day);
         let lean = |dir: usize, here: &Zone, there: &Zone| -> f64 {
             if sign == 0. {
@@ -815,7 +830,7 @@ impl IntercityApi {
                                         continue;
                                     }
                                     let zb = &m.zones[b as usize];
-                                    let r = w * pair_r as f64 * f * lean(dir, za, zb);
+                                    let r = w * pair_r as f64 * f * lean(dir, za, zb) * at_end(dir, za, b as usize);
                                     head[1 + 8 * zb.place + 4 * dir + 1] += r;
                                     let s = zones.at(zb.gid as usize);
                                     zones.v[s][2 * dir + 1] += r;
@@ -899,7 +914,7 @@ impl IntercityApi {
                                     for &(b, trips) in list.iter() {
                                         let zb = &m.zones[b];
                                         let pair_r = (r_sum * trips / *t_sum) as f32;
-                                        let r = w * pair_r as f64 * f * lean(dir, za, zb);
+                                        let r = w * pair_r as f64 * f * lean(dir, za, zb) * at_end(dir, za, b);
                                         head[o] += r;
                                         let s = zones.at(zb.gid as usize);
                                         zones.v[s][2 * dir + 1] += r;
@@ -1106,9 +1121,9 @@ impl IntercityApi {
     /// kind of day over the periods of `mask`, as the zone figures count them: with other places, and
     /// (T-3509) the longer trips and long commutes between the place's own zones; places with no zone
     /// left out. Eight numbers a square: at
-    /// the home end (legs leaving: longer trips starting there, commutes and everyday outings of the
-    /// people living there) legs, rail legs and walking legs, then the same at the destination end
-    /// (longer trips arriving, commutes of the people working there, outings coming there; airports'
+    /// the home end (longer trips, commutes and everyday outings of the
+    /// people living there, there and back) legs, rail legs and walking legs, then the same at the destination end
+    /// (other zones' people's longer trips there, commutes of the people working there, outings coming there; airports'
     /// left out, spread by their terminals instead, `airport_legs`). T-3987: eight numbers a square, a fourth at each
     /// end: the legs with no way at all, between zones with no car (on two landmasses, T-2216) and no plane, which
     /// the rest of the figures count as driving (rail's, negative, takes back what rail carries of them). A square takes its zone's legs by
@@ -1168,14 +1183,17 @@ impl IntercityApi {
                         let base = &self.pairs[p & !1];
                         let (a, b) = if p & 1 == 0 { (base.a as usize, base.b as usize) } else { (base.b as usize, base.a as usize) };
                         let (za, zb) = (&m.zones[a], &m.zones[b]);
-                        let none = m.zone_pair_noway(za, zb);
-                        if need[a] {
-                            let v = r * f * lean(0, m.zone_lean(za, zb));
-                            add(&mut zl, a, 0, [0., v, 0., if none { -v } else { 0. }]);
+                        if !need[a] && !need[b] {
+                            continue;
                         }
-                        if need[b] {
-                            let v = r * f * lean(1, m.zone_lean(zb, za));
-                            add(&mut zl, b, 1, [0., v, 0., if none { -v } else { 0. }]);
+                        let none = m.zone_pair_noway(za, zb);
+                        // a's residents' trips among these, there and back: at their home and at the other end
+                        let theirs = LEGS_OF_LONG * m.residents(za, zb) * r * f;
+                        for (end, z, here, there) in [(0, a, za, zb), (1, b, zb, za)] {
+                            if need[z] {
+                                let v = theirs * lean(end, m.zone_lean(here, there));
+                                add(&mut zl, z, end, [0., v, 0., if none { -v } else { 0. }]);
+                            }
                         }
                     }
                 }
@@ -1270,7 +1288,8 @@ impl IntercityApi {
     }
     /// T-3503: every zone in `need`'s longer trips a day with its own place's other zones (T-3509)
     /// and other places' zones, all modes, at
-    /// `sh` (the periods' outward shares summed): `f(zone, 0, leaving, no way)` and `f(zone, 1, arriving, no way)`,
+    /// `sh` (the periods' outward shares summed), in legs: `f(zone, 0, its residents', no way)` and
+    /// `f(zone, 1, others' to it, no way)` (`Market::residents`),
     /// the no way part (T-3987) those with zones it pairs one to one (`zone_pair_noway`).
     /// Its own and near places' open zones pair zone to zone as `zone_row`; every other place by the zone's share
     /// (`zone_place_eachway`), which for far places is linear in the zone's normalisers, so off a
@@ -1317,56 +1336,41 @@ impl IntercityApi {
                 o
             });
             let (mut out, mut back, mut nw_out, mut nw_back) = (0f64, 0f64, 0f64, 0f64);
-            // T-3509: the longer trips between the place's own zones count in its figures too
-            if let Some((a, b)) = span_of[i] {
-                for zb in (a..b).filter(|&w| w != z).map(|w| &m.zones[w]) {
-                    let t = m.eachway(zz, zb);
+            // the zone's own place's other zones (T-3509: they count in its figures too), then near places'
+            for (a, b) in span_of[i].into_iter().chain(o.near.iter().filter_map(|&j| span_of[j])) {
+                for w in (a..b).filter(|&w| w != z) {
+                    let zb = &m.zones[w];
+                    let (t, res) = m.eachway_split(zz, zb);
                     if t >= m.rule.min_trips {
                         let l = m.zone_lean(zz, zb);
-                        out += t * lean(0, l);
-                        back += t * lean(1, l);
+                        let (go, come) = (LEGS_OF_LONG * t * res * lean(0, l), LEGS_OF_LONG * t * (1. - res) * lean(1, l));
+                        out += go;
+                        back += come;
                         if m.zone_pair_noway(zz, zb) {
-                            nw_out += t * lean(0, l);
-                            nw_back += t * lean(1, l);
+                            nw_out += go;
+                            nw_back += come;
                         }
                     }
                 }
             }
-            for &j in &o.near {
-                if let Some((a, b)) = span_of[j] {
-                    for zb in &m.zones[a..b] {
-                        let t = m.eachway(zz, zb);
-                        if t >= m.rule.min_trips {
-                            let l = m.zone_lean(zz, zb);
-                            out += t * lean(0, l);
-                            back += t * lean(1, l);
-                            if m.zone_pair_noway(zz, zb) {
-                                nw_out += t * lean(0, l);
-                                nw_back += t * lean(1, l);
-                            }
-                        }
-                    }
-                } else {
-                    let (t, l) = (m.zone_place_eachway(zz, j), m.zone_place_lean(zz, j));
-                    out += t * lean(0, l);
-                    back += t * lean(1, l);
-                }
+            for &j in o.near.iter().filter(|&&j| span_of[j].is_none()) {
+                let (t, res, l) = (m.zone_place_eachway(zz, j), m.place_residents(zz, j), m.zone_place_lean(zz, j));
+                out += LEGS_OF_LONG * t * res * lean(0, l);
+                back += LEGS_OF_LONG * t * (1. - res) * lean(1, l);
             }
+            // a far place's: the trips of the zone's residents there, and of its residents here, are the two
+            // `directed` figures whose mean is `zone_place_eachway`
             if rush {
                 for (j, r, bk) in &o.far {
                     let q = &m.places[*j];
-                    let t = 0.5
-                        * (m.directed_by(r.b, r.rel, r.pull, r.pull_near, zz.g, zz.t, q.a, q.ta, r.km)
-                            + m.directed_by(bk.b, bk.rel, bk.pull, bk.pull_near, q.g, q.t, zz.a, zz.ta, r.km));
                     let l = m.zone_place_lean(zz, *j);
-                    out += t * lean(0, l);
-                    back += t * lean(1, l);
+                    out += m.directed_by(r.b, r.rel, r.pull, r.pull_near, zz.g, zz.t, q.a, q.ta, r.km) * lean(0, l);
+                    back += m.directed_by(bk.b, bk.rel, bk.pull, bk.pull_near, q.g, q.t, zz.a, zz.ta, r.km) * lean(1, l);
                 }
             } else {
                 let s = &o.sums;
-                let t = 0.5 * (zz.g * s[0] + zz.t * s[1] + zz.a * s[2] + zz.ta * s[3]);
-                out += t;
-                back += t;
+                out += zz.g * s[0] + zz.t * s[1];
+                back += zz.a * s[2] + zz.ta * s[3];
             }
             f(z, 0, out * sh, nw_out * sh);
             f(z, 1, back * sh, nw_back * sh);

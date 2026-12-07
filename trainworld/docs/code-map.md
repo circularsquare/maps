@@ -369,7 +369,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `trainGuard.ts`, `terminalBays.ts`, `trainFollow.ts`, `cameraFollow.ts`: train spacing, crossing holds, terminal bays, camera follow
 - `tripView.ts`: trip explorer route overlay
 - `demandViews.ts`, `demandLayers.ts`, `demandOverlay.ts`, `demandHover.ts`, `modeBar.ts`: demand overlay wiring, widths, canvas, hover bars
-- `commuterView.ts`, `bubbles.ts`, `intercityView.ts`, `purposeRows.ts`: commuter/regional bubbles and selections
+- `commuterView.ts`, `bubbles.ts`, `intercityView.ts`, `purposeRows.ts`, `selectionTotal.ts`: commuter/regional bubbles and selections
 - `stationCircles.ts`, `airportMarks.ts`, `attractionMarks.ts`: ridership circles, airports, attractions
 - `trackHover.ts`, `networkTips.ts`, `trackTagRows.ts`, `stretchLoad.ts`, `hoverRest.ts`, `hovered.ts`, `hoverHtml.ts`: hover tags, resting list, highlight state
 - `cityBoundaries.ts`, `boundaryGeometry.ts`, `coarseOutlines.ts`, `coarseEdges.ts`: exact and coarse metro outlines

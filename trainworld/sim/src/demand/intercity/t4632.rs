@@ -67,7 +67,8 @@ fn away(a: &mut IntercityApi, p: usize) -> f64 {
     let g = a.m.groups.iter().find(|g| a.m.zones[a.m.cell_zone[g.lo]].place == p).unwrap();
     let xy: Vec<f32> = (0..g.city.len()).flat_map(|i| [g.city.x[i], g.city.y[i]]).collect();
     let v = a.selection_flows(p as u32, &xy, &vec![1.; g.city.len()]);
-    v[v.len() - 2]
+    // starting and ending, half each
+    v[v.len() - 2] + v[v.len() - 1]
 }
 fn near(x: f64, y: f64, tol: f64) -> bool {
     (x - y).abs() <= tol * y.abs().max(1e-300)

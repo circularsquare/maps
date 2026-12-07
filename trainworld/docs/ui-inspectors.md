@@ -1251,7 +1251,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   added up by its trips; and the commutes between zones and everyday outings between them, so the
   total is the inter-city bubble's count [T-880]. The panel: the trips a day and the distance
   (every kind in legs, there and back, between two places or from a selection: a long trip, which the
-  market holds one way, counts twice, `LONG_LEGS` in `game/purposes.ts` [T-5594]; with commutes or
+  market holds one way, counts twice, `LONG_LEGS` in `game/purposes.ts` [T-5594]; from a selection, only
+  the trips of the residents of the end they start at [T-5624]; with commutes or
   everyday outings the count is all three added up, the hover giving each, and the inter-city trips get
   their own **Other long trips** head with their legs, "Other" since commutes are long trips too
   [T-5569]), a Train / Plane / Car bar and rows (no Train when no period

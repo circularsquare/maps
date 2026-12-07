@@ -1,5 +1,23 @@
 use super::*;
 
+/// Which of a city's `n` cells a selection holds; unknown cells are ignored.
+pub(in crate::demand) fn chosen_cells(n: usize, cells: &[u32]) -> Vec<bool> {
+    let mut chosen = vec![false; n];
+    for &c in cells {
+        if let Some(v) = chosen.get_mut(c as usize) {
+            *v = true;
+        }
+    }
+    chosen
+}
+
+/// Of a selection's `far` cells and their rail, walking, driving and no-way legs, the legs whose far cell is
+/// selected too: a Total selection has them from its homes and again from its destinations.
+pub(in crate::demand) fn inside_legs(chosen: &[bool], far: impl Iterator<Item = (u32, [f32; 4])>) -> [f32; 4] {
+    let sum = far.filter(|&(c, _)| chosen[c as usize]).fold([0f64; 4], |a, (_, l)| std::array::from_fn(|m| a[m] + l[m] as f64));
+    sum.map(|v| v as f32)
+}
+
 #[wasm_bindgen]
 impl DemandApi {
     // --- Flows (T-098 for T-097's bubbles; notes/T-098.md): for a set of cells at one end of the
@@ -106,7 +124,7 @@ impl DemandApi {
     /// Step 2, one worker: the selected cells' commuters a day by mode, from `sums` (every
     /// worker's `flow_rail` added up), packed: `[rail, walk, drive, cut rail, cut walk, cut drive,
     /// n, n far cells (pack order).., their rail.., walk.., drive.., no-way, cut no-way,
-    /// their no-way..]`. The first three and `no-way` are the selection's totals and match
+    /// their no-way.., inside rail, walk, drive, no-way]` (inside: legs whose far cell is selected too). The first three and `no-way` are the selection's totals and match
     /// `cell_modes` and `cell_unreach_day` summed over the selected cells. Far cells are
     /// every cell at the other end with commuters from (or to) the selection, rail included;
     /// cells that together hold the last `FLOW_CUT` of them, the smallest, are left out and
@@ -301,6 +319,8 @@ impl DemandApi {
             e.3 *= kd;
             e.4 *= kn;
         }
+        // before any cell is cut
+        let inside = inside_legs(&chosen_cells(n, cells), fc.iter().map(|e| (e.0, [e.1, e.2, e.3, e.4])));
         // leave out the smallest far cells holding the last FLOW_CUT of the commuters: a
         // histogram on log2 of each cell's commuters, from the top down
         let mass: f64 = fc.iter().map(|e| (e.1 + e.2 + e.3 + e.4) as f64).sum();
@@ -341,6 +361,7 @@ impl DemandApi {
         out.push(unr_near as f32);
         out.push(cut[3] as f32);
         out.extend(kept.iter().map(|e| e.4));
+        out.extend(inside);
         out
     }
 

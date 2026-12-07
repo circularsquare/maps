@@ -39,14 +39,15 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
     let t0 = std::time::Instant::now();
     let sel = a.selection(p as u32, &xy, &share, &[], WEEKDAY as u32, a.solved_mask(), true);
     let v = sel.dense(&a.m);
-    let bubble = v[1 + 8 * q] + v[1 + 8 * q + 4];
+    // (in legs, as the app shows them)
+    let bubble = selection::LEGS_OF_LONG * (v[1 + 8 * q] + v[1 + 8 * q + 4]);
     eprintln!("bubble {bubble:.1} ({} squares) in {} ms", share.len(), t0.elapsed().as_millis());
     assert!((bubble - corridor).abs() < 0.01 * corridor, "bubble {bubble} against the corridor's {corridor}");
     // T-4759: its zones' bubbles (the far zones over the drawing floor of 0.5 trips) hold most of those trips
     let (head, ng) = (1 + 8 * a.m.places.len(), a.m.n_gid);
     let (mut zones, mut shown, mut sum) = (0, 0, 0f64);
     for g in (0..ng).filter(|&g| a.m.gid_place[g] as usize == q) {
-        let t = v[head + 4 * g] + v[head + 4 * g + 2];
+        let t = selection::LEGS_OF_LONG * (v[head + 4 * g] + v[head + 4 * g + 2]);
         zones += (t > 0.) as usize;
         shown += (t >= 0.5) as usize;
         sum += t;
