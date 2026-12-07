@@ -22,6 +22,8 @@ for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and ag
 Beside it, a "spinning:" line when a board agent's current run has run one agent_cargo.py test filter 3 times in a row
 without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another
 filter.
+A "stalled:" line when something Anita asked for (a rebuild-queue job linked to her words) first fails or waits over a
+day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
 Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
 folder for 6 hours loses it) and prints a line only when a tree was parked.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
@@ -45,6 +47,7 @@ sys.path.insert(0, str(TW / "tools"))
 sys.path.insert(0, str(TW / "tools" / "ops"))
 import reports  # noqa: E402
 import disk  # noqa: E402
+import stalled  # noqa: E402
 import tasks  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
@@ -262,7 +265,8 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
     next_disk = next_busy = next_quiet = 0.0
     next_park = time.time() + PARK_EVERY
     busy = {}
-    agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning"))]
+    agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
+                    (stalled.watch_lines, quiet_file(session, "stalled"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
         nudge = False

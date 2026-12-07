@@ -32,6 +32,9 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
                                          stays above MIN_FREE_GB (60) after it
+      "asked": {"on": "2026-11-28", "words": "..."},
+                                         set when Anita asked for it: the date and her words, so tools/stalled.py names
+                                         it her way if it fails or waits over a day (without it, the task's Context)
       "est_min": 5}]}
 
 A job starts only when all of these hold (status prints the first that doesn't):
@@ -84,7 +87,7 @@ MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
 NIGHT = (22, 8)
 KINDS = ("rebuild", "check", "country")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
-          "not_before", "hold", "est_min", "need_gb", "note"}
+          "not_before", "hold", "est_min", "need_gb", "note", "asked"}
 NO_WINDOW = 0x08000000
 
 sys.path.insert(0, str(HERE.parent / "pipeline"))
@@ -538,6 +541,9 @@ def check():
             bad.append(f"{jid}: cmd is a list of arguments")
         if isinstance(j.get("cmd"), list):
             bad.extend(check_command(jid, j["cmd"]))
+        if "asked" in j and not (isinstance(j["asked"], dict) and re.fullmatch(r"\d{4}-\d\d-\d\d", str(j["asked"].get("on")))
+                                 and str(j["asked"].get("words") or "").strip()):
+            bad.append(f"{jid}: asked is {{\"on\": \"YYYY-MM-DD\", \"words\": \"her words\"}}")
         if isinstance(j.get("cores"), int) and j["cores"] > ledger.MACHINE:
             bad.append(f"{jid}: {j['cores']} cores")
     for j in jobs:

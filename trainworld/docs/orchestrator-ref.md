@@ -84,7 +84,9 @@ Anita + Fable 12-05:
 - **Asks**: each open ask through `tools/asks.py add`, a few-word title, the whole question as text; wording she is to
   review (a PR reply, a string) is quoted in the ask and the message, never left in a notes file to find (her 11-28). When she answers
   (chat, or `ask-answer` in the inbox, maybe a dismissal): act on it, `asks.py answer <id> --note "<her words>"`, mark
-  the inbox item handled. Asked for a summary / to be caught up: present `asks.py list --full` in plain English assuming zero prior context (her 12-06 — explain what each thing is without section numbers, code attributes, or raw folder globs), plus anything in flight that needs her. Agents' in-game strings go to her as trainworld/CLAUDE.md "Player text" (Review) says.
+  the inbox item handled. A queue job she asked for gets `"asked": {"on": "<date>", "words": "<her words>"}` in
+  notes/rebuildq.json (T-5709). Every item under "her asks failed or waiting over a day" in `handoff.py status`, or a
+  watch `stalled:` line, goes into your next message to her: her words and date, how long, and why, no job ids. Asked for a summary / to be caught up: present `asks.py list --full` in plain English assuming zero prior context (her 12-06 — explain what each thing is without section numbers, code attributes, or raw folder globs), plus anything in flight that needs her. Agents' in-game strings go to her as trainworld/CLAUDE.md "Player text" (Review) says.
 - **Player requests**: once a day and when she pastes reports, `board/requests.py fetch`, then `requests.py
   sort-brief` to a scratch file for a Sonnet sorting agent (procedure, her Accept, Merge, Dismiss and Comment:
   notes/T-3391.md "Stage 3"). Groups clearly done or duplicates are settled without her (a new design decision still
