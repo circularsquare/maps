@@ -402,9 +402,12 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
 def worker_env(run_dir, tree, game, base=None, task=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
     TW_WORKER_STOP is where agent_cargo.py says it refused a run (T-5577); TW_WORKER_TASK names the notes file it checks.
-    The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files."""
+    The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files.
+    The venv's Scripts come first on PATH, so a bare `python` is the venv's guarded one (worker_allowlist.BARE_PY)."""
     env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
                TW_WORKER_STOP=str(Path(run_dir) / STOP_FLAG), **{twpaths.WORKER_TREE: str(tree)})
+    path = [env.pop(k) for k in [k for k in env if k.upper() == "PATH"]]   # one entry: a base may spell it Path
+    env["PATH"] = os.pathsep.join([worker_allowlist.venv_scripts(), *filter(None, path)])
     if task:
         env["TW_WORKER_TASK"] = task
     if game:

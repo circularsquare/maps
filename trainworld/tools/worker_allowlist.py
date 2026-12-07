@@ -16,8 +16,8 @@ mistakes: names match in any case (Windows paths do), a Claude worker's command 
 --worker checks Claude's deny rules again on the command as the shell runs it (claude_refusal). Pipeline scripts
 download data, run world builds and write packs, the plan and borders.json, so a worker runs only pipeline/test_*.py and
 the read-only forms in PIPELINE_READS. The NYC figure diff writes only where figure_out takes (Gemini: agy_figure_allow
-and agy_deny; Claude: claude_refusal). Every Python command is accepted with the venv's python.exe only (bare python and py skip the write guard,
-twpaths.guard), by a relative or absolute path, with or without -I, with / or \\ in the paths.
+and agy_deny; Claude: claude_refusal). Every Python command is accepted with the venv's python.exe only (another install skips the write guard,
+twpaths.guard), by a relative or absolute path or as bare python (BARE_PY), with or without -I, with / or \\ in the paths.
 """
 import re
 import sys
@@ -90,6 +90,14 @@ _NODE_TEST_ARG = r"trainworld/checks/[^ ]+\.mjs|trainworld/(tools|board)/[^ ]+\.
 # written by its main-tree path, outside the tree.
 JUNCTIONS = ("trainworld/data", "trainworld/app/node_modules", "artifacts/trainworld", "venv")
 VENV_PY = "venv/Scripts/python.exe"
+# Bare names that are the venv's python in a worker run, as venv_scripts() comes first on its PATH (gemini_agent.worker_env).
+# Not python3 or py: the venv has no python3.exe, and py is the launcher, which picks an install itself.
+BARE_PY = ("python",)
+
+
+def venv_scripts():
+    """The venv's Scripts folder, first on a worker's PATH."""
+    return str(twpaths.maps() / Path(VENV_PY).parent)
 
 
 def _bash_path(p):
@@ -109,9 +117,9 @@ def trees_posix():
 
 def py_spellings():
     """The venv's python as workers type it, forward slashes; claude_allow adds the backslash forms. Only the venv's
-    python loads the write guard (twpaths.guard); bare python and py start another install."""
+    python loads the write guard (twpaths.guard)."""
     absolute = f"{twpaths.maps().as_posix()}/{VENV_PY}"
-    return (VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute))
+    return (VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute)) + BARE_PY
 
 
 def scratch_run_dirs(tree):

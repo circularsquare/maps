@@ -74,11 +74,11 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         self.assertIn("Bash(venv/Scripts/python.exe trainworld/tools/changelog.py add:*)", allow)
         self.assertFalse(any(r.endswith("agent_cargo.py:*)") for r in allow))
         # Filtered runs (`test t5418_`, `test --lib x -- --nocapture`) ride the `test:*` prefix for every spelling of the
-        # venv's python (the only one allowed: T-5727); agent_cargo.parse_test_opts rejects unsafe filter args. Raw
-        # `cargo`/`--tree` forms stay unallowed.
-        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
+        # venv's python (the only one allowed: T-5727; bare python is it in a worker run, T-5741); agent_cargo.parse_test_opts
+        # rejects unsafe filter args. Raw `cargo`/`--tree` forms stay unallowed.
+        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe", "python"):
             self.assertIn(f"Bash({py} trainworld/tools/agent_cargo.py test:*)", allow)
-        for py in ("python", "python3", "py"):
+        for py in ("python3", "py"):
             self.assertFalse(any(r.startswith(f"Bash({py} ") for r in allow), py)
         self.assertFalse(any("agent_cargo.py cargo" in r or "agent_cargo.py figures" in r or "agent_cargo.py --tree" in r
                              for r in allow))

@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,7 @@ import twpaths  # noqa: E402
 
 
 def venv(cmd):
-    """A command as a worker types it, with the venv's python (the only one the rules allow) for a leading python."""
+    """A command as the brief tells a worker to type it, with the venv's python by its path for a leading python."""
     return wl.VENV_PY + cmd[len("python"):] if cmd.startswith("python ") else cmd
 
 
@@ -56,7 +57,7 @@ ALLOWED = [venv(c) for c in [
     "python trainworld/board/linecounts.py --dry-run",
     "node trainworld/checks/line-limit.mjs",
     "node trainworld/checks/gates.mjs --change tooling",
-]]
+]] + ["python trainworld/tools/changelog.py list", "python -I -m unittest trainworld/tools/test_tasks.py"]   # bare: BARE_PY
 DENIED = [venv(c) for c in [
     "python trainworld/tools/ops/tree_guard.py",
     "python trainworld/tools/aws/status.py",
@@ -92,7 +93,8 @@ DENIED = [venv(c) for c in [
     "python trainworld/tools/country/restore.py --go",
     "python trainworld/tools/opensource/export.py",
     "node trainworld/checks/dev-nowatch.mjs 88''00",
-]] + ["python trainworld/tools/changelog.py list", "py trainworld/tools/agent_cargo.py test"]   # not the venv's python
+]] + ["python3 trainworld/tools/changelog.py list", "py trainworld/tools/agent_cargo.py test",   # not the venv's python
+       "python trainworld/tools/tasks.py done T-1", 'python -c "print(1)"']
 # Claude only: Gemini's script paths take no "..", Claude's * does, so any ".." is refused there; Ops/ and the 0x port
 # reach rules Gemini's allow list never matches (and the 0x port is a known gap for Gemini).
 CLAUDE_DENIED = [
@@ -161,13 +163,51 @@ class SharedRules(Rooted):
             self.assertFalse(wl.verdict(cmd)["claude"], cmd)
         self.assertEqual(wl.verdict("git log --oneline master..HEAD"), {"gemini": True, "claude": True})
 
+    def test_bare_python_is_allowed_because_it_is_the_venv_python_in_a_worker_run(self):
+        """The rules take BARE_PY only because worker_env puts the venv's Scripts first on PATH: each name there finds
+        the venv's python.exe (VENV_PY, the one the .pth guards), even with another python.exe and py.exe later on PATH;
+        py and python3 don't, so they stay refused."""
+        scripts, other = Path(wl.venv_scripts()), twpaths.maps() / "other-install"
+        for d, names in ((scripts, ("python.exe",)), (other, ("python.exe", "python3.exe", "py.exe"))):
+            d.mkdir(parents=True)
+            for n in names:
+                (d / n).write_bytes(b"")
+        self.assertEqual(scripts, twpaths.maps() / wl.VENV_PY.rsplit("/", 1)[0])
+        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", None, base={"Path": str(other)})
+        self.assertEqual([k for k in env if k.upper() == "PATH"], ["PATH"])
+        for name in wl.BARE_PY:   # Windows paths compare in any case (which may answer python.EXE)
+            self.assertEqual(Path(shutil.which(name, path=env["PATH"])), scripts / "python.exe", name)
+            self.assertIn(name, wl.py_spellings())
+        for name in ("py", "python3"):
+            self.assertEqual(Path(shutil.which(name, path=env["PATH"])).parent, other, name)
+            self.assertNotIn(name, wl.py_spellings())
+            self.assertFalse(wl.verdict(f"{name} trainworld/tools/changelog.py list", "mine")["claude"], name)
+        self.assertEqual(wl.verdict("python trainworld/tools/changelog.py list", "mine"), {"gemini": True, "claude": True})
+
+    def test_git_bash_profile_keeps_the_venv_first(self):
+        """A Claude worker's Git Bash runs /etc/profile and ~/.bashrc (a login, interactive shell) on this machine's own
+        PATH: bare python there is still the venv's."""
+        git = shutil.which("git")   # Git/cmd/git.exe or Git/mingw64/bin/git.exe
+        bash = git and next((p / "bin" / "bash.exe" for p in Path(git).resolve().parents if (p / "bin" / "bash.exe").is_file()), None)
+        if not bash:
+            self.skipTest("no Git Bash")
+        scripts = Path(wl.venv_scripts())
+        scripts.mkdir(parents=True)
+        (scripts / "python.exe").write_bytes(b"")
+        env = gemini_agent.worker_env(twpaths.maps() / "run", "mine", None, base=dict(os.environ, TERM_PROGRAM="vscode"))
+        r = subprocess.run([str(bash), "-l", "-i", "-c", 'cygpath -w "$(command -v python)"'], env=env, cwd=str(twpaths.maps()),
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, **gemini_agent.hidden())
+        found = r.stdout.strip().splitlines()
+        self.assertTrue(found, r.stderr)
+        self.assertEqual(Path(found[-1]).parent, scripts, r.stdout + r.stderr)
+
     def test_claude_wildcard_rules_have_a_shape_claude_code_matches(self):
         allow = wl.claude_allow()
         self.assertEqual([r for r in allow if r.endswith(":*)") and "*" in r[:-3]], [])
         for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
             self.assertIn(f"Bash({wl.VENV_PY} {script})", allow)
             self.assertIn(f"Bash({wl.VENV_PY} {script} *)", allow)
-            self.assertFalse([r for r in allow if r.startswith(("Bash(python ", "Bash(py "))])
+            self.assertFalse([r for r in allow if r.startswith(("Bash(python3 ", "Bash(py "))])
         self.assertIn(r"Bash(venv\Scripts\python.exe trainworld\tools\\*.py *)", allow)
         for cmd in (r"venv\Scripts\python.exe trainworld\tools\task_tree.py", r"venv\Scripts\python.exe trainworld\tools\task_tree.py a.svg"):
             self.assertTrue(wl.claude_ok(cmd, allow, []), cmd)
@@ -201,14 +241,14 @@ class SharedRules(Rooted):
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         for cmd in (f"{py} -I {mine}/repro.py", f"{py} {mine}/geos_version.py", f"{py} -I {mine}/peek.py a.json --zone uz",
                     f"{wl.VENV_PY} -I {mine}/repro.py", wl._bash_path(py) + f" {wl._bash_path(mine)}/repro.py",
-                    f"{py} -I {mine}/repro.py".replace("/", "\\")):
+                    f"{py} -I {mine}/repro.py".replace("/", "\\"), f"python -I {mine}/peek.py a.json"):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
         for cmd in (f"node {mine}/shot.mjs", f"node {wl._bash_path(mine)}/shot.mjs a.json", f"node {mine}/shot.mjs".replace("/", "\\")):
             self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
         for cmd in (f"node --test {mine}/a.mjs", f"node {wl.scratch_dir('other')}/a.mjs", f"node {mine}/sub/a.mjs",
                     f"node {mine}/a.js", f"node --import x {mine}/a.mjs", "node artifacts/trainworld/scratch/mine/a.mjs",
                     f"npx vite-node {mine}/a.mjs",
-                    f"python -I {mine}/peek.py a.json", f"py {mine}/peek.py",                  # not the venv's python
+                    f"python3 -I {mine}/peek.py a.json", f"py {mine}/peek.py",                 # not the venv's python
                     f"{py} {wl.scratch_dir('other')}/repro.py",                                # another agent's folder
                     f"{py} {mine}/sub/repro.py", f"{py} {mine}/repro.txt", f"{py} {mine}/../other/repro.py",
                     f"{py} {mine}/ x.py", f"{py} {mine}/a.mjs x.py",
