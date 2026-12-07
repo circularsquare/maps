@@ -1256,8 +1256,6 @@ pub use api::*;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod t2652;
-#[cfg(test)]
 mod t2216;
 #[cfg(test)]
 mod t4199;

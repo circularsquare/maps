@@ -163,37 +163,6 @@ fn everyday_trips_see_the_tram_lines_as_commutes_do() {
     assert!(with > 0.0 && (with - without).abs() > 1e-3 * without, "tram riders {with} with the flags, {without} without");
 }
 
-/// Solve time with and without a tram line of 20 stops on top of the 34 metro ones (printed, not
-/// asserted: timings are noisy). `cargo test --release --features demand --lib tram_solve_time -- --ignored --nocapture`.
-#[test]
-#[ignore]
-fn tram_solve_time() {
-    let time = |tram: bool| {
-        let (mut api, xy, counts, stops, times, tph, cars) = with_line(20, -2000.0, 300.0, 200.0, 2.0);
-        if tram {
-            api.set_tram_lines(&[0, 0, 1]);
-        }
-        let (mut xy, mut counts, mut stops, mut times, mut tph, mut cars) = (xy, counts, stops, times, tph, cars);
-        if !tram {
-            // the metro alone
-            xy.truncate(xy.len() - 40);
-            counts.pop();
-            stops.truncate(stops.len() - 20);
-            times.truncate(times.len() - 120);
-            tph.truncate(tph.len() - 3);
-            cars.pop();
-        }
-        api.set_network(&xy, &counts, &stops, &times, &tph, &cars).unwrap();
-        let t = std::time::Instant::now();
-        for q in 0..5 {
-            assert!(api.solve(q));
-        }
-        t.elapsed().as_secs_f64()
-    };
-    let (a, b) = (time(false), time(true));
-    println!("metro only {a:.3} s, with 20 tram stops {b:.3} s, ratio {:.2}, stops 34 -> 54 ({:.2})", b / a, 54.0 / 34.0);
-}
-
 /// T-3378: a BRT station (the snapshot's `upgrades::BRT_STATION`) takes a tram stop's slot, with no tram line in the
 /// game, and a wait there counts as in a waiting room (T-4012: built in).
 #[test]

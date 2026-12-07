@@ -213,3 +213,8 @@ Shrinks `--features demand --lib` compile unit by **~1,488 lines** (16 ignored p
 
 - **Combined remaining safe deletions (outside `T-5490` / `T-5472` / `T-5423-rust-prep.md`):** **29 ignored probes + 1 active unasserted timing test (~2,307 lines total: ~819 in `track/`, ~1,488 in `demand/`)**.
 - **Estimated savings:** ~1–3 s test runtime (from `synthetic_network_lines_hold_and_time`) + modest compile-time reduction on both default and `--features demand` builds. Can be executed by one worker cleanly after `T-5490` (or §2 + §4 folded into `T-5490`, leaving §3 as a standalone demand-only prune).
+
+## Deletes
+files: trainworld/sim/src/demand/intercity/t2652.rs, trainworld/checks/t761-plain-net.mjs
+symbols: t2652_search, t2652_ab, t2216_ab, t2216_zones_ab, t2216_zones_places, t2216_rows, t2216_ferries, t761_market_bench, t2641_dump, t1204_signature, t1545_dump, t2878_ab, t2880_ab, t2653_ab, t1222_probe, tram_solve_time
+net lines: <= 0
