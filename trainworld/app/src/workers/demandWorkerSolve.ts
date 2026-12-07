@@ -926,5 +926,9 @@ export async function run() {
   }
   state.busy = false;
   setRough(false);
-  if (!dead) closeDeferred();
+  if (!dead) {
+    closeDeferred();
+    // however the run ended, a question held for a round of the version in hand would else wait for the next solve
+    answerWaiting();
+  }
 }

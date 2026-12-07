@@ -518,7 +518,10 @@ export class DemandClientSolve {
           }
         }
         (s.localHeld ??= [])[i] = !!msg.localHeld;
-        if (this.h.doneBy.size >= this.h.computeN) this.h.pub.solveDone(s);
+        if (this.h.doneBy.size >= this.h.computeN) {
+          this.h.pub.solveDone(s);
+          this.h.queries.staleDone();
+        }
       }
       return;
     }

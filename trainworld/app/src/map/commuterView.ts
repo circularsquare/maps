@@ -17,7 +17,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, cityById, getWorldFrame, viewedZone, worldFrameEpoch, type CityId } from "../game/cities";
 import { lngLatToPack } from "../game/coords";
 import { nearbyZones } from "../game/zones";
-import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows, legsKey, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
+import { cellModes, cityCells, demandAskTurn, demandUpdating, demandView, flows, legsKey, retryStale, type CellModes, type CityCells, type DemandView, type FarEnd, type Flows, type PurposeTrips } from "../game/demand";
 import { count, wholeDistance } from "../game/format";
 import { BUBBLE_ALPHA, bubbleSchemeKey, purposeColour3, purposeSchemeOn, setBubbleColours, setBubbleShade } from "../game/palette";
 import { dealFlows } from "../game/farChunks";
@@ -1059,8 +1059,9 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   let nearAnchor: Anchor = anchor(), farAnchor: Anchor = anchor();
   /** the far end summed into every level (in the worker: up to ~80k cells), relative to `farAnchor` */
   let farCells: Groups[] | null = null;
-  let flowAsk = 0, farTries = 0;
+  let flowAsk = 0;
   let lastFlowKey: unknown = null;
+  const flowRetry = signal(0);
   /** the selection's last far-end answer, every purpose in it (T-158) */
   let lastFlows: { sel: Selection; dv: DemandView | null; f: Flows; parts?: { home: Flows; work: Flows } } | null = null;
   /** what `farCells` was summed from */
@@ -1215,28 +1216,24 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     // the far end: asked again when the selection or the demand result changes, and summed
     // again for another purpose filter from the answer in hand (T-158)
     const dv = demandView.peek();
-    const key = [sel, dv, purpose, anchor().version]; // the far end is summed again at a new draw anchor (T-317)
+    const key = [sel, dv, purpose, anchor().version, flowRetry.peek()]; // the far end is summed again at a new draw anchor (T-317)
     if ((lastFlowKey as unknown[] | null)?.every((v, i) => v === key[i])) return;
     lastFlowKey = key;
-    if (prev?.sel !== sel) farTries = 0;
     const ask = ++flowAsk;
     const t1 = performance.now();
     commuterStats.pickAt = t1;
+    const one = (end: "home" | "work", cells: Uint32Array) => retryStale(flows(end, cells), flowRetry, () => ask === flowAsk);
     const both = async (cells: Uint32Array) => {
-      const [h, w] = await Promise.all([flows("home", cells), flows("work", cells)]);
+      const [h, w] = await Promise.all([one("home", cells), one("work", cells)]);
       return h && w ? { f: mergeFlows(h, w), parts: { home: h, work: w } } : null;
     };
     const answer = lastFlows?.sel === sel && lastFlows.dv === dv ? Promise.resolve({ f: lastFlows.f, parts: lastFlows.parts })
-      : sel.end === "both" ? both(Uint32Array.from(sel.cells)) : flows(sel.end, Uint32Array.from(sel.cells)).then((f) => (f ? { f, parts: undefined } : null));
+      : sel.end === "both" ? both(Uint32Array.from(sel.cells)) : one(sel.end, Uint32Array.from(sel.cells)).then((f) => (f ? { f, parts: undefined } : null));
     void answer.then(async (got) => {
       if (ask !== flowAsk || selection.peek() !== sel || !worker) return;
       // null: the workers moved on, or (T-2523) hold no solve of the result shown yet (a cached result's, until
-      // its fresh solve is sent): while a solve runs it is asked again soon, else at the next demand result
-      if (!got) {
-        if (demandUpdating.peek()) window.setTimeout(() => { if (ask === flowAsk && selection.peek() === sel) { lastFlowKey = null; refreshPick(); } }, Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** farTries++));
-        return;
-      }
-      farTries = 0;
+      // its fresh solve is sent): asked again at the next result, or by `retryStale`
+      if (!got) return;
       const f = got.f;
       lastFlows = { sel, dv, f, parts: got.parts };
       commuterStats.flowsAt = performance.now();
@@ -1279,6 +1276,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const sel = selection.value;
     demandView.value;
     anchorVersion.value;
+    flowRetry.value;
     if (sel?.kind !== "commuters") {
       flowAsk++;
       farCells = null;

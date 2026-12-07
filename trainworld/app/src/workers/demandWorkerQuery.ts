@@ -154,7 +154,8 @@ export function query(msg: Query) {
     const { version, round } = msg;
     // T-402: a zone in a later group of the solve in hand waits for that group's round
     const g = version === state.current ? cityGroup(msg.city) ?? state.stageGroup : state.stageGroup;
-    const behind = version > state.current || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
+    // (a newer version waits only while a job is in hand or coming: one dropped before it was set up never arrives)
+    const behind = (version > state.current && (state.busy || !!state.pending)) || (version === state.current && state.busy && (g > state.stageGroup || (g === state.stageGroup && (state.stageRound < round || (state.stageRound === round && !state.units.every((q) => roundsHeld[q] === round))))));
     if (behind) return void waiting.push(msg);
   }
   // A city the network in hand was not set on (opened since, T-149) answers as if not opened.
@@ -171,8 +172,11 @@ export function query(msg: Query) {
   type WithoutCity<T> = T extends {city: CityId} ? Omit<T, "city"> : T;
   // T-285: when the question was taken up (epoch ms) and how long it took, for ?debug=1's timings
   const qStart = performance.timeOrigin + performance.now();
+  // `stale`: this worker holds no state of the version and round asked about (it moved on, or a job was dropped), so
+  // an empty answer is out of date, not "nothing to give"
   const sendMessage = (reply: WithoutCity<FromDemand>, transfer: Transferable[] = []) => {
-    postMessage({ ...reply, city: msg.city, qStart, qMs: performance.timeOrigin + performance.now() - qStart, ...(split ? { pops: popsOf(reply), ...(reply.kind === "transfers" ? { of: [...covers.of], popMasks: Object.fromEntries(covers.masks) } : {}) } : {}) }, { transfer });
+    const stale = !(live || netLive || marketLive || sameNet);
+    postMessage({ ...reply, city: msg.city, stale, qStart, qMs: performance.timeOrigin + performance.now() - qStart, ...(split ? { pops: popsOf(reply), ...(reply.kind === "transfers" ? { of: [...covers.of], popMasks: Object.fromEntries(covers.masks) } : {}) } : {}) }, { transfer });
   };
   // T-3373 B: about a split solve, the populations the answer covers (demandProtocol `MARKET_POP`): the zone asked
   // about or the market, once answered; transfers' every one this worker added, and every one of the clusters

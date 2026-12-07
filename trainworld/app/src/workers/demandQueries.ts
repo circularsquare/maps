@@ -45,7 +45,9 @@ export type Query = WithoutCity<QueryMessage>;
  * result's version the answer is given for, and whether a worker short of the round waits for it.
  * `shown` (T-402): the round published of the rounds `round` counts (the cluster's solved ahead, or
  * the solve's), when not the shown view's */
-export interface Target { version: number; round: number; view: number; wait: boolean; solve?: Solve; shown?: number }
+export interface Target { version: number; round: number; view: number; wait: boolean; solve?: Solve; shown?: number; late?: Late }
+/** how many replies to a question were out of date (a worker's `stale`) */
+type Late = { n: number };
 /** A question about a round in hand, answered for the view `view` */
 const shownTarget = (version: number, round: number, view = version): Target => ({ version, round, view, wait: false });
 
@@ -231,7 +233,7 @@ export class DemandQueries {
   /** `purposeModes` answers: `version:round:purpose` (and `t` for the terminals' orientation) */
   readonly purposeP = new Map<string, Promise<CellModes | null>>();
   /** T-327: view answers asked of the running solve by round, `question|version|round` */
-  readonly aheadP = new Map<string, { version: number; round: number; p: Promise<unknown> }>();
+  readonly aheadP = new Map<string, { version: number; round: number; p: Promise<unknown>; late: Late }>();
 
   /** T-2045: a question to the focus pool's aux worker */
   private askFocusAux(make: (id: number) => Query, zone?: CityId): Promise<Reply[]> {
@@ -261,7 +263,10 @@ export class DemandQueries {
     }
     const workers = pool?.workers ?? this.h.workers;
     return new Promise((done) => {
-      this.h.pendingQueries.set(id, { left: which.length, replies: [], done: replies => done(zone !== undefined || epoch === this.h.focusEpoch ? (route ? covered(replies, route.need) : replies) : []), focus: !!pool });
+      this.h.pendingQueries.set(id, { left: which.length, replies: [], done: replies => {
+        if (t?.late) t.late.n += replies.filter((r) => (r as { stale?: boolean }).stale).length;
+        done(zone !== undefined || epoch === this.h.focusEpoch ? (route ? covered(replies, route.need) : replies) : []);
+      }, focus: !!pool });
       this.h.qlog.push({ id, kind: q.kind, sent: performance.timeOrigin + performance.now(), replies: [] });
       if (this.h.qlog.length > 200) this.h.qlog.shift();
       // T-260: the kind of day shown; each answer weighs its periods by it
@@ -355,14 +360,40 @@ export class DemandQueries {
    * asked about answers nothing; the question then goes to the newer round.
    */
   private viaRound<T>(key: string, run: (t: Target) => Promise<T | null>, tries = 2): Promise<T | null> {
+    const late: Late = { n: 0 };
+    this.flying++;
+    const out: Promise<T | null> = this.roundAnswer(key, run, tries, late).then((v) => {
+      this.flying--;
+      if (!v && late.n) {
+        this.staleEmpty = true;
+        this.stalePs.add(out);
+      }
+      return v;
+    });
+    return out;
+  }
+  /** an answer came back empty out of date since the last solve was done */
+  private staleEmpty = false;
+  private stalePs = new WeakSet<Promise<unknown>>();
+  /** `p` (a `viaRound` answer) came back empty out of date, not for having nothing to give */
+  askedStale(p: Promise<unknown>): boolean { return this.stalePs.has(p); }
+  private flying = 0;
+  /** Every solving worker is done with the solve: the views whose answer came back out of date ask again. A question
+   * still on its way counts: a worker posts `done` before it answers what reached it late, so that reply may yet be one. */
+  staleDone() {
+    if (!this.staleEmpty && !this.flying) return;
+    this.staleEmpty = false;
+    this.h.pub.askTurn();
+  }
+  private roundAnswer<T>(key: string, run: (t: Target) => Promise<T | null>, tries: number, late: Late): Promise<T | null> {
     // T-2533: the zone in view of a cached result, which the focus pool is about to solve: asked of that solve
-    if (this.h.asides.focusComing()) return new Promise<void>((r) => this.h.asides.fsent.push(r)).then(() => this.viaRound(key, run, tries));
+    if (this.h.asides.focusComing()) return new Promise<void>((r) => this.h.asides.fsent.push(r)).then(() => this.roundAnswer(key, run, tries, late));
     const t = this.target();
     // T-3492: a worker being replaced holds nothing yet: asked once the pool's solve again is out (`target` then
     // waits for its final); not a question for the focus pool, whose workers were not replaced
-    if (this.h.memCtrl.reopening() && !(t && this.h.asides.fversions.has(t.version))) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.viaRound(key, run, tries));
+    if (this.h.memCtrl.reopening() && !(t && this.h.asides.fversions.has(t.version))) return new Promise<void>((r) => this.h.memCtrl.respawnWaits.push(r)).then(() => this.roundAnswer(key, run, tries, late));
     if (!t) return Promise.resolve(null);
-    if (!t.wait) return run(t);
+    if (!t.wait) return run({ ...t, late });
     const dv = demandView.peek();
     const shown = t.shown ?? (dv?.version === t.version ? dv.round : -1);
     // (T-402: rounds are counted per zone while the zone in view's cluster is solved ahead)
@@ -372,18 +403,20 @@ export class DemandQueries {
     const at = (round: number) => {
       let e = this.aheadP.get(base + round);
       if (!e) {
-        const p = run({ ...t, round });
-        this.aheadP.set(base + round, (e = { version: t.version, round, p }));
+        const own: Late = { n: 0 };
+        const p = run({ ...t, round, late: own });
+        this.aheadP.set(base + round, (e = { version: t.version, round, p, late: own }));
         p.then((v) => { if (!v && this.aheadP.get(base + round)?.p === p) this.aheadP.delete(base + round); });
       }
-      return e.p as Promise<T | null>;
+      const got = e;
+      return (got.p as Promise<T | null>).then((v) => { late.n += got.late.n; return v; });
     };
     const next = at(t.round);
     const p = shown >= 0 && this.aheadP.has(base + shown) ? at(shown) : next;
     return p.then((v) => {
       if (v || tries <= 0) return v;
       const t2 = this.target();
-      return t2?.wait && t2.version === t.version && t2.round > t.round ? this.viaRound(key, run, tries - 1) : null;
+      return t2?.wait && t2.version === t.version && t2.round > t.round ? this.roundAnswer(key, run, tries - 1, late) : null;
     });
   }
 
@@ -1152,7 +1185,7 @@ export class DemandQueries {
         else addInto(sums, r.sums);
       }
       if (!sums || mask !== ALL_PERIODS) return null;
-      const asked = this.ask((id) => ({ kind: "flows", id, version: t.version, end: e, cells, sums: sums! }), [0], [sums.buffer]);
+      const asked = this.ask((id) => ({ kind: "flows", id, version: t.version, end: e, cells, sums: sums! }), [0], [sums.buffer], undefined, t);
       sent?.();
       const [r] = await asked;
       if (r?.kind !== "flows" || !r.packed) return null;

@@ -32,7 +32,7 @@ import { activeCity, cityById, CITIES, type City } from "../game/cities";
 import { shownRealms, zoneShown } from "../game/realms";
 import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
 import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom, workedOut } from "../game/trip";
-import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, intercitySelection, rowsLanded, rowsOf, type IntercitySelection, type PlaceFlows } from "../game/demand";
+import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, intercitySelection, retryStale, rowsLanded, rowsOf, type IntercitySelection, type PlaceFlows } from "../game/demand";
 import { builtCities } from "../game/worldTotals";
 import { ROW, rowKinds, shownMarket, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
 import { count } from "../game/format";
@@ -603,6 +603,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   // ---- what is selected ----
   let seen: Selection = null;
   let ask = 0;
+  const retry = signal(0);
   const show = (flows: PlaceFlows, verb: string, own: number, by?: IntercitySelection["byPurpose"], end?: "home" | "work", parts?: { home: PlaceFlows; work: PlaceFlows }) => {
     current = { flows, verb, own, by, end, parts };
     render();
@@ -616,6 +617,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const sel = selection.value;
     const dv = demandView.value;
     const focus = activeCity.value;
+    retry.value;
     if (sel?.kind !== "commuters" || !dv) {
       ask++;
       seen = null;
@@ -633,9 +635,10 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       const cells = Uint32Array.from(sel.cells);
       // T-2746: a selection gone by the time its far end is on its way asks the workers nothing
       const still = () => selection.peek() === sel;
+      const one = (end: "home" | "work") => retryStale(intercitySelection(end, cells, still), retry, () => mine === ask);
       if (sel.end === "both") {
         // T-1903: Total draws the trips starting here and those ending here as one far end
-        const [h, w] = await Promise.all([intercitySelection("home", cells, still), intercitySelection("work", cells, still)]);
+        const [h, w] = await Promise.all([one("home"), one("work")]);
         if (mine !== ask || !h || !w || selection.peek() !== sel) return;
         const by = new Map<PurposeKey, { starts: PlaceFlows; ends: PlaceFlows }>();
         for (const k of new Set([...(h.byPurpose?.keys() ?? []), ...(w.byPurpose?.keys() ?? [])])) {
@@ -648,8 +651,8 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         show(all, "both", own, by, "home", { home: h.starts, work: w.ends });
         return;
       }
-      const r = await intercitySelection(sel.end, cells, still);
-      // null: the workers moved on, and the next demandView asks again
+      const r = await one(sel.end);
+      // null: the workers moved on, and the next demandView or `retryStale` asks again
       if (mine !== ask || !r || selection.peek() !== sel) return;
       intercityPick.value = { sel, data: r, own };
       // homes: where their trips go; jobs: where the trips to them come from

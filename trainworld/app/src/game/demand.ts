@@ -7,7 +7,7 @@
 
 import { t } from "../i18n";
 import { shareOf } from "./corridorShares";
-import { computed, signal } from "@preact/signals";
+import { computed, effect, signal, type Signal } from "@preact/signals";
 import { activeCity, CITIES, cityById, REGISTRY, viewedZone, type CityId } from "./cities";
 import { DEMAND_DAYS, type DemandDay } from "./days";
 import type { TripLengths } from "./tripLengths";
@@ -435,8 +435,8 @@ export const demandHeld = signal(false);
  * has its last round: settled, which counts as final until the load's whole solve replaces it */
 export const focusZones = signal<ReadonlyMap<CityId, boolean>>(new Map());
 /** T-2453: counts the times a view's questions change where they go while the shown version and round
- * stay (a load's whole solve sent, a round of a cluster solved ahead or of the focus pool shown): a
- * panel that asks once per shown round asks again */
+ * stay (a load's whole solve sent, a round of a cluster solved ahead or of the focus pool shown, a solve
+ * done after answers came back out of date): a panel that asks once per shown round asks again */
 export const demandAskTurn = signal(0);
 /** A solve is running that will still change the figures of the zone in view. */
 export const viewUpdating = computed(() => demandUpdating.value && !focusZones.value.get(activeCity.value) && (demandSolving.value?.has(activeCity.value) ?? true));
@@ -717,12 +717,31 @@ export interface DemandQueries {
   intercityStation(stationId: string, members?: string[]): Promise<IntercityStation | null>;
   tripLengths(zone?: CityId): Promise<TripLengths | null>;
   legsKey(zone?: CityId): string;
+  askedStale(p: Promise<unknown>): boolean;
 }
 
 let queries: DemandQueries | null = null;
 /** Set by workers/demandClient.ts when the pool starts. */
 export function setDemandQueries(q: DemandQueries) {
   queries = q;
+}
+/** A view's question (`flows`, `intercitySelection`): when its answer is empty only because the workers had moved
+ * past the result asked about, `retry` moves at the first `demandAskTurn` since the ask (at once if it moved while the
+ * answer was on its way), if the answer is still `wanted`. An answer with nothing to give is not asked again. */
+export function retryStale<T>(p: Promise<T>, retry: Signal<number>, wanted: () => boolean): Promise<T> {
+  const turn = demandAskTurn.peek();
+  void p.then((v) => {
+    if (v || !queries?.askedStale(p)) return;
+    const stop = effect(() => {
+      if (demandAskTurn.value === turn) return;
+      // a turn already past runs this before `effect` has returned `stop`
+      queueMicrotask(() => {
+        stop();
+        if (wanted()) retry.value = demandAskTurn.peek();
+      });
+    });
+  });
+  return p;
 }
 /** The city's cells (null until the pool has opened the city). `city`: another zone's than the
  * focused one (a nearby zone's bubbles, T-276); it waits for that zone to open. */
