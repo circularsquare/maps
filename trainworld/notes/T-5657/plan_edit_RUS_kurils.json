@@ -1,0 +1,7 @@
+{"task": "T-5657", "iso": "RUS",
+ "moves": [["50074027B75924608914452", "Yuzhno-Kurilsky District", null, "khd"],
+           ["50074027B16974547320790", "Kurilsky District", null, "khd"],
+           ["50074027B80044850298489", "Severo-Kurilsky District", null, "khd"]],
+ "water_ok": ["khd"],
+ "names": {"aliases": {"khd": ["Kuril Islands"]}},
+ "why": "the inhabited Kurils (Kunashir, Shikotan, Iturup, Paramushir; Sakhalin Oblast, about 21,000 people) fold into the Sakhalin zone, no new zone (Anita 12-07)"}

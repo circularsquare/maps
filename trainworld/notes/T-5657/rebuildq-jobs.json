@@ -1,0 +1,57 @@
+[
+    {
+      "id": "t5657-kurils-plan",
+      "task": "T-5657",
+      "what": "the inhabited Kurils (Yuzhno-Kurilsky, Kurilsky and Severo-Kurilsky districts) folded into the Sakhalin zone (khd, Yuzhno-Sakhalinsk) in the plan, with the alias Kuril Islands",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5657/plan_edit_RUS_kurils.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 5,
+      "note": "dry run 12-07: the three units are in no row; khd 304,911 -> 317,671 people, 8 -> 11 units, 1 -> 4 pieces (water_ok), origin and tz unchanged, set planned; notes/T-5657.md"
+    },
+    {
+      "id": "t5657-kurils-khd",
+      "task": "T-5657",
+      "what": "the Sakhalin zone (khd) built again with the Kurils, gated and joined",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "khd",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 2,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t5657-kurils-plan"
+      ],
+      "need_gb": 1,
+      "est_min": 150,
+      "note": "khd is planned after the plan job, so a plain run builds it (no --rebuild); the runner's backup (data/work/pre-T5657/) is the undo. Its last build was 88 min; the bbox now runs to Paramushir (156.5E), mostly sea. Gate may warn on area or fleet_range; notes/T-5657.md"
+    }
+]
