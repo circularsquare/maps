@@ -196,6 +196,9 @@ def clean_env(account: int) -> dict:
     }
     if account == 2:
         env["CLAUDE_CONFIG_DIR"] = claude2.ACCOUNTS[1]
+    # Her ~/.bashrc does `cd ~` unless TERM_PROGRAM is vscode; when Claude Code's shell snapshot is cut short
+    # under load, every worker command then starts in the home folder instead of the tree (12-07).
+    env["TERM_PROGRAM"] = "vscode"
     return env
 
 
