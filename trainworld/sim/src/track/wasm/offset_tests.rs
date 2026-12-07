@@ -2202,7 +2202,7 @@ fn t5474_set_records_are_stored_as_given() {
 fn t5578_cut_and_laid_parts_meet_at_every_end() {
     let all = |a: &TrackApi| (0..a.w.net.edge_count() as u32).collect::<Vec<u32>>();
     let meets = |a: &TrackApi, label: &str| {
-        let owed = a.w.net.end_eases(&all(a));
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all(a)));
         assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
     };
     let station = |a: &TrackApi| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0);
@@ -2247,6 +2247,39 @@ fn t5578_cut_and_laid_parts_meet_at_every_end() {
     }
     assert!(carried, "a cut part laid again carries the records sliced off its piece");
     assert!(laid >= 2, "passing tracks laid {laid}: {refused:?}");
+}
+
+/// T-5596 (R6): lengthening a loop station doubles the single beyond the loop's ends and joins those stretches into the
+/// loop's piece in one edit. The loop's new ends meet the single across them (`end_eases` over every piece owes
+/// nothing), and its rails run on unbroken through where its old ends were: the ramps there that met the single go, and
+/// the new ends' ramps replace, not stack on, any at those ends. By less than a ramp's length each side (80 and 120 m)
+/// and by more (200 m).
+#[test]
+fn t5596_lengthened_loop_meets_at_its_new_ends_and_runs_on_unbroken() {
+    let meets = |a: &TrackApi, label: &str| {
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
+        assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
+    };
+    for platform in [80, 120, 200] {
+        let mut s = crate::track::wasm::test_util::scenes::single_loop();
+        meets(&s.a, "the loop the station tool laid");
+        let was = s.a.w.net.edge_len[s.loop_piece as usize];
+        let name = s.a.w.net.station_name(s.loop_station).to_string();
+        assert_eq!(s.a.set_station_props(s.loop_station, platform, name), 0, "lengthened to {platform} m: {}", s.a.issues());
+        let net = &s.a.w.net;
+        let (e, _) = net.anchor_of(s.loop_station).expect("Loop stands on its piece");
+        let len = net.edge_len[e as usize];
+        assert!(net.edge_tracks[e as usize] == 2 && len > was + 10.0, "{platform} m: the loop's double took in the doubled single ({was} -> {len} m)");
+        meets(&s.a, &format!("the loop lengthened to {platform} m"));
+        // (a ramp moves a rail at most 1.5 m per 10 m: a jump is a step of more than that over 0.5 m)
+        let offs: Vec<Vec<f64>> = (0..=(len * 2.0) as usize).map(|i| net.slot_offs_at(e, (i as f64 / 2.0).min(len))).collect();
+        for (i, w) in offs.windows(2).enumerate() {
+            for (k, (x, y)) in w[0].iter().zip(&w[1]).enumerate() {
+                assert!((x - y).abs() <= 0.1, "{platform} m: slot {k} jumps {x:.2} -> {y:.2} m at {:.1} of {len:.1} m: {:?}", i as f64 / 2.0, net.edge_recs[e as usize].eases());
+            }
+        }
+    }
 }
 
 /// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1

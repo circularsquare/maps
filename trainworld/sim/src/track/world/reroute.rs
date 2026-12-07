@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::ends::LaidEnds;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
@@ -348,7 +349,7 @@ impl TrackWorld {
 
 impl TrackWorld {
     /// T-5474: `Op::Edge`s storing the ends of `laid` (`Network::end_eases`), each piece otherwise as it is.
-    pub(crate) fn end_ops(&self, laid: &[u32]) -> Vec<Op> {
+    pub(crate) fn end_ops(&self, laid: &LaidEnds) -> Vec<Op> {
         let net = &self.net;
         net.end_eases(laid)
             .into_iter()
@@ -365,7 +366,9 @@ impl TrackWorld {
 /// or tracks). Records it sets itself are stored as given, and a piece it only reconnects, rejoins or turns one-way keeps
 /// its rails. Each `Op::Edge` is judged against the piece as it was just before it (the records an earlier op of
 /// the batch gave it, such as a split slicing its piece's onto both halves, are the piece's, not set by this one).
-fn laid_by(op: &Op, inv: &Op) -> Vec<u32> {
+/// A piece that takes in pieces the edit laid (`Op::JoinSpread`, as a lengthened loop its newly doubled stretch) keeps
+/// its records as given but for its ends that are now theirs, which are laid, and its ramps at the joints with them.
+fn laid_by(op: &Op, inv: &Op) -> LaidEnds {
     fn rebuilt(old: Option<&super::net::EdgeData>, d: &super::net::EdgeData) -> bool {
         let Some(old) = old else { return d.tracks.eases().is_empty() };
         let (new, was) = (&d.tracks, &old.tracks);
@@ -386,18 +389,30 @@ fn laid_by(op: &Op, inv: &Op) -> Vec<u32> {
             _ => None,
         }
     }
-    fn walk(op: &Op, inv: &Op, out: &mut Vec<u32>) {
+    fn walk(op: &Op, inv: &Op, pieces: &mut Vec<u32>, laid: &mut LaidEnds) {
         match (op, inv) {
-            (Op::Edge { id, data: Some(d) }, _) if rebuilt(was(inv), d) => out.push(*id),
-            (Op::Batch(v), Op::Batch(w)) if v.len() == w.len() => v.iter().zip(w.iter().rev()).for_each(|(o, i)| walk(o, i, out)),
+            (Op::Edge { id, data: Some(d) }, _) if rebuilt(was(inv), d) => pieces.push(*id),
+            (Op::JoinSpread { target, parts }, _) => {
+                // (`parts`: (piece, flip, its length, where it starts along `target`, keys), in `target`'s order)
+                let total = parts.iter().map(|p| p.3 + p.2).fold(0.0, f64::max);
+                let own = parts.iter().find(|p| p.0 == *target).map_or(0.0, |p| p.3);
+                laid.joints.iter_mut().filter(|j| j.0 == *target).for_each(|j| j.1 += own);
+                for &(_, _, len, at, _) in parts.iter().filter(|p| p.0 != *target && pieces.contains(&p.0)) {
+                    let t = *target;
+                    if at <= 1e-3 { laid.ends.push(t << 1) } else { laid.joints.push((t, at, 1)) }
+                    if at + len >= total - 1e-3 { laid.ends.push(t << 1 | 1) } else { laid.joints.push((t, at + len, 0)) }
+                }
+            }
+            (Op::Batch(v), Op::Batch(w)) if v.len() == w.len() => v.iter().zip(w.iter().rev()).for_each(|(o, i)| walk(o, i, pieces, laid)),
             _ => {}
         }
     }
-    let mut out = vec![];
-    walk(op, inv, &mut out);
-    out.sort_unstable();
-    out.dedup();
-    out
+    let (mut pieces, mut laid) = (vec![], LaidEnds::default());
+    walk(op, inv, &mut pieces, &mut laid);
+    laid.ends.extend(LaidEnds::of(&pieces).ends);
+    laid.ends.sort_unstable();
+    laid.ends.dedup();
+    laid
 }
 
 /// Two problems are the same one, ignoring where exactly a moved crossing now is.

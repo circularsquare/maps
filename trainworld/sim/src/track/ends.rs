@@ -5,7 +5,7 @@
 //! - **Join**: single track whose end has a join that counts meets the outermost track across on the join's side.
 //! - **One track**: a track that connects (or is linked by hand) to one track only of the straightest piece across meets it.
 //! - **Rank**: a piece meeting one of as many tracks meets it track for track, in order across the node.
-//! - **Nearest**: single track meeting several tracks of a piece it does not lay meets the nearest.
+//! - **Nearest**: single track meeting several tracks of a piece whose end there it does not lay meets the nearest.
 //!
 //! Track it does not lay stays put; at each node single track is placed first, so a double meeting only single track
 //! (no other of its tracks already on it) closes onto that single's line.
@@ -26,6 +26,22 @@ const LEAD_M: f64 = 0.5;
 
 /// End moves owed per (piece, track key), m at its a and b, before they are stored.
 type Owed = HashMap<(u32, u8), [f64; 2]>;
+
+/// What an edit laid (`laid_by`), for `end_eases`: the track ends it laid (`edge << 1 | end`), and the joints where a
+/// piece took in track the edit laid (a lengthened loop its newly doubled stretch): `(piece, chainage m, side)`, the
+/// piece's records whose window's `side` bound is the joint (side 0: starting at it) losing their ramp there.
+#[derive(Debug, Default)]
+pub struct LaidEnds {
+    pub ends: Vec<u32>,
+    pub joints: Vec<(u32, f64, usize)>,
+}
+
+impl LaidEnds {
+    /// Every end of `pieces`.
+    pub fn of(pieces: &[u32]) -> Self {
+        Self { ends: pieces.iter().flat_map(|&e| [e << 1, e << 1 | 1]).collect(), joints: vec![] }
+    }
+}
 
 impl Network {
     /// Track `t`'s drawn offset at its piece's end `w` (own frame, as `track_off_at`), with what `owed` adds there.
@@ -87,7 +103,7 @@ impl Network {
     }
 
     /// Where track end `x` of node `n` should meet across it (node frame), None where it stays.
-    fn end_target(&self, n: u32, x: usize, laid: &HashSet<u32>, owed: &Owed) -> Option<f64> {
+    fn end_target(&self, n: u32, x: usize, ends: &HashSet<u32>, owed: &Owed) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
         let (j, t) = (nt.ends[x].port as usize, nt.ends[x].track);
         let (c, tr) = (p.end[j], self.track(t));
@@ -127,18 +143,20 @@ impl Network {
         } else if count(q) == count(j) {
             let r = ranked(j).iter().position(|v| v.0 == t)?;
             ranked(q).get(r).map(|v| v.1)
-        } else if count(j) == 1 && !laid.contains(&(p.end[q] >> 1)) {
+        } else if count(j) == 1 && !ends.contains(&p.end[q]) {
             on_q.iter().map(|&u| at(q, u)).min_by(|a, b| (a - mine).abs().total_cmp(&(b - mine).abs()))
         } else {
             None
         }
     }
 
-    /// Of `pieces` (tracks being laid), those whose stored records change, each with its whole new list: every end
-    /// eased onto the track it meets (`end_target`), each track's two ends in one record laid by `taper_lens`.
-    pub fn end_eases(&self, pieces: &[u32]) -> Vec<(u32, Vec<TrackEase>)> {
-        let laid: HashSet<u32> = pieces.iter().copied().filter(|&e| self.edge_ok(e) && !self.edge_kind[e as usize].is_busway()).collect();
-        let mut nodes: Vec<u32> = laid.iter().flat_map(|&e| [self.edge_a[e as usize], self.edge_b[e as usize]]).filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
+    /// Of the pieces `laid` names, those whose stored records change, each with its whole new list: every laid end
+    /// eased onto the track it meets (`end_target`), each track's two ends in one record laid by `taper_lens`. An end
+    /// eased again, and a joint where kept track took in laid track, has the ramps that sat there replaced, not stacked.
+    pub fn end_eases(&self, laid: &LaidEnds) -> Vec<(u32, Vec<TrackEase>)> {
+        let live = |e: u32| self.edge_ok(e) && !self.edge_kind[e as usize].is_busway();
+        let ends: HashSet<u32> = laid.ends.iter().copied().filter(|&c| live(c >> 1)).collect();
+        let mut nodes: Vec<u32> = ends.iter().map(|&c| self.end_node(c >> 1, c & 1)).filter(|&n| self.node_ok(n) && self.node_ports[n as usize].n >= 2).collect();
         nodes.sort_unstable();
         nodes.dedup();
         let mut owed = Owed::new();
@@ -148,37 +166,55 @@ impl Network {
             let order = (0..nt.ends.len()).filter(|&x| single(x)).chain((0..nt.ends.len()).filter(|&x| !single(x)));
             for x in order.collect::<Vec<_>>() {
                 let j = nt.ends[x].port as usize;
-                if !laid.contains(&(p.end[j] >> 1)) {
+                if !ends.contains(&p.end[j]) {
                     continue;
                 }
-                let Some(v) = self.end_target(n, x, &laid, &owed) else { continue };
+                let Some(v) = self.end_target(n, x, &ends, &owed) else { continue };
                 let (t, w) = (nt.ends[x].track, (p.end[j] & 1) as usize);
                 let by = self.port_sign(n, j) * v - self.end_off(t, w, &owed);
                 owed.entry((p.end[j] >> 1, self.track(t).key)).or_insert([0.0; 2])[w] += by;
             }
         }
-        let mut owed: Vec<((u32, u8), [f64; 2])> = owed.into_iter().collect();
-        owed.sort_unstable_by_key(|v| v.0);
+        let mut pieces: Vec<u32> = owed.keys().map(|k| k.0).chain(laid.joints.iter().map(|j| j.0).filter(|&e| live(e))).collect();
+        pieces.sort_unstable();
+        pieces.dedup();
         let mut out: Vec<(u32, Vec<TrackEase>)> = vec![];
-        for ((e, key), d) in owed {
+        for e in pieces {
             let (len, n) = (self.edge_len[e as usize], self.edge_tracks[e as usize] as usize);
-            let rlen = taper_lens(n, d, len);
-            if d.iter().all(|v| v.abs() <= 1e-4) || rlen.iter().all(|&r| r <= 1e-6) {
-                continue;
+            let mut recs = self.edge_recs[e as usize].eases().to_vec();
+            for &(_, at, side) in laid.joints.iter().filter(|j| j.0 == e) {
+                recs.iter_mut().filter(|r| (r.win_m()[side] - at).abs() <= MEET_M).for_each(|r| r.d[side] = 0);
             }
-            if out.last().map_or(true, |o| o.0 != e) {
-                out.push((e, self.edge_recs[e as usize].eases().to_vec()));
+            let mut keys: Vec<(u8, [f64; 2])> = owed.iter().filter(|o| o.0 .0 == e).map(|o| (o.0 .1, *o.1)).collect();
+            keys.sort_unstable_by_key(|k| k.0);
+            for (key, mut d) in keys {
+                let owes = d.map(|v| v.abs() > 1e-4);
+                for w in (0..2).filter(|&w| owes[w]) {
+                    let s = if w == 0 { 0.0 } else { len };
+                    for r in recs.iter_mut().filter(|r| r.key == key && r.holds(s)) {
+                        let mut kept = *r;
+                        kept.d[w] = 0;
+                        d[w] += r.value(s) - kept.value(s);
+                        *r = kept;
+                    }
+                }
+                let rlen = taper_lens(n, d, len);
+                if d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6) {
+                    recs.push(TrackEase::from_m(key, d, [0.0, len], rlen, Shape::of(n)));
+                }
             }
-            out.last_mut().unwrap().1.push(TrackEase::from_m(key, d, [0.0, len], rlen, Shape::of(n)));
+            recs.retain(|r| r.d != [0, 0]);
+            if recs != self.edge_recs[e as usize].eases() && fits(&recs) {
+                out.push((e, recs));
+            }
         }
-        out.retain(|o| fits(&o.1));
         out
     }
 
     /// A save from before stored ends (`ends_known`): every track's ends stored once, as `end_eases` lays them.
     pub fn store_all_ends(&mut self) {
         let all: Vec<u32> = (0..self.edge_count() as u32).collect();
-        for (e, recs) in self.end_eases(&all) {
+        for (e, recs) in self.end_eases(&LaidEnds::of(&all)) {
             self.edge_recs[e as usize].set_eases(recs);
         }
         self.ends_known = true;
