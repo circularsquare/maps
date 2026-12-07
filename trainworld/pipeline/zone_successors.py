@@ -4,12 +4,19 @@ A save names zones by id (its cities, start and opened zones, region ledgers, st
 an id a replan removed loads with the id taken as its successor (workers/saveFile.ts `zoneNow`), or
 dropped where the table says null. The successor is the zone whose outline (data/packs/outlines.json,
 so run this after the outlines are rebuilt) holds the removed zone's old centre, else the zone with an
-outline point nearest it within 30 km, else null. Entries are only added (a hand `--set` replaces
-one); an id that comes back is the registry's again, since the app looks there first.
+outline point nearest it within 30 km, else null. Entries are only added (a chosen one, `--set` or
+`--spec`, replaces one, and a call with any writes only those: a lost id still being rebuilt must not get
+a guess); an id that comes back is the registry's again, since the app looks there first.
+
+A chosen successor is registered or a plan row: a retirement decides its successors before their rows
+gate, and records them as it unregisters the old ids (plan_edit.py's retire), since an id out
+of the registry with no entry stops every commit and freeze (freeze.unshipped). Until the successor
+gates, a save naming the old id loads without it, as with no entry.
 
     python pipeline/zone_successors.py                 ids in HEAD's registry the working one lacks
     python pipeline/zone_successors.py --history       every id any commit's registry had
-    python pipeline/zone_successors.py --set wnd=nlc   a hand choice (`wnd=` for none)
+    python pipeline/zone_successors.py --set wnd=nlc   a chosen one (`wnd=` for none)
+    python pipeline/zone_successors.py --spec s.json   a plan edit's chosen ones, its {"retire": {old: new}}
     python pipeline/zone_successors.py --dry           print, write nothing
 
 Smoke's removed-zone-ids check fails while a removed id has no entry.
@@ -24,6 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAPS = ROOT.parent
 REG_REL = "trainworld/app/src/game/registry.json"
+REGISTRY = ROOT / "app/src/game/registry.json"
+OUT = ROOT / "app/src/game/zone-successors.json"
+PLAN = ROOT / "pipeline/world_plan.json"
 NEAR_KM = 30.0
 
 
@@ -105,39 +115,90 @@ def successor(centre, outlines, have):
     return best
 
 
+def registered(registry=REGISTRY):
+    return {c["id"] for c in json.loads(Path(registry).read_text(encoding="utf-8"))["cities"]}
+
+
+def plan_rows(plan=PLAN):
+    """Ids a successor may name though not registered: plan rows, registered when they gate."""
+    return {r["id"] for r in json.loads(Path(plan).read_text(encoding="utf-8"))["metros"] if r.get("units")}
+
+
+def dead(keys, table, live):
+    """The keys whose chain through the table, followed as saveFile's zoneNow does, ends in no live zone (`live`:
+    registered or planned ids): a loop, or an id with neither a zone nor an entry. An entry of none ends it on
+    purpose. checks/removed-zone-ids.mjs holds the table to the same rule."""
+    bad = []
+    for start in keys:
+        z, seen = start, set()
+        while z is not None and z not in live:
+            if z in seen or z not in table:
+                bad.append(start)
+                break
+            seen.add(z)
+            z = table[z]
+    return sorted(bad)
+
+
+def chosen(pairs, have, plan=PLAN, out=OUT):
+    """{old: new or None}, refused unless each old id's chain, with these entries in and their ids gone, ends at a
+    registered zone or a plan row (registered when it gates)."""
+    out_path = Path(out)
+    picks = {k: v or None for k, v in pairs.items()}
+    table = {**(json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {}), **picks}
+    bad = dead(picks, table, (have | plan_rows(plan)) - set(picks))
+    if bad:
+        sys.exit("successors whose chain ends at no registered or planned zone: " + " ".join(f"{k}={picks[k]}" for k in bad))
+    return picks
+
+
+def merged(added, out=OUT, names=None):
+    """The table with `added` in (an entry it names replaced), each printed."""
+    out_path = Path(out)
+    table = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {}
+    for zid, to in sorted(added.items()):
+        was = f" (was {table[zid]})" if zid in table and table[zid] != to else ""
+        print(f"{zid} ({(names or {}).get(zid, '?')}) -> {to}{was}")
+    print(f"RESULT {len(added)} added, {len(table) + len([z for z in added if z not in table])} in the table")
+    return {**table, **added}
+
+
+def save(table, out=OUT):
+    tmp = Path(out).with_suffix(".tmp")
+    tmp.write_text(json.dumps(dict(sorted(table.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--history", action="store_true")
     ap.add_argument("--set", action="append", default=[], metavar="ID=SUCCESSOR")
+    ap.add_argument("--spec", action="append", default=[], metavar="SPEC.json")
     ap.add_argument("--dry", action="store_true")
-    ap.add_argument("--registry", default=str(ROOT / "app/src/game/registry.json"))
+    ap.add_argument("--registry", default=str(REGISTRY))
     ap.add_argument("--outlines", default=str(ROOT / "data/packs/outlines.json"))
-    ap.add_argument("--out", default=str(ROOT / "app/src/game/zone-successors.json"))
+    ap.add_argument("--out", default=str(OUT))
     a = ap.parse_args()
 
-    have = {c["id"] for c in json.loads(Path(a.registry).read_text(encoding="utf-8"))["cities"]}
+    have = registered(a.registry)
     out_path = Path(a.out)
     table = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {}
-    added = {}
+    pairs = {}
+    for f in a.spec:
+        pairs.update(json.loads(Path(f).read_text(encoding="utf-8"))["retire"])
     for s in a.set:
         zid, _, to = s.partition("=")
-        if to and to not in have:
-            sys.exit(f"--set {s}: {to} is not registered")
-        added[zid] = to or None
+        pairs[zid] = to
+    added = chosen(pairs, have)
     rows = old_rows(a.history)
     gone = sorted(z for z in rows if z not in have and z not in table and z not in added)
-    if gone:
+    if gone and not added:
         outlines = load_outlines(a.outlines)
         for zid in gone:
             added[zid] = successor(rows[zid].get("center") or [rows[zid]["origin"]["lon"], rows[zid]["origin"]["lat"]], outlines, have)
-    for zid, to in sorted(added.items()):
-        print(f"{zid} ({rows.get(zid, {}).get('name', '?')}) -> {to}")
-    print(f"RESULT {len(added)} added, {len(table) + len([z for z in added if z not in table])} in the table")
+    table = merged(added, a.out, {z: r.get("name", "?") for z, r in rows.items()})
     if added and not a.dry:
-        table.update(added)
-        tmp = out_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dict(sorted(table.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(out_path)
+        save(table, a.out)
 
 
 if __name__ == "__main__":

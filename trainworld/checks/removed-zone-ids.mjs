@@ -1,8 +1,9 @@
 // Run from maps: node trainworld/checks/removed-zone-ids.mjs
 // Saves naming removed zones (T-1053): every zone id HEAD's registry has and the working one lacks
 // has an entry in game/zone-successors.json (else: python trainworld/pipeline/zone_successors.py),
-// every successor is registered or itself in the table, and saveFile's `zoneNow` and
-// `currentZones` map a header's zone ids as docs/architecture.md 11 says.
+// every successor's chain ends in a registered zone or a plan row not yet gated (pipeline/zone_successors.py's
+// `dead`, the rule its `chosen` writes by), and saveFile's `zoneNow` and `currentZones` map a header's zone ids
+// as docs/architecture.md 11 says.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -15,7 +16,16 @@ const table = JSON.parse(readFileSync('trainworld/app/src/game/zone-successors.j
 const head = ids(JSON.parse(execFileSync('git', ['show', `HEAD:${REG}`], { encoding: 'utf8', maxBuffer: 1 << 28 })));
 const gone = [...head].filter((z) => !have.has(z) && !(z in table));
 assert.deepEqual(gone, [], `zones removed since HEAD with no successor: ${gone.join(' ')}; run python trainworld/pipeline/zone_successors.py`);
-for (const [z, to] of Object.entries(table)) assert.ok(to === null || have.has(to) || to in table, `${z}'s successor ${to} is neither registered nor in the table`);
+const rows = new Set(JSON.parse(readFileSync('trainworld/pipeline/world_plan.json', 'utf8')).metros.filter((r) => r.units && Object.keys(r.units).length).map((r) => r.id));
+const lost = Object.keys(table).filter((start) => {
+  const seen = new Set();
+  for (let z = start; z !== null && !have.has(z) && !rows.has(z); z = table[z]) {
+    if (seen.has(z) || !(z in table)) return true;
+    seen.add(z);
+  }
+  return false;
+});
+assert.deepEqual(lost, [], `successor chains ending in no registered zone or plan row, or looping: ${lost.map((z) => `${z}=${table[z]}`).join(' ')}`);
 
 const { zoneNow, currentZones, isThisWorld } = await loadApp('src/workers/saveFile.ts');
 

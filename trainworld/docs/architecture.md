@@ -845,7 +845,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   positions and need nothing. The table is written by `pipeline/zone_successors.py` whenever zone
   ids leave the registry: the successor is the zone whose outline holds the removed zone's old
   centre, else the zone with an outline point nearest it within 30 km, else none; `--set id=succ`
-  is a hand choice. Smoke's Node check `removed-zone-ids.mjs` fails while an id in HEAD's registry is
+  is a hand choice and `--spec` a plan edit's retire map (written by the retire itself, T-4686). Smoke's Node check `removed-zone-ids.mjs` fails while an id in HEAD's registry is
   in neither the working registry nor the table; `checks/t1053-load-check.mjs` loads saves naming
   three removed zones through a scratch registry.
 - **Sandbox** [T-728]: the track model's `set_unlimited` makes every money check pass (the edit

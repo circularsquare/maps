@@ -1074,7 +1074,8 @@ def bridge_metro(key, mine, free, others):
 def retired_ids():
     """Ids saves may still name though no row, pack or registry entry has them now (T-3764: Afghanistan's zones took
     Mariveles' `mri` an hour after a redraw retired it, and eight ids zone-successors.json maps on): the committed
-    registry's, and zone-successors.json's keys. A new row never takes one."""
+    registry's, and zone-successors.json's keys and successors (a successor may be a plan row not yet gated; were that
+    row dropped, a new row taking its id would inherit the old zones' saves). A new row never takes one."""
     out = set()
     try:
         head = subprocess.run(["git", "show", "HEAD:trainworld/app/src/game/registry.json"], cwd=ROOT.parent,
@@ -1085,7 +1086,8 @@ def retired_ids():
         log(f"  the committed registry could not be read ({type(x).__name__}); its ids are not kept from new rows")
     succ = REGISTRY.parent / "zone-successors.json"
     if succ.exists():
-        out |= set(json.loads(succ.read_text(encoding="utf-8")))
+        table = json.loads(succ.read_text(encoding="utf-8"))
+        out |= set(table) | {v for v in table.values() if v}
     return out
 
 

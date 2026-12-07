@@ -20,7 +20,7 @@
 // Needs a Vite dev server (BASE, default http://localhost:6125) and Playwright (PLAYWRIGHT_MODULE,
 // else `playwright`, else the npx cache). Screenshots artifacts/trainworld/<task>-<id>-homes.png and
 // -line.png; results <task>-<id>-browser.json (OUT and JSON_OUT override).
-import { writeFile, readFile } from 'node:fs/promises';
+import { writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchChrome } from './lib.mjs';
@@ -422,7 +422,9 @@ for (const z of zones) {
     }
   }
   result.seconds = Math.round((Date.now() - t) / 100) / 10;
-  await writeFile(z.json, JSON.stringify(result, null, 2));
+  // whole or absent: pack_gate takes a row as in once its file exists and reads it then
+  await writeFile(`${z.json}.part`, JSON.stringify(result, null, 2));
+  await rename(`${z.json}.part`, z.json);
   const ok = result.checks.length === (z.C.water ? 8 : 7) && result.checks.every(c => c.ok);
   pass &&= ok;
   console.log(ok ? `PASS city-browser ${z.id}` : `FAIL city-browser ${z.id}`, `${result.seconds} s`);

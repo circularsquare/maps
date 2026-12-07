@@ -13,7 +13,8 @@ planned, and zone-names.json entries. One JSON spec a task:
     plan_edit.py <spec.json>               dry: what changes, each touched row's pieces before and after, its
                                            neighbours, and the build waves (written to <spec>.waves.json)
     plan_edit.py <spec.json> --go          apply under the plan lock (world_plan.json, extents.geojson), then names
-    plan_edit.py <spec.json> retire [--go] unregister each retired row (world_run's unregister, market heal
+    plan_edit.py <spec.json> retire [--go] write each retired row's successor (its "retire" row) into
+                                           zone-successors.json, then unregister it (world_run's unregister, market heal
                                            included) and move its data/packs/<id>.* files to data/work/pre-<task>/retired/
 
 Waves: a row that takes units from another row is built after it (a build cuts every pack outline on disk out
@@ -332,24 +333,53 @@ def apply_names(spec, go):
         print("names written")
 
 
+def packs_lock(what):
+    """data/packs for the block: the queue's lock when it holds it for this job (rebuildq.py names the job in the
+    lock and in REBUILDQ_JOB), else taken here; refuses while a world run (batch, gate) or anyone else owns it."""
+    import contextlib
+    locks = os.path.join(TW, "data", "work", "world_run", "locks")
+    runs = [n[:-5] for n in sorted(os.listdir(locks)) if n.endswith(".lock") and n.startswith(("batch-", "gate-"))] if os.path.isdir(locks) else []
+    busy = [n for n in runs if shared_lock.is_held(n)]
+    if busy:
+        raise SystemExit(f"a world run owns data/packs ({' '.join(busy)}): retire after it")
+    if shared_lock.is_held("packs"):
+        job = os.environ.get("REBUILDQ_JOB")
+        if job and (shared_lock.who("packs") or {}).get("what") == f"rebuildq {job}":
+            return contextlib.nullcontext()
+        raise SystemExit(f"the packs lock is held ({shared_lock.who('packs')}): retire after it")
+    return shared_lock.held("packs", what)
+
+
 def retire(spec, go):
     sys.path.insert(0, os.path.join(TW, "pipeline"))
-    import world_run
+    import zone_successors
     doc = shared_lock.read_json(PLAN)
     left = {r["id"] for r in doc["metros"] if r.get("units")}
-    dest = os.path.join(TW, "data", "work", f"pre-{spec['task'].replace('-', '')}", "retired")
     for k in spec.get("retire", {}):
         if k in left and go:
             raise SystemExit(f"{k} is still a plan row: apply the edit (--go) first")
-        files = sorted(glob.glob(os.path.join(PACKS, f"{k}.*")))
-        print(f"{k}: unregister; move {len(files)} files to {dest}: {[os.path.basename(f) for f in files]}")
-        if go:
-            world_run.Run({"jobs": os.environ.get("NQ_JOBS", "4")}).unregister([k])
-            os.makedirs(dest, exist_ok=True)
-            for f in files:
-                if os.path.exists(f):  # unregister deletes the market pack itself
-                    shutil.move(f, os.path.join(dest, os.path.basename(f)))
-            print(f"{k}: retired")
+    table = zone_successors.merged(zone_successors.chosen(spec.get("retire", {}), zone_successors.registered()))
+    dest = os.path.join(TW, "data", "work", f"pre-{spec['task'].replace('-', '')}", "retired")
+    files = {k: sorted(glob.glob(os.path.join(PACKS, f"{k}.*"))) for k in spec.get("retire", {})}
+    for k, fs in files.items():
+        print(f"{k}: unregister; move {len(fs)} files to {dest}: {[os.path.basename(f) for f in fs]}")
+    if not go:
+        return
+    with packs_lock(f"plan_edit {spec['task']} retire"):
+        # before any id leaves the registry, so no commit or freeze ever sees one without its successor
+        zone_successors.save(table)
+        unregister(files, dest)
+
+
+def unregister(files, dest):
+    import world_run
+    for k, fs in files.items():
+        world_run.Run({"jobs": os.environ.get("NQ_JOBS", "4")}).unregister([k])
+        os.makedirs(dest, exist_ok=True)
+        for f in fs:
+            if os.path.exists(f):  # unregister deletes the market pack itself
+                shutil.move(f, os.path.join(dest, os.path.basename(f)))
+        print(f"{k}: retired")
 
 
 def main():
