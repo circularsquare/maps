@@ -43,7 +43,7 @@ impl Price {
 pub(crate) use ops::{edge_set_in, last_back, last_line,last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
-pub use settle::{auto_trains, auto_trains_at, clamp_auto, SETTLE_UPDATES};
+pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;
 use settle::{PaceIn, GAP_ROUNDS, OWN_END_ROUNDS, SETTLED};
 #[cfg(test)]

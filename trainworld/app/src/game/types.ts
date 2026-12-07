@@ -12,6 +12,8 @@
 // Ids: the track model's numeric ids. Lines and stations are also keyed by `String(id)` (the UI
 // and the demand module use strings); `num` holds the number.
 
+import maxVehicles from "./maxVehicles.json";
+
 export type LineId = string;
 export type StationId = string;
 export type EdgeId = number;
@@ -413,8 +415,9 @@ export function loopHalves(st: Pick<LineStats, "loop" | "oneWay">): boolean {
   return !!st.loop && !st.oneWay;
 }
 
-/** The most vehicles a count is raised to per level, when the track sets no lower limit (T-3152). */
-export const MAX_TYPED_VEHICLES = 1000;
+/** The most vehicles a line runs at a level, by count or by headway (T-3152); the sim reads the
+ * same file. */
+export const MAX_TYPED_VEHICLES: number = maxVehicles;
 
 /** T-3165: the most a hand-set count can be at a level: the whole trains the track lets run (the
  * round trip over its shortest headway `limitS`, a loop's even, one at least) plus one step, so one

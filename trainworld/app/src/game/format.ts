@@ -342,12 +342,18 @@ export const boatRunRule = (m: { runCostBoatKm: number }) => t("format.boatRunRu
 export const unitMetres = () => (us() ? M_PER_MILE : 1000);
 export const unitShort = () => (us() ? "mi" : "km");
 
-/** headway in minutes from trains per hour: "5.5 min", "5.5分" */
+/** A headway of `m` minutes: under a minute a duration ("30s"), else minutes written by `n`. */
+const headwayWords = (m: number, n: (m: number) => string): string =>
+  m * 60 < 59.5 ? duration(Math.max(1, m * 60)) : t("inspector.min", { n: n(m) });
+
+/** headway from trains per hour: "5.5 min", "5.5分", "30s" */
 export function headway(tph: number): string {
   if (!tph) return t("format.headwayNone");
-  const m = 60 / tph;
-  return t("inspector.min", { n: Number.isInteger(m) ? String(m) : m.toFixed(1) });
+  return headwayWords(60 / tph, (m) => (Number.isInteger(m) ? String(m) : m.toFixed(1)));
 }
+
+/** A headway as set, in seconds: "2.25 min", "30s" */
+export const headwaySet = (s: number): string => headwayWords(s / 60, (m) => tNumber(m, { maximumFractionDigits: 2 }));
 
 /** Whole minutes as a duration, at least one: "7min", "2h 14min", "7分". */
 export const minutesText = (m: number): string => tDurationMin(Math.max(1, Math.round(m)));

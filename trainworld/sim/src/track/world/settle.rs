@@ -190,17 +190,25 @@ impl Default for PaceIn {
 /// its own train count, and a train more for a few seconds would be noise (T-625).
 pub(crate) const AUTO_SLACK: f64 = 1.005;
 
-/// `auto_trains` with a chosen slack over `headway_s` (T-5039: `1.0` where a headway line is timed
-/// with another at passing stations, so neither stretches and drifts off the other).
-pub fn auto_trains_at(trip_s: f64, headway_s: u32, slack: f64) -> u32 {
-    if headway_s == 0 || !(trip_s > 0.0) { return 0; }
-    ((trip_s / (headway_s as f64 * slack) - 1e-6).ceil().max(0.0) as u32).min(9999)
+/// The most vehicles a line runs at a level; the app reads the same file.
+const MAX_VEHICLES: u32 = include!("../../../../app/src/game/maxVehicles.json");
+
+/// The trains a line needs to keep a headway over its round trip, `each` ways round it (2 on a loop
+/// run both ways), no more than fit under `most_tph` (`clamp_auto`), with a chosen slack over
+/// `headway_s` (T-5039: `1.0` where a headway line is timed with another at passing stations, so
+/// neither stretches and drifts off the other). A headway under what `MAX_VEHICLES` give, as one kept
+/// while the line grew, runs as that one (`headwayFloor` in the app's game/world.ts).
+pub fn fleet_for(round_trip_s: f64, each: u32, headway_s: u32, slack: f64, most_tph: f64) -> u32 {
+    if headway_s == 0 || !(round_trip_s > 0.0) { return 0; }
+    let h = headway_s.max((round_trip_s / MAX_VEHICLES as f64).ceil() as u32);
+    let t = round_trip_s / each as f64;
+    each * clamp_auto((t / (h as f64 * slack) - 1e-6).ceil().max(0.0) as u32, t, h, most_tph)
 }
 
 /// The fewest whole trains that keep a headway of `headway_s` over a round trip of `trip_s`
 /// (T-625); a headway of 0 is no service.
 pub fn auto_trains(trip_s: f64, headway_s: u32) -> u32 {
-    auto_trains_at(trip_s, headway_s, AUTO_SLACK)
+    fleet_for(trip_s, 1, headway_s, AUTO_SLACK, f64::INFINITY)
 }
 
 /// T-679: `want` trains for a headway of `headway_s`, clamped to the whole trains that fit when the
@@ -538,9 +546,8 @@ impl TrackWorld {
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| !keep[*k]) {
                 // T-3542: a row over several slots takes the most any of them needs
                 let want = slots.iter().map(|&lev| {
-                    let t = trip[lev] / each as f64;
                     let slack = if timed[l][lev] { 1.0 } else { AUTO_SLACK };
-                    each * clamp_auto(auto_trains_at(t, auto[k], slack), t, auto[k], most[l][lev].0)
+                    fleet_for(trip[lev], each, auto[k], slack, most[l][lev].0)
                 }).max().unwrap_or(0);
                 if want < old[k] || !last { counts[k] = want; }
             }
@@ -630,10 +637,7 @@ impl TrackWorld {
             let ls = ls?;
             let each = if ls.paired() { 2 } else { 1 };
             let most = most.get_or_insert_with(|| self.weekend_limits(true));
-            Some(slots.iter().map(|&lev| {
-                let rt = ls.round_trip[lev] / each as f64;
-                each * clamp_auto(auto_trains(rt, h), rt, h, most.get(l).map_or(f64::INFINITY, |m| m[lev].0))
-            }).max().unwrap_or(0))
+            Some(slots.iter().map(|&lev| fleet_for(ls.round_trip[lev], each, h, AUTO_SLACK, most.get(l).map_or(f64::INFINITY, |m| m[lev].0))).max().unwrap_or(0))
         })?;
         (!self.net.same_places(l, c, t) || own_headway).then_some(c)
     }

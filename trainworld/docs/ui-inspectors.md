@@ -363,11 +363,16 @@ purpose filter the purpose drawn is ringed in the bar.
   schedule", [ui-panels.md](ui-panels.md#schedule-panel), T-3346), which holds the timetable and its chart (below), and the **Line crowding and upgrades panel** (hover "Line crowding and upgrades", [ui-panels.md](ui-panels.md#line-crowding-and-upgrades-panel), T-3456; also opened by clicking any row's crowding dot); each level's count or headway is set on its own, a new line's included (T-2123 took
   back T-2092's fill of every level; the tutorial asks for trains at each level instead); a Trains / Headway switch in the heading
   chooses what the player sets [T-625]: with Trains a click on the count types it (Enter or leaving applies, Escape cancels, a loop's rounded up to even) [T-3152]. A count is raised to at most one train (a loop's two) more than the whole trains the line's track lets run at that level (the round trip over its shortest headway, `limits`; a loop's even, one at least; `trainCap`) and 1000, so one train is held and the held messages, the issue and the red headway show: a plus or a typed number at or past that is refused with the shake and the refusal knock, a typed number above it sets the cap and shakes, and the plus's hover says what limits the line. Lowering is free. When a game loads, a count past the cap is lowered to it (`game/capLoad.ts`), at no cost even where the save runs more trains than its fleet (a game-made edit pays only for trains it adds, T-3655), from the count the line has when it is sent: a count the player has out is left to them, and a click made while the lowering is out steps from the lowered count [T-4021]; a cap that falls later, from a track edit, leaves the count, red with the held-out alert, until it is lowered [T-3165]; with Headway the headway column holds a stepper (steps to
-  the whole minute above or below, so 5.37 min goes to 6 or 5 and 5 min to 6 or 4; none, or 1 to 240
-  minutes; from 60 minutes up a click moves to the multiple of 15 above or below; minus from none gives 5 min, plus gives 15, minus at 1 min gives none [T-1872, T-2519,
-  `nextHeadway`]; Shift-click steps to the multiple of 5 minutes (7 goes to 5 or 10, 5 to 10 or the
-  1-minute limit) and Ctrl-click to the multiple of 20, the hover saying "Shift-click for 5 min,
-  Ctrl-click for 20 min" [T-1888]; a click on the number types it in minutes) and the trains column the count it gives, 10 px clear of the stepper [T-1159]; while a
+  the whole minute above or below, so 5.37 min goes to 6 or 5 and 5 min to 6 or 4; none, or up to 240
+  minutes; from 60 minutes up a click moves to the multiple of 15 above or below; minus from none gives 5 min, plus gives 15 [T-1872, T-2519,
+  `nextHeadway`]; from 1 min down a click halves or doubles, shown as a duration ("30s"), and minus never gives
+  none: at the shortest headway, the one 1000 vehicles give over the round trip (`headwayFloor`, whole seconds),
+  it is refused; a headway turns into at most 1000 vehicles (`app/src/game/maxVehicles.json`, read by the sim too),
+  so one left under the floor by a line that grew, or by a weekend percent over 100, runs the floor's vehicles, and with
+  the round trip unknown there is no floor and no step goes under 1 min [T-5702]; Shift-click steps to the multiple of 5 minutes (7 goes to 5 or 10, 5 to 10 or 1) and
+  Ctrl-click to the multiple of 20, the hover saying "Shift-click for 5 min,
+  Ctrl-click for 20 min" [T-1888]; a click on the number types it in minutes, 0 for none, anything shorter than the
+  shortest headway giving that) and the trains column the count it gives, 10 px clear of the stepper [T-1159]; while a
 headway or count is still on its way to the worker (an edit takes seconds on a big network), the other
 cell shows what it gives (the headway's count by `autoTrainsFor` with the level's limit, a count's
 headway over the round trip), and the muted running headway waits for the edit, so stepping fast never

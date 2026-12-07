@@ -18,6 +18,7 @@ import { groupName, lineGroups } from "../../game/lineGroups";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { edit, linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
+import { headwaySet } from "../../game/format";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
@@ -227,7 +228,7 @@ function switchPeriods(l: LineInput, to: number, line: boolean, from: number, af
   else {
     const auto = rowHeadwayShown(l.id), trains = rowTrainsShown(l.id) ?? [];
     const h = auto ? Math.min(...join.map((r) => auto[r]).filter((x) => x > 0)) : 0;
-    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: t("inspector.min", { n: tNumber(h / 60, { maximumFractionDigits: 2 }) }) })
+    text = auto && Number.isFinite(h) && h > 0 ? t("schedulePanel.joinAskHeadway", { rows, count, headway: headwaySet(h) })
       : t("schedulePanel.joinAskTrains", { rows, count, trains: vehiclesText(vehicleOf(world.value!.lineStats[l.id]), Math.max(0, ...join.map((r) => trains[r] ?? 0))) });
   }
   ask.value = { text, yes: t("schedulePanel.usePeriods", { n: after }), no: t("schedulePanel.keepPeriods", { n: from }), run: send };

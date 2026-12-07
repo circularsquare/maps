@@ -18,7 +18,7 @@ import { tidyNodes, type FareNode } from "./fareCurve";
 import { noteEdit } from "./editCap";
 import { asRun, sendingRun } from "./pending";
 import type { Demand, LineId, LineStats, WorldView } from "./types";
-import { DEMAND_INDEX, DEMANDS, loopHalves } from "./types";
+import { DEMAND_INDEX, DEMANDS, loopHalves, MAX_TYPED_VEHICLES } from "./types";
 import { linesAtMap, linesById } from "./stops";
 
 export { busStopsById, KEEP_M, lineIndicesAt, linesAtMap, linesById, linesByNum, namedBusStops, namedKeeps, stationNames, stationsById, stationsByNum, stopLabel, stopsById } from "./stops";
@@ -368,12 +368,13 @@ export function setWeekendCount(id: LineId, demand: Demand, want: number, most: 
 }
 
 /** A weekday headway at a weekend percent, to a whole minute from a minute up, and at 100% or under never
- * shorter than the weekdays' (sim `weekend_headway`). */
-export function weekendHeadwayAt(headwayS: number, share: number): number {
+ * shorter than the weekdays' (sim `weekend_headway`); never under the floor over round trip `trip`, as
+ * its trains are counted. */
+export function weekendHeadwayAt(headwayS: number, share: number, trip: number): number {
   if (!(headwayS > 0) || !(share > 0)) return 0;
   const raw = Math.floor((headwayS * 100) / share);
   const tidy = raw >= 60 ? Math.floor(raw / 60) * 60 : Math.max(1, raw);
-  return share <= 100 ? Math.max(tidy, headwayS) : tidy;
+  return Math.max(headwayFloor(trip), share <= 100 ? Math.max(tidy, headwayS) : tidy);
 }
 
 /** The trains an hour the weekends' row shows at level `lev` with `n` trains. On a headway line it
@@ -386,7 +387,7 @@ export function restTphShown(id: LineId, st: LineStats, lev: number, n: number):
   const trip = st.roundTripByLevel[lev];
   const wk = weekendShown(id), auto = headwayShown(id);
   if (n > 0 && wk) {
-    const given = wk.custom ? wk.headways?.[lev] ?? 0 : auto ? weekendHeadwayAt(auto[lev], wk.share) : 0;
+    const given = wk.custom ? wk.headways?.[lev] ?? 0 : auto ? weekendHeadwayAt(auto[lev], wk.share, trip) : 0;
     if (given > 0) return 3600 / given;
   }
   const ran = st.weekend ? st.weekend[2 + lev] : st.trainsNeeded[lev];
@@ -434,21 +435,14 @@ export function stepWeekendHeadway(id: LineId, demand: Demand, dir: number, trip
  * for weekends, which a full track or held trains make longer than the round trip over the count):
  * from the shorter one, + could land below what is shown and read backwards. */
 export function restHeadwayStep(n: number, dir: number, trip: number, limitS: number, loop: boolean, shown: number): { to: number; h: number } | null {
-  if (trip <= 0 || dir === 0) return null;
+  if (!(trip > 0) || dir === 0) return null;
   const up = dir > 0;
   const now = shown > 0 ? shown : n > 0 ? trip / n : 0;
-  // past the longest headway is no service; a step shorter than the shortest is none
+  // past the longest headway is no service; at the shortest, minus has nowhere to go
   if (up && now >= HEADWAY_MAX_S) return n > 0 ? { to: 0, h: 0 } : null;
-  const h = nextHeadway(now, Math.sign(dir), Math.abs(dir));
+  const h = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
   if (h <= 0 || h === now) return null;
   return { to: autoTrainsFor(trip, h, limitS, loop), h };
-}
-
-/** A weekend headway typed in minutes at a level: it runs that headway (to 5 s, as the weekdays'), with the
- * count it needs; 0 or less is no service. */
-export function typeWeekendHeadway(id: LineId, demand: Demand, minutes: number, trip: number, limitS: number, loop: boolean, most: number): boolean {
-  const h = headwayFromMinutes(minutes);
-  return setWeekendHeadway(id, demand, h > 0 ? autoTrainsFor(trip, h, limitS, loop) : 0, h, most);
 }
 
 /** Run every line's weekends at `share` percent of its weekdays, counts set by hand dropped: one
@@ -582,39 +576,50 @@ export function headwayShown(id: LineId): [number, number, number] | null {
   return st ? st.autoS : null;
 }
 
-/** The headway limits (0 is no service) and the step from one headway to the next (T-1872): to the
- * whole minute above or below, so 5.37 min goes to 6 or 5 and 5 min to 6 or 4; with `minutes` 5
- * (shift-click, T-1888) to the multiple of 5, so 7 goes to 5 or 10 and 5 to 10 or the 1-minute limit. From no service,
- * plus gives 15 minutes and minus 5; minus at the 1-minute limit gives no service. From 1 hour up
- * the step is a multiple of 15 minutes (T-2519). The cap is 4 hours, the shortest stretch of one
- * demand level in the day (20:00 to 24:00, `level_stretches`): the timetable lays at least one
- * departure in each stretch, so a longer headway would run more trains than it asks for. */
-export const HEADWAY_MIN_S = 60;
+/** The longest headway, the shortest stretch of one demand level in the day (20:00 to 24:00,
+ * `level_stretches`): the timetable lays at least one departure in each stretch, so a longer headway
+ * would run more trains than it asks for. */
 export const HEADWAY_MAX_S = 14400;
 const LONG_HEADWAY_S = 3600, LONG_STEP_MIN = 15;
-export function nextHeadway(s: number, dir: number, minutes = 1): number {
-  if (s <= 0) return dir > 0 ? 900 : 300;
+/** The shortest headway over round trip `trip`: what the most vehicles give, so Headway reaches all a
+ * count can; whole seconds, as a headway is stored (sim `fleet_for`). 0 while the round trip is
+ * unknown, and then nothing goes under a minute by a step and a stored headway stays. */
+export function headwayFloor(trip: number): number {
+  return trip > 0 && Number.isFinite(trip) ? Math.max(1, Math.ceil(trip / MAX_TYPED_VEHICLES)) : 0;
+}
+/** The step from one headway to the next (T-1872): to the whole minute above or below, so 5.37 min
+ * goes to 6 or 5 and 5 min to 6 or 4; with `minutes` 5 (shift-click, T-1888) to the multiple of 5, so
+ * 7 goes to 5 or 10. From 1 hour up the step is a multiple of 15 minutes (T-2519). From 1 minute down
+ * a click halves or doubles, down to `headwayFloor`. From no service (0), plus gives 15 minutes and
+ * minus 5; no step down leads back to it. */
+export function nextHeadway(s: number, dir: number, trip: number, minutes = 1): number {
+  const floor = headwayFloor(trip);
+  if (s <= 0) return Math.max(floor, dir > 0 ? 900 : 300);
   const long = dir > 0 ? s >= LONG_HEADWAY_S : s > LONG_HEADWAY_S;
   const k = Math.max(long ? LONG_STEP_MIN : 1, minutes), m = s / 60 / k, near = Math.round(m), whole = Math.abs(m - near) < 1e-6;
-  if (dir > 0) return Math.min(HEADWAY_MAX_S, (whole ? near + 1 : Math.ceil(m)) * k * 60);
-  if (s <= HEADWAY_MIN_S) return 0;
-  return Math.max(HEADWAY_MIN_S, (whole ? near - 1 : Math.floor(m)) * k * 60);
+  if (dir > 0) return Math.max(floor, s < 60 ? Math.min(60, Math.round(s * 2)) : Math.min(HEADWAY_MAX_S, (whole ? near + 1 : Math.ceil(m)) * k * 60));
+  const down = s <= 60 ? Math.round(s / 2) : Math.max(60, (whole ? near - 1 : Math.floor(m)) * k * 60);
+  return Math.min(s, Math.max(floor || 60, down));
 }
 /** The fewest trains that keep a headway over a round trip, as the sim works it out; with the
  * line's shortest headway `limitS`, no more than fit when the headway is at that limit (T-679,
  * `clamp_auto`). A loop (T-798) keeps it each way over half its round trip with half its trains. */
 export function autoTrainsFor(roundTripS: number, headwayS: number, limitS = 0, loop = false): number {
-  if (loop) return 2 * autoTrainsFor(roundTripS / 2, headwayS, limitS);
-  const want = headwayS > 0 && roundTripS > 0 ? Math.min(9999, Math.ceil(roundTripS / (headwayS * AUTO_SLACK) - 1e-6)) : 0;
-  if (!(want > 0) || !(limitS > 0) || !Number.isFinite(limitS) || headwayS * AUTO_SLACK < limitS) return want;
+  const h = headwayS > 0 ? Math.max(headwayS, headwayFloor(roundTripS)) : 0;
+  if (loop) return 2 * autoTrainsFor(roundTripS / 2, h, limitS);
+  const want = h > 0 && roundTripS > 0 ? Math.ceil(roundTripS / (h * AUTO_SLACK) - 1e-6) : 0;
+  if (!(want > 0) || !(limitS > 0) || !Number.isFinite(limitS) || h * AUTO_SLACK < limitS) return want;
   return Math.min(want, Math.max(1, Math.floor(roundTripS / limitS + 1e-6)));
 }
 /** `AUTO_SLACK` in sim/src/track/world.rs */
 export const AUTO_SLACK = 1.005;
-/** A typed number of minutes as seconds, to 5 s inside the limits; 0 or less is no service. */
-export function headwayFromMinutes(min: number): number {
+/** A typed number of minutes as seconds inside the limits over round trip `trip`, to 5 s from a minute
+ * up and to the second under it; 0 or less is no service. Null, keeping the stored headway, for one
+ * that rounds to no seconds while there is no floor to raise it to. */
+export function headwayFromMinutes(min: number, trip: number): number | null {
   if (!(min > 0)) return 0;
-  return Math.max(HEADWAY_MIN_S, Math.min(HEADWAY_MAX_S, Math.round((min * 60) / 5) * 5));
+  const s = min * 60, to = s < 60 ? Math.round(s) : Math.round(s / 5) * 5;
+  return Math.max(headwayFloor(trip), Math.min(HEADWAY_MAX_S, to)) || null;
 }
 
 export function setHeadway(id: LineId, demand: Demand, seconds: number) {
@@ -681,7 +686,8 @@ const queueHeadway = (id: LineId, secs: [number, number, number] | null) => {
 export function stepHeadway(id: LineId, demand: Demand, dir: number): boolean {
   const base = headwayShown(id);
   if (!base) return true;
-  const now = base[DEMAND_INDEX[demand]], to = nextHeadway(now, Math.sign(dir), Math.abs(dir));
+  const trip = world.value?.lineStats[id]?.roundTripByLevel[DEMAND_INDEX[demand]] ?? 0;
+  const now = base[DEMAND_INDEX[demand]], to = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
   if (to === now) return false;
   setHeadway(id, demand, to);
   return true;
@@ -841,7 +847,8 @@ export function stepRowHeadway(id: LineId, row: number, dir: number): boolean {
   if (!world.value?.lineStats[id]?.rows) return stepHeadway(id, DEMANDS[row], dir);
   const base = rowHeadwayShown(id);
   if (!base) return true;
-  const now = base[row], to = nextHeadway(now, Math.sign(dir), Math.abs(dir));
+  const trip = world.value!.lineStats[id].rows!.roundTrip[row];
+  const now = base[row], to = nextHeadway(now, Math.sign(dir), trip, Math.abs(dir));
   if (to === now) return false;
   setRowHeadway(id, row, to);
   return true;
@@ -928,7 +935,7 @@ export function restRowTphShown(id: LineId, st: LineStats, row: number, n: numbe
   if (!r) return restTphShown(id, st, row, n);
   const trip = r.roundTrip[row], wk = rowWeekendShown(id), auto = rowHeadwayShown(id);
   if (n > 0 && wk) {
-    const given = wk.custom ? wk.headways?.[row] ?? 0 : auto ? weekendHeadwayAt(auto[row], wk.share) : 0;
+    const given = wk.custom ? wk.headways?.[row] ?? 0 : auto ? weekendHeadwayAt(auto[row], wk.share, trip) : 0;
     if (given > 0) return 3600 / given;
   }
   const ran = r.weekend[2 + row];
@@ -957,11 +964,14 @@ export function stepRowWeekendHeadway(id: LineId, row: number, dir: number, trip
   const step = n === undefined ? null : restHeadwayStep(n, dir, trip, limitS, loop, shown);
   return step !== null && setRowWeekendHeadway(id, row, step.to, step.h, most);
 }
-/** A weekend headway typed in row `row` (`typeWeekendHeadway`). */
+/** A weekend headway typed in minutes in row `row`: it runs that headway (to 5 s, as the weekdays'), with
+ * the count it needs; 0 or less is no service. Weekends store a count with the headway, so with the round
+ * trip unknown only a typed 0 goes through. */
 export function typeRowWeekendHeadway(id: LineId, row: number, minutes: number, trip: number, limitS: number, loop: boolean, most: number): boolean {
-  if (!world.value?.lineStats[id]?.rows) return typeWeekendHeadway(id, DEMANDS[row], minutes, trip, limitS, loop, most);
-  const h = headwayFromMinutes(minutes);
-  return setRowWeekendHeadway(id, row, h > 0 ? autoTrainsFor(trip, h, limitS, loop) : 0, h, most);
+  const h = headwayFromMinutes(minutes, trip);
+  if (h === null || (h && !(trip > 0))) return false;
+  const to = autoTrainsFor(trip, h, limitS, loop);
+  return world.value?.lineStats[id]?.rows ? setRowWeekendHeadway(id, row, to, h, most) : setWeekendHeadway(id, DEMANDS[row], to, h, most);
 }
 
 /** Set the game's rows (`line` undefined) or line `line`'s own (0: the game's). */

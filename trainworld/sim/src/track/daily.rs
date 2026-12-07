@@ -9,7 +9,7 @@ use super::moves::Move;
 use super::params::*;
 use super::service::{lattice_deps_local_moved, Cal, Dep, Lattice};
 
-/// Maximum departures per direction per day (one per minute all day, matching Simple mode's 1-minute headway floor).
+/// Maximum departures per direction per day (one per minute all day).
 pub const MAX_DAILY_DEPS: usize = 1440;
 const DAY_U: u32 = 86400;
 const DAY_F: f64 = 86400.0;

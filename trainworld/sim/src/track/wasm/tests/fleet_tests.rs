@@ -9,6 +9,19 @@ fn auto_trains_is_the_fewest_that_hold_the_headway() {
     assert_eq!(auto_trains(0.0, 300), 0);
 }
 
+/// T-5702: a headway under what the most vehicles give (a line that grew under it, a weekend share
+/// over 100%) runs as the floor, a loop's two ways together, at the track's limit too.
+#[test]
+fn auto_trains_never_pass_the_vehicle_cap() {
+    use crate::track::world::{clamp_auto, fleet_for, AUTO_SLACK};
+    assert_eq!(auto_trains(1563.0, 1), auto_trains(1563.0, 2), "the floor is 2 s here");
+    assert!(auto_trains(5_000_000.0, 1) <= 1000);
+    assert!(fleet_for(5_000_000.0, 2, 1, AUTO_SLACK, f64::INFINITY) <= 1000);
+    assert!(fleet_for(2000.0005, 1, 1, 1.0, f64::INFINITY) <= 1000, "just over a whole floor, timed");
+    // 1800 trains an hour is a 2 s limit: the 1 s headway runs as the floor, which is at it
+    assert_eq!(fleet_for(1563.0, 1, 1, AUTO_SLACK, 1800.0), clamp_auto(auto_trains(1563.0, 2), 1563.0, 2, 1800.0));
+}
+
 #[test]
 fn clamp_auto_binds_only_at_the_limit() {
     use crate::track::world::clamp_auto;

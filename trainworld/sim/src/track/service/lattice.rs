@@ -527,7 +527,8 @@ impl Service {
         let trains = net.weekend_places_by(l, |slots, h| {
             let ls = ls?;
             let each = if ls.paired() { 2 } else { 1 };
-            Some(slots.iter().map(|&s| each * crate::track::world::auto_trains(ls.round_trip[s] / each as f64, h)).max().unwrap_or(0))
+            use crate::track::world::{fleet_for, AUTO_SLACK};
+            Some(slots.iter().map(|&s| fleet_for(ls.round_trip[s], each, h, AUTO_SLACK, f64::INFINITY)).max().unwrap_or(0))
         })?;
         Some(DayFleet { trains, auto: net.weekend_auto(l), tph: std::array::from_fn(|s| net.line_tph_on(l, WEEKEND, s)), pace: net.line_pace_rest_of(l as u32) })
     }

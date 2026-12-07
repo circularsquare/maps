@@ -1944,8 +1944,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   Resources used by count schedules keep continuous delays so rounding cannot make the solve
   oscillate. Legacy saves preserve their original frequencies until a schedule is edited.
 - **Headway mode** (T-625, `LineData::auto`, `Op::AutoTrains`): instead of a count per level a
-  line can keep a headway per level, in seconds (0 is no service; the panel offers 1 minute to 4
-  hours, `HEADWAY_MAX_S`: the day's shortest stretch of one demand level is 4 hours and the
+  line can keep a headway per level, in seconds (0 is no service; the panel offers up to 4
+  hours, `HEADWAY_MAX_S`, and down to what 1000 vehicles give, `headwayFloor`, T-5702: the day's shortest stretch of one demand level is 4 hours and the
   timetable lays at least one departure in each, so a longer headway would run more trains than it
   asks for; T-2519). Its counts are then derived: the fewest trains with round trip over headway, the round
   trip being the capacity-adjusted one with running, dwell, turnaround and waiting (`auto_trains`;

@@ -6,10 +6,10 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lineMoneyTip, Money } from "../MoneyText";
-import { count, duration, headway, money, speed, trainKind } from "../../game/format";
+import { count, duration, headway, headwaySet, money, speed, trainKind } from "../../game/format";
 import { boatFleet } from "../../game/boats";
 import { busFleet } from "../../game/buses";
-import { lowerWord, t, tDurationMin, tList, tNumber, tSeries } from "../../i18n";
+import { lowerWord, t, tDurationMin, tList, tSeries } from "../../i18n";
 import { pctWhole } from "../../game/tripText";
 import { crowdColour } from "../../game/palette";
 import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHoursText, rowsOf, typedHours, type Cuts, type Row as PeriodRow } from "../../game/periods";
@@ -106,7 +106,7 @@ export const NO_LIMITS: (Limit | null)[] = [null, null, null];
 /** "Terminus at West takes one train every 4m00s at most", or with no room left "... is full" */
 export const limitText = (lim: Limit, vehicle: Vehicle) => t("schedule.limit", { full: !Number.isFinite(lim.s), what: lim.what, time: Number.isFinite(lim.s) ? duration(lim.s) : "", vehicle });
 
-const headwayText = (s: number) => (s > 0 ? t("inspector.min", { n: tNumber(s / 60, { maximumFractionDigits: 2 }) }) : t("schedule.noHeadway"));
+const headwayText = (s: number) => (s > 0 ? headwaySet(s) : t("schedule.noHeadway"));
 
 /** How long a refused edit's control shakes, ms (T-625; style.css `.shake`) */
 const SHAKE_MS = 300;
@@ -198,9 +198,9 @@ function LevelCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStats;
       </td>
       <td>
         {wrap(<Stepper wide jump jumpUnit={t("schedule.minUnit")} label={t("schedule.headwayLabel")} value={short ? <span class="bad">{headwayText(auto[lev])}</span> : headwayText(auto[lev])} onStep={(s) => stepRowHeadway(l.id, lev, s)}
-          tipDown={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1), lim, loop), st, others)}
-          tipUp={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1), lim, loop), st, others)}
-          type={{ text: auto[lev] ? String(+(auto[lev] / 60).toFixed(2)) : "0", set: (v) => setRowHeadway(l.id, lev, headwayFromMinutes(v)), tip: short ? t("schedule.limitWait", { text: limitText(limit, v), vehicle: v }) : undefined }} />)}
+          tipDown={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], -1, trip), lim, loop), st, others)}
+          tipUp={changeTip(counts, lev, autoTrainsFor(trip, nextHeadway(auto[lev], 1, trip), lim, loop), st, others)}
+          type={{ text: auto[lev] ? String(+(auto[lev] / 60).toFixed(2)) : "0", set: (v) => { const s = headwayFromMinutes(v, trip); if (s === null) return false; return setRowHeadway(l.id, lev, s); }, tip: short ? t("schedule.limitWait", { text: limitText(limit, v), vehicle: v }) : undefined }} />)}
       </td>
     </>
   );
