@@ -78,7 +78,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R15 | A platform serves the tracks it touches. | rule | `net/stations.rs` `platform_tracks_of` | `wasm/platpic_tests.rs` |
 | R16 | Choosing island, side or one-side platforms shifts the station's own tracks to make room. | rule | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
 | R17 | A platform serves one direction only when every track it touches runs one way. | rule | `net/stations.rs` `platform_one_way` | `wasm/onetrack_tests.rs` |
-| R41 | Every edit, and loading, joins a joint that can be joined lying within half a platform and 1 m of a station's middle; nearer, a joint that can't be joined is refused unless the platform runs on in line across it, and a joint the edit itself cuts there is refused, never joined. | rule | `world/join.rs` `platform_join`, `Network::platform_clear` | `wasm/lanes_tests.rs` `t5603_*`, `t5602_*` |
+| R41 | Edits and loading join joinable joints within half a platform and 1 m of a station's middle; others nearer are refused unless the platform runs on in line across them. | rule | `world/join.rs` `platform_join`, `Network::platform_clear`, `net/stations.rs` `anchor_continues_across` | `wasm/lanes_tests.rs` `t5603_a_joint_made_joinable_under_a_platform_joins_in_the_edit`, `t5602_drawn_loop_at_an_offset_joint_is_laid_on_load`, `t5418_unjoinable_inline_node` |
+| E8 | A joint the edit itself cuts that near a station's middle is refused, never joined. | exception to R41 | `world/join.rs` `platform_join`, `cut_nodes` | `wasm/lanes_tests.rs` `t5418_unjoinable_inline_node` |
 
 ### Line routing, cycles and stops
 
@@ -133,8 +134,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | Kind | Target table | Cap (provisional) |
 |---|---|---|
-| rules | 40 | 40 |
-| exceptions | 7 | 20 |
+| rules | 41 | 40 |
+| exceptions | 8 | 20 |
 | divergences | 2 | 5 |
 
 The caps are provisional. They are reset from the first honest count after T-5484 lands, plus a little room.
