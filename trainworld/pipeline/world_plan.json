@@ -17692,7 +17692,6 @@
      "merge": 1.0,
      "everyday": 1.4
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:47",
     "ran_on": "198d6833326e6dd3"
@@ -419730,7 +419729,6 @@
      "merge": 1.1,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:48",
     "ran_on": "5c7fc6726c90667b"
@@ -419796,7 +419794,6 @@
      "merge": 0.8,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:49",
     "ran_on": "f20d7567b1f4e464"
@@ -419865,7 +419862,6 @@
      "merge": 0.9,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:50",
     "ran_on": "74eed4142bea8fc1"
@@ -419940,7 +419936,6 @@
      "merge": 1.1,
      "everyday": 1.2
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:51",
     "ran_on": "cada579e9af3cbdf"
@@ -420010,7 +420005,6 @@
      "merge": 0.8,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:51",
     "ran_on": "8c65a530418c4efb"
@@ -420075,7 +420069,6 @@
      "merge": 1.0,
      "everyday": 1.6
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:52",
     "ran_on": "8b0344676a9db624"
@@ -420140,7 +420133,6 @@
      "merge": 1.0,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:53",
     "ran_on": "4e38d4b6348e5bbd"
@@ -420220,7 +420212,6 @@
      "merge": 1.3,
      "everyday": 1.3
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:54",
     "ran_on": "3cd31ffdfd57a24c"
@@ -420287,7 +420278,6 @@
      "merge": 1.5,
      "everyday": 1.5
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:55",
     "ran_on": "61a81a9f6f1e568f"
@@ -420356,7 +420346,6 @@
      "merge": 0.8,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:56",
     "ran_on": "5aaf036f80309fd4"
@@ -420424,7 +420413,6 @@
      "merge": 0.8,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:57",
     "ran_on": "e3fe6bd326dae874"
@@ -420493,7 +420481,6 @@
      "merge": 1.2,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:58",
     "ran_on": "b4e5ff6f1cde6705"
@@ -420560,7 +420547,6 @@
      "merge": 0.9,
      "everyday": 1.2
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:56:59",
     "ran_on": "a3027e4104afefc1"
@@ -420623,7 +420609,6 @@
      "merge": 0.8,
      "everyday": 1.3
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:00",
     "ran_on": "17b4878c2f4f47ef"
@@ -420690,7 +420675,6 @@
      "merge": 0.7,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:01",
     "ran_on": "530b13f8bc8b7591"
@@ -420755,7 +420739,6 @@
      "merge": 1.0,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:02",
     "ran_on": "455bd3f7678dfc87"
@@ -420822,7 +420805,6 @@
      "merge": 1.3,
      "everyday": 1.2
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:03",
     "ran_on": "fe1b309097815687"
@@ -420887,7 +420869,6 @@
      "merge": 1.1,
      "everyday": 1.8
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:04",
     "ran_on": "5c89025f4475a47c"
@@ -420950,7 +420931,6 @@
      "merge": 1.4,
      "everyday": 1.4
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:05",
     "ran_on": "4461f9b208ebe466"
@@ -421016,7 +420996,6 @@
      "merge": 1.3,
      "everyday": 1.4
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:05",
     "ran_on": "8385f78c5c9575f4"
@@ -421083,7 +421062,6 @@
      "merge": 0.7,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:06",
     "ran_on": "b57d5e5efb28b4c8"
@@ -421146,7 +421124,6 @@
      "merge": 0.7,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:07",
     "ran_on": "b94de350d5700803"
@@ -421217,7 +421194,6 @@
      "merge": 0.9,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:08",
     "ran_on": "ca0047f61f1589d0"
@@ -421280,7 +421256,6 @@
      "merge": 0.7,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:09",
     "ran_on": "f6fda01f57ea1d58"
@@ -421343,7 +421318,6 @@
      "merge": 0.7,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:10",
     "ran_on": "c86e22a2dae2e789"
@@ -421406,7 +421380,6 @@
      "merge": 0.8,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:11",
     "ran_on": "78745b2efdb2b5dc"
@@ -421471,7 +421444,6 @@
      "merge": 0.9,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:12",
     "ran_on": "d5486a66dbaca294"
@@ -421539,7 +421511,6 @@
      "merge": 0.8,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:13",
     "ran_on": "54ea99c593155c65"
@@ -421601,7 +421572,6 @@
      "merge": 0.7,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:14",
     "ran_on": "4efee1db587cca45"
@@ -421666,7 +421636,6 @@
      "merge": 0.7,
      "everyday": 1.0
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:15",
     "ran_on": "0e5b06d476531af4"
@@ -421729,7 +421698,6 @@
      "merge": 0.8,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:16",
     "ran_on": "48cb06275211ce21"
@@ -421796,7 +421764,6 @@
      "merge": 0.8,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:17",
     "ran_on": "bc4b2d1bd98e77d0"
@@ -421857,7 +421824,6 @@
      "merge": 0.7,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:18",
     "ran_on": "c65f5b2d9845dd71"
@@ -421926,7 +421892,6 @@
      "merge": 0.8,
      "everyday": 0.9
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:19",
     "ran_on": "2b73f95d77451b28"
@@ -421990,7 +421955,6 @@
      "merge": 0.7,
      "everyday": 1.1
     },
-    "claim": "20261207-154358",
     "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
     "parked": "2026-12-07T15:57:19",
     "ran_on": "a1b7f5d4ce2906f7"
