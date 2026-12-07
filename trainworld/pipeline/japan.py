@@ -278,9 +278,7 @@ def reclaim_coastal(city, prefs, geoms, sea=None, foreign=None, neighbours=(), c
         if neighbours:
             nb_geom = union_all([m[3] for m in municipalities(list(neighbours))])
             if not nb_geom.is_empty:
-                nb_parts = ou._poly_parts(shapely.clip_by_rect(nb_geom, *rbox))
-                if nb_parts:
-                    excl.append(union_all(nb_parts))
+                excl.append(ou._polys_in(nb_geom, rbox))
         excl = [g for g in excl if g is not None and not g.is_empty]
         foreign = union_all(excl) if excl else None
     for j, piece in ou.reclaimed(geoms, sea, lat0, foreign):
@@ -292,7 +290,7 @@ def reclaim_coastal(city, prefs, geoms, sea=None, foreign=None, neighbours=(), c
             piece = union_all(kept)
         print(f"  {city}: {prefs[j]} takes {ou.km2(piece, lat0):.1f} km2 of reclaimed land at "
               f"{piece.centroid.x:.3f}, {piece.centroid.y:.3f}", flush=True)
-        geoms[j] = make_valid(union_all([geoms[j], piece]))
+        geoms[j] = ou._meet(geoms[j], piece, "union")
     return geoms
 
 

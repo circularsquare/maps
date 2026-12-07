@@ -142,8 +142,12 @@ def to_ll(g):
 
 
 def polygonal(g):
-    g = make_valid(g)
-    parts = [p for p in shapely.get_parts(g) if p.geom_type in ("Polygon", "MultiPolygon")]
+    """g's polygons as one valid shape. An invalid g is made valid one part at a time and the parts unioned:
+    make_valid of the whole leaves out the land where two parts overlap (T-5606, T-5609)."""
+    if g.geom_type in ("Polygon", "MultiPolygon") and g.is_valid:
+        return g
+    parts = [p for x in shapely.get_parts(shapely.get_parts(g)) for p in shapely.get_parts(shapely.get_parts(make_valid(x)))
+             if p.geom_type == "Polygon" and not p.is_empty]
     return union_all(parts) if parts else shapely.Polygon()
 
 

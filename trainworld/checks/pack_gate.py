@@ -65,6 +65,7 @@ THRESHOLDS = {
     # plausibility
     "pop_vs_plan": {"fail": (0.7, 1.5), "warn": (0.85, 1.2)},    # pack people / the plan row's GHSL people
     "pop_vs_fua": {"fail": (0.7, 1.5), "warn": (0.8, 1.3)},      # pack people / its FUAs' GHSL 2015 people
+    "pop_vs_fua_other": {"warn": (0.8, 1.3)},                    # census-built pack / the same
     "pop_vs_ghsl": {"fail": (0.7, 1.4), "warn": (0.85, 1.2)},    # GHSL-built pack / GHSL 2025 in its outline
     "pop_vs_ghsl_other": {"warn": (0.7, 1.4)},                   # census-built pack / the same
     "near_main_piece_pop_share": {"fail": (0.95, None)},         # a city's people within NEAR_KM of its main piece
@@ -629,7 +630,7 @@ def checks_of(city, f, rates, browser, changed, joint=None):
     elif not fua[0]:
         c.append(skip("pop_vs_fua", "no FUA in the outline"))
     else:
-        c.append(judge("pop_vs_fua", pop / fua[0], f"{fua[0]:,.0f} in {', '.join(fua[1][:6])}"))
+        c.append(judge("pop_vs_fua" if f["ghsl_pop"] else "pop_vs_fua_other", pop / fua[0], f"{fua[0]:,.0f} in {', '.join(fua[1][:6])}"))
     c.append(judge("pop_vs_ghsl" if f["ghsl_pop"] else "pop_vs_ghsl_other", pop / f["ghsl"] if f["ghsl"] else None,
                    f"GHSL 2025 {f['ghsl']:,.0f}"))
     if f["kind"] == "zone":  # whole admin units: their islands are theirs
