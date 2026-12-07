@@ -22,7 +22,9 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "locks": "packs",                  "packs" (default when writes has packs): the runner holds the world run's
                                          packs lock for the job; "own": the command takes it itself (light_pass, a join)
       "backup": true,                    packs writers: data/packs hard-linked into data/work/pre-<task>/ first
-                                         (default true; false when the command backs up itself)
+                                         (default true; false when the command backs up itself);
+                                         a clean end deletes it unless it is one of the 2 newest in data/work or
+                                         another job of the task is still to end; a failed job keeps it
       "kind": "rebuild",                 rebuild | check | country (a country add: night only, her 11-28)
       "when": "any",                     any | night (22:00-08:00 local)
       "after": ["other-id"],             jobs that must have ended clean first
@@ -294,6 +296,31 @@ def backup(job):
     return dest, f"{n} files"
 
 
+KEEP_BACKUPS = 2
+
+
+def backup_dir(job):
+    return WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}"
+
+
+def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
+    """A job that ended clean drops its own backup, unless it is one of the newest `keep` backups in data/work or another
+    job of the same task has not ended yet (it would restart from a later state). Returns what it did, or None."""
+    dest = backup_dir(job)
+    if not (dest / "packs").is_dir():
+        return None
+    task = job.get("task") or job["id"]
+    for j in jobs:
+        if j["id"] != job["id"] and (j.get("task") or j["id"]) == task and \
+                (st["jobs"].get(j["id"]) or {}).get("status") not in ("done", "failed"):
+            return f"{dest.name} kept: {j['id']} of the same task has not ended"
+    newest = sorted((d for d in WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
+    if dest in newest:
+        return f"{dest.name} kept: one of the newest {keep} backups"
+    shutil.rmtree(dest, ignore_errors=True)
+    return f"{dest.name} deleted"
+
+
 def exec_job(jid):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
@@ -351,6 +378,10 @@ def exec_job(jid):
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
                 finish_data(job, out, owned=writes_packs(job) and job.get("locks", "packs") == "packs")
+            if rc == 0 and writes_packs(job) and job.get("backup", True):
+                what = prune_backup(job, load_queue(), load_state())
+                if what:
+                    out.write(f"{stamp()} backup: {what}\n")
     except Exception as e:  # noqa: BLE001 (the record must say why whatever went wrong)
         why = f"{type(e).__name__}: {e}"
     finally:

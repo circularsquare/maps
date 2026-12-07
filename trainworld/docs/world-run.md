@@ -23,7 +23,9 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   `put_arrays`, `nocar.append_array`, `realnet.py ship`, `joint_gravity`, `market_zones`, `zone_outlines`,
   `realgraph`, `world_terrain`'s blocks and its `index.bin`, since T-3372; `market_drives`' table).
 - A pack rebuild backs up to `data/work/pre-T###/` first; the backup goes, without asking, once a later
-  state is checked clean. `data/work/res9/` stays.
+  state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
+  in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
+  `data/work/res9/` stays.
 - Cities added through the plan need no calibration beyond the gate (Anita, 2026-10-16).
 - AWS means Anita's own account, for timing runs only (`docs/aws.md`); no data builds go on AWS. The friend's
   builds account is retired (T-4177).
