@@ -289,6 +289,60 @@ def _cleanup_old_dirs(seed_root, prefix):
 
 SEED_ROOT_FILES = (".rustc_info.json", "CACHEDIR.TAG")
 
+# T-5561: a hard link is one file under two names, so a tree may share a warm-cache file with the seed only if every
+# tool that writes that path replaces it (temp and rename, or delete and create) and never writes into it. Measured
+# with rustc 1.99 (notes/T-5561.md): rlib/rmeta are renamed into place; in an incremental session the dep graph, query
+# cache and work-product list are deleted before writing, and the .o/.rmeta work products are linked in after the old
+# name is removed. Everything else is copied: cargo and build scripts rewrite fingerprints, build/ and .d files in
+# place, rustc rewrites *.pre-lto.bc and thin-lto-past-keys.bin in place inside a session, and lock files must stay
+# per tree. deps/*.rcgu.o are temporaries a killed build left (each rustc run names its own), never read again.
+SEED_LINK_SUFFIXES = (".rlib", ".rmeta", ".o")
+SEED_LINK_SESSION_FILES = ("dep-graph.bin", "query-cache.bin", "work-products.bin")
+
+
+def seed_file_action(parts):
+    """'link', 'skip' or 'copy' for a warm-cache file, from its path parts below the copied folder."""
+    name = parts[-1]
+    if len(parts) >= 2 and parts[-2] == "deps":
+        if name.endswith(".rcgu.o"):
+            return "skip"
+        if name.endswith((".rlib", ".rmeta")):
+            return "link"
+    if len(parts) >= 4 and parts[-4] == "incremental" and (
+            name in SEED_LINK_SESSION_FILES or name.endswith((".o", ".rmeta"))):
+        return "link"
+    return "copy"
+
+
+def _link_seed_files(src, dst):
+    """After robocopy (which leaves out every name a link could apply to), links or copies the rest of src into dst
+    by seed_file_action. Returns (bytes linked, files that could be neither linked nor copied)."""
+    linked = failed = 0
+    for dirpath, _, files in os.walk(src):
+        rel = os.path.relpath(dirpath, src)
+        parts = [] if rel == "." else rel.split(os.sep)
+        for name in files:
+            action = seed_file_action(parts + [name])
+            if action == "skip":
+                continue
+            s = os.path.join(dirpath, name)
+            d = os.path.join(dst, *parts, name)
+            if os.path.exists(d):
+                continue
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            if action == "link":
+                try:
+                    os.link(s, d)
+                    linked += os.path.getsize(d)
+                    continue
+                except OSError:
+                    pass   # another volume or the link limit: a copy is always safe
+            try:
+                shutil.copy2(s, d)
+            except OSError:
+                failed += 1
+    return linked, failed
+
 
 def seed_parts(wasm):
     """What the warm copy takes from _seed/target: (name, is_dir) pairs. The agent profile and the root files cargo wants;
@@ -301,7 +355,7 @@ def seed_parts(wasm):
 
 def seed_target(wasm=False):
     """Copies the warm Rust target's parts (seed_parts) into a tree that has not built them yet (a main-tree run, or a tree
-    with its own, is left alone)."""
+    with its own, is left alone), hard-linking the files seed_file_action allows."""
     trees = os.path.dirname(TREE)
     if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED"):
         return
@@ -331,21 +385,28 @@ def seed_target(wasm=False):
         t0 = time.time()
         os.makedirs(tgt, exist_ok=True)
         rc = 0
+        linked = 0
+        no_robocopy = ["*" + s for s in SEED_LINK_SUFFIXES] + list(SEED_LINK_SESSION_FILES)
         for name, is_dir in seed_parts(wasm):
             src = os.path.join(seed, name)
             if not os.path.exists(src) or os.path.exists(os.path.join(tgt, name)):
                 continue
             if is_dir:
                 rc = max(rc, subprocess.call(
-                    ["robocopy", src, os.path.join(tgt, name), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"],
+                    ["robocopy", src, os.path.join(tgt, name), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS",
+                     "/XF"] + no_robocopy,
                     creationflags=CREATE_NO_WINDOW,
                 ))
+                got, failed = _link_seed_files(src, os.path.join(tgt, name))
+                linked += got
+                if failed:
+                    rc = max(rc, 8)
             else:
                 shutil.copy2(src, os.path.join(tgt, name))
         if rc >= 8:
             print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
         else:
-            print(f"warm Rust cache copied in {round(time.time() - t0)} s")
+            print(f"warm Rust cache copied in {round(time.time() - t0)} s ({linked / 1e9:.1f} GB of it shared with the seed by hard link)")
             master_sim, _ = master_sim_info(maps)
             st = read_seed_stamp(stamp_file)
             if master_sim and (not st or st.get("sim") != master_sim):

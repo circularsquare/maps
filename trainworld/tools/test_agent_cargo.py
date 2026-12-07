@@ -514,6 +514,19 @@ class SeedCopyTests(unittest.TestCase):
         self.assertNotIn("wasm32-unknown-unknown", names)
         self.assertIn("wasm32-unknown-unknown", [n for n, _ in agent_cargo.seed_parts(True)])
 
+    def test_links_only_files_rustc_replaces(self):
+        f = lambda p: agent_cargo.seed_file_action(p.split("/"))
+        session = "agent/incremental/trainworld_sim-x/s-abc-def/"
+        for p in ("agent/deps/libserde-1.rlib", "agent/deps/libserde-1.rmeta", session + "dep-graph.bin",
+                  session + "query-cache.bin", session + "work-products.bin", session + "0abc.o", session + "metadata.rmeta"):
+            self.assertEqual(f(p), "link", p)
+        # rewritten in place by cargo, a build script or rustc's ThinLTO step, or a per-tree lock: copied
+        for p in (session + "0abc.pre-lto.bc", session + "thin-lto-past-keys.bin", "agent/incremental/trainworld_sim-x/s-abc.lock",
+                  "agent/.fingerprint/serde-1/lib-serde", "agent/build/serde-1/output", "agent/build/x-1/out/a.o",
+                  "agent/deps/serde-1.d", "agent/deps/sim-1.exe", "agent/deps/sim-1.pdb", "agent/.cargo-lock"):
+            self.assertEqual(f(p), "copy", p)
+        self.assertEqual(f("agent/deps/trainworld_sim-1.0abc.1pytlo9.rcgu.o"), "skip")
+
     def test_passthrough_adds_agent_profile(self):
         f = agent_cargo.cargo_passthrough_args
         self.assertEqual(f(["build", "--lib"]), ["build", "--profile", "agent", "--lib"])
