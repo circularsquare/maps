@@ -110,28 +110,31 @@ impl CycleInput {
         }
     }
 
-    /// Edit `d` of line `id`, not yet routed, as its cheapest cycle on existing track: run 0's path, and its return
-    /// named by the stops `way_stops` gives that path (as the return a later edit keeps is, `keep_continuous_back`).
-    pub fn route_edit(net: &Network, id: u32, d: &LineData) -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-        let inp = Self::of(net, id, d, false)?;
-        let [r0, r1] = net.route_cycle(&inp.runs(), None)?.runs;
-        let mut ld = d.clone();
-        ld.path = r0.clone();
-        ld.sync_views(net);
-        let back = (!r1.is_empty()).then(|| RoutedBack { stops: ld.routed_back_stops(net, id), path: r1 });
-        Some((r0, back))
-    }
-
-    /// Open line `l` running `d` as its cheapest cycle on existing track: `d` takes run 0 as its path, its Auto stops
-    /// settled where the cycle stops, and the return run to keep. None (and `d` as it was) where no cycle closes.
-    pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> Option<RoutedBack> {
-        let inp = Self::of(net, l, d, true)?;
-        let cy = net.route_cycle(&inp.runs(), None).filter(|cy| !cy.runs[0].is_empty() && !cy.runs[1].is_empty())?;
-        crate::track::runs::settle_auto(net, &mut d.runs, &cy.runs);
-        let [r0, r1] = cy.runs;
+    /// Settle routed runs `[r0, r1]` onto `d` (any cleared first exact stop, Auto stops, `d.path` and views) and build
+    /// the stored return when run 1 is non-empty.
+    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+        let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]]);
+        net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
+        if !runs[1].is_empty() {
+            net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
+        }
+        crate::track::runs::settle_auto(net, &mut d.runs, &runs);
+        let [r0, r1] = runs;
         d.path = r0;
         d.sync_views(net);
-        Some(RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
+        (!r1.is_empty()).then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
+    }
+
+    /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
+    pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
+        Self::of(net, l, d, true).and_then(|inp| net.route_cycle(&inp.runs(), None)).map(|cy| cy.runs)
+    }
+
+    /// Line `l` running `d` as its cheapest cycle on existing track, both runs routed: `d` written by `apply_runs`, and
+    /// the return run to keep. None (and `d` as it was) where no such cycle closes.
+    pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> Option<RoutedBack> {
+        let runs = Self::route(net, l, d).filter(|rs| !rs[0].is_empty() && !rs[1].is_empty())?;
+        Self::apply_runs(net, l, d, runs)
     }
 
     /// Without the line's Auto platform preferences (a waypoint edit, whose own picks may be what it moves off).

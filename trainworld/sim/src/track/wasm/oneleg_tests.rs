@@ -1035,7 +1035,11 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     let (w, e) = (station_near(&mut a, 800.0, 3000.0), station_near(&mut a, 3200.0, 3000.0));
     let u = new_line(&mut a, &[w, e]);
     a.w.net.line_back[u as usize] = None;
-    assert!(!a.cycle_run_ops(u, false).is_empty(), "U's runs do not join, so a load joining every line would rewrite it");
+    let mut ud = a.w.net.line_data(u).unwrap();
+    assert!(
+        !a.runs_join(u) && super::crossovers::CycleInput::on_track(&a.w.net, u, &mut ud).is_some(),
+        "U's runs do not join, so a load joining every line would rewrite it"
+    );
     let r = new_line(&mut a, &[p, n, s, q]);
     // (the stops are a view of the runs: each leg's station put in the run against its leg)
     let mut d = a.w.net.line_data(r).unwrap();
@@ -1056,7 +1060,7 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     assert_eq!((b.w.net.line_path(u).to_vec(), b.w.net.line_back[u as usize].clone()), saved_u, "U loads as saved");
 }
 
-/// T-5420: a line on one-way legs routed by the cycle fallback of a refused edit (`CycleInput::route_edit`, as
+/// T-5420: a line on one-way legs routed by the cycle fallback of a refused edit (`CycleInput::on_track`, as
 /// `build_pending_line` and `try_move_pick` take it) has its return named as an edit nearby keeps it, so the next
 /// edit at one of its stations leaves that return where it is.
 #[test]
@@ -1069,10 +1073,10 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
         for stops in [&[p, q][..], &[q, p], &[p, n, s, q], &[p, s, n, q]] {
             let what = format!("right hand {right_hand}, stops {stops:?}");
             let l = new_line(&mut a, stops);
-            let d = a.w.net.line_data(l).unwrap();
-            let Some((path, Some(back))) = super::crossovers::CycleInput::route_edit(&a.w.net, l, &d) else { continue };
-            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
-            let ops = vec![Op::Line { id: l, data: Some(LineData { path, ..d }) }, Op::Back { id: l, back: Some(back.clone()) }];
+            let mut d = a.w.net.line_data(l).unwrap();
+            let Some(back) = super::crossovers::CycleInput::on_track(&a.w.net, l, &mut d) else { continue };
+            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &d.path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
+            let ops = vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back.clone()) }];
             assert_eq!(a.run(Op::Batch(ops)), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");
             // another line's edit at the same end station reroutes the lines there

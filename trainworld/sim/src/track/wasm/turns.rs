@@ -282,16 +282,21 @@ impl TrackApi {
         refused.map_or(Ok(()), Err)
     }
 
-    /// Sketch `cycle_run_ops` for line `l` into `out` when its stored runs do not already join (or `force` after
-    /// laying new crossovers).
-    pub(super) fn sketch_cycle_runs(&mut self, l: u32, force: bool, out: &mut Laid) {
-        let ops = self.cycle_run_ops(l, force);
-        if !ops.is_empty() {
-            if let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) {
-                out.sketched.push(inv);
-                out.ops.extend(ops);
-            }
+    /// Write open line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
+    /// skipping lines whose runs already join unless `force`. Returns whether `l` was rewritten.
+    pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, out: Option<&mut Laid>) -> bool {
+        let Some(mut d) = self.w.net.line_data(l) else { return false };
+        if closed(&d.stops) || d.path.is_empty() || (!force && self.runs_join(l)) {
+            return false;
         }
+        let Some(back) = CycleInput::on_track(&self.w.net, l, &mut d) else { return false };
+        let ops = vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }];
+        let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return false };
+        if let Some(out) = out {
+            out.sketched.push(inv);
+            out.ops.extend(ops);
+        }
+        true
     }
 
     /// Whether existing cycle `cy` already has both arrival-side scissors legs at every Terminal terminus on the track
@@ -328,32 +333,21 @@ impl TrackApi {
         let Some(inp) = CycleInput::line(&self.w.net, l) else { return Ok(()) };
         let before = out.singles.len();
         let res = self.lay_input(&inp, built, mid, out);
-        self.sketch_cycle_runs(l, out.singles.len() > before, out);
+        self.write_cycle_runs(l, out.singles.len() > before, Some(out));
         if refuse { res } else { Ok(()) }
     }
 
-    /// Whether live line `l` closes a cycle on existing track now.
-    pub(super) fn line_cycle_closes(&self, l: u32) -> bool {
-        CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs(), None).is_some())
-    }
-
     /// Line `l`'s stored runs joined as one cycle (`Network::cycle_gap`, invariant I1's rule).
-    fn runs_join(&self, l: u32) -> bool {
+    pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
         let Some((_, back)) = net.back_run(l) else { return false };
         !path.is_empty() && !back.is_empty() && net.cycle_gap(&[path, &back]).is_none()
     }
 
-    /// The ops writing open line `l`'s cheapest existing cycle as its runs, where its stored runs do not join (or `force`).
-    pub(in crate::track::wasm) fn cycle_run_ops(&self, l: u32, force: bool) -> Vec<Op> {
-        let net = &self.w.net;
-        let Some(mut d) = net.line_data(l) else { return vec![] };
-        if closed(&d.stops) || d.path.is_empty() || (!force && self.runs_join(l)) {
-            return vec![];
-        }
-        let Some(back) = CycleInput::on_track(net, l, &mut d) else { return vec![] };
-        vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }]
+    /// Whether live line `l` closes a cycle on existing track now.
+    pub(super) fn line_cycle_closes(&self, l: u32) -> bool {
+        CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs(), None).is_some())
     }
 
     /// The turns at each end of open line `l`'s runs on a piece of 2+ tracks: the track it arrives on and the nearest

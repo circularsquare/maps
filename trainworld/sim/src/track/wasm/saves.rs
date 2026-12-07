@@ -157,8 +157,7 @@ impl TrackApi {
                     // that cannot be leaves the others joined; every other line stays as saved (rule 2)
                     let mut joined = false;
                     for &l in &changed {
-                        let ops = self.cycle_run_ops(l, false);
-                        joined |= !ops.is_empty() && self.w.sketch(Op::Batch(ops), false).is_ok();
+                        joined |= self.write_cycle_runs(l, false, None);
                     }
                     if joined {
                         self.w.reload();

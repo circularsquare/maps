@@ -2237,7 +2237,7 @@ impl TrackApi {
             for l in lines {
                 let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
                 self.ensure_terminal_scissors(l, built, &mut laid);
-                self.sketch_cycle_runs(l, false, &mut laid);
+                self.write_cycle_runs(l, false, Some(&mut laid));
             }
         } else {
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
@@ -2402,19 +2402,11 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 }
             }
             let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();
-            let inp = CycleInput::of(net, *id, &d, false)?;
-            let cy = net.route_cycle(&inp.runs(), None)?;
-            crate::track::runs::settle_auto(net, &mut d.runs, &cy.runs);
-            let [r0, r1] = cy.runs;
-            d.path = r0;
-            d.sync_views(net);
+            let runs = CycleInput::route(net, *id, &d)?;
+            let back = CycleInput::apply_runs(net, *id, &mut d, runs);
             if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_runs, &d.runs) {
                 return None;
             }
-            let back = (!r1.is_empty()).then(|| crate::track::net::RoutedBack {
-                stops: d.routed_back_stops(net, *id),
-                path: r1,
-            });
             let extra = if back.is_some() {
                 Some(Op::Back { id: *id, back })
             } else if *drop_back || had_back {
@@ -2493,16 +2485,8 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     v.s = s;
                 }
             }
-            let inp = CycleInput::of(net, *id, &d, false)?;
-            let cy = net.route_cycle(&inp.runs(), None)?;
-            crate::track::runs::settle_auto(net, &mut d.runs, &cy.runs);
-            let [r0, r1] = cy.runs;
-            d.path = r0;
-            d.sync_views(net);
-            let back = (!r1.is_empty()).then(|| crate::track::net::RoutedBack {
-                stops: d.routed_back_stops(net, *id),
-                path: r1,
-            });
+            let runs = CycleInput::route(net, *id, &d)?;
+            let back = CycleInput::apply_runs(net, *id, &mut d, runs);
             Some((*id, d, Some(Op::Back { id: *id, back })))
         }
     }

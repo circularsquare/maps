@@ -286,25 +286,23 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !reroute { continue; }
             }
-            let (new_r0, new_back) = if let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
+            let runs = if let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
                 let cr = oc.runs();
                 let cy = net.route_cycle(&cr, None)?;
                 let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
                 if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
                 Some(cy)
             }) {
-                let [r0, r1] = cy.runs;
-                (r0, (!r1.is_empty()).then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 }))
-            } else if why == Why::Broken { let Some(r) = fallback_route(net, l, &d) else { continue }; r } else { continue };
-            let new_bp = new_back.as_ref().map(|b| b.path.clone()).unwrap_or_default();
-            let path_changed = new_r0 != d.path || new_bp != old_back;
+                cy.runs
+            } else if why == Why::Broken {
+                let Some((r0, b)) = fallback_route(net, l, &d) else { continue };
+                [r0, b.map_or_else(Vec::new, |b| b.path)]
+            } else { continue };
+            let path_changed = runs[0] != d.path || runs[1] != old_back;
             if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
-                d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&new_r0));
+                d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
             }
-            d.path = new_r0;
-            settle_auto(net, &mut d.runs, &[d.path.clone(), new_bp]);
-            d.sync_views(net);
-            let back = new_back.map(|b| RoutedBack { stops: d.routed_back_stops(net, l), path: b.path });
+            let back = CycleInput::apply_runs(net, l, &mut d, runs);
             ops.push(Op::Line { id: l, data: Some(d) });
             ops.push(Op::Back { id: l, back });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }

@@ -4,8 +4,8 @@
 use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{Arrived, Candidates, PathEntry, RoutedBack, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill_with_path, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at, settle_auto, simple_asymmetric};
+use crate::track::net::{Arrived, Candidates, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
+use crate::track::runs::{Pin, RunStop, Runs, autofill_with_path, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at, simple_asymmetric};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
@@ -410,11 +410,6 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
     Some([p0, p1])
 }
 
-/// `d`'s runs as its cheapest cycle on the track there is (`route_cycle`).
-fn route_cycle_runs(net: &Network, id: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
-    CycleInput::of(net, id, d, false).and_then(|inp| net.route_cycle(&inp.runs(), None)).map(|cy| cy.runs)
-}
-
 /// Whether `d` is a simple line its stops and `ones` describe: no Pinned stop but a player's one-way stop (one run
 /// only, no platform), which `rules().ones` carries.
 pub(super) fn routes_simply(d: &LineData) -> bool {
@@ -460,15 +455,16 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Opt
     let moved = net.line_data(id).is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
     let now = turns(net.line_path(id)) + net.back_run(id).map_or(0, |b| turns(&b.1));
     let fits = |rs: &[Vec<PathEntry>; 2]| !moved || turns(&rs[0]) + turns(&rs[1]) <= now;
+    let cycle = || CycleInput::route(net, id, d).filter(fits);
     let simple = routes_simply(d);
     if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten().filter(|(ld, _)| !moved || turns(&ld.path) <= now) {
         return Some(r);
     }
     let runs = if simple {
-        route_runs(net, id, d, false).filter(fits).or_else(|| route_cycle_runs(net, id, d).filter(fits))
+        route_runs(net, id, d, false).filter(fits).or_else(cycle)
     } else {
         // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
-        route_cycle_runs(net, id, d).filter(fits).or_else(|| route_runs(net, id, d, false).filter(fits)).or_else(|| route_runs(net, id, d, true).filter(fits))
+        cycle().or_else(|| route_runs(net, id, d, false).filter(fits)).or_else(|| route_runs(net, id, d, true).filter(fits))
     };
     runs.map(|rs| {
         let mut ld = d.clone();
@@ -477,21 +473,14 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Opt
     })
 }
 
-/// `d` settled on its routed runs `[r0, r1]` (Auto stops take the platforms they stop at), and the `Op::Back` going
-/// with it: run 1 kept as routed where the line's runs are its own (exact, a Pinned return stop, asymmetric), else
-/// left to `run_line_turnbacks` to find, dropping any return run the line had.
-fn settle_routed(net: &Network, id: u32, d: &mut LineData, [r0, r1]: [Vec<PathEntry>; 2]) -> Option<Op> {
-    let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&r0, &r1]);
-    net.fill_first_exact_stop(&mut d.runs[0], in0, &r0);
-    if !r1.is_empty() {
-        net.fill_first_exact_stop(&mut d.runs[1], in1, &r1);
-    }
-    settle_auto(net, &mut d.runs, &[r0.clone(), r1.clone()]);
-    d.path = r0;
-    d.sync_views(net);
-    let keep = !r1.is_empty() && (d.exact || d.runs[1].iter().any(RunStop::is_pinned) || simple_asymmetric(net, &d.runs, &d.path, d.one_way));
+/// `d` written on its routed runs `[r0, r1]` (`CycleInput::apply_runs`), and the `Op::Back` going with it: run 1 kept
+/// as routed where the line's runs are its own (exact, a Pinned return stop, asymmetric), else left to
+/// `run_line_turnbacks` to find, dropping any return run the line had.
+fn settle_routed(net: &Network, id: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<Op> {
+    let back = CycleInput::apply_runs(net, id, d, runs);
+    let keep = back.is_some() && (d.exact || d.runs[1].iter().any(RunStop::is_pinned) || simple_asymmetric(net, &d.runs, &d.path, d.one_way));
     if keep {
-        return Some(Op::Back { id, back: Some(RoutedBack { stops: d.routed_back_stops(net, id), path: r1 }) });
+        return Some(Op::Back { id, back });
     }
     let had_back = net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
     had_back.then_some(Op::Back { id, back: None })
