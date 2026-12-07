@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5584 [P2] {L:region-redraws} Dense countryside gets bigger zones (2026-12-07): closed without code: Her 12-07: no bigger zones; aim for a middle ground between population and area, which merging the super dense zones already gives.
+- T-5597 [P2] {L:map-look} Extend Zen Maru with the letters map labels lack (2026-12-07): Extended Zen Maru (Zen Maru Gothic TW, OFL kept) for map glyphs; Neon PASS; her OK 12-07. Panels follow as T-5623. notes/T-5597.md.
+- T-5618 [P3] {L:cleanup} Translation merge rewrites whole language files (2026-12-07): l10n-write.mjs editJson shared by merge and drop; byte-identical rewrite test; unchanged merge leaves no diff. notes/T-5618.md.
 - T-5615 [P2] {L:checks} Resume a worker stopped by a refused command (2026-12-07): claude_agent.py resume <name> [--note]; same run folder and record; brief tells workers they will be resumed; 4 tests; real resume untried. notes/T-5615.md.
 - T-5617 [P2] {L:map-look} Say trips, not legs, in the trip panel (2026-12-07): 14 English strings and their translations now say trips; legs stays only for a route's walks and rides (closed-route hover, asked her). notes/T-5617.md.
 - T-5616 [P1] {L:checks} Older runs that wrote no code count as reviews (2026-12-07): agent_tokens.py backfill (also run by sync) fills changed with its evidence source; unknown stays counted; test added. notes/T-5616.md.

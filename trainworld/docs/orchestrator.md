@@ -75,6 +75,8 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
   apologetic, normal capitalization; closing waits for her OK on it.
 - **Text goes through Neon before she sees it** (her 12-06): any player string, changelog item or other text put to her for review gets a Gemini Neon pass first (style guide: `docs/text-style.md`).
 - **Test asks say how complete the fix is** (her 12-06): asking her to test a partial fix is fine; say "partly fixed" and what still shows until the rest lands.
+- **Questions about the future never block** (her 12-07): "once this days-long task is done, should we do X?" is not a question for now. Pick the sensible default, record it, carry on, and mention it to her later; never hold work or list it as waiting on her.
+- **Worker permissions** (her 12-07): when you think a worker should be allowed a command, give it to them (`tools/worker_allowlist.py` and the worker settings), don't route around it with helpers or stall the task. The only condition: someone else sanity-checks the new permission before it goes in (a Neon or Opus review of the rule: what it allows, what it could write or delete). Tell her afterwards in one line. A worker refused a command it should have: add the permission, then resume the worker (`claude_agent.py resume`). Workers may run read-only reproductions of a failing build step on real data.
 - **Her lasting calls** go in DECISIONS.md when she makes them (what qualifies: its top); temporary holds go on the tasks.
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 - **Her asks aren't gospel** (11-29: "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know"): say so and ask her intent before building.

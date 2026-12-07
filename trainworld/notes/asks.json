@@ -1,33 +1,5 @@
 [
   {
-    "id": "a-2026-12-07-5",
-    "title": "After Japan, Europe and China are re-solved, should",
-    "text": "Ask Anita: After Japan, Europe and China are re-solved, should the rest of the world be re-solved right away with no cut and the default curve (about 2 days of the machine, est.), or should each country take the new rule at its next rebuild? Fable and I would let them follow at their next rebuild. (from r-11d1e5c3 T-5548, report)",
-    "since": "2026-12-07",
-    "by": "maps-52"
-  },
-  {
-    "id": "a-2026-12-07-6",
-    "title": "Make the countryside zones bigger (0.75M–2M people, now",
-    "text": "Ask Anita: Make the countryside zones bigger (0.75M–2M people, now 0.5M–1.5M) in regions with 400+ people per km²? That changes Bangladesh 134→91 zones, Pakistan's Punjab 90→79, Java/Bali 53→45, Egypt's Nile 53→36, the Philippines 33→24, Vietnam's deltas 27→16, Fergana 8→6 and Algeria 4→2: 414→311 zones, about 5.5 hours of rebuilds, with zone successors for saves. Or use a cut of 300 per km² (533→388)? (from r-718e13a5 T-5584, report)",
-    "since": "2026-12-07",
-    "by": "maps-52"
-  },
-  {
-    "id": "a-2026-12-07-7",
-    "title": "the game doesn't know where a long-distance traveller",
-    "text": "Ask Anita: the game doesn't know where a long-distance traveller lives, so with counting both ways, selecting all of a city's homes now shows as many long trips to another city as the two whole cities have between them, and the combined homes-and-destinations view shows twice that. Is that acceptable? I'd keep it, since it only shows on very large selections. (from r-9412298b T-5594, report)",
-    "since": "2026-12-07",
-    "by": "maps-52"
-  },
-  {
-    "id": "a-2026-12-07-11",
-    "title": "Let pipeline workers reproduce on real data",
-    "text": "A third try on the Iraq geometry fix (T-5609) set off the retry warning. Both earlier tries fixed the code blind: the worker allowlist refused their scripts that would rerun the failing build step on real data (the same happened for the Uzbekistan fix, T-5606), so neither could see the actual error, and Neon failed both. Workflow change to consider: allow workers to run a read-only reproduction script against the main data folder (it reads the inputs, stops at the failing step, writes only to the worker's scratch folder), or have an orchestrator helper run the repro before a pipeline fix starts. I'd do the second now (no permission change) and the first only if you want. What I changed meanwhile: the third try uses one safe wrapper for every geometry operation and must test the exact kind of failure seen. OK?",
-    "since": "2026-12-07",
-    "by": "maps-3c"
-  },
-  {
     "id": "a-2026-12-07-12",
     "title": "Closed-route hover wording",
     "text": "The trip panel now says trips instead of legs everywhere (landed, 16 languages). One hover keeps \"legs\" because there it means the walks and rides inside one route: \"Click to see its legs and effective time\". Change it to \"Click to see walks, rides and effective time\"? (Neon also suggested \"steps\", which can read like walking.)",

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c412",
+      "text": "Map labels keep the rounded map font for accented letters too, including Vietnamese, Polish, Czech, Romanian and Turkish, instead of falling back to a plain font.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5597",
+      "by": "maps-3c",
+      "at": "2026-12-07T13:18:04Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
       "id": "c411",
       "text": "Track edits that leave two matching pieces of track meeting under a platform now join them in the same edit, as placing a station does, instead of refusing the edit. This covers removing a speed limit, Construct, passing loops and lengthening a platform, and its preview shows the same. Old saves keep a passing loop drawn beside a double track.",
       "edited": null,

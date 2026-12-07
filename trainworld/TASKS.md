@@ -481,9 +481,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
-- T-5597 [P2] {L:map-look} Extend Zen Maru with the letters map labels lack
-  - Context: Her 12-07: keep the cute map font and extend it ourselves. research/font-extension.md: 216 missing letters (Vietnamese, Latin Extended-A, Romanian), about 10 new marks drawn with fontTools and skia-pathops, OFL with no reserved name, glyph files need build_pbf_glyphs (cargo install). About 2.5-3 h over 3-4 agents.
-  - Goal: Every Latin-script place name on the map draws in one rounded font, checked on a proof sheet and real labels at zooms 6-12.
+- T-5623 [P2] {L:map-look} Extended Zen Maru in the panels and station names
+  - Context: Her 12-07: "lets put it in the panels too." T-5597 extended Zen Maru for map labels (glyphs.py, pipeline/zenmaru_ext.py). Use the same extended font for panels and station names, regular and bold, in place of Nunito's Vietnamese subset (T-5581); research/font-extension.md estimates 45-60 minutes.
+  - Goal: Panels and station names show accented and Vietnamese letters in the same rounded font as the map.
+- T-5624 [P2] {L:map-look} Combined homes-and-destinations view may count trips twice (taking, 2026-12-07, agent combined-view-count)
+  - Context: T-5594 report: with long trips counted both ways, selecting all of a city's homes shows the two cities' whole long-trip total, but the combined homes-and-destinations view shows twice that. Her 12-07: "i dont understand why the behavior only shows on large selections". Check whether that view counts a trip from both ends at any selection size; fix it if so.
+  - Goal: The combined view counts each trip once at every selection size.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -648,9 +651,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
   - Context: Post-T-5414 1-shot deletion plan (~ -730 net lines, keeping save-decode skip) ready in notes/T-5501-prep.md.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
-- T-5618 [P3] {L:cleanup} Translation merge rewrites whole language files
-  - Context: T-5617 (12-07): merging 14 changed strings rewrote every messages/ and sources/ language file whole (about 47,000 lines changed, keys reordered), which conflicts with any other text change; a helper rebuilt the files with only the changed keys. Find which step (l10n.mjs or the agent) reorders keys and make it keep the file's order and newlines.
-  - Goal: A text change touches only the changed keys in each language file.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -685,7 +685,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P3] {L:borders} {after:the rebuild queue} Drop the city-line cut and fit distance curves to censuses
+- T-5548 [P3] {L:borders} {after:the rebuild queue} Drop the city-line cut and fit distance curves to censuses (taking, 2026-12-07, agent border-stage-a)
   - Context: Her 12-07 (notes/border-falloff-question.md, with Carbon's corrections in artifacts/trainworld/gemini/border-falloff-carbon.md): no cut at city lines anywhere; fit commute distance curves to travel censuses, a default (maybe by income) elsewhere; US state cut 0.3; country borders keep theirs; delete fade and continuous-city list.
   - Goal: Commuters between zones follow one smooth distance curve, at or a bit under each travel census (her undershoot rule, within 25%).
   - Other: notes/T-4053.md
@@ -721,9 +721,6 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
 - T-5582 [P2] {L:region-redraws} Vietnam's zones may be too small
   - Context: Her 12-06: players say Vietnam's regions are too small, especially the smaller ones south of Ho Chi Minh City (Mekong Delta). Compare them with our standard zone criteria and with similar countries before changing anything.
   - Goal: A comparison of Vietnam's zones with our criteria and peers, and a plan to merge any that fall short.
-- T-5584 [P2] {L:region-redraws} Dense countryside gets bigger zones
-  - Context: Her 12-06: yes to a dense-countryside zone rule, a bit weaker than China and India's (1M-2.5M). Proposed: countryside above a density threshold uses 0.75M-2M people per zone. First list which countries and zones it would change (Vietnam's Mekong Delta, likely Bangladesh, Java, the Nile delta), with machine hours to rebuild, before any plan edit. notes/T-5582.md.
-  - Goal: Mekong Delta zones grow to about twice today's area; every changed country is listed before rebuilds.
 - T-1258 [P3] {L:jobs-places} {after:China rebuild} Medical sites in China's countryside
   - Context: China's countryside packs hold few OSM medical sites (cnu: one hospital for 2.1M people), so in 528 of 742 packs most zones send every medical outing to a neighbour pack, 63-165 km off in the worst 25.
   - Goal: Most medical trips stay in their own county, from a fallback such as county seats or the capped beds spread.
