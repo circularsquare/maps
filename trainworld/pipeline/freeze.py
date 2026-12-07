@@ -5,6 +5,9 @@
     python -I pipeline/freeze.py check [stamp] [--root DIR]           every frozen file still as frozen
     python -I pipeline/freeze.py build [stamp] [--tree DIR] [--out DIR] [--root DIR]
                                                                       the tree's app built on the freeze
+    python -I pipeline/freeze.py shipped [--root DIR]                 ids once shipped the registry lacks: pending, lost (json)
+    python -I pipeline/freeze.py seed-shipped [--root DIR]            (re)write pipeline/zones_shipped.json from HEAD and
+                                                                      every freeze, keeping the ids it holds
 
 A freeze is `data/frozen/<stamp>/`: `packs/` holds hard links to every file a production build
 copies from data/packs (vite.config.ts: each registered zone's five files,
@@ -18,8 +21,10 @@ The runner freezes at the end of every run whose join ended clean, holding the p
 (`--locked`), after committing the game json it wrote (run_commit.py, T-4760), so a freeze matches a commit. By hand, a freeze takes the packs and registry locks, waits for gates under way and
 refuses while a run is live, unless --force. The newest KEEP freezes stay. A registered zone
 missing a file stops the freeze (it would not be a good state), and so does a registry that lacks a zone
-HEAD's registry ships and zone-successors.json does not name (T-4767: a zone being rebuilt is out of the
-registry on purpose until it gates, and a freeze taken then would publish saves naming it into nothing).
+ever shipped, unless its successor chain (zone-successors.json) ends at a registered zone or an entry of none
+(T-5705, `classify`): a lacking zone is pending while its chain ends at a plan row being rebuilt, else lost, and
+either stops a freeze (a freeze taken then would publish saves naming it into nothing). Ever shipped (`baseline`) is
+pipeline/zones_shipped.json (in git, written by every run commit) with HEAD's and the newest freeze's registries.
 `--force` freezes anyway; `build` has no override.
 
 `build`: in the tree (default maps/.tw-snap, the snapshot of a commit) the freeze's four game files
@@ -48,6 +53,7 @@ MAPS = ROOT.parent
 KEEP = 3
 GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
+SHIPPED = "pipeline/zones_shipped.json"
 
 
 def frozen_dir(root):
@@ -97,6 +103,101 @@ def unshipped(have, repo, rev="HEAD", table=None):
     return sorted(c["id"] for c in shipped["cities"] if c["id"] not in have and c["id"] not in table)
 
 
+def shipped_row(c):
+    return {"name": c.get("name", ""), "center": c.get("center") or [c["origin"]["lon"], c["origin"]["lat"]]}
+
+
+def read_shipped(root):
+    f = Path(root) / SHIPPED
+    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+
+
+def write_shipped(root, rows):
+    """One id a line, so a commit's diff shows the ids it adds and drops."""
+    f = Path(root) / SHIPPED
+    tmp = f.with_suffix(".part")
+    body = ",\n".join(f" {json.dumps(z)}: {json.dumps(rows[z], ensure_ascii=False)}" for z in sorted(rows))
+    tmp.write_text("{\n" + body + "\n}\n", encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def registry_rows(regs):
+    """id -> shipped_row, the first registry naming an id giving its row."""
+    out = {}
+    for reg in regs:
+        for c in reg["cities"]:
+            out.setdefault(c["id"], shipped_row(c))
+    return out
+
+
+def baseline(root):
+    """T-5705: id -> {name, center} of every zone ever shipped: pipeline/zones_shipped.json (in git: it remembers an id a
+    commit dropped mid-rebuild), HEAD's registry (a landing commits registry.json without run_commit) and the newest
+    freeze's registry. None when the file or HEAD's registry cannot be read: the callers refuse then, as a check that
+    skips itself checks nothing."""
+    rows, head = read_shipped(root), git_json(root, "HEAD", "app/src/game/registry.json")
+    if rows is None or head is None:
+        return None
+    fs = freezes(root)
+    return {**rows, **registry_rows([head, *([json.loads((fs[0] / "game/registry.json").read_text(encoding="utf-8"))] if fs else [])])}
+
+
+def seed_shipped(root):
+    """The one-time seed of zones_shipped.json, and its rebuild if it is ever lost: HEAD's registry and every freeze's."""
+    regs = [git_json(root, "HEAD", "app/src/game/registry.json")] + [json.loads((p / "game/registry.json").read_text(encoding="utf-8")) for p in freezes(root)]
+    if regs[0] is None:
+        sys.exit("HEAD's registry cannot be read through git")
+    rows = {**(read_shipped(root) or {}), **registry_rows(regs)}
+    write_shipped(root, rows)
+    return rows
+
+
+def rebuilding(root):
+    """Plan rows a gate will register (with units, not shipped): planned, held, built, gated or parked."""
+    f = Path(root) / "pipeline/world_plan.json"
+    plan = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {"metros": []}
+    return {r["id"] for r in plan["metros"] if r.get("units") and r.get("status") != "shipped"}
+
+
+def classify(have, root, base):
+    """T-5705: (pending, lost), the ids of the baseline `base` that `have` (a registry's ids) lacks, each followed through
+    zone-successors.json as saveFile's zoneNow does. Ending at a registered zone or an entry of none: resolved (in
+    neither list). Ending at a row being rebuilt (`rebuilding`): pending, as its gate puts it back. Anything else (a
+    shipped row the registry lacks, no row and no entry, a loop): lost. None when the baseline could not be read."""
+    if base is None:
+        return None
+    f = Path(root) / "app/src/game/zone-successors.json"
+    table = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    rows = rebuilding(root)
+    pending, lost = [], []
+    for zid in sorted(set(base) - set(have)):
+        z, seen = zid, set()
+        while z is not None and z not in have and z in table and z not in seen:
+            seen.add(z)
+            z = table[z]
+        if z is not None and z not in have:
+            (pending if z in rows and z not in seen else lost).append(zid)
+    return pending, lost
+
+
+def shipped_message(got, what, base):
+    """Why `what` refuses on (pending, lost) ids of `base` (classify's result, or what of it refuses), in words; None
+    when nothing refuses it."""
+    if got is None:
+        return f"{what}: {SHIPPED} or HEAD's registry cannot be read, so a zone once shipped could be missing"
+    pending, lost = got
+    def named(ids):
+        return ", ".join(f"{base[z]['name']} ({z})" for z in ids[:12]) + (" ..." if len(ids) > 12 else "")
+    parts = []
+    if lost:
+        parts.append(f"lacks {len(lost)} zone{'s' if len(lost) > 1 else ''} once shipped that no successor or plan row being "
+                     f"rebuilt accounts for: {named(lost)}. If dropping them is meant, run python pipeline/zone_successors.py")
+    if pending:
+        parts.append(f"lacks {len(pending)} zone{'s' if len(pending) > 1 else ''} being rebuilt, parked or planned: {named(pending)}. "
+                     f"Their gates put them back: wait for that, then freeze again")
+    return f"{what} " + "; and ".join(parts) if parts else None
+
+
 def lacks_message(lost, what, rev):
     if lost is None:
         return f"{what}: {rev}'s registry cannot be read through git, so a zone it ships could be missing"
@@ -134,7 +235,8 @@ def _freeze(root, label, force):
     t0 = time.time()
     files, missing = build_files(root)
     have = {c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}
-    problem = lacks_message(unshipped(have, root), "not frozen: registry.json", "HEAD")
+    base = baseline(root)
+    problem = shipped_message(classify(have, root, base), "not frozen: registry.json", base)
     if problem and not force:
         sys.exit(problem + "; --force freezes anyway")
     if problem:
@@ -285,6 +387,14 @@ def main(argv):
         for p in freezes(root):
             man = json.loads((p / "manifest.json").read_text(encoding="utf-8"))
             print(f"{p.name}  {man['label'] or '-':24} {man['zones']} zones, {len(man['files'])} files{'  ' + str(len(check(p))) + ' changed' if check(p) else ''}")
+    elif cmd == "shipped":
+        base = baseline(root)
+        got = classify({c["id"] for c in shared_lock.read_json(root / "app/src/game/registry.json")["cities"]}, root, base)
+        if got is None:
+            sys.exit(shipped_message(None, "shipped", base))
+        print(json.dumps({"shipped": len(base), "pending": got[0], "lost": got[1]}))
+    elif cmd == "seed-shipped":
+        print(f"{len(seed_shipped(root))} zones in {root / SHIPPED}")
     elif cmd == "check":
         p = pick(root, pos[1] if len(pos) > 1 else None)
         bad = check(p)

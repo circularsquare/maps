@@ -126,7 +126,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Zones removed** (T-1053): a replan, merge or re-split that takes zone ids out of the registry
   (a parked row of an earlier commit included) ends, once `zone_outlines.py` has rewritten the
   outlines, with `venv\Scripts\python.exe -I trainworld\pipeline\zone_successors.py` (seconds): each
-  id in HEAD's registry and not the working one's gets its successor in
+  id ever shipped (`freeze.baseline`, "Freeze" below) and not in the working registry, a plan row being rebuilt
+  excepted, gets its successor in
   `app/src/game/zone-successors.json`, the zone now under its old centre, so saves naming it load
   ([architecture.md](architecture.md) 11). `--set wnd=nlc` picks one by hand, `--set wnd=` none,
   `--spec <plan edit>.json` its `retire` map (a pick may name a plan row not yet gated), and a call with
@@ -287,12 +288,15 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Run commit** (T-4760): a run, join, market step and reseam commit the tracked game json they wrote when they end, and a
   freeze commits it first, so the main tree's json is dirty only while a run is going and a freeze always matches a commit.
   `pipeline/run_commit.py` holds the one list of files (`OUTPUTS`: the four `freeze.GAME` files, `realms.json`,
-  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`, `pipeline/world_plan.json`, `borders.json`) and commits
+  `start-difficulty.json`, `countryIncome.json`, `zone-successors.json`, `pipeline/world_plan.json`, `borders.json`,
+  `pipeline/zones_shipped.json`) and commits
   the changed ones with explicit paths and one sentence ("<batch>: the game json the run wrote (...)"), holding `data/work/landing.lock` so it
   never meets a landing's merge (it waits up to 30 minutes for a live landing). It leaves the files dirty, and says so in the
   run's report, when another run is live (the last run to end commits them all), HEAD is not master, a merge window is open,
-  or the registry lacks a zone HEAD's registry ships that `zone-successors.json` does not name (the freeze's own refusal,
-  T-4767); `python -I pipeline/run_commit.py [label] [--force] [--dry]` commits by hand after that. A `--root` scratch run
+  or a zone once shipped is lost (below); `python -I pipeline/run_commit.py [label] [--force] [--dry]` commits by hand after
+  that. A zone being rebuilt does not stop a commit: before committing it rewrites `pipeline/zones_shipped.json`, the list
+  of every zone id ever shipped less those a successor resolves, so the id stays remembered in git once HEAD's registry
+  drops it (T-5705). A `--root` scratch run
   never commits. A rebuild-queue job that ends clean after writing data commits the same way, and freezes when it ran under the packs lock
   (`tools/rebuildq.py`); a failed job's json stays dirty for a person to judge. `start_difficulty.py` and `zone_successors.py`,
   run by hand, leave their file dirty: `run_commit.py` commits them, or the next run does.
@@ -301,9 +305,14 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   included, T-2054) into
   `data/frozen/<stamp>/` (seconds, no space; the newest three kept). A publish during a later
   batch builds on it (`freeze.py build`, then `tools/deploy.py --dist`), so it never waits for one.
-  A freeze (and a build on one, and `snap8800` with a named freeze) refuses a registry that lacks a zone HEAD's registry ships
-  unless `zone-successors.json` names it (T-4767): a zone mid-rebuild is out of the registry until its gate puts it back,
-  so wait and freeze again; if dropping it is intended, run `pipeline/zone_successors.py` first. `freeze.py --force` freezes anyway; a build has no override.
+  Every zone id ever shipped (`zones_shipped.json`, HEAD's and the newest freeze's registries: `freeze.baseline`) that the
+  working registry lacks is followed through `zone-successors.json` (`freeze.classify`, T-5705): ending at a registered
+  zone or an entry of none it is resolved; ending at a plan row being rebuilt (units, not shipped) it is pending; else
+  (a shipped row the registry lacks, no row and no entry, a loop) it is lost. A freeze refuses pending and lost ids, a
+  commit lost ones only: a zone mid-rebuild is out of the registry until its gate puts it back, so wait and freeze
+  again; if dropping a zone is intended, run `pipeline/zone_successors.py` first. `freeze.py shipped` lists both.
+  A build on a freeze and `snap8800` with a named freeze refuse a freeze registry that lacks a zone the commit's registry
+  ships and its `zone-successors.json` does not name (T-4767). `freeze.py --force` freezes anyway; a build has no override.
 - **Clean up**: the region's `.osm.pbf` files and the OSM caches the runner made go once the
   region is done (`--keep-downloads` keeps them); caches already on disk before, and the small
   `.admin.fgb`, stay.

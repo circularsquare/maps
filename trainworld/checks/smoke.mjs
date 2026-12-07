@@ -11,7 +11,7 @@
 // (no menu) loads; in another ?new=1 game a line over dead space and one in Tokyo reach a final (T-845); the real save (T-007-real-nyc.save) imported into it has 109 lines,
 // 1,756 stations and about 4,510.3 km of track; demand reaches a final result; Homes draws local
 // bubbles in the bare new game and on the real save (T-994); a click on a station
-// and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: picking-stacking, station-geometry, preview-strokes, station-complexes, removed-zone-ids (every zone removed since HEAD has a successor), t5495-clock-msg-table, and the others in the list
+// and on a train picks them; with phone settings (intercity trips off, one worker) two long lines in a sandbox game leave demand running (T-4372); no console or page error, no GL error. Node: picking-stacking, station-geometry, preview-strokes, station-complexes, removed-zone-ids (no zone ever shipped is lost), t5495-clock-msg-table, and the others in the list
 // below; loan-schedule runs with --experimental-strip-types (it imports app .ts).
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';

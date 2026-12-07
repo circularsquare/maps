@@ -12,9 +12,13 @@ that wrote data and ended clean. It commits the changed files of the list with e
 
 - another world run is live (its rows may be registered and not yet joined): the last run to end commits them all;
 - HEAD is not master (a tree), or a merge window (agent-tree.mjs hold) is open, since master is to stand still in one;
-- the registry lacks a zone HEAD's registry ships that zone-successors.json does not name (freeze.unshipped, T-4767), the
-  state a freeze refuses too: commit it by hand with --force once the loss is meant;
+- the registry lacks a zone once shipped that is lost: no successor chain ends at a registered zone, an entry of none or
+  a plan row being rebuilt (freeze.classify, T-5705); a zone being rebuilt (pending) passes, as zones_shipped.json keeps
+  its id after the commit drops it from HEAD. Commit by hand with --force once the loss is meant;
 - landing.lock stays held by a live landing for 30 minutes.
+
+Before committing it writes pipeline/zones_shipped.json (in OUTPUTS): every id once shipped (freeze.baseline) less those
+a successor resolves, so the ids a freeze or commit must account for stay in git after HEAD's registry drops them.
 """
 import contextlib
 import datetime
@@ -33,7 +37,7 @@ import shared_lock  # noqa: E402
 GAME_DIR = "app/src/game"
 OUTPUTS = (*(f"{GAME_DIR}/{g}" for g in freeze.GAME),
            f"{GAME_DIR}/realms.json", f"{GAME_DIR}/start-difficulty.json", f"{GAME_DIR}/countryIncome.json",
-           f"{GAME_DIR}/zone-successors.json", "pipeline/world_plan.json", "pipeline/borders.json")
+           f"{GAME_DIR}/zone-successors.json", "pipeline/world_plan.json", "pipeline/borders.json", freeze.SHIPPED)
 WAIT_S = 30 * 60
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -133,12 +137,19 @@ def commit(root, label, ignore=(), force=False, dry=False, say=None, wait_s=WAIT
                 changed, new = dirty(repo, rels)  # again, under the locks
                 if not changed:
                     return "nothing to commit", None
-                names = [Path(p).name for p in changed]
-                reg = root / GAME_DIR / "registry.json"
-                have = {c["id"] for c in shared_lock.read_json(reg)["cities"]} if reg.exists() else None
-                lost = freeze.lacks_message(freeze.unshipped(have, root), "registry.json", "HEAD") if have is not None else None
+                reg = shared_lock.read_json(root / GAME_DIR / "registry.json")
+                have = {c["id"] for c in reg["cities"]}
+                base = freeze.baseline(root)
+                got = freeze.classify(have, root, base)
+                lost = freeze.shipped_message(got and ([], got[1]), "registry.json", base)
                 if lost and not force:
                     return "not committed", f"{lost}; the files stay dirty (python -I pipeline/run_commit.py {label!r} --force commits them)"
+                if got is not None and not dry:
+                    # pending and lost ids stay in the list, so a commit that drops them from HEAD still remembers them
+                    keep = {*have, *got[0], *got[1]}
+                    freeze.write_shipped(root, {**{z: r for z, r in base.items() if z in keep}, **freeze.registry_rows([reg])})
+                    changed, new = dirty(repo, rels)
+                names = [Path(p).name for p in changed]
                 msg = f"{label}: the game json the run wrote ({', '.join(names)})"
                 if dry:
                     return f"would commit: {msg}", None

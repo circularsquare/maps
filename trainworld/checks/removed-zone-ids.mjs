@@ -1,21 +1,20 @@
 // Run from maps: node trainworld/checks/removed-zone-ids.mjs
-// Saves naming removed zones (T-1053): every zone id HEAD's registry has and the working one lacks
-// has an entry in game/zone-successors.json (else: python trainworld/pipeline/zone_successors.py),
-// every successor's chain ends in a registered zone or a plan row not yet gated (pipeline/zone_successors.py's
-// `dead`, the rule its `chosen` writes by), and saveFile's `zoneNow` and `currentZones` map a header's zone ids
-// as docs/architecture.md 11 says.
+// Saves naming removed zones (T-1053): no zone ever shipped is lost (pipeline/freeze.py `classify`: each
+// id once shipped the working registry lacks follows zone-successors.json to a registered zone, an entry of none or
+// a plan row being rebuilt; else: python trainworld/pipeline/zone_successors.py), every successor's chain ends in a
+// registered zone or a plan row not yet gated (pipeline/zone_successors.py's `dead`, the rule its `chosen` writes
+// by), and saveFile's `zoneNow` and `currentZones` map a header's zone ids as docs/architecture.md 11 says.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { loadApp } from './lib.mjs';
 
 const REG = 'trainworld/app/src/game/registry.json';
-const ids = (reg) => new Set(reg.cities.map((c) => c.id));
-const have = ids(JSON.parse(readFileSync(REG, 'utf8')));
+const have = new Set(JSON.parse(readFileSync(REG, 'utf8')).cities.map((c) => c.id));
 const table = JSON.parse(readFileSync('trainworld/app/src/game/zone-successors.json', 'utf8'));
-const head = ids(JSON.parse(execFileSync('git', ['show', `HEAD:${REG}`], { encoding: 'utf8', maxBuffer: 1 << 28 })));
-const gone = [...head].filter((z) => !have.has(z) && !(z in table));
-assert.deepEqual(gone, [], `zones removed since HEAD with no successor: ${gone.join(' ')}; run python trainworld/pipeline/zone_successors.py`);
+const PY = existsSync('venv/Scripts/python.exe') ? 'venv/Scripts/python.exe' : 'python';
+const shipped = JSON.parse(execFileSync(PY, ['-I', 'trainworld/pipeline/freeze.py', 'shipped'], { encoding: 'utf8', windowsHide: true }));
+assert.deepEqual(shipped.lost, [], `zones once shipped, now lost (no successor, no plan row being rebuilt): ${shipped.lost.join(' ')}; run python trainworld/pipeline/zone_successors.py`);
 const rows = new Set(JSON.parse(readFileSync('trainworld/pipeline/world_plan.json', 'utf8')).metros.filter((r) => r.units && Object.keys(r.units).length).map((r) => r.id));
 const lost = Object.keys(table).filter((start) => {
   const seen = new Set();
@@ -71,4 +70,4 @@ const world = JSON.parse(readFileSync(REG, 'utf8')).world;
 assert.ok(isThisWorld({ ...h, region: undefined, cities: undefined }));
 assert.ok(isThisWorld({ ...h, region: world }));
 assert.ok(!isThisWorld({ ...h, region: world + '-other' }));
-console.log(`removed-zone-ids: PASS (${Object.keys(table).length} successors, ${head.size - [...head].filter((z) => have.has(z)).length} ids removed since HEAD)`);
+console.log(`removed-zone-ids: PASS (${Object.keys(table).length} successors, ${shipped.shipped} zones once shipped, ${shipped.pending.length} being rebuilt)`);

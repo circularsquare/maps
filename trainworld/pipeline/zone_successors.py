@@ -10,10 +10,11 @@ a guess); an id that comes back is the registry's again, since the app looks the
 
 A chosen successor is registered or a plan row: a retirement decides its successors before their rows
 gate, and records them as it unregisters the old ids (plan_edit.py's retire), since an id out
-of the registry with no entry stops every commit and freeze (freeze.unshipped). Until the successor
+of the registry with no entry stops every commit and freeze (freeze.classify). Until the successor
 gates, a save naming the old id loads without it, as with no entry.
 
-    python pipeline/zone_successors.py                 ids in HEAD's registry the working one lacks
+    python pipeline/zone_successors.py                 ids once shipped (freeze.baseline) the working registry lacks,
+                                                       but not plan rows being rebuilt
     python pipeline/zone_successors.py --history       every id any commit's registry had
     python pipeline/zone_successors.py --set wnd=nlc   a chosen one (`wnd=` for none)
     python pipeline/zone_successors.py --spec s.json   a plan edit's chosen ones, its {"retire": {old: new}}
@@ -28,7 +29,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).parent))
+import freeze  # noqa: E402
+
+ROOT =Path(__file__).resolve().parent.parent
 MAPS = ROOT.parent
 REG_REL = "trainworld/app/src/game/registry.json"
 REGISTRY = ROOT / "app/src/game/registry.json"
@@ -45,18 +49,20 @@ def git_registry(rev):
 
 
 def old_rows(history):
-    """id -> its last registry row, from HEAD or (history) every commit that changed the registry."""
-    revs = ["HEAD"]
+    """id -> {name, center} of every zone ever shipped (freeze.baseline) and, with history, of every commit that changed
+    the registry."""
+    rows = freeze.baseline(ROOT)
+    if rows is None:
+        sys.exit(f"{freeze.SHIPPED} or HEAD's registry cannot be read")
     if history:
         log = subprocess.run(["git", "-C", str(MAPS), "log", "--format=%H", "--", REG_REL], capture_output=True, text=True, check=True)
         revs = log.stdout.split()
-    rows = {}
-    for i, rev in enumerate(revs):
-        reg = git_registry(rev)
-        if history and i % 25 == 0:
-            print(f"  {i}/{len(revs)} commits", file=sys.stderr)
-        for c in (reg or {}).get("cities", []):
-            rows.setdefault(c["id"], c)
+        for i, rev in enumerate(revs):
+            if i % 25 == 0:
+                print(f"  {i}/{len(revs)} commits", file=sys.stderr)
+            reg = git_registry(rev)
+            for c in (reg or {}).get("cities", []):
+                rows.setdefault(c["id"], freeze.shipped_row(c))
     return rows
 
 
@@ -191,11 +197,12 @@ def main():
         pairs[zid] = to
     added = chosen(pairs, have)
     rows = old_rows(a.history)
-    gone = sorted(z for z in rows if z not in have and z not in table and z not in added)
+    rebuilt = freeze.rebuilding(ROOT)  # its gate puts it back: no guess for it
+    gone = sorted(z for z in rows if z not in have and z not in table and z not in added and z not in rebuilt)
     if gone and not added:
         outlines = load_outlines(a.outlines)
         for zid in gone:
-            added[zid] = successor(rows[zid].get("center") or [rows[zid]["origin"]["lon"], rows[zid]["origin"]["lat"]], outlines, have)
+            added[zid] = successor(rows[zid]["center"], outlines, have)
     table = merged(added, a.out, {z: r.get("name", "?") for z, r in rows.items()})
     if added and not a.dry:
         save(table, a.out)
