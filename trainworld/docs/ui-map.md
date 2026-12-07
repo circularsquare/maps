@@ -124,7 +124,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   scales its widths by 0.85 / 1.3, so they stay where they were); bare track 0.4, 1.8 and 3; a casing 0.6-2.4 px wider (white, near-black #141517 in
   the dark theme [T-039]; line colours are the same in both), drawn as a fixed margin
   under the stroke and not part of a traffic width [T-267]; a selected line or track 0.5-3 px wider
-  still, and a selected line or group [T-1812, T-2058] draws every other line muted: solid, 45% of
+  still, and a selected line, group or track [T-1812, T-2058, T-5735] draws every other line muted (a selected track
+  draws the lines on it selected, and mixes the other track's colour halfway to the casing's too): solid, 45% of
   its width inside its usual casing, its colour mixed halfway to the casing's (Anita: "thin and
   faded"; solid, so overlapping muted lines do not build up), and their trains at 55% (30%
   while stops are edited or the pointer is on a column of the group view; `?perfOff=muteThin` draws
@@ -138,7 +139,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   to 1.6 m while the outline stays the same, each track half of what is left, until the tracks'
   centres are 4 m apart and each is 2.4 m wide; from 10 px on everything is to scale, except that
   from 10 to 16 px each track narrows to 1.92 m (80%; `LANE_NARROW`, T-713) so the riders waiting
-  behind show, the pair and its band narrowing with it. Built bare track (`u_kind == 0`, T-5130, T-5265) instead draws single, double, and multi-track pieces at single track's width scale (`SINGLE_WIDTH`) and 1 px floor, parting double track's two tracks at ±2 m down to where they touch (`G <= eachCore`) with the same per-track width as 3+ track bundles (`mix(eachCore, lt, t)`), merging smoothly at `eachCore + G` below that; in Level/Speed/Profit overlays, where `core` is line-width, each individual track takes `max(0.5 * core, core - G)` so single branches, double tracks, and bundles share the same thin per-track width across zooms. Built lines (`u_kind == 1`) likewise take single track's width scale on every piece, double, bundle and crossover included, so in the Line view a line keeps one width from single onto double track until the pair grows (as in the Traffic view); only blueprints, ghosts and busways keep double's wider scale far out (`strokeWidth.test.ts`). A station on double track then has a
+  behind show, the pair and its band narrowing with it. Built bare track (`u_kind == 0`, T-5130, T-5265, T-5733) instead draws single, double, and multi-track pieces at one width scale (`BUILT_WIDTH`: double's 1.24, as lines on double track were drawn in 0.4.7, not easing back as the tracks part) and 1 px floor, parting double track's two tracks at ±2 m down to where they touch (`G <= eachCore`) with the same per-track width as 3+ track bundles (`mix(eachCore, lt, t)`), merging smoothly at `eachCore + G` below that; in Level/Speed/Profit overlays, where `core` is line-width, each individual track takes `max(0.5 * core, core - G)` so single branches, double tracks, and bundles share the same thin per-track width across zooms. Built lines (`u_kind == 1`) likewise take `BUILT_WIDTH` on every piece, double, bundle and crossover included, so in every view a line keeps one width from single onto double track and only widens as you zoom in, once the pair's width passes it; only blueprints, ghosts and busways keep double's wider scale far out (`strokeWidth.test.ts`). A station on double track then has a
   platform each side ("Stations").
 - **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
   offset from its piece's centre line, and at each end at the offset where the sim says it meets the node
@@ -156,7 +157,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   Two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,
-  draws each on its own (bare track, `F_MEMBER`, T-4704, T-5068, T-5265: using single track's width scale and 1 px floor,
+  draws each on its own (bare track, `F_MEMBER`, T-4704, T-5068, T-5265: using `BUILT_WIDTH` and 1 px floor,
   then easing smoothly to its parted width `lt` so neighbouring tracks match single branches and merge cleanly without
   jumping into a solid block), and there each line's ribbon
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
@@ -419,7 +420,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   middle (#383e46) between lighter grey rails (#6c747e) in the dark one, and a station at 30%
   instead of 60%; a planned line's colour and the Elevation and Speed colours are mixed 80%
   towards white (towards #383e46 in the dark theme) in place of 45%. **Picked** with the Select
-  tool, blueprint or built, and the track inspector's piece: a selected station's look along the
+  tool, blueprint or built (T-5735: not the Select tool's pieces picked whole, the selected track, which are drawn
+  selected with their lines, `selEdges`, everything else muted as for a selected line; one track or a part of a piece
+  keeps this look, so the map shows exactly what is picked): a selected station's look along the
   track, a 2 px map-ink outline 3 px out from the track (or its lines, whichever is wider) with the
   casing's colour between, drawn under the track; it reads apart from a selected line's wider
   stroke [T-1679]. Picked stations get the stations' selection outline. All rails are drawn before any middle, as the casing is, so curves and joints join

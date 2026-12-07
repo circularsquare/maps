@@ -83,7 +83,7 @@ import { busPlaceOf } from "./game/busLinks";
 import { EdgeEditor } from "./map/edgeEdit";
 import { BlueprintBox } from "./map/blueprintBox";
 import { FareZoneTool } from "./map/fareZoneTool";
-import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked } from "./game/blueprintPick";
+import { bpPicked, clearBpPicked, clickPick, dropPicked, levelPicked, oneAsked, onlyOneKind,pickedState, pickedTrack, pickedTracks, removePicked, selectPicked, wholePieces } from "./game/blueprintPick";
 import { clickTracks, narrowsAt } from "./map/trackPick";
 import { NodeDrag } from "./map/nodeDrag";
 import { EndMarkers } from "./map/endMarkers";
@@ -328,6 +328,10 @@ const overlay = new Overlay(map, renderer, () => {
   const hovered = groupHover.peek();
   // T-1812: a selected group draws all its lines selected, until the pointer is on one of its columns
   const groupLines = sel?.kind === "group" && hovered === null ? (lineGroups(world.peek()?.save.lines ?? []).get(sel.group) ?? []).map((l) => l.num) : undefined;
+  // T-5735: the Select tool's pick is the selected track (blueprintPick.ts), its whole pieces drawn selected; the rest
+  // of a pick is shown by its band (blueprintBox `refreshHighlight`), so is not drawn selected as well
+  const pick = bpPicked.peek();
+  const selEdges = tool.peek() === "select" ? wholePieces(pick) : sel?.kind === "track" && !pick.edges.includes(sel.edge) ? [sel.edge] : [];
   return {
     showTrains: d.trains,
     showStations: d.stations || tool.peek() === "station", // T-3625: the station tool shows what it places
@@ -338,11 +342,9 @@ const overlay = new Overlay(map, renderer, () => {
     selLines: groupLines,
     selTrain: sel?.kind === "train" ? sel : null, // T-242: drawn over the others with a halo
     // T-233: the other lines recede while stops are edited, and past the group view's hovered line (T-1791);
-    // T-1812: a little for a selected line or group
-    dimOthers: stopEditing.peek() || hovered !== null ? STOP_EDIT_DIM : sel?.kind === "line" || groupLines?.length ? SELECT_DIM : 1,
-    // Track in the pick is shown by the pick's own highlight (blueprintBox `refreshHighlight`), which draws
-    // exactly the tracks picked; inking the whole piece too would show every track of it picked
-    selEdge: sel?.kind === "track" && !bpPicked.peek().edges.includes(sel.edge) ? sel.edge : -1,
+    // T-1812: a little for a selected line or group, T-5735: or track
+    dimOthers: stopEditing.peek() || hovered !== null ? STOP_EDIT_DIM : sel?.kind === "line" || selEdges.length || groupLines?.length ? SELECT_DIM : 1,
+    selEdges,
     selStation: sel?.kind === "station" && n ? stationIndexOf(n, sel.station) : -1,
     // complex view: every member's box drawn selected (T-163)
     selStations: [

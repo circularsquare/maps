@@ -25,6 +25,10 @@ const TRAM_DOT = 0.7;
  * width as a share of a line's, single and double, so the two read apart zoomed out. Double eases back to 1
  * as its two tracks grow apart (`u_lanes.z`), and single with it, so close in nothing changes. */
 export const SINGLE_WIDTH = 0.71, DOUBLE_WIDTH = 1.24;
+/** T-5733: built rail track and the lines on it, whatever the piece's track count and at every zoom, as a share of
+ * a line's width: double's, as lines on double track were drawn in 0.4.7 (Anita: "as thick as live"). It does not
+ * ease back as the tracks part, so a line only ever widens as you zoom in (the pair's width takes over past it). */
+export const BUILT_WIDTH = DOUBLE_WIDTH;
 /** Zoomed far out every stroke is at least a pixel wide; double track's least is this many (device px), so
  * the two still differ where both would be at the floor. */
 const DOUBLE_FLOOR_PX = 2.0;
@@ -111,8 +115,9 @@ uniform int u_kind;          // 0 track, 1 lines, 2 preview
 uniform int u_sel_line;
 uniform int u_sel_n;         // T-1812: more lines drawn selected, a selected group's: how many, and which
 uniform int u_sel_set[${SEL_SET_MAX}];
-uniform int u_sel_edge;
-uniform ivec2 u_hot;         // the hovered line and bare track edge, -1 none (T-730)
+uniform highp sampler2D u_sel_edges; // T-5735: per edge id (TEX_W wide), 1: selected track, its strokes and lines drawn selected
+uniform int u_sel_edge_n;    // how many edge ids it covers, 0 no track selected
+uniform ivec2 u_hot;        // the hovered line and bare track edge, -1 none (T-730)
 uniform highp sampler2D u_ahead_lines; // T-4145: per line id (LINES_W wide), 1: drawn ahead of the network (map/lineAhead.ts), its network strokes not
 uniform highp sampler2D u_ahead_edges; // per edge id (TEX_W wide), 1: neither track nor lines on it drawn from the network
 uniform ivec2 u_ahead_n;     // how many line and edge ids those cover, 0 none
@@ -215,7 +220,9 @@ void main() {
     shown1 = levelShown(${LEVEL_OF_GLSL("a_level", 1)}); // i18n-ignore: GLSL
     if (shown0 <= 0.0 && shown1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  bool sel = (u_kind == 1 && selectedLine(int(a_colour))) || (u_kind == 0 && int(a_edge) == u_sel_edge);
+  // T-5735: a selected track is selected with the lines on it, as a selected line is with its strokes
+  bool sel = (u_kind == 1 && selectedLine(int(a_colour)))
+    || (u_kind != 2 && int(a_edge) >= 0 && int(a_edge) < u_sel_edge_n && texelFetch(u_sel_edges, ivec2(int(a_edge) % ${TEX_W}, int(a_edge) / ${TEX_W}), 0).r > 0.5);
   bool blueprint = (flags & 1) != 0;
   bool placement = (flags & 32) != 0;
   // T-4400: track of a kind the player hid (a busway is the buses'); what is being placed shows whatever its kind
@@ -246,17 +253,17 @@ void main() {
   bool bpShape = bpTrack || bpLine || ghost;
   // T-4704, T-5068: one track of a piece drawn track by track: ghost/bp track takes double's width
   // scale and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px.
-  // T-5130, T-5265: every built rail stroke, bare track or line, takes single track's width scale whatever
-  // its piece's track count, so in every view a line or track keeps one width from single onto double,
+  // T-5130, T-5265, T-5733: every built rail stroke, bare track or line, takes BUILT_WIDTH whatever its piece's
+  // track count and the zoom, so in every view a line or track keeps one width from single onto double,
   // a bundle or a crossover (only its tracks' spacing G widens a bundle).
   bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
   bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
-  float lfd = bpShape ? (member ? 1.0 : lfw) : busway ? lfw : 0.0;
+  float lfd = bpShape ? (member ? 1.0 : lfw) : 0.0;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  float tk = tram || turnback || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z);
+  float tk = tram || turnback || trafficLine ? 1.0 : bpShape ? mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z) : ${BUILT_WIDTH.toFixed(2)};
   // T-5464: nor its kind of track's (tram, high speed), so its colour fills the slot trafficBands.ts lays out
   float lineK = trafficLine ? 1.0 : tw * tk * (hsr ? u_hsr.x : 1.0);
   float core =bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
@@ -271,8 +278,9 @@ void main() {
   bool tBand = u_band_traffic == 1 && u_cap <= 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
   float bandOut = tBand ? 0.0 : bandOn * mix(a_band.z, a_band.w, along);
-  bool muted = u_kind == 1 && u_mute.x > 0.0 && !sel;
-  float muteW = muted ? u_mute.x : 1.0;
+  // (T-5735: with a track selected the other track fades too, which is all the Level/Speed/Profit views draw)
+  bool muted = u_mute.x > 0.0 && !sel && (u_kind == 1 || (u_kind == 0 && u_sel_edge_n > 0));
+  float muteW = muted && u_kind == 1 ? u_mute.x : 1.0;
   float bandW = (1.0 - bandOut) * muteW;
   // (T-3533: bare track is never drawn narrower than its two tracks' outer edges, G + lt, from the first zoom
   // they would be; a line keeps the ramp, its width is its riders' in the Traffic view)

@@ -134,8 +134,8 @@ export interface DrawOptions {
   /** the selected train (T-242): its profile and departure (game seconds), drawn over the others
    * with a halo; absent for none */
   selTrain?: { profile: number; dep: number } | null;
-  /** selected edge id, -1 for none */
-  selEdge: number;
+  /** T-5735: the selected track's edge ids, drawn selected with their lines, everything else muted; empty for none */
+  selEdges: readonly number[];
   /** other lines' share of full strength beside the selected line's (T-233 stop editing); 1: none */
   dimOthers?: number;
   /** selected station's index in the station buffer, -1 for none */

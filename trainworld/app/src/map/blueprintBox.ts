@@ -15,11 +15,11 @@ import { t } from "../i18n";
 import type { Map as MlMap } from "maplibre-gl";
 import { bpHover } from "../game/blueprintStretches";
 import { rebuildQuote } from "../game/rebuild";
-import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, withoutPicked, type BpPicked } from "../game/blueprintPick";
+import { addPath, bpPicked, clickPick, dragNodes, growPick, oneAsked, onlyOneKind, pathTo, pickedTracks, removePicked, traceTrack, trackPathTo, runOf, togglePicked, unionPicked, wholePieces, withoutPicked, type BpPicked } from "../game/blueprintPick";
 import type { Stretch } from "../game/rebuild";
 import { trimPolyline } from "./toolParts";
 import { SWITCH_PICK_KEY } from "../game/keys";
-import { designSpeed, highSpeed, selection, selectMode, tool } from "../game/ui";
+import { designSpeed, highSpeed, selectMode, tool } from "../game/ui";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { touchInput } from "./touch";
@@ -120,7 +120,6 @@ export class BlueprintBox {
       bpPicked.value;
       bpHover.value;
       rebuildQuote.value;
-      selection.value;
       world.value;
       tool.value;
       this.refreshHighlight();
@@ -261,10 +260,11 @@ export class BlueprintBox {
    * network buffers were replaced. */
   refreshHighlight() {
     const n = this.overlay.renderer.net;
-    // T-1679: the track inspector's piece too; T-2269: the Build tab's breakdown row under the pointer first
-    const sel = selection.peek();
-    const picked = bpPicked.peek().edges.length > 0;
-    const edges = bpHover.peek().length ? bpHover.peek() : picked ? bpPicked.peek().edges : sel?.kind === "track" ? [sel.edge] : [];
+    // T-2269: the Build tab's breakdown row under the pointer first (T-5735: the Select tool's pieces picked whole are
+    // the selected track, drawn selected by the stroke shader with everything else muted, as a selected line is: no band)
+    const p = bpPicked.peek(), picked = p.edges.length > 0;
+    const whole = new Set(tool.peek() === "select" ? wholePieces(p) : []);
+    const edges = bpHover.peek().length ? bpHover.peek() : picked ? p.edges.filter((e) => !whole.has(e)) : [];
     const quote = picked ? rebuildQuote.peek() : null;
     if (!n || !edges.length) {
       this.overlay.renderer.setHighlight(null);

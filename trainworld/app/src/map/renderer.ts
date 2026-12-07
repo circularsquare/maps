@@ -408,7 +408,8 @@ export class NetworkRenderer {
       }
     }
     // a new context: the old texture went with the old one
-    this.profitTex = null;
+    this.profitTex = this.selEdgesTex = null;
+    this.selEdgesKey = "";
     if (this.profitData) this.setProfit(this.profitData);
     this.strokeProg = compile(gl, STROKE_VS, STROKE_FS);
     for (const a of ["a_seg", "a_colour", "a_edge", "a_level", "a_flags", "a_speed", "a_lane", "a_wmul", "a_full", "a_band", "a_band_m"]) this.strokeLoc[a] = gl.getAttribLocation(this.strokeProg, a);
@@ -425,7 +426,7 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edge", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_mode", "u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_mode", "u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
     this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp"]);
@@ -472,6 +473,21 @@ export class NetworkRenderer {
     if (this.profitTex) gl.deleteTexture(this.profitTex);
     this.profitTex = ratio?.length ? texture(this, ratio, "r32f", TEX_W, []) : null;
     this.profitN = this.profitTex ? ratio!.length : 0;
+  }
+
+  /** T-5735: the selected track's edge ids as a texture for the stroke shader (`u_sel_edges`, 1 each), and how many ids
+   * it covers (0: none); made again only when they change */
+  selEdgesTex: WebGLTexture | null = null;
+  selEdgesN = 0;
+  private selEdgesKey = "";
+  selectEdges(ids: readonly number[]) {
+    const gl = this.gl, key = ids.join();
+    if (!gl || key === this.selEdgesKey) return;
+    this.selEdgesKey = key;
+    if (this.selEdgesTex) gl.deleteTexture(this.selEdgesTex);
+    const [d, top] = idFlags(ids);
+    this.selEdgesTex = top ? texture(this, d, "r32f", TEX_W, []) : null;
+    this.selEdgesN = this.selEdgesTex ? top : 0;
   }
 
   /** `?patch=check` (T-1029): each network's strokes read back from the GPU after an edit and
@@ -986,15 +1002,8 @@ export class NetworkRenderer {
       // lines drawn ahead: their own strokes not drawn; edges hidden or drawn with a new look: neither track nor lines on them
       const lines = [...[...m.lines].filter(([, a]) => a.edges).map(([l]) => l), ...m.hideLines];
       const edges = [...m.hideEdges, ...m.edges.keys()];
-      const flags = (ids: number[]): [Float32Array, number] => {
-        let top = 0;
-        for (const id of ids) top = Math.max(top, id + 1);
-        const out = new Float32Array(Math.max(1, top));
-        for (const id of ids) if (id >= 0) out[id] = 1;
-        return [out, top];
-      };
-      if (lines.length) { const [d, top] = flags(lines); this.aheadLinesTex = texture(this, d, "r32f", LINES_W, this.aheadRes); this.aheadN[0] = top; }
-      if (edges.length) { const [d, top] = flags(edges); this.aheadEdgesTex = texture(this, d, "r32f", TEX_W, this.aheadRes); this.aheadN[1] = top; }
+      if (lines.length) { const [d, top] = idFlags(lines); this.aheadLinesTex = texture(this, d, "r32f", LINES_W, this.aheadRes); this.aheadN[0] = top; }
+      if (edges.length) { const [d, top] = idFlags(edges); this.aheadEdgesTex = texture(this, d, "r32f", TEX_W, this.aheadRes); this.aheadN[1] = top; }
       if ((m.stations.length || m.rawStations.length) && this.stationProg) {
         const s = joinStations([...(m.stations.length ? [standInStations(m.stations)] : []), ...m.rawStations]);
         [this.standVao, this.standLineTex] = this.uploadRawStations(s, this.aheadRes);
@@ -1340,6 +1349,15 @@ export class NetworkRenderer {
   }
 
   probe(time: number): Float32Array { return probe(this, time); }
+}
+
+/** a 1 at each id (line or edge) of `ids` in an array as long as the highest, and that length, for a flag texture */
+function idFlags(ids: readonly number[]): [Float32Array, number] {
+  let top = 0;
+  for (const id of ids) top = Math.max(top, id + 1);
+  const out = new Float32Array(Math.max(1, top));
+  for (const id of ids) if (id >= 0) out[id] = 1;
+  return [out, top];
 }
 
 /** widths that draw as the plain ones: every width 1, no band shift */
