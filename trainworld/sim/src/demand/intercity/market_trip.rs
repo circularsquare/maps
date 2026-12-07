@@ -320,7 +320,7 @@ impl IntercityApi {
             // minutes at the travellers' mean weight on money (T-1902: what the choice weighs)
             all += t;
             km += t * d as f64;
-            ref_c += t * r.alt(car_cost, split, from.w(), &m.mp).drive as f64;
+            ref_c += t * r.alt(car_cost, split, from.w()).drive as f64;
             if r.car {
                 cc += t * car_cost.at(from.w() * fm) as f64;
                 cc_w += t;
@@ -331,28 +331,20 @@ impl IntercityApi {
             let mut offered = false;
             let th0 = p.band_unsoftened(self.base.band_of_d2(d * d * 1e6));
             let (ra, rb) = (&self.access[a], &self.access_work[bb]);
-            let mix = solvable.then(|| rail_mix_x(&re, s, p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm, &m.mp).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
+            let mix = solvable.then(|| rail_mix_x(&re, s, p.fare_min, ra, rb, p.beta, p.soften(th0, r.alt(car_cost, split, from.w() * fm).car), fx.as_ref(), self.fare_d(a, fm), &mut terms, &mut fares));
             for &(share, f) in gs {
                 let tg = t * share as f64;
-                let alt = r.alt(car_cost, split, from.w() * f, &m.mp);
+                let alt = r.alt(car_cost, split, from.w() * f);
                 let mut frac = 0f64;
                 if let Some(mix) = mix {
                     let (rail_c, sum) = (mix.at(self.fare_d(a, f), p.soften(th0, alt.car)), mix.sum);
                     if sum > 0. {
-                        let bt = p.mode_beta(alt.car);
-                        if r.bounded() {
-                            // T-2216: as the pass
-                            frac = p.bound_share(rail_c, alt.car, 0., 1.) as f64;
-                            cut_off |= frac <= 0.;
-                        } else {
-                            let v = ((-bt * (rail_c - alt.drive)).clamp(-80., 80.) as f64).exp();
-                            frac = v / (alt.rest as f64 + v);
-                        }
+                        frac = r.rail_share(&alt, rail_c, p);
+                        cut_off |= r.bounded() && frac <= 0.;
                         offered = true;
                         rc += tg * rail_c as f64;
                         rc_w += tg;
-                        // T-1902: the modes but rail as one figure rail is weighed against
-                        oc += tg * (alt.drive as f64 - (alt.rest as f64).ln() / bt as f64);
+                        oc += tg * alt.others();
                         let rt = tg * frac;
                         let cost = |list: &[(usize, f32)], st: u32| list.iter().find(|e| e.0 == st as usize).map_or(0., |e| -(e.1.max(1e-30) as f64).ln() / beta);
                         for &(sa, sb, v) in &terms {

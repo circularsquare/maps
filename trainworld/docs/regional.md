@@ -176,7 +176,11 @@ Generate **total** all-mode trips, then let the player's network earn rail's sha
 
 ### Mode choice
 
-**Mode choice.** Inter-city trips choose rail, car and plane in one logit [T-378]. **Income groups**
+**Mode choice.** Inter-city trips choose rail, car and plane together [T-378]: each weighs
+1 / (its perceived cost)^8 and takes its weight over the sum, the ratio curve for any number of
+modes, steeper (`LONG_POWER`, T-5573; docs/demand-worldwide.md "The long-trip power"). The plane is
+weighed against the place pair's car (the place pair's split between car and plane) and rail against
+the zone pair's car. **Income groups**
 [T-1431]: a place's longer trips come from its country's people in three equal groups by income
 (the World Bank's income shares by quintile, `countryIncome.json` `quint`, a country with no survey
 taking its subregion's median); a group's income over the mean is 0.35-0.49 in the poorest third
@@ -198,19 +202,16 @@ trip's fare is weighed again by its group's factor and by its origin's fare scal
 (its country's, or with fares by city its own city's, T-3766: `set_fare_factors_by`) (on the expected fare km of each station pair's strategy as searched, so routes stay as the search
 gives them) [T-1286]. Commutes and outings between zones keep one group, the car's money at 3
 minutes a dollar and the fare at their home's weight in mode choice, but share the longer trips'
-route search, so they too pick routes at 0.4 (the lie; notes/T-3239.md). All of it is damped by the trip's length as the local walking share is
-([demand-mode.md](demand-mode.md) 4.3, T-495): 0.10 x sqrt(60 / T) per perceived minute, T the
-car's perceived minutes over the zone pair's distance, even across a sea where no car goes (so
-rail against air never depends on it). The scale covers the whole
-rail trip, access included. Rail's cost is chosen as in the local layers (T-718, demand-mode.md
+route search, so they too pick routes at 0.4 (the lie; notes/T-3239.md). Rail's cost covers the
+whole rail trip, access included, and is chosen as in the local layers (T-718, demand-mode.md
 4.3, T-710): the pair's riders spread over its station pairs (up to 10 access stations at each end, 5.2)
 by their whole cost, access and egress included, at the station choice's scale for the zones'
 distance (0.33 a perceived minute from 12 km, so nearly every pair), softened past 60 minutes by
 sqrt(60 / T) with T the car's perceived minutes (`rel_soft`: 0.19 at 3 hours by car, 0.12 at 8),
 so a long trip spreads over more of its stations, and rail is priced at that logsum before the
-damped mode choice. Each zone's access weights (summed at 0.33, 5.3) are taken to the pair's
+mode choice. Each zone's access weights (summed at 0.33, 5.3) are taken to the pair's
 scale by raising them to the power of that scale over 0.33. Rail's resulting share against
-air by hours on the train: notes/T-712.md.
+air by hours on the train: notes/T-5573-stage1.md.
 
 - *Car*: the rule is 15 minutes plus 1.25 times the great-circle distance at 85 km/h, plus the
   car's running cost a road km (T-1521: the two places' countries' mean of `countryIncome.json`

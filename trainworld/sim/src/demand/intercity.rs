@@ -803,6 +803,25 @@ struct Alt {
     air: f32,
     car: f32,
 }
+impl Alt {
+    /// The modes but rail as one cost, perceived minutes: the cost whose `long_weight` is theirs
+    /// together (T-1902: what rail is weighed against).
+    fn others(&self) -> f64 {
+        self.drive as f64 * (self.rest as f64).powf(-1. / LONG_POWER)
+    }
+}
+/// T-5573: how steeply a longer trip (visits, business, leisure) favours its cheapest mode: each of
+/// train, car and plane weighs 1 / (its perceived cost)^`LONG_POWER` and takes its weight over the
+/// sum, the city trips' rail-or-car curve (`Params::ratio_share`, power 3) for any number of modes.
+/// 8 fits the published corridors and a slow line's few riders (notes/T-5573-stage1.md);
+/// app/src/game/marketRule.ts holds the same number.
+pub(crate) const LONG_POWER: f64 = 8.;
+/// T-5573: the weight of a mode costing `c` perceived minutes against one costing `against` (whose
+/// weight is 1), `(against / c)^LONG_POWER`, held within e^±80 as the logit it replaced was.
+#[inline]
+fn long_weight(c: f32, against: f32) -> f64 {
+    ((against as f64 / c.max(0.01) as f64).ln() * LONG_POWER).clamp(-80., 80.).exp()
+}
 thread_local! {
     /// T-2216: tests turn the island rule off on their own thread, to compare the solve without it
     /// (pairs with no car and no plane then never solved, commutes across water on the ratio curve).
@@ -851,23 +870,34 @@ impl PairRule {
     }
     /// The modes but rail for a rider weighing a dollar at `w` minutes, over a zone pair whose car
     /// costs `car` (`car_cost`), the split's car being `split` (`split_car`).
-    fn alt(&self, car: Cost, split: Cost, w: f32, mp: &Params) -> Alt {
+    /// The plane is weighed against the place pair's car (`split`), so the stored plane-or-car split
+    /// (`flown`) is the same for every zone pair of the two places.
+    fn alt(&self, car: Cost, split: Cost, w: f32) -> Alt {
         let car_m = car.at(w);
         match (self.car, self.fl.is_some()) {
             (true, true) => {
-                let s = split.at(w);
-                let v = (-mp.mode_beta(s) * (self.fl.at(w) - s)).clamp(-80., 80.).exp();
+                let v = long_weight(self.fl.at(w), split.at(w)) as f32;
                 Alt { drive: car_m, rest: 1. + v, air: v / (1. + v), car: car_m }
             }
             (false, true) => Alt { drive: self.fl.at(w), rest: 1., air: 1., car: car_m },
             _ => Alt { drive: car_m, rest: 1., air: 0., car: car_m },
         }
     }
+    /// Rail's share of a longer trip whose rail costs `rail` perceived minutes, the other modes `alt`
+    /// (`alt`): with no car and no plane `Params::bound_share` (T-2216), else rail's weight over all
+    /// the modes' (`long_weight`).
+    fn rail_share(&self, alt: &Alt, rail: f32, mp: &Params) -> f64 {
+        if self.bounded() {
+            return mp.bound_share(rail, alt.car, 0., 1.) as f64;
+        }
+        let v = long_weight(rail, alt.drive);
+        v / (alt.rest as f64 + v)
+    }
     /// The share of the trips not by rail from place `p` to `q` that fly, over `p`'s income groups
     /// by their trips (T-1431).
-    fn flown(&self, p: &Place, q: &Place, mp: &Params) -> f32 {
+    fn flown(&self, p: &Place, q: &Place) -> f32 {
         let (split, w) = (self.split_car(p, q), p.w());
-        p.groups().iter().map(|&(t, f)| t * self.alt(split, split, w * f, mp).air).sum()
+        p.groups().iter().map(|&(t, f)| t * self.alt(split, split, w * f).air).sum()
     }
     /// The reference mode's perceived minutes between the two places for a rider of average income
     /// from the first (the car's centre to centre, or with no car the plane's).
@@ -897,21 +927,21 @@ fn pair_trip_rule(places: &[Place], countries: &[String], rule: &Rule, borders: 
 }
 /// The ordered pair (i, j)'s rule (`PairRule`).
 #[allow(clippy::too_many_arguments)]
-fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, mp: &Params, drives: &Drives, i: usize, j: usize) -> PairRule {
+fn pair_rule(places: &[Place], countries: &[String], rule: &Rule, borders: &Borders, ground: bool, drives: &Drives, i: usize, j: usize) -> PairRule {
     let (b, rel, pull, pull_near, near, km) = pair_trip_rule(places, countries, rule, borders, ground, i, j);
-    pair_mode_rule(places, countries, mp, drives, i, j, near, km, PairRule { b, rel, pull, pull_near, near, km, ..PairRule::default() })
+    pair_mode_rule(places, countries, drives, i, j, near, km, PairRule { b, rel, pull, pull_near, near, km, ..PairRule::default() })
 }
 /// `pair_rule`'s modes for the ordered pair (i, j), near or not, `km` apart, into `r`: whether a car
 /// can go, the flight, the crossings, the routed drive, and the share of the trips not by rail that
 /// fly, over i's income groups by their trips (T-1431).
 #[inline]
 #[allow(clippy::too_many_arguments)]
-fn pair_mode_rule(places: &[Place], countries: &[String], mp: &Params, drives: &Drives, i: usize, j: usize, near: bool, km: f64, r: PairRule) -> PairRule {
+fn pair_mode_rule(places: &[Place], countries: &[String], drives: &Drives, i: usize, j: usize, near: bool, km: f64, r: PairRule) -> PairRule {
     let (p, q) = (&places[i], &places[j]);
     // (the airports' direct places are sorted)
     let direct = |x: usize, y: usize| p.air[x].1.binary_search(&(j as u32)).is_ok() || q.air[y].1.binary_search(&(i as u32)).is_ok();
     let mut r = pair_ways(places, countries, drives, i, j, near, km, r, direct);
-    r.air = r.flown(p, q, mp);
+    r.air = r.flown(p, q);
     r
 }
 /// `pair_mode_rule` but the share that flies: the car, the flight, the crossings, the routed drive
@@ -1025,8 +1055,6 @@ struct Market {
     countries: Vec<String>,
     /// T-1204: the pair rules of the open places (every pair of places was 300 MB a worker)
     rules: Rules,
-    /// `market_params()`, for the pair rules worked out when asked
-    mp: Params,
     /// T-279: the routed drives between places
     drives: Rc<Drives>,
     /// T-4632, T-4634: the factors by country pair beyond the rule's (`borders.rs`)
@@ -1228,7 +1256,7 @@ fn commute_params() -> Params {
     Params::default()
 }
 /// The longer trips' choice (`IntercityApi::base` before any fare is set): the local layer's, with
-/// no rail propensity; the length of the trip damps it (`Params::mode_beta`, T-495). Their car
+/// no rail propensity; rail, the car and the plane split by `long_weight` (T-5573). Their car
 /// pays no ownership cost (T-528), so neither does a drive to their stations.
 fn market_params() -> Params {
     Params { asc_rail: 0., fare_min: 0., car_own_usd_trip: 0., car_own_usd_km: 0., ..Params::default() }

@@ -290,6 +290,12 @@ only reach stations on it. The city panel counts these trips as "No route" until
   shares are added up. Which trains they take is worked out once for all three, at 0.4 (their
   average), so a high-speed line wins a long trip when it saves more minutes than its extra fare
   costs at that rate; commutes between cities share that choice of trains.
+- Which way they go: by the same "how many times dearer" rule as local trips, only steeper, since
+  a long trip is planned and people look harder at the options. Each way (car, plane, train) counts
+  1 over its cost to the 8th power, and takes its count over all of them. Of two ways, one 1.1 times
+  as dear as the other gets 32% of the trips, 1.2 times 1 in 5, 1.5 times 1 in 27, twice as dear 1
+  in 257. It has no cut-off: a much slower train still keeps a few. The split between the car and
+  the plane for each pair of cities is worked out the same way.
 - Train: a trip between cities is planned, so its first train's wait is half the time between
   trains, but at most 5 minutes plus a sixth of it, and at most 30 minutes, and the "no train for
   hours" extra does not apply: 5 at a train every 10 minutes, 15 at an hourly train, 25 at one

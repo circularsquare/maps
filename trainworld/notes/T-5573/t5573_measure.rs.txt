@@ -1,0 +1,279 @@
+//! T5573-TEMP: stage 1 measuring only (notes/T-5573-stage1.md), removed before the report.
+//!   python trainworld/tools/agent_cargo.py test --demand t5573 -- --nocapture --test-threads 1
+use super::*;
+
+const POWERS: [f32; 6] = [3., 4., 5., 6., 8., 10.];
+
+/// Rail, air and car shares of one record under `p` (0: today's logit, `PairRule::alt` and the pass's `share_at`).
+fn shares(r: &T5573Rec, p: f32, mp: &Params) -> (f64, f64, f64) {
+    let (rest, vair) = match (r.has_car, r.fly.is_finite()) {
+        (true, true) => {
+            let v = if p > 0. { ((r.split / r.fly) as f64).powf(p as f64) } else { ((-mp.mode_beta(r.split) * (r.fly - r.split)).clamp(-80., 80.) as f64).exp() };
+            (1. + v, v)
+        }
+        (false, true) => (1., f64::INFINITY),
+        _ => (1., 0.),
+    };
+    let x = if !r.rail.is_finite() {
+        0.
+    } else if p > 0. {
+        (r.drive as f64 / r.rail as f64).powf(p as f64)
+    } else {
+        ((-mp.mode_beta(r.car) * (r.rail - r.drive)).clamp(-80., 80.) as f64).exp()
+    };
+    let rail = x / (rest + x);
+    let air = if vair.is_infinite() { 1. - rail } else { (1. - rail) * vair / (1. + vair) };
+    (rail, air, 1. - rail - air)
+}
+
+fn take() -> Vec<T5573Rec> {
+    T5573_CAPTURE.lock().unwrap().replace(vec![]).unwrap_or_default()
+}
+
+fn rules() -> Vec<f32> {
+    std::iter::once(0.).chain(POWERS).collect()
+}
+fn head() -> String {
+    rules().iter().map(|&p| if p == 0. { format!("{:>16}", "today") } else { format!("{:>16}", format!("power {p}")) }).collect::<String>()
+}
+
+/// The real world's rows with each country's money weight, income groups and car cost as the app gives them.
+fn world(root: &str, ids: &[&str]) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(&tests::real_world(root, Some(ids))).unwrap();
+    let bits: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/fareBits.json")).unwrap()).unwrap();
+    let inc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/countryIncome.json")).unwrap()).unwrap();
+    for r in v["world"]["rows"].as_array_mut().unwrap() {
+        let c = r["country"].as_str().unwrap().to_string();
+        if let Some(fw) = bits["fw"].get(&c) {
+            r["fw"] = fw.clone();
+        }
+        if let Some(fg) = bits["fg"].get(&c) {
+            r["fg"] = fg.clone();
+        }
+        if let Some(cu) = inc.get("car").and_then(|t| t.get(&c)) {
+            r["cu"] = cu.clone();
+        }
+    }
+    v.to_string()
+}
+
+struct Line<'a> {
+    name: &'a str,
+    ids: [&'a str; 2],
+    /// stations' longitude and latitude, and the minutes of each hop
+    st: &'a [(f64, f64)],
+    min: &'a [f32],
+    /// the high-speed fare (1.5 times above the base)
+    hsr: bool,
+    tph: f32,
+    /// published rail of rail and air, %
+    publ: f32,
+}
+
+/// One corridor at every rule: rail / air / car of all trips between the two places, rail of rail and air, rail of the
+/// trips between the stations' own zones (centres within `near_km`), and the stored car-or-plane split.
+fn corridor(root: &str, l: &Line, near_km: f64) -> Vec<(f64, f64, f64, f64, f64)> {
+    let mut a = IntercityApi::new(&world(root, &l.ids)).unwrap();
+    let n = l.st.len();
+    let ll: Vec<f64> = l.st.iter().flat_map(|&(x, y)| [x, y]).collect();
+    let mut t = vec![0f32; 6 * n];
+    for lev in 0..3 {
+        for (k, &m) in l.min.iter().enumerate() {
+            t[lev * n + k] = m * 60.;
+            t[(3 + lev) * n + k + 1] = m * 60.;
+        }
+    }
+    a.set_network_ll(&ll, &[n as u32], &(0..n as u32).collect::<Vec<_>>(), &t, &[l.tph; 3], &[8.]).unwrap();
+    let us: Vec<[f64; 3]> = l.st.iter().map(|&(x, y)| unit(x, y)).collect();
+    let mut km = vec![0f32; 2 * n];
+    for k in 0..n - 1 {
+        let d = chord_km(&us[k], &us[k + 1]) as f32;
+        // fare km by route node (`network::route_nodes`: the stops forward, then reversed), the hop leaving each
+        km[k] = d;
+        km[n + (n - 2 - k)] = d;
+    }
+    // the start curve, $1.00 + 8 cents a km in the US's terms (fareCurve.ts START_FARE at 11.6), whose minutes are the same in
+    // every country (the income scale and the minutes a dollar cancel, income.ts); the market's weight is a local trip's
+    // times LONG_TRIP_MONEY, each country's factor 1 / LONG_TRIP_MONEY, and a group's own factor carries it again
+    let bits: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/fareBits.json")).unwrap()).unwrap();
+    let fw_us = bits["fw"]["US"].as_f64().unwrap() as f32;
+    a.set_fare_weight(fw_us * 0.4).unwrap();
+    a.set_fares(1., if l.hsr { 0.12 } else { 0.08 }, &km).unwrap();
+    let countries: std::collections::HashMap<&str, f32> = a.m.countries.iter().map(|c| (c.as_str(), 2.5)).collect();
+    a.set_fare_factors(&serde_json::to_string(&countries).unwrap()).unwrap();
+    take();
+    assert!(a.solve(WINDOW_PERIOD));
+    let recs = take();
+    let m = &a.m;
+    let place = |id: &str| m.places.iter().position(|p| p.zone == id).unwrap();
+    let (pa, pb) = (place(l.ids[0]), place(l.ids[1]));
+    let ours = |za: usize, zb: usize| {
+        let (x, y) = (m.zones[za].place, m.zones[zb].place);
+        (x, y) == (pa, pb) || (x, y) == (pb, pa)
+    };
+    let near = |z: usize| us.iter().any(|u| chord_km(u, &m.zones[z].u) <= near_km);
+    let st_of = |z: usize| us.iter().position(|u| chord_km(u, &m.zones[z].u) <= near_km);
+    let recs: Vec<T5573Rec> = recs.into_iter().filter(|r| ours(r.za as usize, r.zb as usize)).collect();
+    // every trip between the two places, each way (the solve's pairs are only those some station serves)
+    let (mut all, mut served) = (0f64, 0f64);
+    let served_z: std::collections::HashSet<(u32, u32)> = a.pairs.iter().map(|p| (p.a, p.b)).collect();
+    for (i, za) in m.zones.iter().enumerate().filter(|z| z.1.place == pa) {
+        for (j, zb) in m.zones.iter().enumerate().filter(|z| z.1.place == pb) {
+            let e = 2. * m.eachway(za, zb);
+            all += e;
+            if served_z.contains(&(i as u32, j as u32)) {
+                served += e;
+            }
+        }
+    }
+    let trips: f64 = recs.iter().map(|r| r.trips).sum();
+    let check: f64 = {
+        // the solve's own rail trips of these pairs, against the rule worked out again here at today's
+        let per = a.per(WINDOW_PERIOD).unwrap();
+        a.pairs.iter().enumerate().filter(|(_, p)| ours(p.a as usize, p.b as usize)).map(|(i, _)| per.pair_rail[i] as f64).sum()
+    };
+    let mut out = vec![];
+    for p in rules() {
+        let (mut r, mut ai, mut c, mut rs, mut ts, mut st_r, mut st_t) = (0., 0., 0., 0., 0., 0., 0.);
+        let mut split = 0.;
+        for x in &recs {
+            let (sr, sa, sc) = shares(x, p, &m.mp);
+            r += x.trips * sr;
+            ai += x.trips * sa;
+            c += x.trips * sc;
+            split += x.trips * if sr < 1. { sa / (1. - sr) } else { 0. };
+            if x.rail.is_finite() {
+                rs += x.trips * sr;
+                ts += x.trips;
+            }
+            let (ea, eb) = (st_of(x.za as usize), st_of(x.zb as usize));
+            if near(x.za as usize) && near(x.zb as usize) && ea != eb {
+                st_r += x.trips * sr;
+                st_t += x.trips;
+            }
+        }
+        if p == 0. {
+            let mean = |from: usize| {
+                let v: Vec<&T5573Rec> = recs.iter().filter(|r| r.rail.is_finite() && m.zones[r.za as usize].place == from).collect();
+                v.iter().map(|r| r.trips * r.rail as f64).sum::<f64>() / v.iter().map(|r| r.trips).sum::<f64>().max(1e-9)
+            };
+            eprintln!("  {}: mean rail from the first {:.0}, from the second {:.0} perceived min", l.name, mean(pa), mean(pb));
+            eprintln!("  {}: {} records, rail trips {:.1} (the solve's {:.1}); served {:.0}% of {:.0} trips a day; rail of served {:.1}%", l.name, recs.len(), r, check, 100. * served / all, all, 100. * rs / ts.max(1e-9));
+        }
+        let f = served / all;
+        let split = split / trips;
+        // unserved trips: no rail, the stored split between car and plane
+        let (rail, air) = (f * r / trips, f * ai / trips + (1. - f) * split);
+        out.push((rail, air, 1. - rail - air, if st_t > 0. { st_r / st_t } else { f64::NAN }, split));
+        let _ = c;
+    }
+    out
+}
+
+fn lo(p: f64) -> f64 {
+    let p = p.clamp(0.005, 0.995);
+    (p / (1. - p)).ln()
+}
+
+#[test]
+fn t5573_table() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let mp = Params::default();
+    println!("\n== T-5573 stage 1 ==  columns: {}", head());
+    // the ten corridors (T-1431's, T-1546's): a lone line between the main stations at the real best train time, 2 an hour
+    let (penn, phl30, trenton) = ((-73.9935, 40.7506), (-75.1820, 39.9557), (-74.7550, 40.2178));
+    let ten = [
+        Line { name: "Shanghai - Beijing", ids: ["sha", "bei"], st: &[(121.3205, 31.1942), (116.3786, 39.8652)], min: &[270.], hsr: true, tph: 2., publ: 86. },
+        Line { name: "Beijing - Guangzhou", ids: ["bei", "gua"], st: &[(116.3218, 39.8949), (113.2690, 22.9889)], min: &[450.], hsr: true, tph: 2., publ: 25. },
+        Line { name: "Tokyo - Osaka", ids: ["tyo", "osa"], st: &[(139.7671, 35.6812), (135.5003, 34.7334)], min: &[147.], hsr: true, tph: 2., publ: 85. },
+        Line { name: "Tokyo - Fukuoka", ids: ["tyo", "fuk"], st: &[(139.7671, 35.6812), (130.4206, 33.5897)], min: &[286.], hsr: true, tph: 2., publ: 11. },
+        Line { name: "Paris - Lyon", ids: ["par", "lyo"], st: &[(2.3730, 48.8443), (4.8597, 45.7606)], min: &[117.], hsr: true, tph: 2., publ: 92. },
+        Line { name: "Paris - Marseille", ids: ["par", "mar"], st: &[(2.3730, 48.8443), (5.3806, 43.3027)], min: &[185.], hsr: true, tph: 2., publ: 75. },
+        Line { name: "Madrid - Barcelona", ids: ["mad", "bar"], st: &[(-3.6908, 40.4066), (2.1404, 41.3790)], min: &[150.], hsr: true, tph: 2., publ: 78. },
+        Line { name: "London - Edinburgh", ids: ["lon", "cie"], st: &[(-0.1238, 51.5320), (-3.1890, 55.9521)], min: &[260.], hsr: false, tph: 2., publ: 45. },
+        Line { name: "New York - Washington", ids: ["nyc", "wdc"], st: &[penn, (-77.0063, 38.8973)], min: &[170.], hsr: true, tph: 2., publ: 79. },
+        Line { name: "New York - Boston", ids: ["nyc", "bos"], st: &[penn, (-71.0552, 42.3523)], min: &[215.], hsr: true, tph: 2., publ: 53. },
+    ];
+    let mut err = vec![0f64; rules().len()];
+    let mut rows = vec![];
+    for l in &ten {
+        let o = corridor(root, l, 6.);
+        for (k, x) in o.iter().enumerate() {
+            err[k] += (lo(x.0 / (x.0 + x.1)) - lo(l.publ as f64 / 100.)).abs() / ten.len() as f64;
+        }
+        rows.push((l.name, l.publ, o));
+    }
+    println!("\n-- ten corridors: rail/air/car of all trips between the places, then rail of rail+air (published) --");
+    for (name, publ, o) in &rows {
+        println!("{name:<24}{}  | pub {publ}", o.iter().map(|x| format!("{:>3.0}/{:>2.0}/{:>2.0} {:>3.0}%   ", 100. * x.0, 100. * x.1, 100. * x.2, 100. * x.0 / (x.0 + x.1))).collect::<String>());
+    }
+    println!("{:<24}{}", "error (log-odds)", err.iter().map(|e| format!("{e:>16.2}")).collect::<String>());
+    println!("\n-- stored car-or-plane split: plane's share of the trips not by rail --");
+    for (name, _, o) in &rows {
+        println!("{name:<24}{}", o.iter().map(|x| format!("{:>15.0}%", 100. * x.4)).collect::<String>());
+    }
+    // NYC - Philadelphia: the lone high-speed line (T-3374), a conventional train, her reference lines at 120 and 60 km/h
+    println!("\n-- New York - Philadelphia: rail of all trips between the places | rail of the trips between the stations' own zones --");
+    let st = [phl30, trenton, penn];
+    let km: f32 = (chord_km(&unit(st[0].0, st[0].1), &unit(st[1].0, st[1].1)) + chord_km(&unit(st[1].0, st[1].1), &unit(st[2].0, st[2].1))) as f32;
+    let speed = |kmh: f32| {
+        let a = chord_km(&unit(st[0].0, st[0].1), &unit(st[1].0, st[1].1)) as f32;
+        [a * 1.1 / kmh * 60., (km - a) * 1.1 / kmh * 60.]
+    };
+    let (v120, v60) = (speed(120.), speed(60.));
+    let nyphl = [
+        Line { name: "lone high-speed (33 min)", ids: ["phl", "nyc"], st: &st, min: &[14., 19.], hsr: true, tph: 2., publ: 0. },
+        Line { name: "conventional (78 min)", ids: ["phl", "nyc"], st: &st, min: &[30., 48.], hsr: false, tph: 2., publ: 0. },
+        Line { name: "120 km/h line", ids: ["phl", "nyc"], st: &st, min: &v120, hsr: false, tph: 2., publ: 0. },
+        Line { name: "60 km/h line", ids: ["phl", "nyc"], st: &st, min: &v60, hsr: false, tph: 2., publ: 0. },
+    ];
+    for l in &nyphl {
+        let o = corridor(root, l, 6.);
+        println!("{:<24}{}   ({:.0} min)", l.name, o.iter().map(|x| format!("{:>6.1}% | {:>5.1}%  ", 100. * x.0, 100. * x.3)).collect::<String>(), l.min.iter().sum::<f32>());
+    }
+    // single pairs by arithmetic: her bus (T-5565: car 160, bus 240 perceived), a 100 km hourly coach between two
+    // mid-size US towns (car: the rule's drive, the US running cost shared by two, the middle group's money weight)
+    println!("\n-- single pairs, mode against the car alone --");
+    let one = |name: &str, mode: f32, car: f32| {
+        let today = 1. / (1. + (-mp.mode_beta(car) * (car - mode)).exp());
+        println!("{name:<24}{:>15.1}%{}   (mode {mode:.0}, car {car:.0}, times dearer {:.2})", 100. * today, POWERS.iter().map(|&p| format!("{:>15.1}%", 100. / (1. + (mode / car).powf(p)))).collect::<String>(), mode / car);
+    };
+    one("her NYC-PHL bus", 240., 160.);
+    let w = bits_us_mid(root);
+    let car100 = drive_min(100.) + 100. * ROAD_DETOUR * 0.1037 / LONG_OCCUPANCY * w;
+    let coach = 90. * 1.1 + 15. + 22.5 + (1. + 0.8 * 0.08 * 100.) * w;
+    one("100 km hourly coach", coach, car100);
+    // rail against the plane by hours on the train: the far pair of `air_flies_far_pairs...` (about 790 km), rail of rail + air
+    println!("\n-- rail of rail + air by hours on the train (two places 790 km apart, a train every 10 minutes) --");
+    let packs = tests::air_packs(false);
+    let mut a = IntercityApi::new(&tests::composition(&packs, Some(&tests::rows_json(&packs)))).unwrap();
+    for h in [2f32, 3., 4., 5., 6., 7.] {
+        tests::far_line(&mut a, h);
+        // (far_line's fare km give the way back none: route nodes run the stops reversed)
+        a.set_fares(2., 0.15, &[900., 0., 900., 0.]).unwrap();
+        take();
+        assert!(a.solve(0));
+        let two = |z: u32| [0, 2].contains(&a.m.zones[z as usize].place);
+        let recs: Vec<T5573Rec> = take().into_iter().filter(|r| r.rail.is_finite() && r.fly.is_finite() && two(r.za) && two(r.zb)).collect();
+        let t: f64 = recs.iter().map(|r| r.trips).sum();
+        let cells: String = rules()
+            .iter()
+            .map(|&p| {
+                let (mut r, mut ai) = (0., 0.);
+                for x in &recs {
+                    let s = shares(x, p, &a.m.mp);
+                    r += x.trips * s.0;
+                    ai += x.trips * s.1;
+                }
+                format!("{:>15.0}%", 100. * r / (r + ai))
+            })
+            .collect();
+        println!("{:<24}{cells}   ({} zone pairs, {t:.2} trips)", format!("{h} h"), recs.len());
+    }
+}
+
+/// The US middle income group's minutes a dollar on a longer trip (fareBits.json: fw times the group's factor).
+fn bits_us_mid(root: &str) -> f32 {
+    let bits: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/fareBits.json")).unwrap()).unwrap();
+    (bits["fw"]["US"].as_f64().unwrap() * bits["fg"]["US"][3].as_f64().unwrap()) as f32
+}

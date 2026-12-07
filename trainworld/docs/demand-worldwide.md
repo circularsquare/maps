@@ -491,6 +491,21 @@ notes/T-420.md has the tables.
   hour trip as worth little, which may undersell a fast intercity line there; the power 3 is
   Anita's choice for play, set against her two ceiling tests, not fitted to any survey. Check: a
   country's rail share by trip length against its travel survey, short and long trips apart.
+- **The long-trip power** (T-5573, docs/regional.md "Mode choice"). Longer trips (visits, business,
+  leisure between places) split among rail, the car and the plane by the ratio curve written for
+  any number of modes, steeper: each weighs 1 / (perceived cost)^8 and takes its weight over the
+  sum; the stored plane-or-car split of a place pair likewise (`LONG_POWER`, sim
+  intercity.rs; app marketRule.ts). It replaced T-495's damped logit there. Power 8 was Anita's
+  pick (2026-12-07) from powers 3 to 10 measured on the real places (notes/T-5573-stage1.md): on
+  ten published corridors its gap in log-odds of rail of rail + air is 0.92 (the logit's 0.86,
+  power 10 0.84, powers 3-6 1.07-1.39), it gives her slow line (60 km/h, New York - Philadelphia)
+  about 5% between the stations' areas, and the plane 8% of New York - Washington (5% published;
+  power 3 gives 26%). No fade: a mode 4 times dearer keeps a sliver, unlike the city curve. Rail's
+  share by train speed and distance: notes/T-5573.md. Why it may not carry over: one power for all
+  lengths and countries, set on a lone line per corridor; no power lifts a 120 km/h line between
+  New York and Philadelphia past about 40% between the stations' areas (access, wait and fare hold
+  it there). Check: the same corridors on the real network, and a country's long-trip survey by
+  distance.
 - **Islands no road reaches** (T-2214, docs/demand-mode.md 4.3 "Between two land parts"). Between
   two land parts of a pack (T-2213: land joined only by a drivable OSM way, from the pack's water
   mask and OSM roads, the same for every country) there is no car and no walk; the player's network
@@ -516,7 +531,7 @@ notes/T-420.md has the tables.
   across against its ferry's riders.
 - **Cost damping** (T-495, docs/demand-mode.md 4.3). The logit's 0.10 a perceived minute falls as
   sqrt(60 / T) past T = 60, T the car's perceived minutes (even where no car can go), for walking's
-  share and the regional market (rail against the car is the ratio curve's). The form and power follow UK WebTAG's cost damping and long-distance mode choice studies;
+  share (rail against the car is the ratio curve's, longer trips the long-trip power's). The form and power follow UK WebTAG's cost damping and long-distance mode choice studies;
   set on European and US rail-air shares, not fitted. Why it may not carry over: the car's minutes
   are the US car's (speed, fuel, occupancy), so where long drives are slower (India, Lagos) a
   trip's scale falls further than its distance warrants; tastes for long trips (luggage, families
@@ -1311,10 +1326,9 @@ notes/T-420.md has the tables.
   T-1430), 750 km/h plus 30 minutes, 60 more with no direct flight, and a fare of $100 + 5 cents a km (T-1521, published average airfares at market rates, one world fare) at each
   income group's minutes a dollar (T-1431, above; a corridor's split between car and plane is
   the mean of its two ways). The fare is one simple rule on purpose (Anita: predictable for the player).
-  Its base was fitted on ten corridors' published rail shares of rail and air (notes/T-1431.md), so
-  it sits as far under real airfares (notes/T-712.md: about $108 in Japan at 766 km, $200 in the US)
-  as the starting rail curve sits under real long-distance rail fares; a player who raises long fares
-  to real levels meets the plane.
+  Its base is published average airfares (T-1521); US routes run dearer (notes/T-712.md: about $108 in
+  Japan at 766 km, $200 in the US). The starting rail curve sits under real long-distance rail fares,
+  so a player who raises long fares to real levels meets the plane.
   Airports from OurAirports (global, public domain), their size and direct routes from FR24 (two
   days in May 2026, offline). Why it may not carry over: fares (the US pays about twice Japan and
   Europe; low-cost India, subsidised routes), airport times (US security is slower than a Japanese

@@ -461,7 +461,7 @@ impl IntercityApi {
                     let gs = from.groups();
                     let th0 = p.band_unsoftened(pair.band as usize);
                     let fm: f32 = gs.iter().map(|g| g.0 * g.1).sum();
-                    let alt_m = rule.alt(pair.car, split, from.w() * fm, &m.mp);
+                    let alt_m = rule.alt(pair.car, split, from.w() * fm);
                     let (th, d) = (p.soften(th0, alt_m.car), self.fare_d(za, fm));
                     // (swapped: priced on the route costs the other way, from its far stations to its home ones)
                     let mix = if swap {
@@ -470,20 +470,11 @@ impl IntercityApi {
                         rail_mix_cols(bc.get_or_insert_with(|| cols(b, true)), p.fare_min, a, b, p.beta, th, fx.as_ref(), d, &mut terms, &mut fares)
                     };
                     let sum = mix.sum;
-                    // T-2216: with no car and no plane, rail against the drive over a bridge that is not there
-                    let bounded = rule.bounded();
                     for &(share, f) in gs {
                         let trips = pair.trips * SHARES[q] as f64 * share as f64;
-                        let alt = if gs.len() == 1 { alt_m } else { rule.alt(pair.car, split, from.w() * f, &m.mp) };
+                        let alt = if gs.len() == 1 { alt_m } else { rule.alt(pair.car, split, from.w() * f) };
                         let rail_c = mix.at(self.fare_d(za, f), p.soften(th0, alt.car));
-                        let bt = p.mode_beta(alt.car);
-                        let share_at = |rail_c: f32| {
-                            if bounded {
-                                return p.bound_share(rail_c, alt.car, 0., 1.) as f64;
-                            }
-                            let v = ((-bt * (rail_c - alt.drive)).clamp(-80., 80.) as f64).exp();
-                            v / (alt.rest as f64 + v)
-                        };
+                        let share_at = |rail_c: f32| rule.rail_share(&alt, rail_c, p);
                         let fraction = if sum > 0. { share_at(rail_c) } else { 0. };
                         let r = trips * fraction;
                         r_all += r;

@@ -75,7 +75,7 @@ export const AIR_NO_DIRECT_MIN = 60;
 /** T-1521: published average economy fares at market rates, one world fare (notes/T-1521.md) */
 export const AIR_FARE_USD = 100;
 export const AIR_USD_PER_KM = 0.05;
-const BETA = 0.1, DAMP_MIN = 60;
+const LONG_POWER = 8;
 const HOKKAIDO_LAT = 41.4;
 
 /** A car carried over water: the fare per car in dollars and the minutes beyond the straight drive
@@ -329,7 +329,9 @@ function flightOf(a: MarketRow, b: MarketRow, km: number): FlightCost | null {
   return best;
 }
 
-const modeBeta = (car: number) => BETA * Math.sqrt(Math.min(DAMP_MIN / car, 1));
+/** T-5573: a mode costing `c` perceived minutes weighed against one costing `against` (weight 1),
+ * the sim's `long_weight` (intercity.rs, with `LONG_POWER`). */
+const longWeight = (c: number, against: number) => Math.exp(Math.max(-80, Math.min(80, Math.log(against / Math.max(c, 0.01)) * LONG_POWER)));
 
 /** A pair of places as the market costs them, the same whoever builds what. */
 export interface Corridor {
@@ -365,7 +367,7 @@ export function corridorOf(a: number, b: number): Corridor | null {
   if (car && flight) {
     for (const g of incomeGroups(p.country, RULE.eps)) {
       const w = fw * g.factor, c = carCost(km, park, car.crossings, driveOf(a, b), w, cu).total;
-      const v = Math.exp(Math.max(-80, Math.min(80, -modeBeta(c) * (flight.min + flight.fareUsd * w - c))));
+      const v = longWeight(flight.min + flight.fareUsd * w, c);
       air += g.share * (v / (1 + v));
     }
   } else if (flight) air = 1;

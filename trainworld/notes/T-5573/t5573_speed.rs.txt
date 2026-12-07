@@ -1,0 +1,118 @@
+//! T-5573 stage 2: rail's share by train speed and distance (notes/T-5573.md), from the game's own long-trip
+//! solve. Not in the sim: to run, copy to sim/src/demand/intercity/t5573.rs, add `#[cfg(test)] mod t5573;` to
+//! intercity.rs, then
+//!   python trainworld/tools/agent_cargo.py test --demand t5573 -- --nocapture --test-threads 1
+use super::tests::{composition, rows_json};
+use super::*;
+
+/// A place's pack: a 6 km centre zone and eight around it 12 km out (people and jobs), at (lon, lat).
+fn town(place: usize, lon: f64, lat: f64, airport_to: u32) -> String {
+    let ring = [(12., 0.), (-12., 0.), (0., 12.), (0., -12.), (9., 9.), (-9., 9.), (9., -9.), (-9., -9.)];
+    let mut sites = vec![format!("[0,0,400000,300000,0]")];
+    let mut keys = vec!["[0,0]".to_string()];
+    for (k, (x, y)) in ring.iter().enumerate() {
+        sites.push(format!("[{},{},100000,40000,{}]", x * 1000., y * 1000., k + 1));
+        keys.push(format!("[{},{}]", (x / 6f64).floor() as i32, (y / 6f64).floor() as i32));
+    }
+    let n = keys.len();
+    let ng: Vec<String> = (0..n).map(|z| format!("{}", 2e4 + 1e3 * z as f64)).collect();
+    let nt: Vec<String> = (0..n).map(|z| format!("{}", 3e5 + 1e4 * z as f64)).collect();
+    let mut v: serde_json::Value = serde_json::from_str(&format!(
+        r#"{{"place":{place},"zone":"p{place}","frame":{{"kind":"equirect","lon":{lon},"lat":{lat}}},"country":"US","inc":1.0,"road":0,"zones":[{}],"zone_ng":[{}],"zone_nt":[{}],"sites":[{}],"cell_pop":[{}]}}"#,
+        keys.join(","),
+        ng.join(","),
+        nt.join(","),
+        sites.join(","),
+        vec!["200000"; n].join(",")
+    ))
+    .unwrap();
+    v["airports"] = serde_json::json!([[lon + 0.1, lat]]);
+    v["air_direct"] = serde_json::json!([[airport_to]]);
+    v.to_string()
+}
+
+/// The two towns' world, `km` apart east to west at latitude 40, rows given the US's money weight,
+/// income groups and car cost as `game/income.ts` does (fareBits.json, countryIncome.json).
+fn world(root: &str, km: f64) -> (String, [(f64, f64); 2]) {
+    let lat = 40f64;
+    let dlon = km / (111.32 * lat.to_radians().cos());
+    let at = [(-80., lat), (-80. + dlon, lat)];
+    let packs = vec![town(0, at[0].0, at[0].1, 1), town(1, at[1].0, at[1].1, 0)];
+    let mut rows: serde_json::Value = serde_json::from_str(&rows_json(&packs)).unwrap();
+    let bits: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/fareBits.json")).unwrap()).unwrap();
+    let inc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/countryIncome.json")).unwrap()).unwrap();
+    for r in rows.as_array_mut().unwrap() {
+        r["fw"] = bits["fw"]["US"].clone();
+        r["fg"] = bits["fg"]["US"].clone();
+        r["cu"] = inc["car"]["US"].clone();
+    }
+    (composition(&packs, Some(&rows.to_string())), at)
+}
+
+/// Rail's share of the trips between the two towns at `kmh`: (station area to station area, door to
+/// door, the towns' centres' km, the train's minutes).
+fn shares(root: &str, km: f64, kmh: f32) -> (f64, f64, f64, f32) {
+    let (w, at) = world(root, km);
+    let mut a = IntercityApi::new(&w).unwrap();
+    let us: Vec<[f64; 3]> = at.iter().map(|&(x, y)| unit(x, y)).collect();
+    let d = chord_km(&us[0], &us[1]) as f32;
+    // the track 1.1 times the straight line, the same speed all the way
+    let s = d * 1.1 / kmh * 3600.;
+    let times = [s, 0., s, 0., s, 0., 0., s, 0., s, 0., s];
+    a.set_network_ll(&[at[0].0, at[0].1, at[1].0, at[1].1], &[2], &[0, 1], &times, &[2., 2., 2.], &[8.]).unwrap();
+    // stage 1's fares: $1.00 + 8 cents a km in the US's terms, the market's weight the US's fw x 0.4, each
+    // country's long-trip factor 2.5 (1 / LONG_TRIP_MONEY)
+    let bits: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/fareBits.json")).unwrap()).unwrap();
+    a.set_fare_weight(bits["fw"]["US"].as_f64().unwrap() as f32 * 0.4).unwrap();
+    a.set_fares(1., 0.08, &[d, 0., d, 0.]).unwrap();
+    a.set_fare_factors(r#"{"US":2.5}"#).unwrap();
+    let q = WINDOW_PERIOD;
+    assert!(a.solve(q));
+    let m = &a.m;
+    let per = a.per(q).unwrap();
+    // station areas: each town's centre zone (the station in it)
+    let centre = |z: usize| us.iter().any(|u| chord_km(u, &m.zones[z].u) <= 3.);
+    let (mut st_r, mut st_t, mut r, mut t) = (0f64, 0f64, 0f64, 0f64);
+    let served: std::collections::HashSet<(u32, u32)> = a.pairs.iter().map(|p| (p.a, p.b)).collect();
+    for (i, p) in a.pairs.iter().enumerate() {
+        let (za, zb) = (p.a as usize, p.b as usize);
+        if m.zones[za].place == m.zones[zb].place || p.trips <= 0. {
+            continue;
+        }
+        let frac = per.pair_rail[i] as f64 / (p.trips * SHARES[q] as f64);
+        r += p.trips * frac;
+        t += p.trips;
+        if centre(za) && centre(zb) {
+            st_r += p.trips * frac;
+            st_t += p.trips;
+        }
+    }
+    // door to door: every trip between the towns, the pairs no station serves taking none by rail
+    let (mut all, mut sv) = (0f64, 0f64);
+    for (i, za) in m.zones.iter().enumerate().filter(|z| z.1.place == 0) {
+        for (j, zb) in m.zones.iter().enumerate().filter(|z| z.1.place == 1) {
+            let e = m.eachway(za, zb);
+            all += e;
+            if served.contains(&(i as u32, j as u32)) {
+                sv += e;
+            }
+        }
+    }
+    (st_r / st_t.max(1e-12), sv / all * r / t.max(1e-12), d as f64, s / 60.)
+}
+
+#[test]
+fn t5573_speed_table() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    let speeds = [60f32, 90., 120., 160., 200.];
+    println!("\n== T-5573: rail's share by train speed (km/h) and distance; station area to station area | door to door ==");
+    println!("{:<10}{}", "km", speeds.iter().map(|v| format!("{:>18}", format!("{v} km/h"))).collect::<String>());
+    for km in [100f64, 200., 400., 600.] {
+        let cells: Vec<(f64, f64, f64, f32)> = speeds.iter().map(|&v| shares(root, km, v)).collect();
+        println!(
+            "{:<10}{}",
+            format!("{:.0}", cells[0].2),
+            cells.iter().map(|c| format!("{:>18}", format!("{:.0}% | {:.1}% ({:.0}m)", 100. * c.0, 100. * c.1, c.3))).collect::<String>()
+        );
+    }
+}

@@ -477,7 +477,6 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         }
     }
     // ---- per pair of places with an open one (T-1204: every pair was 300 MB a worker)
-    let mp = market_params();
     let mut rules = Rules { slot: vec![u32::MAX; np], ..Rules::default() };
     for (p, pl) in places.iter().enumerate() {
         if pl.open {
@@ -487,7 +486,7 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
     }
     rules.out.reserve_exact(rules.open.len() * rules.open.len());
     for &i in &rules.open {
-        rules.out.extend(rules.open.iter().map(|&j| pair_rule(&places, &countries, &rule, &borders, ground, &mp, &drives, i, j)));
+        rules.out.extend(rules.open.iter().map(|&j| pair_rule(&places, &countries, &rule, &borders, ground, &drives, i, j)));
     }
     let grouped = places.iter().any(|p| p.groups().iter().any(|g| g.1 != 1.));
     site_land.sort_unstable();
@@ -505,7 +504,6 @@ pub(super) fn build_for(b: Built, near_for: Option<&[bool]>, reuse: Option<Rc<Co
         places,
         countries,
         rules,
-        mp,
         drives,
         borders,
         near,

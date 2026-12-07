@@ -1351,12 +1351,13 @@ fn air_packs(island: bool) -> Vec<String> {
     ]
 }
 /// A line between place 0's and place 2's centres taking `hours`, every 10 minutes, with fares
-/// over 900 km at a long-distance rate (T-1521).
+/// over 900 km at a long-distance rate (T-1521), each way: fare km are by route node, the stops
+/// forward then reversed (`network::route_nodes`), unlike the run times, by stop in forward order.
 fn far_line(a: &mut IntercityApi, hours: f32) {
     let s = hours * 3600.;
     let times = [s, 0., s, 0., s, 0., 0., s, 0., s, 0., s];
     a.set_network_ll(&[0., 50., 11., 50.], &[2], &[0, 1], &times, &[6., 6., 6.], &[8.]).unwrap();
-    a.set_fares(2., 0.15, &[900., 0., 0., 900.]).unwrap();
+    a.set_fares(2., 0.15, &[900., 0., 900., 0.]).unwrap();
 }
 /// T-1849: a corridor's modes worked out once for its two ways (`pair_ways`, the direct flights from
 /// `Directs`) are each way's whole pair rule's, to the bit, with places open and not, direct
@@ -1407,7 +1408,7 @@ fn air_flies_far_pairs_by_place_and_rail_takes_its_share_by_the_curve() {
     assert!(r02.car && r02.air > 0.5 && r02.air < 1., "{}", r02.air);
     let alt = |r: &PairRule, i: usize, j: usize| {
         let split = r.split_car(&m.places[i], &m.places[j]);
-        r.alt(split, split, m.places[i].w(), &m.mp)
+        r.alt(split, split, m.places[i].w())
     };
     let rest = alt(&r02, 0, 2).rest;
     assert!(((rest - 1.) / rest - r02.air).abs() < 1e-5, "{rest} {}", r02.air);
@@ -1424,7 +1425,7 @@ fn air_flies_far_pairs_by_place_and_rail_takes_its_share_by_the_curve() {
     let b = IntercityApi::new(&composition(&nod, Some(&rows_json(&nod)))).unwrap();
     assert!(b.m.pr(0, 2).air < r02.air);
     // rail against air on a far pair (T-1521's plane, T-1564's 135 airport minutes): 3 hours on the
-    // train takes nearly all, 6 hours a fifth
+    // train takes four fifths, 6 hours a third (T-5573's long-trip power)
     let ratio = |a: &mut IntercityApi, hours: f32| {
         far_line(a, hours);
         assert!(a.solve(0));
@@ -1436,16 +1437,16 @@ fn air_flies_far_pairs_by_place_and_rail_takes_its_share_by_the_curve() {
         rail / (rail + air)
     };
     let (fast, slow) = (ratio(&mut a, 3.), ratio(&mut a, 6.));
-    assert!(fast > 0.8 && fast < 1. && slow > 0.1 && slow < 0.3 && slow < fast, "rail of rail and air: 3 h {fast}, 6 h {slow}");
+    assert!(fast > 0.75 && fast < 0.88 && slow > 0.28 && slow < 0.42, "rail of rail and air: 3 h {fast}, 6 h {slow}");
     // across the sea the far pair is all air, and still served by rail where track joins it
     let packs = air_packs(true);
     let rows = rows_json(&packs);
     let mut s = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
     let r = s.m.pr(0, 2);
     let split = r.split_car(&s.m.places[0], &s.m.places[2]);
-    assert!(!r.car && r.air == 1. && r.alt(split, split, s.m.places[0].w(), &s.m.mp).rest == 1. && r.has_alt());
-    // rail against air does not depend on the car (one logit: the plane's weight against the
-    // car's cancels), up to the car's zone against place distance
+    assert!(!r.car && r.air == 1. && r.alt(split, split, s.m.places[0].w()).rest == 1. && r.has_alt());
+    // rail against air does not depend on the car (the plane's weight against the car's
+    // cancels), up to the car's zone against place distance
     let island = ratio(&mut s, 3.);
     assert!((island - fast).abs() < 0.05, "{island} {fast}");
 }
@@ -2682,7 +2683,7 @@ fn corridor_mode_two_ways(m: &Market, a: usize, b: usize) -> [f32; 2] {
         (r.rt, r.rk) = (d.rt, d.rk);
         r.cu = 0.5 * (p.car_usd() + q.car_usd());
         let (split, w) = (r.split_car(p, q), p.w());
-        (r.car, p.groups().iter().map(|&(t, f)| t * r.alt(split, split, w * f, &m.mp).air).sum())
+        (r.car, p.groups().iter().map(|&(t, f)| t * r.alt(split, split, w * f).air).sum())
     };
     let ((car, x), (_, y)) = (way(a, b), way(b, a));
     let air = 0.5 * (x + y);

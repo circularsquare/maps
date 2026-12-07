@@ -27,7 +27,7 @@ impl Market {
             let near = km < self.rule.near_km;
             let direct = |x: usize, y: usize| directs.has(a, x, b) || directs.has(b, y, a);
             let r = pair_ways(&self.places, &self.countries, &self.drives, a, b, near, km, PairRule { near, km, ..PairRule::default() }, direct);
-            (r.car, r.flown(p, q, &self.mp), r.flown(q, p, &self.mp))
+            (r.car, r.flown(p, q), r.flown(q, p))
         };
         let air = 0.5 * (x + y);
         if !car {
@@ -235,7 +235,7 @@ impl Market {
         if si != u32::MAX && sj != u32::MAX {
             r.out[si as usize * r.open.len() + sj as usize]
         } else {
-            pair_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, &self.mp, &self.drives, i, j)
+            pair_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, &self.drives, i, j)
         }
     }
     /// T-2216 stage 2: zone `z`'s land (`Zone::land`), its place's landmass on its pack's main part.
