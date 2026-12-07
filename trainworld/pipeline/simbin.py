@@ -44,6 +44,12 @@ def _wait_landing(root, say=None):
         time.sleep(5)
 
 
+# The folders beside sim/ that its sources reach with "../" paths (include_str! of app/src/game files,
+# pipeline/longhaul.json (T-5604); data/). Linked, not copied, into the frozen copy; freeze and drop both
+# walk this one list.
+FROZEN_LINKS = ("data", "app", "pipeline")
+
+
 def freeze_sim(root, say=None):
     """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with `data` and `app`
     junctions beside it, so a data run builds from the sim it started with even if landings change or
@@ -58,7 +64,7 @@ def freeze_sim(root, say=None):
     try:
         shutil.copytree(src, top / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        for name in ("data", "app"):
+        for name in FROZEN_LINKS:
             target = (root / name).resolve()
             if not target.exists():
                 continue
@@ -81,7 +87,7 @@ def drop_frozen_sim(top):
     if top is None:
         return
     top = Path(top)
-    for name in ("data", "app"):
+    for name in FROZEN_LINKS:
         link = top / name
         if os.path.lexists(link):
             try:
