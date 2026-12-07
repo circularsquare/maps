@@ -319,6 +319,8 @@ def main():
         h = run_history.history(str(live_root), [t["id"]], src=run_sources)
         if h["runs"]:
             t["runs"], t["hours"] = h["runs"], h["hours"]
+        if h["readonly"]:
+            t["readonly"] = h["readonly"]
         slug = t["lines"][0] if t["lines"] else None
         if len(t["lines"]) > 1:
             warnings.append(f"{t['id']} has {len(t['lines'])} line tags")

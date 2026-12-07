@@ -23,8 +23,9 @@ starts an agent: puts it on the board and, with --task, marks those tasks as sta
 refused unless --no-task "<why>" is given (stored on the row); a task number in the name or tree must be in --task. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
 without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At 6 runs or 6 h even
---diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --review (a read-only
-review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
+--diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
+that builds nothing) and --review (a read-only review run) skip that gate, are never counted, and are stored as the row's and
+the board entry's "readonly". Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
@@ -462,7 +463,7 @@ def put_on_board(b, agent, held, model=None, what=None, tree=None):
     return mine
 
 
-def take(r, ids, agent, model=None, what=None, tree=None, launch=False):
+def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly=None):
     """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
     nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
     text, eol = read(r.tasks)
@@ -474,6 +475,10 @@ def take(r, ids, agent, model=None, what=None, tree=None, launch=False):
         return 1
     b = r.board()
     mine = put_on_board(b, agent, held, model, what, tree)
+    if launch:
+        mine.pop("readonly", None)
+        if readonly:
+            mine["readonly"] = readonly
     gone = drop_upnext(b, held)
     r.save_board(b)
     if gone:
@@ -505,12 +510,13 @@ def cmd_launch(r, a):
     if len(a.names) > 1 and (ids or a.tree):
         print("--task and --tree go with one agent name")
         return 2
-    review = bool(getattr(a, "review", False))   # read-only: no gate, never counted (T-5503)
+    # not a try: no gate, never counted
+    readonly = next((k for k in ("design", "review") if getattr(a, k, False)), None)
     no_task = (getattr(a, "no_task", None) or "").strip()
-    if not review and not ids and not no_task:
+    if readonly != "review" and not ids and not no_task:
         print(untasked_launch_message(a.names + [a.tree or ""]))
         return 2
-    if (ids or a.tree) and not review:
+    if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
@@ -521,8 +527,8 @@ def cmd_launch(r, a):
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
-        code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
-        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, review, getattr(a, "anita_ok", None), no_task)
+        code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly) or code
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task)
     clear_allow_fewer(r)
     return code
 
@@ -1279,7 +1285,10 @@ def main():
     l.add_argument("--model")
     l.add_argument("--what")
     l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
-    l.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
+    ro = l.add_mutually_exclusive_group()
+    ro.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
+    ro.add_argument("--design", action="store_true", help="a design round that builds nothing: needs no --diagnosis and is "
+                                                          "never counted; its build is a new launch")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs or {RETRY_HOURS:g} h on the task or tree: "
                                        "trend + root cause + what changed")
     l.add_argument("--anita-ok", help=f"Anita's own words approving a launch at {HARD_RETRY_RUNS} runs or {HARD_RETRY_HOURS:g} h "

@@ -106,9 +106,11 @@ function priBadge(p) {
 }
 /** the task's agent runs and hours; marked from the 3rd run (past the retry limit) and harder from the 5th (one short of the ceiling) */
 function runBadge(t) {
-  if (!t.runs) return null;
+  const free = Object.entries(t.readonly || {}).map(([kind, n]) => `${n} ${kind}`).join(', ');
+  if (!t.runs && !free) return null;
   const level = t.runs >= 5 ? ' high' : t.runs >= 3 ? ' warn' : '';
-  return el('span', { class: `runs${level}` }, `run ${t.runs} · ${t.hours.toFixed(1)} h`);
+  const text = [t.runs ? `run ${t.runs} · ${t.hours.toFixed(1)} h` : '', free ? `${free} not counted` : ''];
+  return el('span', { class: `runs${level}` }, text.filter(Boolean).join(' · '));
 }
 /** text with its P1..P4 shown as pills, the rest as rich text */
 function withPri(text) {
@@ -625,15 +627,16 @@ function renderStrip() {
   const groups = [];
   for (const a of live.agents) {
     const doing = a.doing || a.what || '';
-    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree);
+    const g = !a.task ? null : groups.find((x) => x.task === a.task && x.doing === doing && x.tree === a.tree && x.readonly === a.readonly);
     if (g) g.names.push(a.name);
-    else groups.push({ task: a.task, doing, tree: a.tree, started: a.started, names: [a.name] });
+    else groups.push({ task: a.task, doing, tree: a.tree, readonly: a.readonly, started: a.started, names: [a.name] });
   }
   strip.append(row(`Agents ${live.agents.length}${live.orchestrator ? `, ${live.orchestrator}` : ''}`,
     groups.length ? groups.map((g) => el('span', { class: 'sitem agent' },
       el('b', {}, g.names.join(', ')), ' ', taskLink(g.task),
       g.doing ? el('span', { class: 'doing' }, ' ', rich(g.doing)) : null,
       g.tree ? el('span', { class: 'time' }, ` in ${g.tree}`) : null,
+      g.readonly ? el('span', { class: 'time' }, ` ${g.readonly}, not counted`) : null,
       g.started ? el('span', { class: 'time' }, ` ${ago(g.started)}`) : null))
       : el('span', { class: 'quiet' }, 'None running')));
 

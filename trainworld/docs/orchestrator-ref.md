@@ -68,8 +68,8 @@ Anita + Fable 12-05:
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
   duplicating another may be folded in without asking. Launch every agent with one call (`brief.py` prints
-  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>` (all read-only launches—reviews, diagnoses,
-  surveys—take `--review`; past 2 runs or 2 h on the task or tree, pass `--diagnosis`, and at 6 runs or 6 h `--anita-ok`:
+  it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>` (design rounds take `--design`, other read-only
+  launches—reviews, diagnoses, surveys—`--review`; past 2 runs or 2 h on the task or tree, pass `--diagnosis`, and at 6 runs or 6 h `--anita-ok`:
   "Retry circuit-breaker" in docs/orchestrator.md). On a quiet-agent flag, read the tail of its output file; if it died,
   `release` it and `launch` a fresh agent on its tree.
 - **Player reports** (tw-feedback): a literal bug touching a decent number of players may be looked into; a design

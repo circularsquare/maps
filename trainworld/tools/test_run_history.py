@@ -41,7 +41,7 @@ class Fixture(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def runner(self, kind, name, task, tree, minutes, status="done", launch=False, review=False, pid=None):
+    def runner(self, kind, name, task, tree, minutes, status="done", launch=False, readonly=None, pid=None):
         d = self.maps / "artifacts" / "trainworld" / kind / "agents" / f"{name}-{time.time_ns()}"
         d.mkdir(parents=True)
         t0 = time.time() - minutes * 60 - 60
@@ -54,8 +54,8 @@ class Fixture(unittest.TestCase):
         if launch:
             row = {"t": datetime.fromtimestamp(t0 - 5, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                    "name": name, "tasks": [task] if task else [], "tree": tree or name}
-            if review:
-                row["review"] = True
+            if readonly:
+                row["readonly"] = readonly
             run_history.append(str(self.root / run_history.LAUNCHES), row)
 
     def tokens(self, task, name, minutes):
@@ -95,15 +95,32 @@ class History(Fixture):
         self.assertAlmostEqual(h["hours"], 1.0, delta=0.05)
 
     def test_review_launch_excludes_runner_state_json(self):
-        # Review prep run's state.json omits review: true; launches.jsonl carries it.
-        self.runner("gemini", "fix-a", "T-1", "fix-a", 30, status="done", launch=True, review=True)
-        self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="done", launch=True, review=False)
-        runs = run_history.runner_runs(str(self.root))
-        self.assertEqual(len(runs), 1)
+        # state.json says nothing about the kind; the launch row does.
+        self.runner("gemini", "fix-a", "T-1", "fix-a", 30, status="done", launch=True, readonly="review")
+        self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="done", launch=True)
         h = run_history.history(str(self.root), ["T-1"], "fix-a")
         self.assertEqual(h["runs"], 1)
         self.assertEqual(h["launches"], 1)
         self.assertAlmostEqual(h["hours"], 0.25, delta=0.05)
+
+    def test_in_session_run_takes_its_launch_rows_kind(self):
+        def agent(name, launched, start, readonly=None):
+            row = {"t": f"2026-12-07T{launched}Z", "name": name, "tasks": ["T-1"], "tree": name}
+            if readonly:
+                row.update(readonly)
+            run_history.append(str(self.root / run_history.LAUNCHES), row)
+            run_history.append(str(self.root / "notes" / "agent-tokens.jsonl"), {
+                "task": "T-1", "name": f"{name}: x", "minutes": 30,
+                "start": f"2026-12-07T{start}Z", "at": f"2026-12-07T{start[:3]}59:00Z"})
+
+        agent("bus", "03:00:00", "03:00:30", {"readonly": "design"})
+        agent("old", "04:00:00", "04:00:30", {"review": True})                   # a row from before `readonly`
+        h = run_history.history(str(self.root), ["T-1"])
+        self.assertEqual((h["runs"], h["hours"], h["readonly"]), (0, 0.0, {"design": 1, "review": 1}))
+        # a build under the design's own name, within the hour, still counts
+        agent("bus", "03:40:00", "03:40:30")
+        h = run_history.history(str(self.root), ["T-1"])
+        self.assertEqual((h["runs"], h["hours"]), (1, 0.5))
 
 
 class RetryGate(Fixture):
@@ -152,9 +169,27 @@ class RetryGate(Fixture):
         self.assertEqual(code, 0)
         self.assertNotIn("NOTIFY", buf.getvalue())
         rows = run_history.jsonl(str(self.root / run_history.LAUNCHES))
-        self.assertTrue(rows[-1]["review"])
+        self.assertEqual(rows[-1]["readonly"], "review")
         self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["launches"], 0)
         self.assertEqual(run_history.history(str(self.root), ["T-1"], "fix-a")["runs"], 2)
+
+    def test_design_launch_is_marked_and_not_counted_but_a_build_launch_is(self):
+        def launch(name, **kw):
+            with redirect_stdout(io.StringIO()):
+                code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task="T-1", tree=None, model=None, what=None,
+                                                                diagnosis=None, **kw))
+                kind = next((a.get("readonly") for a in self.r.board()["agents"] if a["name"] == name), None)
+                tasks.release(self.r, {name}, match_tree=False)
+            return code, kind
+
+        # two design rounds, then the build and its retry need no diagnosis; the next one does
+        for name in ("d1", "d2"):
+            self.assertEqual(launch(name, design=True), (0, "design"))
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["readonly"], "design")
+        for name in ("b1", "b2"):
+            self.assertEqual(launch(name), (0, None))
+        self.assertEqual(launch("b3")[0], 2)
+        self.assertEqual(self.bare_launch("sketch", design=True)[0], 2)   # a design still names its task
 
     WHY = "runs timed out in the solver; root cause is the O(n^2) join; brief now scopes the join only"
 

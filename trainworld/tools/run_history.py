@@ -11,7 +11,9 @@ Sources, all read-only here:
                              the count for the tasks it closed (`tasks`, never `left`: a --left task stays open, so its
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
                              tasks in `tasks` and still reset them
-Review runs ("review": true on a row, tasks.py launch --review) are read-only and never count.
+Design and review rounds are not tries and never count. The launch row says which a run is ("readonly": "design" |
+"review", tasks.py launch --design / --review), for the row itself and for the runner or in-session run paired with it;
+a run with no launch row counts.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
 can't reset a count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
@@ -72,41 +74,64 @@ def _all_runner_runs(root):
     return out
 
 
-def _launch_run_dist(launch, r):
-    """Seconds between launch and state.json run r when they match (name, tree, tasks, time window), else None."""
+def readonly_kind(row):
+    """"design" or "review" for a row that is not a try, else None. Rows from before `readonly` say "review": true."""
+    return row.get("readonly") or ("review" if row.get("review") else None)
+
+
+def _span(name, tree, task, t0, t1):
+    return {"name": (name or "").lower(), "tree": (tree or "").lower(),
+            "tasks": {t.strip() for t in str(task or "").split(",") if t.strip()}, "t0": t0, "t1": t1}
+
+
+def _runner_span(r):
+    return _span(r.get("name"), r.get("tree"), r.get("task"), local_epoch(r.get("started")), local_epoch(r.get("ended")))
+
+
+def _token_name(r):
+    return str(r.get("name") or "").split(":")[0].strip()
+
+
+def _token_span(r):
+    return _span(_token_name(r), None, r.get("task"), iso_epoch(r.get("start")), iso_epoch(r.get("at")))
+
+
+def _launch_run_dist(launch, run):
+    """Seconds between launch and a run's span when they match (name, tree, tasks, time window), else None."""
     tl = iso_epoch(launch.get("t"))
-    t0 = local_epoch(r.get("started"))
+    t0, t1 = run["t0"], run["t1"]
     if tl is None or t0 is None:
         return None
-    t1 = local_epoch(r.get("ended"))
     if not (t0 - 3600 <= tl <= max(t1 if t1 is not None else t0 + 5, t0 + 5)):
         return None
-    if (launch.get("name") or "").lower() != (r.get("name") or "").lower():
+    if (launch.get("name") or "").lower() != run["name"]:
         return None
-    tree, l_tree = (r.get("tree") or "").lower(), (launch.get("tree") or "").lower()
-    if tree and l_tree and l_tree != tree:
+    l_tree = (launch.get("tree") or "").lower()
+    if run["tree"] and l_tree and l_tree != run["tree"]:
         return None
-    r_tasks = {t.strip() for t in str(r.get("task") or "").split(",") if t.strip()}
     l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
-    if r_tasks and l_tasks and not (r_tasks & l_tasks):
+    if run["tasks"] and l_tasks and not (run["tasks"] & l_tasks):
         return None
     return abs(tl - t0)
 
 
-def runner_runs(root):
-    runs = _all_runner_runs(root)
-    reviews = [l for l in jsonl(os.path.join(root, LAUNCHES)) if l.get("review")]
-    if not runs or not reviews:
-        return runs
-    excluded = set()
-    for launch in reviews:
-        best = min(
-            ((d, i) for i, r in enumerate(runs) if i not in excluded and (d := _launch_run_dist(launch, r)) is not None),
-            default=None,
-        )
-        if best is not None:
-            excluded.add(best[1])
-    return [r for i, r in enumerate(runs) if i not in excluded]
+def _pair(launches, spans):
+    """{span index: launch index}, one to one, nearest pairs first: a run belongs to the launch nearest it, so a design or
+    review launch can't excuse a build run that has a launch of its own."""
+    pairs = sorted((d, i, j) for i, s in enumerate(spans) for j, l in enumerate(launches)
+                   if (d := _launch_run_dist(l, s)) is not None)
+    out, used = {}, set()
+    for _, i, j in pairs:
+        if i not in out and j not in used:
+            out[i] = j
+            used.add(j)
+    return out
+
+
+def _marked(runs, span, launches):
+    """The runs, each carrying its launch row's `readonly`: neither a runner nor an in-session agent records its own."""
+    kinds = {i: readonly_kind(launches[j]) for i, j in _pair(launches, [span(r) for r in runs]).items()}
+    return [{**r, "readonly": kinds[i]} if kinds.get(i) else r for i, r in enumerate(runs)]
 
 
 def _pid_alive(pid):
@@ -166,16 +191,7 @@ def _landing_tasks(row):
 
 def _drop_stopped_launches(launches, stopped):
     """Exclude launches.jsonl entries whose corresponding state.json run ended 'stopped'."""
-    if not stopped or not launches:
-        return launches
-    used = set()
-    for r, _ in stopped:
-        best = min(
-            ((d, i) for i, l in enumerate(launches) if i not in used and (d := _launch_run_dist(l, r)) is not None),
-            default=None,
-        )
-        if best is not None:
-            used.add(best[1])
+    used = set(_pair(launches, [_runner_span(r) for r in stopped]).values())
     return [launch for i, launch in enumerate(launches) if i not in used]
 
 
@@ -197,9 +213,11 @@ def folded_ids(root):
 
 def sources(root):
     """The files history() counts from, read once for a caller that asks about many tasks."""
-    return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runner_runs(root),
-            "tokens": jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")),
-            "launches": jsonl(os.path.join(root, LAUNCHES)), "folds": folded_ids(root)}
+    launches = jsonl(os.path.join(root, LAUNCHES))
+    return {"landings": jsonl(os.path.join(root, LANDINGS)),
+            "runners": _marked(_all_runner_runs(root), _runner_span, launches),
+            "tokens": _marked(jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), _token_span, launches),
+            "launches": launches, "folds": folded_ids(root)}
 
 
 def partial_landing_count(root, task):
@@ -208,7 +226,7 @@ def partial_landing_count(root, task):
 
 
 def history(root, tasks=(), tree=None, now=None, src=None):
-    """{"runs", "hours", "launches"} for the given task ids and/or tree."""
+    """{"runs", "hours", "launches", "readonly"} for the given task ids and/or tree; "readonly" is {kind: launches}."""
     src = sources(root) if src is None else src
     now = time.time() if now is None else now
     tasks = {t for t in tasks if t}
@@ -220,9 +238,7 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
 
     def hit(row, task_ids, names, at):
-        """A counted run: not a review, and not at or before the landing of its task (task match) or tree (tree match)."""
-        if row.get("review"):
-            return False
+        """A run of these tasks or this tree since their last landing."""
         by_task = bool(tasks & set(task_ids)) and (at or 0) > task_cut
         by_tree = bool(tree and tree in {(n or "").lower() for n in names}) and (at or 0) > tree_cut
         return by_task or by_tree
@@ -231,23 +247,30 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     stopped = []
     for r in src["runners"]:
         t0 = local_epoch(r.get("started"))
-        if not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
+        if readonly_kind(r) or not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
             continue
         if r.get("status") == "stopped":
-            stopped.append((r, t0))
+            stopped.append(r)
             continue
         t1 = local_epoch(r.get("ended")) or (now if r.get("status") == "running" else t0)
         done += 1
         secs += max(0.0, (t1 or 0) - (t0 or 0)) if t0 else 0.0
     for r in src["tokens"]:
-        if not hit(r, [r.get("task")], [str(r.get("name") or "").split(":")[0].strip()], iso_epoch(r.get("start") or r.get("at"))):
+        if readonly_kind(r) or not hit(r, [r.get("task")], [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
             continue
         done += 1
         secs += (r.get("minutes") or 0) * 60
-    launches = [r for r in src["launches"]
-                if hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t")))]
+    launches, readonly = [], {}
+    for r in src["launches"]:
+        if not hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t"))):
+            continue
+        kind = readonly_kind(r)
+        if kind:
+            readonly[kind] = readonly.get(kind, 0) + 1
+        else:
+            launches.append(r)
     launches = _drop_stopped_launches(launches, stopped)
-    return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches)}
+    return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches), "readonly": readonly}
 
 
 def append(path, row):
@@ -255,12 +278,12 @@ def append(path, row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def record_launch(root, name, tasks, tree, diagnosis=None, review=False, anita_ok=None, no_task=None):
+def record_launch(root, name, tasks, tree, diagnosis=None, readonly=None, anita_ok=None, no_task=None):
     row = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "name": name, "tasks": list(tasks), "tree": tree or name}
     if diagnosis:
         row["diagnosis"] = diagnosis
-    if review:
-        row["review"] = True
+    if readonly:
+        row["readonly"] = readonly
     if (anita_ok or "").strip():
         row["anita_ok"] = anita_ok.strip()
     if (no_task or "").strip():
