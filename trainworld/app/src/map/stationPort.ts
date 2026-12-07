@@ -5,7 +5,7 @@ import type { MapMouseEvent } from "maplibre-gl";
 import { t as tr } from "../i18n";
 import { lngLatToPack } from "../game/coords";
 import { describeIssues } from "../game/issues";
-import { tool } from "../game/ui";
+import { stationChoice, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { metresBetween } from "../game/walks";
 import { portReachM } from "../ferry/route";
@@ -48,17 +48,24 @@ function portNear(tk: Tools, p: Pt, px?: number, py?: number): { name: string; l
 /** Ask where a click at the pointer would put a port; the newest position wins. */
 function probe(tk: Tools) {
   const p = tk.pointer;
-  if (probing || !p) return;
+  if (probing || !p || probeIs(tk, p)) return;
   const at = { lng: p.lng, lat: p.lat }, reach = reachAt(tk, at);
   probing = true;
   void tk.ferry.water.port([at.lng, at.lat], reach).then((snap) => {
     probing = false;
     if (snap) probed = { at, reach, snap };
     if (tool.peek() !== "station") return;
+    tk.autoPick();
     tk.place();
-    const q = tk.pointer;
-    if (q && !probeIs(tk, { lng: q.lng, lat: q.lat })) probe(tk);
+    probe(tk);
   });
+}
+
+/** The shore check's answer for a port at `at`; undefined until the water worker has it, the pointer's spot asked. */
+export function portAt(tk: Tools, at: Pt): PortSnap | undefined {
+  if (probeIs(tk, at)) return probed!.snap;
+  probe(tk);
+  return undefined;
 }
 
 export function hidePortGhost() {
@@ -71,12 +78,12 @@ export function portMarks(tk: Tools, showTag: (content: string | (string | Node)
   hidePortGhost();
   if (!p) return void (tk.tag.style.display = "none");
   const at = { lng: p.lng, lat: p.lat };
-  if (!probeIs(tk, at)) probe(tk);
+  probe(tk);
   const near = portNear(tk, at, p.px, p.py);
   // the last answer stands while a newer one is asked, so the tag stays up and only its text changes
   const s = probed?.snap;
   if (near) return void showTag(...withName(near.name, tr("issues.stationHere")), p.px, p.py);
-  if (!s || (!s.ok && s.reason === "tiles")) return void (tk.tag.style.display = "none");
+  if (!s || (!s.ok && (s.reason === "tiles" || stationChoice.peek() === "auto"))) return void (tk.tag.style.display = "none");
   if (!s.ok) return void showTag(tr(s.reason === "on-water" ? "ferryDraw.tagOnWater" : "ferryDraw.tagFar"), true, p.px, p.py);
   const landing = { lng: s.landing[0], lat: s.landing[1] };
   const there = portNear(tk, landing);
@@ -98,11 +105,15 @@ export function portMarks(tk: Tools, showTag: (content: string | (string | Node)
   showTag(tr("ferryDraw.placePort"), false, p.px, p.py);
 }
 
-/** A click with the port kind: a blueprint port on the nearest shore, on no line. */
+/** A click with the port kind, or Auto's where no other kind is: a blueprint port on the nearest shore, on no line. */
 export async function portClick(tk: Tools, e: MapMouseEvent) {
   const at = { lng: e.lngLat.lng, lat: e.lngLat.lat };
+  // read before the shore check is waited for: a click goes by the kind it was made with
+  const auto = stationChoice.peek() === "auto";
   if (portNear(tk, at, e.point.x, e.point.y)) return void say(tr("issues.stationHere"), true);
   const snap = probeIs(tk, at) ? probed!.snap : await tk.ferry.water.port([at.lng, at.lat], reachAt(tk, at));
+  // Auto says nothing where the check finds no shore, its map not loaded included
+  if (auto && !snap?.ok) return;
   if (!snap || (!snap.ok && snap.reason === "tiles")) return void say(tr("ferryDraw.notLoaded"), true);
   if (!snap.ok) return void say(tr(snap.reason === "on-water" ? "ferryDraw.sayOnWater" : "ferryDraw.sayFar"), true);
   const landing = { lng: snap.landing[0], lat: snap.landing[1] };

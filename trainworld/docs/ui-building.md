@@ -851,13 +851,13 @@ switch on, the track tool follows the real network the layer draws.
   T-4989) the ghost goes and the tag is red with the sim's reason. A click or tap places a blueprint port (US$10M,
   `TrackApi::add_port`), which a ferry line drawn later stops at as at any port.
 - **Auto** [T-4105; `map/stationAuto.ts`]: the first button of the kind group; a browser that never picked starts on Train station
-  (the pick, Auto included, is remembered; with Train station the only kind left, Auto falls back to it). The kind is
-  that of the mode whose own network is under the pointer, first match wins: track (a train station, or a tram stop
-  where no train track is within 4 px of the nearest), a bus route or busway (a BRT station, beside the route or busway
-  as the BRT station's own snap puts it, never beside another road), a ferry route (a port). "Under the pointer" is the
-  station tool's reach for track, 15 px (for a route at most 400 m). With none of these there, no ghost or tag shows
-  and a click places nothing [T-5570]: open ground, a road no route runs on, and a shore with no ferry route take the
-  kind picked by hand. The ghost is that kind's, and the tag's trips row starts with that kind's toolbar icon (T-4135).
+  (the pick, Auto included, is remembered; with Train station the only kind left, Auto falls back to it). First match
+  wins: track under the pointer (a train station, or a tram stop where no train track is within 4 px of the nearest), a
+  bus route or busway (a BRT station, beside the route or busway as the BRT station's own snap puts it, never beside
+  another road) [T-5570], a shore the Port station would take, by its own check and reach, with or without a ferry route
+  (a port) [T-5593]. "Under the pointer" is the station tool's reach for track, 15 px (for a route at most 400 m). With
+  none of these, no ghost or tag shows and a click places nothing, with no message, also where the map for the shore check
+  hasn't loaded: open ground and a road no route runs on take the kind picked by hand. The ghost is that kind's, and the tag's trips row starts with that kind's toolbar icon (T-4135).
   A click, tap or the touch bar's confirm finds the kind again by the same rule at its own spot, and a zoom with the
   pointer still finds the ghost's again, so the two never disagree; with trams unticked in the gear their track is not
   seen. Auto never starts an open-ground station.

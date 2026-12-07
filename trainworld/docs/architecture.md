@@ -245,8 +245,8 @@ Web first, so it can be shared as a link.
   send (Backspace's is its own) ends the run at its send, since it may take away the node the run goes on from, and so
   does a panic's rebuild (game/pending.ts `breakRun`). Stop clicks never count. A tool switch the player makes
   meanwhile (the toolbar, its keys, a panel's tool button, leaving a tool) waits its turn behind the waiting clicks, as
-  do Enter and the touch bar's stop ending a run, so each click goes with the tool it was made with (game/ui.ts
-  `inClickOrder`). A waiting click is dropped when its spot has left the
+  do Enter, the touch bar's stop ending a run and a station kind pick, so each click goes with the tool and station kind
+  it was made with (game/ui.ts `inClickOrder`). A waiting click is dropped when its spot has left the
   screen, on Escape or a load, and carried out on the map as it is after 5 s. Undo and redo wait for it as
   for stop clicks. Every edit carries the game stamp, so one made before a load or a restart is refused. **A station is
   sent at its click** [T-4214 stage A]: with no name and a ticket, its name (the page's lookup, after the next paint) as

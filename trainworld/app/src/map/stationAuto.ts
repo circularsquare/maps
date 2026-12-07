@@ -1,12 +1,13 @@
-// T-4105: the station tool's Auto choice: the kind of station whose own mode's network is under the pointer, found before
-// the click so the ghost and tag show it. First match wins: track (train, or tram only where no train track is within
-// OVERLAP_PX of the nearest), a bus route or busway (a BRT station, snapped to it), a ferry route (a port). Nothing of
-// any mode's under the pointer is no kind: no ghost, and a click places nothing. Placing beside the network (open ground,
-// any road, any shore) takes the kind picked by hand.
+// T-4105: the station tool's Auto choice: the kind of station that goes under the pointer, found before the click so the
+// ghost and tag show it. First match wins: track (train, or tram only where no train track is within OVERLAP_PX of the
+// nearest), a bus route or busway (a BRT station, snapped to it), a shore the Port kind would take (a port). Anywhere
+// else is no kind: no ghost, and a click places nothing. Open ground and a road no route runs on take the kind picked
+// by hand.
 
 import { modeShown } from "../game/modes";
 import { autoKind, stationChoice, stationOnTram, tool, type StationKind } from "../game/ui";
 import { OVERLAP_PX, type Snap } from "./toolParts";
+import { portAt } from "./stationPort";
 import { busNetUnder } from "./stationTool";
 import type { Tools } from "./tools";
 
@@ -32,7 +33,11 @@ function kindAt(tk: Tools, p: At): { kind: StationKind | null; snap: Snap | null
     return { kind, snap: clean ? s : null };
   }
   if (modeShown("bus") && busNetUnder(tk, p.lng, p.lat)) return { kind: "bus", snap: s };
-  if (modeShown("ferry") && busNetUnder(tk, p.lng, p.lat, true)) return { kind: "port", snap: s };
+  if (modeShown("ferry")) {
+    const shore = portAt(tk, p);
+    // until the answer for this spot a port stays one, so its ghost doesn't blink as the pointer moves
+    if (shore ? shore.ok : autoKind.peek() === "port") return { kind: "port", snap: s };
+  }
   return { kind: null, snap: null };
 }
 

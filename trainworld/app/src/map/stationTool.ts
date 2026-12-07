@@ -10,6 +10,7 @@ import { getWorldFrame } from "../game/cities";
 import { askLegs, heldLegs, type CellLegs } from "./cellLegs";
 import { metresBetween } from "../game/walks";
 import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
+import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
 import { compass, trackDir } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
@@ -88,14 +89,14 @@ export function metresPerPx(tk: Tools, lat: number): number {
   return (78271.517 * Math.cos((lat * Math.PI) / 180)) / 2 ** tk.map.getZoom();
 }
 
-/** The nearest point within `m` ground metres on the buses' own network (their lines' routes and the busways), or with
- * `ferry` on a ferry line's route, a point 10 m along it and how far off it is; null where none is. */
-function busNetNear(tk: Tools, lng: number, lat: number, m: number, ferry = false): { at: { lng: number; lat: number }; along: { lng: number; lat: number }; d: number } | null {
+/** The nearest point within `m` ground metres on the buses' own network (their lines' routes and the busways), a point
+ * 10 m along it and how far off it is; null where none is. */
+function busNetNear(tk: Tools, lng: number, lat: number, m: number): { at: { lng: number; lat: number }; along: { lng: number; lat: number }; d: number } | null {
   const w = clickWorld();
   if (!w) return null;
   const lines: ArrayLike<number>[] = [];
-  for (const st of Object.values(w.lineStats)) if (st.bus && !!st.bus.ferry === ferry) lines.push(st.bus.routeLL);
-  if (!ferry) lines.push(...buswaysOf(tk.overlay, true).lines);
+  for (const st of Object.values(w.lineStats)) if (st.bus && !st.bus.ferry) lines.push(st.bus.routeLL);
+  lines.push(...buswaysOf(tk.overlay, true).lines);
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180), ky = M_PER_DEG;
   let best = m, out: ReturnType<typeof busNetNear> = null;
   for (const r of lines) {
@@ -112,10 +113,10 @@ function busNetNear(tk: Tools, lng: number, lat: number, m: number, ferry = fals
   return out;
 }
 
-/** Whether the buses' network (or with `ferry` a ferry route) is under the pointer: within the reach the station tool
- * snaps to track, never past where a BRT station still snaps to a route, so the spot `brtSpot` takes is on it. */
-export function busNetUnder(tk: Tools, lng: number, lat: number, ferry = false): boolean {
-  return !!busNetNear(tk, lng, lat, Math.min(BUS_ROUTE_MAX_M, SNAP_EDGE_PX * metresPerPx(tk, lat)), ferry);
+/** Whether the buses' network is under the pointer: within the reach the station tool snaps to track, never past where
+ * a BRT station still snaps to a route, so the spot `brtSpot` takes is on it. */
+export function busNetUnder(tk: Tools, lng: number, lat: number): boolean {
+  return !!busNetNear(tk, lng, lat, Math.min(BUS_ROUTE_MAX_M, SNAP_EDGE_PX * metresPerPx(tk, lat)));
 }
 
 /** T-4989: whether the sim would take a BRT station or a port at `at`, for its ghost: the worker tries the click's own edit and
@@ -169,9 +170,9 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   // touch confirm after the camera moved all place what is under them
   tk.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
   const kind = stationKind.peek();
-  // Auto with nothing of any mode's under the pointer places nothing
-  if (!kind) return;
-  if (kind === "port") return portClick(tk, e);
+  // with no kind found Auto still asks for a port: the shore check may not have answered for the click's spot yet
+  if (!kind && !modeShown("ferry")) return;
+  if (!kind || kind === "port") return portClick(tk, e);
   if (kind === "bus") {
     // T-3378: a BRT station beside a road; T-3999: only with the bus kind picked, never snapped to track
     const roads = brtRoads();
@@ -215,8 +216,8 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   // T-4214: sent at once, its name after it (`nameLater`)
   const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
   const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py, first));
-  const stationAt = (p: Exclude<Snap, { kind: "free" }>) => ({ op: "addStation" as const, at: p.kind === "node" ? { kind: "node" as const, node: p.node } : { kind: "edge" as const, edge: p.edge, ...tk.pack(p.lx, p.ly) }, platform: tk.platFor(p), name: "", ticket: naming.ticket });
-  const one = tk.pickAt();
+  const one = tk.pickAt(), platform = tk.platFor(first);
+  const stationAt = (p: Exclude<Snap, { kind: "free" }>) => ({ op: "addStation" as const, at: p.kind === "node" ? { kind: "node" as const, node: p.node } : { kind: "edge" as const, edge: p.edge, ...tk.pack(p.lx, p.ly) }, platform, name: "", ticket: naming.ticket });
   const stationAt1 = (p: Exclude<Snap, { kind: "free" }>) => { const o = stationAt(p); return { ...o, at: { ...o.at, ...one } }; };
   const r = await firstAccepted(tries, async (p) => {
     if (tried++ === 1) shown.set({});

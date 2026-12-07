@@ -14,7 +14,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, inClickOrder, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, selectScope, stationChoice,stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackScope, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -240,7 +240,7 @@ function StationBar() {
     <>
     <div class="tool-bar station-bar" role="group" aria-label={t("toolBar.station")} style={{ "--mode": CLICK_MODE_COLOURS.station }}>
       <div class="tb-row">
-        {hasKinds && kinds((k) => (stationChoice.value = k), " tb-wide")}
+        {hasKinds && kinds((k) => inClickOrder(() => (stationChoice.value = k)), " tb-wide")}
         {/* on a phone the kind is one button that opens the choices above the bar, as the track type; hidden when only Train is left (T-4481) */}
         {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: KIND_COLOUR[kind] }} onClick={() => setOpen(!open)}><KindIcon /></button>}
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
@@ -256,7 +256,7 @@ function StationBar() {
         </>
       </div>
     </div>
-    {hasKinds && open && <div class="tool-bar-pop">{kinds((k) => { stationChoice.value = k; setOpen(false); })}</div>}
+    {hasKinds && open && <div class="tool-bar-pop">{kinds((k) => { inClickOrder(() => (stationChoice.value = k)); setOpen(false); })}</div>}
     </>
   );
 }
