@@ -1,0 +1,71 @@
+{
+ "task": "T-2714",
+ "iso": "CHL",
+ "set": {
+  "san": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "peo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cne": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "coq": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tlc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tmc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vlp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "rag": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "qul": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "iqu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "anf": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cbe": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lol": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mlp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pte": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "coh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP against the 2024 census by comuna in the plan's rows (notes/T-2714.md); the rows take admin_totals CL on rebuild"
+}

@@ -1,0 +1,134 @@
+{
+ "task": "T-2714",
+ "iso": "PER",
+ "set": {
+  "lim": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "are": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ccl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tru": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "piu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sbp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hac": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hau": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "stp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "csc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ica": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cja": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "jex": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sbq": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mbh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hax": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "huz": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sbs": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "moy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tcn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hma": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pbd": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sbt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "viu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cyl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cro": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hal": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2714: the 2025 census by district, 0.70x the plan's GHSL people"
+   }
+  },
+  "utc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "anh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mpo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lco": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP against the 2025 census by district in the plan's rows (notes/T-2714.md); the rows take admin_totals PE on rebuild"
+}

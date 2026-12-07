@@ -59,22 +59,70 @@ CONFIGS = {
            "files": [("worldplan/geoboundaries/VNM_ADM1.geojson", "shapeName"), ("worldplan/geoboundaries/VNM_ADM2.geojson", "shapeName")],
            "status": r"District|District-level City|District-level Town|Urban District", "parent_status": r"Province|Municipality",
            "col": "C 2019-04-01", "parent_by": "order"},
+    # 2025 census (INEI, 2025-08-04) by district, on religiondots' COD-AB districts by ubigeo (notes/T-2714.md: Callao
+    # district 0.46 of it, Iquitos's Belen 0.18, Trujillo's El Porvenir 1.9). The districts are on one page per region
+    "PE": {"url": [f"https://www.citypopulation.de/en/peru/{s}/admin/" for s in (
+               "amazonas", "ancash", "apurimac", "arequipa", "ayacucho", "cajamarca", "callao", "cusco", "huancavelica",
+               "huanuco", "ica", "junin", "lalibertad", "lambayeque", "lima", "loreto", "madrededios", "moquegua", "pasco",
+               "piura", "puno", "sanmartin", "tacna", "tumbes", "ucayali")],
+           "status": r"District", "parent_status": r"Province|Region-level Province", "col": "C 2025-08-04",
+           "by_code": {"file": "religiondots/data/geo/pe/pe_distritos.gpkg", "layer": "distritos", "code": "ubigeo"}},
+    # 2025 census (KOSTAT, 2025-11-01) by si, gun and gu: GHS-POP holds Sejong at 0.23 of it, Jeju-si and Busan's
+    # Gangseo-gu at 0.49. OSM's coastal relations run out to sea, so their areas are taken on land; Incheon's Jung-gu,
+    # Dong-gu and Seo-gu (redrawn in 2026) share their rest
+    "KR": {"url": "https://www.citypopulation.de/en/southkorea/admin/", "osm": ["asia_south-korea.admin.fgb"],
+           "levels": ["6"], "status": r"County|City|City District",
+           "parent_status": r"Province|Metropolitan City|Special Autonomous Province|Special Autonomous City",
+           "col": "C 2025-11-01", "latin": True, "land": True},
+    # CAPMAS's 2023-07-01 estimates by kism and markaz on COD-AB EGY's, whose pcodes are not CAPMAS's codes (EG1307 is
+    # COD-AB's Al-Salhiyya, CAPMAS's Bilbays), so matched by Arabic name inside each governorate: GHS-POP holds Giza's
+    # Sheikh Zayed at 0.30 of it and Cairo's Shorouk at 0.44, Dokki at 2.7
+    "EG": {"url": "https://www.citypopulation.de/en/egypt/admin/", "status": r"Markaz|Kism.*|New City|Police-administrated Area|Area",
+           "parent_status": r"Governorate", "col": "E 2023-07-01", "arabic": True,
+           "by_code": {"file": "trainworld/data/raw/admin_totals/EG/egy_admin_boundaries.gdb.zip", "layer": "egy_admin2",
+                       "names": ["adm2_name1"], "parent": "adm1_pcode", "parents": r"^EG(\d\d)$"}},
+    # 2022 census (GASTAT, 2022-05-10) by governorate: GHS-POP holds Tubarjal at 0.46 of it and Hail region at 0.77.
+    # OSM's Ad-Dir'iyah and Rimah take in Riyadh's northern and eastern districts (Hittin, Al-Malqa, Al-Qadisiyah), which
+    # the census counts in Riyadh, so the three share their rest
+    "SA": {"url": "https://www.citypopulation.de/en/saudiarabia/admin/", "osm": ["asia_gcc-states.admin.fgb"],
+           "levels": ["6"], "status": r"Governorate", "parent_status": r"Region", "col": "C 2022-05-10", "latin": True,
+           "rest": ["0101", "0102", "0116"]},
 }
 
 MAPS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(RAW))))  # data is a junction in agent trees
 FRENCH = r"arrondissements?|prefecture|province|pachalik|commune|cercle|caidat|de|du|des|d|la|le|les|l"
+# kism, markaz, city, police, department; alef forms, ta marbuta and alef maqsura written as their plain letters
+ARABIC_WORDS = r"قسم|مركز|مدينه|شرطه|اداره"
+ARABIC_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه", "ى": "ي"})
 
 
-def plain(s, latin=False):
-    """A name folded for likeness. latin: Latin letters only (OSM's Moroccan names carry Tifinagh and Arabic beside the
-    French), French admin words dropped"""
+def plain(s, fold=None):
+    """A name folded for likeness. fold "latin": Latin letters only (OSM's Moroccan names carry Tifinagh and Arabic beside
+    the French), French admin words dropped; "arabic": Arabic's admin words dropped and its letter variants made one
+    (Egypt's "قسم أول الاسماعيلية" against "قسم ثان الاسماعيلية": with the shared word kept, area decided the pair)"""
     s = unicodedata.normalize("NFKD", (s or "").lower().replace("đ", "d"))  # Vietnamese đ has no decomposition
     s = "".join(c for c in s if not unicodedata.combining(c))
-    if latin:
+    if fold == "latin":
         s = re.sub(r"[^a-z0-9'’\s-]", " ", s)
         s = re.sub(rf"\b({FRENCH})\b", " ", s)
+    if fold == "arabic":
+        s = s.translate(ARABIC_LETTERS)
+        s = re.sub(rf"(?<!\w)({ARABIC_WORDS})(?!\w)", " ", s)
     s = re.sub(r"\b(district|qadha|qada|county|city|gun|gu|si|metropolitan|province|governorate|special|self-governing|autonomous|of|al|el|ar|as|ad|az|an)\b", " ", s)
     return re.sub(r"[\W_]+", "", s)
+
+
+def on_land(geoms):
+    """Each polygon less the sea of OSM's coastline within its box: coastal relations that run out to sea (Korea's gu
+    and gun) are otherwise far larger than the page's land area, so no unit there keeps its polygon"""
+    import shapely
+    sys.path.insert(0, os.path.join(TW, "pipeline"))
+    import osm_water
+    out = []
+    for g in geoms:
+        sea = [s for s in osm_water.sea(g.bounds) if not s.is_empty]
+        out.append(shapely.make_valid(g.difference(shapely.union_all(sea))) if sea else g)
+    return out
 
 
 def polygon_frame(cfg):
@@ -86,6 +134,10 @@ def polygon_frame(cfg):
     if "files" not in cfg:
         osm = pd.concat([pyogrio.read_dataframe(os.path.join(RAW, "osm", f)) for f in cfg["osm"]], ignore_index=True)
         osm["admin_level"] = osm["admin_level"].astype(str)
+        if cfg.get("land"):
+            used = osm.admin_level.isin([cfg.get("parent_level", "4"), *cfg["levels"]]).to_numpy()
+            osm = osm[used].reset_index(drop=True)
+            osm["geometry"] = on_land(osm.geometry.to_numpy())
         return osm
     parts = []
     for level, (f, field) in zip((cfg.get("parent_level", "4"), cfg["levels"][0]), cfg["files"]):
@@ -95,38 +147,47 @@ def polygon_frame(cfg):
 
 
 def page_rows(cfg, path):
+    """The page's rows; a config's list of urls (Peru's districts are on one page per region) is kept as one file"""
     if not os.path.exists(path):
-        subprocess.run(["curl", "-sS", "-L", "--fail", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "-o", path, cfg["url"]],
-                       check=True)
-    t = open(path, encoding="utf-8", errors="replace").read()
-    heads = re.findall(r'<th class="rpop"[^>]*data-colhead="([^"]+)"', t)
-    col = heads.index(cfg["col"])
-    rows = []
-    for tr in re.findall(r'<tr [^>]*AdministrativeArea.*?</tr>', t, flags=re.S):
-        m = re.search(r'<td class="rname" id="i([^"]+)"([^>]*)>', tr)
-        if not m:
-            continue
-        wiki = re.search(r'data-wiki="([^"]*)"', m.group(2))
-        area = re.search(r'data-area="([\d.]+)"', m.group(2))
-        pops = re.findall(r'<td class="rpop[^"]*">([\d,]*|\.\.\.)</td>', tr)
-        p = pops[col] if col < len(pops) else ""
-        rows.append({"code": m.group(1), "status": re.search(r'class="rstatus">(.*?)<', tr).group(1),
-                     "names": [H.unescape(x) for x in re.findall(r'<span itemprop="name">(.*?)</span>', tr)] + ([H.unescape(wiki.group(1))] if wiki else []),
-                     "area": float(area.group(1)) if area else None, "pop": int(p.replace(",", "")) if p and p != "..." else None})
+        urls = cfg["url"] if isinstance(cfg["url"], list) else [cfg["url"]]
+        parts = [subprocess.run(["curl", "-sS", "-L", "--fail", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", u],
+                                capture_output=True, check=True).stdout for u in urls]
+        with open(path + ".part", "wb") as f:
+            f.write(b"\n".join(parts))
+        os.replace(path + ".part", path)
+    text = open(path, encoding="utf-8", errors="replace").read()
+    rows, seen = [], set()
+    for t in [d for d in text.split("</html>") if "AdministrativeArea" in d]:  # each page by its own columns
+        heads = re.findall(r'<th class="rpop"[^>]*data-colhead="([^"]+)"', t)
+        col = heads.index(cfg["col"])
+        for tr in re.findall(r'<tr [^>]*AdministrativeArea.*?</tr>', t, flags=re.S):
+            m = re.search(r'<td class="rname" id="i([^"]+)"([^>]*)>', tr)
+            if not m or m.group(1) in seen:
+                continue
+            seen.add(m.group(1))
+            wiki = re.search(r'data-wiki="([^"]*)"', m.group(2))
+            area = re.search(r'data-area="([\d.]+)"', m.group(2))
+            pops = re.findall(r'<td class="rpop[^"]*">([\d,]*|\.\.\.)</td>', tr)
+            p = pops[col] if col < len(pops) else ""
+            rows.append({"code": m.group(1), "status": re.search(r'class="rstatus">(.*?)<', tr).group(1),
+                         "names": [H.unescape(x) for x in re.findall(r'<span itemprop="name">(.*?)</span>', tr)] + ([H.unescape(wiki.group(1))] if wiki else []),
+                         "area": float(area.group(1)) if area else None, "pop": int(p.replace(",", "")) if p and p != "..." else None})
     return rows
 
 
-def match(units, cand, names, km2, latin=False):
-    """Greedy one-to-one: (unit index, candidate index, name likeness) by name likeness plus area likeness."""
+def match(units, cand, names, km2, fold=None, area_weight=0.5):
+    """Greedy one-to-one: (unit index, candidate index, name likeness) by name likeness plus area likeness (at
+    area_weight: a polygon file's own names, as by_code's, weigh it lightly, so that Egypt's Ismailia 1 takes its own
+    polygon and not Ismailia 2's of the same size)."""
     pairs = []
     for k, r in enumerate(units):
-        rp = [plain(x, latin) for x in r["names"] if x]
+        rp = [plain(x, fold) for x in r["names"] if x]
         for i in cand:
             sim = max((difflib.SequenceMatcher(None, a, b).ratio() for a in names[i] for b in rp if a and b), default=0)
             if sim < 0.6:
                 continue
             off = abs(math.log(max(km2[i], 1e-3) / r["area"])) if r["area"] else 1.0
-            pairs.append((sim + 0.5 * max(0.0, 1 - off / math.log(2)), sim, off, k, i))
+            pairs.append((sim + area_weight * max(0.0, 1 - off / math.log(2)), sim, off, k, i))
     pairs.sort(reverse=True)
     uk, ui, out = set(), set(), []
     for s, sim, off, k, i in pairs:
@@ -149,7 +210,7 @@ def main(iso2, dst=None):
     from pyproj import Geod
     sys.stdout.reconfigure(encoding="utf-8")
     cfg = CONFIGS[iso2]
-    latin = cfg.get("latin", False)
+    fold = "latin" if cfg.get("latin") else "arabic" if cfg.get("arabic") else None
     d = os.path.join(RAW, "admin_totals", iso2)
     os.makedirs(d, exist_ok=True)
     rows = page_rows(cfg, os.path.join(d, f"citypopulation_{iso2.lower()}_admin.html"))
@@ -176,7 +237,19 @@ def main(iso2, dst=None):
     if cfg.get("by_code"):  # a polygon file of the page's own units: a parent's polygon is its units' union
         bc = cfg["by_code"]
         pf = pyogrio.read_dataframe(os.path.join(MAPS, bc["file"]), layer=bc["layer"]).to_crs(4326)
-        geo = {code_key(c): shapely.make_valid(g) for c, g in zip(pf[bc["code"]], pf.geometry)}
+        if bc.get("names"):  # no shared code: matched by name inside each parent, the file's parent field mapped to the page's
+            # parent code by a dict, or by a regex whose one group is the code (COD-AB's "EG13" for the page's "13")
+            pm = bc["parents"]
+            home = (pf[bc["parent"]].map(pm) if isinstance(pm, dict) else pf[bc["parent"]].str.extract(pm, expand=False)).to_numpy()
+            fnames = [[plain(r[f], fold) for f in bc["names"] if isinstance(r[f], str) and r[f]] for _, r in pf.iterrows()]
+            fkm2 = [abs(geod.geometry_area_perimeter(g)[0]) / 1e6 for g in pf.geometry]
+            geo = {}
+            for p in parents:
+                mine = [r for r in units if r["parent"] == p["code"]]
+                for k, i, _ in match(mine, [i for i in range(len(pf)) if home[i] == p["code"]], fnames, fkm2, fold, 0.1):
+                    geo[code_key(mine[k]["code"])] = shapely.make_valid(pf.geometry[i])
+        else:
+            geo = {code_key(c): shapely.make_valid(g) for c, g in zip(pf[bc["code"]], pf.geometry)}
         pgeo = {}
         for r in units:
             g = geo.get(code_key(r["code"]))
@@ -185,7 +258,8 @@ def main(iso2, dst=None):
                 continue
             pgeo.setdefault(r["parent"], []).append(g)
             km = abs(geod.geometry_area_perimeter(g)[0]) / 1e6
-            clean = r["pop"] is not None and (not r["area"] or abs(math.log(max(km, 1e-3) / r["area"])) < math.log(1.15))
+            clean = r["pop"] is not None and (not r["area"] or abs(math.log(max(km, 1e-3) / r["area"])) < math.log(1.15)) \
+                and r["code"] not in cfg.get("rest", ())
             if r["pop"] is not None and not clean:
                 print(f"  {r['code']} {r['names'][0]}: page {r['area']} km2, polygon {km:.1f} km2")
             out.append({"code": r["code"], "parent": r["parent"], "name": r["names"][0], "pop": r["pop"], "geometry": g, "clean": clean})
@@ -193,9 +267,9 @@ def main(iso2, dst=None):
     else:
         osm = polygon_frame(cfg)
         km2 = [abs(geod.geometry_area_perimeter(g)[0]) / 1e6 for g in osm.geometry]
-        names = [[plain(x, latin) for x in (a, b) if isinstance(x, str) and x] for a, b in zip(osm["name"], osm.get("name_en", osm["name"]))]
+        names = [[plain(x, fold) for x in (a, b) if isinstance(x, str) and x] for a, b in zip(osm["name"], osm.get("name_en", osm["name"]))]
         top = [i for i in range(len(osm)) if osm.admin_level[i] == cfg.get("parent_level", "4")]
-        ppoly = {parents[k]["code"]: osm.geometry[i] for k, i, _ in match(parents, top, names, km2, latin)}
+        ppoly = {parents[k]["code"]: osm.geometry[i] for k, i, _ in match(parents, top, names, km2, fold)}
         kids = [i for i in range(len(osm)) if osm.admin_level[i] in cfg["levels"]]
         rep = [osm.geometry[i].representative_point() for i in range(len(osm))]
         nest = "files" not in cfg  # geoBoundaries' Vietnam ADM1 and ADM2 don't nest (Hiep Hoa's point lies in ADM1 Hanoi)
@@ -213,7 +287,7 @@ def main(iso2, dst=None):
             got.setdefault(r["parent"], []).append(osm.geometry[i])
             if sim < 0.8 or (r["area"] and abs(km2[i] / r["area"] - 1) > 0.15):
                 print(f"  joined {r['code']} {r['names'][0]} ({r['area']} km2) to {osm['name'][i]} / {osm.get('name_en', osm['name'])[i]} ({km2[i]:.1f} km2), names {sim:.2f}")
-            clean = bool(r["area"]) and abs(math.log(km2[i] / r["area"])) < math.log(1.15)
+            clean = bool(r["area"]) and abs(math.log(km2[i] / r["area"])) < math.log(1.15) and r["code"] not in cfg.get("rest", ())
             out.append({"code": r["code"], "parent": r["parent"], "name": r["names"][0], "pop": r["pop"], "geometry": osm.geometry[i], "clean": clean})
 
         for p in parents:
@@ -222,14 +296,14 @@ def main(iso2, dst=None):
             # a parent with no polygon of its own (OSM's Kyrgyz extract has no Talas Region) takes the units lying in
             # no matched parent, and their union as its polygon
             cand = [i for i in kids if home[i] == (pc if pc in ppoly else None) and i not in taken]
-            for k, i, sim in match(mine, cand, names, km2, latin):
+            for k, i, sim in match(mine, cand, names, km2, fold):
                 add(mine[k], i, sim)
             if pc not in ppoly and got.get(pc):
                 ppoly[pc] = shapely.make_valid(shapely.union_all(got[pc]))
         if not nest:  # a unit left unjoined takes a polygon left over anywhere by its name; a parent is its units' union
             done = {u["code"] for u in out}
             left = [r for r in units if r["code"] not in done]
-            for k, i, sim in match(left, [i for i in kids if i not in taken], names, km2, latin):
+            for k, i, sim in match(left, [i for i in kids if i not in taken], names, km2, fold):
                 if sim >= 0.9:
                     add(left[k], i, sim)
             ppoly = {pc: shapely.make_valid(shapely.union_all(gs)) for pc, gs in got.items()}

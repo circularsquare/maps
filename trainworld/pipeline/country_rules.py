@@ -75,7 +75,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # apart from joining (between dead space, the zones' facing edges make any two partners:
               # Regina and Saskatoon, Rimouski and Fredericton)
               "KOR": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "group_level": 1,
-                      "task": "T-1191"},
+                      "module": "korea", "task": "T-1191"},
               # Malaysia's mukim (1,859) by their district, as Korea's (T-1738: zones of up to 288 mukim)
               "MYS": {"floor": 500_000, "cap": 1_500_000, "contiguous": True, "group_level": 1, "task": "T-1738"},
               # Indonesia's kabupaten as they are, zones held to their island; at the default 20 a km2 the river
@@ -205,7 +205,8 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # Rivadavia), Chile 2.7M (Antofagasta, Copiapo, Calama), Peru 4.7M (Pucallpa), South Africa 4.4M, Saudi
               # Arabia 4.9M (Hail, Arar, Sakaka), Oman 0.8M (Ibri)
               **{iso: {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
-                       "fua_whole": 500_000, "plan_units": True, "task": t}
+                       "fua_whole": 500_000, "plan_units": True, "task": t,
+                       **({"module": "admin_totals"} if iso in ("CHL", "PER", "SAU") else {})}
                  for iso, t in (("ARG", "T-2695"), ("CHL", "T-2695"), ("PER", "T-2695"), ("ECU", "T-2695"),
                                 ("ZAF", "T-2696"), ("SAU", "T-2697"))},
               # the same for North Africa's coasts and valleys round the Sahara: at the default 20 a km2 Morocco left
@@ -225,7 +226,7 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # Oman had no metro, so no units in the plan state: the same rule on geoBoundaries read afresh (with
               # `plan_units` its rows' builds found none of their units)
               "OMN": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
-                      "fua_whole": 500_000, "task": "T-2697"},
+                      "fua_whole": 500_000, "module": "admin_totals", "task": "T-2697"},
               # settled everywhere at 5-20 a km2 (Uruguay's interior departments, Kuwait's and Qatar's outer units): no
               # floor, as Mexico (at 20 a km2 Uruguay left 1.14M dead: Salto, Paysandu, Rivera; Kuwait and Qatar kept
               # lone zones of 16,000-37,000 between dead units)
@@ -384,7 +385,8 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
              "IRQ": ("C", "admin_totals"), "KWT": ("C", "admin_totals"), "QAT": ("C", "admin_totals"),
              "MAR": ("C", "admin_totals"), "THA": ("C", "admin_totals"), "VNM": ("C", "admin_totals"),
-             "KGZ": ("C", "admin_totals"),
+             "KGZ": ("C", "admin_totals"), "CHL": ("C", "admin_totals"), "PER": ("C", "admin_totals"),
+             "SAU": ("C", "admin_totals"), "OMN": ("C", "admin_totals"),
              "RUS": ("C", "admin_totals")}
 
 # ---------------------------------------------------------------- Natural Earth, geoBoundaries, NUTS overrides
@@ -585,19 +587,19 @@ ADMIN_TOTALS_CONFIGS = {
         "mode": "factor",
     },
     # T-2956: GHS-POP put 5.9M in Luxor governorate against CAPMAS's 1.4M, 1.7 times Luxor and Qena together
-    # (notes/T-2897.md); CAPMAS's 2023-07-01 estimates by governorate, as citypopulation.de lists them under CAPMAS codes
-    # (by kism and markaz, COD-AB's units lag CAPMAS's: tools/country/egypt_census.py)
+    # (notes/T-2897.md); T-2714: below the governorate GHS-POP holds Giza's Sheikh Zayed at 0.30 of CAPMAS's count, Cairo's
+    # Shorouk at 0.44 and Dokki at 2.7. CAPMAS's 2023-07-01 estimates by kism and markaz as citypopulation.de lists them,
+    # matched by Arabic name to COD-AB's units inside each governorate (COD-AB's pcodes are not CAPMAS's codes); each
+    # governorate's other units share its remainder (tools/country/citypop_units.py EG)
     "EG": {
-        "source": "CAPMAS population estimates 2023-07-01 by governorate (2017 census base), from citypopulation.de, "
-                  "on COD-AB EGY (HDX, CC BY-IGO)",
-        "polygons": {"file": "EG/egy_admin_boundaries.gdb.zip",
-                     "url": "https://data.humdata.org/dataset/b90d81ba-7c7a-4283-9899-827480d80a79/resource/"
-                            "7b57e5ac-3fc9-4139-a8c3-1315bd04cbe9/download/egy_admin_boundaries.gdb.zip",
-                     "layer": "egy_admin1", "code": "adm1_pcode", "name": "adm1_name"},
-        "totals": {"file": "EG/eg_governorates_2023.csv", "made_by": "tools/country/egypt_census.py", "code": "code",
-                   "pop": "pop"},
+        "source": "CAPMAS population estimates 2023-07-01 (2017 census base) by kism and markaz, from citypopulation.de, on "
+                  "COD-AB EGY (HDX, CC BY-IGO)",
+        "polygons": {"file": "EG/eg_units.gpkg", "made_by": "tools/country/citypop_units.py EG",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "EG/eg_units.gpkg", "made_by": "tools/country/citypop_units.py EG",
+                   "layer": "units", "code": "code", "pop": "pop"},
         "parent": None,
-        "national_total": (105_177_948, 0.0001),  # the governorates' kism and markaz summed
+        "national_total": (105_174_090, 0.0001),  # the page's 27 governorates
         "mode": "factor",
     },
     # T-2111: 2011 is still the latest count (the 2027 census has no results yet), so shares within each state
@@ -839,6 +841,78 @@ ADMIN_TOTALS_CONFIGS = {
                    "layer": "units", "code": "code", "pop": "pop"},
         "parent": None,
         "national_total": (147_182_123, 0.001),  # the census's; 53,438 people of settlements in no OSM unit short of it
+        "mode": "factor",
+    },
+    # T-2714: GHS-POP against the 2025 census by district in the plan's rows: Callao district 0.50, Iquitos's Belen 0.20,
+    # Huanchaco 0.46 and El Porvenir 2.0 (units of 50,000+: 71 of 108 within 0.80-1.25). The districts as citypopulation.de
+    # lists them on its region pages, on religiondots' COD-AB districts by ubigeo; the districts of a province that
+    # ubigeo has no polygon for (Mazamari, Pangoa, Alto Trujillo: 0.4% of the people) keep GHSL's (tools/country/citypop_units.py PE)
+    "PE": {
+        "source": "INEI, 2025 census (2025-08-04) by district, from citypopulation.de, on COD-AB PER districts (HDX, CC BY-IGO)",
+        "polygons": {"file": "PE/pe_units.gpkg", "made_by": "tools/country/citypop_units.py PE",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "PE/pe_units.gpkg", "made_by": "tools/country/citypop_units.py PE",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (34_157_732, 0.005),  # the pages' districts; those with no polygon short of it
+        "mode": "factor",
+    },
+    # T-2714: GHS-POP against the 2024 census by comuna: Santiago comuna 0.34 (438,856), Independencia 0.41, San Miguel
+    # 0.45, Maule 0.43 (68 of 95 units of 50,000+ within 0.80-1.25). INE's table 2 on religiondots' COD-AB comunas by CUT;
+    # the Antarctic comuna (12202) has no polygon
+    "CL": {
+        "source": "INE Chile, 2024 census by comuna (Poblacion por sexo y edad, sheet 2), on COD-AB CHL comunas (HDX, CC BY-IGO)",
+        "polygons": {"file": "CL/cl_comunas.gpkg", "mirror": "religiondots/data/geo/cl/cl_comunas.gpkg",
+                     "layer": "comunas", "code": "comuna", "name": "name"},
+        "totals": {"file": "CL/D1_Poblacion-por-sexo-y-edad.xlsx",
+                   "mirror": "religiondots/data/raw/cl/D1_Poblacion-por-sexo-y-edad.xlsx",
+                   "sheet": "2", "skiprows": [0, 1, 2, 4],  # the title rows and the country row
+                   "code": "C\u00f3digo comuna", "zfill": 5, "pop": "Poblaci\u00f3n censada"},
+        "parent": None,
+        "no_polygon": ["12202"],
+        "national_total": (18_480_432, 0.001),
+        "mode": "factor",
+    },
+    # T-2714: GHS-POP against the 2022 census by governorate: Tubarjal 0.41 (109,796), Baqaa 0.45; OSM's Ad-Dir'iyah and
+    # Rimah hold Riyadh's Hittin, Al-Malqa and Al-Qadisiyah, which the census counts in Riyadh, so the three share one
+    # rest (tools/country/citypop_units.py SA)
+    "SA": {
+        "source": "GASTAT, 2022 census (2022-05-10) by governorate, from citypopulation.de, on OpenStreetMap's governorate "
+                  "boundaries (ODbL)",
+        "polygons": {"file": "SA/sa_units.gpkg", "made_by": "tools/country/citypop_units.py SA",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "SA/sa_units.gpkg", "made_by": "tools/country/citypop_units.py SA",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (32_175_224, 0.0001),  # the page's 13 regions
+        "mode": "factor",
+    },
+    # T-2714: GHS-POP against the 2020 census by wilayat: Shinas 0.45 (82,741), Ash Sharqiyah North and South 0.58-0.59,
+    # Muscat 1.26. The NCSI register at the end of 2024 by wilayat, as religiondots joined it to OSM's wilayat
+    # (religiondots/data/geo/om/om_units.gpkg)
+    "OM": {
+        "source": "NCSI Oman, population register end-2024 by wilayat, on OpenStreetMap's wilayat boundaries (ODbL)",
+        "polygons": {"file": "OM/om_units.gpkg", "mirror": "religiondots/data/geo/om/om_units.gpkg",
+                     "layer": "units", "code": "unit", "name": "unit"},
+        "totals": {"file": "OM/om_units.gpkg", "mirror": "religiondots/data/geo/om/om_units.gpkg",
+                   "layer": "units", "code": "unit", "pop": "pop"},
+        "parent": None,
+        "national_total": (5_268_072, 0.0001),
+        "mode": "factor",
+    },
+    # T-2714: GHS-POP against the 2025 census by si, gun and gu: Sejong 0.24 (392,471), Jeju-si 0.49 (491,186), Busan's
+    # Gangseo-gu 0.49. OSM's relations on land; Incheon's Jung-gu, Dong-gu and Seo-gu (redrawn in 2026) and Buan, Gimje
+    # and Gunsan share rests (tools/country/citypop_units.py KR). Seoul, Incheon and Gyeonggi are in the file but no
+    # plan row's here
+    "KR": {
+        "source": "KOSTAT, 2025 census (2025-11-01) by si, gun and gu, from citypopulation.de, on OpenStreetMap's relations "
+                  "(ODbL)",
+        "polygons": {"file": "KR/kr_units.gpkg", "made_by": "tools/country/citypop_units.py KR",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "KR/kr_units.gpkg", "made_by": "tools/country/citypop_units.py KR",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (51_817_499, 0.0001),  # the page's provinces
         "mode": "factor",
     },
 }

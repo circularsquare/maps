@@ -1,0 +1,102 @@
+{
+ "task": "T-2714",
+ "iso": "SAU",
+ "set": {
+  "riy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dam": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "jed": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mec": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mei": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "byd": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "atf": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "khh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tbu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "abr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aab": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "adw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aqu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nar": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "abx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hai": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sby": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aka": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "baz": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2714: the 2022 census by governorate, 0.62x the plan's GHSL people"
+   }
+  },
+  "aah": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "waw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ynb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "fas": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP against the 2022 census by governorate in the plan's rows (notes/T-2714.md); the rows take admin_totals SA on rebuild"
+}

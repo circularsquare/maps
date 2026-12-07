@@ -1,0 +1,34 @@
+{
+ "task": "T-2714",
+ "iso": "OMN",
+ "set": {
+  "wit": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wio": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wiu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "win": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-2714: the NCSI register end-2024 by wilayat, 1.75x the plan's GHSL people"
+   }
+  },
+  "wix": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wik": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP against the NCSI register end-2024 by wilayat in the plan's rows (notes/T-2714.md); the rows take admin_totals OM on rebuild"
+}

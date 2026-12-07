@@ -13,7 +13,8 @@ A config names a polygon file (layer, code field, name field) and a totals file 
 COD-PS, USCB's geodatabases, and a statistics office's own geography service saved to a file.
 `parent` is a regex whose one group is a unit code's parent code: the check sums units by it against
 the parent rows of the totals file (`parent` None for a file with none: its units are checked against
-`national_total`, the published figure and the share they may fall short by). `only`, a code regex, limits
+`national_total`, the published figure and the share they may fall short by). `no_total` and `no_polygon` list the
+codes known to be on one side only (a lake's polygon; Chile's Antarctic comuna). `only`, a code regex, limits
 a config to part of the country; the cells of other units keep GHSL's people. Modes (research/next-countries-data.md "The general fix"):
 - "factor": each unit gets its census total (tier0.scale_to_units then gives the pack the part of it
   inside the outline, by GHSL's share).
@@ -92,7 +93,11 @@ def read_totals(cfg):
         df = pyogrio.read_dataframe(path, layer=t["layer"], columns=[t["code"], t["pop"]], read_geometry=False)
     if not len(df):
         raise SystemExit(f"{path} {t.get('layer') or t.get('sheet')}: no rows")
-    return _only(cfg, pd.DataFrame({"code": _codes(df[t["code"]]), "pop": pd.to_numeric(df[t["pop"]], errors="coerce")}))
+    df = df[df[t["code"]].notna()]  # a sheet's notes under its table
+    codes = _codes(df[t["code"]])
+    if t.get("zfill"):  # a sheet that stores codes as numbers loses their leading zeros (INE Chile's 1101 for 01101)
+        codes = codes.str.zfill(t["zfill"])
+    return _only(cfg, pd.DataFrame({"code": codes, "pop": pd.to_numeric(df[t["pop"]], errors="coerce")}))
 
 
 def read_polygons(cfg):
@@ -143,8 +148,9 @@ def join_check(iso):
     missing = [c for c in pol.code if not np.isfinite(have.get(c, np.nan)) and c not in cfg.get("no_total", [])]
     say(not missing, f"polygons without a total: {len(missing)} {missing[:5]} (config no_total: {cfg.get('no_total', [])})")
     unit_rows = tot[tot.code.str.fullmatch(cfg["parent"])] if cfg.get("parent") else tot
-    orphan = sorted(set(unit_rows.code) - set(pol.code))
-    say(not orphan, f"{len(unit_rows):,} unit rows in the totals, without a polygon: {len(orphan)} {orphan[:5]}")
+    orphan = sorted(set(unit_rows.code) - set(pol.code) - set(cfg.get("no_polygon", [])))
+    say(not orphan, f"{len(unit_rows):,} unit rows in the totals, without a polygon: {len(orphan)} {orphan[:5]} "
+                    f"(config no_polygon: {cfg.get('no_polygon', [])})")
     u = units(iso)
     if cfg.get("parent"):
         by = u.groupby("parent")["census"].sum()

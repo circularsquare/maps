@@ -1,0 +1,83 @@
+{
+ "task": "T-2714",
+ "iso": "KOR",
+ "set": {
+  "cno": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "uls": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "gum": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "jeo": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "ceo": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "won": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "asn": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "pog": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "cna": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "cuc": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "sne": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "cug": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "jij": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "iks": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "jej": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "mop": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "dnj": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "geo": {
+   "module": "korea",
+   "archetype": "C"
+  },
+  "too": {
+   "module": "korea",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP against the 2025 census by si, gun and gu in the plan's rows (notes/T-2714.md); the rows take admin_totals KR on rebuild"
+}
