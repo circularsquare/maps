@@ -40,8 +40,8 @@ Anita + Fable 12-05:
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one
   version.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
-  each). **Names** (her 11-30): an agent and its tree get a short descriptive name of what it builds (crossovers,
-  station-span, number-digits), never the task id alone.
+  each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,
+  station-span, number-digits), never the task id alone; never name follow-ups `*-finish` — number them (`-r2`, `-r3`) when there is no better descriptor.
 - **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
   every couple of hours; ask after any agent quiet for about 45 minutes.
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
@@ -78,8 +78,7 @@ Anita + Fable 12-05:
 - **Asks**: each open ask through `tools/asks.py add`, a few-word title, the whole question as text; wording she is to
   review (a PR reply, a string) is quoted in the ask and the message, never left in a notes file to find (her 11-28). When she answers
   (chat, or `ask-answer` in the inbox, maybe a dismissal): act on it, `asks.py answer <id> --note "<her words>"`, mark
-  the inbox item handled. Asked for a summary / to be caught up: present `asks.py list --full` in plain English with
-  full context, plus anything in flight that needs her. Agents' in-game strings go to her as trainworld/CLAUDE.md "Player text" (Review) says.
+  the inbox item handled. Asked for a summary / to be caught up: present `asks.py list --full` in plain English assuming zero prior context (her 12-06 — explain what each thing is without section numbers, code attributes, or raw folder globs), plus anything in flight that needs her. Agents' in-game strings go to her as trainworld/CLAUDE.md "Player text" (Review) says.
 - **Player requests**: once a day and when she pastes reports, `board/requests.py fetch`, then `requests.py
   sort-brief` to a scratch file for a Sonnet sorting agent (procedure, her Accept, Merge, Dismiss and Comment:
   notes/T-3391.md "Stage 3"). Groups clearly done or duplicates are settled without her (a new design decision still
