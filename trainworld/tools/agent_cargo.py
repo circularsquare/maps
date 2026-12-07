@@ -10,7 +10,7 @@ cores claimed in the ledger for the run and released after.
                                                    a filtered run (names: letters, digits, _ and :: only); never stamps
                                                    tw-sim-tested, so landing still needs the full `test`
                                                    every test run is a line in target/agent-cargo-runs.jsonl; the 3rd run of
-                                                   one filter in a row without a pass warns, the 6th is refused (--force:
+                                                   one filter in a row without a pass gets a note, the 6th does not start (--force:
                                                    the orchestrator's, refused inside a worker run)
                                                    T-5577, per tree across filters and relaunches (the git dir's
                                                    tw-test-record.jsonl): tests the tree added or changed failing on 2 runs
@@ -865,15 +865,17 @@ def rerun_gate(key, force=False, path=None):
     n = streaks(read_runs(path), run=os.environ.get("TW_WORKER_RUN", "")).get(key, 0) + 1
     if n < RERUN_HARD or force:
         return n, None
-    return n, (f"refused: this would be run {n} of `agent_cargo.py test {key}` in a row without a pass (cap {RERUN_HARD}). "
-               "Stop and report the blocker: the failing tests, what you tried, and the fixture or helper you lack.")
+    return n, (f"Not run: this would be run {n} of `agent_cargo.py test {key}` in a row without a pass (limit {RERUN_HARD}). "
+               "The same tests failing again with no change in between rarely pass, so more runs only cost time. "
+               "Write down the failing tests, what you tried, and the fixture or helper you lack, then report that.")
 
 
 def rerun_warning(n, key):
     if n < RERUN_SOFT:
         return None
-    return (f"WARNING: run {n} of `agent_cargo.py test {key}` in a row without a pass: stop iterating blind; read the code "
-            f"and the existing test helpers, or report the blocker (run {RERUN_HARD} is refused).")
+    return (f"Note: this is run {n} of `agent_cargo.py test {key}` in a row without a pass. Running it again without a change "
+            f"rarely helps, so read the code and the existing test helpers first, or write down what blocks you. "
+            f"Run {RERUN_HARD} will not start.")
 
 
 # T-5577: tests a tree added or changed that keep failing. The record lives in the tree's git dir (outside target/, which
@@ -1101,8 +1103,8 @@ def streak_refusal(entries, files=None):
         return None
     note = "trainworld/notes/" + notes_name()
     groups = {k: sorted(n for n, v in left.items() if v == k) for k in ("new", "changed", "master")}
-    out = [f"refused: tests this tree added or changed failed on {TOUCHED_STREAK} runs in a row (T-5577). "
-           "Don't make them pass by another round of fixes. Take one of these exits:"]
+    out = [f"Not run: tests this tree added or changed failed on {TOUCHED_STREAK} runs in a row (T-5577). "
+           "Another round of fixes rarely makes them pass, and the cause is easier to find once it is written down. Pick one of these:"]
     if groups["new"]:
         out += ["New tests: " + ", ".join(groups["new"]),
                 f"  (a) take the test out and write its shape (what it sets up, what it expects, how it failed) in {note}, or",
@@ -1112,8 +1114,8 @@ def streak_refusal(entries, files=None):
                 f"  take your change to the test out again (its body back to master's) and write the shape of what you added in {note}."]
     if groups["master"]:
         out += ["Master tests your change broke: " + ", ".join(groups["master"]),
-                "  never ignore these: report each for the orchestrator to fix or delete."]
-    out.append(f"Then write what you learned in {note} and your report, and stop.")
+                "  do not ignore these; report each so the orchestrator can fix or delete it."]
+    out.append(f"Then write what you learned in {note}, put it in your report, and end your run.")
     return "\n".join(out)
 
 
@@ -1154,8 +1156,9 @@ def sort_refusal(entries, notes_dir=None):
         except OSError:
             continue
     note = "trainworld/notes/" + notes_name()
-    return (f"refused: the run at {big.get('at')} failed {big['failed_n']} tests (more than {SORT_FAILS}), and {note} has no "
-            "table sorting them written since (T-5577). Read the failures in target/agent-test.log, sort them by cause, "
+    return (f"Not run: the run at {big.get('at')} failed {big['failed_n']} tests (more than {SORT_FAILS}), and {note} has no "
+            "table sorting them since (T-5577). A long failing list usually comes from a few causes, and writing them down first saves reruns. "
+            f"Read the failures in target/agent-test.log, sort them by cause, "
             f"and add to {note} a table with the columns cause | count | what to do, one row per cause. Then run again.")
 
 
@@ -1578,8 +1581,8 @@ def main(argv=None):
             append_record(record, rec)
             ahead = sort_refusal(entries + [rec]) or streak_refusal(entries + [rec])
             if ahead:
-                print("WARNING: the next run will be refused unless you act first:\n" + ahead.split("\n", 1)[-1]
-                      if ahead.startswith("refused: tests") else "WARNING: " + ahead.replace("refused: ", "", 1))
+                print("Note: the next run will not start unless you do this first:\n" + ahead.split("\n", 1)[-1]
+                      if ahead.startswith("Not run: tests") else "Note: " + ahead.replace("Not run: ", "", 1))
             warning = rerun_warning(run_n, run_key(harness)) if rc else None
             if warning:
                 print(warning)

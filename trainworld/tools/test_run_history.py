@@ -260,7 +260,7 @@ class RetryGate(Fixture):
         self.tokens("T-1", "fix-a: two", 20)
         code, out = self.launch()
         self.assertEqual(code, 2)
-        self.assertIn("retry circuit-breaker", out)
+        self.assertIn("Not launched", out)
         self.assertNotIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
         code, out = self.launch(diagnosis="too short")
         self.assertEqual(code, 2)
@@ -327,7 +327,7 @@ class RetryGate(Fixture):
         self.prior_runs(6)
         code, out = self.launch(diagnosis=self.WHY)
         self.assertEqual(code, 2)
-        self.assertIn("hard retry ceiling", out)
+        self.assertIn("needs Anita's go-ahead", out)
         self.assertIn("--anita-ok", out)
         self.assertNotIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
 
@@ -466,20 +466,20 @@ class RetryGate(Fixture):
         code, out = self.launch()
         self.assertEqual(code, 0)
         self.assertNotIn("RECONSIDER WORKFLOW", out)
-        self.assertNotIn("retry circuit-breaker", out)
+        self.assertNotIn("Not launched", out)
 
     def test_failed_timeout_done_runs_still_trip_retry_gate(self):
         self.runner("claude", "fix-a", "T-1", "fix-a", 15, status="failed", launch=True)
         self.runner("gemini", "fix-a", "T-1", "fix-a", 15, status="timeout", launch=True)
         code, out = self.launch()
         self.assertEqual(code, 2)
-        self.assertIn("retry circuit-breaker", out)
+        self.assertIn("Not launched", out)
 
         self.runner("claude", "fix-b", "T-2", "fix-b", 15, status="done", launch=True)
         self.runner("gemini", "fix-b", "T-2", "fix-b", 15, status="failed", launch=True)
         code, out = self.launch(task="T-2", name="fix-b")
         self.assertEqual(code, 2)
-        self.assertIn("retry circuit-breaker", out)
+        self.assertIn("Not launched", out)
 
     def test_launch_auto_retires_stale_same_tree_rows_only(self):
         # Prior finished + crashed rows on tree fix-a should retire; live runner + Claude subagent stay.

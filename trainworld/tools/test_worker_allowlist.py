@@ -423,8 +423,7 @@ class BriefCommands(Rooted):
             for cmd in cmds:
                 self.assertEqual(wl.verdict(cmd), {"gemini": True, "claude": True}, cmd)
             self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
-            self.assertIn("If a command you need to finish is refused by the allowlist, stop immediately and report the "
-                          "exact command.", text)
+            self.assertIn("If a command you need is refused, please don't work around it", text)
 
     def test_the_gates_run_with_every_option(self):
         cmd = "node trainworld/checks/gates.mjs --change delete --deletes trainworld/notes/T-1.md"
@@ -454,12 +453,12 @@ class RerunCap(unittest.TestCase):
         self.failing(times=2)
         n, refusal = agent_cargo.rerun_gate("foo", path=self.log)
         self.assertEqual((n, refusal), (3, None))
-        self.assertIn("WARNING: run 3", agent_cargo.rerun_warning(n, "foo"))
+        self.assertIn("Note: this is run 3", agent_cargo.rerun_warning(n, "foo"))
         self.assertIsNone(agent_cargo.rerun_warning(2, "foo"))
         self.failing(times=3)
         n, refusal = agent_cargo.rerun_gate("foo", path=self.log)
         self.assertEqual(n, 6)
-        self.assertIn("refused", refusal)
+        self.assertIn("Not run", refusal)
         self.assertIsNone(agent_cargo.rerun_gate("foo", force=True, path=self.log)[1])
         self.assertEqual(agent_cargo.rerun_gate("other", path=self.log), (1, None))
 

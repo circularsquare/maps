@@ -560,15 +560,14 @@ def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
         return True
     what = f"{', '.join(ids) or 'no task'} / tree {tree}: {h['runs']} run(s) so far, {h['hours']:.1f} h of agent time"
     if h["runs"] >= HARD_RETRY_RUNS and not (anita_ok or "").strip():
-        print(f"launch refused (hard retry ceiling): {what}; the ceiling is {HARD_RETRY_RUNS} runs, "
-              f"and --diagnosis alone does not lift it.\n"
-              f"STOP and step back: do not relaunch. Get Anita's explicit sign-off and relaunch with --anita-ok \"<her words>\" "
-              f"(plus --diagnosis), or split, re-scope or close the task.")
+        print(f"Not launched: {what}. A run past {HARD_RETRY_RUNS} needs Anita's go-ahead, and --diagnosis alone does not replace it.\n"
+              f"Ask her first, then relaunch with --anita-ok \"<her words>\" (plus --diagnosis), "
+              f"or split, re-scope or close the task.")
         return False
     if len((diagnosis or "").strip()) < DIAGNOSIS_MIN_CHARS:
-        print(f"launch refused (retry circuit-breaker): {what}; the limit is {RETRY_RUNS} runs.\n"
-              f"Relaunch only with --diagnosis \"<trend across the runs + root cause + what changed in this brief>\" "
-              f"({DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
+        print(f"Not launched: {what}. This task has had {RETRY_RUNS} runs already. A further run starts only with a short diagnosis "
+              f"of why the earlier ones did not finish (--diagnosis \"<what repeated across the runs, the likely cause, what this brief changes>\", "
+              f"{DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
         return False
     print(f"RECONSIDER WORKFLOW + NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
           "RECONSIDER WORKFLOW + NOTIFY ANITA: reconsider whether a workflow/tooling change is needed, and report to Anita "
