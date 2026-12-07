@@ -194,7 +194,9 @@ def build(a, root):
     if a.invariant:
         L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
                  "(2) unify/delete overlapping special-case branches instead of stacking another if, and "
-                 "(3) add a general property/invariant test covering the whole class of shapes, not just the reported case.")
+                 "(3) add one test on the reported case, built from a library scene (sim/src/track/wasm/tests/scenes.rs, docs/test-scenes.md), "
+                 "and run the scene tests so the rule checks pass on every library layout. Use library scenes for setups; if none fits, "
+                 "stop and report the shape you need instead of building your own.")
     L.append(similar(live, kind, a.task))
     for d in a.decisions or []:
         L.append(f"Decision: {d}")
