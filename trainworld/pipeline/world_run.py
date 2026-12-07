@@ -389,7 +389,7 @@ def preview(ids):
     import intercity
     root = intercity.ROOT
     reg = json.loads((root / "app/src/game/registry.json").read_text(encoding="utf-8"))
-    ext = json.loads((root / "data/work/worldplan/extents.geojson").read_text(encoding="utf-8"))
+    ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
     plan = {f["properties"]["id"]: shapely.make_valid(shape(f["geometry"])) for f in ext["features"]}
     packs = {c["id"]: intercity.outline(root / f"data/packs/{c['id']}.boundary.geojson") for c in reg["cities"]
              if (root / f"data/packs/{c['id']}.boundary.geojson").exists()}
@@ -397,7 +397,7 @@ def preview(ids):
     for i in ids:
         g = plan.get(i)
         if g is None:
-            out[i] = {"error": "no extent in data/work/worldplan/extents.geojson"}
+            out[i] = {"error": "no extent in data/built/worldplan/extents.geojson"}
             continue
         near = {}
         for j, s in list(packs.items()) + [(k, plan[k]) for k in ids if k != i and k in plan]:

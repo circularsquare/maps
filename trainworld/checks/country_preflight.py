@@ -3,7 +3,7 @@
     python checks/country_preflight.py <ISO> <dry plan.json> [--png <out.png>]
 
 <ISO>: ISO3 or ISO2 of the country; the dry plan is `world_plan.py zones --countries XX --out <dry plan.json>`'s,
-its extents beside it (<dry plan>.extents.geojson; for the live plan, data/work/worldplan's). From the maps root, with ..\\venv's Python. Reads only.
+its extents beside it (<dry plan>.extents.geojson; for the live plan, data/built/worldplan's). From the maps root, with ..\\venv's Python. Reads only.
 
 FLAG lines need a fix before the build:
 - scattered: a row with parts over SCATTER_KM from all its others, so no chain of such steps reaches them from
@@ -146,7 +146,7 @@ def main(argv):
     plan = json.loads(planp.read_text(encoding="utf-8"))
     extp = planp.with_suffix(".extents.geojson")
     if not extp.exists() and planp.resolve() == PLAN.resolve():
-        extp = TW / "data/work/worldplan/extents.geojson"
+        extp = TW / "data/built/worldplan/extents.geojson"
     ext = {f["properties"]["id"]: f for f in json.loads(extp.read_text(encoding="utf-8"))["features"]} if extp.exists() else {}
     iso = argv[0].upper()
     if len(iso) == 2:

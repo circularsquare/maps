@@ -99,7 +99,7 @@ def pieces_of(g, touch):
 
 def exclaves(zones):
     """A land piece lying in a unit that has parts of its own far apart is that unit's own exclave (Golmud's Tanggula),
-    which the source itself draws: kind "exclave". Needs the plan and its state (data/work/worldplan/state.pkl)."""
+    which the source itself draws: kind "exclave". Needs the plan and its state (data/built/worldplan/state.pkl)."""
     import pickle
     sys.path.insert(0, str(TW / "pipeline"))
     import world_plan as wp

@@ -3,7 +3,7 @@ home's shared inputs a build reads that the code bundle lacks. Makes no AWS call
 
     seed.py <out.tgz> [w,s,e,n]       (the box defaults to the US with Alaska, Hawaii and Puerto Rico)
 
-- data/work/world_field.npz, .countries.json, .links.json and outside.json (routes' land parts read the
+- data/built/world_field.npz, .countries.json, .links.json and data/work/outside.json (routes' land parts read the
   world field, T-2213);
 - the coastline water polygons (osm_water's SEA_FGB) clipped to the box, `zip_fid` kept so osm_water.sea
   reads the same polygons in the same order, and an empty zip a day older beside it, so sea_fgb takes the
@@ -20,7 +20,7 @@ import pyogrio
 
 TW = Path(__file__).resolve().parents[2]
 SEA = "data/raw/osmdata/water-polygons-split-4326"
-SHARED = ["data/work/world_field.npz", "data/work/world_field.countries.json", "data/work/world_field.links.json",
+SHARED = ["data/built/world_field.npz", "data/built/world_field.countries.json", "data/built/world_field.links.json",
           "data/work/outside.json"]
 US_BOX = (-180.0, 15.0, -60.0, 72.0)
 

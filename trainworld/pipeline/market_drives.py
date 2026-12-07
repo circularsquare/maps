@@ -28,7 +28,7 @@ Sources (put them in data/raw/):
         the table. Each place's paths are cached in the work folder by its id and centre, so a rerun
         after new places routes from the new ones alone (minutes); `slope` runs first if not cached.
 
-Defaults: rows app/src/game/market-rows.json, work data/work/market_drives, out
+Defaults: rows app/src/game/market-rows.json, work data/built/market_drives, out
 data/packs/market-drives.bin, grip data/raw/grip4.
 
 Out (little-endian): `TWD1`, u32 n, n x (u8 len, id bytes) the places' zone ids, u16 count[n] the
@@ -875,7 +875,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["slope", "build"])
     ap.add_argument("--rows", default=str(TW / "app" / "src" / "game" / "market-rows.json"))
-    ap.add_argument("--work", default=str(TW / "data" / "work" / "market_drives"))
+    ap.add_argument("--work", default=str(TW / "data" / "built" / "market_drives"))
     ap.add_argument("--out", default=str(TW / "data" / "packs" / "market-drives.bin"))
     ap.add_argument("--grip", default=str(TW / "data" / "raw" / "grip4"))
     ap.add_argument("--packs", default=str(TW / "data" / "packs"))

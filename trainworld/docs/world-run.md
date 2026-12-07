@@ -26,6 +26,9 @@ Logs, check outputs and images go in `../artifacts/trainworld/` (from the maps r
   state is checked clean. A rebuild-queue job deletes its own backup when it ends clean (the 2 newest backups
   in `data/work` stay, and a failed job keeps its backup); one made by hand or by a run goes by this rule.
   `data/work/res9/` stays.
+- Inputs costly to make again live in `data/built/`, never in `data/work/`: the world plan state and extents
+  (`worldplan/`), the world field, the drives work folder (`market_drives/`: slope, place searches) and
+  `terrain-fine-world/`. A test or tool that clears `data/work` then costs only caches (T-5725).
 - Cities added through the plan need no calibration beyond the gate (Anita, 2026-10-16).
 - AWS means Anita's own account, for timing runs only (`docs/aws.md`); no data builds go on AWS. The friend's
   builds account is retired (T-4177).
@@ -241,7 +244,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   run over every registered zone whatever the ids (3,545 zones took 26 minutes on a busy machine, T-2595); a hung
   step is told by the quiet-log stack dump, not the limit. After a market step that did not fail, `market_drives.py
   build --jobs N` (T-2054; log `join.drives.log`, limit `DRIVES_S` 3600 s) routes the drives of the places it added or
-  moved over the rows it wrote: each place's searches are cached in `data/work/market_drives/sources/`, so only new
+  moved over the rows it wrote: each place's searches are cached in `data/built/market_drives/sources/`, so only new
   places and their partners within 400 km are routed (2 s for New Zealand's 6 zones, about 5 minutes for 540 places).
   When any cached search is of an older recipe (a routing or ferry change re-searches every place, hours), the step
   stops at once and says so instead of spending its limit (T-5708): the full rebuild is its own queue job. A failure is a report problem that parks nothing and does not stop the freeze: the old table stays, and a zone missing
@@ -384,7 +387,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   runner exits with code 2 and the report's `fault` says what happened.
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this
   tree's, `sim/` a copy, a registry, the world plan, `borders.json`, the plan
-  extents and data/work's shared inputs: `world_field.*`, `outside.json`, `tiger_counties_simple.json`)
+  extents and the shared inputs: data/built's `world_field.*`, data/work's `outside.json`, `tiger_counties_simple.json`)
   takes every step's paths into data/packs, data/work, app/ and the plan instead; the browser check
   is off there. Remove the junction (`rmdir`) before deleting such a tree.
 
@@ -393,7 +396,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
 - **Which cities, and where their edges go: the world plan** (T-536, notes/T-535.md).
   `python pipeline/world_plan.py` writes `pipeline/world_plan.json`, one row per metro in build
   order with its units, origin, name, id, extracts, time zone and archetype, and the extents to
-  `data/work/worldplan/extents.geojson`; `check` adds the eight-pack test and the next-50 picture.
+  `data/built/worldplan/extents.geojson`; `check` adds the eight-pack test and the next-50 picture.
   People are GHS-POP 2025 at 1 km, a pixel counted where its centre falls. The rule:
   - **Metros.** Outside Europe and the US, GHSL urban centres (UCDB R2024A) over 1M people; a
     centre's area is the centre, every functional urban area (GHS-FUA R2019A) it holds half the

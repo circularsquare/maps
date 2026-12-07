@@ -1,7 +1,7 @@
 """T-1270, T-1854: the terrain classes, the ground factor on track prices (docs/track-and-service.md 6.4), and
 the `.terrain` format. `world_terrain.py` makes the game's files with them, one per degree block (T-2901).
 
-Source: the fine terrain intermediate (`terrain_fine.py`, `data/work/terrain-fine-world/`): the mean slope of
+Source: the fine terrain intermediate (`terrain_fine.py`, `data/built/terrain-fine-world/`): the mean slope of
 GEDTM30's 30 m bare-earth pixels over each cell of the world lattice of PER_DEG cells a degree (about
 115 m north-south). A class by THRESH_Q (0 flat, 1 rolling, 2 hilly, 3 mountain; no data counts flat), then a
 3 x 3 majority filter (ties keep the cell's own class), which drops single-cell specks of the 30 m noise so a
@@ -41,7 +41,7 @@ HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 SRC = TW / "data" / "raw" / "gedtm30" / "gedtm_rf_m_240m_v1.2.tif"
 SRC_URL = "https://zenodo.org/api/records/18887460/files/gedtm_rf_m_240m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif/content"
-FINE = TW / "data" / "work" / "terrain-fine-world"
+FINE = TW / "data" / "built" / "terrain-fine-world"
 BLOCKS = TW / "data" / "terrain-world-v2"
 
 PER_DEG = 960

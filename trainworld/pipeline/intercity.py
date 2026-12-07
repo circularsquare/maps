@@ -278,7 +278,7 @@ def auto_groups(reg, root=ROOT, plan=False, gap=None):
     if plan:
         import shapely
         from shapely.geometry import shape
-        ext = json.loads((root / "data/work/worldplan/extents.geojson").read_text(encoding="utf-8"))
+        ext = json.loads((root / "data/built/worldplan/extents.geojson").read_text(encoding="utf-8"))
         for f in ext["features"]:
             shapes.setdefault("+" + f["properties"]["id"], shapely.make_valid(shape(f["geometry"])))
     order = {c["id"]: k for k, c in enumerate(reg["cities"])}

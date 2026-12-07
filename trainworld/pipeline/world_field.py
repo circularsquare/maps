@@ -14,7 +14,7 @@ import numpy as np
 import h3
 import h3.api.basic_int as h3i
 
-WORK = Path(__file__).resolve().parents[1] / "data/work"
+BUILT = Path(__file__).resolve().parents[1] / "data/built"
 R_KM = 6371.0088
 NEAR_KM, MID_KM = 300.0, 1000.0
 
@@ -81,9 +81,9 @@ def _coarsen(fine, res):
 
 
 class WorldField:
-    def __init__(self, path=WORK / "world_field.npz"):
+    def __init__(self, path=BUILT / "world_field.npz"):
         z = np.load(path)
-        self.countries = json.load(open(WORK / "world_field.countries.json", encoding="utf-8"))["countries"]
+        self.countries = json.load(open(BUILT / "world_field.countries.json", encoding="utf-8"))["countries"]
         gdp_c = np.array([c["gdp"] for c in self.countries] + [np.nan])
         country = z["country"].astype(np.int64)
         self.r5 = Level(5, z["h3"], z["lon"].astype(np.float64), z["lat"].astype(np.float64),

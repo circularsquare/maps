@@ -21,7 +21,7 @@ and which whole admin units each one holds.
 
 The rules are docs/world-run.md "The world plan". Per-country tables live in pipeline/country_rules.py,
 source and unit readers in pipeline/plan_sources.py, and whole-country zoning in pipeline/plan_zones.py
-(T-4651). Downloads land in data/raw/worldplan/ when missing; extents as GeoJSON in data/work/worldplan/.
+(T-4651). Downloads land in data/raw/worldplan/ when missing; state and extents in data/built/worldplan/.
 Everything is computed in Mollweide metres on GHS-POP's 1 km grid (2025 epoch), a pixel counted where
 its centre falls; distances that rules name on the ground (T-2094).
 """

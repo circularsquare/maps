@@ -19,7 +19,7 @@ CAP = 8.0  # one cell's ratio counts at most this
 
 
 def _factor(r0, r1, c0, c1):
-    G = md._layers(md.TW / "data" / "work" / "market_drives")
+    G = md._layers(md.TW / "data" / "built" / "market_drives")
     hw, pri, tot = G["grip"]
     rr = (np.arange(r0, r1) // 5)[:, None]
     cc = (np.arange(c0, c1) // 5 % 4320)[None, :]

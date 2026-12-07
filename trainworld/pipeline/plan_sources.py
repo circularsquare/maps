@@ -50,7 +50,7 @@ import twpaths  # noqa: E402  (the main checkout: an agent tree lacks citybrowse
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/worldplan"
-WORK = ROOT / "data/work/worldplan"
+WORK = ROOT / "data/built/worldplan"  # costly to make again: kept out of data/work (T-5725)
 PACKS = ROOT / "data/packs"
 OUT = ROOT / "pipeline/world_plan.json"
 UCDB_LAYER = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
@@ -581,7 +581,7 @@ class Unit:
 
 
 def load_state():
-    """Load data/work/worldplan/state.pkl regardless of which module pickled Unit."""
+    """Load data/built/worldplan/state.pkl regardless of which module pickled Unit."""
     class Here(pickle.Unpickler):
         def find_class(self, mod, name):
             return Unit if name == "Unit" else super().find_class(mod, name)
