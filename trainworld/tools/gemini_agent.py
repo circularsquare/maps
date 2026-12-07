@@ -13,6 +13,8 @@ start returns at once and the run goes on detached (one agy process, up to --tim
 maps/.tw-trees/<tree> (default: the name), made with agent-tree.mjs when --new-tree is given. With --task it marks
 the task on the board (tasks.py start). The run claims no cores of its own (T-5048): agent_cargo.py and the checks claim
 for what they run, and the --game test game claims 1 core only while it works (play.mjs, checks/cores.mjs).
+At 5 minutes before the timeout, or when agent_cargo.py refuses a test run (T-5577), the session is ended and the
+same conversation resumed as trainworld-scribe (file tools for notes/<task>.md only, no commands) for its notes and report.
 The report, the agent's final answer (the last agent_response step in agy.log, without interim lines) plus one footer line
 (files changed, refused calls, log), lands in the agent report inbox (reports.py, kind "gemini"), so the board watch
 prints "agent report ... (gemini, ...)"; a run that fails or times out reports that too. Everything agy printed is in
@@ -374,12 +376,68 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     return brief, game_text
 
 
-def worker_env(run_dir, game, base=None):
-    """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file."""
-    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name)
+def worker_env(run_dir, game, base=None, task=None):
+    """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
+    TW_WORKER_STOP is where agent_cargo.py says it refused a run (T-5577); TW_WORKER_TASK names the notes file it checks."""
+    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
+               TW_WORKER_STOP=str(Path(run_dir) / STOP_FLAG))
+    if task:
+        env["TW_WORKER_TASK"] = task
     if game:
         env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / "play-count.txt")   # play.mjs caps a worker's calls (soft 3, hard 10)
     return env
+
+
+# T-5577: no worker ends without notes and a report. At WRAPUP_BEFORE_MIN before its timeout, or as soon as agent_cargo.py
+# refuses a test run (it writes STOP_FLAG), the runner ends the working session and resumes the same conversation for up to
+# WRAPUP_MIN minutes with file tools for its notes file only (no commands), asking for its notes and report. Then it ends.
+STOP_FLAG = "stop.flag"
+WRAPUP_BEFORE_MIN = 5
+WRAPUP_MIN = 8
+SCRIBE = "trainworld-scribe"
+SCRIBE_TOOLS = ["view_file", "write_to_file", "replace_file_content"]
+SCRIBE_BODY = """You are a code agent whose working session has been stopped. You can only read and write your task's notes
+file. Write down what you learned there, then give your report as asked."""
+WRAPUP_PROMPT = """The runner has stopped your work: {why}.
+You can no longer run commands. Your only tools now read and write {note_path}.
+Write down there everything the next agent needs: what you changed and where, what works, what still fails and how, what
+you tried and ruled out, the shape of any test you took out, and what you would do next. Edit the file, don't start over
+if it has content. Then reply with your report: {report_lines} (what you changed and where, check results, every in-game
+string you added or changed as old -> new, anything for Anita), saying that the run was stopped and why. End the reply
+with the line {mark}."""
+
+
+def notes_file(tree, task, name):
+    return Path(tree) / "trainworld" / "notes" / ("%s.md" % (task or name))
+
+
+def stop_at(t0, timeout_min):
+    """When the working session ends: WRAPUP_BEFORE_MIN before the timeout (half the run for a very short one)."""
+    return t0 + max(timeout_min - WRAPUP_BEFORE_MIN, timeout_min / 2.0) * 60
+
+
+def stop_reason(run_dir, until):
+    """Why the working session should end now, or None: agent_cargo.py's refusal, or the wrap-up time."""
+    flag = Path(run_dir) / STOP_FLAG
+    if flag.exists():
+        first = (flag.read_text(encoding="utf-8", errors="replace").strip().splitlines() or ["refused"])[0]
+        return "agent_cargo.py refused a test run (%s)" % first.replace("refused: ", "", 1)
+    if time.time() >= until:
+        return "about %d minutes were left before your timeout" % WRAPUP_BEFORE_MIN
+    return None
+
+
+def wrapup_prompt(why, note_path):
+    return WRAPUP_PROMPT.format(why=why, note_path=note_path, report_lines=reports.REPORT_LINES, mark=MARK)
+
+
+def scribe_settings(note_path):
+    """agy settings for the wrap-up: no commands; the file tools write the notes file only (anything else needs a review
+    nobody gives, so print mode refuses it)."""
+    p = Path(note_path).as_posix()
+    return {"agentMode": "", "toolPermission": "request-review",
+            "permissions": {"allow": ["write_file(%s)" % p, "read_file(%s)" % p],
+                            "deny": agy_session.backstop_rules() + [r"command(regex:.*)"]}}
 
 
 def run(a):
@@ -398,7 +456,7 @@ def run(a):
 
     tree = TREES / a.tree
     t0 = time.time()
-    sess, text, status = None, "", "failed"
+    sess, wrap, text, status = None, None, "", "failed"
     try:
         brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
         settings_path = run_dir / "settings.json"
@@ -408,18 +466,44 @@ def run(a):
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
                                py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
                                note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
+        env = worker_env(run_dir, a.game, task=a.task)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
-                                   cli_log=run_dir / "agy-cli.log",
-                                   env=worker_env(run_dir, a.game))
+                                   cli_log=run_dir / "agy-cli.log", env=env)
+        deadline = t0 + a.timeout * 60
+        until = stop_at(t0, a.timeout)
+        why = []
+
+        def check():
+            if not why:
+                why.extend(filter(None, [stop_reason(run_dir, until)]))
+            return bool(why)
+        sess.stop_check = check
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])
-        deadline = t0 + a.timeout * 60
         res, nudges = agy_session.work(sess, prompt, MARK, deadline)
         say("work done: nudges %d, ended %s, conversation %s" % (nudges, sess.ended, sess.conversation))
         if res is not None and MARK in (res.get("response") or ""):
             text, status = final_reply(run_dir / "agy.log", res, MARK), "done"
+        elif sess.ended == "stopped" and sess.conversation:
+            say("stopping for the write-up: %s" % why[0])
+            sess.close()
+            note = notes_file(tree, a.task, a.name)
+            scribe_path = run_dir / "scribe-settings.json"
+            save_json(scribe_path, scribe_settings(note))
+            agy_session.ensure_agent(SCRIBE, "Write-up after a stopped trainworld worker (gemini_agent.py)", SCRIBE_TOOLS,
+                                     SCRIBE_BODY)
+            wrap = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=SCRIBE, settings=scribe_path,
+                                       conversation=sess.conversation, cli_log=run_dir / "agy-cli.log", env=env)
+            wrap.start()
+            res2, _ = agy_session.work(wrap, wrapup_prompt(why[0], note), MARK, time.time() + WRAPUP_MIN * 60, max_nudges=2)
+            status = "refused" if why[0].startswith("agent_cargo") else "timeout"
+            if res2 is not None and MARK in (res2.get("response") or ""):
+                text = final_reply(run_dir / "agy.log", res2, MARK)
+            else:
+                text = "Stopped (%s); the write-up gave no report (%s). Its last words: %s" % (
+                    why[0], wrap.ended or "no closing line", (wrap.partial or sess.partial).strip()[-1500:])
         elif sess.ended == "timeout":
             text, status = "Timed out after %d min. Its last words: %s" % (a.timeout, sess.partial.strip()[-1500:]), "timeout"
         else:
@@ -440,8 +524,9 @@ def run(a):
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or "Failed before finishing: %s" % ex
     finally:
-        if sess:
-            sess.close()
+        for s in (sess, wrap):
+            if s:
+                s.close()
         close_game(tree, state.get("game"), say)
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,

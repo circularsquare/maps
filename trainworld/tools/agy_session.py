@@ -193,7 +193,8 @@ class Session:
         self.steps = []          # every finished tool call: {name, args, state, error}
         self.turns = 0
         self.partial = ""        # the current turn's reply so far, for a run cut off by its timeout
-        self.ended = None        # why the session stopped answering: "exited", "timeout"
+        self.ended = None        # why the session stopped answering: "exited", "timeout", "stopped"
+        self.stop_check = None   # a callable; when it returns something true mid-turn, the turn ends as "stopped"
 
     def note(self, text):
         self.log.write("## %s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
@@ -235,8 +236,11 @@ class Session:
             self.ended = "exited"
             return None
         while True:
+            if self.stop_check and self.stop_check():
+                self.ended = "stopped"
+                return None
             try:
-                line = self.lines.get(timeout=max(0.1, min(30, deadline - time.time())))
+                line = self.lines.get(timeout=max(0.1, min(5 if self.stop_check else 30, deadline - time.time())))
             except queue.Empty:
                 if time.time() >= deadline:
                     self.ended = "timeout"
@@ -281,6 +285,8 @@ class Session:
 
     def close(self, grace=20):
         """End the session: close stdin, give agy a moment to save the conversation, then end everything it started."""
+        if self.log.closed:
+            return
         if self.proc:
             try:
                 self.proc.stdin.close()

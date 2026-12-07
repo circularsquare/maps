@@ -18,13 +18,16 @@ port 8800, agent-tree, smoke, MCP, protected docs and the tree's links to shared
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
-`reports.py add` (kind "claude"). Stdlib only.
+`reports.py add` (kind "claude"). At 5 minutes before the timeout, or when agent_cargo.py refuses a test run (T-5577), the
+session (started with its own --session-id) is ended and resumed with Read, Edit and Write for notes/<task>.md only, no Bash,
+for its notes and report. Stdlib only.
 """
 import json
 import os
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
@@ -203,6 +206,7 @@ def worker_hooks():
 
 
 DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch", "NotebookEdit", "PowerShell"]
+WRAPUP_TOOLS = ["Read", "Edit", "Write"]
 
 EMPTY_MCP_CONFIG = {"mcpServers": {}}
 
@@ -264,7 +268,7 @@ def _strip_marker(text, marker=MARK):
     return text
 
 
-def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None, tree=None):
+def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None, tree=None, session_id=None):
     # --setting-sources "" prevents inheriting .claude/settings.json, .claude/settings.local.json, and user settings.
     cmd = [
         claude_bin,
@@ -273,6 +277,8 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
         "--permission-mode", "acceptEdits",
         "--setting-sources", "",
     ]
+    if session_id:
+        cmd += ["--session-id", session_id]
     if settings_path is not None:
         cmd += ["--settings", str(settings_path)]
     if mcp_config_path is not None:
@@ -287,6 +293,74 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
     if effort:
         cmd += ["--effort", effort]
     return cmd
+
+
+def wrapup_settings(note_path):
+    """T-5577: the write-up may read, edit and write its notes file and nothing else (dontAsk refuses what no rule allows)."""
+    p = _claude_abs_path(Path(note_path).as_posix())
+    return {
+        "permissions": {"allow": ["Read(%s)" % p, "Edit(%s)" % p, "Write(%s)" % p], "deny": ["Bash", "PowerShell"]},
+        "disableClaudeAiConnectors": True,
+        "enableAllProjectMcpServers": False,
+        "hooks": worker_hooks(),
+    }
+
+
+def build_wrapup_cmd(claude_bin, model, session_id, effort, settings_path, mcp_config_path):
+    """The same conversation resumed with the file tools only, for its notes and report (no Bash)."""
+    cmd = [claude_bin, "-p", "--model", model, "--resume", session_id, "--permission-mode", "dontAsk",
+           "--setting-sources", "", "--settings", str(settings_path),
+           "--mcp-config", str(mcp_config_path), "--strict-mcp-config",
+           "--tools", ",".join(WRAPUP_TOOLS), "--output-format", "json"]
+    if effort:
+        cmd += ["--effort", effort]
+    return cmd
+
+
+def run_until(cmd, prompt, tree, env, run_dir, until):
+    """Run the working session; end its whole process tree early when gemini_agent.stop_reason says so.
+    Returns (exit code or None, the stop reason or None). Output goes to claude.json and claude-stderr.txt."""
+    with open(run_dir / "claude.json", "w", encoding="utf-8") as out, \
+            open(run_dir / "claude-stderr.txt", "w", encoding="utf-8") as err:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=err, cwd=str(tree), env=env, text=True,
+                                encoding="utf-8", errors="replace", creationflags=claude_audit.CREATE_NO_WINDOW)
+        try:
+            proc.stdin.write(prompt)
+            proc.stdin.close()
+        except OSError:
+            pass
+        while True:
+            try:
+                return proc.wait(timeout=5), None
+            except subprocess.TimeoutExpired:
+                why = gemini_agent.stop_reason(run_dir, until)
+                if why:
+                    gemini_agent.sh(["taskkill", "/F", "/T", "/PID", str(proc.pid)], timeout=60)   # this run's claude only
+                    proc.wait(timeout=60)
+                    return None, why
+
+
+def parse_result(rc, stdout, stderr):
+    """(finished with a report, text, session id, cost, turns) from claude -p --output-format json."""
+    payload = None
+    try:
+        payload = json.loads(stdout or "")
+    except ValueError:
+        payload = None
+    is_error, session_id, cost_usd, num_turns = False, "", None, None
+    if isinstance(payload, dict):
+        session_id = payload.get("session_id") or ""
+        cost_usd = payload.get("total_cost_usd")
+        num_turns = payload.get("num_turns")
+        is_error = bool(payload.get("is_error"))
+        result = payload.get("result") or ""
+    else:
+        result = stdout or ""
+    cleaned = _strip_marker(result)
+    if rc == 0 and not is_error and cleaned:
+        return True, cleaned, session_id, cost_usd, num_turns
+    detail = cleaned or (stderr or "").strip()[-1500:] or "(no output)"
+    return False, "Claude exited %s%s: %s" % (rc, " (is_error)" if is_error else "", detail[-1500:]), session_id, cost_usd, num_turns
 
 
 def _changed_file_count(tree):
@@ -394,68 +468,41 @@ def run(a):
         mcp_path = run_dir / "mcp-empty.json"
         gemini_agent.save_json(settings_path, worker_settings(tree))
         gemini_agent.save_json(mcp_path, EMPTY_MCP_CONFIG)
-        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree)
+        session_id = state["session_id"] = str(uuid.uuid4())   # chosen here so a stopped session can be resumed for its write-up
+        gemini_agent.save_json(state_path, state)
+        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree,
+                               session_id=session_id)
         say("starting claude -p (model=%s, account=%d, timeout=%dm)" % (a.model, a.account, a.timeout))
 
-        run_env = gemini_agent.worker_env(run_dir, a.game, base=claude_audit.clean_env(a.account))
+        run_env = gemini_agent.worker_env(run_dir, a.game, base=claude_audit.clean_env(a.account), task=a.task)
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
-        try:
-            proc = subprocess.run(
-                cmd,
-                input=prompt,
-                cwd=str(tree),
-                env=run_env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=a.timeout * 60,
-                creationflags=claude_audit.CREATE_NO_WINDOW,
-            )
-        except subprocess.TimeoutExpired as ex:
-            partial_out = _decode_partial(ex.stdout)
-            partial_err = _decode_partial(ex.stderr)
-            claude_audit.write_utf8(log_path, partial_out or partial_err)
-            if partial_err.strip():
-                claude_audit.write_utf8(run_dir / "claude-stderr.txt", partial_err)
-            status = "timeout"
-            tail = (partial_out or partial_err).strip()[-1500:]
-            text = "Timed out after %d min.%s" % (a.timeout, (" Tail: " + tail) if tail else "")
-            say("claude timed out after %d min" % a.timeout)
-        else:
-            claude_audit.write_utf8(log_path, proc.stdout or proc.stderr)
-            if (proc.stderr or "").strip():
-                claude_audit.write_utf8(run_dir / "claude-stderr.txt", proc.stderr)
-            say("claude exited %d" % proc.returncode)
-
-            payload = None
+        rc, why = run_until(cmd, prompt, tree, run_env, run_dir, gemini_agent.stop_at(t0, a.timeout))
+        out = log_path.read_text(encoding="utf-8", errors="replace")
+        err = (run_dir / "claude-stderr.txt").read_text(encoding="utf-8", errors="replace")
+        if why:
+            say("stopping for the write-up: %s" % why)
+            note = gemini_agent.notes_file(tree, a.task, a.name)
+            wrap_settings = run_dir / "wrapup-settings.json"
+            gemini_agent.save_json(wrap_settings, wrapup_settings(note))
+            wcmd = build_wrapup_cmd(claude_bin, a.model, session_id, a.effort, wrap_settings, mcp_path)
             try:
-                payload = json.loads(proc.stdout or "")
-            except ValueError:
-                payload = None
-
-            is_error = False
-            if isinstance(payload, dict):
-                session_id = payload.get("session_id") or ""
-                cost_usd = payload.get("total_cost_usd")
-                num_turns = payload.get("num_turns")
-                is_error = bool(payload.get("is_error"))
-                result = payload.get("result") or ""
-            else:
-                result = proc.stdout or ""
-
-            cleaned = _strip_marker(result)
-            if proc.returncode == 0 and not is_error and cleaned:
-                text, status = cleaned, "done"
-            else:
-                status = "failed"
-                detail = cleaned or (proc.stderr or "").strip()[-1500:] or "(no output)"
-                text = "Claude exited %d%s: %s" % (
-                    proc.returncode,
-                    " (is_error)" if is_error else "",
-                    detail[-1500:],
-                )
+                wp = subprocess.run(wcmd, input=gemini_agent.wrapup_prompt(why, note), cwd=str(tree), env=run_env,
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                    timeout=gemini_agent.WRAPUP_MIN * 60, creationflags=claude_audit.CREATE_NO_WINDOW)
+                claude_audit.write_utf8(run_dir / "claude-wrapup.json", wp.stdout or wp.stderr)
+                say("write-up exited %d" % wp.returncode)
+                done, wtext, _, cost_usd, num_turns = parse_result(wp.returncode, wp.stdout, wp.stderr)
+            except subprocess.TimeoutExpired as ex:
+                done, wtext = False, "write-up timed out after %d min: %s" % (
+                    gemini_agent.WRAPUP_MIN, _decode_partial(ex.stdout).strip()[-1500:])
+            status = "refused" if why.startswith("agent_cargo") else "timeout"
+            text = wtext if done else "Stopped (%s); the write-up gave no report. %s" % (why, wtext)
+        else:
+            say("claude exited %s" % rc)
+            done, text, sid, cost_usd, num_turns = parse_result(rc, out, err)
+            session_id = sid or session_id
+            status = "done" if done else "failed"
     except Exception as ex:
         say("error: %s: %s" % (type(ex).__name__, ex))
         text = text or ("Failed before finishing: %s" % ex)
