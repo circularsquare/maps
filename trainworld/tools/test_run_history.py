@@ -203,6 +203,43 @@ class OnlyChangesAreTries(Fixture):
         self.assertEqual(run_history.changed_since(repo, before), ["trainworld/a.py"])
 
 
+class Backfill(Fixture):
+    def test_old_runner_records_are_filled_from_evidence_and_unknown_ones_stay_counted(self):
+        maps = str(self.maps).replace("\\", "/")
+
+        def old(name, steps=None, report=None):
+            self.runner("gemini", name, "T-1", name, 30)
+            d = next((self.maps / "artifacts" / "trainworld" / "gemini" / "agents").glob(name + "-*"))
+            if steps is not None:
+                (d / "steps.txt").write_text(steps, encoding="utf-8")
+            if report is not None:
+                (d / "report.md").write_text(report, encoding="utf-8")
+            return d
+
+        wrote = old("wrote", f"DONE edit_file {maps}/.tw-trees/wrote/trainworld/sim/a.rs \n", "No code was changed.")
+        planned = old("planned", f"DONE write_file {maps}/.tw-trees/planned/trainworld/notes/T-1.md \n"
+                                 f"ERROR edit_file {maps}/.tw-trees/planned/trainworld/sim/a.rs refused\n")
+        said = old("said", report="Survey done. No code files were modified.")
+        silent = old("silent", report="No sim or test files were edited.")
+        landed = old("landed")
+        run_history.append(str(self.root / run_history.LANDINGS),
+                           {"t": "2099-01-01T00:00:00Z", "tree": "landed", "tasks": [], "commit": "abc"})
+        real, agent_tokens.committed_sources = agent_tokens.committed_sources, lambda root, commit: []
+        self.addCleanup(setattr, agent_tokens, "committed_sources", real)
+
+        state = lambda d: json.loads((d / "state.json").read_text(encoding="utf-8"))  # noqa: E731
+        _, filled, unknown = agent_tokens.backfill(str(self.root), dry=True)
+        self.assertEqual((len(filled), len(unknown)), (4, 1))
+        self.assertNotIn("changed", state(planned))
+        agent_tokens.backfill(str(self.root))
+        got = {n: (state(d).get("changed"), state(d).get("changed_from"))
+               for n, d in (("wrote", wrote), ("planned", planned), ("said", said), ("silent", silent), ("landed", landed))}
+        self.assertEqual(got, {"wrote": (["trainworld/sim/a.rs"], "transcript"), "planned": ([], "transcript"),
+                               "said": ([], "report"), "silent": (None, None), "landed": ([], "landing abc")})
+        self.assertEqual(run_history.history(str(self.root), ["T-1"])["runs"], 2)
+        self.assertEqual(agent_tokens.backfill(str(self.root))[1], [])                 # rerunning fills nothing twice
+
+
 class RetryGate(Fixture):
     def launch(self, diagnosis=None, task="T-1", name="fix-a", anita_ok=None):
         buf = io.StringIO()

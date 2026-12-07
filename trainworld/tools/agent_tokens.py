@@ -2,7 +2,9 @@
 ones used (Anita 2026-11-28: 200-500k tokens per agent context, a note at 400k). Run from the maps root:
 
   venv\Scripts\python.exe trainworld/tools/agent_tokens.py sync [--all]   add agents of the orchestrating sessions
-                                                                          (--all: also ones still running)
+                                                                          (--all: also ones still running), then backfill
+  venv\Scripts\python.exe trainworld/tools/agent_tokens.py backfill [--dry-run] [--task T-n]
+                                  fill "changed" on finished claude/gemini runner records that lack it (run_history.py)
   venv\Scripts\python.exe trainworld/tools/agent_tokens.py stats          median and highest per budget row
   venv\Scripts\python.exe trainworld/tools/agent_tokens.py add <transcript or agent id> [--root <dir>]
 
@@ -18,12 +20,14 @@ import json
 import os
 import re
 import statistics
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import claude2  # noqa: E402
+import claude_audit  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 
@@ -195,6 +199,125 @@ def sync(root, everything=False):
     return len(recs), new
 
 
+GEMINI_WRITES = ("write_file", "write_to_file", "edit_file", "replace_file_content", "multi_replace_file_content")
+# Only claims about the whole run: "changed nothing" or "no sim files were edited" are often about something narrower.
+NO_CHANGE = re.compile(r"\bno (?:code(?: files)?|files) (?:were |was )?(?:changed|modified|edited)\b"
+                       r"|\b0 files changed in its tree\b", re.I)
+
+
+def runner_writes(run):
+    """Paths a runner's own log shows it wrote, or None when no log of it is left."""
+    steps = os.path.join(run["dir"], "steps.txt")
+    if os.path.isfile(steps):
+        with open(steps, encoding="utf-8", errors="replace") as f:
+            rows = [l.rstrip().split(" ", 2) for l in f]
+        return [r[2] for r in rows if len(r) == 3 and r[0] == "DONE" and r[1] in GEMINI_WRITES]
+    sid = run.get("session_id")
+    logs = [p for d in claude2.project_dirs() for p in glob.glob(os.path.join(d, "*", sid + ".jsonl"))] if sid else []
+    if not logs:
+        return None
+    logs += [p for log in logs for p in glob.glob(os.path.join(log[:-6], "subagents", "agent-*.jsonl"))]
+    return [p for log in logs for p in written_paths(reports.entries(log))]
+
+
+def committed_sources(root, commit):
+    """The source files a commit changed, or None when git can't say."""
+    try:
+        r = subprocess.run(["git", "-C", root, "show", "--no-renames", "--name-only", "--pretty=format:", commit, "--"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                           creationflags=claude_audit.CREATE_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None if r.returncode else [p for p in r.stdout.splitlines() if p and run_history.is_source(p)]
+
+
+def landing_of(run, src):
+    """(the landing that took this run's tree, whether no other run worked there since the one before), or (None, False)."""
+    tree, t0 = str(run.get("tree") or "").lower(), run_history.local_epoch(run.get("started"))
+    if not tree or t0 is None:
+        return None, False
+    t1 = run_history.local_epoch(run.get("ended")) or t0
+    lands = sorted((run_history.iso_epoch(x.get("t")) or 0, i, x) for i, x in enumerate(src["landings"])
+                   if str(x.get("tree") or "").lower() == tree)
+    land = next(((t, x) for t, _, x in lands if t >= t1), None)
+    if not land:
+        return None, False
+    after = max((t for t, _, _ in lands if t < t0), default=0)
+    starts = [run_history.local_epoch(r.get("started")) for r in src["runners"]
+              if r["dir"] != run["dir"] and str(r.get("tree") or "").lower() == tree]
+    starts += [run_history.iso_epoch(r.get("start")) for r in src["tokens"]
+               if str(r.get("name") or "").split(":")[0].strip().lower() == tree]
+    return land[1], not any(t is not None and after < t <= land[0] for t in starts)
+
+
+def evidence(root, run, src):
+    """(source files the run changed, where that was read), or None when nothing says either way: it stays counted."""
+    writes = runner_writes(run)
+    edited = None if writes is None else run_history.edited_sources(root, writes)
+    if edited:
+        return edited, "transcript"
+    land, alone = landing_of(run, src)
+    landed = committed_sources(root, land["commit"]) if land and land.get("commit") else None
+    if landed and alone:                 # shell edits leave no file-tool call
+        return landed, "landing " + land["commit"]
+    if edited is not None:
+        return [], "transcript"
+    if landed == []:
+        return [], "landing " + land["commit"]
+    try:
+        with open(os.path.join(run["dir"], "report.md"), encoding="utf-8", errors="replace") as f:
+            said = NO_CHANGE.search(f.read())
+    except OSError:
+        return None
+    return ([], "report") if said else None
+
+
+def backfill(root, dry=False):
+    """Give finished runner records that lack "changed" the answer their evidence supports, naming it in "changed_from".
+    Returns (the sources as they now read, [records filled], [records left without evidence])."""
+    src = run_history.sources(root)
+    filled, unknown = [], []
+    for run in src["runners"]:
+        if run.get("changed") is not None or run.get("status") == "running":
+            continue
+        got = evidence(root, run, src)
+        if not got:
+            unknown.append(run)
+            continue
+        run["changed"], run["changed_from"] = got
+        filled.append(run)
+        if dry:
+            continue
+        path = os.path.join(run["dir"], "state.json")
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+        state["changed"], state["changed_from"] = got
+        tmp = path + f".{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(state, f, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
+    return src, filled, unknown
+
+
+def print_backfill(root, dry=False, task=None):
+    before = run_history.history(root, [task]) if task else None
+    src, filled, unknown = backfill(root, dry)
+    by = {}
+    for r in filled:
+        key = r["changed_from"].split()[0], "changed" if r["changed"] else "no change"
+        by[key] = by.get(key, 0) + 1
+    print(f"{'would fill' if dry else 'filled'} {len(filled)} runner records, {len(unknown)} without evidence"
+          + "".join(f"\n  {s}, {what}: {n}" for (s, what), n in sorted(by.items())))
+    if not task:
+        return
+    for r in src["runners"] + src["tokens"]:
+        if r.get("task") == task:
+            print(f"  {r.get('run') or r.get('name')}: {r.get('readonly') or r.get('status') or 'in-session'}, "
+                  f"changed {len(r['changed']) if r.get('changed') is not None else '?'} ({r.get('changed_from', 'recorded')})")
+    after = run_history.history(root, [task], src=src)
+    print(f"{task}: runs {before['runs']} -> {after['runs']}, hours {before['hours']} -> {after['hours']}")
+
+
 def groups(recs):
     by = {}
     for r in recs:
@@ -223,12 +346,18 @@ def main():
     s = sub.add_parser("sync")
     s.add_argument("--all", action="store_true")
     sub.add_parser("stats")
+    b = sub.add_parser("backfill")
+    b.add_argument("--dry-run", action="store_true")
+    b.add_argument("--task")
     a = sub.add_parser("add")
     a.add_argument("transcript")
     ns = ap.parse_args()
     if ns.cmd == "sync":
         n, new = sync(ns.root, ns.all)
         print(f"{n} records, {new} new")
+        print_backfill(ns.root)
+    elif ns.cmd == "backfill":
+        print_backfill(ns.root, ns.dry_run, ns.task)
     elif ns.cmd == "stats":
         stats(ns.root)
     else:

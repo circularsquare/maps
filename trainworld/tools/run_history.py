@@ -12,8 +12,8 @@ Sources, all read-only here:
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
                              tasks in `tasks` and still reset them
 Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
-in-session record carry "changed": the source files that run changed; one that is still running, or recorded before
-"changed" existed, says nothing and counts. Design and review rounds never count either way: the launch row says which a
+in-session record carry "changed": the source files that run changed; one that is still running, or that
+agent_tokens.py backfill found no evidence for, says nothing and counts. Design and review rounds never count either way: the launch row says which a
 run is ("readonly": "design" | "review", tasks.py launch --design / --review), for the row itself and for the one runner
 or in-session run paired with it, whatever that run is called. A launch paired with a run that is no try doesn't count.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
@@ -133,7 +133,7 @@ def _all_runner_runs(root):
         for p in glob.glob(os.path.join(maps, "artifacts", "trainworld", kind, "agents", "*", "state.json")):
             try:
                 with open(p, encoding="utf-8") as f:
-                    out.append({**json.load(f), "run": os.path.basename(os.path.dirname(p))})
+                    out.append({**json.load(f), "run": os.path.basename(os.path.dirname(p)), "dir": os.path.dirname(p)})
             except (OSError, ValueError):
                 continue
     return out
