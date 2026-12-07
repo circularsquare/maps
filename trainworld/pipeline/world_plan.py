@@ -15,6 +15,9 @@ and which whole admin units each one holds.
                                             with --out, a dry run written there; with --replan,
                                             its built zone rows regrouped too (T-1189); with
                                             --redo-hand, rows drawn by hand too (T-2300)
+    python pipeline/world_plan.py airports  airports over 1M passengers in another zone than the city
+                                            they serve (airport_misfits), read only; the list in
+                                            artifacts/trainworld/airport-zones.json
 
 The rules are docs/world-run.md "The world plan". Per-country tables live in pipeline/country_rules.py,
 source and unit readers in pipeline/plan_sources.py, and whole-country zoning in pipeline/plan_zones.py
@@ -749,6 +752,85 @@ def picture(feats, pk, n=50):
     log(f"picture: {path}")
 
 
+# An airport belongs to the zone of the city it serves; plan edits move the cases this lists. The city it serves is
+# the zone, centre within AIR_SERVE_KM, with the most people over distance squared (distance floored at
+# AIR_NEAR_KM, so an airport a few km from a small town's centre does not pick that town); a zone holding it that is
+# not that city's, and has under 1/AIR_CITY_RATIO of its people, is listed.
+AIR_PAX, AIR_SERVE_KM, AIR_NEAR_KM, AIR_CITY_RATIO = 1e6, 60.0, 10.0, 2.0
+
+
+def km_between(lon1, lat1, lon2, lat2):
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 12742.0 * math.asin(math.sqrt(a))
+
+
+def airport_misfits(ports, zones):
+    """Airports over AIR_PAX passengers whose point is in another zone than the city they serve. `ports`
+    [(code, name, lon, lat, passengers)], `zones` {id: {"name", "people", "origin": (lon, lat), "ll": outline}}.
+    Returns [{airport, name, passengers, zone, zone_name, zone_people, city, city_name, city_people, km}], km from the
+    airport to the city's centre, biggest airport first; an airport in no zone is not listed."""
+    ids = list(zones)
+    tree = STRtree([zones[i]["ll"] for i in ids])
+    out = []
+    for code, name, lon, lat, pax in sorted(ports, key=lambda p: -p[4]):
+        if pax < AIR_PAX:
+            continue
+        held = [ids[j] for j in tree.query(shapely.Point(lon, lat), predicate="intersects")]
+        if not held:
+            continue
+        zone = max(held, key=lambda i: zones[i]["people"])  # a point on a shared line: the bigger side
+        best, pull = None, 0.0
+        for i, z in zones.items():
+            d = km_between(lon, lat, *z["origin"])
+            if d <= AIR_SERVE_KM and z["people"] / max(d, AIR_NEAR_KM) ** 2 > pull:
+                best, pull = i, z["people"] / max(d, AIR_NEAR_KM) ** 2
+        if best is None or best == zone or zones[best]["people"] < AIR_CITY_RATIO * zones[zone]["people"]:
+            continue
+        z, c = zones[zone], zones[best]
+        out.append({"airport": code, "name": name, "passengers": round(pax), "zone": zone, "zone_name": z["name"],
+                    "zone_people": z["people"], "city": best, "city_name": c["name"], "city_people": c["people"],
+                    "km": round(km_between(lon, lat, *c["origin"]), 1)})
+    return out
+
+
+def airport_check():
+    """Every registered pack's outline against OurAirports' scheduled large and medium airports with FR24 passengers
+    (market_zones' sources), listed as airport_misfits; written to ARTIFACTS/airport-zones.json."""
+    from market_zones import FLIGHTS, OURAIRPORTS_CSV
+    import csv
+    pax = collections.Counter()
+    f = json.loads(FLIGHTS.read_text(encoding="utf-8"))
+    fr = {k: (v[0], v[1]) for k, v in f["airports"].items()}
+    for a, b, n, *_ in f["routes"]:
+        pax[a] += n
+        pax[b] += n
+    ports = []
+    with open(OURAIRPORTS_CSV, encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r["scheduled_service"] != "yes" or r["type"] not in ("large_airport", "medium_airport") or not r["iata_code"]:
+                continue
+            lon, lat = float(r["longitude_deg"]), float(r["latitude_deg"])
+            # FR24 keeps some old codes (Berlin's BER is SXF): its airports within 5 km stand in
+            n = pax[r["iata_code"]] or sum(pax[k] for k, (x, y) in fr.items() if abs(y - lat) < 0.1
+                                           and km_between(lon, lat, x, y) <= 5.0)
+            ports.append((r["iata_code"], r["name"], lon, lat, n))
+    pk = packs()
+    rows = {r["id"]: r for r in json.loads(OUT.read_text(encoding="utf-8"))["metros"]}
+    zones = {i: {"name": q["name"], "people": rows[i]["people"], "origin": tuple(rows[i]["origin"]), "ll": q["ll"]}
+             for i, q in pk.items() if i in rows and rows[i].get("people") and rows[i].get("origin")}
+    found = airport_misfits(ports, zones)
+    for m in found:
+        log(f"  {m['airport']} {m['name']} ({m['passengers'] / 1e6:.1f}M): in {m['zone']} {m['zone_name']} "
+            f"({m['zone_people'] / 1e6:.2f}M), serves {m['city']} {m['city_name']} ({m['city_people'] / 1e6:.2f}M, "
+            f"{m['km']} km)")
+    log(f"{len(found)} airports over {AIR_PAX / 1e6:.0f}M passengers in another zone than their city's, "
+        f"of {sum(p[4] >= AIR_PAX for p in ports)}; {len(zones)} zones")
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (ARTIFACTS / "airport-zones.json").write_text(json.dumps(found, indent=1, ensure_ascii=False), encoding="utf-8")
+    return found
+
+
 def test_row(st, pid, out):
     """The row an existing pack's metro gets when planned as if the pack did not exist, written as
     a one-row plan file. `test_of` names the pack, so its outline is not cut along it."""
@@ -858,6 +940,8 @@ def main(argv):
     if argv and argv[0] == "metros":
         a3 = {v: k for k, v in iso2s().items() if k in FUA_COUNTRIES}
         return plan_metros([a3.get(c, c) for c in argv[argv.index("--countries") + 1].split(",")])
+    if argv and argv[0] == "airports":
+        return airport_check()
     if argv and argv[0] == "zones":
         have = json.loads(OUT.read_text(encoding="utf-8"))["unit_sources"]
         # several territories share an alpha-2 in Natural Earth (FR: France and Clipperton, T-779)
@@ -904,7 +988,7 @@ def main(argv):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)  # logs go to cp1252 files under -I; unit names are not
     import shared_lock
-    if sys.argv[1:2] == ["zones"]:  # takes the lock only to write (T-1088): its minutes would stall the runners
+    if sys.argv[1:2] in (["zones"], ["airports"]):  # zones takes the lock only to write (T-1088), airports never writes the plan
         main(sys.argv[1:])
     else:  # a replan rewrites the plan whole while runners set row statuses (T-786)
         with shared_lock.held("plan", "world_plan.py " + " ".join(sys.argv[1:])[:200]):

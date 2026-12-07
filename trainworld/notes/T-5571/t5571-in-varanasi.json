@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "IND",
+ "label": "Pindra (Varanasi airport) into Varanasi",
+ "view": [
+  82.4,
+  25.1,
+  83.4,
+  25.8
+ ],
+ "moves": [
+  [
+   "45978901B27180116161212",
+   "Pindra",
+   "bdh",
+   "var"
+  ]
+ ],
+ "why": "Varanasi airport (VNS, Babatpur) lies in Pindra tehsil, 20 km from the centre, which sat in Bhadohi's zone (bdh); Pindra is Varanasi district."
+}

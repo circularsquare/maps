@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "BOL",
+ "label": "Warnes (Viru Viru airport) into Santa Cruz",
+ "view": [
+  -63.6,
+  -18,
+  -62.7,
+  -17.3
+ ],
+ "moves": [
+  [
+   "33444609B87953905630236",
+   "Warnes",
+   "wae",
+   "sac"
+  ]
+ ],
+ "why": "Viru Viru airport (VVI) lies in Warnes municipality, 17 km from Santa Cruz, which sat in its own zone (wae)."
+}

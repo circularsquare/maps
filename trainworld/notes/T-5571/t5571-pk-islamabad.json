@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "PAK",
+ "label": "Fateh Jang (Islamabad airport) into Islamabad",
+ "view": [
+  72.3,
+  33.2,
+  73.4,
+  33.9
+ ],
+ "moves": [
+  [
+   "9618217B26191403236071",
+   "FATEH JANG",
+   "txl",
+   "isl"
+  ]
+ ],
+ "why": "Islamabad International Airport (ISB) is in Fateh Jang tehsil of Attock, 22 km from the centre; txl is Taxila."
+}

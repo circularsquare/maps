@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "CHN",
+ "label": "Gaocheng (Zhengding airport point) into Shijiazhuang",
+ "view": [
+  114.2,
+  37.8,
+  115.2,
+  38.6
+ ],
+ "moves": [
+  [
+   "62558664B35709150372354",
+   "Gaocheng City",
+   "goe",
+   "shi"
+  ]
+ ],
+ "why": "Shijiazhuang Zhengding airport point is 6 m inside Gaocheng City's outline (the real airport is in Zhengding County, already shi), so goe holds it; Gaocheng is a county-level city of Shijiazhuang prefecture."
+}

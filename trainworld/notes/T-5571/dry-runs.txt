@@ -1,0 +1,123 @@
+T-5571 dry runs (notes/T-4364/kit/plan_edit.py, no --go), 2026-12-06, agent airport-zones-3
+
+#### in-bengaluru
+move Devanhalli (268,668) dop -> ben
+ben: bbox [77.183, 12.577, 77.95, 13.33] -> [77.183, 12.577, 77.95, 13.365]
+dop: bbox [77.32, 13.112, 78.019, 13.785] -> [77.32, 13.16, 78.019, 13.785]
+ben Bengaluru: people 16,335,553 -> 16,604,221; units 6 -> 7; pieces 1 -> 1; hull 0.75 -> 0.71
+   neighbours before {'knk': 0.34, 'krg': 0.26, 'dop': 0.2, 'bgr': 0.14, 'tum': 0.08}
+   neighbours after  {'knk': 0.31, 'krg': 0.24, 'dop': 0.24, 'bgr': 0.17, 'tum': 0.08}
+dop Dodballapur: people 1,469,743 -> 1,201,075; units 6 -> 5; pieces 1 -> 1; hull 0.84 -> 0.78
+   neighbours before {'bgr': 0.33, 'hin': 0.3, 'ben': 0.26, 'tum': 0.15}
+   neighbours after  {'ben': 0.32, 'hin': 0.29, 'bgr': 0.27, 'tum': 0.15}
+waves: dop | ben
+retired: []
+(dry: nothing written)
+
+#### cn-shijiazhuang
+move Gaocheng City (787,283) goe -> shi
+shi: bbox [114.184, 37.794, 114.794, 38.353] -> [114.184, 37.794, 114.983, 38.353]
+goe: bbox [114.649, 37.851, 115.134, 38.309] -> [114.779, 38.041, 115.134, 38.297]
+goe Gaocheng: people 1,287,720 -> 500,437; units 2 -> 1; pieces 1 -> 1; hull 0.79 -> 0.85
+   neighbours before {'shi': 0.38, 'dih': 0.28, 'xij': 0.2, 'zxx': 0.12, 'lbb': 0.07}
+   neighbours after  {'shi': 0.44, 'dih': 0.37, 'xij': 0.13, 'lbb': 0.12}
+shi Shijiazhuang: people 4,061,256 -> 4,848,539; units 7 -> 8; pieces 1 -> 1; hull 0.76 -> 0.80
+   neighbours before {'qug': 0.32, 'zxx': 0.29, 'goe': 0.26, 'dih': 0.16}
+   neighbours after  {'zxx': 0.32, 'qug': 0.28, 'dih': 0.19, 'goe': 0.16, 'xij': 0.09}
+waves: goe | shi
+retired: []
+(dry: nothing written)
+
+#### in-varanasi
+move Pindra (236,933) bdh -> var
+var: bbox [82.726, 25.039, 83.214, 25.575] -> [82.726, 25.039, 83.214, 25.58]
+bdh: bbox [82.472, 25.248, 82.967, 25.58] -> [82.472, 25.248, 82.873, 25.546]
+bdh Bhadohi: people 1,302,856 -> 1,065,923; units 5 -> 4; pieces 1 -> 1; hull 0.77 -> 0.75
+   neighbours before {'var': 0.32, 'gya': 0.24, 'mci': 0.16, 'dhp': 0.16, 'laj': 0.15, 'mja': 0.04}
+   neighbours after  {'var': 0.37, 'gya': 0.27, 'mci': 0.18, 'dhp': 0.18, 'mja': 0.04, 'laj': 0.02}
+var Varanasi: people 4,934,608 -> 5,171,541; units 7 -> 8; pieces 1 -> 1; hull 0.69 -> 0.68
+   neighbours before {'rob': 0.42, 'bdh': 0.2, 'ska': 0.17, 'mja': 0.1, 'sdp': 0.09, 'laj': 0.06}
+   neighbours after  {'rob': 0.39, 'bdh': 0.19, 'ska': 0.15, 'laj': 0.13, 'mja': 0.09, 'sdp': 0.08}
+waves: bdh | var
+retired: []
+(dry: nothing written)
+
+#### cn-hefei
+retire fii: Feixi County (685,994) -> hef
+hef: bbox [116.888, 31.562, 117.88, 32.269] -> [116.687, 31.503, 117.88, 32.269]
+hef Hefei: people 6,138,069 -> 6,824,063; units 5 -> 6; pieces 1 -> 1; hull 0.76 -> 0.82
+   neighbours before {'fii': 0.39, 'diu': 0.37, 'wue': 0.16, 'lbh': 0.09, 'toc': 0.0}
+   neighbours after  {'diu': 0.37, 'toc': 0.18, 'jaj': 0.16, 'wue': 0.15, 'lbh': 0.09, 'hoi': 0.06}
+waves: hef
+retired: ['fii']
+(dry: nothing written)
+
+#### kh-techo
+retire knd: Kandal Stueng (103,469) -> phn
+phn: bbox [104.695, 11.391, 105.297, 11.894] -> [104.656, 11.327, 105.297, 11.894]
+phn Phnom Penh: people 2,726,643 -> 2,830,112; units 15 -> 16; pieces 1 -> 1; hull 0.63 -> 0.58
+   neighbours before {'khs': 0.3, 'smo': 0.2, 'sng': 0.18, 'prs': 0.14, 'knd': 0.11, 'rol': 0.07, 'ste': 0.05}
+   neighbours after  {'smo': 0.31, 'khs': 0.26, 'sng': 0.19, 'prs': 0.12, 'bti': 0.07, 'rol': 0.06, 'ste': 0.04}
+waves: phn
+retired: ['knd']
+(dry: nothing written)
+
+#### bo-warnes
+move Warnes (174,850) wae -> sac
+sac: bbox [-64.219, -20.443, -58.87, -17.153] -> [-64.219, -20.443, -58.87, -17.036]
+wae: bbox [-63.258, -17.675, -61.569, -17.027] -> [-63.039, -17.597, -61.569, -17.027]
+wae: origin [-63.1416, -17.6041] -> [-62.5561, -17.2665] (off its own land), tz America/La_Paz
+sac Santa Cruz de la Sierra: people 2,489,937 -> 2,664,787; units 11 -> 12; pieces 1 -> 1; hull 0.71 -> 0.71
+   neighbours before {'suc': 0.33, 'sjx': 0.18, 'mte': 0.1, 'wae': 0.1, '(no row)': 0.08, 'scw': 0.03, 'tjx': 0.02}
+   neighbours after  {'suc': 0.31, 'sjx': 0.17, 'mte': 0.13, 'wae': 0.1, '(no row)': 0.07, 'scw': 0.04, 'tjx': 0.02}
+wae Warnes: people 222,083 -> 47,233; units 3 -> 2; pieces 1 -> 1; hull 0.81 -> 0.82
+   neighbours before {'scw': 0.46, 'sac': 0.42, 'mte': 0.14}
+   neighbours after  {'sac': 0.52, 'scw': 0.5}
+waves: wae | sac
+retired: []
+(dry: nothing written)
+
+#### x-pk-isb
+move FATEH JANG (388,968) txl -> isl
+isl: bbox [72.63, 33.141, 73.373, 33.809] -> [72.387, 33.141, 73.373, 33.809]
+txl: bbox [72.387, 33.319, 72.932, 33.951] -> [72.515, 33.595, 72.925, 33.951]
+isl Islamabad: people 5,819,899 -> 6,208,867; units 2 -> 3; pieces 1 -> 1; hull 0.82 -> 0.83
+   neighbours before {'txl': 0.28, 'mcf': 0.24, 'guk': 0.23, 'ckw': 0.13, 'hap': 0.09, 'jnx': 0.07}
+   neighbours after  {'jnx': 0.23, 'mcf': 0.18, 'txl': 0.18, 'guk': 0.18, 'ckw': 0.1, 'haz': 0.1, 'hap': 0.07}
+txl TAXILA: people 1,326,681 -> 937,713; units 3 -> 2; pieces 1 -> 1; hull 0.77 -> 0.75
+   neighbours before {'isl': 0.29, 'jnx': 0.25, 'haz': 0.23, 'hap': 0.18, 'tpi': 0.09}
+   neighbours after  {'isl': 0.42, 'hap': 0.31, 'haz': 0.17, 'tpi': 0.15}
+waves: txl | isl
+retired: []
+(dry: nothing written)
+
+#### x-cn-ynt
+move Penglai City (451,217) lnk -> zif
+zif: bbox [120.547, 37.071, 121.929, 37.72] -> [120.547, 37.071, 121.929, 37.832]
+lnk: bbox [120.216, 37.415, 121.088, 38.401] -> [120.216, 37.459, 120.944, 38.401]
+lnk Longkou: people 1,112,734 -> 661,517; units 3 -> 2; pieces 2 -> 2; hull 0.42 -> 0.27 (smaller: [['Changdao County']])
+   neighbours before {'zif': 0.25, 'lzu': 0.1}
+   neighbours after  {'zif': 0.19, 'lzu': 0.14}
+zif Zhifu: people 2,423,664 -> 2,874,881; units 5 -> 6; pieces 1 -> 1; hull 0.74 -> 0.77
+   neighbours before {'hay': 0.22, 'lnk': 0.19, 'hun': 0.11, 'lzu': 0.08, 'lyg': 0.07}
+   neighbours after  {'hay': 0.21, 'hun': 0.11, 'lnk': 0.1, 'lzu': 0.08, 'lyg': 0.07}
+waves: lnk | zif
+retired: []
+(dry: nothing written)
+
+#### x-mx-pbc
+snm: the edit splits it (1 -> 3 pieces: [['San Mart�n Texmelucan', 'Calpulalpan', 'Tlaxco', 'Tlahuapan', 'Ixtacuixtla de Mariano Matamoros', 'San Salvador el Verde', 'Nat�vitas', 'San Mat�as Tlalancaleca', 'Nanacamilpa de Mariano Arista', 'Tepetitla de Lardiz�bal', 'Chiautzingo', 'Hueyotlipan', 'Sanct�rum de L�zaro C�rdenas', 'San Felipe Teotlalcingo', 'Espa�ita', 'Emiliano Zapata', 'Benito Ju�rez'], ['San Nicol�s de los Ranchos'], ['Domingo Arenas']]); not applied
+
+#### x-mn-ubn
+zuu: the edit splits it (1 -> 2 pieces: [['Saixan', 'Zaamar', 'Jargalant', 'Orxon', 'Cagaannuur', 'Orxontuul', 'Bornuur', 'Erdenesant', 'Bayangol', 'Bayanchandmani', 'Shiveegovi', 'Xongor', "Baruunbu'ren", 'Bayancogt', "Bu'ren", 'Ceel', "Lu'n", 'Xushaat', 'Ugtaalcaidam', 'Sant', "Tu'shig", "Su'mber", "O'ndorshireet", "Bayan-O'njuul", 'Bayancagaan', 'Delgerxaan', 'Deren', "O'ndorshil", 'Bayanxangai', 'Govi-Ugtaal', 'Bayanjargalan', 'Cagaandelger'], ['Zuunmod']]); not applied
+
+#### x-id-yia
+retire kuo: Kulon Progo (363,203) -> yog
+yog: bbox [110.204, -8.028, 111.194, -7.139] -> [110.003, -8.028, 111.194, -7.139]
+yog Yogyakarta: people 7,021,395 -> 7,384,598; units 9 -> 10; pieces 2 -> 2; hull 0.66 -> 0.66 (smaller: [['Kota Salatiga']])
+   neighbours before {'sem': 0.23, 'grg': 0.17, 'gun': 0.16, 'srn': 0.13, 'woi': 0.12, 'mln': 0.07, 'kuo': 0.07, 'ngw': 0.02, 'mta': 0.02}
+   neighbours after  {'sem': 0.21, 'grg': 0.16, 'gun': 0.16, 'srn': 0.12, 'woi': 0.11, 'mln': 0.1, 'puo': 0.06, 'ngw': 0.02, 'mta': 0.02}
+waves: yog
+retired: ['kuo']
+(dry: nothing written)
+

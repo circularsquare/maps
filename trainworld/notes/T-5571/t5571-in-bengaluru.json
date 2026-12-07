@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "IND",
+ "label": "Devanahalli (Bengaluru airport) into Bengaluru",
+ "view": [
+  77.3,
+  12.8,
+  78,
+  13.5
+ ],
+ "moves": [
+  [
+   "45978901B98758468574917",
+   "Devanhalli",
+   "dop",
+   "ben"
+  ]
+ ],
+ "why": "Bengaluru airport (BLR) lies in Devanahalli taluk, 30 km north of the centre, which sat in Dodballapur's zone (dop); it borders Bengaluru North."
+}

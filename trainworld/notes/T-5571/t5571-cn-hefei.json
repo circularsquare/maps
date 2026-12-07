@@ -1,0 +1,15 @@
+{
+ "task": "T-5571",
+ "iso": "CHN",
+ "label": "Feixi (Hefei Xinqiao airport) into Hefei",
+ "view": [
+  116.5,
+  31.5,
+  117.5,
+  32.4
+ ],
+ "retire": {
+  "fii": "hef"
+ },
+ "why": "Hefei Xinqiao airport (HFE) lies in Feixi County, a county of Hefei prefecture whose own zone (fii, one unit) had it; fii folds into Hefei."
+}

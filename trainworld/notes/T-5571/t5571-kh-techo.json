@@ -1,0 +1,15 @@
+{
+ "task": "T-5571",
+ "iso": "KHM",
+ "label": "Kandal Stueng (Techo airport) into Phnom Penh",
+ "view": [
+  104.6,
+  11.1,
+  105.3,
+  11.7
+ ],
+ "retire": {
+  "knd": "phn"
+ },
+ "why": "Techo International Airport (KTI) lies in Kandal Stueng, 18 km from Phnom Penh, whose own zone (knd, one unit) had it; knd folds into Phnom Penh."
+}

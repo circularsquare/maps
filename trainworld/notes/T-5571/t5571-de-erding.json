@@ -1,0 +1,20 @@
+{
+ "task": "T-5571",
+ "iso": "DEU",
+ "label": "Erding into Munich",
+ "view": [
+  11.0,
+  47.4,
+  13.2,
+  48.7
+ ],
+ "moves": [
+  [
+   "DE21A",
+   "Erding",
+   "rse",
+   "mun"
+  ]
+ ],
+ "why": "Munich airport lies in Landkreis Erding, which sat in Rosenheim's zone (rse); Erding is in Munich's commuter belt and borders Freising and Ebersberg, both already Munich's."
+}
