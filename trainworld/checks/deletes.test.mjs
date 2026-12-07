@@ -32,10 +32,10 @@ test('symbols, files and net lines', () => {
   assert.match(bad[2], /net non-test source lines are 1/);
 });
 
-test('rename dodge: newly added old_/legacy_/compat_/_old/_new/_v2 identifiers fail, existing ones and comments do not', () => {
+test('rename dodge: newly added old_/legacy_/compat_/_old/_new/_v2 words fail, existing ones do not', () => {
   const spec = { symbols: [], files: [], net: null };
   const run = (before, after) => deleteFailures({ ...spec, net: { op: '<=', n: 99 } }, { hits: none, exists: () => false, pairs: [{ file: 'a.rs', before, after }] });
   for (const id of ['old_route', 'legacy_x', 'compat_y', 'route_old', 'route_new', 'route_v2']) assert.equal(run('fn a() {}', `fn ${id}() {}`).length, 1, id);
   assert.deepEqual(run('fn old_route() {}', 'fn old_route() {}'), []);
-  assert.deepEqual(run('', '// old_route\nlet s = "legacy_x";'), []);
+  assert.deepEqual(run('// old_route', 'fn old_route() {}'), []);
 });

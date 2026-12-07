@@ -96,8 +96,6 @@ def worker_allow_rules(tree=None):
         "Bash(npx tsc --noEmit:*)",
         "Bash(node --test trainworld/checks/*)",
         "Bash(node --test trainworld/checks/*.test.mjs)",
-        "Bash(node trainworld/checks/branch-delta.mjs)",
-        "Bash(node trainworld/checks/branch-delta.mjs:*)",
         "Bash(node trainworld/checks/deletes.mjs)",
         "Bash(node trainworld/checks/deletes.mjs:*)",
         "Bash(node trainworld/checks/look.mjs)",

@@ -11,7 +11,6 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { strip } from './branch-delta.mjs';
 import { changedFiles, countLines, sourcePairs } from './line-limit.mjs';
 
 const DODGE = /^(?:old|legacy|compat)_|_(?:old|new|v2)$/i;
@@ -39,7 +38,8 @@ export function parseDeletes(text) {
 }
 
 const OPS = { '<=': (a, b) => a <= b, '<': (a, b) => a < b, '>=': (a, b) => a >= b, '>': (a, b) => a > b, '=': (a, b) => a === b };
-const idents = (text, file) => new Set(strip(text, file).code.match(/[A-Za-z_]\w*/g) ?? []);
+// Words of the whole text, comments and strings too: a dodge name only there is flagged as well (rare, and plain to see).
+const idents = (text) => new Set(text.match(/[A-Za-z_]\w*/g) ?? []);
 
 // ctx: { hits(symbol) -> ['file:line', ...], exists(file) -> bool, pairs: [{ file, before, after }] }
 export function deleteFailures(spec, { hits, exists, pairs }) {
@@ -55,9 +55,9 @@ export function deleteFailures(spec, { hits, exists, pairs }) {
     if (!OPS[spec.net.op](net, spec.net.n)) out.push(`net non-test source lines are ${net}, the target is ${spec.net.op} ${spec.net.n}`);
   }
   const had = new Set();
-  for (const p of pairs) for (const id of idents(p.before, p.file)) had.add(id);
+  for (const p of pairs) for (const id of idents(p.before)) had.add(id);
   const added = new Set();
-  for (const p of pairs) for (const id of idents(p.after, p.file)) if (!had.has(id) && DODGE.test(id)) added.add(id);
+  for (const p of pairs) for (const id of idents(p.after)) if (!had.has(id) && DODGE.test(id)) added.add(id);
   if (added.size) out.push(`new identifier(s) that look like a rename dodge (old_/legacy_/compat_ prefix, _old/_new/_v2 suffix): ${[...added].slice(0, 8).join(', ')}`);
   return out;
 }

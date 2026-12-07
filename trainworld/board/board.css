@@ -923,10 +923,6 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .histbox svg text.totl { fill: var(--text); font-weight: 700; }
 .histbox svg .mile { stroke: var(--muted); stroke-dasharray: 3 3; }
 .histbox svg .hov { stroke: var(--text); stroke-width: 1; }
-.histbox .lcover { font-size: 12px; margin-top: 4px; }
-.histbox .lcover summary { cursor: pointer; color: var(--muted); }
-.histbox .lcover ul { margin: 2px 0 0; padding-left: 16px; }
-.histbox .lcover li { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .histbox .hkey { display: flex; flex-direction: column; gap: 0; font-size: 12px; padding-top: 4px; }
 .histbox .hkey span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .histbox .hkey i { width: 10px; height: 10px; border-radius: 2px; flex: none; }

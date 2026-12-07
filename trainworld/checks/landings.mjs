@@ -1,13 +1,13 @@
 // T-5502: the landings ledger. agent-tree.mjs finish appends one row per landing to the main tree's notes/landings.jsonl
-// ({t, tree, task, tasks, change, commit, decisions: {added, removed}, lines: {added, removed}}, gross over gated source, from
-// branch-delta.mjs grossBetween on the landed commit) and prints the UTC day's totals, so a day that adds far more
-// decisions than it removes shows at every finish.
+// ({t, tree, task, tasks, left, change, commit, lines: {added, removed}}, the gated source lines the landed commit adds and
+// removes) and prints the UTC day's totals.
 // Run: node trainworld/checks/landings.mjs [<YYYY-MM-DD>]   that day's totals (default today, UTC)
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gated } from './line-limit.mjs';
 
 export const ledgerPath = (maps) => path.join(maps, 'trainworld', 'notes', 'landings.jsonl');
 
@@ -23,16 +23,26 @@ export function readLedger(file) {
 
 export const appendLedger = (file, row) => fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
 
-// The day's landings as one line: count, kinds, gross decisions and lines added and removed, and their nets.
+// -> { added, removed }: gated source lines from one commit to another (a moved file counts as removed and added)
+export function grossLines(dir, from, to) {
+  const g = { added: 0, removed: 0 };
+  const out = execFileSync('git', ['-C', dir, 'diff', '--numstat', '-z', '--no-renames', from, to, '--', 'trainworld/'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
+  for (const rec of out.split('\0')) {
+    const m = /^(\d+)\t(\d+)\t(.*)$/s.exec(rec);
+    if (m && gated(m[3])) { g.added += Number(m[1]); g.removed += Number(m[2]); }
+  }
+  return g;
+}
+
+// The day's landings as one line: count, kinds, gross lines added and removed, and their net.
 export function dayLine(rows, day = new Date().toISOString().slice(0, 10)) {
   const today = rows.filter((r) => String(r.t ?? '').startsWith(day));
-  const sum = (k, side) => today.reduce((a, r) => a + (r[k]?.[side] ?? 0), 0);
+  const sum = (side) => today.reduce((a, r) => a + (r.lines?.[side] ?? 0), 0);
   const kinds = {};
   for (const r of today) kinds[r.change ?? '?'] = (kinds[r.change ?? '?'] ?? 0) + 1;
-  const net = (k) => { const n = sum(k, 'added') - sum(k, 'removed'); return n > 0 ? `+${n}` : String(n); };
-  return `landings ${day} UTC: ${today.length} (${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}); `
-    + `decisions +${sum('decisions', 'added')}/-${sum('decisions', 'removed')} gross (net ${net('decisions')}), `
-    + `lines +${sum('lines', 'added')}/-${sum('lines', 'removed')} (net ${net('lines')})`;
+  const n = sum('added') - sum('removed');
+  return `landings ${day} UTC: ${today.length} (${Object.entries(kinds).map(([k, c]) => `${c} ${k}`).join(', ') || 'none'}); `
+    + `lines +${sum('added')}/-${sum('removed')} (net ${n > 0 ? `+${n}` : n})`;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

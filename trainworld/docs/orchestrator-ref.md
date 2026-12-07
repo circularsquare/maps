@@ -28,7 +28,7 @@ Anita + Fable 12-05:
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
 - **Model**: "Current settings". Agents don't call the advisor unless the brief says so; log each of your advisor calls in notes/handoff-log.md (what was asked, whether it changed anything).
-- **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids> [--decisions "..."] [--todo "<text>"] [--change <c>] [--max-branches <n>] [--out <file>]` (pass a TODO.md short-term item verbatim via `--todo`). TaskStop leftover background work once a report is in.
+- **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids> [--decisions "..."] [--todo "<text>"] [--change <c>] [--out <file>]` (pass a TODO.md short-term item verbatim via `--todo`). TaskStop leftover background work once a report is in.
 - **Before "go"** (worker-supervision review 12-06), only when the task touches `sim/` track code or shared test helpers,
   needs a fixture that doesn't exist, switches an assertion on across many tests, runs a script it creates, or crosses into
   a binary or pipeline code: answer six questions in the brief through `--decisions`. (1) Done command: what proves it,
@@ -43,13 +43,13 @@ Anita + Fable 12-05:
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one
   version.
 - **A Claude worker stopped on a refused command**: clear the block (add the allow rule, or run the step and leave its output where the worker can read it), then `claude_agent.py resume <name> [--note "what changed"]` continues that session in its tree, as no new try. It refuses, naming the pids, while a process still holds the session.
-- **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own scratchpad, which they cannot (12-07, T-5581 lost two runs). Not directly in `scratch/<agent>/`: a `.py` there is runnable (next line).
+- **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own scratchpad, which they cannot. Not directly in `scratch/<agent>/`: a `.py` there is runnable (next line).
 - **Workers run their own repro scripts** (her 12-07): `C:/Users/anita/projects/maps/venv/Scripts/python.exe [-I] C:/Users/anita/projects/maps/artifacts/trainworld/scratch/<agent>/<name>.py [args]` (or /c/..., never the tree-relative artifacts/ path), one file directly in its own folder (`worker_allowlist.scratch_run_dirs`), for a read-only reproduction of a failing build step on real data. Read-only is asked, not enforced: the script can do anything a `tools/<new>.py` could, and it is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,
   station-span, number-digits), never the task id alone; never name follow-ups `*-finish` — number them (`-r2`, `-r3`) when there is no better descriptor.
-- **Supervising**: check long runs (process and `world_run.py status`) and ask long-running agents their size at least
-  every couple of hours; ask after any agent quiet for about 45 minutes.
+- **Supervising**: check long runs (process and `world_run.py status`); ask an agent the watch or `tasks.py check` flags as
+  quiet.
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/`; `reports.py show` prints the first 30 lines, and `list`/`show` print every
   "Ask Anita" line of a report and of the notes/T-*.md it names as `ASK ANITA`: put each new one to her and file it
@@ -68,13 +68,13 @@ Anita + Fable 12-05:
 
 ## Bookkeeping, asks and the board
 
-- **Handoff**: up to ~240 lines, edited with a turn's other bookkeeping, not once per message (the `handoff` skill).
+- **Handoff**: within the length `tasks.py check` allows, edited with a turn's other bookkeeping, not once per message (the `handoff` skill).
 - **Tasks**: `venv\Scripts\python.exe trainworld/tools/tasks.py` from the maps root, `check` at the end of a round. By
   hand: trainworld/CLAUDE.md "Done", plus grepping notes/asks.json for the id. Builds and runs in `board-live.json`
   are yours. File only TODO.md's short-term section unless she points at an item; her words go in Context. A task
   duplicating another may be folded in without asking. Launch every agent with one call (`brief.py` prints
   it): `tasks.py launch <name> --task T-1,T-2 --tree <tree> --model <m>` (design rounds take `--design`, other read-only
-  launches—reviews, diagnoses, surveys—`--review`; past 2 runs or 2 h on the task or tree, pass `--diagnosis`, and at 6 runs or 6 h `--anita-ok`:
+  launches—reviews, diagnoses, surveys—`--review`; past the retry limit `--diagnosis`, and at the ceiling `--anita-ok`:
   "Retry circuit-breaker" in docs/orchestrator.md). On a quiet-agent flag, read the tail of its output file; if it died,
   `release` it and `launch` a fresh agent on its tree.
 - **Player reports and requests** (tw-feedback, her pastes): once a day and when she pastes or asks for a scan,
@@ -86,7 +86,7 @@ Anita + Fable 12-05:
   question (a feature, numbers, what can be built) goes to her, however many asked; something few players would meet
   is filed, usually P3, not started while the list is long. Put the reach guess in the task line. Closing a task on
   her no: `tasks.py close <id> --reason "..." --declined`, which dismisses its groups. For a confusing complaint,
-  rebuilding the player's own case can help. Last run: 2026-12-06 12:16 UTC; update it when you run it.
+  rebuilding the player's own case can help.
 - **Asks**: each open ask through `tools/asks.py add`, a few-word title, the whole question as text; wording she is to
   review (a PR reply, a string) is quoted in the ask and the message, never left in a notes file to find (her 11-28). When she answers
   (chat, or `ask-answer` in the inbox, maybe a dismissal): act on it, `asks.py answer <id> --note "<her words>"`, mark
@@ -155,6 +155,10 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
      `handoff.py status` names the lock's holder and any owed rebuild, and whether each owner still lives.
    - **Merge window**: `agent-tree.mjs hold <name> "<why>" [--minutes 120]` keeps master still while a long merge is
      resolved in that tree; other landings refuse until it lands (its landing ends the window) or `agent-tree.mjs release`.
+   - **`--change`** (`checks/gates.mjs`, which workers run before reporting): `delete` needs `--deletes <notes file>`
+     whose `## Deletes` block (symbols, files, net lines) `checks/deletes.mjs` checks; `tooling` refuses sim/ or app/ source.
+   - **What no gate catches**: a new save block or header field bumps `LEVEL` in `sim/src/track/save.rs` and `SAVE_LEVEL`
+     in `app/src/workers/saveFile.ts` (a Rust test holds them equal); a country rebuild updates `docs/data-register.md`.
    - Don't commit `notes/T-x.md` on master while a tree is open on T-x; it lands with the tree.
 
 ## Publishing and servers
@@ -176,8 +180,8 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
-  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-06 12:17 UTC; update it
-  when you run it.
+  goes in that day's report to her with what docs/ops-checks.md says to do. Each run appends to
+  `artifacts/trainworld/ops/history.jsonl`, the record of when it last ran.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`
   (about 5 minutes, 3 cores, its own Vite); it logs each full run to `notes/settings-check-ledger.jsonl`, refuses within a day of the last and warns within 7. `--last` says when it ran.

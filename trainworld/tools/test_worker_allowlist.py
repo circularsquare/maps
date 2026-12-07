@@ -48,7 +48,7 @@ ALLOWED = [
     "python trainworld/pipeline/seams.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
     "node trainworld/checks/line-limit.mjs",
-    "node trainworld/checks/branch-delta.mjs --change tooling",
+    "node trainworld/checks/gates.mjs --change tooling",
 ]
 DENIED = [
     "python trainworld/tools/ops/tree_guard.py",
@@ -412,7 +412,7 @@ class BriefCommands(Rooted):
         root = twpaths.main()
         Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
         a = argparse.Namespace(task="T-1", kind="tooling", model="opus", tree="t1", port=6123, ids=ids,
-                               decisions=None, invariant=False, todo=None, change=None, max_branches=None)
+                               decisions=None, invariant=False, todo=None, change=None)
         return brief.build(a, str(root))
 
     def test_every_command_the_brief_gives_is_allowed(self):
@@ -427,7 +427,7 @@ class BriefCommands(Rooted):
                           "exact command.", text)
 
     def test_the_gates_run_with_every_option(self):
-        cmd = "node trainworld/checks/gates.mjs --change delete --max-branches 4 --deletes trainworld/notes/T-1.md"
+        cmd = "node trainworld/checks/gates.mjs --change delete --deletes trainworld/notes/T-1.md"
         self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True})
 
     def test_gemini_prompt_python_lines_are_allowed(self):

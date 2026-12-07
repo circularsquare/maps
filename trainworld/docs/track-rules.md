@@ -130,23 +130,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R39 | Lines sharing a track are drawn side by side, each slot as wide as one line stroke. | rule | `app/map/bandConstants.ts` `slotShift`, `bandWidth` | `app/map/bandConstants.test.ts`; walk.mjs |
 | R40 | A train's stand point at a stop lies on its platform's track. | rule | `net/paths.rs` `start_stand`, `arrive_stand` | I5 |
 
-## Part C: Budget and review trigger
+## Part C: Keeping the table
 
-| Kind | Target table | Cap (provisional) |
-|---|---|---|
-| rules | 41 | 40 |
-| exceptions | 8 | 20 |
-| divergences | 2 | 5 |
-
-The caps are provisional. They are reset from the first honest count after T-5484 lands, plus a little room.
-
-- **At the cap the landing goes through.** Going over a cap files one non-blocking task, "Rules review: 21 of 20
-  exceptions", and the orchestrator runs a review of the whole table. The worker who added the row did nothing wrong.
-- **10% hysteresis.** The review aims for at most 90% of the cap (36 rules, 18 exceptions, 4 divergences). No new review
-  task is filed while one is open, and the trigger only re-arms once the count has been at or below 90% of the cap. So
-  a table sitting at the cap does not open a task on every landing.
-- **Three-exception rule.** A rule that gets a third exception opens a review of that rule alone. A rule with three
-  exceptions is usually wrong, not short of a fourth.
 - **Rows change only with behaviour.** A bug fix makes the code match an existing row and does not touch this page.
-- **Enforcement.** The budget check, the row check (every row's Code and Check must resolve) and the landing question in
-  `agent-tree.mjs finish` switch on after T-5484. Until then this page is a target, not a gate.
+- **Enforcement.** The row check (`checks/track-rules.mjs`: every row's shape, and its Code and Check must resolve) switches
+  on in `agent-tree.mjs finish` after T-5484. Until then this page is a target, not a gate.

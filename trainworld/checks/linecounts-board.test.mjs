@@ -18,13 +18,12 @@ test('gross rows sum per UTC day', () => {
   const { lcGrossDays } = load();
   const rows = [
     { t: '2026-12-04T10:00Z', gross: { lines: { added: 5, removed: 1 } } },
-    { t: '2026-12-05T01:00Z', gross: { lines: { added: 10, removed: 20 }, dec: { added: 1, removed: 2 } } },
+    { t: '2026-12-05T01:00Z', gross: { lines: { added: 10, removed: 20 } } },
     { t: '2026-12-05T09:00Z', gross: { lines: { added: 3, removed: 4 } } },
     { t: '2026-12-05T10:00Z' },
   ];
   assert.deepEqual(JSON.parse(JSON.stringify(lcGrossDays(rows, 'lines'))), [
     { day: '2026-12-04', added: 5, removed: 1 }, { day: '2026-12-05', added: 13, removed: 24 }]);
-  assert.equal(lcGrossDays(rows, 'dec').length, 1);
 });
 
 test('track series keep the biggest parts and fold the rest into other', () => {
@@ -37,12 +36,12 @@ test('track series keep the biggest parts and fold the rest into other', () => {
 });
 
 test('each view renders, and the lines view shows game vs tools', () => {
-  const lc = { sections: [{ slug: 'sim/track', name: 'Sim: track' }, { slug: 'tools', name: 'Tools' }], milestones: {}, overrides: [], rows: [
+  const lc = { sections: [{ slug: 'sim/track', name: 'Sim: track' }, { slug: 'tools', name: 'Tools' }], milestones: {}, rows: [
     { t: '2026-12-04T00:00Z', c: 'a', sec: { 'sim/track': 10, tools: 5 }, test: 1, track: { net: 10 } },
-    { t: '2026-12-05T00:00Z', c: 'b', sec: { 'sim/track': 12, tools: 9 }, test: 1, track: { net: 12 }, gross: { lines: { added: 6, removed: 0 }, dec: { added: 1, removed: 0 } } },
+    { t: '2026-12-05T00:00Z', c: 'b', sec: { 'sim/track': 12, tools: 9 }, test: 1, track: { net: 12 }, gross: { lines: { added: 6, removed: 0 } } },
   ] };
   const api = load();
-  for (const m of ['lines', 'decisions', 'cases', 'track', 'grosslines', 'grossdec']) {
+  for (const m of ['lines', 'track', 'grosslines']) {
     api.set(lc, m);
     api.renderLineCounts();
     assert.ok(api.box.kids.length, m);

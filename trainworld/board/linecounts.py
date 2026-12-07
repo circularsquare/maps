@@ -2,15 +2,14 @@
 
   python trainworld/board/linecounts.py record     add a row if master has a commit not yet counted; rewrites
                                                     board/line-counts.json (history.py record runs this hourly)
-  python trainworld/board/linecounts.py backfill-branches   add dec/cases to rows that lack them (T-5488)
   python trainworld/board/linecounts.py backfill-gross      add track/gross to rows that lack them (T-5502)
   python trainworld/board/linecounts.py backfill [--days 30]   one row per day (the day's last master commit) plus
                                                     v0.4.7.1, for the days before the first recorded row
 
-notes/line-counts.jsonl: one row per line {t, c, sec{section: lines}, test, dec{section: decisions},
-cases{section: case comments}, track{module: lines}, gross{dec: {added, removed}, lines: {added, removed}}} (dec/cases are
-absent on rows from before T-5488). track splits sim/track by its first folder or file under sim/src/track/; gross is
-what changed since the row before (branch-delta.mjs --gross), which the page sums per UTC day. Tooling (pipeline/, tools/,
+notes/line-counts.jsonl: one row per line {t, c, sec{section: lines}, test, track{module: lines}, gross{lines: {added,
+removed}}} (older rows also carry decision counts, which nothing reads). track splits sim/track by its first folder or
+file under sim/src/track/; gross is the counted lines git diff adds and removes since the row before, which the page
+sums per UTC day. Tooling (pipeline/, tools/,
 checks/, board/) stays in the totals: it is part of the project's complexity (Anita 12-05). Same files as checks/line-limit.mjs counts:
 non-test .rs .ts .tsx .py .mjs .js .css under trainworld/. `test` is the exempt test code (tests.rs, *_tests.rs, *.test.ts,
 test_*.py, checks/t<N>*, demand/t720.rs, intercity/t<N>.rs), kept off the stacked sections. Generated, scratch and vendored
@@ -28,7 +27,6 @@ HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 REPO = TW.parent
 ROWS = TW / "notes" / "line-counts.jsonl"
-OVERRIDES = TW / "notes" / "branch-overrides.jsonl"
 OUT = HERE / "line-counts.json"
 BRANCH = "master"
 MILESTONES = [("6692949a3", "v0.4.7.1")]
@@ -86,51 +84,32 @@ def read_rows():
     return [json.loads(l) for l in ROWS.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def read_overrides():
-    """notes/branch-overrides.jsonl (agent-tree.mjs finish --branches-why) -> entries, newest first; [] before the first one."""
-    if not OVERRIDES.exists():
-        return []
-    out = []
-    for l in OVERRIDES.read_text(encoding="utf-8").splitlines():
-        try:
-            out.append(json.loads(l))
-        except ValueError:
-            pass
-    return out[::-1]
-
-
 def write_rows(rows):
     tmp = ROWS.with_name(ROWS.name + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="\n") as f:
         f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
     os.replace(tmp, ROWS)
-    out = {"sections": [{"slug": s, "name": n} for s, n in SECTIONS], "milestones": dict((c, n) for c, n in MILESTONES), "rows": rows,
-           "overrides": read_overrides()}
+    out = {"sections": [{"slug": s, "name": n} for s, n in SECTIONS], "milestones": dict((c, n) for c, n in MILESTONES), "rows": rows}
     tmp = OUT.with_name(OUT.name + ".tmp")
     tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, OUT)
 
 
-def branch_totals(commit):
-    """-> {"dec": {section: decisions}, "cases": {section: case comments}} from checks/branch-delta.mjs --totals."""
-    r = subprocess.run(["node", str(TW / "checks" / "branch-delta.mjs"), "--totals", commit], cwd=REPO, capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    sec = json.loads(r.stdout)["sec"]
-    return {"dec": {s: v["decisions"] for s, v in sec.items()}, "cases": {s: v["cases"] for s, v in sec.items()}}
-
-
 def gross(prev, commit):
-    """-> {"dec": {added, removed}, "lines": {added, removed}} for gated source from prev to commit (branch-delta.mjs --gross)."""
-    r = subprocess.run(["node", str(TW / "checks" / "branch-delta.mjs"), "--gross", prev, commit], cwd=REPO, capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    g = json.loads(r.stdout)
-    return {"dec": g["decisions"], "lines": g["lines"]}
+    """-> {"lines": {added, removed}}: the counted (non-test) source lines git diff adds and removes from prev to commit."""
+    g = {"added": 0, "removed": 0}
+    for l in git("diff", "--numstat", "--no-renames", prev, commit, "--", "trainworld/").splitlines():
+        add, rem, path = l.split("\t", 2)
+        if section(path) not in (None, "test") and add != "-":
+            g["added"] += int(add)
+            g["removed"] += int(rem)
+    return {"lines": g}
 
 
 def row_at(commit, prev=None):
     t = git("log", "-1", "--format=%cI", commit).strip()
     when = dt.datetime.fromisoformat(t).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-    return {"t": when, "c": commit[:9], **count(commit), **branch_totals(commit), **({"gross": gross(prev, commit)} if prev else {})}
+    return {"t": when, "c": commit[:9], **count(commit), **({"gross": gross(prev, commit)} if prev else {})}
 
 
 def record():
@@ -162,19 +141,6 @@ def backfill(days=30):
     return len(new)
 
 
-def backfill_branches():
-    """Fill dec/cases on rows that lack them."""
-    rows = read_rows()
-    n = 0
-    for r in rows:
-        if "dec" not in r or "cases" not in r:
-            r.update(branch_totals(r["c"]))
-            n += 1
-    if n:
-        write_rows(rows)
-    return n
-
-
 def backfill_gross():
     """Rows without track are recounted whole (board/ joined the tools section with track), and every row after the
     first gets gross since the row before it."""
@@ -183,7 +149,7 @@ def backfill_gross():
     for i, r in enumerate(rows):
         fresh = "track" not in r
         if fresh:
-            r.update(count(r["c"]), **branch_totals(r["c"]))
+            r.update(count(r["c"]))
         if i and "gross" not in r:
             r["gross"] = gross(rows[i - 1]["c"], r["c"])
             fresh = True
@@ -200,8 +166,6 @@ def main():
         print(json.dumps(r) if r else "master is already counted")
     elif a[:1] == ["backfill"]:
         print(f"{backfill(int(a[a.index('--days') + 1]) if '--days' in a else 30)} rows")
-    elif a[:1] == ["backfill-branches"]:
-        print(f"{backfill_branches()} rows")
     elif a[:1] == ["backfill-gross"]:
         print(f"{backfill_gross()} rows")
     else:

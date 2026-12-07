@@ -18,16 +18,16 @@ ROOT = os.path.dirname(HERE)
 
 class GateLine(unittest.TestCase):
     def test_changes_are_the_gates_own(self):
-        with open(os.path.join(ROOT, "checks", "branch-delta.mjs"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "checks", "gates.mjs"), encoding="utf-8") as f:
             listed = re.search(r"export const CHANGES = \[(.*?)\];", f.read()).group(1)
         self.assertEqual(brief.CHANGES, tuple(re.findall(r"\w+", listed)))
 
-    def line(self, kind, change=None, max_branches=None):
-        return brief.gate_line(argparse.Namespace(change=change, max_branches=max_branches), kind)
+    def line(self, kind, change=None):
+        return brief.gate_line(argparse.Namespace(change=change), kind)
 
     def test_names_the_change_when_known(self):
         self.assertTrue(self.line("Tooling").endswith("gates.mjs --change tooling"))
-        self.assertTrue(self.line("App logic", "feature", 4).endswith("--change feature --max-branches 4"))
+        self.assertTrue(self.line("App logic", "feature").endswith("--change feature"))
         self.assertIn("--change <kind> <kind> is what the work is: fix,", self.line("App logic"))
 
 

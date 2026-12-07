@@ -242,7 +242,7 @@ def tree_health(root, path, board, now=None):
     files |= set((git(path, "ls-files", "--others", "--exclude-standard", "--", "trainworld") or "").split("\n"))
     files.discard("")
     behind = git(path, "rev-list", "--count", "HEAD..master") or "?"
-    loud = " [RETRY LIMIT: launch needs --diagnosis]" if h["runs"] >= tasks.RETRY_RUNS or h["hours"] > tasks.RETRY_HOURS else ""
+    loud = " [RETRY LIMIT: launch needs --diagnosis]" if h["runs"] >= tasks.RETRY_RUNS else ""
     return f"{name}: runs {h['runs']}, {h['hours']:.1f} h, {len(files) if base else '?'} files changed, {behind} behind{loud}"
 
 

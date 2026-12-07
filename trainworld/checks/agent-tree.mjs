@@ -4,8 +4,8 @@
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
-//        --change fix|feature|delete|refactor|docs|tooling [--max-branches N] [--deletes <file with ## Deletes>] [--branches-why "<reason>"]
-//        T-5471 gates; --change is required (T-5502), and each landing adds a row to notes/landings.jsonl with today's gross totals
+//        --change fix|feature|delete|refactor|docs|tooling [--deletes <file with ## Deletes>]
+//        gates.mjs's gates; --change is required (T-5502), and each landing adds a row to notes/landings.jsonl with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -41,8 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { MACHINE_EXIT, pinSelf } from './cores.mjs';
 import { changedFiles } from './line-limit.mjs';
-import { grossBetween } from './branch-delta.mjs';
-import { appendLedger, dayLine, ledgerPath, readLedger } from './landings.mjs';
+import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 import { maps as twMaps } from './twpaths.mjs';
@@ -1295,7 +1294,7 @@ function leftArgs(l, dry) {
 // One tree's part of a finish command line; exits 2 on a usage error, before anything is changed.
 function parseFinish(args) {
   const [name, ...rest] = args;
-  const gate = {};   // T-5471: --change, --max-branches, --deletes, --branches-why
+  const gate = {};   // GATE_FLAGS' options
   const o = { name, keep: false, dry: false, coauthor: [], left: [], words: [], gate };
   const bad = (m) => { console.error(m); process.exit(2); };
   for (let i = 0; i < rest.length; i++) {
@@ -1322,9 +1321,9 @@ function parseFinish(args) {
     else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
-    } else if (GATE_FLAGS[a] || a === '--branches-why') {
+    } else if (GATE_FLAGS[a]) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
-      gate[GATE_FLAGS[a] ?? 'why'] = rest[++i];
+      gate[GATE_FLAGS[a]] = rest[++i];
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
   }
@@ -1333,7 +1332,6 @@ function parseFinish(args) {
   treeOf(name);
   o.message = o.words.join(' ').trim();
   o.tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
-  gate.task = o.tasks.join(',');
   const who = `finish ${name}:`;
   if (!o.message) bad(`${who} needs a commit sentence`);
   if (o.tasks.length && !o.outcome) bad(`${who} --task needs --outcome "..."`);
@@ -1390,7 +1388,7 @@ function finishRound(specs) {
         const parked = readPending(s.dir).length;
         const fresh = cl.exists && cl.differs ? cl.items.length : 0;
         if (dry) {
-          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false, gate: { ...s.gate, dry: true } })} (on the tree as it is; the landing runs them again after the rebase)`);
+          console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false, gate: s.gate })} (on the tree as it is; the landing runs them again after the rebase)`);
           step = 1;
           line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
         } else {
@@ -1414,13 +1412,12 @@ function finishRound(specs) {
         simChanged = res.simChanged;
         const { tw, checks } = res;
         s.state.landed = true;
-        if (s.gate.override) fs.appendFileSync(path.join(maps, 'trainworld', 'notes', 'branch-overrides.jsonl'), `${JSON.stringify(s.gate.override)}\n`);
         if (!s.keep) releaseBoard(s.name);
         line(s, 2, `landed ${s.branch} on master: ${git(maps, 'log', '-1', '--format=%h %s')} (${tw.length} trainworld file(s); ${checks})`);
         try {
           const commit = git(maps, 'rev-parse', '--short', 'master');
           // `tasks` is only what the landing closed: run_history.py ends a task's run count there, and a --left task stays open
-          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.tasks.join(','), tasks: s.tasks, left: s.left.map((l) => l.id), change: s.gate.change, commit, ...grossBetween(maps, `${commit}~1`, commit) });
+          appendLedger(ledgerPath(maps), { t: new Date().toISOString(), tree: s.name, task: s.tasks.join(','), tasks: s.tasks, left: s.left.map((l) => l.id), change: s.gate.change, commit, lines: grossLines(maps, `${commit}~1`, commit) });
           line(s, 2, dayLine(readLedger(ledgerPath(maps))));
         } catch (e) { warn(`the landings ledger was not written: ${e.message.split('\n')[0]}`); }
         step = 1;

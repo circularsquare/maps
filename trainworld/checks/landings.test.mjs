@@ -12,14 +12,13 @@ import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('dayLine sums only the given day, by kind, gross and net', () => {
   const rows = [
-    { t: '2026-12-05T09:00:00Z', change: 'fix', decisions: { added: 3, removed: 1 }, lines: { added: 40, removed: 10 } },
-    { t: '2026-12-05T11:00:00Z', change: 'delete', decisions: { added: 0, removed: 9 }, lines: { added: 2, removed: 300 } },
-    { t: '2026-12-05T12:00:00Z', change: 'fix', decisions: { added: 2, removed: 0 }, lines: { added: 5, removed: 0 } },
-    { t: '2026-12-04T23:59:00Z', change: 'feature', decisions: { added: 50, removed: 0 }, lines: { added: 900, removed: 0 } },
+    { t: '2026-12-05T09:00:00Z', change: 'fix', lines: { added: 40, removed: 10 } },
+    { t: '2026-12-05T11:00:00Z', change: 'delete', lines: { added: 2, removed: 300 } },
+    { t: '2026-12-05T12:00:00Z', change: 'fix', lines: { added: 5, removed: 0 } },
+    { t: '2026-12-04T23:59:00Z', change: 'feature', lines: { added: 900, removed: 0 } },
   ];
-  assert.equal(dayLine(rows, '2026-12-05'),
-    'landings 2026-12-05 UTC: 3 (2 fix, 1 delete); decisions +5/-10 gross (net -5), lines +47/-310 (net -263)');
-  assert.equal(dayLine([], '2026-12-05'), 'landings 2026-12-05 UTC: 0 (none); decisions +0/-0 gross (net 0), lines +0/-0 (net 0)');
+  assert.equal(dayLine(rows, '2026-12-05'), 'landings 2026-12-05 UTC: 3 (2 fix, 1 delete); lines +47/-310 (net -263)');
+  assert.equal(dayLine([], '2026-12-05'), 'landings 2026-12-05 UTC: 0 (none); lines +0/-0 (net 0)');
 });
 
 test('agent-tree.mjs finish refuses, before anything changes, without a known --change', () => {

@@ -1,7 +1,7 @@
 """The orchestrator's brief for a code agent, about 15 lines, from where the facts already live (T-4421). Run from the maps root:
   venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids>
-      [--decisions "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--max-branches <n>] [--out <file>]
---change, --max-branches: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
+      [--decisions "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--out <file>]
+--change: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
 --kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
 name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions may
 repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
-CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/branch-delta.mjs's; test_brief.py holds them equal
+CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 
 
@@ -186,8 +186,6 @@ def gate_line(a, kind):
     """The landing's source gates as the worker's own command, with the --change the orchestrator will land with when known."""
     change = a.change or ("tooling" if kind == "Tooling" else None)
     cmd = f"node trainworld/checks/gates.mjs --change {change or '<kind>'}"
-    if a.max_branches is not None:
-        cmd += f" --max-branches {a.max_branches}"
     which = "" if change else f" <kind> is what the work is: {', '.join(CHANGES[:-1])} or {CHANGES[-1]}."
     return f"Before you report, run the landing's source gates and fix what they refuse: {cmd}{which}"
 
@@ -226,7 +224,7 @@ def build(a, root):
     # gemini_agent.py has no resume
     resumed = "" if a.model.startswith("gemini") else " The orchestrator will resume this session after clearing the block."
     L.append("If a command you need to finish is refused by the allowlist, stop immediately and report the exact command." + resumed)
-    L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net (her 12-07; this replaces branch counting).")
+    L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net.")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 
@@ -244,7 +242,6 @@ def main():
     ap.add_argument("--invariant", action="store_true")
     ap.add_argument("--todo")
     ap.add_argument("--change", choices=CHANGES)
-    ap.add_argument("--max-branches", type=int)
     ap.add_argument("--out")
     ap.add_argument("--root", default=os.path.dirname(HERE))
     a = ap.parse_args()

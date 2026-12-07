@@ -46,7 +46,7 @@ export function lineLimitIn(dir, files, into = 'master') {
 }
 
 // The gated files among `files` as { file, before, after } texts (merge base vs working copy; '' for a new or deleted file),
-// shared with branch-delta.mjs and deletes.mjs so every gate selects and pairs files the same way.
+// shared with deletes.mjs so every gate selects and pairs files the same way.
 export function sourcePairs(dir, files, into = 'master') {
   const base = execFileSync('git', ['-C', dir, 'merge-base', into, 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim();
   const at = (rel) => { try { return execFileSync('git', ['-C', dir, 'show', `${base}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); } catch { return ''; } };

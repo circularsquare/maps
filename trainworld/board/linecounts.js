@@ -10,11 +10,8 @@ let LC_METRIC = 'lines';   // a key of LC_METRICS
 // was added and removed (row.gross[kind], since the row before).
 const LC_METRICS = {
   lines: { label: 'Lines', title: 'Source lines', field: 'sec' },
-  decisions: { label: 'Decisions', title: 'Decisions', field: 'dec' },
-  cases: { label: 'Case comments', title: 'Case comments', field: 'cases' },
   track: { label: 'Track parts', title: 'sim/track lines by part', field: 'track' },
   grosslines: { label: 'Lines +/-', title: 'Lines added and removed per day', gross: 'lines' },
-  grossdec: { label: 'Decisions +/-', title: 'Decisions added and removed per day', gross: 'dec' },
 };
 try {
   LC_FOCUS = localStorage.getItem('twb-lcfocus') === '1'; LC_OPEN = localStorage.getItem('twb-lcopen') !== '0';
@@ -39,22 +36,6 @@ async function loadLineCounts() {
   } catch (e) { LC = null; }
 }
 
-const LC_OVERRIDES_SHOWN = 20;
-function lcOverrides() {
-  const list = (LC && LC.overrides) || [];
-  if (!list.length) return el('div', { class: 'hmeta' }, 'Branch overrides: 0');
-  const sg = (n) => `${n > 0 ? '+' : ''}${n}`;
-  const items = list.slice(0, LC_OVERRIDES_SHOWN).map((o) => {
-    const d = o.delta || {};
-    return el('li', {},
-      el('span', { class: 'hmeta' }, `${String(o.t || '').slice(0, 10)} ${o.tree || ''} ${o.task || ''}`.trim()),
-      el('span', { class: 'hmeta' }, `decisions ${sg(d.decisions || 0)}, flags ${sg(d.flags || 0)}, cases ${sg(d.cases || 0)}`),
-      el('span', {}, o.why || ''));
-  });
-  const more = list.length > items.length ? ` (newest ${items.length} shown)` : '';
-  return el('details', { class: 'lcover' }, el('summary', {}, `Branch overrides (${list.length})${more}`), el('ul', {}, items));
-}
-
 // The biggest parts of sim/track on the last row, one colour each; the rest as "other".
 function lcTrackSeries(last) {
   const parts = Object.entries(last.track || {}).sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -65,7 +46,7 @@ function lcTrackSeries(last) {
   return series;
 }
 
-// Per UTC day: gross added and removed of kind ('lines' | 'dec') over the rows of that day.
+// Per UTC day: gross added and removed of kind ('lines') over the rows of that day.
 function lcGrossDays(rows, kind) {
   const days = new Map();
   for (const r of rows) {
@@ -147,15 +128,15 @@ function renderLineCounts() {
     } }, 'Track + map only'),
     el('button', { type: 'button', onclick: () => { LC_OPEN = !LC_OPEN; save('twb-lcopen', LC_OPEN ? '1' : '0'); renderLineCounts(); } }, LC_OPEN ? 'Hide' : 'Show'),
     tip));
-  if (!LC_OPEN) { box.append(lcOverrides()); return; }
+  if (!LC_OPEN) return;
   if (!enough) {
-    box.append(el('div', { class: 'hmeta' }, M.gross ? 'No gross history yet (linecounts.py backfill-gross fills it)' : 'No history yet for this view (need at least 2 recorded commits)'), lcOverrides());
+    box.append(el('div', { class: 'hmeta' }, M.gross ? 'No gross history yet (linecounts.py backfill-gross fills it)' : 'No history yet for this view (need at least 2 recorded commits)'));
     return;
   }
   if (M.gross) {
     box.append(el('div', { class: 'hbody' }, lcGrossSvg(days, M.title, tip), el('div', { class: 'hkey' },
       el('span', {}, el('i', { style: 'background: var(--a-community)' }), 'added'),
-      el('span', {}, el('i', { style: 'background: var(--a-ops)' }), 'removed'))), lcOverrides());
+      el('span', {}, el('i', { style: 'background: var(--a-ops)' }), 'removed'))));
     return;
   }
 
@@ -204,5 +185,5 @@ function renderLineCounts() {
   s.addEventListener('mouseleave', () => { hov.setAttribute('visibility', 'hidden'); tip.textContent = ''; });
   const keyRows = series.slice().reverse().map((sr) => el('span', {},
     el('i', { style: `background: ${sr.colour}` }), sr.name, el('em', {}, lcFmt(val(last, sr.key)))));
-  box.append(el('div', { class: 'hbody' }, s, el('div', { class: 'hkey' }, keyRows)), lcOverrides());
+  box.append(el('div', { class: 'hbody' }, s, el('div', { class: 'hkey' }, keyRows)));
 }

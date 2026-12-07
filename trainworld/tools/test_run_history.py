@@ -265,8 +265,9 @@ class RetryGate(Fixture):
         code, out = self.launch(diagnosis="too short")
         self.assertEqual(code, 2)
 
-    def test_hours_over_limit_refused_and_diagnosis_notifies_anita(self):
-        self.tokens("T-1", "fix-a: long", 150)
+    def test_diagnosis_past_the_limit_notifies_anita(self):
+        self.tokens("T-1", "fix-a: one", 20)
+        self.tokens("T-1", "fix-a: two", 20)
         self.assertEqual(self.launch()[0], 2)
         why = "runs 1-2 timed out in the solver; root cause is the O(n^2) join; brief now scopes the join only"
         code, out = self.launch(diagnosis=why)
@@ -330,11 +331,9 @@ class RetryGate(Fixture):
         self.assertIn("--anita-ok", out)
         self.assertNotIn("taking", (self.root / "TASKS.md").read_text(encoding="utf-8"))
 
-    def test_hard_ceiling_refuses_six_hours_even_with_diagnosis(self):
+    def test_long_runs_count_as_runs_not_hours(self):
         self.tokens("T-1", "fix-a: long", 360)
-        code, out = self.launch(diagnosis=self.WHY)
-        self.assertEqual(code, 2)
-        self.assertIn("hard retry ceiling", out)
+        self.assertEqual(self.launch()[0], 0)
 
     def test_hard_ceiling_allowed_with_anita_ok(self):
         self.prior_runs(6)

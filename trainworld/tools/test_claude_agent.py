@@ -123,8 +123,6 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         for rule in (
             "Bash(node --test trainworld/checks/*.test.mjs)",
             "Bash(node --test trainworld/checks/*)",
-            "Bash(node trainworld/checks/branch-delta.mjs)",
-            "Bash(node trainworld/checks/branch-delta.mjs:*)",
             "Bash(node trainworld/checks/deletes.mjs)",
             "Bash(node trainworld/checks/deletes.mjs:*)",
             "Bash(node trainworld/checks/look.mjs:*)",

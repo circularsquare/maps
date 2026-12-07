@@ -1,5 +1,5 @@
-// T-5492: mechanical check of docs/track-rules.md (Part B rows, Part C budget). Report-only until T-5484 lands; --enforce makes
-// row-quality failures and broken Code/Check links exit 1. Over-cap budget triggers never block (Part C).
+// T-5492: mechanical check of docs/track-rules.md's Part B rows. Report-only until T-5484 lands; --enforce makes
+// row-quality failures and broken Code/Check links exit 1.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 const TW = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DOC = path.join(TW, 'docs', 'track-rules.md');
 const MAX_WORDS = 30;
-const EXCEPTION_REVIEW = 3;
 const KINDS = ['rules', 'exceptions', 'divergences'];
 const ID_KIND = { R: 'rules', E: 'exceptions', D: 'divergences' };
 
@@ -15,25 +14,18 @@ const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) =
 
 export function parseDoc(text) {
   const rows = [];
-  const caps = {};
   for (const line of text.split(/\r?\n/)) {
     if (!line.startsWith('|')) continue;
     const c = cells(line);
     if (/^[RED]\d+$/.test(c[0]) && c.length === 5) rows.push({ id: c[0], rule: c[1], kind: c[2], code: c[3], check: c[4] });
-    else if (KINDS.includes(c[0]) && c.length === 3 && /^\d+$/.test(c[2])) caps[c[0]] = Number(c[2]);
   }
-  return { rows, caps };
+  return rows;
 }
 
 export function countRows(rows) {
   const counts = { rules: 0, exceptions: 0, divergences: 0 };
-  const perParent = {};
-  for (const r of rows) {
-    counts[ID_KIND[r.id[0]]]++;
-    const m = /^exception to (R\d+)$/.exec(r.kind);
-    if (m) perParent[m[1]] = (perParent[m[1]] ?? 0) + 1;
-  }
-  return { counts, perParent };
+  for (const r of rows) counts[ID_KIND[r.id[0]]]++;
+  return counts;
 }
 
 // Row quality: one short plain sentence with at most one condition, and a kind that matches the id and names a real parent.
@@ -86,48 +78,21 @@ export function brokenLinks(rows, root = TW) {
   return rows.flatMap((r) => [...linksIn(root, r.id, r.code, 'Code'), ...linksIn(root, r.id, r.check, 'Check')]);
 }
 
-const target = (cap) => Math.floor(cap * 0.9);
-
-// Pure. state.armed[kind] (default true). Over cap while armed: one trigger, then disarmed until the count is back at <= 90% of cap.
-export function evaluateBudget(counts, caps, state = {}) {
-  const armed = { ...(state.armed ?? {}) };
-  const triggers = [];
-  for (const kind of KINDS) {
-    const cap = caps[kind];
-    if (cap === undefined) continue;
-    const n = counts[kind] ?? 0;
-    const t = target(cap);
-    if (n <= t) armed[kind] = true;
-    else if ((armed[kind] ?? true) && n > cap) {
-      triggers.push(`Rules review: ${n} of ${cap} ${kind} (target <= ${t})`);
-      armed[kind] = false;
-    }
-  }
-  return { triggers, state: { armed } };
-}
-
-export function parentTriggers(perParent) {
-  return Object.entries(perParent).filter(([, k]) => k >= EXCEPTION_REVIEW).map(([p, k]) => `Rule review: ${p} has ${k} exceptions`);
-}
-
 export function checkDoc(text, root = TW) {
-  const { rows, caps } = parseDoc(text);
-  const { counts, perParent } = countRows(rows);
+  const rows = parseDoc(text);
+  const counts = countRows(rows);
   const issues = rowIssues(rows);
   const broken = brokenLinks(rows, root);
   if (!rows.length) issues.push('no rule rows found');
-  for (const k of KINDS) if (caps[k] === undefined) issues.push(`Part C has no cap for ${k}`);
-  const notes = [...evaluateBudget(counts, caps).triggers, ...parentTriggers(perParent)];
-  const line = `track-rules: ${KINDS.map((k) => `${counts[k]}/${caps[k] ?? '?'} ${k}`).join(', ')}; ${issues.length} row issues, ${broken.length} broken links`;
-  return { counts, caps, issues, broken, notes, line };
+  const line = `track-rules: ${KINDS.map((k) => `${counts[k]} ${k}`).join(', ')}; ${issues.length} row issues, ${broken.length} broken links`;
+  return { counts, issues, broken, line };
 }
 
-// One line for agent-tree finish: the summary plus any review triggers.
+// One line for agent-tree finish.
 export function trackRulesLine(root = TW) {
   const docFile = path.join(root, 'docs', 'track-rules.md');
   if (!fs.existsSync(docFile)) return 'track-rules: docs/track-rules.md missing';
-  const r = checkDoc(fs.readFileSync(docFile, 'utf8'), root);
-  return [r.line, ...r.notes].join('; ');
+  return checkDoc(fs.readFileSync(docFile, 'utf8'), root).line;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -135,7 +100,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const fi = args.indexOf('--file');
   const file = fi >= 0 ? path.resolve(args[fi + 1] ?? '') : DOC;
   const r = checkDoc(fs.readFileSync(file, 'utf8'));
-  console.log([r.line, ...r.notes].join('; '));
+  console.log(r.line);
   for (const m of [...r.issues, ...r.broken]) console.log(`  ${m}`);
   process.exit(args.includes('--enforce') && (r.issues.length || r.broken.length) ? 1 : 0);
 }
