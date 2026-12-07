@@ -248,12 +248,7 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     let j = node(&mut w, 1000.0, 0.0, 0);
     let k = node(&mut w, 2000.0, 750.0, 0);
     edge(&mut w, a0, b, &[], 0).unwrap();
-    let bm = edge(&mut w, b, m, &[], 0).unwrap();
-    {
-        let mut d = w.net.edge_data(bm).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: bm, data: Some(d) }).unwrap();
-    }
+    let bm = crate::track::tests::single(&mut w, b, m, &[], 0).unwrap();
     let mj = edge(&mut w, m, j, &[], 0).unwrap();
     let jk = edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
     let kj = edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
@@ -310,13 +305,11 @@ fn t4817_a_line_out_and_on_round_a_one_way_loop_stops_one_way_at_both_ends() {
     let pi = r / (std::f64::consts::PI / 6.0).cos();
     for i in 0..6 {
         let a = (i as f64 + 0.5) * std::f64::consts::PI / 3.0;
-        let e = edge(&mut w, ns[i], ns[(i + 1) % 6], &[(pi * a.cos(), pi * a.sin())], 0).unwrap();
+        let mut tracks = crate::track::tracks::Tracks::new(if (1..5).contains(&i) { 1 } else { 2 });
         if (1..5).contains(&i) {
-            let mut d = w.net.edge_data(e).unwrap();
-            d.tracks = crate::track::tracks::Tracks::new(1);
-            d.tracks.set_way(1);
-            w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+            tracks.set_way(1);
         }
+        crate::track::tests::edge_with(&mut w, ns[i], ns[(i + 1) % 6], &[(pi * a.cos(), pi * a.sin())], 0, tracks, true).unwrap();
     }
     let (p, r) = (ns[0], ns[3]);
     station(&mut w, p, 200);

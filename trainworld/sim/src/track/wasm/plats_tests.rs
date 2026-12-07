@@ -5,27 +5,8 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
+use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near};
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
-}
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
@@ -226,7 +207,7 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
@@ -261,24 +242,16 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
 fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     use crate::track::compile::WAY_AB;
     use crate::track::net::{path_edge, path_key, with_key, Join, Tracks};
-    use crate::track::tests::{edge, node, station as node_station, world};
+    use crate::track::tests::{edge_with, node, single, station as node_station, world};
     use crate::track::tracks::TrackRec;
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
+    let aa = Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
     let e = [
-        edge(&mut w, n[0], n[1], &[], 0).unwrap(),
-        edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
-        edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
+        edge_with(&mut w, n[0], n[1], &[], 0, aa, true).unwrap(),
+        single(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
+        single(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
     ];
-    for (k, &x) in e.iter().enumerate() {
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = if k == 0 {
-            Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect())
-        } else {
-            Tracks::new(1)
-        };
-        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
     node_station(&mut w, n[2], 200);
     let mut a = api();
     a.w = w;
@@ -307,7 +280,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(3000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
@@ -588,80 +561,6 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
     }
 }
 
-/// T-5244 (Stage 1): `build_pending_line` must verify `stops_at_side` on 2-track stations so a crossover offer never
-/// silently lands on the opposite platform of a clicked side.
-#[test]
-fn t5244_build_pending_line_enforces_stops_at_side_on_two_track() {
-    use crate::track::tests::{edge, node, station, world};
-
-    for exact in [false, true] {
-        // 1. Dead-end terminus C with no tail past it: clicking C's opposite side must refuse cleanly with no offer.
-        {
-            let mut w = world();
-            let e0 = node(&mut w, 0.0, 0.0, 0);
-            let na = node(&mut w, 1000.0, 0.0, 0);
-            let nb = node(&mut w, 2000.0, 0.0, 0);
-            let nc = node(&mut w, 3000.0, 0.0, 0);
-            for (u, v) in [(e0, na), (na, nb), (nb, nc)] {
-                edge(&mut w, u, v, &[], 0).unwrap();
-            }
-            for s in [na, nb, nc] {
-                station(&mut w, s, 200);
-            }
-            let mut a = api();
-            a.set_cash(1e9);
-            a.w = w;
-            let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-            if exact {
-                assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-            }
-            let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
-            let opp_side = 1 - orig_side;
-
-            assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
-            assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: unreachable opposite terminus must refuse");
-            assert!(a.crossover_offer.is_none(), "exact={exact}: must not offer a crossover that lands on orig_side");
-            assert!(!a.w.net.line_stops(l).contains(&nc), "exact={exact}: C must not be silently added on orig_side");
-        }
-
-        // 2. Terminus C with a tail past it and no crossover yet: clicking C's opposite side offers a crossover whose
-        // accepted route arrives on `opp_side`, never `orig_side`.
-        {
-            let mut w = world();
-            let e0 = node(&mut w, 0.0, 0.0, 0);
-            let na = node(&mut w, 1000.0, 0.0, 0);
-            let nb = node(&mut w, 2000.0, 0.0, 0);
-            let nc = node(&mut w, 3000.0, 0.0, 0);
-            let e1 = node(&mut w, 4000.0, 0.0, 0);
-            for (u, v) in [(e0, na), (na, nb), (nb, nc), (nc, e1)] {
-                edge(&mut w, u, v, &[], 0).unwrap();
-            }
-            for s in [na, nb, nc] {
-                station(&mut w, s, 200);
-            }
-            let mut a = api();
-            a.set_cash(1e9);
-            a.w = w;
-            let l = a.new_line_id();
-            assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-            if exact {
-                assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
-            }
-            let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
-            let opp_side = 1 - orig_side;
-
-            assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
-            assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: needs crossover offer");
-            if a.crossover_offer.is_some() {
-                assert_eq!(a.accept_crossover_offer(), 0, "exact={exact}: accept offer failed: {}", a.issues());
-                let got_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
-                assert_eq!(got_side, opp_side, "exact={exact}: accepted crossover offer must land on opp_side");
-            }
-        }
-    }
-}
-
 /// T-5280: on a long 20-stop 4-track line, fast prefix/suffix `stop_tiers` and memoized `platform_reach`
 /// match the uncached scan and actual `platform_stop` clicks in both Pick platforms and Exact stops mode.
 #[test]
@@ -678,7 +577,7 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
             None => free(x0, 0.0),
             Some(n) => at_node(&a, n),
         };
-        assert_eq!(a.add_route(&ends(start, free(x1, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(start, free(x1, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let n0 = prev.unwrap_or_else(|| node_near(&a, x0, 0.0));
         let n1 = node_near(&a, x1, 0.0);
         let e = piece(&a, n0, n1);

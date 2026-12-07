@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::tests::{edge, node, station, world};
+use crate::track::tests::{edge, node, single, station, world};
 
 fn api() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)
@@ -13,14 +13,9 @@ fn long_balloon() -> (TrackWorld, [u32; 4]) {
     let m = node(&mut w, 0.0, 0.0, 0);
     let j = node(&mut w, 3000.0, 0.0, 0);
     let k = node(&mut w, 5000.0, 1500.0, 0);
-    let e0 = edge(&mut w, a, m, &[], 0).unwrap();
-    let e1 = edge(&mut w, m, j, &[], 0).unwrap();
-    let e2 = edge(&mut w, j, k, &[(3400.0, 0.0)], 0).unwrap();
-    for e in [e0, e1, e2] {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
+    single(&mut w, a, m, &[], 0).unwrap();
+    single(&mut w, m, j, &[], 0).unwrap();
+    single(&mut w, j, k, &[(3400.0, 0.0)], 0).unwrap();
     edge(&mut w, k, j, &[(13000.0, 9000.0), (16000.0, -6000.0), (3800.0, 0.0)], 0).unwrap();
     for n in [a, m, k] {
         station(&mut w, n, 200);
@@ -40,18 +35,13 @@ fn y_fixture() -> (TrackWorld, [u32; 8]) {
     let b1 = node(&mut w, 5000.0, 1500.0, 0);
     let b2 = node(&mut w, 6600.0, 3000.0, 0);
     let b3 = node(&mut w, 8200.0, 4500.0, 0);
-    let es0 = edge(&mut w, s0, s1, &[], 0).unwrap();
-    let es1 = edge(&mut w, s1, t, &[], 0).unwrap();
-    let et = edge(&mut w, t, j, &[], 0).unwrap();
-    let em = edge(&mut w, j, m, &[], 0).unwrap();
+    single(&mut w, s0, s1, &[], 0).unwrap();
+    single(&mut w, s1, t, &[], 0).unwrap();
+    single(&mut w, t, j, &[], 0).unwrap();
+    single(&mut w, j, m, &[], 0).unwrap();
     edge(&mut w, j, b1, &[(3400.0, 0.0)], 0).unwrap();
     edge(&mut w, b1, b2, &[], 0).unwrap();
-    let eb3 = edge(&mut w, b2, b3, &[], 0).unwrap();
-    for e in [es0, es1, et, em, eb3] {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
+    single(&mut w, b2, b3, &[], 0).unwrap();
     for n in [s0, s1, t, m, b1, b2, b3] {
         station(&mut w, n, 200);
     }
@@ -100,7 +90,7 @@ fn branch_stops_go_in_route_order() {
 /// T-1899: A - JA, then from JA to JB a direct stretch (10 km) and a long way round north through
 /// X1 and X2 (about 40 km), then JB - B. Both ways leave each junction on the same side, so a
 /// train coming back from X1 to A has to reverse there to go on to B.
-fn detour_fixture() -> (TrackWorld, [u32; 4]) {
+pub(super) fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let ja = node(&mut w, 1000.0, 0.0, 0);
@@ -108,14 +98,9 @@ fn detour_fixture() -> (TrackWorld, [u32; 4]) {
     let b = node(&mut w, 12000.0, 0.0, 0);
     let x1 = node(&mut w, 4000.0, 15000.0, 0);
     let x2 = node(&mut w, 8000.0, 15000.0, 0);
-    let ea = edge(&mut w, a, ja, &[], 0).unwrap();
+    single(&mut w, a, ja, &[], 0).unwrap();
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    let eb = edge(&mut w, jb, b, &[], 0).unwrap();
-    for e in [ea, eb] {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
+    single(&mut w, jb, b, &[], 0).unwrap();
     edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)], 0).unwrap();
     edge(&mut w, x1, x2, &[], 0).unwrap();
     edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)], 0).unwrap();

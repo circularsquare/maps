@@ -3,7 +3,7 @@
 //! and a train may come into or out of service only standing at a terminal.
 
 use super::params::*;
-use super::tests::{balloon_fixture, edge, line, node, reversal_fixture, ring_fixture, station, world};
+use super::tests::{balloon_fixture, edge_with, line, node, reversal_fixture, ring_fixture, station, world};
 use super::world::{Op, TrackWorld};
 
 /// A drawn train: line, ground position, and whether it is standing at a terminal (at its trip's
@@ -122,10 +122,15 @@ fn counts(w: &mut TrackWorld, id: u32, trains: [u32; 3]) {
 
 /// Stations 2 km apart along a straight line.
 fn corridor(n: usize) -> (TrackWorld, Vec<u32>) {
+    corridor_of(n, 2)
+}
+
+/// `corridor` with `tracks` on every piece.
+fn corridor_of(n: usize, tracks: u8) -> (TrackWorld, Vec<u32>) {
     let mut w = world();
     let ns: Vec<u32> = (0..n).map(|i| node(&mut w, i as f64 * 2000.0, 0.0, 0)).collect();
     for i in 0..n - 1 {
-        edge(&mut w, ns[i], ns[i + 1], &[], 0).unwrap();
+        edge_with(&mut w, ns[i], ns[i + 1], &[], 0, crate::track::tracks::Tracks::new(tracks), true).unwrap();
     }
     for &n in &ns {
         station(&mut w, n, 200);
@@ -289,15 +294,7 @@ fn a_save_carries_its_settled_rates() {
 fn a_raised_count_keeps_every_train_running() {
     for tracks in [2u8, 1] {
         for (from, to) in [(3u32, 4u32), (3, 6), (4, 12), (6, 40), (2, 3)] {
-            let (mut w, ns) = corridor(if tracks == 1 { 4 } else { 7 });
-            if tracks == 1 {
-                for e in 0..w.net.edge_count() as u32 {
-                    if let Some(mut d) = w.net.edge_data(e) {
-                        d.tracks = crate::track::tracks::Tracks::new(1);
-                        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-                    }
-                }
-            }
+            let (mut w, ns) = corridor_of(if tracks == 1 { 4 } else { 7 }, tracks);
             let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
             counts(&mut w, id, [from, from, from]);
             let what = format!("{tracks} track(s), {from} to {to}");

@@ -2,7 +2,6 @@
 
 use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
 use super::*;
-use crate::track::tests::{edge, node, station, world};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -102,14 +101,9 @@ fn t4811_a_double_line_is_a_mirror_with_a_row_per_stretch() {
 /// on from, not reverse at.
 #[test]
 fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
-    let (mut w, [a0, b, m, j, k]) = super::turn_tests::teardrop(false);
+    let (w, [a0, b, m, j, k]) = super::turn_tests::teardrop_loop(false, 1);
     let on = |w: &TrackWorld, from: u32, to: u32| (0..w.net.edge_count() as u32).find(|&e| w.net.edge_ok(e) && w.net.end_node(e, 0) == from && w.net.end_node(e, 1) == to).unwrap();
     let (out, lp) = (on(&w, j, k), on(&w, k, j));
-    for e in [out, lp] {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
     let mut a = api();
     a.w = w;
     for e in [out, lp] {
@@ -137,21 +131,7 @@ fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
 /// round the rest.
 #[test]
 fn t4811_a_ring_of_one_way_track_sends_both_halves() {
-    let mut w = world();
-    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    let e = [
-        edge(&mut w, n[0], n[1], &[], 0).unwrap(),
-        edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
-        edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
-    ];
-    for &x in &e {
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
-    for &x in &n {
-        station(&mut w, x, 200);
-    }
+    let (w, _, e) = crate::track::tests::single_triangle();
     let mut a = api();
     a.w = w;
     for &x in &e {

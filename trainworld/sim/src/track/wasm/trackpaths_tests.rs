@@ -5,27 +5,8 @@ use crate::track::net::PathEntry;
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::tracks::TrackRec;
+pub(super) use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near};
 
-pub(super) fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-pub(super) fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-pub(super) fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-pub(super) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-pub(super) fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
-}
 /// The piece of `tracks` tracks from node `m` east to node `n` (drawn west to east, so its end a is at `m`).
 pub(super) fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;

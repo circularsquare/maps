@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::wasm::test_util::live;
 /// T-708: quad drawn through points, chains of random segments from the drawn pair's loose end
 /// (half of them nearly straight, where a capped curve has tangents of a metre or two), in both
 /// frames: no refusal is ever a curve that does not fit, which nothing the player drew sets.
@@ -42,9 +43,6 @@ fn quad_chains_never_refuse_a_curve_that_does_not_fit() {
     assert!(misfits.is_empty(), "{misfits:#?}");
 }
 
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 fn named(a: &TrackApi, name: &str) -> usize {
     (0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == name).count()
 }

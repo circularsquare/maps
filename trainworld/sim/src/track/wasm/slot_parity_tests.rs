@@ -6,30 +6,26 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::PlatformAt::{self, Slot};
 use crate::track::net::{Join, PlatformsAt, StationData, Tracks};
-use crate::track::tests::{edge, line, node, station};
+use crate::track::tests::{edge, edge_with, line, node, single, station};
 use crate::track::tracks::TrackRec;
 
 fn data(at: Vec<PlatformAt>) -> StationData {
     StationData { platform: 200, name: "M".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None }
 }
 
-/// Piece `e` made `ways.len()` tracks running those ways (slots from the left looking a to b).
-fn set_tracks(a: &mut TrackApi, e: u32, ways: &[u8]) {
-    let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = Tracks::from_recs(ways.iter().enumerate().map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+/// `ways.len()` tracks running those ways (slots from the left looking a to b).
+fn tracks_of(ways: &[u8]) -> Tracks {
+    Tracks::from_recs(ways.iter().enumerate().map(|(s, &way)| TrackRec { key: s as u8, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect())
 }
 
-/// A joint `m` at x = 2000 between two pieces of `ways` tracks, with a by-track station there on `at`.
+/// A joint `m` at x = 2000 between two blueprint pieces of `ways` tracks, with a by-track station there on `at`.
 fn joint_station(ways: &[u8], at: Vec<PlatformAt>) -> (TrackApi, u32) {
-    use super::trackpaths_tests::{api, ends, free, node_near};
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let m = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    for e in (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<_>>() {
-        set_tracks(&mut a, e, ways);
+    let mut a = super::trackpaths_tests::api();
+    let n = [0.0, 2000.0, 4000.0].map(|x| node(&mut a.w, x, 0.0, 0));
+    for k in 0..2 {
+        edge_with(&mut a.w, n[k], n[k + 1], &[], 0, tracks_of(ways), false).unwrap();
     }
+    let m = n[1];
     assert_eq!(a.run(Op::Station { node: m, data: Some(data(at)) }), 0, "{}", a.issues());
     assert!(a.w.net.by_track(m) && a.w.net.anchor_of(m).is_none());
     (a, m)
@@ -99,10 +95,7 @@ fn t5445_one_way_reach_at_a_slot_station() {
     a.w.apply(Op::Station { node: e, data: Some(data(vec![Slot(0), Slot(1)])) }).unwrap();
     assert!(a.w.net.by_track(e));
     let b = node(&mut a.w, 2600.0, 400.0, 0);
-    let e_br = edge(&mut a.w, j, b, &[(2000.0, 0.0)], 0).unwrap();
-    let mut d = a.w.net.edge_data(e_br).unwrap();
-    d.tracks = Tracks::new(1);
-    a.w.apply(Op::Edge { id: e_br, data: Some(d) }).unwrap();
+    let e_br = single(&mut a.w, j, b, &[(2000.0, 0.0)], 0).unwrap();
     station(&mut a.w, b, 200);
     assert_eq!(a.set_edge_oneway(e_br, 2), 0, "{}", a.issues());
     let l = line(&mut a.w, &[b], [0.0; 3]);
@@ -119,9 +112,8 @@ fn t5445_closed_track_no_platform_at_slot_station() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     let [w, m, e] = [0.0, 2000.0, 4000.0].map(|x| node(&mut a.w, x, 0.0, 0));
-    let pieces = [edge(&mut a.w, w, m, &[], 0).unwrap(), edge(&mut a.w, m, e, &[], 0).unwrap()];
-    for p in pieces {
-        set_tracks(&mut a, p, &QUAD);
+    for (p, q) in [(w, m), (m, e)] {
+        edge_with(&mut a.w, p, q, &[], 0, tracks_of(&QUAD), true).unwrap();
     }
     for n in [w, m, e] {
         a.w.apply(Op::Station { node: n, data: Some(data(vec![Slot(0), Slot(1), Slot(2), Slot(3)])) }).unwrap();

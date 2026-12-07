@@ -65,7 +65,7 @@ fn a_redrawn_or_upgraded_edge_keeps_its_day() {
     let (mut a, e, _) = dated();
     a.set_game_day(20);
     let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
+    d.limit = 80;
     d.day = 0; // a fresh description of track that already exists
     a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     assert_eq!(a.edge_built_days()[e as usize], 5);

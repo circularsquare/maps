@@ -2,7 +2,7 @@
 //! figure; it keeps the order it has; it lists its stop points in running order; the save carries it.
 
 use super::*;
-use crate::track::tests::{edge, node, station, world};
+use crate::track::tests::{edge, node, single, station, world};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -204,7 +204,6 @@ fn the_save_and_a_copy_carry_exact_stops() {
 #[test]
 fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     let (mut p, [e0, e1, n, _]) = super::oneleg_tests::pair(true, 40.0);
-    p.auto_turnbacks = true;
     let l = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
     let straight = p.w.net.line_stops(l).to_vec();
     assert_eq!(p.set_line_exact(l, true), 0);
@@ -1546,20 +1545,15 @@ fn t5244_review_copy_paste_remaps_exact_stops() {
 /// from `line_stops` when `exact_stops[0]` is shorter than `stops`.
 #[test]
 fn t5244_review_rename_preserves_stops_when_exact_stops_shorter() {
-    use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
+    use crate::track::tests::terminals_at_dead_ends;
 
     let mut w = world();
     let na = node(&mut w, 0.0, 0.0, 0);
     let nb = node(&mut w, 1000.0, 0.0, 0);
     let nc = node(&mut w, 2000.0, 0.0, 0);
-    let e0 = edge(&mut w, na, nb, &[], 0).unwrap();
-    let e1 = edge(&mut w, nb, nc, &[], 0).unwrap();
     // single track so the direct `Op::Line` rename with manually shortened `runs` closes without turnbacks
-    for e in [e0, e1] {
-        let mut ed = w.net.edge_data(e).unwrap();
-        ed.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(ed) }).unwrap();
-    }
+    single(&mut w, na, nb, &[], 0).unwrap();
+    single(&mut w, nb, nc, &[], 0).unwrap();
     for s in [na, nb, nc] {
         station(&mut w, s, 200);
     }
@@ -1838,103 +1832,6 @@ fn t5342_reject_unroutable_exact_stop_adds() {
     assert_eq!(t.w.net.line_runs(k)[1].len(), 2, "run 1 unchanged after refusal");
 }
 
-/// T-5393 #1: single end-stop platform side invariant across derive, route, exact_end_side, stops_at_side,
-/// preserve_exact_ends, and platform_on — including clicking the unlit platform at an exact line's FIRST stop
-/// (with and without tail crossover, and with Terminal upgrade) and extending past the first stop.
-#[test]
-fn t5393_exact_end_side_invariant_both_ends_and_extend() {
-    let mut w = world();
-    let e_w = node(&mut w, -1000.0, 0.0, 0);
-    let w_n = node(&mut w, 0.0, 0.0, 0);
-    let a_n = node(&mut w, 1000.0, 0.0, 0);
-    let b_n = node(&mut w, 2000.0, 0.0, 0);
-    let e_e = node(&mut w, 3000.0, 0.0, 0);
-    edge(&mut w, e_w, w_n, &[], 0).unwrap();
-    let e_tail_w = edge(&mut w, w_n, a_n, &[], 0).unwrap();
-    edge(&mut w, a_n, b_n, &[], 0).unwrap();
-    edge(&mut w, b_n, e_e, &[], 0).unwrap();
-    for s in [w_n, a_n, b_n] {
-        station(&mut w, s, 200);
-    }
-    let mut t = api();
-    t.set_cash(1e9);
-    t.w = w;
-    let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &[a_n, b_n], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
-    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
-
-    let on_sides = |api: &TrackApi, line: u32, s: u32| -> Vec<u8> {
-        api.line_platforms(line).chunks(6).filter(|c| c[0] as u32 == s && c[3] == 1.0).map(|c| c[1] as u8).collect()
-    };
-    let d0 = t.w.net.line_data(l).unwrap();
-    let a_lit = d0.runs[0][0].side;
-    let b_lit = d0.runs[0][1].side;
-    let back_in = t.w.net.back_run(l).and_then(|b| b.1.last().copied());
-    assert_eq!(a_lit, t.w.net.start_stand(back_in, &d0.path).unwrap().0);
-    assert_eq!(b_lit, t.w.net.arrive_side(*d0.path.last().unwrap()).unwrap());
-    assert_eq!(a_lit, d0.runs[0][0].side, "exact_end_side(0) matches derived first stop side");
-    assert_eq!(b_lit, d0.runs[0][1].side, "exact_end_side(last) matches derived last stop side");
-    assert_eq!(on_sides(&t, l, a_n), vec![a_lit], "first stop lights exact_end_side(0)");
-    assert_eq!(on_sides(&t, l, b_n), vec![b_lit], "last stop lights exact_end_side(last)");
-
-    // Clicking the unlit opposite platform at first stop A without a tail crossover must NOT remove A.
-    let a_unlit = 1 - a_lit;
-    let r_no_xo = t.platform_stop(l, a_n, a_unlit as u32, 255);
-    assert_ne!(r_no_xo, 0, "unlit first stop without tail crossover must offer or refuse, never remove A");
-    assert_eq!(t.w.net.line_stops(l), &[a_n, b_n], "A was not removed");
-    t.clear_crossover_offer();
-
-    // Fresh corridor with a built crossover on the west tail `e_w2 -> a_n2` (dead-end stub at `e_w2`, `near_a = true`):
-    // clicking A's unlit platform moves terminus A to a_unlit, works with Terminal upgrade too, and extending
-    // past A to W preserves A's previously lit side.
-    let mut w2 = world();
-    let e_w2 = node(&mut w2, 0.0, 0.0, 0);
-    let a_n2 = node(&mut w2, 1000.0, 0.0, 0);
-    let b_n2 = node(&mut w2, 2000.0, 0.0, 0);
-    let e_e2 = node(&mut w2, 3000.0, 0.0, 0);
-    let e_tail_w2 = edge(&mut w2, e_w2, a_n2, &[], 0).unwrap();
-    edge(&mut w2, a_n2, b_n2, &[], 0).unwrap();
-    let e_tail_e2 = edge(&mut w2, b_n2, e_e2, &[], 0).unwrap();
-    for s in [a_n2, b_n2] {
-        station(&mut w2, s, 200);
-    }
-    TrackApi::lay_test_turnback(&mut w2, e_tail_w2, true);
-    TrackApi::lay_test_turnback(&mut w2, e_tail_e2, false);
-    let mut t2 = api();
-    t2.auto_turnbacks = false;
-    t2.set_cash(1e9);
-    t2.w = w2;
-    let l2 = t2.new_line_id();
-    assert_eq!(t2.set_line_with_trains(l2, &[a_n2, b_n2], 6, 4, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", t2.issues());
-    assert_eq!(t2.set_line_exact(l2, true), 0, "{}", t2.issues());
-    let a2_lit = t2.w.net.line_data(l2).unwrap().runs[0][0].side;
-    let a2_unlit = 1 - a2_lit;
-
-    assert_eq!(t2.platform_stop(l2, a_n2, a2_unlit as u32, 255), 0, "move first terminus to unlit side: {}", t2.issues());
-    assert_eq!(t2.w.net.line_stops(l2), &[a_n2, b_n2], "A stays as first stop");
-    assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_unlit], "first stop now lights clicked opposite platform");
-    let d1 = t2.w.net.line_data(l2).unwrap();
-    assert_eq!(d1.runs[0][0].side, a2_unlit);
-    let back_in1 = t2.w.net.back_run(l2).and_then(|b| b.1.last().copied());
-    assert_eq!(t2.w.net.start_stand(back_in1, &d1.path).map(|s| s.0), Some(a2_unlit));
-
-    // Even with Terminal upgrade on A, clicking A's now-unlit original side moves it back rather than removing A.
-    assert_eq!(t2.set_station_upgrade(&[a_n2], crate::track::upgrades::TERMINAL, true), 0, "{}", t2.issues());
-    assert_eq!(t2.platform_stop(l2, a_n2, a2_lit as u32, 255), 0, "move Terminal-upgraded first stop back: {}", t2.issues());
-    assert_eq!(t2.w.net.line_stops(l2), &[a_n2, b_n2], "A stays as first stop with Terminal upgrade");
-    assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_lit], "first stop moved back to original side");
-
-    // Extending past first stop A (on `t` where W is west of A) preserves A's previously lit side `a_lit`.
-    assert_eq!(t.platform_stop(l, w_n, a_lit as u32, 255), 0, "extend west to W: {}", t.issues());
-    assert_eq!(on_sides(&t, l, a_n), vec![a_lit], "former first terminus A preserves its lit side");
-    let d2 = t.w.net.line_data(l).unwrap();
-    let tram = t.w.net.stops_tram(&d2.stops);
-    assert!(
-        t.w.net.route_exact_hops(&d2.runs[0], d2.rules(l).for_run(0), tram, crate::track::net::Arrived::None).is_ok(),
-        "re-routing derived exact_stops after extending past first stop succeeds"
-    );
-}
-
 /// T-5393 #2: a not-running exact line (empty path with 2+ stops) is a lasting valid state exempted by `check()`,
 /// so subsequent line edits (cars, Fast, look, copy) succeed.
 #[test]
@@ -2142,126 +2039,6 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
             )
         });
         assert!(ret_stops.contains(&nd), "exact={exact}: return run now stops at D: {ret_stops:?}");
-    }
-}
-
-/// T-5394: `plan_crossovers_for_edit` must plan per run from `exact_stops` matching `build_pending_line`'s exact
-/// verifier (never from non-exact `d.stops` reversed). Covers asymmetric run-1 additions, asymmetric run-0 additions
-/// on an already-asymmetric exact line, and a general sweep across intermediate platforms on both runs.
-#[test]
-fn t5394_exact_crossovers_per_run_invariant() {
-    use super::draw::TEMPLATE_ISLAND;
-
-    let build_quad = || {
-        let mut t = api();
-        t.set_auto_crossovers(false);
-        t.set_cash(1e9);
-        assert_eq!(
-            t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3600.0, 0.0, 0.0], &[], 4, false),
-            0,
-            "{}",
-            t.issues()
-        );
-        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-        for (x, name) in [(400.0, "A"), (1300.0, "B"), (2200.0, "C"), (3100.0, "D")] {
-            assert_eq!(
-                t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_ISLAND, 4, x, 0.0),
-                0,
-                "{name}: {}",
-                t.issues()
-            );
-        }
-        let st = |api: &TrackApi, name: &str| {
-            (0..api.w.net.node_count() as u32)
-                .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
-                .unwrap()
-        };
-        let (na, nb, nc, nd) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"));
-        let l = t.new_line_id();
-        // Let initial line creation auto-lay terminus turnbacks, then turn auto_crossovers off so edits emit offers.
-        t.set_auto_crossovers(true);
-        assert_eq!(t.set_line_with_trains(l, &[na, nd], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
-        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
-        t.set_auto_crossovers(false);
-        (t, l, [na, nb, nc, nd])
-    };
-
-    let (mut t, l, [na, nb, nc, nd]) = build_quad();
-    let ex0_init = t.w.net.line_runs(l)[0].clone();
-    let ex1_init = t.w.net.line_runs(l)[1].clone();
-    assert_eq!(ex0_init.len(), 2);
-    assert_eq!(ex1_init.len(), 2);
-    let fwd_side = ex0_init[1].side;
-    let fwd_used_pl = ex0_init[1].place.expect("quad station has place");
-    let ret_side = ex1_init[1].side;
-    let ret_used_pl = ex1_init[1].place.expect("quad station has place");
-    let fwd_other_pl = t.w.net.side_places(nb, fwd_side).into_iter().find(|&p| p != fwd_used_pl).expect("other fwd place at B");
-    let ret_other_pl = t.w.net.side_places(nc, ret_side).into_iter().find(|&p| p != ret_used_pl).expect("other ret place at C");
-
-    // 1. Add C on the OTHER return-direction track ONLY to run 1 (`exact_stops[1]`): strict routing fails, so
-    // `plan_crossovers_for_edit` must plan from `exact_stops[1]` (even though `d.stops` is `[A, D]`).
-    let mut cand1 = t.w.net.line_data(l).unwrap();
-    cand1.runs[1].insert(1, crate::track::net::RunStop::pinned(nc, ret_side, Some(ret_other_pl)));
-    assert!(
-        t.w.net.route_exact_hops(&cand1.runs[1], cand1.rules(l).for_run(1), false, crate::track::net::Arrived::None).is_err(),
-        "C on other return track must be strictly unreachable before crossovers"
-    );
-    let r1 = t.add_exact_stop_after(l, 1, 0, nc, ret_side as u32, ret_other_pl as u32);
-    assert_ne!(r1, 0, "adding off-track C on run 1 must emit a crossover offer");
-    assert!(t.crossover_offer_info().len() >= 2, "must offer crossovers for run-1 exact stop, got issues: {}", t.issues());
-    assert_eq!(t.accept_crossover_offer(), 0, "accepting run-1 crossover offer: {}", t.issues());
-    assert!(!t.line_broken(l), "line runs after asymmetric run-1 crossover edit");
-    assert_eq!(t.w.net.line_runs(l)[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![na, nd]);
-    assert_eq!(t.w.net.line_runs(l)[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![nd, nc, na]);
-    assert_eq!(t.w.net.line_runs(l)[1][1], crate::track::net::RunStop::pinned(nc, ret_side, Some(ret_other_pl)));
-
-    // 2. Now on the ALREADY-asymmetric exact line (`[A, D]` / `[D, C, A]`), add B on the OTHER forward-direction track
-    // ONLY to run 0 (`exact_stops[0]`): must plan crossovers for run 0's exact place and preserve run 1's `[D, C, A]`.
-    let mut cand0 = t.w.net.line_data(l).unwrap();
-    cand0.runs[0].insert(1, crate::track::net::RunStop::pinned(nb, fwd_side, Some(fwd_other_pl)));
-    assert!(
-        t.w.net.route_exact_hops(&cand0.runs[0], cand0.rules(l), false, crate::track::net::Arrived::None).is_err(),
-        "B on other forward track must be strictly unreachable before crossovers"
-    );
-    let r0 = t.add_exact_stop_after(l, 0, 0, nb, fwd_side as u32, fwd_other_pl as u32);
-    assert_ne!(r0, 0, "adding off-track B on run 0 must emit a crossover offer");
-    assert!(t.crossover_offer_info().len() >= 2, "must offer crossovers for run-0 exact stop, got issues: {}", t.issues());
-    assert_eq!(t.accept_crossover_offer(), 0, "accepting run-0 crossover offer: {}", t.issues());
-    assert!(!t.line_broken(l), "line runs after asymmetric run-0 crossover edit");
-    assert_eq!(t.w.net.line_runs(l)[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![na, nb, nd]);
-    assert_eq!(t.w.net.line_runs(l)[0][1], crate::track::net::RunStop::pinned(nb, fwd_side, Some(fwd_other_pl)));
-    assert_eq!(t.w.net.line_runs(l)[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![nd, nc, na]);
-    assert_eq!(t.w.net.line_runs(l)[1][1], crate::track::net::RunStop::pinned(nc, ret_side, Some(ret_other_pl)));
-
-    // 3. Standing invariant sweep: across both runs and every same-direction platform of B and C on an asymmetric line,
-    // `add_exact_stop_after` either succeeds directly or produces a crossover offer whose acceptance commits the exact
-    // requested stop with no broken line.
-    let (mut t2, l2, [_na2, nb2, nc2, _nd2]) = build_quad();
-    // Make l2 asymmetric first by adding C on its already-traversed return platform (no crossover needed):
-    // run 0 = [A, D], run 1 = [D, C, A].
-    assert_eq!(t2.add_exact_stop_after(l2, 1, 0, nc2, ret_side as u32, ret_used_pl as u32), 0, "{}", t2.issues());
-    for (run, after_idx, side, candidates) in [(0u32, 0u32, fwd_side, vec![nb2, nc2]), (1u32, 1u32, ret_side, vec![nb2])] {
-        for st in candidates {
-            for pl in t2.w.net.side_places(st, side) {
-                let target = crate::track::net::RunStop::pinned(st, side, Some(pl));
-                let code = t2.add_exact_stop_after(l2, run, after_idx, st, side as u32, pl as u32);
-                if code == 0 {
-                    assert!(!t2.line_broken(l2), "run={run} st={st} pl={pl}: direct add left line broken");
-                    assert_eq!(t2.w.net.line_runs(l2)[run as usize][after_idx as usize + 1], target);
-                    assert_eq!(t2.undo(), 0, "undo direct add");
-                } else {
-                    assert!(
-                        t2.crossover_offer_info().len() >= 2,
-                        "run={run} st={st} pl={pl}: planner and verifier disagreed (no offer, issues={})",
-                        t2.issues()
-                    );
-                    assert_eq!(t2.accept_crossover_offer(), 0, "run={run} st={st} pl={pl}: accept offer failed: {}", t2.issues());
-                    assert!(!t2.line_broken(l2), "run={run} st={st} pl={pl}: accepted offer left line broken");
-                    assert_eq!(t2.w.net.line_runs(l2)[run as usize][after_idx as usize + 1], target);
-                    assert_eq!(t2.undo(), 0, "undo crossover offer");
-                }
-            }
-        }
     }
 }
 

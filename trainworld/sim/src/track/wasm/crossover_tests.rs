@@ -1,44 +1,8 @@
 //! T-3974: crossovers drawn as single track.
 
 use super::*;
+use crate::track::wasm::test_util::{api_bare as api, free};
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
-
-/// T-3974 step 0: an old crossover (T-338's tool, between a quad's two pairs, at x 2000 of a quad 0..4000, stations on the
-/// local pair at 500 and the express pair at 3500, everything constructed) saved 11-30 before crossovers became single
-/// track. The line from the local pair to the express pair runs over one diagonal; old crossovers load as plain
-/// pieces with a 50 km/h limit (stage 2) and its trip figures stay these.
-#[test]
-fn old_crossover_keeps_its_figures() {
-    let mut a = api();
-    a.set_load_level(63);
-    assert!(a.load(include_bytes!("old_crossover.save")));
-    let id = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l)).unwrap();
-    let path = a.line_path(id);
-    // (the load mends the line's turnbacks: two pieces each end now lead to the diagonal)
-    assert_eq!(path.len(), 7, "{path:?}");
-    let diag = path[3] >> 1;
-    // stage 2: the diagonal is a plain piece held to 50 km/h, and nothing of the old flag is kept
-    assert_eq!(a.w.net.edge_limit[diag as usize], 50);
-    assert!(a.w.net.loaded_crossovers.is_empty());
-    assert!((a.w.net.edge_time[diag as usize] - 8.665577164823741).abs() < 1e-9, "{}", a.w.net.edge_time[diag as usize]);
-    let ls = &a.w.svc.lines[id as usize];
-    assert!((ls.round_trip[0] - 675.5323010660782).abs() < 1e-6, "{:?}", ls.round_trip);
-    assert_eq!(format!("{:?}", ls.trains), "[6, 0, 0, 4, 2]");
-    // saved and loaded again it is the same (the limit is saved as any piece's)
-    let mut b = api();
-    assert!(b.load(&a.save()));
-    let (lb, db) = (id, b.line_path(id)[3] >> 1);
-    assert_eq!(b.w.net.edge_limit[db as usize], 50);
-    assert!((b.w.net.edge_time[db as usize] - 8.665577164823741).abs() < 1e-9);
-    assert!((b.w.svc.lines[lb as usize].round_trip[0] - 675.5323010660782).abs() < 1e-6);
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
 fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
 }
@@ -258,7 +222,6 @@ fn slot_y(a: &TrackApi, n: usize, slot: usize) -> f64 {
 fn t4860_partway_switchback_gets_turnback_crossover() {
     let mut a = api();
     a.set_cash(1e9);
-    a.auto_turnbacks = true;
     // Double-track Y switchback: A (0,0) -- J (1500,0) -- S (2500,0), branch J -- B (0,1200)
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(2500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let main_e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -1335,7 +1298,6 @@ fn t5121_auto_plan_crossover_sets_midpoint_offset() {
 fn t5208_aggressive_turnback_fits_tight_and_near_crossing() {
     // 1. Tight 400 m piece with W at 120 (60..180) and E at 280 (220..340): previously refused under 40 km/h + BRANCH_CLEAR.
     let mut a = api();
-    a.auto_turnbacks = true;
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -1350,7 +1312,6 @@ fn t5208_aggressive_turnback_fits_tight_and_near_crossing() {
     // 2. Flat crossing right outside the arrival side of a buffer-stop terminus (only 45 m to crossing, 55 m total):
     // normal auto-crossover banned ±20 m around the crossing, leaving 25 m < 42.2 m; aggressive fits overlapping it.
     let mut b = api();
-    b.auto_turnbacks = true;
     b.set_cash(1e9);
     assert_eq!(b.add_route(&[free(0.0, 0.0), free(1200.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
     let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
@@ -1376,7 +1337,6 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     // 1. Zero room around C (B at 1000, C at 1130, D at 1260 -> 10 m between platforms, < 19.6 m),
     // while Line 1 already turns around at E (2500) past intermediate station D.
     let mut a = api();
-    a.auto_turnbacks = true;
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -1400,7 +1360,6 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     // 2. When C DOES have tight room (30 m between B and C: B at 1000, C at 1150, D at 1280) AND E has a distant
     // turnback, Line 2 still aggressively builds a short-turn crossover on C's arrival side!
     let mut b = api();
-    b.auto_turnbacks = true;
     b.set_cash(1e9);
     assert_eq!(b.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
     let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
@@ -1425,7 +1384,6 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
 fn t5233_terminus_crossover_beats_far_end_loop() {
     for with_mid_station in [true, false] {
         let mut a = api();
-        a.auto_turnbacks = true;
         a.set_cash(1e9);
         // Double-track stem from 0 to 3000, with a ~2 km loop off the east end (node at 3000)
         assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());

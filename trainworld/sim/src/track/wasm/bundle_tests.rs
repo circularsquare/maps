@@ -1,9 +1,7 @@
 //! T-3949: bundles as saved records (notes/T-3949.md).
 use super::*;
+use crate::track::wasm::test_util::live;
 
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 fn route(a: &mut TrackApi, from: [f64; 5], x: f64, y: f64, tracks: u8) -> u32 {
     let ends: Vec<f64> = from.iter().copied().chain([0.0, 0.0, x, y, 0.0]).collect();
     assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
@@ -157,35 +155,6 @@ fn doubling_up_makes_a_bundle() {
     let ex: Vec<u32> = live(&a).into_iter().filter(|e| !run.contains(e)).collect();
     assert_eq!(a.delete_pieces(&ex, &[]), 0, "{}", a.issues());
     assert_eq!(a.double_up(run[0]), 0, "nothing beside it any more: {}", a.issues());
-}
-
-/// T-3949: what the old saves' rule finds and what it costs, on network bytes (a save's track part) named in
-/// `T3949_NETS` (separated by `;`): `cargo test --profile agent bundles_found_on_saves -- --ignored --nocapture`.
-#[test]
-#[ignore]
-fn bundles_found_on_saves() {
-    for path in std::env::var("T3949_NETS").expect("T3949_NETS: network bytes, ;-separated").split(';') {
-        let net = crate::track::save::decode(&std::fs::read(path).unwrap()).unwrap();
-        assert!(!net.bundles_known);
-        let mut w = crate::track::world::TrackWorld::new(net);
-        let t = std::time::Instant::now();
-        crate::track::legacy::find_bundles(&mut w.net);
-        let ms = t.elapsed().as_secs_f64() * 1e3;
-        let n = &w.net;
-        let live = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).count();
-        let pieces = (0..n.edge_count()).filter(|&e| n.edge_bundle[e].is_some()).count();
-        let largest = n.bundle_members.values().map(|m| m.len()).max().unwrap_or(0);
-        eprintln!("{path}: {live} pieces, {} bundles holding {pieces}, the largest {largest}; found in {ms:.1} ms", n.bundle_members.len());
-        let t = std::time::Instant::now();
-        let scan = crate::track::legacy::twins_by_scan(n);
-        eprintln!("  the rule by scanning every piece: {:.1} ms, {} twins", t.elapsed().as_secs_f64() * 1e3, scan.len());
-        assert_eq!(crate::track::legacy::twins_by_grid(n), scan, "the grid finds what the scan does");
-        let mut a = TrackApi::new(-73.985, 40.758, true);
-        assert!(a.load(&std::fs::read(path).unwrap()));
-        let t = std::time::Instant::now();
-        let rows = a.edge_bundles();
-        eprintln!("  edge_bundles: {:.2} ms, {} rows", t.elapsed().as_secs_f64() * 1e3, rows.len() / 3);
-    }
 }
 
 /// Doubling up constructed track under a settled line puts the run in a bundle with an op per piece: the line's path,

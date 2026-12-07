@@ -6,25 +6,12 @@ use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
+use crate::track::wasm::test_util::{at_node, ends, free, node_near};
 
 fn api(right_hand: bool) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
     a.set_cash(1e9);
     a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
 }
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;
@@ -615,11 +602,11 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
     use crate::track::tracks::TrackRec;
     for gone in [1u8, 0, 3] {
         let mut a = api(true);
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let from = node_near(&a, 2000.0, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
-        let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+        let (xm, my) = (piece(&a, x, m, 4), piece(&a, m, y, 4));
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
@@ -651,11 +638,11 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
     // T-5164: a bare track (without a platform at M) removed on both sides goes straight through M, shifting slots down
     {
         let mut a = api(true);
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let from = node_near(&a, 2000.0, 0.0);
-        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
-        let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+        let (xm, my) = (piece(&a, x, m, 4), piece(&a, m, y, 4));
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
@@ -672,11 +659,8 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
     }
     // two at once, the station and the pieces still valid
     let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), 2);
-    let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = Tracks::new(4);
-    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), 4);
     assert_eq!(a.delete_tracks(&[e, e], &[0, 2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_recs[e as usize].recs().len(), 2);
     assert_ne!(a.delete_tracks(&[e, e], &[0, 0]), 0, "the same track twice is refused");
@@ -691,11 +675,11 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     use crate::track::tracks::TrackRec;
     // 1. Pinned node station on 3 tracks [WAY_AB, WAY_AB, WAY_BA]: removing slot 2 (the only WAY_BA track) keeps slots 0 & 1
     let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let from = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
-    let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+    let (xm, my) = (piece(&a, x, m, 3), piece(&a, m, y, 3));
     for e in [xm, my] {
         let mut d = a.w.net.edge_data(e).unwrap();
         d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
@@ -731,8 +715,8 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
 
     // 2. Anchor station on 3 tracks [WAY_AB, WAY_AB, WAY_BA]: removing slot 2 keeps the other 2 platforms
     let mut b = api(true);
-    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
-    let e = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 2);
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 3, false), 0, "{}", b.issues());
+    let e = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 3);
     let mut d = b.w.net.edge_data(e).unwrap();
     d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
     assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());

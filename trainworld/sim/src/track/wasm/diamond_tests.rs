@@ -1,5 +1,6 @@
 use super::*;
 use crate::track::capacity::{crossover_diamonds, update_is_whole, ResKind};
+use crate::track::wasm::test_util::{ends, free};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -8,20 +9,12 @@ fn api() -> TrackApi {
     a
 }
 
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-
 fn on_edge(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
 }
 
 fn on_node(n: u32) -> [f64; 5] {
     [1.0, n as f64, 0.0, 0.0, 0.0]
-}
-
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
 }
 
 fn edge_over(a: &TrackApi, x: f64) -> u32 {

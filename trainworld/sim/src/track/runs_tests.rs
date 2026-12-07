@@ -4,18 +4,13 @@
 use super::*;
 use crate::track::net::PlatformAt;
 use crate::track::save::{decode_read, encode};
+use crate::track::wasm::test_util::api_rich as api;
 use crate::track::wasm::{PlatReach, TrackApi};
 
 const TEMPLATE_SIDE: u8 = 0;
 
 fn has_offer(t: &TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
-}
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
 }
 
 fn corridor(tracks: u8, xs: &[(f64, &str)]) -> (TrackApi, Vec<u32>) {

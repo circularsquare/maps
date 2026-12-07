@@ -3,16 +3,8 @@
 use super::flip::*;
 use super::*;
 use crate::track::capacity::junction_crosses;
+use crate::track::wasm::test_util::{ends, free, live as alive};
 
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn alive(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 fn crossing(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
     (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && junction_crosses(n, k)).collect()

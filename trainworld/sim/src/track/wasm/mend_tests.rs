@@ -2,22 +2,7 @@
 
 use super::*;
 use crate::track::save::{LEVEL, OLD_CYCLES};
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
+use crate::track::wasm::test_util::{api_rich as api, free, node_near};
 
 fn edges(a: &TrackApi) -> usize {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()

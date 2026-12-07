@@ -3,26 +3,15 @@
 use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::net::LoopKind;
-use crate::track::tests::{edge, line, node, station, world};
+use crate::track::tests::{edge, line, node, single, single_triangle, station, triangle_ab};
 
 /// Single track round a ring with a station at each of A, B and C: AB is a straight (the short way
 /// from A to B), BC and CA go round the long way, over the top; edges AB, BC, CA, a to b as named.
 fn triangle() -> (TrackApi, [u32; 3], [u32; 3]) {
-    let mut w = world();
-    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    let e = [
-        edge(&mut w, n[0], n[1], &[], 0).unwrap(),
-        edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
-        edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
-    ];
-    for &x in &e {
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
-    for &x in &n {
-        station(&mut w, x, 200);
-    }
+    of_triangle(single_triangle())
+}
+
+fn of_triangle((w, n, e): (crate::track::world::TrackWorld, [u32; 3], [u32; 3])) -> (TrackApi, [u32; 3], [u32; 3]) {
     let mut a = api();
     a.w = w;
     (a, n, e)
@@ -65,9 +54,7 @@ fn routing_never_runs_against_one_way_track() {
     assert_eq!(net.find_path(n[1], n[0], None).unwrap().0, vec![net.entry_for(e[0], 1)]);
     assert_eq!(net.find_path(n[0], n[1], None).unwrap().0.len(), 2);
     // double track has no flag
-    let mut d = a.w.net.edge_data(e[0]).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(2);
-    a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
+    let (mut a, _, e) = of_triangle(triangle_ab(crate::track::tracks::Tracks::new(2)));
     assert_eq!(a.edge_oneway(e[0]), 0);
     assert_eq!(a.set_edge_oneway(e[0], 1), 1, "double track refuses");
 }
@@ -271,24 +258,14 @@ fn loop_past(a: &mut TrackApi) -> [u32; 6] {
     let w = &mut a.w;
     let n = [node(w, 0.0, 0.0, 0), node(w, 2000.0, 0.0, 0), node(w, 5000.0, 600.0, 0), node(w, 5000.0, -600.0, 0), node(w, 8000.0, 0.0, 0), node(w, 10000.0, 0.0, 0)];
     let [s0, j, pa, pb, k, t] = n;
-    let e0 = edge(w, s0, j, &[], 0).unwrap();
+    single(w, s0, j, &[], 0).unwrap();
     let one = [
-        edge(w, j, pa, &[(2300.0, 0.0), (2900.0, 600.0)], 0).unwrap(),
-        edge(w, pa, k, &[(7100.0, 600.0), (7700.0, 0.0)], 0).unwrap(),
-        edge(w, k, pb, &[(7700.0, 0.0), (7100.0, -600.0)], 0).unwrap(),
-        edge(w, pb, j, &[(2900.0, -600.0), (2300.0, 0.0)], 0).unwrap(),
+        single(w, j, pa, &[(2300.0, 0.0), (2900.0, 600.0)], 0).unwrap(),
+        single(w, pa, k, &[(7100.0, 600.0), (7700.0, 0.0)], 0).unwrap(),
+        single(w, k, pb, &[(7700.0, 0.0), (7100.0, -600.0)], 0).unwrap(),
+        single(w, pb, j, &[(2900.0, -600.0), (2300.0, 0.0)], 0).unwrap(),
     ];
-    let et = edge(w, k, t, &[], 0).unwrap();
-    for e in [e0, et] {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
-    for &x in &one {
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
+    single(w, k, t, &[], 0).unwrap();
     for x in [s0, pa, pb, t] {
         station(w, x, 200);
     }
@@ -361,12 +338,7 @@ fn t5193_one_way_branch_tier_and_refusal() {
     station(&mut a.w, e, 200);
     // Single-track branch from j going east (converging into westbound track)
     let b = node(&mut a.w, 2600.0, 400.0, 0);
-    let e_br = edge(&mut a.w, j, b, &[(2000.0, 0.0)], 0).unwrap();
-    {
-        let mut d = a.w.net.edge_data(e_br).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        a.w.apply(Op::Edge { id: e_br, data: Some(d) }).unwrap();
-    }
+    let e_br = single(&mut a.w, j, b, &[(2000.0, 0.0)], 0).unwrap();
     station(&mut a.w, b, 200);
     // Make the branch one-way westbound (b -> j)
     assert_eq!(a.set_edge_oneway(e_br, 2), 0, "{}", a.issues());
@@ -396,12 +368,7 @@ fn t5356_oneway_effects_ignores_unrelated_lines() {
     // Separate southwest spur (like Kadaka tee), unused by `l_nw`.
     let sw_a = node(&mut a.w, -5000.0, -5000.0, 0);
     let sw_b = node(&mut a.w, -4000.0, -5000.0, 0);
-    let e_spur = edge(&mut a.w, sw_a, sw_b, &[], 0).unwrap();
-    {
-        let mut d = a.w.net.edge_data(e_spur).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        a.w.apply(Op::Edge { id: e_spur, data: Some(d) }).unwrap();
-    }
+    let e_spur = single(&mut a.w, sw_a, sw_b, &[], 0).unwrap();
     let nw_before = (a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone());
     assert!(a.oneway_effects(e_spur, 1).is_empty(), "unrelated line must not be warned on one-way");
     assert_eq!(a.set_edge_oneway(e_spur, 1), 0, "{}", a.issues());
@@ -433,12 +400,9 @@ fn t5356_relaxing_oneway_to_twoway_does_not_warn_or_reroute() {
 /// T-5356: relaxing a bundle track from one-way to two-way (`track_way_effects`) does not warn.
 #[test]
 fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
-    let (mut a, n, e) = triangle();
-    // Make e[0] double track (slot 0 AB, slot 1 BA), then flip slot 1 to AB so l's return goes round C.
-    let mut d = a.w.net.edge_data(e[0]).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(2);
-    a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
-    let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
+    // e[0] double track (slot 0 AB, slot 1 BA), then slot 1 flipped to AB so l's return goes round C.
+    let (mut a, n, _) = of_triangle(triangle_ab(crate::track::tracks::Tracks::new(2)));
+    let l =line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
     let e0 = (0..a.w.net.edge_count() as u32)
         .filter(|&x| a.w.net.edge_ok(x) && a.w.net.edge_tracks[x as usize] == 2)
         .min_by(|&p, &q| a.w.net.project(p, 1500.0, 0.0).1.total_cmp(&a.w.net.project(q, 1500.0, 0.0).1))

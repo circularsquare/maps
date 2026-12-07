@@ -156,18 +156,7 @@ fn t5415_candidate_at_its_turn_end() {
 
 /// A two-way single-track triangle A, B, C with a station at each corner: its nodes.
 fn triangle() -> (crate::track::world::TrackWorld, [u32; 3]) {
-    use crate::track::tests::{edge, node, station, world};
-    let mut w = world();
-    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    for (p, q, via) in [(0, 1, vec![]), (1, 2, vec![(5000.0, 0.0), (5000.0, 3000.0)]), (2, 0, vec![(-2000.0, 3000.0), (-2000.0, 0.0)])] {
-        let x = edge(&mut w, n[p], n[q], &via, 0).unwrap();
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(crate::track::world::Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
-    for &x in &n {
-        station(&mut w, x, 200);
-    }
+    let (w, n, _) = crate::track::tests::single_triangle();
     (w, n)
 }
 

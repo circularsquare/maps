@@ -1,17 +1,7 @@
 //! Tests for T-4864 M1: MovePlan for constructed track and stations.
 
 use super::*;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+use crate::track::wasm::test_util::{api_no_auto as api, free};
 
 /// Helper: build a straight 4 km double-track piece (0,0)-(4000,0) with two anchor stations and a
 /// running line, then construct it. Returns `(api, edge, west_st, east_st, line)`.

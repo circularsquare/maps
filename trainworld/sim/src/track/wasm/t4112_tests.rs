@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::track::geom::height_at;
+use crate::track::wasm::test_util::live as alive;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -20,9 +21,6 @@ fn water(a: &mut TrackApi, x0: f64, x1: f64) {
     let (bx, _) = base(a);
     a.w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > bx + x0 && x < bx + x1));
     a.w.reload();
-}
-fn alive(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 /// The height at each place along the old alignment, read off the piece nearest there now: the largest difference.
 fn moved(a: &TrackApi, pieces: &[crate::track::geom::Piece], vert: &[[f64; 2]], len: f64) -> f64 {

@@ -3,6 +3,7 @@
 use super::*;
 use crate::track::net::conns::NodeEnd;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
+use crate::track::wasm::test_util::free;
 
 /// Furthest apart, m, a line's polyline may be across one entry to the next.
 const JOIN_M: f64 = 0.5;
@@ -15,9 +16,6 @@ fn api() -> TrackApi {
     a
 }
 
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
 fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
 }

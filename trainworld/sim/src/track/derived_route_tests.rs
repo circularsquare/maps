@@ -257,16 +257,8 @@ fn t4037_turn_at_middle_anchor_as_split() {
 #[test]
 fn t4037_loop_closing_at_anchor_as_split() {
     use super::super::super::net::LoopKind;
-    let make = || {
-        let mut w = barbell();
-        // T-5049: real loops only — barbell's teardrop loop reverses on the stem at B, so stem pieces are single track.
-        for e in [0u32, 1] {
-            let mut d = w.net.edge_data(e).unwrap();
-            d.tracks = super::super::super::tracks::Tracks::new(1);
-            w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-        }
-        w
-    };
+    // T-5049: real loops only — barbell's teardrop loop reverses on the stem at B, so stem pieces are single track.
+    let make = || barbell_stem(1);
     let (split, cut, m) = twins_of(make, 3, 2000.0);
     let mut out = vec![];
     for w in [split, cut] {
@@ -306,13 +298,19 @@ fn twins_of(make: fn() -> TrackWorld, e: u32, s: f64) -> (TrackWorld, TrackWorld
 
 /// A0 - B - J and a loop J - K - J (stop_pass_tests' barbell), B to J one piece 3 km long, stations at A0, B and K.
 fn barbell() -> TrackWorld {
+    barbell_stem(2)
+}
+
+/// `barbell` with `stem` tracks on A0 - B - J.
+fn barbell_stem(stem: u8) -> TrackWorld {
     let mut w = world();
     let a0 = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
     let j = node(&mut w, 1000.0, 0.0, 0);
     let k = node(&mut w, 2000.0, 750.0, 0);
-    edge(&mut w, a0, b, &[], 0).unwrap();
-    edge(&mut w, b, j, &[], 0).unwrap();
+    let stem = super::super::super::tracks::Tracks::new(stem);
+    edge_with(&mut w, a0, b, &[], 0, stem.clone(), true).unwrap();
+    edge_with(&mut w, b, j, &[], 0, stem, true).unwrap();
     edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
     edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
     for n in [a0, b, k] {

@@ -63,17 +63,13 @@ use super::super::upgrades;
 use super::super::world::{Op, TrackWorld};
 
 fn turnback_fixture(single: bool, pass: bool) -> (TrackWorld, u32, u32, u32) {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{edge_with, line, node, station, world};
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 3000.0, 0.0, 0);
     let c = node(&mut w, 6000.0, 0.0, 0);
     for (x, y) in [(a, b), (b, c)] {
-        let e = edge(&mut w, x, y, &[], 0).unwrap();
-        if single {
-            let mut d = w.net.edge_data(e).unwrap(); d.tracks = crate::track::tracks::Tracks::new(1);
-            w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-        }
+        edge_with(&mut w, x, y, &[], 0, Tracks::new(if single { 1 } else { 2 }), true).unwrap();
     }
     for n in [a, b, c] { station(&mut w, n, 200); }
     let stops = if pass { vec![a, c] } else { vec![a, b, c] };
@@ -153,15 +149,12 @@ fn single_track_platform_shares_stops_and_a_short_turn_has_its_own_pool() {
 /// SINGLE_TRACK_MARGIN_S, both directions together, so 2 km takes about 8 trains an hour each way.
 #[test]
 fn two_km_of_two_way_single_track_takes_about_eight_trains_an_hour_each_way() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     assert_eq!(SINGLE_TRACK_MARGIN_S, 120.0);
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 2000.0, 0.0, 0);
-    let e = edge(&mut w, a, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    single(&mut w, a, b, &[], 0).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
     let only = line(&mut w, &[a, b], [5.0, 0.0, 0.0]);
@@ -183,14 +176,11 @@ fn two_km_of_two_way_single_track_takes_about_eight_trains_an_hour_each_way() {
 /// keep the margin from, so it never fills the stretch; with two trains the margin counts again.
 #[test]
 fn a_lone_train_on_single_track_keeps_no_margin_from_itself() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 2000.0, 0.0, 0);
-    let e = edge(&mut w, a, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    single(&mut w, a, b, &[], 0).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
     let l = line(&mut w, &[a, b], [5.0, 0.0, 0.0]);
@@ -215,17 +205,14 @@ fn a_lone_train_on_single_track_keeps_no_margin_from_itself() {
 /// stretch still queues with it. The cap's limit counts the margin for a lone train too.
 #[test]
 fn a_line_alone_on_single_track_does_not_queue_against_itself() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{edge, line, node, single, station, world};
     // 30 km of double track, then 2 km of single track to the end: two and three trains fit
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let c = node(&mut w, 30000.0, 0.0, 0);
     let b = node(&mut w, 32000.0, 0.0, 0);
     edge(&mut w, a, c, &[], 0).unwrap();
-    let e = edge(&mut w, c, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    single(&mut w, c, b, &[], 0).unwrap();
     for n in [a, c, b] {
         station(&mut w, n, 200);
     }
@@ -254,14 +241,11 @@ fn a_line_alone_on_single_track_does_not_queue_against_itself() {
 /// the stretch rather than leave it over full with the line counted as held.
 #[test]
 fn a_second_train_on_a_lone_shuttle_cuts_it_to_the_stretch() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0);
     let b = node(&mut w, 5000.0, 0.0, 0);
-    let e = edge(&mut w, a, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    single(&mut w, a, b, &[], 0).unwrap();
     station(&mut w, a, 200);
     station(&mut w, b, 200);
     let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
@@ -447,12 +431,10 @@ fn opposite_short_turns_share_one_pool_at_a_station() {
 
 #[test]
 fn double_track_blueprint_cannot_double_single_track_terminal_capacity() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     let mut w = world();
     let a = node(&mut w, 0.0, 0.0, 0); let b = node(&mut w, 3000.0, 0.0, 0);
-    let e = edge(&mut w, a, b, &[], 0).unwrap();
-    let mut d = w.net.edge_data(e).unwrap(); d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    single(&mut w, a, b, &[], 0).unwrap();
     station(&mut w, a, 200); station(&mut w, b, 200); line(&mut w, &[a,b], [8.0,4.0,2.0]);
     let c = node(&mut w, 6000.0, 0.0, 0); let extension = w.net.alloc_edge();
     w.apply(Op::Edge { id: extension, data: Some(super::super::net::EdgeData { a:b,b:c,tracks: Tracks::new(2),pis:vec![],built:false,off:false,thru:vec![],kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
@@ -1059,18 +1041,16 @@ fn high_speed_behind_ordinary_trains() {
 fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     use super::super::compile::{WAY_AB, WAY_BA};
     use super::super::net::{entry, path_dir, path_edge, Join};
-    use super::super::tests::{edge, node, station, world};
+    use super::super::tests::{edge, edge_with, node, station, world};
     use super::super::tracks::TrackRec;
     let mut w = world();
     let (s1, a, b, s2) = (node(&mut w, -1000.0, 0.0, 0), node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 5000.0, 0.0, 0));
     let (c, d) = (node(&mut w, 2000.0, -2000.0, 0), node(&mut w, 2000.0, 2000.0, 0));
     edge(&mut w, s1, a, &[], 0).unwrap();
     edge(&mut w, b, s2, &[], 0).unwrap();
-    let wide = edge(&mut w, a, b, &[], 0).unwrap();
+    let four = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    let wide = edge_with(&mut w, a, b, &[], 0, four, true).unwrap();
     let cross = edge(&mut w, c, d, &[], 0).unwrap();
-    let mut data = w.net.edge_data(wide).unwrap();
-    data.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
-    w.apply(Op::Edge { id: wide, data: Some(data) }).unwrap();
     for n in [s1, s2, c, d] {
         station(&mut w, n, 200);
     }
@@ -1126,15 +1106,12 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
 /// genuinely over-capacity fixed rate still trips `rho > 1`.
 #[test]
 fn single_track_counts_never_exceed_unit_rho_after_fill() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     for len in [2000.0_f64, 3500.0] {
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
         let b = node(&mut w, len, 0.0, 0);
-        let e = edge(&mut w, a, b, &[], 0).unwrap();
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        single(&mut w, a, b, &[], 0).unwrap();
         station(&mut w, a, 200);
         station(&mut w, b, 200);
         let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);
@@ -1170,15 +1147,12 @@ fn single_track_counts_never_exceed_unit_rho_after_fill() {
 /// `rho = 1.0 + 1e-9` (which previously tripped `own_over`).
 #[test]
 fn fill_cut_rate_cast_to_f32_does_not_overshoot_capacity() {
-    use super::super::tests::{edge, line, node, station, world};
+    use super::super::tests::{line, node, single, station, world};
     for len in [1700.0_f64, 2000.0, 2300.0, 2700.0, 3100.0, 3500.0] {
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
         let b = node(&mut w, len, 0.0, 0);
-        let e = edge(&mut w, a, b, &[], 0).unwrap();
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        single(&mut w, a, b, &[], 0).unwrap();
         station(&mut w, a, 200);
         station(&mut w, b, 200);
         let l = line(&mut w, &[a, b], [2.0, 0.0, 0.0]);

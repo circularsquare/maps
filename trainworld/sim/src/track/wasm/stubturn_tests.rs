@@ -3,17 +3,8 @@
 
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
-
-pub(crate) fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+pub(crate) use crate::track::wasm::test_util::api_no_auto as api;
+use crate::track::wasm::test_util::free;
 
 /// The piece of 2+ tracks under (x, 0).
 pub(crate) fn edge_at(a: &TrackApi, x: f64) -> u32 {

@@ -4,17 +4,12 @@ use super::*;
 use crate::track::capacity::junction_crosses;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
+use crate::track::wasm::test_util::{at_node, ends, free, node_near};
 
 fn api(right_hand: bool) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
     a.set_cash(1e9);
     a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
 }
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap()
@@ -256,14 +251,6 @@ fn near_track(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
     let e = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap();
     let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
     [2.0, e as f64, px, py, 0.0]
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
 }
 fn singles(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect()

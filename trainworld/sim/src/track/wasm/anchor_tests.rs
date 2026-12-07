@@ -4,19 +4,8 @@
 
 use super::*;
 use crate::track::net::{path_edge, path_part, PathEntry};
+use crate::track::wasm::test_util::{api_no_auto as api, ends, free};
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
 fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
@@ -660,9 +649,9 @@ fn t4870_removal_spans_are_what_goes() {
 
     // T-5164 on one side of a node station
     let mut a = api();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let m = node_near(&a, 2000.0, 0.0);
-    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let all = pieces(&a);
     assert_eq!(all.len(), 2);
     for &e in &all {

@@ -1,12 +1,6 @@
 //! T-1898: a drag keeps the speed track was drawn for, and a selection's track type.
 use super::*;
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+use crate::track::wasm::test_util::{api_bare as api, free};
 
 /// A 1 km straight from the origin, then at `kmh` a tangent arc from its east end through a click
 /// 5 km off at 25 degrees (radius about 5,915 m, set since it is over 1,796). The east joint and

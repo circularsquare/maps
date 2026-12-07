@@ -4,21 +4,8 @@ use super::*;
 use crate::track::compile::WAY_AB;
 use crate::track::net::RunStop;
 use crate::track::vias::Via;
+use crate::track::wasm::test_util::{api_rich as api, ends, free};
 use crate::track::wasm::TrackApi;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
 
 fn st_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;

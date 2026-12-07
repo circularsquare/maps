@@ -2,21 +2,8 @@
 
 use super::*;
 use crate::track::capacity::junction_crosses;
+use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive};
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn alive(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 /// The node nearest (x, y) with 3+ edge ends.
 fn junction_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
@@ -341,11 +328,10 @@ fn t3170_high_speed_flyover() {
     // T-3352: two-way single high-speed track is allowed
     let mut a = api();
     a.set_route_hsr(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let e = alive(&a)[0];
-    let mut d = a.w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    assert!(a.w.net.set_edge(e, Some(d)).is_ok());
+    let net = &a.w.net;
+    assert!(net.edge_tracks[e as usize] == 1 && net.edge_kind[e as usize].is_hsr() && net.oneway_of(e) == 0);
 }
 
 /// T-3120: a flyover needs no main behind the point clicked, and its length along the main is

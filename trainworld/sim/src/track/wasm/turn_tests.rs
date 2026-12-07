@@ -2,7 +2,7 @@
 //! `open_loop`).
 
 use super::*;
-use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
+use crate::track::tests::{edge, edge_with, node, station, terminals_at_dead_ends, world};
 
 fn api(w: TrackWorld) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -16,6 +16,11 @@ fn api(w: TrackWorld) -> TrackApi {
 /// than a 180 s turnaround), leaving J on its east side both ways. With `west`, the same loop
 /// mirrored at Jw past A, with no station on it.
 pub(super) fn teardrop(west: bool) -> (TrackWorld, [u32; 5]) {
+    teardrop_loop(west, 2)
+}
+
+/// `teardrop` with `tracks` on the loop at J (J - K and K - J).
+pub(super) fn teardrop_loop(west: bool, tracks: u8) -> (TrackWorld, [u32; 5]) {
     let mut w = world();
     let a = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
@@ -25,8 +30,9 @@ pub(super) fn teardrop(west: bool) -> (TrackWorld, [u32; 5]) {
     edge(&mut w, a, b, &[], 0).unwrap();
     edge(&mut w, b, m, &[], 0).unwrap();
     edge(&mut w, m, j, &[], 0).unwrap();
-    edge(&mut w, j, k, &[(600.0, 0.0)], 0).unwrap();
-    edge(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0).unwrap();
+    let tracks = crate::track::tracks::Tracks::new(tracks);
+    edge_with(&mut w, j, k, &[(600.0, 0.0)], 0, tracks.clone(), true).unwrap();
+    edge_with(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0, tracks, true).unwrap();
     if west {
         let jw = node(&mut w, -4500.0, 0.0, 0);
         let x = node(&mut w, -5000.0, 375.0, 0);

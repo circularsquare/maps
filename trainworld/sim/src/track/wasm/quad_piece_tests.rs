@@ -2,16 +2,13 @@
 
 use super::*;
 use crate::track::net::PlatformAt;
+use crate::track::wasm::test_util::live;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     a
-}
-
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 
 fn free(x0: f64, y0: f64, x1: f64, y1: f64) -> [f64; 10] {

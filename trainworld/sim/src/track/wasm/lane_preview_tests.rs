@@ -1,21 +1,8 @@
 //! T-3134: a preview's answer says each segment's track count, so the ghost draws single track as single.
 
 use super::*;
+use crate::track::wasm::test_util::{api_rich as api, ends, free, live as alive};
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn alive(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 fn aligned(a: &TrackApi) {
     assert_eq!(a.preview_render_lanes().len(), a.preview_render_speeds().len());
 }

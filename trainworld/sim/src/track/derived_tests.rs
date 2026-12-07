@@ -4,7 +4,7 @@
 
 use super::super::capacity::Resource;
 use super::super::params::SLOTS;
-use super::super::tests::{edge, edit_line, line, node, station, world};
+use super::super::tests::{edge, edge_with, edit_line, line, node, single, station, world};
 use super::super::world::{Op, TrackWorld};
 use super::*;
 
@@ -21,14 +21,12 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
     let x1 = node(&mut w, 4600.0, -2500.0, 0);
     let x2 = node(&mut w, 4600.0, 2500.0, 0);
     edge(&mut w, b0, a, &[], 0).unwrap();
-    let ac = edge(&mut w, a, c, if curved { &[(2000.0, 0.0), (3000.0, 1000.0), (4000.0, 0.0)] } else { &[] }, 0).unwrap();
+    let ac_pis: &[(f64, f64)] = if curved { &[(2000.0, 0.0), (3000.0, 1000.0), (4000.0, 0.0)] } else { &[] };
+    let ac = edge_with(&mut w, a, c, ac_pis, 0, super::super::tracks::Tracks::new(if single { 1 } else { 2 }), true).unwrap();
     edge(&mut w, c, d, &[], 0).unwrap();
     edge(&mut w, x1, x2, &[], 0).unwrap();
     let mut data = w.net.edge_data(ac).unwrap();
     data.limit = 150;
-    if single {
-        data.tracks = super::super::tracks::Tracks::new(1);
-    }
     w.apply(Op::Edge { id: ac, data: Some(data) }).unwrap();
     for n in [b0, a, c, d, x1, x2] {
         station(&mut w, n, 200);
@@ -230,12 +228,7 @@ fn t4032_place_kept_when_single_is_doubled() {
     let mut w = world();
     // (the doubled piece is a middle one: a double end the line turns at would need a turnback)
     let ns: Vec<u32> = (0..4).map(|i| node(&mut w, i as f64 * 3000.0, 0.0, 0)).collect();
-    let es: Vec<u32> = (0..3).map(|i| edge(&mut w, ns[i], ns[i + 1], &[], 0).unwrap()).collect();
-    for &e in &es {
-        let mut d = w.net.edge_data(e).unwrap();
-        d.tracks = super::super::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-    }
+    let es: Vec<u32> = (0..3).map(|i| single(&mut w, ns[i], ns[i + 1], &[], 0).unwrap()).collect();
     for &n in &ns {
         station(&mut w, n, 200);
     }

@@ -1,10 +1,8 @@
 use super::*;
 use crate::track::wasm::stations::TEMPLATE_ISLAND;
+use crate::track::wasm::test_util::live;
 use std::f64::consts::FRAC_1_SQRT_2;
 
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 fn nearest(a: &TrackApi, edges: &[u32], x: f64, y: f64) -> u32 {
     *edges.iter().min_by(|&&p, &&q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1)).unwrap()
 }

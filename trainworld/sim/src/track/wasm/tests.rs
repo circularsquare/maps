@@ -1,11 +1,5 @@
 use super::*;
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+use crate::track::wasm::test_util::{api_bare as api, free, live as live_edges};
 
 /// T-244: the corners of a stroke, and the same stroke as one edge (set directly).
 const CLICKS: [(f64, f64); 4] = [(1500.0, 300.0), (2600.0, -400.0), (4800.0, 1200.0), (6200.0, 900.0)];
@@ -21,9 +15,6 @@ fn one_edge(pis: &[f64]) -> (TrackApi, u32) {
     assert_eq!(b.set_node(n1, 7600.0, 2400.0, 0.0, false), 0);
     assert_eq!(b.set_edge(e, n0, n1, 2, pis), 0, "{}", b.issues());
     (b, e)
-}
-fn live_edges(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 /// Every drawn point of `a`'s track lies on `b`'s edge `e`, and their lengths agree.
 fn same_track(a: &TrackApi, b: &TrackApi, e: u32, tol: f64) {

@@ -2,12 +2,7 @@
 
 use super::*;
 use crate::track::lv::Lv;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a
-}
+use crate::track::wasm::test_util::{api_no_xo as api, live};
 
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
 fn run() -> (TrackApi, [u32; 2], u32) {
@@ -21,10 +16,6 @@ fn run() -> (TrackApi, [u32; 2], u32) {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[line as usize].running);
     (a, st, line)
-}
-
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 
 /// Stations S0, S1, ... placed on the track (`add_station` kind 3) at each `x` along y = 0, their nodes.

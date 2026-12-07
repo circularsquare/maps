@@ -2,12 +2,7 @@
 
 use super::*;
 use crate::track::capacity::ResKind;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a
-}
+use crate::track::wasm::test_util::{api_no_xo as api, ends, free, live, node_near};
 
 /// A built 8 km run of `tracks`, a station 1 km from each end and a line over it.
 fn run(tracks: u8) -> (TrackApi, [u32; 2], u32) {
@@ -53,10 +48,6 @@ fn run_stations(tracks: u8, kind: u8, one: [bool; 2]) -> (TrackApi, [u32; 2], u3
     let line = a.new_line_id();
     assert_eq!(a.set_line_with_trains(line, &st, 2, 1, 0, 30.0, 180.0, 0, 0, "Test".into()), 0, "{}", a.issues());
     (a, st, line)
-}
-
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 
 fn singles(a: &TrackApi) -> usize {
@@ -265,22 +256,11 @@ fn a_piece_with_a_planned_track_keeps_its_count_and_says_why() {
 
 // ---- T-3321: double track rebuilt as single
 
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap()
 }
 fn on_edge(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
     [2.0, edge_at(a, x, y) as f64, x, y, 0.0]
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
 }
 /// The live pieces of double track whose two ends both lie on y = `y` (within a metre).
 fn on_line(a: &TrackApi, y: f64) -> Vec<u32> {

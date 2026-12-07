@@ -612,7 +612,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   holds them loads each diagonal as a plain piece of its own track count with a 50 km/h piece limit (`save::OLD_CROSSOVER_KMH`),
   left out of the legacy bundle search (`Network::loaded_crossovers`, cleared after it), so its trains run as before. The pieces
   are priced, built, removed and kept as any other track (nothing is paired any more); a crossing between the two diagonals is an
-  ordinary flat crossing. `wasm/old_crossover.save` and `old_crossover_keeps_its_figures` hold one.
+  ordinary flat crossing. `save/tests.rs` (`old_crossovers_stay_out_of_bundles_through_a_frame_conversion`) holds one.
 - **Junctions** (T-080): with the ramp switch off, a new junction is built flat (the branch crosses
   the other direction's track at the same level: cheaper, trains may wait for each other).
 - **Flyovers** (T-3092, T-3120, T-3169, T-3170, T-3188, T-3969, T-5246, `wasm/flyover.rs`): with the ramp switch on, a

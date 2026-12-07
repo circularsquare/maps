@@ -6,27 +6,8 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, path_dir, path_key};
 use crate::track::tracks::TrackRec;
+use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near};
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
-}
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
@@ -108,21 +89,15 @@ fn t4034_the_app_is_told_each_entrys_track() {
     assert!(b.load(&a.save()));
     assert_eq!(lines.map(|l| b.line_path_tracks(l)), lines.map(|l| a.line_path_tracks(l)), "a load keeps them");
     // double track only: nothing to tell
-    let (mut c, _, _) = four_tracks();
-    for p in quads {
-        let mut d = c.w.net.edge_data(p).unwrap();
-        d.tracks = Tracks::new(2);
-        assert_eq!(c.run(Op::Edge { id: p, data: Some(d) }), 0, "{}", c.issues());
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(8000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let [w, e] = [0.0, 8000.0].map(|x| node_near(&c, x, 0.0));
+    for n in [w, e] {
+        let (px, py) = (c.w.net.node_x[n as usize], c.w.net.node_y[n as usize]);
+        assert_eq!(c.add_station(1, n, px, py, 200, "S".into()), 0, "{}", c.issues());
     }
-    for l in lines {
-        assert!(c.line_path_tracks(l).is_empty() && c.line_back_tracks(l).is_empty() && !c.line_path(l).is_empty());
-    }
-}
-
-/// Not a check: writes `four_tracks` as a save to `TW_T4034_SAVE` for the play check (no tool lays four tracks yet).
-#[test]
-#[ignore]
-fn t4034_write_fixture() {
-    let (a, _, _) = four_tracks();
-    std::fs::write(std::env::var("TW_T4034_SAVE").expect("TW_T4034_SAVE"), a.save()).unwrap();
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    let l = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(l, &[w, e], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", c.issues());
+    assert!(c.line_path_tracks(l).is_empty() && c.line_back_tracks(l).is_empty() && !c.line_path(l).is_empty());
 }

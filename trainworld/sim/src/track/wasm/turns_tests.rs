@@ -1,16 +1,7 @@
 //! T-5420: a line's crossovers (`turns.rs`) paid for on finalizing, and laid loading a save from before them.
 
 use super::*;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+use crate::track::wasm::test_util::{api_rich as api, free};
 
 fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;

@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::net::LoopKind;
-use crate::track::tests::{edge, line, node, station, world};
+use crate::track::tests::line;
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -14,21 +14,7 @@ fn api() -> TrackApi {
 
 /// Single track round a triangle A, B, C (edges AB, BC, CA, a to b as named), a station at each corner.
 fn triangle() -> (TrackApi, [u32; 3], [u32; 3]) {
-    let mut w = world();
-    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    let e = [
-        edge(&mut w, n[0], n[1], &[], 0).unwrap(),
-        edge(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
-        edge(&mut w, n[2], n[0], &[(-2000.0, 3000.0), (-2000.0, 0.0)], 0).unwrap(),
-    ];
-    for &x in &e {
-        let mut d = w.net.edge_data(x).unwrap();
-        d.tracks = crate::track::tracks::Tracks::new(1);
-        w.apply(Op::Edge { id: x, data: Some(d) }).unwrap();
-    }
-    for &x in &n {
-        station(&mut w, x, 200);
-    }
+    let (w, n, e) = crate::track::tests::single_triangle();
     let mut a = api();
     a.w = w;
     (a, n, e)

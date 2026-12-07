@@ -1,8 +1,6 @@
 use super::super::params::{HIGH, LOW, SLOTS};
 use super::super::service::Trip;
-use super::super::tests::{edge, headway_line, node, set_headway, station, terminals_at_dead_ends, world};
-use super::super::net::EdgeData;
-use super::super::tracks::Tracks;
+use super::super::tests::{edge, headway_line, node, set_headway, single, station, terminals_at_dead_ends, world};
 use super::super::world::{Op, TrackWorld};
 
 /// A line's departures on run `run` from 07:40 to 09:20 of day 1.
@@ -127,8 +125,7 @@ fn held_rows_last_through_a_save_and_a_removal_undone() {
 fn a_master_save_with_held_rows_opens_here() {
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0)];
-    let e = edge(&mut w, n[0], n[1], &[], 0).unwrap();
-    w.apply(Op::Edge { id: e, data: Some(EdgeData { tracks: Tracks::new(1), ..w.net.edge_data(e).unwrap() }) }).unwrap();
+    single(&mut w, n[0], n[1], &[], 0).unwrap();
     for &x in &n { station(&mut w, x, 200); }
     headway_line(&mut w, &n, [2.0, 2.0, 1.0]);
     let b = headway_line(&mut w, &n, [2.0, 2.0, 1.0]);

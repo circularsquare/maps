@@ -1,20 +1,13 @@
 use super::draw::PLAT_TURNOUT_CLEAR;
 use super::offset_tests::stored_ends;
 use super::*;
+use crate::track::wasm::test_util::{ends, free};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e4);
     a.set_route_tangent(true);
     a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
 }
 
 fn node(n: u32) -> [f64; 5] {

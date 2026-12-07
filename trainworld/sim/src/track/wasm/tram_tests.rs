@@ -1,18 +1,10 @@
 //! T-2926: tram track drawn by hand, its stops, its fleet and how it meets rail track.
 use super::*;
+use crate::track::wasm::test_util::{api_bare as api, free, live};
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
 fn route(a: &mut TrackApi, from: (f64, f64), to: (f64, f64), tracks: u8) -> u32 {
     let ends: Vec<f64> = free(from.0, from.1).iter().chain(free(to.0, to.1).iter()).copied().collect();
     a.add_route(&ends, &[], tracks, false)
-}
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
 }
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     let net = &a.w.net;

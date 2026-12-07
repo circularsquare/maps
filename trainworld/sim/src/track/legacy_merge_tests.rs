@@ -288,21 +288,22 @@ fn t5427_eased_pieces_merge_with_their_profiles() {
             let p0 = node(&mut w, 0.0, 0.0, 0);
             let m = node(&mut w, 3000.0, 0.0, 0);
             let p1 = node(&mut w, 6000.0, 0.0, 0);
-            let a = if rev_a { edge(&mut w, m, p0, &[], 0) } else { edge(&mut w, p0, m, &[], 0) }.unwrap();
-            let b = if rev_b { edge(&mut w, p1, m, &[], 0) } else { edge(&mut w, m, p1, &[], 0) }.unwrap();
-            // distinct records on every track of each piece, so none merge at the joint
-            for (q, sign) in [(a, 1.0), (b, -1.0)] {
-                let mut d = w.net.edge_data(q).unwrap();
-                let eases: Vec<TrackEase> = d.tracks.recs().iter().flat_map(|r| {
+            // distinct records on every track of each piece, so none merge at the joint; laid with them
+            let eased = |w: &mut crate::track::world::TrackWorld, from: u32, to: u32, sign: f64| {
+                let mut tracks = Tracks::new(2);
+                let eases: Vec<TrackEase> = tracks.recs().iter().flat_map(|r| {
                     (0..per).map(move |i| {
                         let x = 100.0 + 300.0 * i as f64;
                         TrackEase::from_m(r.key, [sign * 0.01 * (i + 1) as f64, 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], Shape::of(2))
                     })
                 }).collect();
-                d.tracks.set_eases(eases.clone());
-                w.apply(Op::Edge { id: q, data: Some(d) }).unwrap();
+                tracks.set_eases(eases.clone());
+                let q = crate::track::tests::edge_with(w, from, to, &[], 0, tracks, true).unwrap();
                 assert_eq!(w.net.edge_recs[q as usize].eases(), &eases[..], "{what}: stored as given");
-            }
+                q
+            };
+            if rev_a { eased(&mut w, m, p0, 1.0) } else { eased(&mut w, p0, m, 1.0) };
+            if rev_b { eased(&mut w, p1, m, -1.0) } else { eased(&mut w, m, p1, -1.0) };
             for n in [p0, m, p1] {
                 station(&mut w, n, 200);
             }

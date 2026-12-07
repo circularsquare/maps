@@ -2,27 +2,8 @@
 //! trip, by the run along its leg, wherever it was clicked in.
 
 use super::*;
+use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near};
 
-fn api(right_hand: bool) -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
-}
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
     let e = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap();
@@ -619,7 +600,6 @@ fn t3651_side_platforms_beside_passing_tracks() {
     for right_hand in [true, false] {
         for order in 0..2 {
             let (mut a, [_, q, n, s]) = pair(right_hand, 40.0);
-            a.auto_turnbacks = true;
             let p0 = node_near(&a, 0.0, 0.0);
             assert_eq!(a.add_route(&ends(free(-1500.0, 0.0), at_node(&a, p0)), &[], 1, false), 0, "{}", a.issues());
             let t = end_stop(&mut a, -1500.0, 0.0);
@@ -832,7 +812,6 @@ fn t3672_lines_saved_before_the_rule_load() {
         let what = format!("right hand {right_hand}, level {level}");
         let (mut a, [p, q, n, s], by) = split_bypass(right_hand, 80.0, Some(true));
         legacy_auto_conns(&mut a);
-        a.auto_turnbacks = true;
         // the north side as master ran it: both ways
         let net = &a.w.net;
         let north: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_way(e) != 0 && (net.node_y[net.edge_a[e as usize] as usize] + net.node_y[net.edge_b[e as usize] as usize]) > 0.0).collect();
@@ -861,43 +840,6 @@ fn t3672_lines_saved_before_the_rule_load() {
             }
             for (r, run) in b.w.svc.lines[l as usize].runs.iter().enumerate() {
                 assert!(net.path_reversals(&run.piece_path(net)).is_empty(), "{what}: line {l} {:?} run {r} turns back", net.line_stops(l));
-            }
-        }
-    }
-}
-
-/// Probe: a real save's rail lines (`T3565_NET`, from `python trainworld/checks/save_net.py <save>
-/// <out>`), one line each: id, name, broken, stops, both runs' lengths and reversals, round trip.
-///   cargo test --release oneleg_probe -- --ignored --nocapture
-#[test]
-#[ignore]
-fn oneleg_probe() {
-    let raw = std::fs::read(std::env::var("T3565_NET").expect("T3565_NET")).unwrap();
-    let mut a = TrackApi::new(-66.9, 10.5, true);
-    assert!(a.load(&super::save::convert_frame(&raw, FrameKind::Merc).unwrap()));
-    let net = &a.w.net;
-    let name = |n: u32| if net.platform_len(n) > 0 { net.station_name(n).to_string() } else { format!("#{n}") };
-    let verbose = std::env::var("T3565_PATHS").is_ok();
-    for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
-            continue;
-        }
-        let ls = &a.w.svc.lines[l as usize];
-        let runs: Vec<String> = ls.runs.iter().map(|r| format!("{:.0} m {:.0} s rev {}", r.len, r.free.duration, net.path_reversals(&r.piece_path(net)).len())).collect();
-        println!(
-            "PROBE line {l} {:?} broken {} hand {} stops {:?} runs {:?} round {:.0}",
-            net.line_name[l as usize],
-            net.line_broken[l as usize],
-            net.line_hand[l as usize],
-            net.line_stops(l).iter().map(|&s| name(s)).collect::<Vec<_>>(),
-            runs,
-            ls.round_trip[0]
-        );
-        if verbose {
-            for (r, run) in ls.runs.iter().enumerate() {
-                let nodes: Vec<String> = run.nodes.iter().map(|&n| name(n)).filter(|s| !s.starts_with('#')).collect();
-                let away: Vec<String> = run.away.iter().map(|x| name(x.1)).collect();
-                println!("  run {r} {:?} pass {:?} away {:?}", nodes, run.pass, away);
             }
         }
     }

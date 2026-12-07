@@ -8,13 +8,10 @@
 //! refusals over plain joints.
 //!   cargo test --manifest-path sim/Cargo.toml --release station_sweep -- --ignored --nocapture
 use super::*;
+use crate::track::wasm::test_util::live;
 use std::collections::BTreeMap;
 
 const PLATFORM: u16 = 200;
-
-fn live(a: &TrackApi) -> Vec<u32> {
-    (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
-}
 
 /// What a joint between `cur` and the next piece at `node` is, for a platform reaching over it.
 fn joint_kind(a: &TrackApi, node: u32, cur: u32) -> (&'static str, Option<(u32, u32)>) {

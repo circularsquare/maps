@@ -717,5 +717,5 @@ impl TrackApi {
     }
 }
 
-#[cfg(test)]
-mod tests;
+#[cfg(test)] mod tests;
+#[cfg(test)] #[path = "wasm/tests/util.rs"] pub(crate) mod test_util;

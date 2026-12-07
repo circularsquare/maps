@@ -2,17 +2,7 @@
 
 use super::*;
 use crate::track::wasm::stations::TEMPLATE_SINGLE;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
-
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
+use crate::track::wasm::test_util::{api_no_auto as api, free, node_near};
 
 fn node_pt(n: u32, x: f64, y: f64) -> [f64; 5] {
     [1.0, n as f64, x, y, 0.0]
@@ -27,12 +17,6 @@ fn find_station(a: &TrackApi, name: &str) -> u32 {
     (0..net.node_count() as u32)
         .find(|&n| net.node_ok(n) && net.station_name(n) == name)
         .unwrap_or_else(|| panic!("station {name} not found"))
-}
-
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let net = &a.w.net;
-    let d = |k: u32| (net.node_x[k as usize] - x).hypot(net.node_y[k as usize] - y);
-    (0..net.node_count() as u32).filter(|&k| net.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
 }
 
 fn multi_edge_containing(a: &TrackApi, x: f64) -> u32 {

@@ -4,14 +4,7 @@
 use super::*;
 use super::stubturn_tests::{api, continuous, cycle, cycle_back};
 use crate::track::net::{Cycle, Network, PathEntry, RoutedBack, StopRules};
-use crate::track::tests::{edge, node, station as node_station, world};
-
-/// Make piece `e` single track.
-fn single(w: &mut crate::track::world::TrackWorld, e: u32) {
-    let mut d = w.net.edge_data(e).unwrap();
-    d.tracks = crate::track::tracks::Tracks::new(1);
-    w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
-}
+use crate::track::tests::{edge, node, single, station as node_station, world};
 
 /// Tallinn (section 3.0): a double from J (0, 0) east to a track end at `end_x`, through Suur-Paala at `s_x` where
 /// given, one way each track (right-hand: the south one eastbound) unless `two_way`; at J a one-way single loop leaves
@@ -30,13 +23,10 @@ pub(crate) fn tallinn(two_way: bool, s_x: Option<f64>, end_x: f64) -> (TrackApi,
     };
     // each loop piece leaves along J's / its tee's axis (`NodeHeading`)
     let lp = [
-        edge(&mut w, j, p, &[(-100.0, 0.0)], 0).unwrap(),
-        edge(&mut w, p, pu, &[(-1100.0, 600.0), (-2000.0, 600.0), (-2000.0, -600.0), (-1100.0, -600.0)], 0).unwrap(),
-        edge(&mut w, pu, j, &[(-100.0, 0.0)], 0).unwrap(),
+        single(&mut w, j, p, &[(-100.0, 0.0)], 0).unwrap(),
+        single(&mut w, p, pu, &[(-1100.0, 600.0), (-2000.0, 600.0), (-2000.0, -600.0), (-1100.0, -600.0)], 0).unwrap(),
+        single(&mut w, pu, j, &[(-100.0, 0.0)], 0).unwrap(),
     ];
-    for &e in &lp {
-        single(&mut w, e);
-    }
     for n in [p, pu].into_iter().chain(s_x.map(|_| s)) {
         node_station(&mut w, n, 200);
     }
@@ -66,12 +56,9 @@ fn heathrow_with(hc_station: bool) -> (TrackApi, [u32; 3]) {
     }
     let t4 = node(&mut w, 1600.0, -300.0, 0);
     let lp = [
-        edge(&mut w, n[2], t4, &[(1100.0, 0.0)], 0).unwrap(),
-        edge(&mut w, t4, n[3], &[(2100.0, -600.0), (2400.0, 0.0)], 0).unwrap(),
+        single(&mut w, n[2], t4, &[(1100.0, 0.0)], 0).unwrap(),
+        single(&mut w, t4, n[3], &[(2100.0, -600.0), (2400.0, 0.0)], 0).unwrap(),
     ];
-    for &e in &lp {
-        single(&mut w, e);
-    }
     for s in [n[1], t4, n[4]].into_iter().filter(|&s| hc_station || s != n[1]) {
         node_station(&mut w, s, 200);
     }
