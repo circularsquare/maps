@@ -119,6 +119,7 @@ impl TrackWorld {
     /// constructed or both blueprint (switched alike), with the same track count (T-624) and type
     /// (high speed or not, T-817) and speed limit (T-3405, so a limit is never lost or spread); a built piece's cost is derived from its shape, so the joined
     /// edge costs what the two did. A piece whose joining would move a ramp is left as it is (T-1917). None if no joint is that near.
+    #[cfg(feature = "track-api")]
     pub(crate) fn unjoin_near(&self, e: u32, s: f64, reach: f64) -> Option<(Vec<Op>, f64)> {
         self.unjoin_near_after(e, s, reach, &[])
     }
@@ -127,21 +128,28 @@ impl TrackWorld {
     /// station stands on). The network does not hold what `prior` does yet, so a piece `prior` writes or deletes is
     /// neither joined nor joined onto, and every line `prior` sets is rewritten from what `prior` leaves it: joins
     /// computed one after another compose in one batch.
+    #[cfg(feature = "track-api")]
     pub(crate) fn unjoin_near_after(&self, e: u32, s: f64, reach: f64, prior: &[Op]) -> Option<(Vec<Op>, f64)> {
+        let (ops, before) = self.join_within(e, [s, self.net.edge_len[e as usize] - s], reach, prior)?;
+        Some((ops, s + before))
+    }
+
+    /// The ops joining edge `e` across its end `k`'s joints while they lie nearer than `reach` from a point `gaps[k]`
+    /// from that end (`unjoin_near_after`'s rule), and the length the join puts before `e`'s a end.
+    fn join_within(&self, e: u32, gaps: [f64; 2], reach: f64, prior: &[Op]) -> Option<(Vec<Op>, f64)> {
         let net = &self.net;
         let taken = |p: u32| edge_set_in(prior, p);
         let d = net.edge_data(e).filter(|_| !taken(e))?;
         if !d.thru.is_empty() {
             return None;
         }
-        let len = net.edge_len[e as usize];
         let own = vertices_of(net, &d, &[]);
         // T-418: joint after joint on each side, nearest first, until the reach is clear (a
         // platform over several short segments)
         let mut sides: Sides = [vec![], vec![]];
         let mut seen = vec![e];
         for (k, side) in sides.iter_mut().enumerate() {
-            let mut gap = if k == 0 { s } else { len - s };
+            let mut gap = gaps[k];
             // (`cur`'s end `end` is the joint; each piece is compared with the one before it, which is alike to `e`)
             let (mut cur, mut end) = (e, k);
             while gap < reach {
@@ -164,15 +172,15 @@ impl TrackWorld {
             if let Some(eases) = joined_eases(net, e, &d, &sides).filter(|_| heights_kept(net, e, &sides, &pis)) {
                 break (pis, eases);
             }
-            let far = |k: usize| sides[k].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>() + if k == 0 { s } else { len - s };
+            let far = |k: usize| sides[k].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>() + gaps[k];
             let k = if sides[1].is_empty() || (!sides[0].is_empty() && far(0) >= far(1)) { 0 } else { 1 };
             sides[k].pop();
             if sides.iter().all(|m| m.is_empty()) {
                 return None;
             }
         };
-        let s = s + sides[0].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>();
-        let a = sides[0].last().map_or(d.a, |m| net.end_node(m.0, 1 - m.1));
+        let before = sides[0].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>();
+        let a =sides[0].last().map_or(d.a, |m| net.end_node(m.0, 1 - m.1));
         let b = sides[1].last().map_or(d.b, |m| net.end_node(m.0, 1 - m.1));
         // T-3137: the joined edge's ends are its outer pieces' far ends, each track's by its slot along the joined edge
         let mut tracks = d.tracks.clone();
@@ -298,31 +306,44 @@ impl TrackWorld {
         });
         ones_flipped_after(net, &mut ops, prior, |m| renamed.iter().any(|x| x.0 == m && x.1));
         debug_assert!(!ops.iter().any(|o| matches!(o, Op::Edge { id, .. } if taken(*id))), "a join writes or deletes a piece the batch already set");
-        Some((ops, s))
+        Some((ops, before))
     }
 
-    /// The next join a forward edit (`apply_rerouted`) owes, or None: a joint left joinable within
-    /// `Network::platform_clear` of the middle of an anchor on a piece the edit laid (`der`), at a node it re-derived,
-    /// or beside either across a plain joint, or of an anchor it set (`t`). Such a joint reads as one the player put
-    /// there (`check_anchor` refuses it as `PlatformJoint`): building a track, laying a loop lined up with the double
-    /// it meets, deleting a branch, lengthening or loading can leave one. A joint at a node the edit itself cuts
-    /// (`cuts`) is the player's act and stays, refused where it lies under a platform (docs/track-rules.md
-    /// precedence). The joins move no rail (R3), so undo and redo replay them from the inverse.
+    /// The next join a forward edit (`apply_rerouted`) owes, or None: a joinable joint an anchor's platform walk
+    /// (`Network::platform_walk`, the stretch `check_anchor` checks) stops at, where the walk runs on, or stops at a
+    /// joint onto, a piece the edit laid (`der`) or one at a node it re-derived, or the edit set the anchor (`t`). Such
+    /// a joint reads as one the player put there (`check_anchor` refuses it as `PlatformJoint`): building a track,
+    /// laying a loop lined up with the double it meets, deleting a branch, matching a limit across one, lengthening or
+    /// loading can leave one. A joint at a node the edit itself cuts (`cuts`) is the player's act and stays, refused
+    /// where it lies under a platform (docs/track-rules.md precedence). The joins move no rail (R3), so undo and redo
+    /// replay them from the inverse.
     pub(super) fn platform_join(&self, t: &net::Touch, der: &net::Derived, cuts: &[u32]) -> Option<Vec<Op>> {
         let net = &self.net;
         let mut pieces: Vec<u32> = der.edges.iter().copied().filter(|&e| net.edge_ok(e)).collect();
         pieces.extend(der.nodes.iter().filter(|&&n| net.node_ok(n)).flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|c| c >> 1).collect::<Vec<_>>()));
-        let beside: Vec<u32> = pieces.iter().flat_map(|&e| [0u32, 1].map(|end| net.plain_joint_other(net.end_node(e, end), e).map(|j| j.0))).flatten().collect();
-        pieces.extend(beside);
         pieces.sort_unstable();
         pieces.dedup();
-        let mut anchors: Vec<u32> = pieces.iter().flat_map(|&e| net.anchors_on(e)).chain(t.stations.iter().copied()).filter(|&m| net.node_ok(m)).collect();
+        let touched = |p: u32| pieces.binary_search(&p).is_ok();
+        let mut anchors: Vec<u32> = net.anchors_near(&pieces).into_iter().chain(t.stations.iter().copied()).filter(|&m| net.node_ok(m)).collect();
         anchors.sort_unstable();
         anchors.dedup();
         anchors.into_iter().find_map(|m| {
-            let (e, s) = net.anchor_of(m)?;
-            let (ops, _) = self.unjoin_near(e, s, Network::platform_clear(net.platform_len(m)))?;
-            (!ops.iter().any(|o| matches!(o, Op::Node { id, data: None } if cuts.contains(id)))).then_some(ops)
+            let (e, _) = net.anchor_of(m)?;
+            let sides = net.platform_walk(m)?;
+            let stops: Vec<_> = sides.iter().filter_map(|w| w.stop).filter_map(|s| Some((s, net.joint_joinable(s.piece, s.end as usize)?.0))).collect();
+            let near = t.stations.contains(&m) || touched(e) || sides.iter().flat_map(|w| &w.hops).any(|h| touched(h.piece)) || stops.iter().any(|&(_, o)| touched(o));
+            if !near {
+                return None;
+            }
+            // both ways at once where both stop on one piece, as a platform within one piece is joined
+            stops.iter().find_map(|&(first, _)| {
+                let mut gaps = [f64::INFINITY; 2];
+                for &(s, _) in stops.iter().filter(|x| x.0.piece == first.piece) {
+                    gaps[s.end as usize] = s.covered;
+                }
+                let (ops, _) = self.join_within(first.piece, gaps, Network::platform_clear(net.platform_len(m)), &[])?;
+                (!ops.iter().any(|o| matches!(o, Op::Node { id, data: None } if cuts.contains(id)))).then_some(ops)
+            })
         })
     }
 

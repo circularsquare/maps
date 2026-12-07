@@ -1047,6 +1047,38 @@ fn t5603_a_joint_made_joinable_under_a_platform_joins_in_the_edit() {
     assert!(a.w.net.edge_limit[piece_near(&a, 1610.0, 0.0) as usize] > 0, "and the limit");
 }
 
+/// T-5610 (R7, R14), on the `double_line` scene: Mid's platform, 220 m, runs across a joint 100 m east of its middle
+/// that can't be joined (the 10 m piece beyond has a speed limit) and on across a second at 110 m, onto a piece with
+/// another limit. Giving that piece the short one's limit makes the second joint joinable, and that edit joins it (the
+/// join walks the platform as its check does); undo puts the joint and limit back, redo joins it again, and lengthening
+/// Mid again is taken.
+#[test]
+fn t5610_a_joint_past_an_unjoinable_one_under_a_platform_joins_in_the_edit() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    for x in [1600.0, 1610.0] {
+        let e = piece_near(&a, x, 0.0);
+        assert_eq!(a.add_point(e, x, 0.0), 0, "{}", a.issues());
+    }
+    let short = piece_near(&a, 1605.0, 0.0);
+    assert_eq!(a.set_edges_limit(&[short], 80), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_station_props(s.mid, 220, "Mid".into()), 0, "{}", a.issue_kinds());
+    let (near, far) = (node_near(&a, 1600.0, 0.0), node_near(&a, 1610.0, 0.0));
+    let joints = |a: &TrackApi| [near, far].map(|n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 2);
+    assert_eq!(joints(&a), [true, true], "the platform runs across two joints that can't be joined");
+    let beyond = piece_near(&a, 1700.0, 0.0);
+    assert_eq!(a.set_edges_limit(&[beyond], 80), 0, "{}", a.issue_kinds());
+    assert_eq!(joints(&a), [true, false], "the joint past the unjoinable one joined, the unjoinable one kept");
+    assert_eq!(piece_near(&a, 1605.0, 0.0), piece_near(&a, 1700.0, 0.0), "one piece from the kept joint on");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(joints(&a), [true, true], "undo puts the joint back");
+    assert_eq!(a.w.net.edge_limit[piece_near(&a, 1700.0, 0.0) as usize], 0, "and the limit");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(joints(&a), [true, false], "redo joins it again");
+    assert_eq!(a.set_station_props(s.mid, 240, "Mid".into()), 0, "{}", a.issue_kinds());
+}
+
 /// T-5602: a built station on the offset single, 100 m from the joint, its loop only drawn, as an old save holds it:
 /// loading lays the loop lined up with the double and joins the joint under its platform, so the loop is kept.
 #[test]
