@@ -14,6 +14,7 @@
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs warm-seed [--force] [--bg] [--dry-run]   refreshes .tw-trees/_seed/target for master's sim/ when stale (60 GB disk guard)
+//   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live agent and nothing written for 6 h (the next agent_cargo.py run re-seeds)
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //
 // T-5045: before anything changes, a tree with sim/ work must have passed agent_cargo.py test on that sim/ (the stamp is in the tree's git dir;
@@ -1539,6 +1540,75 @@ function finishRound(specs) {
 
 export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, endLanding, runLandingRound, oweWasm, waitWasm, payWasm, othersRebuilding };
 
+// Idle trees: a tree with no live board agent whose trainworld/sim/target nothing has written for PARK_HOURS loses it; the next
+// agent_cargo.py run in the tree copies the seed back. Never the main tree, _seed or seed-copies, or while a landing holds landing.lock.
+const PARK_HOURS = 6;
+
+// Bytes under dir and the newest mtime of anything in it (the folder included); stops early once something is newer than `since`.
+export function targetUse(dir, since = Infinity) {
+  let bytes = 0;
+  let newest = 0;
+  const stack = [dir];
+  try { newest = fs.statSync(dir).mtimeMs; } catch { return { bytes, newest, recent: false }; }
+  while (stack.length) {
+    const d = stack.pop();
+    let ents;
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+    for (const e of ents) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { stack.push(p); continue; }
+      try {
+        const st = fs.lstatSync(p);
+        bytes += st.size;
+        if (st.mtimeMs > newest) newest = st.mtimeMs;
+        if (newest > since) return { bytes, newest, recent: true };
+      } catch { /* gone while we looked */ }
+    }
+  }
+  return { bytes, newest, recent: newest > since };
+}
+
+// Trees to leave alone: names of trees with a live board agent (tools/ops/live_trees.py, the board's own pid check).
+function liveTreeNames() {
+  const r = spawnSync(pythonExe(), [path.join(here, 'trainworld', 'tools', 'ops', 'live_trees.py'), '--live', path.join(maps, 'trainworld', 'notes', 'board-live.json')],
+    { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 30e3, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  if (r.error || r.status !== 0) return null;
+  try { return new Set(JSON.parse(r.stdout)); } catch { return null; }
+}
+
+// Why a tree is not parked, or null when it is. `use` is targetUse(), `live` the live tree names, `lock` liveHolder().
+export function parkVerdict(name, use, live, lock, now = Date.now(), hours = PARK_HOURS) {
+  if (name === '_seed' || name === 'seed-copies') return 'seed';
+  if (live.has(name.toLowerCase())) return 'agent on the board';
+  if (use.recent || now - use.newest < hours * 3600e3) return `target written in the last ${hours} h`;
+  if (lock) return 'landing.lock is held, so nothing is parked now';
+  return null;
+}
+
+function parkTrees(dry) {
+  const live = liveTreeNames();
+  if (!live) fail('park: could not read the board (live_trees.py failed), so nothing was parked');
+  const lock = liveHolder();
+  const now = Date.now();
+  let freed = 0;
+  let n = 0;
+  for (const name of fs.existsSync(trees) ? fs.readdirSync(trees).sort() : []) {
+    const dir = path.join(trees, name);
+    const target = path.join(dir, 'trainworld', 'sim', 'target');
+    if (!fs.existsSync(path.join(dir, '.git')) || !fs.existsSync(target)) continue;
+    const use = targetUse(target, now - PARK_HOURS * 3600e3);
+    const why = parkVerdict(name, use, live, lock, now);
+    if (why) { if (why !== 'seed') console.log(`keep ${name}: ${why}`); continue; }
+    if (!dry) {
+      try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { console.log(`could not park ${name}: ${e.message}`); continue; }
+    }
+    freed += use.bytes;
+    n++;
+    console.log(`${dry ? 'would park' : 'parked'} ${name}: ${(use.bytes / 1e9).toFixed(1)} GB, last written ${((now - use.newest) / 3600e3).toFixed(1)} h ago`);
+  }
+  console.log(`${dry ? 'would park' : 'parked'} ${n} trees, ${(freed / 1e9).toFixed(1)} GB ${dry ? 'to free' : 'freed'}`);
+}
+
 function main() {
 pinSelf();
 const [cmd, name, ...rest] = process.argv.slice(2);
@@ -1688,6 +1758,8 @@ if (cmd === 'new') {
   const pass = [name, ...rest].filter((x) => x !== undefined);
   const r = spawnSync(pythonExe(), [cargoPy, 'warm-seed', ...pass], { cwd: maps, stdio: 'inherit', windowsHide: true });
   process.exit(r.status ?? 1);
+} else if (cmd === 'park') {
+  parkTrees([name, ...rest].includes('--dry-run'));
 } else if (cmd === 'remove') {
   const { dir, branch } = treeOf(name);
   const force = rest.includes('--force');

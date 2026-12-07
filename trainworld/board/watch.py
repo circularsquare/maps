@@ -20,6 +20,8 @@ It also prints a "quiet:" line once for each board agent whose tree files and tr
 for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
 Beside it, a "spinning:" line when a board agent's tree has run one agent_cargo.py test filter 3 times in a row without
 a pass (its target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another filter.
+Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
+folder for 6 hours loses it) and prints a line only when a tree was parked.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
 sent: the current orchestrator's own agents already reach it directly. --session registers this session for
 the reports hook (ids already printed are kept per session in notes/watch-told-<session>.json, so the 30-minute
@@ -129,6 +131,7 @@ HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
 QUIET_EVERY = 300
 DISK_EVERY = 300
+PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
 BUSY_AT, BUSY_FOR, BUSY_EVERY, BUSY_POLL = 12, 1200, 3600, 60
 FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly and on an agent's report
 
@@ -236,6 +239,17 @@ def disk_check(dw):
     return text
 
 
+def park_check():
+    """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
+    try:
+        out = subprocess.run(["node", str(TW / "checks" / "agent-tree.mjs"), "park"], cwd=TW.parent, capture_output=True,
+                             text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = [l for l in out.splitlines() if l.startswith(("parked ", "could not park"))]
+    return os.linesep.join(lines) if any(l.startswith("parked ") and not l.startswith("parked 0 ") for l in lines) else None
+
+
 def watch(path, idle, poll, box=None, session=None, dw=None):
     # At start, leftovers from before count as ready at once if she had pressed Send now.
     # The orchestrator handling part of a batch is not news; only actions not yet reported are.
@@ -243,6 +257,7 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = 0.0
+    next_park = time.time() + PARK_EVERY
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
@@ -256,6 +271,11 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
         if dw is not None and time.time() >= next_disk:
             next_disk = time.time() + DISK_EVERY
             l = disk_check(dw)
+            if l:
+                print(l, flush=True)
+        if time.time() >= next_park:
+            next_park = time.time() + PARK_EVERY
+            l = park_check()
             if l:
                 print(l, flush=True)
         if box is not None and time.time() >= next_quiet:
