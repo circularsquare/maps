@@ -208,7 +208,7 @@ def build(a, root):
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
-    L.append(f"Your scratch folder, for screenshots and other files you write (nothing in it runs): {scratch_dir(a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
+    L.append(f"Your scratch folder, for screenshots and other files you write: {scratch_dir(a.tree)}. To reproduce a failing build step on real data, write a read-only script directly in it and run it with venv/Scripts/python.exe -I <that folder>/<name>.py (by that full path); it writes only in that folder. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
     filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "

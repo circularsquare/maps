@@ -5,8 +5,9 @@ apart (test_worker_allowlist.py also checks that the brief never tells a worker 
     python trainworld/tools/worker_allowlist.py "<command>" [--tree <name>]    whether a Gemini and a Claude worker (on tree <name>) may run it
 
 A worker runs scripts under trainworld/tools/ (its own new ones too) at the trust of the checks it already runs (Anita
-12-06): asked, not enforced, since an allowed command runs whatever the tree holds. It writes files in its scratch folder
-but runs nothing from it (screenshots come from checks/play.mjs). The orchestrator's own scripts, the scripts that write
+12-06): asked, not enforced, since an allowed command runs whatever the tree holds. It writes files in its scratch folder,
+and runs from it only a script directly in it with the venv's python (scratch_run: a read-only reproduction of a failing
+build step on real data, her 12-07); node and vite-node run nothing there (screenshots come from checks/play.mjs). The orchestrator's own scripts, the scripts that write
 packs, plans or outside the tree, tools/ops and tools/aws stay refused by name. These rules guard against a worker's
 mistakes: names match in any case (Windows paths do), a Claude worker's command may hold no "..", and tree_guard.py
 --worker checks Claude's deny rules again on the command as the shell runs it (claude_refusal). Pipeline scripts
@@ -80,7 +81,7 @@ def _bash_path(p):
 
 
 def scratch_dir(tree):
-    """The worker's folder for screenshots and other files it writes (never runs), outside its tree and outside the temp folder (which
+    """The worker's folder for screenshots and other files it writes (scratch_run runs its .py files), outside its tree and outside the temp folder (which
     both runners deny): artifacts/trainworld/scratch/<tree>. The brief names it; prepare_run makes it."""
     return (SCRATCH / Path(tree).name).as_posix()
 
@@ -89,6 +90,20 @@ def py_spellings():
     """The interpreters as workers type them, forward slashes; claude_allow adds the backslash forms."""
     absolute = f"{MAPS.as_posix()}/{VENV_PY}"
     return ("python", "python3", "py", VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute))
+
+
+def venv_py_spellings():
+    """The venv's python as workers type it, the only interpreter a scratch script runs on (the packages a repro needs)."""
+    return tuple(s for s in py_spellings() if s.strip("'").endswith(VENV_PY))
+
+
+def scratch_run_dirs(tree):
+    """The worker's scratch folder as a script path starts, by its main-tree path: C:/... and /c/... (claude_allow and agy
+    add the backslash form). Not through the tree's artifacts/ link, and never with no tree."""
+    if not tree:
+        return []
+    d = scratch_dir(tree)
+    return [d, _bash_path(d)]
 
 
 def _lit(s):
@@ -195,6 +210,15 @@ def agy_figure_allow(sep, tree):
     return [r"command(regex:%s %s %s %s)" % (_agy_py(sep), _path_lit(SAVE_NET, sep), word, figure_out(tree, sep))]
 
 
+def agy_scratch_run(sep, tree, arg):
+    """The venv's python on one .py file directly in the worker's scratch folder, any arguments."""
+    if not tree:
+        return []
+    py = "(%s)( -I)?" % "|".join(sorted({_lit(s).replace("/", sep) for s in venv_py_spellings()}, key=len, reverse=True))
+    dirs = "|".join(_path_lit(d, sep) for d in scratch_run_dirs(tree))
+    return [r"command(regex:%s (%s)%s%s\.py( %s*)?)" % (py, dirs, sep, _NAME, arg)]
+
+
 def agy_write(tree):
     """The worker's file tools may write its scratch folder."""
     return ["write_file(%s)" % scratch_dir(tree)] if tree else []
@@ -253,6 +277,11 @@ def claude_allow(tree=None):
             out += [f"Bash({py} {b})" for b in bodies]
     for py in _claude_py():
         out += [f"Bash({py} -m {m}:*)" for m in PY_MODULES]   # fixed module runners only; never -c or other -m modules
+    for py in (p for p in _claude_py() if p.replace("\\", "/").removesuffix(" -I").strip("'").endswith(VENV_PY)):
+        for d in scratch_run_dirs(tree):   # the * spans / and spaces: claude_refusal holds it to one file name
+            for sep in ("/",) if d.startswith("/") else ("/", "\\"):
+                body = _rule_path(d + "/*.py", sep)
+                out += [f"Bash({py} {body})", f"Bash({py} {body} *)"]
     if tree:
         d = scratch_dir(tree)
         out += [f"Edit(/{_bash_path(d)}/**)", f"Write(/{_bash_path(d)}/**)"]   # //c/... is an absolute path in a rule
@@ -266,7 +295,7 @@ def claude_deny():
         out += [f"Bash({_rule_path(f'*tools/{d}/*', sep)})" for sep in ("/", "\\")]
     out += [f"Bash(*agent_cargo.py {a}*)" for a in AGENT_CARGO_REFUSED]
     out.append(f"Bash(node --test*{AGENT_TREE}*)")   # the node --test allowance would otherwise run it
-    # nothing in a scratch folder runs, also by the two runners that take any file
+    # node runs nothing in a scratch folder, also by the two runners that take any file (python: scratch_run)
     out += [f"Bash({r} *artifacts/trainworld/scratch/*)" for r in ("*vite-node", "node --test")]
     return out
 
@@ -287,8 +316,10 @@ def prompt_lines(tree=None):
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
     ]
     if tree:
-        out.append(f"your scratch folder {scratch_dir(tree)} takes files you write (screenshots: play.mjs shot), "
-                   "but nothing in it runs")
+        out.append(f"your scratch folder {scratch_dir(tree)} takes files you write (screenshots: play.mjs shot); "
+                   f"{MAPS.as_posix()}/{VENV_PY} [-I] {scratch_dir(tree)}/<name>.py [args] runs a script you wrote "
+                   "directly in it, for a read-only reproduction of a failing build step on real data (write only in "
+                   "that folder)")
     return out
 
 
@@ -322,9 +353,21 @@ def _figure_refusals(tree):
                                                               figure_not_out(tree, "/", "/", " ", lower=True)))]
 
 
+def _scratch_refusal(part, tree):
+    """True when a Python command (shell form) runs a script in any scratch folder other than one file directly in the
+    worker's own, by the venv's python."""
+    run = r"(\S*/)?(python3?|py|python\.exe)( -i)? "
+    if not re.match(run + r"\S*artifacts/trainworld/scratch/", part):
+        return False
+    py = "|".join(_lit(s.strip("'").lower()) for s in venv_py_spellings() if ".." not in s)
+    dirs = "|".join(_lit(d.lower()) for d in scratch_run_dirs(tree))
+    return not (dirs and re.fullmatch(r"(%s)( -i)? (%s)/%s\.py( .*)?" % (py, dirs, _NAME.lower()), part))
+
+
 def claude_refusal(cmd, deny, tree=None):
     """Why tree_guard.py --worker refuses a Claude worker's Bash command on `tree`, or None: a part holding "..", a deny
-    rule matching the part in its shell form, or a figure diff writing where figure_out does not take. Git parts are
+    rule matching the part in its shell form, a scratch script other than scratch_run's, or a figure diff writing where
+    figure_out does not take. Git parts are
     left to the exact rules (git -C is not git -c, and a git grep may name tasks.py)."""
     rules = [_claude_rule_regex(_shell_form(r[5:-1])) for r in deny if r.startswith("Bash(") and not r.startswith("Bash(git")]
     figures = _figure_refusals(tree)
@@ -336,6 +379,9 @@ def claude_refusal(cmd, deny, tree=None):
             return f"refused: '..' in a worker command ({part}); name the path from the tree root"
         if any(r.fullmatch(part) for r in rules):
             return f"refused for workers: {part}"
+        if _scratch_refusal(part, tree):
+            return (f"refused: a worker runs only its own script directly in its scratch folder, with the venv's python: "
+                    f"{MAPS.as_posix()}/{VENV_PY} [-I] {scratch_dir(tree) if tree else '(your scratch folder)'}/<name>.py ({part})")
         if any(r.fullmatch(part) for r in figures):
             return (f"refused: a figure diff writes one file named trainworld/sim/target/figures-<name> or "
                     f"{scratch_dir(tree) if tree else '(your scratch folder)'}/<name> ({part})")

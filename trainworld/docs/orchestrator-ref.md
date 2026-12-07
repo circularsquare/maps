@@ -42,7 +42,8 @@ Anita + Fable 12-05:
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one
   version.
 - **A Claude worker stopped on a refused command**: clear the block (add the allow rule, or run the step and leave its output where the worker can read it), then `claude_agent.py resume <name> [--note "what changed"]` continues that session in its tree, as no new try.
-- **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/`, which workers can read; never your own scratchpad, which they cannot (12-07, T-5581 lost two runs).
+- **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own scratchpad, which they cannot (12-07, T-5581 lost two runs). Not directly in `scratch/<agent>/`: a `.py` there is runnable (next line).
+- **Workers run their own repro scripts** (her 12-07): `C:/Users/anita/projects/maps/venv/Scripts/python.exe [-I] C:/Users/anita/projects/maps/artifacts/trainworld/scratch/<agent>/<name>.py [args]` (or /c/..., never the tree-relative artifacts/ path), one file directly in its own folder (`worker_allowlist.scratch_run_dirs`), for a read-only reproduction of a failing build step on real data. Read-only is asked, not enforced: the script can do anything a `tools/<new>.py` could, and it is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,
   station-span, number-digits), never the task id alone; never name follow-ups `*-finish` — number them (`-r2`, `-r3`) when there is no better descriptor.

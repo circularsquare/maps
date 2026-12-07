@@ -112,6 +112,7 @@ def settings(tree=None):
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
                 *worker_allowlist.agy_allow(SEP, SAFE, ARG),
                 *worker_allowlist.agy_write(tree),
+                *worker_allowlist.agy_scratch_run(SEP, tree, ARG),
                 *worker_allowlist.agy_figure_allow(SEP, tree),
                 worker_allowlist.agy_checks(SEP, SAFE),
                 *worker_allowlist.agy_tree_allow(SEP, tree),

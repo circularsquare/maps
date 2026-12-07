@@ -162,10 +162,24 @@ class SharedRules(unittest.TestCase):
         self.assertEqual(wl.verdict("node --test trainworld/checks/agent-tree.mjs finish mine", "mine")["claude"], False)
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), both)
 
-    def test_scratch_folder_is_written_never_run(self):
-        mine = wl.scratch_dir("mine")
-        for cmd in (f"node {mine}/shot.mjs", f"python -I {mine}/peek.py a.json", f"node --test {mine}/a.mjs"):
-            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": False, "claude": False}, cmd)
+    def test_scratch_folder_is_written_and_runs_only_own_scripts_on_the_venv(self):
+        mine, py = wl.scratch_dir("mine"), f"{wl.MAPS.as_posix()}/{wl.VENV_PY}"
+        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
+        for cmd in (f"{py} -I {mine}/repro.py", f"{py} {mine}/geos_version.py", f"{py} -I {mine}/peek.py a.json --zone uz",
+                    f"{wl.VENV_PY} -I {mine}/repro.py", wl._bash_path(py) + f" {wl._bash_path(mine)}/repro.py",
+                    f"{py} -I {mine}/repro.py".replace("/", "\\")):
+            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
+        for cmd in (f"node {mine}/shot.mjs", f"node --test {mine}/a.mjs",
+                    f"python -I {mine}/peek.py a.json", f"py {mine}/peek.py",                  # not the venv's python
+                    f"{py} {wl.scratch_dir('other')}/repro.py",                                # another agent's folder
+                    f"{py} {mine}/sub/repro.py", f"{py} {mine}/repro.txt", f"{py} {mine}/../other/repro.py",
+                    f"{py} {mine}/ x.py", f"{py} {mine}/a.mjs x.py",
+                    f"{py} artifacts/trainworld/scratch/mine/repro.py",                       # through the tree's link
+                    f"{py} C:/Users/anita/x/repro.py", f"{py} trainworld/data/repro.py",       # outside scratch
+                    f'{py} -c "print(1)"', f"{py} -m repro", f"{py} -I -c 1 {mine}/repro.py",
+                    f"{py} {mine}/tasks.py"):                                                    # refused names still refused
+            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
+        self.assertEqual(wl.verdict(f"{py} -I {mine}/repro.py"), none)   # no tree, no scratch folder
         self.assertEqual(wl.verdict(f"node trainworld/checks/play.mjs do 'shot(\"{mine}/a.png\")'", "mine"),
                          {"gemini": True, "claude": True})
         self.assertIn(f"write_file({mine})", gemini_agent.settings("mine")["permissions"]["allow"])
@@ -241,6 +255,11 @@ class SharedRules(unittest.TestCase):
         save = {"command": f"python trainworld/checks/save_net.py a.save {wl.scratch_dir('mine')}/n.net"}
         self.assertEqual(self.hook(save, "--worker", cwd=tree), 0)
         self.assertEqual(self.hook(save, "--worker", cwd="C:/m/.tw-trees/other"), 2)
+        run = {"command": f"{wl.MAPS.as_posix()}/{wl.VENV_PY} -I {wl.scratch_dir('mine')}/repro.py"}
+        self.assertEqual(self.hook(run, "--worker", cwd=tree), 0)
+        self.assertEqual(self.hook(run, "--worker", cwd="C:/m/.tw-trees/other"), 2)
+        sub = {"command": f"{wl.MAPS.as_posix()}/{wl.VENV_PY} {wl.scratch_dir('mine')}/a/repro.py"}
+        self.assertEqual(self.hook(sub, "--worker", cwd=tree), 2)
         self.assertEqual(wl.tree_of("C:\\m\\.tw-trees\\mine\\trainworld"), "mine")
         self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
