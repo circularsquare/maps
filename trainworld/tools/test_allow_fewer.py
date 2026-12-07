@@ -54,7 +54,7 @@ class AllowFewer(unittest.TestCase):
 
     def test_knobs(self):
         self.assertEqual((tasks.MIN_AGENTS, tasks.TARGET_AGENTS), (1, 3))
-        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (7, 6, 2))
+        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (7, 99, 2))
 
     def test_wants_start(self):
         lo, tgt, mx, sp = tasks.MIN_AGENTS, tasks.TARGET_AGENTS, tasks.MAX_AGENTS, tasks.SPARE_CORES
