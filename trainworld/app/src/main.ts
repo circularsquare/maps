@@ -337,7 +337,9 @@ const overlay = new Overlay(map, renderer, () => {
     // T-233: the other lines recede while stops are edited, and past the group view's hovered line (T-1791);
     // T-1812: a little for a selected line or group
     dimOthers: stopEditing.peek() || hovered !== null ? STOP_EDIT_DIM : sel?.kind === "line" || groupLines?.length ? SELECT_DIM : 1,
-    selEdge: sel?.kind === "track" ? sel.edge : -1,
+    // Track in the pick is shown by the pick's own highlight (blueprintBox `refreshHighlight`), which draws
+    // exactly the tracks picked; inking the whole piece too would show every track of it picked
+    selEdge: sel?.kind === "track" && !bpPicked.peek().edges.includes(sel.edge) ? sel.edge : -1,
     selStation: sel?.kind === "station" && n ? stationIndexOf(n, sel.station) : -1,
     // complex view: every member's box drawn selected (T-163)
     selStations: [
@@ -351,7 +353,8 @@ const overlay = new Overlay(map, renderer, () => {
     rampMarks: d.rampMarks,
     groups: dotGroups.peek(), // zoomed out, the stations the distance rule groups are one dot (T-217, T-225)
     hotLine: hot().line,
-    hotEdge: hot().edge,
+    // The hover lights a whole piece, so not while a click would take one track of it
+    hotEdge: oneAsked(false) ? -1 : hot().edge,
     hotStations: n ? hot().stations.map((id) => stationIndexOf(n, id)) : [],
     hotBuses: hot().buses,
     // T-3890: the hovered stop's place, and the selected stop's

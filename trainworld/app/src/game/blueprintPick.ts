@@ -160,8 +160,10 @@ export function pickedTracks(p: BpPicked): OneTrack[] | null {
 /** The first track the pick is narrowed to (`pickedTracks`), or null. */
 export const pickedTrack = (p: BpPicked): OneTrack | null => pickedTracks(p)?.[0] ?? null;
 
-/** T-5542: whether a pointer pick takes one track: the Select tool's bar (plain selecting takes all), flipped by Ctrl. */
-export const oneAsked = (ctrl: boolean) => asksOneTrack(tool.peek() === "blueprint" ? selectScope.peek() : "all", ctrl);
+/** Whether a pointer pick on track takes one track: the Select bar's All/One, flipped by Ctrl. Every
+ * click that picks track asks here, in the Select tool and plain selecting alike (her 12-06 call: the setting holds
+ * outside the tool). */
+export const oneAsked = (ctrl: boolean) => asksOneTrack(selectScope.peek(), ctrl);
 
 /** T-3957: the pick made the track `one` traced out to the junctions both ways (the sim's `trace_track`), one track of
  * each piece; on single track (`slot` null) the pieces themselves. One kind kept, as every pick. */
