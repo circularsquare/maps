@@ -26,7 +26,7 @@ SITE_KINDS = (2, 3)
 def site_kinds(g):
     return tuple(g.get("site_kinds", SITE_KINDS))
 NAME = "pair_files.index.json"
-FORMAT = 1
+FORMAT = 2
 INDEX = None  # another index file than <work>/NAME (a test's)
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,8 +36,11 @@ def _entry(p, st, kind):
     ids = g["packs"]
     # a joint file from before T-786 solved every pack it lists
     solved = (g.get("solved") or ids) if kind == "joint" else g["solved"]
-    return {"stat": [st.st_size, st.st_mtime_ns], "solved": list(solved), "packs": list(ids),
-            "t": float(g.get("solved_at") or st.st_mtime), "homes": sorted({ids[k] for k in set(g["home_pack"])})}
+    e = {"stat": [st.st_size, st.st_mtime_ns], "solved": list(solved), "packs": list(ids),
+         "t": float(g.get("solved_at") or st.st_mtime), "homes": sorted({ids[k] for k in set(g["home_pack"])})}
+    if kind == "everyday":
+        e["site_kinds"] = list(site_kinds(g))
+    return e
 
 
 def files(work, kind, index=None):

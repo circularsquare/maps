@@ -727,22 +727,49 @@ def assign_places(reg):
     }
 
 
-_NAMED = re.compile(rb'"(?:commute|everyday)_place"\s*:\s*\[([0-9,\s]*)\]')
+_NAMED = re.compile(rb'"(commute_place|everyday_place|everyday_kind)"\s*:\s*\[([0-9,\s]*)\]')
+
+
+def named_places(cid):
+    """{b"commute_place" | b"everyday_place" | b"everyday_kind": that array of cid's market pack as it stands}.
+    A regex over the raw file: 7 s for 4,000 packs, against 46 s parsing them."""
+    p = PACKS / f"{cid}.market.json"
+    out = {}
+    if p.exists():
+        for m in _NAMED.finditer(p.read_bytes()):
+            out[m.group(1)] = [int(q) for q in m.group(2).split(b",") if q.strip()]
+    return out
 
 
 def naming_gone(reg):
     """T-2776: registered zones whose market packs name a place no registered zone holds (a zone just
     unregistered whose heal has not run yet). Rewritten in the same call, under the registry lock, or
-    market_pack composes no zone for that place and refuses them ("invalid commute between zones").
-    A regex over the raw files: 7 s for 4,000 packs, against 46 s parsing them."""
+    market_pack composes no zone for that place and refuses them ("invalid commute between zones")."""
     held = {c.get("place") for c in reg["cities"]}
+    named = ((c["id"], named_places(c["id"])) for c in reg["cities"])
+    return [cid for cid, n in named if any(set(n.get(k, [])) - held for k in (b"commute_place", b"everyday_place"))]
+
+
+def pairs_gone(ids, reg, work=None):
+    """T-5730: [(id, the pack whose file is gone, its file glob)] for the packs of `ids` whose market pack holds
+    commutes or everyday outings across zone lines that a rewrite would drop with no error (the 12-07 wipe: lis
+    would lose 4,278 of its 4,649 commute entries). Groups takes a pack's commutes from the joint file solving it
+    (a file listing it only as a fixed neighbour holds just its pairs with that file's packs), and its everyday
+    outings from the file solving the pack that draws them: its own, or for a site kind the activity end's."""
+    import pair_files
+    work = work or ROOT / "data/work"
+    files = {k: pair_files.files(work, k).values() for k in pair_files.GLOB}
+    solved = {k: set().union(*(f["solved"] for f in fs)) for k, fs in files.items()}
+    site = set().union(*(f["site_kinds"] for f in files["everyday"]))
+    of_place = {c.get("place"): c["id"] for c in reg["cities"]}
     out = []
-    for c in reg["cities"]:
-        p = PACKS / f"{c['id']}.market.json"
-        if p.exists():
-            named = {int(q) for m in _NAMED.finditer(p.read_bytes()) for q in m.group(1).split(b",") if q.strip()}
-            if named - held:
-                out.append(c["id"])
+    for cid in ids:
+        n = named_places(cid)
+        need = [(cid, "joint")] if n.get(b"commute_place") else []
+        drawers = {of_place.get(p) if k in site else cid
+                   for p, k in zip(n.get(b"everyday_place", []), n.get(b"everyday_kind", []))}
+        need += [(d, "everyday") for d in sorted(drawers - {None})]
+        out += [(cid, d, pair_files.GLOB[k]) for d, k in need if d not in solved[k]]
     return out
 
 
@@ -852,8 +879,6 @@ def _main(args):
         return
     air_only = "--air" in args
     reg = shared_lock.read_json(REG)
-    assign_places(reg)
-    shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
     if "--rows" in args:
         ids = []  # T-540: only the market rows, after a zone left the registry
     else:
@@ -863,6 +888,14 @@ def _main(args):
         if extra:
             print(f"market packs naming a place no zone holds, rewritten too (T-2776): {' '.join(extra)}", flush=True)
             ids = ids + extra
+    # before the registry is written: a refused run changes nothing
+    gone = [] if air_only else pairs_gone(ids, reg)
+    if gone:
+        sys.exit("market packs not rewritten, since a rewrite would drop pairs whose file is gone "
+                 "(T-5730; solve that pack's unit again, or restore its file): "
+                 + "; ".join(f"{cid}: no data/work/{glob} solves {d}" for cid, d, glob in gone))
+    assign_places(reg)
+    shared_lock.write_atomic(REG, json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
     named = None if air_only or len(ids) == len(reg["cities"]) else set(ids)
     air = airports_by_zone(reg, named) if ids or air_only else {}
     for cid, a in air.items():
