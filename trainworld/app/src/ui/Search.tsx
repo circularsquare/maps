@@ -18,6 +18,7 @@ import { normalise, search, type SearchHit } from "../game/search";
 import { ask, selection, tool } from "../game/ui";
 import type { LineInput } from "../game/types";
 import { world } from "../game/world";
+import { sortLines } from "../game/placeLineOrder";
 import { live } from "../map/live";
 import { composing, keyIsTheirs } from "../game/keys";
 import { locateLine, locateStation, playerMovedCamera } from "./locate";
@@ -243,5 +244,5 @@ function Row({ hit, pickLine }: { hit: SearchHit; pickLine: (l: LineInput) => vo
 /** A station's line chips, one per look (same badge and colour), at most four, so the name keeps
  * its room. */
 function chips(lines: LineInput[]): LineInput[] {
-  return [...new Map(lines.map((l) => [l.letter + l.colour + shapeOf(l.id), l])).values()].slice(0, 4);
+  return [...new Map(sortLines(lines).map((l) => [l.letter + l.colour + shapeOf(l.id), l])).values()].slice(0, 4);
 }

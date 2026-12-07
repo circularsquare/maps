@@ -9,6 +9,7 @@ import { distance, levelLabel } from "../../game/format";
 import { levelColour } from "../../game/palette";
 import { SHADES } from "../../game/shadeTable";
 import { display, shade } from "../../game/ui";
+import { sortLines } from "../../game/placeLineOrder";
 import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
 import { fifths, LEVEL_CAP, type Level, type LineInput } from "../../game/types";
@@ -435,7 +436,7 @@ function Lens({ p, s, lineOf, stopName, zBack, waterFill, waterEdge }: { p: Prof
         : tr("lineProfile.ground", { height: heightText(mid.top) })}</div>
       <div>{tr("lineProfile.track", { dir: trackDir, level: levelLabel(lv), height: heightText(Math.abs(above)) })}</div>
       {crosses.filter((c) => Math.abs(c.s - s) <= NEAR_M).slice(0, 3).map((c) => {
-        const ls = c.lines.map((n) => lineOf.get(n)).filter((q): q is LineInput => !!q);
+        const ls = sortLines(c.lines.map((n) => lineOf.get(n)).filter((q): q is LineInput => !!q));
         const dz = trackAt(c.s, c.h) - trackAt(c.s);
         const chips = <span class="lp-chips">{ls.slice(0, 4).map((q) => <Chip line={q} size="sm" plain />)}</span>;
         return <div>{tRich("lineProfile.crosses", { dir: crossDir(dz), count: ls.length, lines: chips, height: heightText(Math.abs(dz)) })}</div>;

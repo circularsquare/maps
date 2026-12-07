@@ -8,6 +8,7 @@ import { bulletNode } from "../game/bullet";
 import { shapeOf } from "../game/lineShapeState";
 import { describeIssues } from "../game/issues";
 import { idleLines } from "../game/lineRunning";
+import { sortLines } from "../game/placeLineOrder";
 import { inkOn, levelColour, rgb, speedColour, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode, type BuildKind } from "../game/buildMode";
 import { BASE_M_PER_KM, trackMult } from "../ui/trackPrice";
@@ -236,7 +237,7 @@ export function lineBullet(l: LineInput, small = false): HTMLSpanElement {
 export function lineBullets(lines: LineInput[], heading?: (l: LineInput) => number | null): HTMLDivElement {
   const d = document.createElement("div");
   d.className = "tag-lines";
-  d.append(...lines.map((l) => {
+  d.append(...sortLines(lines).map((l) => {
     const b = lineBullet(l), deg = heading?.(l) ?? null;
     if (deg === null) return b;
     const w = document.createElement("span");

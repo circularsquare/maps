@@ -34,8 +34,8 @@ import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, nameHas, na
 import { normalise } from "../game/nameMatch";
 import { pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
-import { modeOf, vehicleOf } from "../game/vehicle";
-import { MODE_RANK } from "../game/modes";
+import { vehicleOf } from "../game/vehicle";
+import { lineTypeRank } from "../game/placeLineOrder";
 import { stationCity } from "../game/money";
 import { linesView, type LineCol } from "../game/linesView";
 import { LinesGear, TYPE_ICONS, typeName } from "./LinesGear";
@@ -43,8 +43,6 @@ import { composing } from "../game/keys";
 
 /** the word for a line that is not running; nothing for a running one */
 const statusText = (s: string) => (s === "planned" ? t("linesTab.planned") : s === "broken" ? t("linesTab.broken") : "");
-/** T-3798, T-4479: the Type sort's order (game/modes.ts) */
-const lineTypeRank = (st: LineStats | undefined) => (st ? MODE_RANK[modeOf(st)] : 0);
 /** T-3808: a row's type, its icon with its name in the hover */
 function TypeCell({ rank }: { rank: number }) {
   const I = TYPE_ICONS[rank];

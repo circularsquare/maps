@@ -719,20 +719,28 @@ track, station and line tools' readouts, the placing rings, the scale bar of a s
 prices per mile. All go through the distance functions in `game/format.ts`; the game itself stays
 metric. The Currency row follows.
 
-**Performance** [T-381, T-3329]: first **Cores** [T-3932, `CoresRow`], a slider of the solving workers a game loads
+**Sort lines by** [T-5703, `game/placeLineOrder.ts`], a dropdown under the bullet shapes, remembered in the browser:
+Default, Line name, Line bullet, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at
+the place where the list has them, else the line's own in the past 24 hours). It orders every list of the lines at a
+station, stop, track or junction (panels, Stations tab, search, transfer bullets, map and diagram tags), and in a
+complex's panel the stations by their first line. Names and bullets sort naturally (2 before 10). Default leaves each
+list its own order: line group then riders in the Stations tab and a complex's rows, busiest at the place first for
+transfer bullets, mode then name in the station timetable, the order the lines were made elsewhere.
+
+**Performance** [T-381, T-3329]: checkboxes, **Map tile cache**, then **Cores** [T-3932, `CoresRow`], a slider of the solving workers a game loads
 with, 1 to one a core (half the browser's threads, at most 5; hidden where that is 1; hover "How many CPU cores to use
 for calculating trips"), the count beside it and a small Auto button, lit by default: the device's rule, fewer on a big
 game ([architecture.md](architecture.md) 7). Moving the slider picks that count as an override, dropping both stage A's
 share and the 8 GB memory budget (a real out-of-memory still retries with fewer); a click on the lit Auto picks the
 count shown, on the unlit one goes back. The old "Use more cores" ticked became its count (half the threads less one),
-unticked Auto. Under it, in a game, refreshed every 2 s, muted lines for the count shown: "Uses about 2.3 GB" (the
-Memory row's reading at that count, the largest solving worker standing in for any added, floored at this game's last
-full reading in `localStorage` until the live reading passes it; red past 85% of the limit, as the Memory row, with
+unticked Auto. Under it, in a game, refreshed every 2 s, muted lines for the count shown: "This setting needs about
+2.3 GB of memory" (the memory row's reading at that count, the largest solving worker standing in for any added, floored at this game's last
+full reading in `localStorage` until the live reading passes it; red past 85% of the limit, as the memory row, with
 hover "The game runs on fewer cores when it would pass 8 GB" on Auto only), "Loads in about 1m10s" (this game's last
 load that calculated its trips, kept in the browser) and "Trips are calculated in about 15s after an edit" (the page's
 last edit), each wait scaled from the count it ran on as DECISIONS.md says (left as it was under 10 s) and left out
-until there is one; while the slider differs from what is running, those lines read in future tense ("Will use about
-...", "Will load in about ...", "Trips will be calculated in about ... after an edit"). Then, once the pick differs from
+until there is one; while the slider differs from what is running, those lines read in future tense ("This setting will
+need about ...", "Will load in about ...", "Trips will be calculated in about ... after an edit"). Then, once the pick differs from
 the one the game loaded with, "Applies after a reload" with Reload (waits for the real save through `leave()`, refuses
 with the save-failure notice if blocked or failed, clears the tab's out-of-memory cap on success, and reloads with the
 game's own `?slot=`; hidden while viewing a shared network, before slot state arrives, or on an empty unwritten new
@@ -751,7 +759,7 @@ percent, at small stations by more." It applies at once, mid-game too (the figur
 [architecture.md](architecture.md) "A hidden page") [T-826]. "Recalculate trips while paused" (on by default): off, edits made while
 the game is paused start no demand solve; the first moment the game runs again, one solve covers them all
 ([architecture.md](architecture.md) "Editing while paused") [T-3427]. There is no Map detail choice: the map is always the full one
-(the lighter map and its Auto are gone, DECISIONS.md 2026-11-12; a stored Low is dropped). A **Memory** row ends the section:
+(the lighter map and its Auto are gone, DECISIONS.md 2026-11-12; a stored Low is dropped). A **Current memory usage** row ends the section:
 "1.4 GB / 8 GB", the memory the game takes now against the most it aims for here (`memBudget`: 8 GB, or 0.75 of a device
 that reports less; 6 where the browser does not say), red above 85% of it, refreshed every 2 s while Settings is open; hover, two lines,
 "About 0.5 GB more per 1,000 stations" and "8 GB limit is an estimate" [T-3329; `game/memoryEstimate.ts`]. The reading is from the demand

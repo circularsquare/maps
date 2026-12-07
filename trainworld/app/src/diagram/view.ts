@@ -56,6 +56,7 @@ import { zoneAt } from "../game/zones";
 import { complexTip, type TipLine } from "../map/networkTips";
 import { dailyRiders } from "../map/trackHover";
 import { factRow, lineBullet } from "../map/trackTagRows";
+import { sortLines } from "../game/placeLineOrder";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
 import { MODE_BY_KEY, modeShown, ROUTE_MODE_KEYS } from "../game/modes";
 import { ACTION_KEYS, TOOL_KEYS, TRIP_KEY } from "../ui/toolKeys";
@@ -1463,7 +1464,7 @@ function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected:
 function terminalLineInfo(): (lineNum: number) => TerminalLineInfo | undefined {
   const byNum = new Map<number, TerminalLineInfo>();
   const lines = world.peek()?.save.lines ?? [];
-  lines.forEach((l, order) => {
+  sortLines(lines).forEach((l, order) => {
     byNum.set(l.num, { letter: l.letter, colour: l.colour, shape: shapeOf(l.id), order });
   });
   return (num) => byNum.get(num);

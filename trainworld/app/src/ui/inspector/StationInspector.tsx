@@ -19,7 +19,7 @@ import { LINK_MAX_M } from "../../game/complexes";
 import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unlink } from "../../game/links";
 import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
-import { selection, TRAM_PLATFORM } from "../../game/ui";
+import { display, selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
@@ -32,6 +32,7 @@ import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boar
 import { carsText } from "./schedule";
 import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/today";
 import { stationLineOrder } from "../stationLines";
+import { sortByLine, sortLines } from "../../game/placeLineOrder";
 import { moneyState } from "../../game/money";
 import { nodeUpkeepOf } from "../../game/regionMoney";
 import { Actions, Built, Chip, Icon, Row, Stepper } from "../widgets";
@@ -109,7 +110,9 @@ function complexRows(members: string[], lines: LineInput[], byId: Map<string, St
     });
   }
   rows.sort((a, b) => b.boardings - a.boardings || a.station.name.localeCompare(b.station.name));
-  return rows;
+  // T-5703: the Lines column reads as the complex's lines, so a picked order moves the stations by their first
+  if (display.value.placeLineOrder === "default") return rows;
+  return [...sortByLine(rows.filter((r) => r.lines.length), (r) => r.lines[0], (r) => r.boardings), ...rows.filter((r) => !r.lines.length)];
 }
 
 /** The complex now (game/complexLive.ts): worked out again every 10 game seconds or so (at most
@@ -390,7 +393,7 @@ function StationLinks({ id, members }: { id: string; members: string[] }) {
   const end = (x: string) => (
     <>
       <span>{stopLabel(w, x)}</span>
-      <span class="bullets">{linesAt(x).map((l) => <Chip line={l} size="sm" />)}</span>
+      <span class="bullets">{sortLines(linesAt(x)).map((l) => <Chip line={l} size="sm" />)}</span>
     </>
   );
   const length = (a: string, b: string) => {
@@ -482,7 +485,7 @@ function StationDetails({ s, lines, props, pic }: {
   const t = today.value;
   // a line may stop here twice (T-797: on both sides of a reversal) or via a quad share (T-3335): all visits count
   const nodes = stationNodes(s.id);
-  const here = lines.map((l) => [l, nodes.reduce((n, m) => n + lineBoardingsAt(l, t.get(l.id), m), 0)] as const);
+  const here = sortByLine(lines.map((l) => [l, nodes.reduce((n, m) => n + lineBoardingsAt(l, t.get(l.id), m), 0)] as const), (x) => x[0], (x) => x[1]);
   const m = moneyState.value;
   return (
     <>
@@ -556,7 +559,7 @@ export function Waiting({ node, lines }: { node: number; lines: LineInput[] }) {
   }, [next, epoch, speed, running, held]);
   if (!w || !r?.board) return null;
   const byId = new Map(lines.map((l) => [l.id, l]));
-  const rows = platformsAt(r.board, node, clock.now() - r.tripsEpoch).filter((p) => byId.has(p.line));
+  const rows = sortByLine(platformsAt(r.board, node, clock.now() - r.tripsEpoch).filter((p) => byId.has(p.line)), (p) => byId.get(p.line)!);
   if (!rows.length) return null;
   const name = stationNames(w);
   return (

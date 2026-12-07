@@ -7,15 +7,14 @@ import { shortDistance } from "../game/format";
 import { cityById, viewedZone } from "../game/cities";
 import { listScope, scopeEmpty } from "../game/listScope";
 import { normalise } from "../game/nameMatch";
+import { natural } from "../game/placeLineOrder";
 import { FindInput, SearchIcon } from "./FindInput";
 import { composing } from "../game/keys";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
 import { tPlace } from "../i18n/places";
 
-/** Line names in natural order ("2" before "10"). One collator for every comparison: localeCompare
- * with options builds a new one each call, which made sorting 109 lines take 15-400 ms (T-348). */
-export const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+export { natural };
 
 /** T-332: the viewed place or the whole world. Over dead space only the world is on offer. `tip`
  * adds a line to the place's hover (T-531). */

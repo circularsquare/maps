@@ -7,6 +7,7 @@
 import { length, minutesText } from "../../game/format";
 import { t } from "../../i18n";
 import { selection } from "../../game/ui";
+import { sortLines } from "../../game/placeLineOrder";
 import type { LineInput, StationInput } from "../../game/types";
 import { closestStations, walkMinutes } from "../../game/walks";
 import { linesAt, world } from "../../game/world";
@@ -19,7 +20,7 @@ const CHIPS = 6;
 /** The lines stopping at a station, a chip for each line name once (branches of one line are one). */
 function chipsAt(id: string): LineInput[] {
   const seen = new Set<string>();
-  return linesAt(id).filter((l) => !seen.has(l.name) && !!seen.add(l.name));
+  return sortLines(linesAt(id)).filter((l) => !seen.has(l.name) && !!seen.add(l.name));
 }
 
 function open(st: StationInput) {

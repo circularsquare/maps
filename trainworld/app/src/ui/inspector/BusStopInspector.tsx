@@ -16,6 +16,7 @@ import { Built, Chip, Icon } from "../widgets";
 import { BoardingsToday, Waiting } from "./StationInspector";
 import { NameEdit } from "./NameEdit";
 import { BusStopConnections, linesAtStation, openPlace, placeLines, placeName } from "./BusConnections";
+import { sortByLine, sortLines } from "../../game/placeLineOrder";
 
 /** A stop placed again by an edit is found again this near where it was, ground m. */
 const REFIND_M = 60;
@@ -88,8 +89,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
       <Built built={me.built} />
       <div class="h">{t("stationInspector.lines")}{known && <span class="right muted small">{t("cityDetails.boardingsToday")}</span>}</div>
       <ul class="rows pick">
-        {lines.map((l) => {
-          const b = visits(l).reduce((n, i) => n + (day.get(l.id)?.stops[i] ?? 0), 0);
+        {sortByLine(lines.map((l) => ({ l, b: visits(l).reduce((n, i) => n + (day.get(l.id)?.stops[i] ?? 0), 0) })), (x) => x.l, (x) => x.b).map(({ l, b }) => {
           return (
             <li onClick={() => (selection.value = { kind: "line", line: l.id })}>
               <Chip line={l} />
@@ -107,7 +107,7 @@ export function BusStopInspector({ stop, at }: { stop: string; at: [number, numb
           <ul class="rows pick">
             {walks.map((x) => {
               const other = x.place >= 0 ? p.places[x.place] : null;
-              const chips = other ? placeLines(w, other) : x.stations.flatMap((id) => placeLines(w, { stops: [], stations: [id], lines: linesAtStation(w, id), walks: [] }));
+              const chips = other ? placeLines(w, other) : sortLines(x.stations.flatMap((id) => placeLines(w, { stops: [], stations: [id], lines: linesAtStation(w, id), walks: [] })));
               const label = other ? placeName(w, other) : stations.get(x.stations[0])?.name ?? "";
               const seen = new Set<string>();
               const shown = chips.filter((l) => !seen.has(l.name) && !!seen.add(l.name));

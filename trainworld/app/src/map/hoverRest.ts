@@ -23,6 +23,7 @@ import { live } from "./live";
 import type { Overlay } from "./overlay";
 import { linesAt, pick, SLOP_PX } from "./pick";
 import { lineBullet } from "./trackTagRows";
+import { sortByLine } from "../game/placeLineOrder";
 
 const REST_MS = 250;
 const MAX_LINES = 3;
@@ -97,11 +98,12 @@ export function startRestList(map: MlMap, ov: Overlay, bubbleSelect: (x: number,
     }
     // T-3890: a bus stop's tag names its place's bus lines already
     const named = hit?.kind === "busStop" ? new Set(busPlaceOf(w, Number(hit.stop))?.stops.flatMap((s) => [String(s.line), s.lineId]) ?? []) : null;
-    for (const id of linesAt(ov, px, py, selection.peek(), MAX_LINES)) {
-      if (hit?.kind === "line" && hit.line === id && !marked) continue;
-      if (named?.has(id)) continue;
+    const there = linesAt(ov, px, py, selection.peek(), MAX_LINES).flatMap((id) => {
+      if ((hit?.kind === "line" && hit.line === id && !marked) || named?.has(id)) return [];
       const l = w.save.lines.find((x) => x.id === id) ?? w.save.lines.find((x) => String(x.num) === id);
-      if (!l) continue;
+      return l ? [{ id, l }] : [];
+    });
+    for (const { id, l } of sortByLine(there, (x) => x.l)) {
       out.push({ row: row(l.name, lineBullet(l, true)), select: () => ({ kind: "line", line: id }), hot: { line: l.num } });
     }
     return out;

@@ -5,6 +5,7 @@ import { distance, levelLabel, money, speed, upkeepText } from "../../game/forma
 import { selection } from "../../game/ui";
 import { t, tList, tSeries } from "../../i18n";
 import { world } from "../../game/world";
+import { sortLines } from "../../game/placeLineOrder";
 import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
@@ -83,7 +84,7 @@ function LinesHere({ e, lines }: { e: TrackEdge; lines: readonly LineInput[] }) 
         )}
       </div>
       <ul class="rows pick">
-        {lines.map((l) => (
+        {sortLines(lines).map((l) => (
           <li onClick={() => (selection.value = { kind: "line", line: l.id })}>
             <Chip line={l} />
             <span class="grow">{l.name}</span>

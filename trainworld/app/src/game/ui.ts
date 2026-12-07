@@ -24,6 +24,9 @@ export const TRACK_LEVELS: readonly TrackLevels[] = ["three", "five", "any"];
 /** T-2586: Settings' New station names: follow the game's language, English/Latin, or local names */
 export type StationNameLang = "auto" | "english" | "local";
 export const STATION_NAME_LANGS: readonly StationNameLang[] = ["auto", "english", "local"];
+/** T-5703: Settings' Sort lines by (game/placeLineOrder.ts); Default is each list's own order */
+const PLACE_LINE_ORDERS = ["default", "name", "bullet", "mode", "riders"] as const;
+export type PlaceLineOrder = (typeof PLACE_LINE_ORDERS)[number];
 /** Tabs a remembered choice can name. */
 const TABS: Tab[] = ["build", "lines", "stations", "money", "cities", "settings"];
 export type Theme = "pink" | "blue" | "green";
@@ -108,6 +111,8 @@ export interface DisplaySettings {
   cores: number | null;
   /** T-5382: tiles each map source keeps off screen (map/tileCache.ts), null for Auto (fewer on a phone) */
   tileCache: number | null;
+  /** T-5703: the order of the lines at a place */
+  placeLineOrder: PlaceLineOrder;
   /** T-826: the clock keeps running while the page is hidden (game/clock.ts) */
   runInBackground: boolean;
   /** T-3427: edits made while the game is paused start a demand solve; off, one solve covers them once
@@ -205,6 +210,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   currency: defaultCurrency(),
   cores: null,
   tileCache: null,
+  placeLineOrder: "default",
   runInBackground: false,
   recalcWhilePaused: true,
   projection: "flat",
@@ -311,6 +317,7 @@ if (_moreCores && migratedDisplay.cores === undefined) migratedDisplay.cores = M
 if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migratedDisplay.trackLevels = _allLevels ? "five" : undefined;
 if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
 if (!STATION_NAME_LANGS.includes(migratedDisplay.stationNameLang as StationNameLang)) delete migratedDisplay.stationNameLang;
+if (!PLACE_LINE_ORDERS.includes(migratedDisplay.placeLineOrder as PlaceLineOrder)) delete migratedDisplay.placeLineOrder;
 // T-1244: Traffic, the default until T-1101, was stored with everything else; Elevation and Max speed stay
 const trackColour = (saved.v ?? 1) < 10
   ? oldDisplay?.trackColour === "height" || oldDisplay?.trackColour === "speed" ? oldDisplay.trackColour : DEFAULT_DISPLAY.trackColour

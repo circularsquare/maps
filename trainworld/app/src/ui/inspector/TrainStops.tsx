@@ -13,6 +13,7 @@ import { periodAt, PERIODS } from "../../game/periods";
 import type { LineDemand } from "../../game/demand";
 import type { LineInput } from "../../game/types";
 import { linesAtMap, stationNames, world } from "../../game/world";
+import { sortLines } from "../../game/placeLineOrder";
 import { profileS } from "../../map/networkEval";
 import { complexes } from "../../game/complexView";
 import { membersOf } from "../../game/complexes";
@@ -88,7 +89,7 @@ export function TrainStops({ line, dm, board, trip, run, seg, stopS, profile, de
   const shift = w.lineStats[line.id]?.shift ?? 0;
   // T-886: the other lines calling at each stop or its complex, for changing trains
   const cx = complexes.value, linesAt = linesAtMap(w);
-  const transfers = (s: string) => [...new Map(membersOf(cx, s).flatMap((m) => linesAt.get(m) ?? []).filter((l) => l.id !== line.id).map((l) => [l.id, l])).values()];
+  const transfers = (s: string) => sortLines([...new Map(membersOf(cx, s).flatMap((m) => linesAt.get(m) ?? []).filter((l) => l.id !== line.id).map((l) => [l.id, l])).values()]);
   const rows: { name: string; inS: number; off: number; on: number; arriving: number; last: boolean; lines: LineInput[] }[] = [];
   for (let k = seg + 1; k <= last && rows.length < AHEAD; k++) {
     const arriving = load(k - 1);

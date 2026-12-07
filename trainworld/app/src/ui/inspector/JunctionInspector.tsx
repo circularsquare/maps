@@ -6,6 +6,7 @@ import { duration, levelLabel, money } from "../../game/format";
 import { compass, stationTowards } from "../../game/places";
 import { DEMAND_INDEX } from "../../game/types";
 import { edit, linesByNum, say, world } from "../../game/world";
+import { sortLines } from "../../game/placeLineOrder";
 import { Actions, Built, Chip, Row } from "../widgets";
 import { useClockQuery } from "../useClockQuery";
 import { pctWhole } from "../../game/tripText";
@@ -165,7 +166,7 @@ export function JunctionInspector({ node }: { node: number }) {
               <li>
                 <span class="grow what">
                   <span>
-                    <span class="bullets">{m.lines.map((id) => lineOf.get(id) && <Chip line={lineOf.get(id)!} size="sm" />)}</span> {label(m)}
+                    <span class="bullets">{sortLines(m.lines.flatMap((id) => lineOf.get(id) ?? [])).map((l) => <Chip line={l} size="sm" />)}</span> {label(m)}
                   </span>
                   {m.crosses.length > 0 && <span class="muted small">{t("junctionInspector.crosses", { list: tSeries(m.crosses.map((k) => label(moves[k]))) })}</span>}
                 </span>

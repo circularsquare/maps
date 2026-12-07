@@ -18,6 +18,7 @@ import { inkOn, legibleOn } from "../../game/palette";
 import { transitName, type TransitMode } from "../../game/transitModes";
 import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../game/types";
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
+import { natural, sortByLine } from "../../game/placeLineOrder";
 import { modeOf } from "../../game/vehicle";
 import { linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
@@ -234,11 +235,11 @@ export function StationTimetableBody({
       if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode, place: places ? placeOf(d.node) : "" });
     }
     const modeRank = new Map<TransitMode, number>(SHOW_MODES.map(([m], i) => [m, i]));
-    const lineList = [...lineCounts.values()].sort(
-      (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || a.l.name.localeCompare(b.l.name, undefined, { numeric: true }),
-    );
+    const lineList = sortByLine([...lineCounts.values()].sort(
+      (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || natural(a.l.name, b.l.name),
+    ), (x) => x.l);
     return { counts, lineList, filtered };
-  }, [data, byNum, w, hiddenLines, places]);
+  }, [data, byNum, w, hiddenLines, places, display.value.placeLineOrder]);
 
   const presentModes = SHOW_MODES.filter(([m]) => (counts.get(m) ?? 0) > 0);
   const multiMode = presentModes.length > 1;

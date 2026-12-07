@@ -1,5 +1,5 @@
-// T-4411: sort a station's lines by top-level line group (in the Lines tab's order), ungrouped
-// lines after them, and within a group by riders (most first).
+// T-4411: a station's lines on the Default order (game/placeLineOrder.ts): by top-level line group (in the Lines
+// tab's order), ungrouped lines after them, and within a group by riders (most first).
 
 import { cityById } from "../game/cities";
 import { demandAt, lineSeconds } from "../game/clock";
@@ -11,16 +11,11 @@ import { distFromCentre, stationZone, viewCentre } from "../game/listScope";
 import { profitKnown, runningToday, today, upkeepToday, type LineToday } from "../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats, type WorldView } from "../game/types";
 import { lineSort } from "../game/ui";
-import { vehicleOf } from "../game/vehicle";
+import { lineTypeRank, natural, sortLines as inPickedOrder } from "../game/placeLineOrder";
 import { stationsById, stopsById } from "../game/world";
 import { tPlace } from "../i18n/places";
-import { byNear, natural } from "./listParts";
+import { byNear } from "./listParts";
 
-const lineTypeRank = (st: LineStats | undefined) => {
-  if (!st) return 0;
-  const v = vehicleOf(st);
-  return v === "train" ? (st.fast ? 1 : 0) : v === "tram" ? 2 : v === "bus" ? 3 : 4;
-};
 const lineNet = (d: LineToday | undefined, l: LineInput, st: LineStats) =>
   (d && profitKnown(l) ? d.dayFares - runningToday(l, st) - upkeepToday(l, st) : 0);
 
@@ -119,13 +114,13 @@ export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): 
   }
 
   const sortLines = (ls: readonly LineInput[], riders: (l: LineInput) => number): LineInput[] =>
-    [...ls].sort((a, b) => {
+    inPickedOrder([...ls].sort((a, b) => {
       const ga = topGroup(a), gb = topGroup(b);
       const ra = ga ? (rank.get(ga) ?? Infinity) : Infinity;
       const rb = gb ? (rank.get(gb) ?? Infinity) : Infinity;
       if (ra !== rb) return ra < rb ? -1 : 1;
       return riders(b) - riders(a) || a.num - b.num;
-    });
+    }), riders);
 
   return { topGroup, groups, sortLines };
 }

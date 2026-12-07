@@ -36,6 +36,7 @@ import { gameStamp, queryClock } from "../../workers/clockClient";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
 import { CUTS_DEFAULT, periodAt, rowAt } from "../../game/periods";
+import { sortByLine } from "../../game/placeLineOrder";
 import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
 import { Alert, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
@@ -260,7 +261,7 @@ function selfTransfer(l: LineInput, i: number): boolean {
   return l.stops.some((s, j) => Math.abs(j - i) > 1 && members.has(s) && !seam(i, j) && !seam(j, i));
 }
 
-/** The lines stopping at stop `i`'s complex (T-549), busiest there first by their boardings in the
+/** The lines stopping at stop `i`'s complex (T-549), on Default busiest there first by their boardings in the
  * past 24 hours, the line itself where it comes back there (T-1391), leaving out `drawn` (line
  * numbers drawn beside the line there, T-1168). */
 export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<number>, noSelf = false): LineInput[] {
@@ -274,9 +275,10 @@ export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<numbe
   for (const s of members) for (const k of at.get(s) ?? []) idx.add(k);
   const self = w.save.lines.findIndex((o) => o.id === l.id);
   if (self >= 0) idx.add(self);
-  return [...idx].sort((a, b) => a - b).map((k) => w.save.lines[k])
+  const busiest = [...idx].sort((a, b) => a - b).map((k) => w.save.lines[k])
     .filter((o) => !drawn?.has(o.num) && (o.id === l.id ? !noSelf && selfTransfer(l, i) : o.stops.some((s) => members.has(s))))
-    .map((o) => ({ o, n: riders(o) })).sort((a, b) => b.n - a.n).map((x) => x.o);
+    .map((o) => ({ o, n: riders(o) })).sort((a, b) => b.n - a.n);
+  return sortByLine(busiest, (x) => x.o, (x) => x.n).map((x) => x.o);
 }
 
 /** T-1786: bullets in two rows, the first row the longer; T-2016: each row on its own, so a pill above a

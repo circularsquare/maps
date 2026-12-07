@@ -25,6 +25,7 @@ import { today, useToday } from "../../game/today";
 import { count } from "../../game/format";
 import { DEMAND_INDEX, planStopsOf, type LineInput, type WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
+import { sortByLine } from "../../game/placeLineOrder";
 import { busStopsById, edit, stationNames, stopsById, world } from "../../game/world";
 import { drawnReversed } from "../../game/northUp";
 import { scrollerOf } from "../scroller";
@@ -136,7 +137,7 @@ export function GroupInspector({ group }: { group: number }) {
   };
   const copy = async (l: LineInput) => { setCopying(false); await edit({ op: "copyLine", line: l.num }); };
 
-  // lines outside the group stopping at each place, busiest there first (as the line panel's bullets)
+  // lines outside the group stopping at each place, ordered as the line panel's bullets
   const inGroup = new Set(ls.map((l) => l.id));
   const d = today.value;
   const outside = new Map<string, { l: LineInput; n: number }[]>();
@@ -146,7 +147,7 @@ export function GroupInspector({ group }: { group: number }) {
     o.stops.forEach((s, k) => { const key = rowKey(s); at.set(key, (at.get(key) ?? 0) + (d.get(o.id)?.stops[k] ?? 0)); });
     for (const [key, n] of at) (outside.get(key) ?? outside.set(key, []).get(key)!).push({ l: o, n });
   }
-  const across = (key: string) => (outside.get(key) ?? []).sort((a, b) => b.n - a.n).map((x) => x.l);
+  const across = (key: string) => sortByLine((outside.get(key) ?? []).sort((a, b) => b.n - a.n), (x) => x.l, (x) => x.n).map((x) => x.l);
 
   // T-3474: the diagram is each line's plan, which its cells edit (`passed` is the plan's too)
   const ins = ls.map((l) => ({ num: l.num, places: pathPlaces(planStopsOf(l), w.lineStats[l.id]?.passed ?? [], rowKey) }));

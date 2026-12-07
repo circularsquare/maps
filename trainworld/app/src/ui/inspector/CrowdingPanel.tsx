@@ -19,7 +19,8 @@ import { hourSpan, periodAt, PERIODS } from "../../game/periods";
 import { BAR, barOffset, layoutStopS, LINE, PITCH, relatedLayout, ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
-import { selection } from "../../game/ui";
+import { display, selection } from "../../game/ui";
+import { sortLines } from "../../game/placeLineOrder";
 import { vehicleCars, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
@@ -349,7 +350,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
               selection.value = { kind: "station", station: stId };
               if (station) locateStation(station.lng, station.lat);
             },
-            others,
+            others: sortLines(others),
           };
         }
         const bsId = bs ? String(bs.id) : stopId;
@@ -392,7 +393,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         others,
       };
     });
-  }, [stopOrder, w, l, bus, ferry, isLoop, n, endName]);
+  }, [stopOrder, w, l, bus, ferry, isLoop, n, endName, display.value.placeLineOrder]);
 
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
   // Stations with wide multi-line bubbles get expanded columns, so re-run layout with their centres when needed.

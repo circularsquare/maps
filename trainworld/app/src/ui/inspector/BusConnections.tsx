@@ -9,19 +9,20 @@ import { length, roughDistance } from "../../game/format";
 import { cancelLink, disconnect, fromBusStop, linking, startConnect } from "../../game/links";
 import type { LineInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
+import { sortLines } from "../../game/placeLineOrder";
 import { linesById, stationsById, stopLabel } from "../../game/world";
 import { live } from "../../map/live";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { Actions, Chip } from "../widgets";
 
-/** The lines at a place in line order. */
+/** The lines at a place. */
 export function placeLines(w: WorldView, pl: BusPlace): LineInput[] {
   const byId = linesById(w), out: LineInput[] = [];
   for (const id of pl.lines) {
     const shown = byId.get(id);
     if (shown && !out.includes(shown)) out.push(shown);
   }
-  return out;
+  return sortLines(out);
 }
 
 /** A place's name: its train station's, else its first stop's. */

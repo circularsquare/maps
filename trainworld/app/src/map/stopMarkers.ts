@@ -19,6 +19,7 @@ import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { levelLabel } from "../game/format";
 import { shapeOf } from "../game/lineShapeState";
+import { sortLines } from "../game/placeLineOrder";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
@@ -557,7 +558,8 @@ export class StopMarkers {
       if (m.hint) m.hint.style.display = "none";
       return;
     }
-    const key = `${users.join(",")}|${Math.round(heading / 5)}`;
+    const lines = sortLines(users.flatMap((num) => this.linesByNum.get(num) ?? []));
+    const key = `${lines.map((l) => l.num).join(",")}|${Math.round(heading / 5)}`;
     if (!m.hint) {
       m.hint = document.createElement("span");
       m.hint.className = "plat-hint";
@@ -566,10 +568,8 @@ export class StopMarkers {
     if (m.hintKey !== key) {
       m.hintKey = key;
       m.hint.replaceChildren();
-      const shown = users.slice(0, 3);
-      for (const num of shown) {
-        const l = this.linesByNum.get(num);
-        if (!l) continue;
+      const shown = lines.slice(0, 3);
+      for (const l of shown) {
         const wrap = document.createElement("span");
         wrap.className = "plat-hint-chip" + (shapeOf(l.id) === "outline" ? " ring" : "");
         wrap.append(bulletNode(l.letter, "sm", shapeOf(l.id)));

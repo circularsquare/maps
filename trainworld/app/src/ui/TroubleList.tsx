@@ -15,7 +15,8 @@ import { nearestStation, stationNameNear } from "../game/places";
 import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
-import { selection, tool } from "../game/ui";
+import { display, selection, tool } from "../game/ui";
+import { sortLines } from "../game/placeLineOrder";
 import { brokenReason, type BrokenReason } from "../game/oneWay";
 import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
@@ -103,7 +104,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
   for (const r of reversalsOf(w)) {
     const ls = r.lines.map((x) => lines.get(x.id)).filter((x): x is LineInput => !!x);
     out.push({ key: "r" + r.station, tier: 1, size: ls.length, lead: <i class="trouble-rev"><Icon.uturn /></i>, label: r.name,
-      value: <span class="trouble-chips">{ls.slice(0, 3).map((l) => <Chip line={l} size="sm" plain />)}</span>,
+      value: <span class="trouble-chips">{sortLines(ls).slice(0, 3).map((l) => <Chip line={l} size="sm" plain />)}</span>,
       tip: [...r.lines.map((x) => t("troubleList.reverses", { name: x.name, n: Math.floor(x.tph * 10) / 10, vehicle: x.tram ? "tram" : "train" })), capacityKind(3, lineVehicle(w, r.lines[0]?.id), hasTerminal(w, r.station)).fix].join("\n"),
       go: () => { locateStation(r.lng, r.lat); if (r.lines[0]) pick({ kind: "line", line: r.lines[0].id }); } });
   }
@@ -162,7 +163,7 @@ function Trouble({ w }: { w: WorldView }) {
     void queryClock({ what: "today" }).then((d) => { if (live && d) setDay(readToday(d)); });
     return () => { live = false; };
   }, [hour, acct]);
-  const items = useMemo(() => itemsOf(w, level, day), [w, level, day]);
+  const items = useMemo(() => itemsOf(w, level, day), [w, level, day, display.value.placeLineOrder]);
   // the map's attribution sits left of the button, whatever its width (a count of 10+ is wider)
   const btn = useRef<HTMLButtonElement>(null);
   const shown = items.length > 0;

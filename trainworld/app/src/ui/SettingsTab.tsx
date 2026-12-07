@@ -8,7 +8,7 @@ import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
-import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type PlaceLineOrder, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -46,6 +46,7 @@ const REAL_OPTIONS: [RealNetworkShown, MessageKey][] = [["none", "settingsTab.re
 const PROJECTION_OPTIONS: [Projection, MessageKey][] = [["flat", "settingsTab.flat"], ["globe", "settingsTab.globe"]];
 const LEVEL_OPTIONS: [TrackLevels, MessageKey][] = [["three", "settingsTab.levelsThree"], ["five", "settingsTab.levelsFive"], ["any", "settingsTab.levelsAny"]];
 const STATION_NAME_LANG_OPTIONS: [StationNameLang, MessageKey][] = [["auto", "settingsTab.stationNameAuto"], ["english", "settingsTab.stationNameEnglish"], ["local", "settingsTab.stationNameLocal"]];
+const LINE_ORDER_OPTIONS: [PlaceLineOrder, MessageKey][] = [["default", "settingsTab.lineOrderDefault"], ["name", "settingsTab.lineOrderName"], ["bullet", "settingsTab.lineOrderBullet"], ["mode", "settingsTab.lineOrderMode"], ["riders", "settingsTab.lineOrderRiders"]];
 /** Options worded in the current language, at render. */
 const worded = <T,>(opts: [T, MessageKey][]): [T, string][] => opts.map(([v, k]) => [v, t(k)]);
 const percent = (v: number) => tNumber(v, { style: "percent", maximumFractionDigits: 0 });
@@ -231,7 +232,6 @@ export function SettingsTab() {
       </div>
       <CurrencyRow />
       <div class="h">{t("settingsTab.performance")}</div>
-      <CoresRow />
       <div class="checks">
         <Check checked={d.runInBackground} onChange={(v) => setDisplay("runInBackground", v)}>
           {t("settingsTab.runInBackground")}
@@ -243,6 +243,7 @@ export function SettingsTab() {
         <CoarseDemandCheck />
       </div>
       <TileCacheRow />
+      <CoresRow />
       <MemoryRow />
       <div class="h">{t("settingsTab.lineShapes")}</div>
       <div class="shape-grid">
@@ -253,6 +254,7 @@ export function SettingsTab() {
           </div>
         ))}
       </div>
+      <LineOrderRow />
       <AccountSection />
       {/* found by their own text, not under the section above (T-3681) */}
       <div data-search-group data-search-alone>
@@ -297,24 +299,37 @@ function MemoryRow() {
   </div>;
 }
 
-/** T-2798: the currency money is shown in, a select as the purpose's; the game counts US$ whatever it says. */
-function CurrencyRow() {
+/** A labelled dropdown, a select as the purpose's. */
+function SelectRow<T extends string>({ label, tip, value, options, set }: { label: string; tip?: string; value: T; options: readonly [T, string][]; set: (v: T) => void }) {
   const [mouse, setMouse] = useState(false);
-  const cur = isCurrency(display.value.currency) ? display.value.currency : "USD";
-  const spec = CURRENCY[cur];
   return (
-    <div class="slider" data-tip={cur === "USD" ? undefined : t("settingsTab.currencyTip", { rate: spec.rate >= 100 ? exact(spec.rate) : String(spec.rate), code: spec.label.split(" ")[0] })}>
-      <span>{t("settingsTab.currency")}</span>
+    <div class="slider" data-tip={tip}>
+      <span>{label}</span>
       <label class={"purpose-filter" + (mouse ? " mouse" : "")}>
-        <select aria-label={t("settingsTab.currency")} value={cur}
+        <select aria-label={label} value={value}
           onPointerDown={() => setMouse(true)} onKeyDown={() => setMouse(false)} onBlur={() => setMouse(false)}
-          onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (isCurrency(v)) setDisplay("currency", v); }}>
-          {CURRENCIES.map((c) => <option key={c} value={c}>{CURRENCY[c].label}</option>)}
+          onChange={(e) => set((e.currentTarget as HTMLSelectElement).value as T)}>
+          {options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
         </select>
       </label>
     </div>
   );
 }
+
+/** T-2798: the currency money is shown in; the game counts US$ whatever it says. */
+function CurrencyRow() {
+  const cur = isCurrency(display.value.currency) ? display.value.currency : "USD";
+  const spec = CURRENCY[cur];
+  return (
+    <SelectRow label={t("settingsTab.currency")} value={cur} options={CURRENCIES.map((c) => [c, CURRENCY[c].label])} set={(v) => setDisplay("currency", v)}
+      tip={cur === "USD" ? undefined : t("settingsTab.currencyTip", { rate: spec.rate >= 100 ? exact(spec.rate) : String(spec.rate), code: spec.label.split(" ")[0] })} />
+  );
+}
+
+const LineOrderRow = () => (
+  <SelectRow<PlaceLineOrder> label={t("settingsTab.lineOrder")} tip={t("settingsTab.lineOrderTip")} value={display.value.placeLineOrder}
+    options={worded(LINE_ORDER_OPTIONS)} set={(v) => setDisplay("placeLineOrder", v)} />
+);
 
 /** T-2636: the language, right under the first row; first from the browser. */
 const LanguageRow = () => <LanguageSelect class="slider" />;

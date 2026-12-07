@@ -11,6 +11,7 @@ import { describeIssues, platformRefusal, shownLine } from "../../game/issues";
 import { removeThing } from "../../game/remove";
 import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
+import { sortLines } from "../../game/placeLineOrder";
 import type { LineInput, StationInput } from "../../game/types";
 import { clearBadNotice, edit, say, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
@@ -322,7 +323,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false, i === 0 && separable), <span key={`${g.station}:${i}:upx`} />);
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
-      const lines = [...shown.values()];
+      const lines = sortLines([...shown.values()]);
       const wayColour = r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
       const trackNum = numbered ? i + 1 : null;
       out.push(
