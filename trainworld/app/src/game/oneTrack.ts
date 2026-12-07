@@ -65,9 +65,8 @@ export function placeTracks(w: WorldView, edges: readonly number[]): PlaceTrack[
     // its offset to the reference's left, metres (a degree of latitude is 111 km)
     const lateral = ((r.dx * (m.y - r.y) - r.dy * (m.x - r.x)) / rl) * 111_320;
     const same = r.dx * m.dx + r.dy * m.dy >= 0;
-    if (e.tracks === 1) out.push({ edge: e.id, slot: null, dir: trackDir(e, 0), across: lateral });
-    // T-4024: any count
-    else slotOffsets(e).forEach((off, s) => out.push({ edge: e.id, slot: s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * off }));
+    // T-4024: any count; single track too lies where it is drawn (R3: a single left off a wider piece keeps its place)
+    slotOffsets(e).forEach((off, s) => out.push({ edge: e.id, slot: e.tracks === 1 ? null : s, dir: trackDir(e, s), across: lateral + (same ? 1 : -1) * off }));
   }
   out.sort((p, q) => (leftUp ? q.across - p.across : p.across - q.across));
   return out;

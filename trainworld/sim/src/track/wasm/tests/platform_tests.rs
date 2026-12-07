@@ -223,12 +223,10 @@ fn a_joint_that_cannot_be_merged_says_so() {
         for (x, k) in joint_scan(&*setup, [0, 0, 0], tracks) {
             let near = (x - 1000.0).abs() < 105.0;
             let on = (x - 1000.0).abs() < 5.0;
-            // (T-5418: on built single track the station lays a passing loop up to the joint, whose double meets the
-            // double there at an inline node that cannot be joined, so the platform runs on across it)
-            let looped = what == "built single | built double" && x < 1000.0;
+            // (on single track the station's passing loop runs up to the joint beside the single, its rails not lined up
+            // with the double's there, so the platform is refused as at any joint that cannot be merged, 12-06)
             match (near && !on, k.as_str()) {
                 (true, "PlatformJoint") | (false, "") => {}
-                (true, "") if looped => {}
                 _ => panic!("{what} at {x}: {k:?}"),
             }
         }

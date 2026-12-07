@@ -176,9 +176,10 @@ pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
         .collect()
 }
 
-/// Piece `single`'s tracks as a loop's double: the old track keeps its key and joins (a join to one track of a double
-/// joins by way on two, as Add a track has it); `hold` (constructed track, the station tool's loop) puts the new one in
-/// the blueprint beside it, the old one running both ways until Construct (T-4520).
+/// Piece `single`'s tracks as a loop's double, the new track laid on the left of the old one (R3, `laid_beside`): the
+/// old track keeps its key, joins (a join to one track of a double joins by way on two, as Add a track has it) and
+/// place; `hold` (constructed track, the station tool's loop) puts the new one in the blueprint beside it, the old one
+/// running both ways until Construct (T-4520).
 fn loop_tracks(single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
@@ -186,8 +187,8 @@ fn loop_tracks(single: &Tracks, hold: bool) -> Tracks {
     // (the old track keeps its end ids and its purpose; `loop_link_ops` gives the new track and any unlinked ends at
     // the loop's end nodes explicit end ids and node pairs, T-4932)
     let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, only: 0, set: false, off: None };
-    let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, off: None, ..r };
-    Tracks::from_recs(vec![new, old])
+    let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, ..r };
+    single.laid_beside(vec![new, old])
 }
 
 /// T-4932: the ops giving every track end at `nodes` (a loop's end nodes, `ports.n >= 2`) an explicit track end id and
@@ -272,19 +273,24 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
 
 /// T-4977: piece `single`'s tracks doubled to match `target` (a loop piece's two tracks, already oriented along
 /// `single`), so the doubled stretch joins the loop slot-for-slot in `unjoin_near` (matching `planned`, `held`, `way`,
-/// `only`, `set`, `off`). `clear[w]` zeroes the old track's end id at end `w` (an end being absorbed into the loop,
-/// where the single track's end pair would otherwise clash with `joint_slot` on two tracks).
+/// `only`, `set`); the old track stays where it lies and the new one is laid beside it (R3, `laid_beside`). `clear[w]`
+/// zeroes the old track's end id at end `w` (an end being absorbed into the loop, where the single track's end pair
+/// would otherwise clash with `joint_slot` on two tracks).
 pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, clear: [bool; 2]) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
     let end = [if clear[0] { 0 } else { r.end[0] }, if clear[1] { 0 } else { r.end[1] }];
     let key = if r.key == 0 { 1 } else { 0 };
     let t = target.recs();
-    let old_slot = if t[1].planned && !t[0].planned { 0 } else { 1 };
+    // the old track carries on as the loop track nearest its rail, a tie as `loop_tracks` laid it (new one planned)
+    let gap = |s: usize| ((target.slot_off_m(s) - single.slot_off_m(0)).abs() * 100.0).round();
+    let old_slot = if gap(0) != gap(1) { usize::from(gap(1) < gap(0)) } else if t[1].planned && !t[0].planned { 0 } else { 1 };
     let (to, tn) = (t[old_slot], t[1 - old_slot]);
-    let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, only: to.only, set: to.set, off: to.off, ..r };
-    let new = TrackRec { key, way: tn.way, partner: Some(r.key), join, end: [0; 2], planned: tn.planned, held: tn.held, only: tn.only, set: tn.set, off: tn.off };
-    if old_slot == 0 { Tracks::from_recs(vec![old, new]) } else { Tracks::from_recs(vec![new, old]) }
+    let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, only: to.only, set: to.set, ..r };
+    let new = TrackRec { key, way: tn.way, partner: Some(r.key), join, end: [0; 2], planned: tn.planned, held: tn.held, only: tn.only, set: tn.set, off: None };
+    let mut recs = vec![new, old];
+    recs.rotate_left(1 - old_slot);
+    single.laid_beside(recs)
 }
 
 impl TrackWorld {

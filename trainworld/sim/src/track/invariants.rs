@@ -221,8 +221,9 @@ impl Network {
         let len = self.edge_len[e as usize];
         for r in self.edge_recs[e as usize].recs() {
             for j in 1..=SAMPLES {
-                let (x, y, _) = self.track_pos_at(e, r.key, len * j as f64 / (SAMPLES + 1) as f64);
-                out.push(RailPoint { edge: e, key: r.key, at: [x, y] });
+                let s = len * j as f64 / (SAMPLES + 1) as f64;
+                let (x, y, _) = self.track_pos_at(e, r.key, s);
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y] });
             }
         }
     }
@@ -291,24 +292,28 @@ fn moves_rails(op: &Op) -> bool {
     }
 }
 
-/// I3: the pieces `op` splits whose rails its parts must keep. A batch that also deletes or rewrites either part
-/// (`wasm/rebuild.rs` splits then drops or downgrades a part) moves those rails on purpose.
-fn split_edges(op: &Op) -> Vec<u32> {
-    fn walk(op: &Op, splits: &mut Vec<(u32, u32)>, set: &mut Vec<u32>) {
+/// I3: where `op`'s splits put each piece they split: its parts, each by the chainage along the piece it starts at, in
+/// order. A point's rail is checked on the part holding it, so a part the batch rewrites keeps its rails too, and one
+/// it drops or takes the track off took them with it (E3).
+fn split_parts(op: &Op) -> Vec<(u32, Vec<(f64, u32)>)> {
+    fn walk(op: &Op, out: &mut Vec<(u32, Vec<(f64, u32)>)>) {
         match op {
-            Op::Batch(v) => v.iter().for_each(|o| walk(o, splits, set)),
-            Op::Split { edge, new_edge, .. } => splits.push((*edge, *new_edge)),
-            Op::Edge { id, .. } | Op::DeleteEdge { id } => set.push(*id),
+            Op::Batch(v) => v.iter().for_each(|o| walk(o, out)),
+            Op::Split { edge, s, new_edge, .. } => {
+                let i = out.iter().position(|x| x.1.iter().any(|p| p.1 == *edge)).unwrap_or_else(|| {
+                    out.push((*edge, vec![(0.0, *edge)]));
+                    out.len() - 1
+                });
+                let parts = &mut out[i].1;
+                let start = parts.iter().find(|p| p.1 == *edge).map_or(0.0, |p| p.0);
+                parts.push((start + s, *new_edge));
+                parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
             _ => {}
         }
     }
-    let (mut splits, mut set) = (vec![], vec![]);
-    walk(op, &mut splits, &mut set);
-    // A middle stretch is two splits of one edge; dropping its piece must also clear the edge's other split.
-    let moved: Vec<u32> = splits.iter().filter(|(e, n)| set.contains(e) || set.contains(n)).map(|(e, _)| *e).collect();
-    let mut out: Vec<u32> = splits.into_iter().map(|(e, _)| e).filter(|e| !moved.contains(e)).collect();
-    out.sort_unstable();
-    out.dedup();
+    let mut out = vec![];
+    walk(op, &mut out);
     out
 }
 
@@ -316,6 +321,8 @@ fn split_edges(op: &Op) -> Vec<u32> {
 struct RailPoint {
     edge: u32,
     key: u8,
+    /// Its chainage along `edge`, m.
+    s: f64,
     at: [f64; 2],
 }
 
@@ -344,7 +351,7 @@ pub struct EditProbe {
     pieces: Vec<u32>,
     verts: Vec<Vec<[f64; 2]>>,
     points: Vec<RailPoint>,
-    splits: Vec<u32>,
+    splits: Vec<(u32, Vec<(f64, u32)>)>,
 }
 
 impl EditProbe {
@@ -361,7 +368,7 @@ impl EditProbe {
             net.rail_points(e, &mut points);
         }
         let verts = pieces.iter().map(|&e| net.edge_vert(e).to_vec()).collect();
-        let splits = split_edges(op);
+        let splits = split_parts(op);
         Some(Self { print: h.finish(), rev, trial, pieces, verts, points, splits })
     }
 
@@ -388,15 +395,17 @@ impl EditProbe {
             .pieces
             .iter()
             .zip(&self.verts)
-            .filter(|&(&e, v)| self.splits.contains(&e) || (net.live_piece(e) && net.edge_vert(e) == &v[..]))
+            .filter(|&(&e, v)| self.splits.iter().any(|x| x.0 == e) || (net.live_piece(e) && net.edge_vert(e) == &v[..]))
             .map(|(&e, _)| e)
             .collect();
-        let mut near: Vec<u32> = self.pieces.iter().chain(touched).copied().filter(|&e| net.live_piece(e)).collect();
+        let parts = self.splits.iter().flat_map(|x| x.1.iter().map(|p| p.1));
+        let mut near: Vec<u32> = self.pieces.iter().chain(touched).copied().chain(parts).filter(|&e| net.live_piece(e)).collect();
         near.sort_unstable();
         near.dedup();
         for p in &self.points {
-            // (a track taken off a piece kept took its rail with it)
-            let gone = !self.splits.contains(&p.edge) && !net.edge_recs.get(p.edge as usize).is_some_and(|t| t.recs().iter().any(|r| r.key == p.key));
+            // (a track taken off a piece kept, or off the part of a split piece holding the point, took its rail with it)
+            let part = self.splits.iter().find(|x| x.0 == p.edge).and_then(|x| x.1.iter().rev().find(|q| q.0 <= p.s)).map_or(p.edge, |q| q.1);
+            let gone = !net.live_piece(part) || !net.edge_recs.get(part as usize).is_some_and(|t| t.recs().iter().any(|r| r.key == p.key));
             if !kept.contains(&p.edge) || gone {
                 continue;
             }

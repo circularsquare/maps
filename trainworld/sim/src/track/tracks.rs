@@ -445,28 +445,46 @@ impl Tracks {
             .collect()
     }
 
-    /// T-5220, T-5229: these two or more tracks widened to `m`, the new ones laid outside them, half each side (an odd
-    /// one past the last slot). Each track here keeps its way and its place (`offs_widened`), so no line on it loses
-    /// its way; each new one takes its slot's default way. `repair` then gives them all back to the running side where
-    /// those are its defaults, so a double widened to four is the plain bundle.
-    pub fn widened(&self, m: u8, right_hand: bool) -> Tracks {
-        let (n, m) = (self.0.len(), m as usize);
-        if n < 2 || m <= n {
-            return self.clone();
-        }
-        let left = (m - n) / 2;
-        let offs = self.offs_widened(left, m - n - left);
-        let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
-        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None };
-        let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
-        recs.extend(self.0.iter().zip(self.ways(right_hand)).map(|(t, way)| TrackRec { way, ..*t }));
-        recs.extend((left + n..m).map(&mut fresh));
+    /// R3: these tracks with records `recs` laid beside them: `recs` holds every record here, by key and in slot order,
+    /// plus new ones only before the first or after the last. Every track here keeps its place and its stored records
+    /// (`offs_widened`; the ends of a track whose records were dropped are eased again in the count's shape, so it would
+    /// move along its length); each new one lies a pitch beyond the one inside it. Every record's `off` is set here.
+    pub fn laid_beside(&self, mut recs: Vec<TrackRec>) -> Tracks {
+        let left = self.0.first().and_then(|f| recs.iter().position(|r| r.key == f.key)).unwrap_or(0);
+        let offs = self.offs_widened(left, recs.len() - self.0.len() - left);
         for (r, off) in recs.iter_mut().zip(offs) {
             r.off = off;
         }
-        let mut t = Tracks(recs, self.1.clone());
+        Tracks(recs, self.1.clone())
+    }
+
+    /// T-5220, T-5229: these tracks widened by `left` new ones outside slot 0 and `right` outside the last, laid
+    /// beside them (`laid_beside`). Each track here keeps its way, so no line on it loses its way (single track takes
+    /// its new slot's default, as its way is not a bundle's); a single's side joins go `Auto`, as a join to one track
+    /// of a double joins by way on more. Each new one takes its slot's default way and the first unused key. `repair`
+    /// then gives them all back to the running side where those are its defaults, so a double widened to four is the
+    /// plain bundle.
+    pub fn widened(&self, left: usize, right: usize, right_hand: bool) -> Tracks {
+        let (n, m) = (self.0.len(), self.0.len() + left + right);
+        let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
+        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None };
+        let ways = if n == 1 { vec![default_way(m, left, right_hand)] } else { self.ways(right_hand) };
+        let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
+        recs.extend(self.0.iter().zip(ways).map(|(t, way)| TrackRec { way, join: t.join.map(|j| if j.side().is_some() { Join::Auto } else { j }), ..*t }));
+        recs.extend((left + n..m).map(&mut fresh));
+        let mut t = self.laid_beside(recs);
         t.repair(right_hand);
         t
+    }
+
+    /// The slots nearest the centre line, leftmost and rightmost (the same slot where one is nearest): where a piece
+    /// going single keeps its track (R3).
+    pub fn middle(&self) -> [usize; 2] {
+        let d: Vec<i32> = (0..self.0.len()).map(|s| (self.slot_off_m(s).abs() * 100.0).round() as i32).collect();
+        let near = d.iter().copied().min().unwrap_or(0);
+        let mut at = (0..d.len()).filter(|&s| d[s] == near);
+        let l = at.next().unwrap_or(0);
+        [l, at.last().unwrap_or(l)]
     }
 
     /// The slot of the track keyed `key`.
@@ -563,6 +581,14 @@ impl Tracks {
         let off = (cm != 0).then_some(cm);
         let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
         Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases))
+    }
+
+    /// R3: the track in `slot` left alone as single track (a piece rebuilt single), where it lies (`keep_one`), its way
+    /// unset, and its end ids cleared so the rebuild pairs its joints again (`keep_rebuild_conns` skips an end with ids).
+    pub fn single_at(&self, slot: usize) -> Tracks {
+        let mut t = self.keep_one(self.0[slot.min(self.0.len() - 1)].key, 0).expect("the slot's own key");
+        t.0[0].end = [0; 2];
+        t
     }
 
     /// T-4797, T-5230: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record,

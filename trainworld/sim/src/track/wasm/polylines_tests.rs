@@ -205,8 +205,7 @@ pub(crate) fn check_i5(a: &TrackApi, label: &str) -> (usize, usize) {
 #[test]
 fn single_track_with_loops_joins_and_stands_on_its_rails() {
     let (a, _) = run(1, &[1000.0, 4000.0, 7000.0], false, false);
-    let n = &a.w.net;
-    assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1));
+    let n = &a.w.net;    assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1));
     assert!((0..n.edge_count() as u32).any(|e| n.edge_ok(e) && n.edge_tracks[e as usize] == 2), "loops");
     let (joins, stands) = check_i5(&a, "single+loops");
     assert!(joins >= 8 && stands >= 6, "{joins} {stands}");

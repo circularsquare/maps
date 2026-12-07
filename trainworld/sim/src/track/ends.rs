@@ -80,6 +80,12 @@ impl Network {
         v
     }
 
+    /// Whether single track `t`, at its end `c`, draws a lead to each other track of the double across it reaches
+    /// (`leads_at`): a two-way single whose join counts.
+    fn leads_off(&self, c: u32, t: TrackId) -> bool {
+        self.track(t).way == WAY_AB | WAY_BA && self.side_join_applies(c)
+    }
+
     /// Where track end `x` of node `n` should meet across it (node frame), None where it stays.
     fn end_target(&self, n: u32, x: usize, laid: &HashSet<u32>, owed: &Owed) -> Option<f64> {
         let (p, nt) = (&self.node_ports[n as usize], self.node_compiled(n));
@@ -112,10 +118,11 @@ impl Network {
         };
         if let [u] = on_q[..] {
             let onto = at(q, u);
-            // (a wider piece another of whose tracks is already on that single track stays: the single's lead serves it)
+            // (a wider piece another of whose tracks is already on that single track stays where the single draws a lead
+            // to it; with no lead it closes onto the single, as a passing loop beside the single it was laid off)
             let none = Owed::new();
             let stored = |o: TrackId| self.port_sign(n, j) * self.end_off(o, (c & 1) as usize, &none);
-            let kept = count(j) >= 2 && count(q) == 1 && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
+            let kept = count(j) >= 2 && count(q) == 1 && self.leads_off(p.end[q], u) && self.piece_tracks(p.end[j] >> 1).any(|o| (stored(o) - onto).abs() <= MEET_M);
             (!kept).then_some(onto)
         } else if count(q) == count(j) {
             let r = ranked(j).iter().position(|v| v.0 == t)?;
@@ -194,10 +201,10 @@ impl Network {
             let count = |q: usize| self.edge_tracks[(p.end[q] >> 1) as usize];
             for (x, te) in nt.ends.iter().enumerate() {
                 let (j, t) = (te.port as usize, te.track);
-                let (c, tr) = (p.end[j], self.track(t));
+                let c = p.end[j];
                 let reached = self.reached(n, x);
                 let onto: Vec<(usize, TrackId)> = if count(j) == 1 {
-                    if tr.way != WAY_AB | WAY_BA || !self.side_join_applies(c) {
+                    if !self.leads_off(c, t) {
                         continue;
                     }
                     let doubles = (0..p.n as usize).filter(|&q| p.side[q] != p.side[j] && count(q) >= 2);

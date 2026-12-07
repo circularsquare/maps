@@ -1163,10 +1163,13 @@ impl Network {
             if !alike || self.joint_joinable(cur_e, which as usize).is_some() {
                 return None;
             }
+            // Each platform track runs on along the track there that lies in line with it (eases aside, which converge
+            // at any joint); a platform across a joint whose tracks do not line up is refused (12-06).
+            let sign = f64::from(2 * i8::from(which as usize != w) - 1);
             let on = |&key: &u8| {
-                let slot = cur_recs.slot_of(key)? as usize;
-                let r = self.edge_recs[o as usize].recs().get(self.joint_slot(cur_e, which as usize, o, w, slot)?)?;
-                (r.planned == cur_recs.recs()[slot].planned).then_some(r.key)
+                let (own, planned) = (self.track_own(cur_e, key), cur_recs.recs()[cur_recs.slot_of(key)? as usize].planned);
+                let r =self.edge_recs[o as usize].recs().iter().find(|r| (own - sign * self.track_own(o, r.key)).abs() < 0.05)?;
+                (r.planned == planned).then_some(r.key)
             };
             return Some((o, w as u32, cur_keys.iter().map(on).collect::<Option<Vec<u8>>>()?));
         }

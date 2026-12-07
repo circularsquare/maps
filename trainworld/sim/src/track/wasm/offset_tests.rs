@@ -224,7 +224,8 @@ fn t4865_track_spacing() {
     assert_eq!(a.add_track(&[d6], 0), 0, "{}", a.issues());
     let offs_3: Vec<Option<i16>> = a.w.net.edge_recs[d6 as usize].recs().iter().map(|r| r.off).collect();
     assert_eq!(offs_3, vec![Some(900), Some(300), Some(-300)], "Add a track keeps 6 m spacing without shifting existing tracks");
-    // Station passing loop on a shifted single (T-4727, off = +200) clears off so both tracks don't overlap
+    // Station passing loop on a shifted single (T-4727, off = +200): the single stays at +2 m and the loop's new track
+    // goes beside it (R3)
     let mut b = api();
     assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
     let jb = node_near(&b, 1000.0, 0.0);
@@ -236,7 +237,7 @@ fn t4865_track_spacing() {
     assert_eq!(b.add_station(2, s, 1400.0, 0.0, 120, "Loop".into()), 0, "{}", b.issues());
     let lp = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2 && b.w.net.project(e, 1400.0, 0.0).1 < 1.0).unwrap();
     let lp_offs: Vec<Option<i16>> = b.w.net.edge_recs[lp as usize].recs().iter().map(|r| r.off).collect();
-    assert_eq!(lp_offs, vec![None, None], "station loop on shifted single clears off");
+    assert_eq!(lp_offs, vec![Some(600), Some(200)], "station loop on shifted single keeps its rail");
 }
 
 /// T-5091: extending any adjacent k tracks from a wider bundle (including even from odd and odd from even) lays them
@@ -2190,6 +2191,45 @@ fn t5474_set_records_are_stored_as_given() {
         assert_eq!(t5418_split(&mut a, sgl, if near_a { s } else { len - s }), 0, "{}", a.issues());
         assert_rails_kept(&format!("extra split at {s}"), &a.w.net, &snap, 1.0);
         assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+}
+
+/// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1
+/// to 4 to every other, either running side, on a chain whose middle piece runs the other way (so an odd new track or a
+/// single's kept track lands on one side of the whole chain, with no zigzag for the ends to be eased across).
+#[test]
+fn r3_track_count_edits_keep_placed_rails() {
+    for rh in [true, false] {
+        for from in 1..=4u8 {
+            for to in (1..=4u8).filter(|&t| t != from) {
+                let label = format!("{from} -> {to}, right hand {rh}");
+                let mut a = TrackApi::new(-73.985, 40.758, rh);
+                a.set_cash(1e9);
+                assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], from, false), 0, "{label}: {}", a.issues());
+                let n1 = node_near(&a, 1000.0, 0.0);
+                assert_eq!(a.add_route(&ends(free(2000.0, 0.0), at_node(&a, n1)), &[], from, false), 0, "{label}: {}", a.issues());
+                let n2 = node_near(&a, 2000.0, 0.0);
+                assert_eq!(a.add_route(&ends(at_node(&a, n2), free(3000.0, 0.0)), &[], from, false), 0, "{label}: {}", a.issues());
+                assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+                let net = &a.w.net;
+                let pieces: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
+                let x = |n: u32| net.node_x[n as usize];
+                assert!(pieces.iter().any(|&e| x(net.edge_a[e as usize]) > x(net.edge_b[e as usize])), "{label}: a reversed piece");
+                let snap = snapshot_rails(net, 2.0);
+                crate::track::invariants::set_on(true);
+                let r = a.rebuild_pieces(&pieces, &[], 99.0, 0, i32::from(to));
+                crate::track::invariants::set_on(false);
+                let i3: Vec<_> = crate::track::invariants::take_noted().0.into_iter().filter(|b| b.inv == "I3").collect();
+                assert_eq!(r, 0, "{label}: {}", a.issue_kinds());
+                assert!(i3.is_empty(), "{label}: {i3:?}");
+                let net = &a.w.net;
+                assert!(pieces.iter().all(|&e| net.edge_tracks[e as usize] == to), "{label}");
+                // (a track the edit took off took its rail with it, E3)
+                let kept: Vec<_> = snap.into_iter().filter(|r| net.edge_ok(r.0) && net.edge_recs[r.0 as usize].slot_of(r.1).is_some()).collect();
+                assert!(!kept.is_empty(), "{label}");
+                assert_rails_kept(&label, net, &kept, 1.0);
+            }
+        }
     }
 }
 

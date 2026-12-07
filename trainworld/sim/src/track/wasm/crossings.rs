@@ -201,7 +201,7 @@ impl TrackApi {
     }
 
     /// Whether pieces `e` and `f` run roughly the same way (their a-to-b bearings within a right angle).
-    fn same_way(&self, e: u32, f: u32) -> bool {
+    pub(super) fn same_way(&self, e: u32, f: u32) -> bool {
         let net = &self.w.net;
         let dir = |e: u32| {
             let (a, b) = (net.edge_a[e as usize] as usize, net.edge_b[e as usize] as usize);
@@ -213,7 +213,7 @@ impl TrackApi {
 
     /// T-4024: the bar's Add a track goes on the side of piece `e` (looking a to b) away from the nearest other track
     /// beside its middle; true for the left, also where nothing is near on either side.
-    fn roomier_left(&self, e: u32) -> bool {
+    pub(super) fn roomier_left(&self, e: u32) -> bool {
         let net = &self.w.net;
         let len = net.edge_len[e as usize];
         let (x, y, h) = geom::pos_at(net.edge_pieces(e), len / 2.0);
@@ -289,10 +289,9 @@ impl TrackApi {
             let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
             recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, only: 0, set: false, off: None });
-            for (r, off) in recs.iter_mut().zip(d.tracks.offs_widened(usize::from(s == 0), usize::from(s != 0))) {
-                r.off = off;
-            }
-            // T-5240: keep existing tracks unmoved and offset the new track clear of any station platform box on side `s`.
+            let mut tracks = d.tracks.laid_beside(recs);
+            let recs = tracks.recs_mut();
+            // T-5240: the new track clear of any station platform box on side `s`
             let m = n + 1;
             let def_m = |slot: usize| ((m - 1) as f64 / 2.0 - slot as f64) * TRACK_PITCH_M;
             let base_new_off = recs[s].off.map_or(def_m(s), |c| c as f64 / 100.0);
@@ -306,7 +305,6 @@ impl TrackApi {
             if hold {
                 recs[1 - s.min(1)].held = true;
             }
-            let tracks = Tracks::from_recs(recs);
             self.tight_for(e, d.tracks.outer_off_m(), clear_off, kind_min_radius(d.kind))?;
             at_slot.push((e, s));
             ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });

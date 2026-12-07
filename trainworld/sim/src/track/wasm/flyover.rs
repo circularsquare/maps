@@ -660,11 +660,12 @@ impl TrackApi {
             } else {
                 (e, net.edge_data(e)?)
             };
-            // a single keeps its record and its other ends' joins; a double's becomes one new track
-            if d.tracks.n() != 1 {
-                d.tracks = Tracks::new(1);
-            }
-            d.tracks.set_way(if fwd == plain_out { 1 } else { 2 });
+            // R3: the leg keeps one track's record where it lies, its other ends' joins included: on wider track the
+            // one already running the leg's way
+            let way = if fwd == plain_out { 1 } else { 2 };
+            let ways = d.tracks.ways(net.right_hand);
+            let s = (0..ways.len()).find(|&s| ways[s] == way).unwrap_or(d.tracks.middle()[0]);
+            d.tracks = d.tracks.keep_one(d.tracks.recs()[s].key, way)?;
             // T-3137 / T-3969 / T-5172: both legs link track-to-track (`Join::Link` + `Op::Conns`) at J and J3.
             for (k, n) in [(0, d.a), (1, d.b)] {
                 if n == j && plain_id != 0 {

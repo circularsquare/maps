@@ -156,7 +156,7 @@ fn passing_tracks(net: &Network, e: u32, d: &EdgeData, planned: bool) -> (Tracks
         }
     }
     let slots = keys.iter().map(|&k| (k, recs.iter().position(|r| r.key == k).unwrap_or(0))).collect();
-    (Tracks::from_recs(recs), slots, left)
+    (d.tracks.laid_beside(recs), slots, left)
 }
 
 impl Network {

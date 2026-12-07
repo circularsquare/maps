@@ -273,22 +273,27 @@ fn i1_catches_a_dead_piece_in_a_path() {
     assert!(b.len() == 1 && b[0].inv == "I1" && b[0].detail.contains(&format!("dead piece {dead}")), "{b:?}");
 }
 
-/// I3: a split whose batch also drops or downgrades one of its parts (`wasm/rebuild.rs`) moved those rails on purpose.
+/// I3 on a split whose batch also drops or downgrades one of its parts (`wasm/rebuild.rs`): a dropped part took its
+/// rails (E3), a part going single on its own track keeps it (R3), and one re-centred to a new single track moved it.
 #[test]
-fn i3_quiet_on_split_then_delete_or_downgrade() {
-    for downgrade in [false, true] {
+fn i3_on_split_then_delete_or_downgrade() {
+    for (arm, moved) in [("delete", false), ("keep one", false), ("re-centre", true)] {
         let mut t = api();
         assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
         let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
         let (node, new_edge) = (t.w.net.alloc_node(), t.w.net.alloc_edge());
         let split = Op::Split { edge: e, s: t.w.net.edge_len[e as usize] / 2.0, node, new_edge };
         // (the part's data as one track, from the piece it is cut from before the split, from itself after)
-        let then = |net: &super::net::Network, from: u32| match net.edge_data(from).filter(|_| downgrade) {
-            Some(mut d) => {
+        let then = |net: &super::net::Network, from: u32| match (arm, net.edge_data(from)) {
+            ("keep one", Some(mut d)) => {
+                d.tracks = d.tracks.single_at(0);
+                Op::Edge { id: new_edge, data: Some(d) }
+            }
+            ("re-centre", Some(mut d)) => {
                 d.tracks = super::tracks::Tracks::new(1);
                 Op::Edge { id: new_edge, data: Some(d) }
             }
-            None => Op::DeleteEdge { id: new_edge },
+            _ => Op::DeleteEdge { id: new_edge },
         };
         invariants::set_on(true);
         let p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e)]), false, (0, 0)).unwrap();
@@ -300,7 +305,7 @@ fn i3_quiet_on_split_then_delete_or_downgrade() {
         let live: Vec<u32> = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).collect();
         p.after(&t.w.net, &Ok::<(), Vec<Issue>>(()), &live);
         let (b, _) = invariants::take_noted();
-        assert!(b.iter().all(|b| b.inv != "I3"), "downgrade {downgrade}: {b:?}");
+        assert_eq!(b.iter().any(|b| b.inv == "I3"), moved, "{arm}: {b:?}");
     }
 }
 

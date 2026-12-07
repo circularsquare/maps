@@ -901,9 +901,10 @@ fn t3344_which_track_a_single_joins_at_a_double() {
     }
 }
 
-/// T-5418: a station on built single track 100 m from where it meets built double track lays its passing loop up to
-/// the joint; the loop's double meets the double at an inline node that cannot be joined, and the platform runs on
-/// across it (on blueprint track, with no loop, the joint between single and double still refuses it).
+/// T-5418, T-5544 (12-06): a station on single track near where it meets double track lays its passing loop up to the
+/// joint, the single kept where it lies on the centre line (R3) and its new track on the left, so the tracks do not
+/// line up with the double's at the joint and a platform across it is refused, blueprint or built. (A single lying in
+/// line with one double track: T-5574.)
 #[test]
 fn t5418_station_loop_meets_double() {
     let mut a = api(true);
@@ -914,13 +915,18 @@ fn t5418_station_loop_meets_double() {
     assert_ne!(a.preview_station(2, e1, 900.0, 0.0, 200), 0);
     assert_eq!(a.issue_kinds(), "PlatformJoint");
     assert_eq!(a.construct(&[e1, e2], &[]), 0, "{}", a.issues());
-    assert_eq!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
+    assert_ne!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0);
+    assert_eq!(a.issue_kinds(), "PlatformJoint");
+    assert_eq!(a.add_station(2, e1, 880.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let m = (0..net.node_count() as u32).find(|&m| net.node_ok(m) && net.platform_len(m) > 0).unwrap();
     let (lp, _) = net.anchor_of(m).expect("an anchor");
     assert_eq!(net.edge_recs[lp as usize].n(), 2, "on the loop's double");
     let end = if net.end_node(lp, 1) == n { 1 } else { 0 };
-    assert!(net.inline_other(lp, end) == Some((e2, 0)) && net.joint_joinable(lp, end).is_none(), "an inline node that cannot be joined");
+    assert_eq!(net.inline_other(lp, end), Some((e2, 0)), "the loop runs up to the joint");
+    let mut offs: Vec<f64> = net.piece_tracks(lp).map(|t| net.track(t).off as f64).collect();
+    offs.sort_by(f64::total_cmp);
+    assert!(offs.iter().zip([0.0, 4.0]).all(|(o, w)| (o - w).abs() < 0.05), "the single where it lay: {offs:?}");
 }
 
 /// The live piece nearest (x, y) and its chainage there.
