@@ -22,7 +22,7 @@ launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--model m] [--wha
 starts an agent: puts it on the board and, with --task, marks those tasks as start does. A working launch with no --task is
 refused unless --no-task "<why>" is given (stored on the row); a task number in the name or tree must be in --task. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
-without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
+without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
 that builds nothing) and --review (a read-only review run) skip that gate, are never counted, and are stored as the row's and
 the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
@@ -80,7 +80,7 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 1, 3, 7, 99, 2  # SPARE_CORES 99: her 12-07, spare-cores nag off until she asks (was 6)
 ALLOW_FEWER_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs needs
-# --diagnosis (trend, root cause, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.
+# --diagnosis (the premise the failed runs assumed, the observation that tested it, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.
 RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
 # Hard ceiling (Anita 12-06): --diagnosis alone no longer opens the breaker at this point; her explicit words (--anita-ok) do.
 HARD_RETRY_RUNS = 6
@@ -566,7 +566,7 @@ def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
         return False
     if len((diagnosis or "").strip()) < DIAGNOSIS_MIN_CHARS:
         print(f"Not launched: {what}. This task has had {RETRY_RUNS} runs already. A further run starts only with a short diagnosis "
-              f"of why the earlier ones did not finish (--diagnosis \"<what repeated across the runs, the likely cause, what this brief changes>\", "
+              f"of why the earlier ones did not finish (--diagnosis \"<the premise every failed run assumed, in one sentence, the observation that tested it, what this brief changes>\", "
               f"{DIAGNOSIS_MIN_CHARS}+ characters), or split, re-scope or close the task.")
         return False
     print(f"RECONSIDER WORKFLOW + NOTIFY ANITA: relaunching past the retry limit, {what}. Diagnosis: {diagnosis.strip()}\n"
@@ -1288,7 +1288,7 @@ def main():
     ro.add_argument("--design", action="store_true", help="a design round that builds nothing: needs no --diagnosis and is "
                                                           "never counted; its build is a new launch")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs on the task or tree: "
-                                       "trend + root cause + what changed")
+                                       "the premise the failed runs assumed, the observation that tested it, what changed")
     l.add_argument("--anita-ok", help=f"Anita's own words approving a launch at {HARD_RETRY_RUNS} runs "
                                       "on the task or tree (the hard ceiling); --diagnosis is still needed too")
     x = sub.add_parser("release")

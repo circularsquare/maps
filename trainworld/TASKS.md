@@ -209,6 +209,21 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5738 [P1] {L:checks} Agent Rust test builds take half as long
   - Context: Track workers spend 63% of their time compiling (artifacts/trainworld/review/track-worker-time-2026-12-07.md): each agent_cargo.py test run rebuilds the whole sim crate, 4-6 minutes, 6-7 times a run. Measure where the minutes go first, then pick the simplest cut. About 60 minutes for the measure.
   - Goal: A typical track run drops from about 47 to about 33 minutes.
+- T-5743 [P1] {L:checks} Workers may run compile-only builds; the write guard tightened (taking, 2026-12-07, agent guard-tighten)
+  - Context: Your 12-07 yes to Carbon's plan (artifacts/trainworld/gemini/worker-permissions-carbon.md): agent_cargo.py lets a worker run compile-only cargo forms in its own tree and refuses the rest itself; the Python write guard latches the worker flag, refuses python -S and protects the bookkeeping docs inside a tree. About 45 minutes.
+  - Goal: Timing builds run in a worker; no worker can edit TASKS or DECISIONS by shell.
+- T-5744 [P1] {L:checks} Worker command rules cut to about 30, one Python check
+  - Context: Your 12-07 yes to Carbon's plan: worker-settings.json's 1,514 patterns become about 30 coarse rules, and which scripts a worker may run is decided once in tools/ops/tree_guard.py --worker in plain Python. rm, mv, sed -i, find, node -e and redirects stay off. After T-5741 and T-5743. About 90 minutes.
+  - Goal: Workers stop being refused for harmless spellings, with nothing new opened.
+- T-5745 [P2] {L:checks} Does Gemini's sandbox work on this machine
+  - Context: Carbon's step 6: our code says agy --sandbox does nothing on Windows 10, but the machine is Windows 11 (26300). Try it on one throwaway tree: reads through the data links, writes to the tree's git folder, a cargo build. Decides whether Gemini workers get a real boundary. About 20 minutes.
+  - Goal: We know whether Gemini workers can run in a real sandbox.
+- T-5746 [P2] {L:checks} Recurring checks file themselves as tasks when due
+  - Context: Your 12-07 ask: the weekly and fortnightly checks (code health, settings matrix) live only as doc lines, and nothing files them. One table of recurring jobs in code, filed as tasks when due by something already scheduled; first entries a weekly rule-file prune, the code health review, the settings matrix. About 45 minutes. notes/T-5746.md
+  - Goal: Every recurring check shows up on the board when it is due.
+- T-5747 [P3] {L:checks} Eight rules from the prune become checks in existing tools
+  - Context: The 12-07 rule-file prune (artifacts/trainworld/review/rules-prune-2026-12-07.md, MAKE A CHECK rows) found 8 written rules a tool could enforce instead: doc_lint in gates for spec edits, PowerShell Get/Set-Content on .md, windowsHide, launches past MAX_AGENTS, Next's three lanes, agent names, JSON colon spacing, file overlap at launch. Each folds into a tool we have. About 60 minutes.
+  - Goal: Each of those rules is checked by a tool, and its text can go.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -514,6 +529,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
+- T-5742 [P1] {L:map-look} A selected stretch of track fades everything else
+  - Context: Your 12-07 8800 test: selecting track with two lines side by side still shows no fade, only a clearer highlight. T-5735 fades only whole pieces picked with Select; one track or part of a piece keeps the oval and fades nothing. Fade everything else for every track pick, and mark the picked part without the oval. About 60 minutes.
+  - Goal: Every track selection fades everything else, like a selected line.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {after:the rebuild queue} Lines under construction and abandoned stations in the real network
@@ -629,7 +647,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5600 [P1] {L:track-rework} Station direction prep, mirror helper, old save fixture
   - Context: Stage 1 landed 12-07 (port side fix, Turned split mirror helper, node_station scene, old-save fixture). Left: stage 2 T-5654 (compass rule + save level bump), then stages 3-4 per artifacts/trainworld/review/T-5600-fable-review.md.
   - Goal: Prep that lets stage 2 change the rule safely; master unchanged in behaviour.
-- T-5656 [P2] {L:track-rework} A platform's side is saved against its own track (taking, 2026-12-07, agent platform-side)
+- T-5656 [P2] {L:track-rework} A platform's side is saved against its own track
   - Context: Your 12-07 call, replacing the mirror extension: a platform's edge is saved as left or right of its own track's drawn direction, not by compass, so a reshape can never flip it. Deletes the 28 compass-to-track conversions and re_mid's repair. Fable's stage 1 (artifacts/trainworld/review/station-direction-fable-2026-12-07.md). 2 landings, about 135 minutes.
   - Goal: Dragging track never moves a platform to the other side of its track.
 - T-5660 [P1] {L:track-rework} A line's return is part of its own record
@@ -722,7 +740,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5729 [P1] {L:track-rework} {after:T-5695} A balloon line's kind is stored on the line
+- T-5729 [P1] {L:track-rework} {after:T-5695} A balloon line's kind is stored on the line (taking, 2026-12-07, agent balloon-flag)
   - Context: Fable and Carbon agreed 12-07 (notes/T-5658-balloon-simpler.md, Revised): store balloon: bool on the line in a small save block, filled once from lap_kind for older saves; set by the player's act, never worked out again from the path. About 30 loop_kind call sites. About 45 minutes.
   - Goal: No code works out whether a line is a balloon from its path.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
@@ -747,7 +765,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform
   - Context: Landing 1 done 12-07: passing tracks and loops follow a platform across joints. Left: drop the joinable-joint refusal and the gluing step (R41 and E8 become one row), draw a platform across all its pieces on the map, carry passing tracks across a joint in the run-out, revisit PLATFORM_HOPS. About 90 minutes.
   - Goal: No code glues track pieces together under stations; a station behaves the same on split or unsplit track.
-- T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it (taking, 2026-12-07, agent edit-marks)
+- T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it
   - Context: Your 12-07 call, from the simplicity review (artifacts/trainworld/review/track-simplicity-carbon-2026-12-07.md, laid_by): today the after-edit code guesses which ends an edit laid by comparing before and after, which broke twice (split plus widen, loop lengthen). The code that lays track marks it on the edit instead, and the guessing goes. About 1 landing.
   - Goal: No code guesses what an edit laid.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
