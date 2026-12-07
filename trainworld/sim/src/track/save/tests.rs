@@ -1878,8 +1878,8 @@ fn t5474_pre_ends_save_stores_ends_once_on_load() {
 /// which no build after it can write.
 const T5600_LEVEL: u32 = 75;
 
-/// The offset (m from the centre line, north positive) of the track on piece `xm` (X - Mid, running east) that `at`
-/// at station `mid` names.
+/// The offset (m from the centre line, north positive) of the track on piece `xm` (into Mid from the west, running
+/// east) that `at` at station `mid` names.
 fn t5600_off(a: &crate::track::wasm::TrackApi, mid: u32, xm: u32, at: PlatformAt) -> f32 {
     let net = &a.w.net;
     let s = net.slot_on(mid, xm, at).expect("a slot on X - Mid");
@@ -1890,11 +1890,9 @@ fn t5600_off(a: &crate::track::wasm::TrackApi, mid: u32, xm: u32, at: PlatformAt
 /// Station Mid of the `node_station` scene with line L's stop there pinned by place: the tracks (as `t5600_off`)
 /// Mid's platforms stand beside, in order, and the one L's pinned stop is on.
 fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
-    use crate::track::wasm::test_util::scenes::{piece_between, station_named};
     let net = &a.w.net;
-    let mid = station_named(a, "Mid");
-    let x = crate::track::wasm::test_util::node_near(a, 2000.0, 0.0);
-    let xm = piece_between(a, x, mid);
+    let mid = crate::track::wasm::test_util::scenes::station_named(a, "Mid");
+    let xm = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_b[e as usize] == mid && net.node_x[net.edge_a[e as usize] as usize] < net.node_x[mid as usize]).expect("a piece into Mid from the west");
     let mut plats: Vec<f32> = net.node_platforms(mid).filter_map(|p| p.1.at()).map(|at| t5600_off(a, mid, xm, at)).collect();
     plats.sort_by(f32::total_cmp);
     let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
@@ -1903,22 +1901,28 @@ fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
     (plats, t5600_off(a, mid, xm, PlatformAt::Slot(place)))
 }
 
+/// The `node_station` scene with L's stop at Mid on side 1 taken off and put back by its platform, pinning it there.
+fn t5600_pinned() -> crate::track::wasm::test_util::scenes::NodeStation {
+    let mut s = crate::track::wasm::test_util::scenes::node_station();
+    let rows = s.a.line_platforms(s.line);
+    let row = rows.chunks_exact(6).find(|r| r[0] as u32 == s.mid && r[1] == 1.0).expect("Mid's side 1 platform");
+    let place = row[4] as u32;
+    for _ in 0..2 {
+        assert_eq!(s.a.platform_stop(s.line, s.mid, 1, place), 0, "{}", s.a.issue_text());
+    }
+    s
+}
+
 /// Writes the fixture: the `node_station` scene (Mid on a node pointing west, its platforms on slots 0 and 1 of three,
-/// L keeping its return) with L's stop at Mid on side 1 taken off and put back by its platform, so it is pinned there
-/// on slot 0, which a mirror would move to slot 2. Run by name, by hand, only on a build at `T5600_LEVEL`.
+/// L keeping its return) with L's stop at Mid pinned (`t5600_pinned`) on slot 0, which a mirror would move to slot 2.
+/// Run by name, by hand, only on a build at `T5600_LEVEL`.
 #[test]
 #[ignore]
 fn t5600_write_fixture() {
     assert_eq!(LEVEL, T5600_LEVEL, "the fixture is the save of a build at its level, not a later one");
-    let s = crate::track::wasm::test_util::scenes::node_station();
-    let mut a = s.a;
+    let s = t5600_pinned();
+    let a = s.a;
     assert!(a.w.net.node_heading[s.mid as usize].cos() < 0.0, "Mid points west");
-    let rows = a.line_platforms(s.line);
-    let row = rows.chunks_exact(6).find(|r| r[0] as u32 == s.mid && r[1] == 1.0).expect("Mid's side 1 platform");
-    let place = row[4] as u32;
-    for _ in 0..2 {
-        assert_eq!(a.platform_stop(s.line, s.mid, 1, place), 0, "{}", a.issue_text());
-    }
     let net = &a.w.net;
     assert!(net.line_runs(s.line).iter().flatten().any(|r| r.node == s.mid && r.side == 1 && r.is_pinned() && r.place == Some(0)), "{:?}", net.line_runs(s.line));
     assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
@@ -1940,4 +1944,45 @@ fn t5600_old_west_node_station_keeps_its_tracks() {
     let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).unwrap();
     assert!(net.line_back[l as usize].is_some(), "L keeps its return");
     assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "L runs");
+}
+
+/// T-5600: loading the fixture turns once (`turn_old_axes`) the two stations whose lowest end leaves westward, Mid and
+/// the terminal East; the same network saved again at today's level loads with nothing turned.
+#[test]
+fn t5600_old_save_turns_its_west_station_once() {
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.set_load_level(T5600_LEVEL);
+    assert!(a.load(include_bytes!("t5600-west-node-station.net")));
+    assert_eq!(a.w.net.axes_turned, [2, 0], "Mid and East turned on load; no node's sides changed any other way");
+    let again = a.save();
+    let mut b = crate::track::wasm::test_util::api_rich();
+    b.set_load_level(LEVEL);
+    assert!(b.load(&again));
+    assert_eq!(b.w.net.axes_turned, [0, 0]);
+    assert_eq!(t5600_tracks(&b), (vec![-2.0, 2.0], -2.0));
+}
+
+/// T-5600: renumbering a node station's pieces never turns it. Cutting X - Mid (whose end at Mid was Mid's lowest, so
+/// under the old rule Mid turned round) and then Mid - Y leaves Mid's axis, its platforms' tracks and L's pinned stop
+/// where they were, L running; undo and redo give the same.
+#[test]
+fn t5600_cutting_pieces_at_a_node_station_never_turns_it() {
+    let s = t5600_pinned();
+    let mut a = s.a;
+    let mid = s.mid;
+    let seen = |a: &crate::track::wasm::TrackApi| (a.w.net.node_heading[mid as usize].cos() > 0.0, t5600_tracks(a));
+    let at_start = seen(&a);
+    assert!(at_start.0, "Mid points east");
+    let start = a.save();
+    for e in [s.xm, s.my] {
+        assert_eq!(a.add_point_middle(e), 0, "{}", a.issue_text());
+        assert_eq!(seen(&a), at_start, "cut {e}");
+        assert!(!a.line_broken(s.line) && a.w.net.check_line(s.line).is_ok(), "L runs");
+    }
+    let cut = a.save();
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+    assert_eq!(seen(&a), at_start);
+    assert_eq!(a.save(), start, "undone to the bit");
+    assert_eq!((a.redo(), a.redo()), (0, 0));
+    assert_eq!((seen(&a), a.save()), (at_start, cut));
 }

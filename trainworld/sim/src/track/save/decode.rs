@@ -73,6 +73,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     // T-5170: until `LSS1` says otherwise, a save from before stored station spreads
     net.spreads_known = false;
     net.ends_known = level >= super::ENDS_LEVEL;
+    net.axes_old = level < super::AXIS_LEVEL;
     let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
     for _ in 0..n_lines {

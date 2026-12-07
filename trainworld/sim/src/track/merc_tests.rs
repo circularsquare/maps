@@ -287,7 +287,8 @@ fn track_across_the_antimeridian_works_like_any_other() {
     let (rt0, rt) = (w.svc.lines[l0 as usize].round_trip[HIGH], w.svc.lines[l as usize].round_trip[HIGH]);
     assert!((rt / rt0 - 1.0).abs() < 1e-9, "{rt} vs {rt0}");
     // Its ends face each other the short way: east out of a, west out of b.
-    assert!(w.net.node_heading[a as usize].cos() > 0.99 && w.net.node_heading[b as usize].cos() < -0.99);
+    let out = |n: u32| w.net.end_bearing(w.net.node_ports[n as usize].end[0]).unwrap();
+    assert!(out(a).cos() > 0.99 && out(b).cos() < -0.99);
     // A point at 179.9 W projects onto it three quarters along.
     assert!((s / len - 0.75).abs() < 1e-3, "{}", s / len);
     // A north-south edge at 179.95 W crosses it once, the crossing at the canonical x.

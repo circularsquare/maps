@@ -70,15 +70,15 @@ fn by_slot() -> (TrackApi, [u32; 5], u32) {
     (a, nodes, l)
 }
 
-/// A second Add a track, on the other side, shifts M's slots past the new track (M's axis runs against the pieces): the
-/// picks there shift with them, and the undo puts them back with every byte.
+/// A second Add a track, on the pieces' left, shifts M's slots past the new track (M's axis runs east with the pieces,
+/// so slots count from that side): the picks there shift with them, and the undo puts them back with every byte.
 #[test]
 fn t4771_add_a_track_shifts_picks_with_their_platforms() {
     let (mut a, [_, _, m, y, _], l) = by_slot();
     let was = places(&a, m);
     let seeded = pin_places(&mut a, l, m, was);
     let before = a.save();
-    let mut ops = a.add_track_plan(&[piece(&a, m, y)], -1).expect("a track added").ops;
+    let mut ops = a.add_track_plan(&[piece(&a, m, y)], 1).expect("a track added").ops;
     let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, m));
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issue_kinds());
     let now = places(&a, m);

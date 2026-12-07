@@ -409,10 +409,10 @@ mod scene_tests {
         assert!([s.x, s.y].iter().all(|&n| net.node_ports[n as usize].n == 3), "junctions");
         assert_eq!([s.xm, s.my].map(|e| net.edge_tracks[e as usize]), [3, 3]);
         assert!(net.is_station(s.mid) && net.node_ports[s.mid as usize].n == 2 && net.by_track(s.mid), "Mid on a node, by track");
-        assert!(net.node_heading[s.mid as usize].cos() < 0.0, "Mid points west");
+        assert!(net.node_heading[s.mid as usize].cos() > 0.0, "Mid points east");
         let mut slots: Vec<PlatformAt> = net.node_platforms(s.mid).filter_map(|p| p.1.at()).collect();
         slots.sort_by_key(|a| a.place());
-        assert_eq!(slots, [PlatformAt::Slot(0), PlatformAt::Slot(1)], "platforms on one side of the three tracks");
+        assert_eq!(slots, [PlatformAt::Slot(1), PlatformAt::Slot(2)], "platforms on one side of the three tracks");
         assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
         assert!(runs(&s.a, s.line, &[s.west, s.mid, s.east], &[s.xm, s.my]));
     }

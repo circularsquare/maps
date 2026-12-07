@@ -211,6 +211,8 @@ impl Network {
             spread_index: Default::default(),
             spreads_known: true,
             ends_known: true,
+            axes_old: false,
+            axes_turned: [0; 2],
             move_plan: MovePlan::default(),
         }
     }

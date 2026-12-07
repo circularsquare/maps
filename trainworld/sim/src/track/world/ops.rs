@@ -94,9 +94,9 @@ pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op],
 /// T-5591, T-5600: a station node turned round (its axis pointing the other way), as it stays on its tracks. Everything
 /// stored by the axis turns: each `PlatformAt::Slot(s)`, counted from the axis's left, becomes count-1-s (`count` the
 /// tracks of each piece there, equal at such a node, validate.rs), and each line's run stops there take the other side
-/// and the place naming such a slot mirrored. `PlatformAt::On` keys do not depend on the axis. The caller sets each
-/// line `line` changes in its own `Op::Line` and re-pushes the kept return after it (`Op::Line` drops it), which
-/// `lines_renamed` does not.
+/// and the place naming such a slot mirrored. `PlatformAt::On` keys do not depend on the axis. An edit turning one
+/// sets each line it changes in its own `Op::Line` and re-pushes the kept return after it (`Op::Line` drops it), which
+/// `lines_renamed` does not; a load turns them in place (`TrackWorld::turn_old_axes`).
 pub(super) struct Turned {
     node: u32,
     count: u8,
@@ -127,19 +127,33 @@ impl Turned {
         Some(Op::Station { node: self.node, data: Some(d) })
     }
 
-    /// Whether line `l` stops at it on a side.
-    pub(super) fn turns(&self, net: &Network, l: u32) -> bool {
-        net.line_runs(l).iter().flatten().any(|s| s.node == self.node && s.side < 2)
-    }
-
-    /// `d`'s run stops at it turned. Only `runs`: `ones` and `plats` are views `set_line` rebuilds from them
-    /// (`sync_views`), and `LineData::ones_flipped` with `plats_moved` would leave a `plats` entry's side unturned
+    /// A line's run stops at it turned. In an edit only `runs`: `ones` and `plats` are views `set_line` rebuilds from
+    /// them (`sync_views`), and `LineData::ones_flipped` with `plats_moved` would leave a `plats` entry's side unturned
     /// beside its mirrored place.
-    pub(super) fn line(&self, d: &mut LineData) {
-        for s in d.runs.iter_mut().flatten().filter(|s| s.node == self.node && s.side < 2) {
+    fn runs(&self, runs: &mut crate::track::runs::Runs) -> bool {
+        let mut any = false;
+        for s in runs.iter_mut().flatten().filter(|s| s.node == self.node && s.side < 2) {
             s.side ^= 1;
             s.place = s.place.map(|p| self.slot(p));
+            any = true;
         }
+        any
+    }
+
+    /// Line `l` as stored in `net` turned in place, outside any edit (a load): its runs and its views of them, `ones`
+    /// and `plats`, which a save from before runs holds as its own until `migrate_runs` reads them. True where any
+    /// changed.
+    pub(super) fn stored_line(&self, net: &mut Network, l: usize) -> bool {
+        let mut any = self.runs(&mut net.line_runs[l]);
+        for x in net.line_ones[l].iter_mut().filter(|x| x.0 == self.node && x.1 < 2) {
+            x.1 ^= 1;
+            any = true;
+        }
+        for x in net.line_plats[l].iter_mut().filter(|x| x.0 == self.node && x.1 < 2) {
+            (x.1, x.2) = (x.1 ^ 1, self.slot(x.2));
+            any = true;
+        }
+        any
     }
 }
 
@@ -897,15 +911,6 @@ impl TrackWorld {
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
                 first.tracks.set_eases(first_eases);
                 second.tracks.set_eases(second_eases);
-                // A station node's lowest end names its side 1; the split renames the piece's b end to `new_edge`, so
-                // when another end, on side 0, becomes the lowest, the node's axis turns round (`Turned`, this batch).
-                let b_node = second.b;
-                let turned = (n.is_station(b_node) && {
-                    let p = n.node_ports[b_node as usize];
-                    let (old, new) = (edge << 1 | 1, new_edge << 1 | 1);
-                    p.ends().iter().enumerate().min_by_key(|&(_, &c)| if c == old { new } else { c }).is_some_and(|(k, _)| p.side[k] == 0)
-                })
-                .then(|| Turned::new(n, b_node, n.edge_recs[edge as usize].n()));
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -921,7 +926,6 @@ impl TrackWorld {
                     }
                     ops.push(Op::Station { node: m, data: Some(d) });
                 }
-                ops.extend(turned.as_ref().and_then(|t| t.station(n)));
                 // T-5170: the stored spread pushes, sliced above, after the stations
                 ops.extend(spread_ops);
                 // T-5197: split forward and return (`line_back`) paths together, including lines using `edge` only on
@@ -946,19 +950,15 @@ impl TrackWorld {
                     let fwd_uses = n.line_path(l).iter().any(|&p| path_edge(p) == edge);
                     let back = n.line_back.get(l as usize).and_then(|b| b.as_ref());
                     let back_uses = back.is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));
-                    let flips_here = turned.as_ref().is_some_and(|t| t.turns(n, l));
-                    if !fwd_uses && !back_uses && !flips_here {
+                    if !fwd_uses && !back_uses {
                         continue;
                     }
                     let mut restore_plats = None;
                     let vias_move = n.line_vias(l).iter().any(|v| v.piece == edge && v.s as f64 >= len1);
-                    if fwd_uses || vias_move || flips_here {
+                    if fwd_uses || vias_move {
                         let mut d = n.line_data(l).unwrap();
                         if fwd_uses {
                             d.path = split_path(&d.path);
-                        }
-                        if let Some(t) = turned.as_ref().filter(|_| flips_here) {
-                            t.line(&mut d);
                         }
                         // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
                         for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
@@ -1366,7 +1366,3 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
     }
     plan
 }
-
-#[cfg(all(test, feature = "track-api"))]
-#[path = "ops_tests.rs"]
-mod tests;

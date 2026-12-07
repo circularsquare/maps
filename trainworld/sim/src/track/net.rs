@@ -1456,6 +1456,11 @@ pub struct Network {
     /// T-5474: whether every track's ends are stored on it (false for a save below `save::ENDS_LEVEL` until
     /// `store_all_ends` stores them once on load).
     pub ends_known: bool,
+    /// T-5600: whether its stored sides and slots read node axes as a save below `save::AXIS_LEVEL` did (the lowest
+    /// end's), until `TrackWorld::turn_old_axes` turns them once on load. Never saved.
+    pub axes_old: bool,
+    /// T-5600: what that load found: station nodes it turned, and nodes whose sides changed other than by turning.
+    pub axes_turned: [u32; 2],
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }
@@ -1659,6 +1664,7 @@ mod store;
 mod stations;
 mod edit;
 mod derive;
+pub(crate) use derive::end_side;
 mod validate;
 mod costs;
 mod paths;

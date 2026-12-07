@@ -319,6 +319,9 @@ const fn parse_level(s: &str) -> u32 {
 /// T-5474: the first level whose tracks' `LTE2` records hold where their ends meet the rails across their nodes; a save
 /// below it has them stored once on load (`Network::store_all_ends`).
 pub const ENDS_LEVEL: u32 = 73;
+/// T-5600: the first level whose stored platform slots and stop sides at a node read its axis from all its ends
+/// (`derive_node`); a save below it read the lowest end's, and is turned once on load (`TrackWorld::turn_old_axes`).
+pub const AXIS_LEVEL: u32 = 76;
 /// How many blocks `BLOCKS` held at save-levels/BASE; each `*.level` file that adds one lists it.
 #[cfg(test)]
 const BLOCKS_AT_BASE: usize = 54;

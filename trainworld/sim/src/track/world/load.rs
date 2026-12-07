@@ -33,6 +33,9 @@ impl TrackWorld {
         self.net.touch_all();
         let t = self.net.take_touch();
         self.net.derive(&t);
+        if std::mem::take(&mut self.net.axes_old) {
+            self.turn_old_axes();
+        }
         if !self.net.bundles_known {
             super::legacy::find_bundles(&mut self.net);
         }
@@ -92,6 +95,49 @@ impl TrackWorld {
             self.place_weekend(&all);
         }
         self.retime();
+    }
+
+    /// T-5600: a save below `save::AXIS_LEVEL` stored its platform slots and stop sides at each node against the
+    /// outward bearing of its lowest end. Where the axis from all its ends (`derive_node`, just derived) points the
+    /// other way, everything stored by it at a station turns (`Turned`), so each stays on its physical track and side,
+    /// before anything reads them (picks, kept returns, `migrate_runs`, `merge_old_stations`). Not an edit: no undo, and
+    /// nothing is charged. Counts in `Network::axes_turned`.
+    fn turn_old_axes(&mut self) {
+        let mut found = [0u32; 2];
+        for n in 0..self.net.node_count() as u32 {
+            let net = &self.net;
+            if !net.node_ok(n) {
+                continue;
+            }
+            let p = net.node_ports[n as usize];
+            if p.n == 0 {
+                continue;
+            }
+            let bearing = |k: usize| net.end_bearing(p.end[k]).unwrap_or(0.0);
+            let old = bearing(0);
+            let turned = (old - net.node_heading[n as usize]).cos() < 0.0;
+            if (0..p.n as usize).any(|k| (crate::track::net::end_side(bearing(k), old) ^ turned as u8) != p.side[k]) {
+                found[1] += 1;
+            }
+            if !turned || !net.is_station(n) {
+                continue;
+            }
+            found[0] += 1;
+            let t = super::ops::Turned::new(&self.net, n, self.net.edge_recs[(p.end[0] >> 1) as usize].n());
+            if let Some(Op::Station { data, .. }) = t.station(&self.net) {
+                let _ = self.net.set_station(n, data);
+            }
+            for l in 0..self.net.line_count() {
+                if self.net.line_ok(l as u32) && t.stored_line(&mut self.net, l) {
+                    self.net.touch.lines.push(l as u32);
+                }
+            }
+        }
+        self.net.axes_turned = found;
+        if found[0] > 0 {
+            let t = self.net.take_touch();
+            self.net.derive(&t);
+        }
     }
 
     /// T-3961 (07-saves step 6): every old station node whose two pieces join into one of the same length, to

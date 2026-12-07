@@ -1,0 +1,1 @@
+T-5600: adds no bytes; a node's platform slots and stop sides are stored against its axis from all its ends, pointing east (AXIS_LEVEL); older saves, which read the lowest end's, are turned once on load where the two point opposite ways

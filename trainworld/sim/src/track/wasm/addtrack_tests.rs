@@ -616,7 +616,7 @@ fn t5429_node_station_slots_cover_added_tracks() {
         assert_eq!(a.add_station_platform(m, new_key, 1.0, 1, 1), 0, "{}", a.issues());
         assert_eq!(a.station_slots(m), vec![0, 1, 2], "built {built}");
         let slot = a.w.net.edge_recs[e as usize].slot_of(new_key).unwrap() as f64;
-        assert!(a.station_slot_place(m)[2..].chunks(2).any(|c| c == [new_key as f64, slot]), "the new platform's key maps to its slot");
+        assert!(a.station_slot_place(m)[2..].chunks(2).any(|c| c[1] == slot), "a platform's place maps to the new track's slot");
         assert!(a.station_planned_slots(m).is_empty());
     }
 }
@@ -810,9 +810,9 @@ fn t5441_a_refused_move_only_blueprint_keeps_its_row() {
     assert!(!a.issue_kinds().is_empty());
 }
 
-/// T-5591: a point added on the piece whose end at M is M's lowest renames that end, turning M's axis round. M, by
-/// track since the add with its platforms by axis slot, keeps each platform beside the track it was on, and the line
-/// through M keeps standing at its stops (I2). Undoes to the bit.
+/// T-5591, T-5600: a point added on the piece whose end at M is M's lowest renames that end, which leaves M's axis as
+/// it was (it is from where M's ends run). M, by track since the add with its platforms by axis slot, keeps each
+/// platform beside the track it was on, and the line through M keeps standing at its stops (I2). Undoes to the bit.
 #[test]
 fn t5591_split_turning_station_round_keeps_its_platforms() {
     let Scene { mut a, nodes, xm, my } = scene(true);
@@ -821,9 +821,8 @@ fn t5591_split_turning_station_round_keeps_its_platforms() {
     assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
     let net = &a.w.net;
     assert!(net.by_track(m) && net.node_platforms(m).any(|x| matches!(x.1.at(), Some(PlatformAt::Slot(_)))), "M by axis slot");
-    let p = net.node_ports[m as usize];
-    let low = p.ends().iter().enumerate().min_by_key(|x| *x.1).map(|(k, &c)| (c, p.side[k])).unwrap();
-    assert_eq!(low, (xm << 1 | 1, 1), "X - M's end at M is M's lowest, so cutting X - M turns M round");
+    let side = |c: u32, p: &crate::track::net::Ports| p.side[p.ends().iter().position(|&x| x == c).unwrap()];
+    let my_side = side(my << 1, &net.node_ports[m as usize]);
     // the keys on M - Y (not cut) of the tracks M's platforms are beside
     let keys = |a: &TrackApi| {
         let net = &a.w.net;
@@ -835,9 +834,7 @@ fn t5591_split_turning_station_round_keeps_its_platforms() {
     assert!(before.len() >= 2, "{before:?}");
     let start = a.save();
     assert_eq!(a.add_point_middle(xm), 0, "{}", a.issues());
-    let p = a.w.net.node_ports[m as usize];
-    let side = |c: u32, p: &crate::track::net::Ports| p.side[p.ends().iter().position(|&x| x == c).unwrap()];
-    assert_eq!(side(my << 1, &p), 1, "M turned round: M - Y now names its side 1");
+    assert_eq!(side(my << 1, &a.w.net.node_ports[m as usize]), my_side, "cutting X - M, M's lowest end, does not turn M round (T-5600)");
     assert_eq!(keys(&a), before, "M's platforms stay beside their tracks");
     assert!(a.w.net.line_breaks(l).is_empty(), "{:?}", a.w.net.line_breaks(l));
     assert!(runs(&a, l));

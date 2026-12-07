@@ -324,7 +324,10 @@ fn t5417_delete_edge_no_inline_reroute() {
     let inv = a.w.apply_raw(Op::DeleteEdge { id: e }).unwrap();
     assert_eq!(a.w.net.line_path(lb), &path_before[..], "apply_raw DeleteEdge does not rewrite path");
     assert_eq!(a.w.net.line_back[lb as usize], back_before, "apply_raw DeleteEdge does not drop line_back");
+    // (derived again, as every edit is: `apply_raw` leaves a restored end's side unset until a derive)
     let _ = a.w.apply_raw(inv);
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
 }
 
 /// 9. `Op::Split` remaps run-1 vias past `len1` even when `back_uses && !fwd_uses`.

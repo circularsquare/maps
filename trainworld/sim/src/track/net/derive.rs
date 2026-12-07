@@ -308,26 +308,20 @@ impl Network {
             return;
         }
         let (nx, ny) = (self.node_x[i], self.node_y[i]);
-        // Outward heading of each end; the lowest end defines the node's heading (its side B).
-        let mut out_th = [0.0f64; MAX_PORTS];
-        let mut lat = [0.0f64; MAX_PORTS];
+        let mut out = [None; MAX_PORTS];
         for (k, &c) in ports.ends().iter().enumerate() {
-            let (e, which) = (c >> 1, c & 1);
-            let pcs = self.edge_pieces(e);
-            if pcs.is_empty() {
-                continue;
-            }
-            out_th[k] = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, self.edge_len[e as usize]).2 + PI };
+            out[k] = self.end_bearing(c);
         }
-        let h = out_th[0];
+        let h = node_axis(out.iter().flatten().copied());
         self.node_heading[i] = h;
+        let mut lat = [0.0f64; MAX_PORTS];
         let (hc, hs) = (h.cos(), h.sin());
         let mut p = ports;
         for (k, &c) in ports.ends().iter().enumerate() {
             let (e, which) = (c >> 1, c & 1);
             let pcs = self.edge_pieces(e);
             let len = self.edge_len[e as usize];
-            p.side[k] = if (out_th[k] - h).cos() > 0.0 { 1 } else { 0 };
+            p.side[k] = end_side(out[k].unwrap_or(0.0), h);
             if pcs.is_empty() {
                 continue;
             }
@@ -343,6 +337,16 @@ impl Network {
             }
         }
         self.node_ports[i] = p;
+    }
+
+    /// The bearing leaving its node along node-side end `c` (`edge << 1 | end`), None while its piece has no shape.
+    pub(crate) fn end_bearing(&self, c: u32) -> Option<f64> {
+        let (e, which) = (c >> 1, c & 1);
+        let pcs = self.edge_pieces(e);
+        if pcs.is_empty() {
+            return None;
+        }
+        Some(if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, self.edge_len[e as usize]).2 + PI })
     }
 
     /// T-5121 / T-5261: true when `(e, f)` is a crossover or tail-merge single against one of its host pieces,
@@ -500,4 +504,37 @@ fn same_end(b: &EndSeen, a: &EndSeen, before: &[EndSeen], after: &[EndSeen]) -> 
     let both = |v: &[MoveSeen]| v.iter().filter(|m| kept(m.0)).copied().collect::<Vec<MoveSeen>>();
     let same_track = |x: &TrackSeen, y: &TrackSeen| (x.0, x.1, x.2, x.3) == (y.0, y.1, y.2, y.3) && both(&x.4) == both(&y.4) && both(&x.5) == both(&y.5);
     b.0 == a.0 && (b.1, b.2) == (a.1, a.2) && b.3.len() == a.3.len() && b.3.iter().zip(&a.3).all(|(x, y)| same_track(x, y))
+}
+
+/// T-5600: a node's axis, from where all its track ends run and nothing else, so renumbering its pieces cannot turn it:
+/// the mean line of their bearings (doubled angles averaged, then halved), pointed the way `one_for_travel` calls along.
+/// Ends with no common line (at right angles) take the most east-west line among their own, by bearing too.
+fn node_axis(bearings: impl Iterator<Item = f64> + Clone) -> f64 {
+    let along = |th: f64| if one_for_travel(th) == 1 { th } else { th + PI };
+    let (sx, sy) = bearings.clone().fold((0.0, 0.0), |(x, y), th| (x + (2.0 * th).cos(), y + (2.0 * th).sin()));
+    if sx.hypot(sy) > 1e-9 {
+        return along(0.5 * sy.atan2(sx));
+    }
+    bearings.map(along).max_by(|a, b| a.cos().total_cmp(&b.cos()).then(a.sin().total_cmp(&b.sin()))).unwrap_or(0.0)
+}
+
+/// The side of a node with axis `h` that an end leaving it along `th` is on: 1 along the axis, else 0.
+pub(crate) fn end_side(th: f64, h: f64) -> u8 {
+    if (th - h).cos() > 0.0 { 1 } else { 0 }
+}
+
+#[cfg(test)]
+mod axis_tests {
+    use super::*;
+
+    /// T-5600 (F1): two ends kinked 3 degrees across due north, at 89 and 272 degrees, give one axis whichever comes
+    /// first (the lowest end's bearing pointed east gave 89 one way round and 272 the other), and each end its side.
+    #[test]
+    fn a_node_axis_is_the_same_in_any_order_of_its_ends() {
+        let ends = [89f64.to_radians(), 272f64.to_radians()];
+        let (h, g) = (node_axis(ends.iter().copied()), node_axis(ends.iter().rev().copied()));
+        assert!((h - g).sin().abs() < 1e-12 && (h - g).cos() > 0.0, "{h} {g}");
+        assert_eq!(ends.map(|th| end_side(th, h)), ends.map(|th| end_side(th, g)));
+        assert_ne!(end_side(ends[0], h), end_side(ends[1], h), "one end each side");
+    }
 }

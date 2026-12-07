@@ -383,6 +383,8 @@ fn save_net(raw: &[u8], save_level: u32, with_gaps: bool, gap_on: bool, auto: bo
         println!("load mend (level {save_level}): {mended} mended, {stopped} stopped");
     }
     let mut w = api.into_world();
+    let [turned, other] = w.net.axes_turned;
+    println!("node axes on load: {turned} stations turned, {other} nodes whose sides changed otherwise");
     // T-4559: the world loads with the 90 s gap on; `--no-gap` works the service out without it, `--auto-space` with every line's auto-space on
     if !gap_on || auto {
         w.gap_on = gap_on;
