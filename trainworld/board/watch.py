@@ -19,8 +19,9 @@ It also prints a "busy:" line when the core claims stay at 12 or more for over 2
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
 It also prints a "quiet:" line once for each board agent whose tree files and transcript have both stayed unchanged
 for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
-Beside it, a "spinning:" line when a board agent's tree has run one agent_cargo.py test filter 3 times in a row without
-a pass (its target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another filter.
+Beside it, a "spinning:" line when a board agent's current run has run one agent_cargo.py test filter 3 times in a row
+without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another
+filter.
 Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
 folder for 6 hours loses it) and prints a line only when a tree was parked.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent

@@ -858,17 +858,16 @@ def log_run(path, key, rc, seconds, failed=None, refused=False):
         print(f"note: could not log the run to {path} ({e})", file=sys.stderr)
 
 
-def streaks(entries, now=None, run=None):
-    """{filter: its latest runs in a row without a pass}, counting back until a pass, a run older than RERUN_WINDOW_MIN,
-    or another worker run (run, or by default the one of the filter's newest entry)."""
+def streaks(entries, run, now=None):
+    """{filter: its latest runs in a row without a pass} within one worker run (its TW_WORKER_RUN, "" outside a runner),
+    counting back until a pass, a run older than RERUN_WINDOW_MIN, or another worker run."""
     now = time.time() if now is None else now
-    counts, owner, closed = {}, {}, set()
+    counts, closed = {}, set()
     for e in reversed(entries):
         k = e.get("key")
         if not isinstance(k, str) or k in closed:
             continue
-        want = run if run is not None else owner.setdefault(k, e.get("run") or "")
-        if e.get("exit") == 0 or (e.get("run") or "") != want or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
+        if e.get("exit") == 0 or (e.get("run") or "") != run or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
             closed.add(k)
             continue
         counts[k] = counts.get(k, 0) + 1

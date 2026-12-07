@@ -333,7 +333,8 @@ class RerunCap(unittest.TestCase):
 
 class Spinning(unittest.TestCase):
     def test_spinning_line_once_then_at_the_cap(self):
-        with tempfile.TemporaryDirectory() as d:
+        # the board row has no runner, so its records carry no run, also when a worker runs this test
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"TW_WORKER_RUN": ""}):
             root = os.path.join(d, "trainworld")
             os.makedirs(os.path.join(root, "notes"))
             Path(root, "notes", "board-live.json").write_text(

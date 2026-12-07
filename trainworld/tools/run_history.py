@@ -69,7 +69,7 @@ def _all_runner_runs(root):
         for p in glob.glob(os.path.join(maps, "artifacts", "trainworld", kind, "agents", "*", "state.json")):
             try:
                 with open(p, encoding="utf-8") as f:
-                    out.append(json.load(f))
+                    out.append({**json.load(f), "run": os.path.basename(os.path.dirname(p))})
             except (OSError, ValueError):
                 continue
     return out
@@ -151,32 +151,32 @@ def _pid_alive(pid):
     return cores.alive(pid)
 
 
+def _latest_runner(agent, runs):
+    """The runner run behind a board row: the latest of its name that started no earlier than the row (5 min of slack),
+    or None (an in-session agent, or a runner that has not written its state yet)."""
+    board_t = iso_epoch(agent.get("started")) if agent.get("started") else None
+    matched = [r for r in runs if r.get("name") and r.get("name") == agent.get("name")
+               and (board_t is None or (t := local_epoch(r.get("started"))) is None or t >= board_t - 300)]
+    return max(matched, key=lambda r: local_epoch(r.get("started")) or 0, default=None)
+
+
+def run_folder(root, agent):
+    """The name of the run folder behind a board row, which the runner hands its worker as TW_WORKER_RUN; "" for none."""
+    return (_latest_runner(agent, _all_runner_runs(root)) or {}).get("run", "")
+
+
 def stale_runner_agents(root, agents, alive_fn=None):
     """Board agent names whose matching runner state.json is non-'running' or whose PID is dead.
     Agents with no matching runner state.json (e.g. Claude subagents or freshly-launched rows) are never stale."""
     if not agents:
         return set()
-    by_name = {}
-    for r in _all_runner_runs(root):
-        name = r.get("name")
-        if name:
-            by_name.setdefault(name, []).append(r)
-    if not by_name:
-        return set()
+    runs = _all_runner_runs(root)
     check_alive = alive_fn or _pid_alive
     stale = set()
     for a in agents:
-        name = a.get("name")
-        recs = by_name.get(name)
-        if not recs:
-            continue
-        board_t = iso_epoch(a.get("started")) if a.get("started") else None
-        matched = [r for r in recs if board_t is None or (t := local_epoch(r.get("started"))) is None or t >= board_t - 300]
-        if not matched:
-            continue
-        latest = max(matched, key=lambda r: local_epoch(r.get("started")) or 0)
-        if latest.get("status") != "running" or not check_alive(latest.get("pid")):
-            stale.add(name)
+        latest = _latest_runner(a, runs)
+        if latest and (latest.get("status") != "running" or not check_alive(latest.get("pid"))):
+            stale.add(a.get("name"))
     return stale
 
 

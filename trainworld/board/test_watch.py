@@ -15,6 +15,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "tools"))
+import agent_cargo  # noqa: E402
 import handoff  # noqa: E402
 import watch  # noqa: E402
 
@@ -113,6 +114,42 @@ class WatchTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             handoff.section_actions(str(self.root), out)
         self.assertEqual(out[1:], ["  a1 ask-answer, 2.0 h old: q-1 any shore"])
+
+
+class SpinningTest(unittest.TestCase):
+    def test_only_the_current_run_counts_and_a_pass_resets(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d, "trainworld")
+            (root / "notes").mkdir(parents=True)
+            row = {"name": "a1", "task": "T-1", "tree": "t1", "started": stamp(60)}
+            (root / "notes" / "board-live.json").write_text(json.dumps({"agents": [row]}), encoding="utf-8")
+            log = agent_cargo.runs_log(str(Path(d, ".tw-trees", "t1", "trainworld", "sim")))
+
+            def runner(folder, ago, status):
+                run = Path(d, "artifacts", "trainworld", "claude", "agents", folder)
+                run.mkdir(parents=True)
+                started = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - ago))
+                (run / "state.json").write_text(json.dumps({"name": "a1", "status": status, "started": started}),
+                                                encoding="utf-8")
+
+            def tests(folder, times, rc=101):
+                with mock.patch.dict("os.environ", {"TW_WORKER_RUN": folder}):
+                    for _ in range(times):
+                        agent_cargo.log_run(log, "foo", rc, 1.0)
+
+            runner("a1-old", 3600, "done")
+            tests("a1-old", agent_cargo.RERUN_SOFT)
+            runner("a1-new", 30, "running")
+            told = set()
+            self.assertEqual(watch.spinning_lines(told, root), [])      # the new run has tested nothing yet
+            tests("a1-new", agent_cargo.RERUN_SOFT - 1)
+            self.assertEqual(watch.spinning_lines(told, root), [])
+            tests("a1-new", 1)
+            (line,) = watch.spinning_lines(told, root)
+            self.assertIn(f"`agent_cargo.py test foo` {agent_cargo.RERUN_SOFT} times", line)
+            tests("a1-new", 1, rc=0)
+            tests("a1-new", agent_cargo.RERUN_SOFT - 1)
+            self.assertEqual(watch.spinning_lines(told, root), [])
 
 
 if __name__ == "__main__":
