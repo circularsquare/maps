@@ -5,10 +5,11 @@
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
     python trainworld/board/watch.py handled <id> [<id> ...] --by <orchestrator> [--note "..."]
 
-A batch is ready when something is pending and she pressed Send now after the last batch was
-reported, or a pad-send (the scratch pad's Send for filing) or orch-reply (a reply from the
-Orchestrator Messages feed) is new, or nothing new has come from
-her for --idle seconds (180). The watch prints only then,
+An action is pending (unhandled) until a "handled" line names it; state() is the one copy of that rule, which
+handoff.py status reads too. A batch is ready when something is pending and the watch has just started, or she
+pressed Send now after the last batch was reported, or a pad-send (the scratch pad's Send for filing) or orch-reply
+(a reply from the Orchestrator Messages feed) is new, or nothing new has come from her for --idle seconds (180), or
+an action reported 15 minutes ago is still pending. The watch prints only then, listing every pending id,
 for the Monitor tool. The line format and the action types (reorder, area, priority, move-task, answer,
 ask-answer, text-ack, add, comment, ...) are in notes/T-3391.md.
 
@@ -72,7 +73,7 @@ def when(stamp):
 
 
 def state(path):
-    """(pending actions, time of her last line, time of her last Send now)"""
+    """(pending (unhandled) actions, time of her last line, time of her last Send now)"""
     rs = rows(path)
     handled = {str(r["handled"]) for r in rs if "handled" in r}
     pending, last, sent = [], None, None
@@ -129,6 +130,7 @@ def agent_reports(box, session, told):
 ROOT = TW.parent
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
+REPEAT_AFTER = 900   # a reported action still pending this long is reported again
 QUIET_EVERY = 300
 DISK_EVERY = 300
 PARK_EVERY = 3600   # idle trees lose their Rust build folder, checked this often
@@ -250,10 +252,10 @@ def park_check():
     return os.linesep.join(lines) if any(l.startswith("parked ") and not l.startswith("parked 0 ") for l in lines) else None
 
 
-def watch(path, idle, poll, box=None, session=None, dw=None):
-    # At start, leftovers from before count as ready at once if she had pressed Send now.
-    # The orchestrator handling part of a batch is not news; only actions not yet reported are.
-    reported, seen_sent = set(), None
+def watch(inbox, idle, poll, box=None, session=None, dw=None):
+    # Leftovers from before are reported at once: the session they were first reported to may be gone.
+    # The orchestrator handling part of a batch is not news.
+    reported, seen_sent, starting = {}, None, True   # reported: id -> when last printed
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = 0.0
@@ -280,13 +282,13 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
                 print(l, flush=True)
         if box is not None and time.time() >= next_quiet:
             next_quiet = time.time() + QUIET_EVERY
-            for (lines, path), told_set in zip(agent_checks, agent_told):
+            for (lines, told_path), told_set in zip(agent_checks, agent_told):
                 before = set(told_set)
                 for l in lines(told_set):
                     print(l, flush=True)
                 if told_set != before:
                     try:
-                        path.write_text(json.dumps(sorted(told_set)), encoding="utf-8")
+                        told_path.write_text(json.dumps(sorted(told_set)), encoding="utf-8")
                     except OSError:
                         pass
         if box is not None and time.time() >= next_reports:
@@ -307,20 +309,26 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
             if l and l != last_idle:
                 print(l, flush=True)
                 last_idle = l
-        pending, last, sent = state(path)
+        pending, last, sent = state(inbox)
         pushed = sent is not None and sent != seen_sent
         seen_sent = sent
-        if not pending:
-            reported = set()
-        else:
+        if pending:
+            now = time.time()
             ids = [r["id"] for r in pending]
-            quiet = last is not None and time.time() - last >= idle
-            pads = {r["id"] for r in pending if r.get("type") == "pad-send"} - reported
-            replies = {r["id"] for r in pending if r.get("type") == "orch-reply"} - reported
-            if pushed or pads or replies or (quiet and set(ids) - reported):
-                why = "send now" if pushed else ("orch reply" if replies else ("scratch pad" if pads else (f"idle {idle // 60} min" if idle >= 60 else f"idle {idle} s")))
+            new = set(ids) - set(reported)
+            kinds = {r.get("type") for r in pending if r["id"] in new}
+            quiet = last is not None and now - last >= idle
+            why = ("watch start" if starting else
+                   "send now" if pushed else
+                   "orch reply" if "orch-reply" in kinds else
+                   "scratch pad" if "pad-send" in kinds else
+                   (f"idle {idle // 60} min" if idle >= 60 else f"idle {idle} s") if new and quiet else
+                   f"still unhandled after {REPEAT_AFTER // 60} min" if any(now - reported.get(i, now) >= REPEAT_AFTER for i in ids) else
+                   None)
+            if why:
                 print(f"batch ready ({why}): {len(ids)} pending: {', '.join(ids)}", flush=True)
-                reported |= set(ids)
+                reported.update(dict.fromkeys(ids, now))
+        starting = False
         time.sleep(poll)
 
 

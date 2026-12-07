@@ -2,7 +2,8 @@
   venv\Scripts\python.exe trainworld/tools/handoff.py status [--wake]
 Prints: master and origin, 8800's build and whether it answers HTTP, worktrees under .tw-trees (branch, commits ahead,
 dirty files, last change, a process holding it), agents on the board with start times, agent runs (gemini_agent.py and
-claude_agent.py runners with their pids, audits from the process list), landing.lock and owed WASM rebuilds,
+claude_agent.py runners with their pids, audits from the process list), her unhandled board actions with their age
+(both modes; board/watch.py's rule), landing.lock and owed WASM rebuilds,
 uncommitted trainworld paths in the main tree, open asks, unread agent reports (tools/reports.py), core claims, a running
 world run, the unpublished changelog count. notes/handoff.md keeps only the plan, her words and judgement; this prints
 the rest. Both modes print each tree's health (T-5502): runs and agent hours on it (tools/run_history.py), trainworld files
@@ -349,6 +350,21 @@ def section_asks(root, out):
         out.append(f"  {a.get('id')} ({age}, {a.get('by', '')}) {a.get('title') or a.get('text', '')[:70]}")
 
 
+def section_actions(root, out):
+    board_dir = os.path.join(os.path.dirname(HERE), "board")
+    if board_dir not in sys.path:
+        sys.path.insert(0, board_dir)
+    import watch
+    pending = watch.state(os.path.join(root, "notes", "board-inbox.jsonl"))[0]
+    if not pending:
+        out.append("unhandled board actions: none")
+        return
+    out.append(f"unhandled board actions ({len(pending)}; `watch.py pending`, then `watch.py handled <ids> --by <you>`):")
+    for r in pending:
+        what = " ".join(f"{r.get('ask', '')} {r.get('text', '')}".split())[:70]
+        out.append(f"  {r['id']} {r.get('type', '?')}, {since(r.get('at'))} old" + (f": {what}" if what else ""))
+
+
 def section_reports(root, out):
     sys.path.insert(0, HERE)
     import reports
@@ -481,6 +497,7 @@ def main():
     save_snapshot(snapshot_path(main_tree), snap)
     if a.wake:
         out.insert(1, changes_line(prev, snap))
+        section_actions(live_root, out)
         out.append(board_line(board))
         out.append("agent runs:")
         out += worker_lines(rows, procs, t0, cap=6)
@@ -491,6 +508,7 @@ def main():
         print("\n".join(out))
         return
     out.append(changes_line(prev, snap))
+    section_actions(live_root, out)
     out.append("trees (.tw-trees):")
     section_trees(main_tree, board, out, procs)
     out.append("tree health (runs, agent hours, files changed, commits behind):")
