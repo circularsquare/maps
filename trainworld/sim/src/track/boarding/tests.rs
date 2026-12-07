@@ -172,8 +172,8 @@ fn kinds_of_day_running_the_same_trains_hold_them_once() {
     let trains = |b: &Boarding, d: usize, r: usize| b.accounts[d][li].as_ref().unwrap().runs[r].trains.clone();
     let alone = |b: &Boarding, w: &crate::track::world::TrackWorld, d: usize, r: usize| {
         let (lr, masks) = (b.riders[d][li].as_ref().unwrap(), line_masks(&w.net, &w.svc, li, r));
-        let a = simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, false, masks.as_deref(), Some(Boarding::kind_row(d)));
-        if a.leftover > 0.5 { simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, true, masks.as_deref(), Some(Boarding::kind_row(d))) } else { a }
+        let a = simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, false, masks.as_deref(), Some(Boarding::kind_row(d)), w.svc.eras_of(li));
+        if a.leftover > 0.5 { simulate_with(&w.net, &w.svc, li, r, lr, &b.peak, true, masks.as_deref(), Some(Boarding::kind_row(d)), w.svc.eras_of(li)) } else { a }
     };
     for r in 0..2 {
         assert!(Arc::ptr_eq(&trains(&b, 0, r), &trains(&b, 1, r)) && Arc::ptr_eq(&trains(&b, 0, r), &trains(&b, 2, r)), "run {r}");
@@ -315,7 +315,7 @@ fn a_line_with_room_carries_demands_load_and_leaves_no_one() {
     b.set_riders(&riders(l, [500.0, 200.0, 500.0, 200.0, 50.0]));
     b.ensure(&w.net, &w.svc);
     let acc = b.accounts[0][l as usize].as_ref().unwrap();
-    for ra in &acc.runs {
+    for ra in acc.runs.iter() {
         // every rider in the day boards and gets off
         assert!((ra.arrived - ra.boarded).abs() < 1e-6 * ra.arrived.max(1.0), "{} {}", ra.arrived, ra.boarded);
         assert!((ra.boarded - ra.alighted).abs() < 1e-6 * ra.boarded.max(1.0));
@@ -1141,7 +1141,8 @@ fn a_long_lines_opening_day_runs_as_full_as_the_next() {
     set_headway(&mut w, l, [4.0, 4.0, 4.0]);
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
-    let opening = b.line_periods(&w.svc, l as usize, 0);
+    // the opening day itself: no whole day is worked out here
+    let opening = Boarding::crowding(b.accounts[0][l as usize].as_ref().unwrap(), &w.svc.lines[l as usize]).concat();
     // the stop before the far end opens with its first train, about 50 minutes on
     let ra = &b.accounts[0][l as usize].as_ref().unwrap().runs[0];
     assert!(ra.stop_open[n - 2] > now + 2400.0 && ra.stop_open[n - 2] - ra.stop_open[0] > 2400.0, "{:?}", ra.stop_open);
@@ -1519,9 +1520,32 @@ fn past_day_moved_along_through_local_midnight_and_an_opening() {
     w.svc.note_changes(&w.net, &before, now);
     b.ensure(&w.net, &w.svc);
     assert!(b.accounts[0][l as usize].as_ref().unwrap().runs[0].open.is_finite());
+    // the day around the opening has no trains in the hours before it, so a new line's figures by hour and
+    // period wait for the whole day, which the account's own steps leave out; it is the one that stands once the change
+    // is forgotten, and a later change keeps showing it until its own is in
+    assert!(b.line_periods(&w.svc, l as usize, 0).is_empty());
+    assert!(b.typical_step(&w.net, &w.svc, f64::INFINITY));
+    let shown = b.line_periods(&w.svc, l as usize, 0);
+    assert!(shown[shown.len() - 24..].iter().all(|&x| x > 0.0), "{:?}", &shown[shown.len() - 24..]);
+    let mut settled = w.svc.clone();
+    settled.prune_eras(&w.net, now + DAY);
+    assert!(settled.eras_of(l as usize).is_empty());
+    let mut after = Boarding::default();
+    after.set_riders(&v);
+    after.ensure(&w.net, &settled);
+    assert_eq!(shown, after.line_periods(&settled, l as usize, 0));
     let tods = every_change(&b, &w.svc, l);
     // the opening is within a day of the window until day 5
     for d in [2.0, 3.0, 4.0, 5.0] {
         sweep(&b, &w.svc, d * DAY, &tods, "an opening");
     }
+    // a later change shows the last whole day until its own is in
+    w.svc.prune_eras(&w.net, now + DAY);
+    let before = w.svc.before_edit(&w.net, now + DAY);
+    set_headway(&mut w, l, [8.0, 8.0, 8.0]);
+    w.svc.note_changes(&w.net, &before, now + DAY);
+    b.ensure(&w.net, &w.svc);
+    assert_eq!(b.line_periods(&w.svc, l as usize, 0), shown, "the last whole day stands");
+    assert!(b.typical_step(&w.net, &w.svc, f64::INFINITY));
+    assert_ne!(b.line_periods(&w.svc, l as usize, 0), shown);
 }

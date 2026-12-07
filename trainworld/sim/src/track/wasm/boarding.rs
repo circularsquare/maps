@@ -115,6 +115,10 @@ impl TrackApi {
     pub fn boarding_step_hours(&mut self, max_lines: u32, epoch: f64) -> bool {
         self.boarding.ensure_hours_some(&self.w.net, &self.w.svc, max_lines as usize, &[epoch, epoch + 3600.0])
     }
+    /// `Boarding::typical_step`, the whole days owed after a change; never part of an edit.
+    pub fn boarding_typical_step(&mut self, slice_ms: f64) -> bool {
+        self.boarding.typical_step(&self.w.net, &self.w.svc, slice_ms)
+    }
     /// Lines whose account was worked out again since the last call.
     pub fn boarding_redone(&mut self) -> u32 {
         self.boarding.take_redone() as u32

@@ -18,8 +18,8 @@ impl TrackApi {
         let l = line as usize;
         let kind = self.boarding.kind(day as usize);
         let Some(Some(acc)) = self.boarding.accounts[kind].get(l) else { return vec![] };
-        let Some(ls) = self.w.svc.lines.get(l) else { return vec![] };
-        let n = acc.runs[0].n;
+        let Some(ls) = self.w.svc.lines.get(l).filter(|_| acc.has_whole()) else { return vec![] };
+        let n = acc.typical()[0].n;
         let runs = ls.live_runs().min(2);
         if n < 2 || runs == 0 {
             return vec![];
@@ -28,7 +28,7 @@ impl TrackApi {
         let mut out = Vec::with_capacity(4 + runs * s * 48);
         out.extend([runs as f64, n as f64, ls.rated(), ls.crush()]);
         for r in 0..runs {
-            let ra = &acc.runs[r];
+            let ra = &acc.typical()[r];
             let has_load = ra.n == n && ra.hour_load.len() == s * 24;
             for t in 0..s {
                 let k = if r == 0 { t } else { s - 1 - t };

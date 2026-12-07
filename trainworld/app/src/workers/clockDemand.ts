@@ -81,6 +81,30 @@ function stepBoardingNow() {
   }
   boardHeldAt = 0;
 }
+/** how long after the hours last went out before the whole days owed are worked out, ms */
+const TYPICAL_QUIET_MS = 300;
+let typicalTimer = 0;
+/** whole days worked out that the page has not been sent */
+let typicalMade = false;
+/** The whole day of each recently changed line (the figures by hour and period), worked out behind everything else, so
+ * that it never slows an edit or a preview: the only caller of `boarding_typical_step`. Every hour sent begins the wait
+ * again, and the hours go out once, when none is left owed. */
+function typicalLater(ms = TYPICAL_QUIET_MS) {
+  clearTimeout(typicalTimer);
+  typicalTimer = setTimeout(() => lapped("whole days", typicalNow), ms) as unknown as number; // i18n-ignore: diagnostics, not shown to players
+}
+function typicalNow() {
+  if (!cs.api) return;
+  if (followUp || performance.now() - demandState.previewAt < BOARD_REST_MS || accountStale()) return typicalLater();
+  if (cs.api.boarding_typical_step(STEP_SLICE_MS)) {
+    typicalMade = true;
+    return typicalLater(0);
+  }
+  if (!typicalMade) return;
+  typicalMade = false;
+  todayState.todayGen++;
+  sendTrips(true);
+}
 /** T-3550: `boarding_step_hours` for this hour and the next */
 const stepHours = (n: number) => (Number.isFinite(cs.epoch) ? cs.api!.boarding_step_hours(n, cs.epoch) : cs.api!.boarding_step(n));
 
@@ -281,6 +305,7 @@ function sendSlice(s: TripSlice, withBoard = true) {
     prep = { ms: 0, max: 0 };
   } else send({ kind: "trips", version, epoch: e, trips, ends, nexts, bays, ...(import.meta.env.DEV ? { timing: { trips: cs.timing.trips, bays: cs.timing.bays, board: cs.timing.board, sent: performance.now() - sendStart } } : {}) }, [trips.buffer, ends.buffer, nexts.buffer, bays.buffer]);
   if (withBoard || !riders) sentHours.add(e);
+  typicalLater();
 }
 
 /** An edit's charge (US$M, `trains` of it for trains) into the money record of the hour and day. */

@@ -2844,6 +2844,14 @@ per person and does not change who travels: demand still decides that (SPEC 4).
   in the last 220 ms) the steps wait, at most 3 s a round of them, then run to the end (T-2404). New transfers (T-554) while that runs wait
   for its last step to send the hour, and the same transfers again send nothing; after the riders
   or transfers, the next hour's slice goes a task after this hour's (T-1810).
+- **Figures by hour or period read a whole day** (T-5691, `LineAccount::typical`): load by hour, the periods' loads
+  and waits, Average load, the crowding panel and the crowded stretches describe the line's service as it is set, every
+  departure of the day on its current pattern; trips' loads, platforms and "today" read the day around the change. While
+  a line has eras the whole day is worked out afterwards, never in an edit (`Boarding::typical_step`; the clock worker's
+  `typicalLater`, 300 ms after the hours last went out, in the boarding steps' slices, never within a preview's rest or
+  while the account has steps to do; the hours go out once, when none is left owed). Until it is in, the line
+  shows its last whole day; one with none (new, new stops, a loaded save) has no figures by hour or period yet, and its
+  schedule rows no crowding.
 - **Each game hour** the worker sends, with the hour's trips, each trip's riders per stop-to-stop
   stretch and each platform's departures with the riders each left behind and when each train
   stopped there (its stand before it leaves, the closing stand at a first stop, never before the

@@ -772,13 +772,19 @@ impl Service {
     /// kind of day's trains on one reference day (`Boarding::kind_row`).
     #[allow(clippy::too_many_arguments)]
     pub fn run_deps_as(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, out: &mut Vec<Trip>) {
-        self.run_deps_with(net, l, r, a, b, row, false, out)
+        self.run_deps_with(net, l, r, a, b, row, false, self.eras_of(l), out)
+    }
+
+    /// `run_deps_as` over `eras`: the line's own, or none for its service as it stands.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_deps_over(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, eras: &[Era], out: &mut Vec<Trip>) {
+        self.run_deps_with(net, l, r, a, b, row, false, eras, out)
     }
 
     /// `run_deps_as`; `plain`: as the player set the line, every train on its slot's timetable (variant 0) with only the player's
     /// moves, whatever `retime` fitted and the gap pass moved.
     #[allow(clippy::too_many_arguments)]
-    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, out: &mut Vec<Trip>) {
+    fn run_deps_with(&self, net: &Network, l: usize, r: usize, a: f64, b: f64, row: Option<usize>, plain: bool, eras: &[Era], out: &mut Vec<Trip>) {
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
@@ -788,7 +794,6 @@ impl Service {
         };
         cur = as_row(&cur);
         let ls = &self.lines[l];
-        let eras = self.eras_of(l);
         let shifts = self.shifts.get(l).map_or(&[][..], |v| &v[..]);
         let mut seg_start = f64::NEG_INFINITY;
         let mut last: Option<f64> = None;
@@ -980,7 +985,7 @@ impl Service {
         let (a, b) = (t0 - dur - 2.0 * hcap - 60.0, t1 + dur + hcap + HANDOVER_TOL_S + 1.0);
         buf.clear();
         for r in 0..2 {
-            self.run_deps_with(net, l, r, a, b, None, plain, buf);
+            self.run_deps_with(net, l, r, a, b, None, plain, self.eras_of(l), buf);
         }
         let eras = self.eras_of(l);
         Self::hand_over(buf, eras, ls.is_loop(), ls.end_places(net));
@@ -993,8 +998,8 @@ impl Service {
     /// Where a line's boarding account starts its day, in game time (T-164, T-206): 03:00 of a
     /// quiet day in the line's local time (T-309), or, while it has eras, six hours before its
     /// latest change, so the account's day holds the departures actually drawn around it.
-    pub fn account_start(&self, l: usize, start_hour: f64) -> f64 {
-        match self.eras_of(l).last() {
+    pub fn account_start(&self, l: usize, eras: &[Era], start_hour: f64) -> f64 {
+        match eras.last() {
             Some(e) => ((e.until - 6.0 * 3600.0) / 60.0).floor() * 60.0,
             None => DAY_S + start_hour * 3600.0 - self.lines.get(l).map_or(0.0, |ls| ls.shift),
         }
