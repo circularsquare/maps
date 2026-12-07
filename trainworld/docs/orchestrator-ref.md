@@ -12,14 +12,14 @@ Anita + Fable 12-05:
 3. **Progress on a staged ID goes in its `Context`** (`"Stage k of n done, -N lines; next: ..."`). `Goal` holds the end target.
 4. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with stages.
 5. **Never file half a layer.** An export goes with its first consumer (and done test).
-6. **A batch of an open task is a `--left` on it**, unless something must wait on that batch.
+6. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves. Use `--left` only for remaining stages of that same bounded plan (not unrelated new waves, which get their own ID).
 7. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
 8. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md` for `finish --change delete --deletes`).
 
 ## Running agents
 
 - **Parallelize UI/TS stages & pre-flip fixtures** (her 12-05): when a downstream UI/TS task depends on a Rust stage whose WASM signatures are already fixed in design notes, treat `{after:<rust-task>}` as a *landing* gate, not a start blocker — launch the pure-TS stage in parallel immediately. For global sim invariant flips, land non-overlapping test-fixture/helper migrations before flipping the switch when possible.
-- **How many**: "Current settings" (`tasks.py` `MIN_AGENTS`, `TARGET_AGENTS`, `MAX_AGENTS`, `SPARE_CORES`, `UPNEXT_MIN`). During a freeze, the Stop hook and floor stay scoped strictly to ready in-scope work (when none is ready, say so with `tasks.py allow-fewer`). Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something else.
+- **How many**: "Current settings" (`tasks.py` `MIN_AGENTS`, `TARGET_AGENTS`, `MAX_AGENTS`, `SPARE_CORES`, `UPNEXT_MIN`). During a freeze, the Stop hook and floor stay scoped strictly to ready in-scope work (when none is ready, say so with `tasks.py allow-fewer`). Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot. A file collision rules out only the tasks sharing files with a running agent (production files; `*_tests.rs` don't count): name them, start something else.
 - **Look at the order once a session at least** (her 11-29): is Up next, and the P1 list behind it, in a sensible order for what she wants next (the longest chain, what she hits in play), or should it be reordered? Say what you changed.
 - **Up next** on the board holds ready in-scope tasks in order (at least `UPNEXT_MIN`): a free slot starts the top one; refill it on every sweep (`tasks.py upnext`).
 - **Size tasks to one agent context, at most 500k tokens, no minimum** (her 11-28; minimum dropped 11-30: small UI and tooling tasks finish at 80-150k), from the record: `brief.py` prints what finished
