@@ -1,7 +1,7 @@
 // T-4479 (T-4334 stage G1): the single list of transit modes, in Type order (train, high speed, tram, bus, ferry).
 // Plain mode lists across the UI (Show modes, Lines tab Type column and gear, Diagram mode buttons, Settings' Line
-// shapes, route-mode shortcut keys) derive from here. Also holds `modesHad`, `modeChecked`, `setModeChecked` and
-// `modeShown` for the Build tab's mode gear.
+// shapes, route-mode shortcut keys) derive from here. Also holds `modeChecked`, `setModeChecked` and `modeShown` for the
+// Build tab's mode gear, and `modesHad` for Settings' Show modes.
 
 import { effect } from "@preact/signals";
 import type { DiagramMode } from "../diagram/view";
@@ -13,7 +13,6 @@ import type { TransitMode } from "./transitModes";
 import type { WorldView } from "./types";
 import { autoKind, buildModes, setTrackType, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
 import { modeOf, type Vehicle } from "./vehicle";
-import { world } from "./world";
 
 /** Icon key in `map/icons.tsx` `Icon` for a transit mode. */
 export type ModeIconKey = "train" | "highSpeed" | "tram" | "bus" | "ferry";
@@ -116,13 +115,14 @@ export function setModeChecked(m: GearMode, on: boolean): void {
 /** Whether the Build tab's mode gear (and its mode-hiding) is shown (hidden for v0.5, T-5256). */
 export const SHOW_MODES_GEAR = false;
 
-/** Whether mode `m` is shown in build and setup UI: always for non-gear modes, otherwise ticked in the gear or present in `w`. */
-export function modeShown(m: TransitMode, w: WorldView | null | undefined = world.value): boolean {
+/** Whether mode `m`'s build and setup controls are offered: always for non-gear modes, otherwise while ticked in the
+ * gear, whatever the game holds (a game holding the mode does not keep it; its lines, track and stations
+ * stay on the map and in their panels). A control describing what is active or picked now stays with it (the open
+ * bus or ferry tool, a pick holding tram track). */
+export function modeShown(m: TransitMode): boolean {
   if (!SHOW_MODES_GEAR) return true;
   const spec = MODE_BY_ID[m];
-  if (spec.gear === undefined) return true;
-  if (buildModes.value[m as GearMode] ?? spec.gear) return true;
-  return modesHad(w).has(m);
+  return spec.gear === undefined || modeChecked(m as GearMode);
 }
 
 /** Gear mode owning each track type (regular and high-speed are always shown). */
@@ -131,24 +131,19 @@ export const TRACK_TYPE_MODE: Readonly<Partial<Record<TrackType, TransitMode>>> 
 /** Mode owning each station kind. */
 export const STATION_KIND_MODE: Readonly<Record<StationKind, TransitMode>> = { rail: "train", tram: "tram", bus: "bus", port: "ferry" };
 
-export function trackTypeShown(t: TrackType, w: WorldView | null | undefined = world.value): boolean {
+export function trackTypeShown(t: TrackType): boolean {
   const m = TRACK_TYPE_MODE[t];
-  return !m || modeShown(m, w);
+  return !m || modeShown(m);
 }
 
-export function stationKindShown(k: StationKind, w: WorldView | null | undefined = world.value): boolean {
-  return modeShown(STATION_KIND_MODE[k], w);
+export function stationKindShown(k: StationKind): boolean {
+  return modeShown(STATION_KIND_MODE[k]);
 }
 
-// T-4481: when a mode becomes hidden (unticked with none in the world, or its last piece removed), a hidden track type
-// falls back to Regular and a hidden station kind falls back to Train. Wait for a world to load so a saved choice for a
-// mode present in the loaded save is not clobbered before `world` arrives.
+// When a mode is unticked, a hidden track type falls back to Regular and a hidden station kind to Train.
 effect(() => {
-  const w = world.value;
-  buildModes.value;
-  if (!w) return;
-  if (!trackTypeShown(trackType.value, w)) setTrackType(2);
+  if (!trackTypeShown(trackType.value)) setTrackType(2);
   const choice = stationChoice.value;
-  if (choice !== "auto" && !stationKindShown(choice, w)) stationChoice.value = "rail";
-  if (!stationKindShown(autoKind.value, w)) autoKind.value = "rail";
+  if (choice !== "auto" && !stationKindShown(choice)) stationChoice.value = "rail";
+  if (!stationKindShown(autoKind.value)) autoKind.value = "rail";
 });

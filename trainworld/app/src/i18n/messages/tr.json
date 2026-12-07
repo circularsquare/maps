@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "{total} kesimden {done} tanesine ray eklendi. {why}",
   "buildTab.modesGear": "Türleri seç",
   "buildTab.modesHead": "Türler",
-  "buildTab.modeKept": "Bu oyunda bulunduğu sürece gösterilir",
   "countryView.borders": "Sınır çarpanları",
   "countryView.borderTip": "{country} ile uluslararası seyahate uygulanan çarpan",
   "countryView.sandboxOnly": "Sandbox modunda ayarlanabilir",

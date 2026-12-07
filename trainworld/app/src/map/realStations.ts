@@ -18,6 +18,7 @@ import type { Feature } from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { effect } from "@preact/signals";
 import { SHADES } from "../game/shadeTable";
+import { modeShown } from "../game/modes";
 import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
@@ -267,10 +268,12 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
       return !NOT_PASSENGER.has(k) || (shown === "tram" && k === "tram");
     });
   };
+  /** tram is offered in the build menus (`modeShown`) */
+  let tramOn = true;
   /** every line is a tram (or the like) and one is a tram: a smaller ring, shown while placing whatever the setting */
   const tramStop = (r: { st: Stations; kinds: Map<string, string> | null }, i: number) => {
     const ls = r.st.lines[i], k = r.kinds;
-    return !!k && ls.length > 0 && ls.every((l) => NOT_PASSENGER.has(k.get(l) ?? "")) && ls.some((l) => k.get(l) === "tram");
+    return tramOn && !!k && ls.length > 0 && ls.every((l) => NOT_PASSENGER.has(k.get(l) ?? "")) && ls.some((l) => k.get(l) === "tram");
   };
   /** what a station is drawn as: 0 nothing, 1 a station, 2 a tram stop (rings only; the dots keep `keep`) */
   const mark = (r: { st: Stations; kinds: Map<string, string> | null }, i: number) => (placing && tramStop(r, i) ? 2 : keep(r, i) ? 1 : 0);
@@ -439,6 +442,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     on = d.realStations && (real !== "none" || snap);
     shown = real === "all" ? "all" : snap && mode === "tram" ? "tram" : "passenger";
     placing = tool.value === "station";
+    tramOn = modeShown("tram");
     mapShade.value;
     painted = false;
     drawDots();

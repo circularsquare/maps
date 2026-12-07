@@ -17,10 +17,11 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
   per browser in `saved.build.modes`; trains are always shown). An unticked mode leaves the Build tab,
   its shortcut key (U, O), the Track, Station and Select bars (falling back to Regular track or Train
   station; with Train alone left, the station kind row hides), Station Auto detection, Settings' Line
-  shapes and "Buses obey one-way streets", and its Help rows, unless the current world has any piece
-  of it (track, station or line, built or blueprint, switched off included; kept bus stop points do not
-  count), in which case it stays shown and its unticked gear box carries the hover "Shown while this
-  game has some". A tool already active when its mode hides stays on until left.
+  shapes and "Buses obey one-way streets", its Help rows, and the real tram stops' rings while
+  placing stations, even when the game has some of it [T-5257]: its lines, track and stations stay on
+  the map and in their panels (Settings' Show modes hides those). A control showing what is active or
+  picked stays: a tool already on when its mode hides stays until left, and the Select bar keeps Tram
+  while the pick holds tram track. The gear is hidden for now (`SHOW_MODES_GEAR`, T-5256).
   The tools' options are on the map while the tool is on ([below](#the-track-and-station-bars)), so
   the tab holds the tools, the "N disabled" count and the blueprint [T-2282]. There is no terrain
   switch here: Settings > Show > Terrain is the one ([ui-map.md](ui-map.md)) [T-1394, T-2282].

@@ -2,9 +2,8 @@
 // map while the tool is on (ToolBar.tsx, T-2282).
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { GEAR_MODES, modeChecked, modesHad, modeShown, setModeChecked, SHOW_MODES_GEAR } from "../game/modes";
+import { GEAR_MODES, modeChecked, modeShown, setModeChecked, SHOW_MODES_GEAR } from "../game/modes";
 import { tool } from "../game/ui";
-import { world } from "../game/world";
 import { t } from "../i18n";
 import { Icon } from "./widgets";
 import { BlueprintControls, BlueprintPick } from "./Blueprint";
@@ -25,7 +24,6 @@ function ModesGear() {
     window.addEventListener("pointerdown", away, true);
     return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", away, true); };
   }, [open]);
-  const had = open ? modesHad(world.value) : null;
   return (
     <span class="modes-gear" ref={box}>
       <button class={"btn icon" + (open ? " on" : "")} data-tip={t("buildTab.modesGear")} aria-label={t("buildTab.modesGear")} aria-expanded={open}
@@ -37,10 +35,9 @@ function ModesGear() {
             <div class="checks">
               {GEAR_MODES.map((m) => {
                 const on = modeChecked(m.id);
-                const kept = !on && had!.has(m.id);
                 const I = Icon[m.icon];
                 return (
-                  <label class="check" key={m.id} data-tip={kept ? t("buildTab.modeKept") : undefined}>
+                  <label class="check" key={m.id}>
                     <input type="checkbox" checked={on} onChange={() => setModeChecked(m.id, !on)} />
                     <span class="mode-icon" style={{ color: m.colour }}><I /></span>
                     <span>{t(m.name)}</span>

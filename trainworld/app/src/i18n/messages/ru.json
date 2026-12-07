@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "Добавлен путь на {done} из {total} участков. {why}",
   "buildTab.modesGear": "Выбрать виды транспорта",
   "buildTab.modesHead": "Виды транспорта",
-  "buildTab.modeKept": "Показывается, пока есть в этой игре",
   "countryView.borders": "Пограничные множители",
   "countryView.borderTip": "Множитель для международных поездок с {country}",
   "countryView.sandboxOnly": "Настраивается в песочнице",

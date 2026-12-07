@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "Menambahkan satu rel pada {done} dari {total} segmen. {why}",
   "buildTab.modesGear": "Pilih moda",
   "buildTab.modesHead": "Moda",
-  "buildTab.modeKept": "Ditampilkan selama ada di permainan ini",
   "countryView.borders": "Pengali perbatasan",
   "countryView.borderTip": "Pengali yang diterapkan pada perjalanan internasional dengan {country}",
   "countryView.sandboxOnly": "Dapat diatur di mode sandbox",

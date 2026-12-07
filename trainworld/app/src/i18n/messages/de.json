@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "Gleis auf {done} von {total} Abschnitten hinzugefügt. {why}",
   "buildTab.modesGear": "Verkehrsmittel wählen",
   "buildTab.modesHead": "Verkehrsmittel",
-  "buildTab.modeKept": "Angezeigt, solange es welche in diesem Spiel gibt",
   "countryView.borders": "Grenzmultiplikatoren",
   "countryView.borderTip": "Multiplikator für internationale Reisen mit {country}",
   "countryView.sandboxOnly": "Im Sandbox-Modus anpassbar",

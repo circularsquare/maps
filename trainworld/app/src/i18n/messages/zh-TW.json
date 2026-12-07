@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "已在{total}段中的{done}段新增軌道。{why}",
   "buildTab.modesGear": "選擇交通工具",
   "buildTab.modesHead": "交通工具",
-  "buildTab.modeKept": "本局遊戲中有此類設施時顯示",
   "countryView.borders": "跨境倍率",
   "countryView.borderTip": "與{country}跨境移動的倍率",
   "countryView.sandboxOnly": "可在沙盒模式中調整",

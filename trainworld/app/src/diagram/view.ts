@@ -1372,7 +1372,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     // a build key goes back to the map, where main.ts's keys do the rest (T-4481: skip hidden route modes)
     if (diagramShown.peek() && BUILD_KEYS.has(k)) {
       const m = MODE_BY_KEY[k];
-      if (m && !modeShown(m, world.peek())) return;
+      if (m && !modeShown(m)) return;
       diagramShown.value = false;
       return;
     }

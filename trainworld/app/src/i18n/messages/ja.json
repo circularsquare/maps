@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "{total}区間のうち{done}区間に線路を追加しました。{why}",
   "buildTab.modesGear": "交通手段を選ぶ",
   "buildTab.modesHead": "交通手段",
-  "buildTab.modeKept": "このゲームに存在する間は表示されます",
   "countryView.borders": "国境倍率",
   "countryView.borderTip": "{country}との国際移動に適用される倍率",
   "countryView.sandboxOnly": "サンドボックスモードで調整できます",

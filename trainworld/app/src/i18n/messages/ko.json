@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "{total}개 구간 중 {done}개에 선로를 추가했어요. {why}",
   "buildTab.modesGear": "교통수단 선택",
   "buildTab.modesHead": "교통수단",
-  "buildTab.modeKept": "이 게임에 존재하는 동안 표시돼요",
   "countryView.borders": "국경 배율",
   "countryView.borderTip": "{country}와의 국제 이동에 적용되는 배율",
   "countryView.sandboxOnly": "샌드박스 모드에서 조정 가능",

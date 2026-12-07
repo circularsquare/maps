@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "Via adicionada em {done} de {total} segmentos. {why}",
   "buildTab.modesGear": "Escolher modos",
   "buildTab.modesHead": "Modos",
-  "buildTab.modeKept": "Exibido enquanto houver algum neste jogo",
   "countryView.borders": "Multiplicadores de fronteira",
   "countryView.borderTip": "Multiplicador aplicado a viagens internacionais com {country}",
   "countryView.sandboxOnly": "Ajustável no modo sandbox",

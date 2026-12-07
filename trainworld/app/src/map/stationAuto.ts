@@ -5,7 +5,6 @@
 
 import { modeShown } from "../game/modes";
 import { autoKind, stationChoice, stationOnTram, tool, type StationKind } from "../game/ui";
-import { world } from "../game/world";
 import { freeStarted } from "./stationFree";
 import { OVERLAP_PX, type Snap } from "./toolParts";
 import { roadUnder } from "./stationTool";
@@ -33,8 +32,7 @@ function wetAt(tk: Tools, p: At): boolean | undefined {
 }
 
 function kindAt(tk: Tools, p: At): { kind: StationKind | undefined; snap: Snap | null } {
-  const w = world.peek();
-  const hasTram = modeShown("tram", w), hasBus = modeShown("bus", w), hasFerry = modeShown("ferry", w);
+  const hasTram = modeShown("tram"), hasBus = modeShown("bus"), hasFerry = modeShown("ferry");
   if (!hasTram && !hasBus && !hasFerry) return { kind: "rail", snap: null };
   tk.autoProbe = true;
   let s: Snap;

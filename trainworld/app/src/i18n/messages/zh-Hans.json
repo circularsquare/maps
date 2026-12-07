@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "已在{total}段中的{done}段增加轨道。{why}",
   "buildTab.modesGear": "选择交通方式",
   "buildTab.modesHead": "交通方式",
-  "buildTab.modeKept": "本局游戏中存在此类设施时显示",
   "countryView.borders": "跨境系数",
   "countryView.borderTip": "与{country}跨境出行的乘数",
   "countryView.sandboxOnly": "可在沙盒模式中调整",

@@ -6,10 +6,9 @@ import { distUnit, distance, levelLabel, levelName, millions, money, moneyCash, 
 import { edgeUpkeep, nodeUpkeepOf } from "../game/regionMoney";
 import { bpPicked, clearBpPicked, dropPicked, addTrackPicked, addTrackPieces, enableAll, limitPieces, kindPicked, levelPicked, offTotals, pickedState, pickedTrack, removePicked, switchPicked, tracksPicked } from "../game/blueprintPick";
 import { TrackPicture, useAddTrack } from "./TrackPicture";
-import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks } from "../game/rebuild";
+import { canRebuild, type RebuildKind, rebuildKind, rebuildLevel, rebuildPicked, rebuildQuote, rebuildTip, rebuildTracks, tramOffered } from "../game/rebuild";
 import { busUpkeepDay, liveMoney, moneyState } from "../game/money";
 import { moreTracks, tool } from "../game/ui";
-import { modeShown } from "../game/modes";
 import type { BlueprintItem } from "../game/types";
 import { constructBlueprints } from "../game/lineActions";
 import { edit, say, world } from "../game/world";
@@ -311,7 +310,7 @@ export function BlueprintBar() {
         <div class="group" role="group" aria-label={t("blueprint.trackType")}>
           <button class={"btn" + (typeOn("regular") ? " on" : "")} onClick={() => pickType("regular")}>{t("blueprint.regular")}</button>
           <button class={"btn" + (typeOn("hsr") ? " on" : "")} data-tip={t("blueprint.hsrTip", { factor: HSR_TRACK_COST })} onClick={() => pickType("hsr")}>{t("blueprint.highSpeed")}</button>
-          {modeShown("tram") && <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>}
+          {tramOffered() && <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>}
         </div>
       )}
       {s.ones + s.twos > 0 && !pickedTrack(bpPicked.value) && <TrackCountButtons value={chosenTracks} onPick={pickTracks} onMore={() => pickTracks(moreTracks.value)} moreCount={moreTracks.value} fewerOff={s.fours > 0} />}

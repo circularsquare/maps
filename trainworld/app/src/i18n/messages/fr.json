@@ -3393,7 +3393,6 @@
   "blueprintPick.addSome": "Voie ajoutée sur {done} des {total} segments. {why}",
   "buildTab.modesGear": "Choisir les modes",
   "buildTab.modesHead": "Modes",
-  "buildTab.modeKept": "Affiché tant qu’il en existe dans cette partie",
   "countryView.borders": "Multiplicateurs frontaliers",
   "countryView.borderTip": "Multiplicateur appliqué aux voyages internationaux avec {country}",
   "countryView.sandboxOnly": "Réglable en mode bac à sable",

@@ -216,7 +216,7 @@ export class BusDraw {
     // U (BUS_KEY): a new bus line, from any tab. Registered before main.ts's key handler, which would take it
     // for nothing; stopImmediatePropagation keeps it from the others.
     window.addEventListener("keydown", (e) => {
-      if (e.key.toLowerCase() !== BUS_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek() || !modeShown("bus", world.peek())) return;
+      if (e.key.toLowerCase() !== BUS_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek() || !modeShown("bus")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (tool.peek() !== "bus") newBusLine();
