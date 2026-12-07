@@ -1,5 +1,5 @@
 // Which zone a place is in, with no signal (T-5494): a worker loads this as the page does, each thread its own
-// boundaries and its own count of their arrivals (`zonesIn`). The page mirrors the count into `zonesLoaded`
+// boundaries (read from one download, game/dataFiles.ts) and its own count of their arrivals (`zonesIn`). The page mirrors the count into `zonesLoaded`
 // (game/zones.ts). T-404: a zone's boundary is fetched only when a place asked about lies near its registry box;
 // until every zone that could hold the place is in, the answer falls back to the nearest centre, so it never flips
 // as boundaries arrive one by one.

@@ -5,8 +5,9 @@
 //
 //   node trainworld/checks/load-invariants.mjs due <commit>      after an 8800 build (snap8800.py calls it): starts a
 //        hidden run when workers, loading or demand changed since the last run's commit and that run began 4 h ago or more
-//   node trainworld/checks/load-invariants.mjs run [--dist <dir>] [--saves nyc,tokyo] [--record]
+//   node trainworld/checks/load-invariants.mjs run [--dist <dir> | --url <base>] [--saves nyc,tokyo] [--record]
 //        one run now, on a hard-linked copy of the dist (default 8800's), so a rebuild swapping it mid-run changes nothing;
+//        --url: an agent's own Vite instead (http://localhost:6153/), through a proxy that counts its requests;
 //        --record (the hidden run) writes the state, appends runs.jsonl and tells the orchestrator (tell.py) on a failure;
 //        a run that could not tell (Chrome, a timeout, a crash) is told too, checks nothing and is retried
 //   node trainworld/checks/load-invariants.mjs splits                (T-5451) local-splits.json covers every city with localTrips
@@ -14,6 +15,7 @@
 //
 // State, runs.jsonl and the hidden run's log: artifacts/trainworld/load-invariants/ of the main tree.
 import { spawnSync } from 'node:child_process';
+import { createServer, request as httpRequest } from 'node:http';
 import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,18 +108,41 @@ async function loadOne(games, url, tally, name) {
 
 const firstLine = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 300);
 
+/** A proxy on 127.0.0.1 in front of the server at `base` (a dev server), calling `onRequest({ path, range, status })` as
+ * each answer comes, paths as `serveStatic` gives them; the packs are sent no-store, as the site sends them. */
+function serveProxy(base, { onRequest }) {
+  const to = new URL(base);
+  const server = createServer((req, res) => {
+    let p = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    const up = httpRequest({ host: to.hostname, port: to.port, method: req.method, path: req.url, headers: { ...req.headers, host: to.host } }, (r) => {
+      onRequest({ path: p, range: req.headers.range ?? null, status: r.statusCode });
+      const headers = { ...r.headers };
+      if (p.startsWith('/packs/')) headers['cache-control'] = 'no-store';
+      res.writeHead(r.statusCode ?? 502, headers);
+      r.pipe(res);
+    });
+    up.on('error', () => { res.statusCode = 502; res.end(); });
+    req.pipe(up);
+  });
+  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ url: 'http://127.0.0.1:' + server.address().port + '/', close: () => server.close() })));
+}
+
 /** loads each of `ran.names` into `ran.saves`; a save that could not load (Chrome, a timeout, a crash) gets `failed` */
 async function check(ran) {
+  const url = opt('url', null);
   const src = resolve(opt('dist', join(SNAP, 'trainworld', 'app', 'dist')));
-  if (!existsSync(join(src, 'index.html'))) throw new Error('no build at ' + src);
-  ran.commit = opt('dist', null) ? null : git(SNAP, 'rev-parse', 'HEAD').stdout.trim() || null;
+  if (!url && !existsSync(join(src, 'index.html'))) throw new Error('no build at ' + src);
+  ran.commit = opt('dist', null) || url ? null : git(SNAP, 'rev-parse', 'HEAD').stdout.trim() || null;
   mkdirSync(HOME, { recursive: true });
   for (const d of readdirSync(HOME)) { const pid = Number(/^dist-(\d+)$/.exec(d)?.[1]); if (pid && !alive(pid)) rmSync(join(HOME, d), { recursive: true, force: true }); }
   const dist = join(HOME, 'dist-' + process.pid);
   const t = Date.now();
   try {
-    linkTree(src, dist);
-    console.log('linked ' + src + (ran.commit ? ' (' + ran.commit.slice(0, 9) + ')' : '') + ' in ' + Math.round((Date.now() - t) / 1000) + ' s');
+    if (!url) {
+      linkTree(src, dist);
+      console.log('linked ' + src + (ran.commit ? ' (' + ran.commit.slice(0, 9) + ')' : '') + ' in ' + Math.round((Date.now() - t) / 1000) + ' s');
+    }
     // a page's downloads count from its document's request: the save opens by reloading the page
     const tally = { packs: [], missing: new Set(), lastPack: 0 };
     const onRequest = ({ path, range, status }) => {
@@ -126,7 +151,7 @@ async function check(ran) {
       tally.lastPack = Date.now();
       if (status === 404) tally.missing.add(path); else tally.packs.push(path + (range ? ' ' + range : ''));
     };
-    const srv = await serveStatic(dist, { onRequest });
+    const srv = url ? await serveProxy(url, { onRequest }) : await serveStatic(dist, { onRequest });
     try {
       const { launchGames } = await import('./lib/play.mjs');
       for (const n of ran.names) {

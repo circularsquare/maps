@@ -11,6 +11,7 @@ import { initWasm } from "./wasmInit";
 import { anchor, anchorShift, makeAnchor, setAnchor } from "../map/geo";
 import { isCity, zonesTouching } from "../game/cities";
 import { setDataBase } from "../game/dataBase";
+import { dataFilesFrom } from "../game/dataFiles";
 import { blocksTouching } from "../game/terrainBlocks";
 import { M_PER_DEG } from "../game/frame";
 import { PERIODS } from "../game/periods";
@@ -226,6 +227,7 @@ async function processMessage(msg: ToClock) {
     groundState.packBase = msg.pack;
     groundState.terrainBase = msg.terrain;
     setDataBase(msg.data);
+    dataFilesFrom(msg.files);
     cs.outlinesRead = outlinesGot.then(() => {
       outlinesInitialized = true;
       applyWorkerOutlines(latestOutlines);
