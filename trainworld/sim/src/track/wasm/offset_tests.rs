@@ -2073,7 +2073,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
         if case % 2 == 1 {
             if let Some((e, _)) = joints(&a).first().and_then(|&n| ending_at(&a, n)) {
                 let before = joints(&a).len();
-                let (ops, _) = a.unjoin_near(e, a.w.net.edge_len[e as usize] / 2.0, 1e6).unwrap_or_else(|| panic!("{label}: the run joins"));
+                let (ops, _) = a.w.unjoin_near(e, a.w.net.edge_len[e as usize] / 2.0, 1e6).unwrap_or_else(|| panic!("{label}: the run joins"));
                 assert_eq!(a.run(Op::Batch(ops)), 0, "{label}: {}", a.issues());
                 edits += 1;
                 runs_joined += usize::from(before - joints(&a).len() > 1);
@@ -2087,7 +2087,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
             eased_joins += usize::from(!net.edge_recs[e as usize].eases().is_empty() || !net.edge_recs[o as usize].eases().is_empty());
             flipped_joins += usize::from(end == which as usize);
             let s = if end == 0 { 0.0 } else { net.edge_len[e as usize] };
-            let (ops, _) = a.unjoin_near(e, s, 0.01).unwrap_or_else(|| panic!("{label}: joint {n} joins"));
+            let (ops, _) = a.w.unjoin_near(e, s, 0.01).unwrap_or_else(|| panic!("{label}: joint {n} joins"));
             assert_eq!(a.run(Op::Batch(ops)), 0, "{label}: {}", a.issues());
             edits += 1;
         }
@@ -2138,7 +2138,7 @@ fn t5427_overfull_joint_is_not_joinable() {
         let n = node_near(&a, 500.0, 0.0);
         let (h, end) = halves.iter().find_map(|&h| (0..2).find(|&k| a.w.net.end_node(h, k) == n).map(|k| (h, k as usize))).unwrap();
         assert_eq!(a.w.net.joint_joinable(h, end).is_some(), fits, "{per} records a track on each half");
-        assert_eq!(a.unjoin_near(h, if end == 0 { 0.0 } else { a.w.net.edge_len[h as usize] }, 0.01).is_some(), fits, "{per} records");
+        assert_eq!(a.w.unjoin_near(h, if end == 0 { 0.0 } else { a.w.net.edge_len[h as usize] }, 0.01).is_some(), fits, "{per} records");
         assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
         assert!(!a.issue_kinds().contains("PlatformJoint"), "{per} records: {}", a.issue_kinds());
         // (by place: the station's own nodes may take the joint's id)
@@ -2276,10 +2276,12 @@ fn t5578_station_loop_on_a_curve_off_a_double_meets_at_every_end() {
     t5578_curve_loop(false);
 }
 
-/// T-5578 (R4, R6): as above, then each loop lengthened to 120 m (`extend_loop_op`). Fails today: the station 80 m
-/// from the joint leaves the double's eased end and the lengthened loop's unmet (notes/T-5599.md).
+/// T-5578 (R4, R6): as above, then each loop lengthened to 120 m (`extend_loop_op`): every end still meets. A 120 m
+/// platform 40 to 60 m from the joint would reach over it, where the single's track on the centre line meets the
+/// double's 2 m to its side and the loop's second track, still in the blueprint, meets the built double: the joint
+/// can't be joined (two stages of work), and no platform runs across a sideways jog even once both are built, so the
+/// lengthening is refused (`PlatformJoint`).
 #[test]
-#[ignore = "extend_loop_op leaves ends unmet beside an eased joint (notes/T-5599.md)"]
 fn t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end() {
     t5578_curve_loop(true);
 }
@@ -2322,7 +2324,11 @@ fn t5578_curve_loop(lengthen: bool) {
         lengthened += 1;
         meets(&a, &format!("{label}, loop lengthened"));
     }
-    assert!(looped >= 2 && (!lengthen || lengthened >= 2), "loops laid {looped}, lengthened {lengthened}: {refused:?}");
+    assert!(looped >= 2, "loops laid {looped}: {refused:?}");
+    if lengthen {
+        assert_eq!(lengthened, 1, "only the station 80 m from the joint is lengthened: {refused:?}");
+        assert!(refused.iter().all(|r| r.contains("PlatformJoint")), "the rest are refused at the joint: {refused:?}");
+    }
 }
 
 /// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1

@@ -906,6 +906,13 @@ impl Network {
     }
 
     /// How far a station's platform reaches along each of its edges.
+    /// How near an anchor's middle, along its platform tracks, a plain joint may not lie, m: half its platform and
+    /// 1 m. `check_anchor` refuses one nearer (`PlatformJoint`), and every edit joins one nearer where it can
+    /// (`TrackWorld::platform_join`); a joint at this distance or farther stays as the player left it.
+    pub fn platform_clear(platform: u16) -> f64 {
+        platform as f64 / 2.0 + 1.0
+    }
+
     pub fn platform_reach(&self, n: u32) -> f64 {
         let i = n as usize;
         let plat = self.platform_len(i as u32) as f64;
@@ -1031,8 +1038,7 @@ impl Network {
             for hop in 0..8 {
                 let other = self.end_node(cur_e, cur_w);
                 let reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
-                let room = covered - half;
-                if room >= reach + 1.0 {
+                if covered >= Self::platform_clear(self.platform_len(n)) + reach {
                     break;
                 }
                 if hop < 7 {
@@ -1155,9 +1161,9 @@ impl Network {
         }
         let cur_recs = &self.edge_recs[cur_e as usize];
         // T-5418: a platform runs on across an inline node (T-5410: split track is the same track) where the two pieces
-        // cannot be joined, as a crossover's leftover split. Placing a station joins every joint it can, so one left
-        // joinable under a platform was made there on purpose (`add_point`); built beside blueprint is two stages of
-        // work, and another kind or a track still in the blueprint another track.
+        // cannot be joined, as a crossover's leftover split. Every edit joins each joint it can under a platform
+        // (`TrackWorld::platform_join`), so one left joinable there was cut on purpose (`add_point`); built beside
+        // blueprint is two stages of work, and another kind or a track still in the blueprint another track.
         if let Some((o, w)) = self.inline_other(cur_e, which as usize) {
             let alike = self.edge_built[cur_e as usize] == self.edge_built[o as usize] && self.edge_kind[cur_e as usize] == self.edge_kind[o as usize];
             if !alike || self.joint_joinable(cur_e, which as usize).is_some() {
@@ -1165,7 +1171,7 @@ impl Network {
             }
             // Each platform track runs on along the track the joint carries it onto (`joint_slot`), only where that one
             // lies in line with it (eases aside, which converge at any joint) and is as built: a platform across a
-            // joint whose tracks jog sideways is refused (12-06, T-5579).
+            // joint whose tracks jog sideways is refused.
             let sign = f64::from(2 * i8::from(which as usize != w) - 1);
             let on = |&key: &u8| {
                 let slot = cur_recs.slot_of(key)? as usize;

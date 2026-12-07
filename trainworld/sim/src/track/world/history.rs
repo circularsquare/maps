@@ -60,13 +60,10 @@ impl TrackWorld {
 
     /// `apply_paid` with the track's charge set by `price` on the edited network, not the rise in
     /// built value (T-3059: a rebuild pays the full new price).
-    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<Price>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
-        let (mut r, inv) = self.commit(op).map_err(ChargeError::Issues)?;
-        if let Some(price) = price {
-            r.charge = price(self);
-        }
+        let (r, inv) = self.commit_priced(op, price).map_err(ChargeError::Issues)?;
         let x = extra(self);
         let need = r.charge + x;
         if need > 1e-9 && need > cash + 1e-6 {
@@ -98,7 +95,7 @@ impl TrackWorld {
     }
 
     /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
-    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<Price>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let again = op.clone();
@@ -106,10 +103,10 @@ impl TrackWorld {
         // fleet (London's realnet save) had every cap lowering on load refused for money, and the first
         // let through charged the whole shortfall
         let x0 = extra(self);
-        let (mut r, inv) = self.commit_off_history(op).map_err(ChargeError::Issues)?;
-        if let Some(price) = price {
-            r.charge = price(self);
-        }
+        self.off_history = true;
+        let r = self.commit_priced(op, price);
+        self.off_history = false;
+        let (r, inv) = r.map_err(ChargeError::Issues)?;
         let x = (extra(self) - x0).max(0.0);
         let need = r.charge + x;
         if need > 1e-9 && need > cash + 1e-6 {
@@ -121,6 +118,24 @@ impl TrackWorld {
             self.undo.push(Back { step: inv, again: Some(again) });
         }
         Ok((r, x))
+    }
+
+    /// `commit`, its charge set by `price` where given, read around the edit's platform join (`read_around_join`).
+    fn commit_priced(&mut self, op: Op, price: Option<Price>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+        let Some(price) = price else { return self.commit(op) };
+        let (r, charge, _) = self.priced_around(price, |_| vec![], |w| w.commit(op));
+        r.map(|(mut r, inv)| {
+            r.charge = charge;
+            (r, inv)
+        })
+    }
+
+    /// `edit`, and `price` read around its platform join: its pieces' charge plus its stations', then what `also` read
+    /// (with the pieces).
+    pub(crate) fn priced_around<T>(&mut self, price: Price, also: impl Fn(&TrackWorld) -> Vec<f64> + 'static, edit: impl FnOnce(&mut Self) -> T) -> (T, f64, Vec<f64>) {
+        let Price { pieces, stations } = price;
+        let (out, got) = self.read_around_join(move |w| [vec![pieces(w)], also(w)].concat(), move |w| vec![stations(w)], edit);
+        (out, got[0] + got[got.len() - 1], got[1..got.len() - 1].to_vec())
     }
 
     /// Undo (or redo) and pay `extra` as `apply_paid` does: undoing a line's removal can need
@@ -251,7 +266,9 @@ impl TrackWorld {
         let can_partial = !has_other_cost_op(&op) && !op_moves_linked_station(&self.net, &op);
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
-        let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
+        let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
+        let (r, crossings) = self.read_before_join(move |w| flat_crossings_of(&w.net, pairs.as_deref()), |w| w.apply_checked_inner(op, true, Some(false)));
+        let (inv, t, der, _) = r?;
         let (edges, nodes) = if can_partial && t.spread_edges.is_empty() && t.stations.is_empty() {
             self.trial_cost_scope(&t, &der)
         } else {
@@ -271,7 +288,7 @@ impl TrackWorld {
             .filter(|&&(n, _)| mp_before.as_ref().map_or(true, |b| !b.stations.iter().any(|s| s.node == n)))
             .map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0))
             .sum();
-        let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b));
+        let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let value = inspect(self);
         let _ = self.apply_and_derive_trial(inv);
         let (cost_before, built_before) = if use_partial {
@@ -892,15 +909,7 @@ impl TrackWorld {
                 }
             })
             .collect();
-        let mut old_crossings_built: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
-        for x in &net.crossings {
-            if let super::net::CrossKind::Flat(lv) = x.kind {
-                if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
-                    let pair = (x.e1.min(x.e2), x.e1.max(x.e2));
-                    *old_crossings_built.entry(pair).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
-                }
-            }
-        }
+        let old_crossings_built = flat_crossings_built(net);
         let old_passages_built = net.passages_cost(true);
         let junctions: Vec<(u32, f64)> = applied_nodes
             .iter()
@@ -910,7 +919,9 @@ impl TrackWorld {
         Some(MovePlanBefore { old_edges_built, stations, old_crossings_built, old_passages_built, junctions })
     }
 
-    fn move_plan_adjust(&self, before: &MovePlanBefore) -> f64 {
+    /// `crossings`: what the built flat crossings of each of `before`'s pairs cost after the edit, read before its
+    /// platform join (`flat_crossings_of`), which carries a piece's crossings onto the piece it joins.
+    fn move_plan_adjust(&self, before: &MovePlanBefore, crossings: &[f64]) -> f64 {
         let net = &self.net;
         let mut add = before.old_edges_built;
         for s in &before.stations {
@@ -933,17 +944,7 @@ impl TrackWorld {
                 add += (s.base_built - new_base).max(0.0);
             }
         }
-        let mut new_crossings_built: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
-        for x in &net.crossings {
-            if let super::net::CrossKind::Flat(lv) = x.kind {
-                if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
-                    let pair = (x.e1.min(x.e2), x.e1.max(x.e2));
-                    *new_crossings_built.entry(pair).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
-                }
-            }
-        }
-        for (pair, &old_c) in &before.old_crossings_built {
-            let new_c = new_crossings_built.get(pair).copied().unwrap_or(0.0);
+        for (&old_c, &new_c) in before.old_crossings_built.values().zip(crossings) {
             add += (old_c - new_c).max(0.0);
         }
         add += (before.old_passages_built - net.passages_cost(true)).max(0.0);
@@ -964,7 +965,9 @@ impl TrackWorld {
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let ahead = service.then(|| self.ahead(Some(&op)));
-        let (inv, t, der, rows) = self.apply_checked(op, checked)?;
+        let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
+        let (r, crossings) = self.read_before_join(move |w| flat_crossings_of(&w.net, pairs.as_deref()), |w| w.apply_checked(op, checked));
+        let (inv, t, der, rows) = r?;
         self.impact = if checked { rows } else { vec![] };
         let dirty = match ahead {
             Some(a) => self.services_after(&t, der, &a),
@@ -980,7 +983,7 @@ impl TrackWorld {
             .filter(|&&(n, _)| mp_before.as_ref().map_or(true, |b| !b.stations.iter().any(|s| s.node == n)))
             .map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0))
             .sum();
-        let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b));
+        let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b, &crossings));
         let rise = built_after - built_before + refund + mp_add;
         let charge = if rise > 1e-9 { rise } else { 0.0 };
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, charge }, inv))
@@ -1437,4 +1440,24 @@ fn op_moves_linked_station(net: &Network, op: &Op) -> bool {
         Op::Batch(v) => v.iter().any(|o| op_moves_linked_station(net, o)),
         _ => false,
     }
+}
+
+/// What the flat crossings between two built pieces cost, by piece pair (`move_plan_adjust`).
+fn flat_crossings_built(net: &Network) -> std::collections::BTreeMap<(u32, u32), f64> {
+    let mut out: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
+    for x in &net.crossings {
+        if let super::net::CrossKind::Flat(lv) = x.kind {
+            if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
+                *out.entry((x.e1.min(x.e2), x.e1.max(x.e2))).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
+            }
+        }
+    }
+    out
+}
+
+/// `flat_crossings_built` for each of `pairs` (0 where none), none without.
+fn flat_crossings_of(net: &Network, pairs: Option<&[(u32, u32)]>) -> Vec<f64> {
+    let Some(pairs) = pairs else { return vec![] };
+    let now = flat_crossings_built(net);
+    pairs.iter().map(|p| now.get(p).copied().unwrap_or(0.0)).collect()
 }

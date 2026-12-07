@@ -188,12 +188,12 @@ fn pieces_join_only_where_no_ramp_moves() {
     let (a, e) = rising([0.0, 160.0, 1160.0], [0, 1, 1]);
     let h = |a: &TrackApi, e: u32, s: f64| height_at(a.w.net.edge_vert(e), s);
     assert!((h(&a, e[0], 80.0) - LEVEL_H / 2.0).abs() < 1e-6, "the ramp is the whole leg");
-    assert!(a.unjoin_near(e[1], 500.0, 1000.0).is_none(), "joined from the flat piece");
-    assert!(a.unjoin_near(e[0], 80.0, 1000.0).is_none(), "joined from the rising piece");
+    assert!(a.w.unjoin_near(e[1], 500.0, 1000.0).is_none(), "joined from the flat piece");
+    assert!(a.w.unjoin_near(e[0], 80.0, 1000.0).is_none(), "joined from the rising piece");
     // with room for its ramp where it is, the pieces join and every height stays
     let (mut a, e) = rising([0.0, 1000.0, 2000.0], [0, 1, 1]);
     let was: Vec<f64> = [100.0, 450.0, 500.0, 550.0, 900.0].iter().map(|&s| h(&a, e[0], s)).collect();
-    let (ops, s) = a.unjoin_near(e[1], 500.0, 1000.0).expect("the pieces join");
+    let (ops, s) = a.w.unjoin_near(e[1], 500.0, 1000.0).expect("the pieces join");
     assert_eq!(s, 1500.0);
     a.w.apply(Op::Batch(ops)).unwrap();
     let joined = alive(&a);
@@ -202,7 +202,7 @@ fn pieces_join_only_where_no_ramp_moves() {
     assert_eq!(was, now);
     // flat pieces join as before
     let (a, e) = rising([0.0, 160.0, 1160.0], [0, 0, 0]);
-    assert!(a.unjoin_near(e[1], 500.0, 1000.0).is_some());
+    assert!(a.w.unjoin_near(e[1], 500.0, 1000.0).is_some());
 }
 
 fn ends_lv(a: &TrackApi, from: (f64, f64), l0: f64, to: (f64, f64), l1: f64) -> [f64; 10] {

@@ -228,43 +228,7 @@ impl TrackApi {
                 ops.extend(moved);
             }
         }
-        let joins = self.platform_joins(&ops);
-        ops.extend(joins);
         Ok(Op::Batch(ops))
-    }
-
-    /// T-5574, T-5579: the ops, after `ops`, joining every joint `ops` leave joinable under the platform of an anchor on
-    /// a piece they write or on a piece meeting one (`unjoin_near`, as placing the station joins them). Building a track,
-    /// or laying a loop beside the double it lines up with, can make one so; a joinable joint left under a platform
-    /// reads as one the player put there and is refused (`PlatformJoint`). Each join is laid before the next is looked
-    /// for, so joins on one piece, or on pieces an earlier join took in, compose. Every edit that can do so ends here:
-    /// Construct and its price trials (`construct_batch`), and the station tool's loops (`with_loops`).
-    pub(super) fn platform_joins(&mut self, ops: &[Op]) -> Vec<Op> {
-        let writes = |ops: &[Op]| ops.iter().filter_map(|o| if let Op::Edge { id, data: Some(_) } = o { Some(*id) } else { None }).collect::<Vec<u32>>();
-        let mut written = writes(ops);
-        if written.is_empty() {
-            return vec![];
-        }
-        let Ok(inv) = self.w.sketch(Op::Batch(ops.to_vec()), false) else { return vec![] };
-        let (mut out, mut invs) = (vec![], vec![inv]);
-        loop {
-            let net = &self.w.net;
-            let mut pieces: Vec<u32> = written.iter().copied().filter(|&e| net.edge_ok(e)).collect();
-            let beside: Vec<u32> = pieces.iter().flat_map(|&e| [0u32, 1].map(|end| net.plain_joint_other(net.end_node(e, end), e).map(|j| j.0))).flatten().collect();
-            pieces.extend(beside);
-            pieces.sort_unstable();
-            pieces.dedup();
-            let anchors = pieces.iter().flat_map(|&e| net.anchors_on(e).filter_map(move |m| net.anchor_of(m).map(|(_, s)| (e, s, net.platform_len(m) as f64 / 2.0 + 2.0))));
-            let Some(more) = anchors.collect::<Vec<_>>().into_iter().find_map(|(e, s, reach)| self.unjoin_near(e, s, reach).map(|j| j.0).filter(|j| !j.is_empty())) else { break };
-            let Ok(inv) = self.w.sketch(Op::Batch(more.clone()), false) else { break };
-            invs.push(inv);
-            written.extend(writes(&more));
-            out.extend(more);
-        }
-        for inv in invs.into_iter().rev() {
-            self.w.unsketch(inv);
-        }
-        out
     }
 
     /// What a line still needs constructed costs, US$M.
@@ -810,7 +774,7 @@ impl TrackApi {
                 continue;
             }
             let s = if net.edge_a[e as usize] == n { 0.0 } else { net.edge_len[e as usize] };
-            if let Some((j, _)) = self.unjoin_near(e, s, 1e-6) {
+            if let Some((j, _)) = self.w.unjoin_near(e, s, 1e-6) {
                 used.extend(ends);
                 out.extend(j);
             }

@@ -2,21 +2,6 @@
 
 use super::*;
 
-/// An edge's vertices: its a node, its PIs, its b node; `moved` puts one node somewhere else.
-pub(super) fn vertices_of(net: &Network, d: &EdgeData, moved: &[(u32, f64, f64)]) -> Vec<Pi> {
-    let at = |n: u32| -> Pi {
-        let i = n as usize;
-        match moved.iter().find(|m| m.0 == n) {
-            Some(&(_, x, y)) => Pi::new(x, y, 0.0, net.node_level[i]),
-            None => Pi::new(net.node_x[i], net.node_y[i], 0.0, net.node_level[i]),
-        }
-    };
-    let mut v = vec![at(d.a)];
-    v.extend_from_slice(&d.pis);
-    v.push(at(d.b));
-    v
-}
-
 /// A radius the edit itself sets (`set(pi index, pi)`) that its legs have no room for is stored
 /// as the widest that fits (T-1895), as the fit draws it. Any other set radius is kept as it is: a
 /// most, narrowed by the fit while the legs are short and wide again once they have room (T-1898;

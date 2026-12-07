@@ -984,3 +984,70 @@ fn t5220_track_count_edits_beyond_two() {
     assert_eq!(c.set_parts_tracks(&[e1, e2], &[], 1), 0, "{}", c.issue_kinds());
     all_valid(&c);
 }
+
+/// T-5603, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m platform
+/// across a joint, rebuilt as regular, so the edit joins it to its neighbours. The quote and the charge are B's own
+/// price (and Mid's, where it stands on B), never the neighbours' the join took in or put B into: with Mid on its
+/// neighbour (B from 1600 to 1700 m) and on B (from 1400 to 1600 m).
+#[test]
+fn t5603_a_rebuild_joined_under_a_platform_pays_for_the_piece_rebuilt() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    for (cuts, on_b) in [([1600.0, 1700.0], false), ([1400.0, 1600.0], true)] {
+        let s = double_line();
+        let mut a = s.a;
+        a.set_cash(1e6);
+        for x in cuts {
+            assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "{}", a.issues());
+        }
+        let b = piece_near(&a, (cuts[0] + cuts[1]) / 2.0, 0.0);
+        assert_eq!(a.rebuild_pieces(&[b], &[], 99.0, 2, 0), 0, "{}", a.issue_kinds());
+        // (unchecked, as an old save can hold it: today a platform is refused across a joint between track types)
+        let mut st = a.w.net.station_data(s.mid).expect("Mid");
+        st.platform = 240;
+        a.w.apply_and_derive(Op::Station { node: s.mid, data: Some(st) }).unwrap_or_else(|i| panic!("{i:?}"));
+        assert_eq!(a.w.net.anchor_of(s.mid).map(|x| x.0 == b), Some(on_b), "Mid on B: {on_b}");
+        let pieces = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<u32>>();
+        let others: f64 = pieces(&a).into_iter().filter(|&e| e != b).map(|e| a.w.net.edge_cost[e as usize]).sum();
+        let before = pieces(&a).len();
+        let q = a.rebuild_quote(&[b], &[], 99.0, 1, 0);
+        assert_eq!((q[1], q[3]), (1.0, 0.0), "B alone changed, nothing refused: {q:?} {}", a.issue_kinds());
+        assert_eq!(q[2], on_b as u8 as f64, "Mid charged only where it stands on B: {q:?}");
+        let looks = a.rebuild_quote_looks();
+        assert_eq!((looks.len(), looks[0], looks[1]), (5, b as f64, TrackKind::Regular as u8 as f64), "B looks regular in the preview: {looks:?}");
+        let cash = a.cash();
+        assert_eq!(a.rebuild_pieces(&[b], &[], 99.0, 1, 0), 0, "{}", a.issue_kinds());
+        assert!(pieces(&a).len() < before, "Mid on B {on_b}: the rebuild joined B under the platform");
+        let net = &a.w.net;
+        let track = pieces(&a).into_iter().map(|e| net.edge_cost[e as usize]).sum::<f64>() - others;
+        let own = track + if on_b { net.station_build_price(s.mid) } else { 0.0 };
+        assert!((q[0] - own).abs() < 1e-6, "Mid on B {on_b}: quoted {} for B's own {own}", q[0]);
+        // (the trains the line needs on the slower track are bought besides)
+        let paid = cash - a.cash() - a.last_train_charge();
+        assert!((paid - q[0]).abs() < 1e-9, "Mid on B {on_b}: charged {paid} quoted {}", q[0]);
+    }
+}
+
+/// T-5603 (round 4): a rebuild that changes a piece's track count prices its station's spread as it stands after the
+/// edit: 4 tracks to 2 and up a level under an island station, quote = charge = the track and station built new.
+#[test]
+fn t5603_a_rebuild_to_fewer_tracks_prices_the_station_spread_after_it() {
+    let mut a = api();
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let e = piece_at(&a, 3000.0, 0.0);
+    assert_eq!(a.add_station_as(3, e, 3000.0, 0.0, 200, "S".into(), super::stations::TEMPLATE_ISLAND, 4, 3000.0, 0.0), 0, "{}", a.issues());
+    let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.platform_len(n) > 0).unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!a.w.net.stored_spread(n).is_empty(), "the islands spread the tracks");
+    let edges = live(&a);
+    let q = a.rebuild_quote(&edges, &[n], 1.0, 0, 2);
+    assert!(q[0] > 0.0 && q[1] as usize == edges.len() && q[2] == 1.0, "{q:?} {}", a.issue_kinds());
+    let cash = a.cash();
+    assert_eq!(a.rebuild_pieces(&edges, &[n], 1.0, 0, 2), 0, "{}", a.issue_kinds());
+    assert!(edges.iter().all(|&e| a.w.net.edge_tracks[e as usize] == 2), "{:?}", edges.iter().map(|&e| a.w.net.edge_tracks[e as usize]).collect::<Vec<_>>());
+    let spread = a.w.net.spread_price(n);
+    assert!(spread > 0.0, "the station still has a spread to price");
+    let full: f64 = edges.iter().map(|&e| a.w.net.edge_cost[e as usize]).sum::<f64>() + a.w.net.station_build_price(n);
+    assert!((a.last_charge() - q[0]).abs() < 1e-9 && (cash - a.cash() - q[0]).abs() < 1e-9, "quoted {} charged {}", q[0], a.last_charge());
+    assert!((q[0] - full).abs() < 1e-9, "quoted {} full {full} (spread {spread})", q[0]);
+}

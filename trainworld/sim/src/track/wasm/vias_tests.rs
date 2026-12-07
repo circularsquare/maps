@@ -118,7 +118,7 @@ fn joined_pieces_carry_their_waypoints() {
         a.w.apply(Op::Split { edge: far, s: len / 2.0, node, new_edge }).unwrap();
         assert_eq!(a.w.net.line_vias(l)[0].piece, new_edge, "the second half holds it");
         let (kept, gone) = if keep_first { (far, new_edge) } else { (new_edge, far) };
-        let (ops, _) = a.unjoin_near(kept, len / 4.0, len).expect("the halves join");
+        let (ops, _) = a.w.unjoin_near(kept, len / 4.0, len).expect("the halves join");
         a.w.apply(Op::Batch(ops)).unwrap();
         assert!(!a.w.net.edge_ok(gone) && a.w.net.edge_ok(kept));
         let v = a.w.net.line_vias(l)[0];

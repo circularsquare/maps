@@ -138,7 +138,7 @@ fn t4771_pieces_joined_rename_an_anchor_s_picks() {
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
         .unwrap();
     let wm_len = a.w.net.edge_len[wm as usize];
-    let (mut ops, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
+    let (mut ops, _) = a.w.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| placed(&d.runs, s));
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     let joined = a.w.net.station_data(s).unwrap().at;

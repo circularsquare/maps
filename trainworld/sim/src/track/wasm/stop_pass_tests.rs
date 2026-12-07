@@ -357,7 +357,7 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] > 2000.0)
         .unwrap();
     let wm_len = a.w.net.edge_len[wm as usize];
-    let (ops, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
+    let (ops, _) = a.w.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(cm), "joined");
     assert_eq!(a.w.net.line_ones(id), &[(s, ones[0].1 ^ 1)], "the side along the joined piece");

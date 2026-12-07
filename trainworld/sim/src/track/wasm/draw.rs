@@ -160,7 +160,7 @@ impl TrackApi {
         // the pieces beyond `w` that the platform would stand over join it first, as for a station placed there
         let (half, len) = (net.platform_len(m) as f64 / 2.0, net.edge_len[w as usize]);
         let at = if p.end[kw] & 1 == 0 { half + 1.5 } else { len - half - 1.5 };
-        let joins = self.unjoin_near(w, at.clamp(0.0, len), half + 2.0).map_or(vec![], |x| x.0);
+        let joins = self.w.unjoin_near(w, at.clamp(0.0, len), Network::platform_clear(net.platform_len(m))).map_or(vec![], |x| x.0);
         // where each piece that goes ran, to say which way its slots and ways turn in the joined one
         let gone: Vec<(u32, [(f64, f64); 2])> = joins
             .iter()

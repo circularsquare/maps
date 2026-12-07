@@ -176,11 +176,13 @@ pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {
         .collect()
 }
 
-/// Piece `single`'s tracks as a loop's double, the new track laid beside the old one on the left, or on the right
-/// (`right`) (R3, `laid_beside`): the old track keeps its key, joins (a join to one track of a double joins by way on
-/// two, as Add a track has it) and place; `hold` (constructed track, the station tool's loop) puts the new one in the
+/// Piece `p`'s tracks (`single`) as a loop's double (R3, `laid_beside`): the old track keeps its key, joins (a join to
+/// one track of a double joins by way on two, as Add a track has it) and place; the new track is laid beside it on the
+/// side that lines the loop up with a double it meets across a plain joint (a single kept off the centre line), so
+/// that joint can be joined (`join_across` needs the same base offsets) and a platform runs on across it, on the left
+/// where neither side or both do. `hold` (constructed track, the station tool's loop) puts the new one in the
 /// blueprint beside it, the old one running both ways until Construct (T-4520).
-fn loop_tracks(single: &Tracks, hold: bool, right: bool) -> Tracks {
+fn loop_tracks(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
     let key = if r.key == 0 { 1 } else { 0 };
@@ -188,13 +190,6 @@ fn loop_tracks(single: &Tracks, hold: bool, right: bool) -> Tracks {
     // the loop's end nodes explicit end ids and node pairs, T-4932)
     let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, only: 0, set: false, off: None };
     let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, ..r };
-    single.laid_beside(if right { vec![old, new] } else { vec![new, old] })
-}
-
-/// T-5574: piece `p`'s tracks as a loop's double (`loop_tracks`), the new track on the side that lines the loop up
-/// with a double it meets across a plain joint (a single kept off the centre line, R3), so that joint can be joined
-/// (`join_across` needs the same base offsets) and a platform runs on across it; the left where neither side or both do.
-fn loop_lined_up(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
     let cm = |t: &Tracks| (0..t.n() as usize).map(|s| (t.slot_off_m(s) * 100.0).round() as i32).collect::<Vec<_>>();
     let lines_up = |t: &Tracks| {
         [0usize, 1].into_iter().any(|end| {
@@ -205,7 +200,7 @@ fn loop_lined_up(net: &Network, p: u32, single: &Tracks, hold: bool) -> Tracks {
             })
         })
     };
-    let [left, right] = [false, true].map(|r| loop_tracks(single, hold, r));
+    let [left, right] = [vec![new, old], vec![old, new]].map(|recs| single.laid_beside(recs));
     if !lines_up(&left) && lines_up(&right) { right } else { left }
 }
 
@@ -336,14 +331,14 @@ impl TrackWorld {
         (ops, parts, fresh)
     }
 
-    /// The ops making each of `parts` (single track, as the splits left it) a loop's double (`loop_lined_up`); `free` says
+    /// The ops making each of `parts` (single track, as the splits left it) a loop's double (`loop_tracks`); `free` says
     /// of a part whether both tracks are as built as the piece (a save's loop, its stations built).
     pub(crate) fn loop_edges(&self, parts: &[u32], free: &dyn Fn(&Network, u32) -> bool) -> Vec<Op> {
         parts
             .iter()
             .filter_map(|&p| {
                 let d = self.net.edge_data(p)?;
-                let tracks = loop_lined_up(&self.net, p, &d.tracks, d.built && !free(&self.net, p));
+                let tracks = loop_tracks(&self.net, p, &d.tracks, d.built && !free(&self.net, p));
                 Some(Op::Edge { id: p, data: Some(EdgeData { tracks, ..d }) })
             })
             .collect()

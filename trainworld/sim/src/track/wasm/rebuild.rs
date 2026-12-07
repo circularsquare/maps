@@ -2,7 +2,7 @@
 //! way (T-3059): the same edges, nodes and stations, so lines, names and everything keyed by id stay.
 
 use super::*;
-use crate::track::net::PlatformAt;
+use crate::track::{net::PlatformAt, world::Price};
 
 /// What a pick of edges can change: the ops to apply, and the picked edges the track model would refuse.
 pub(super) struct Plan {
@@ -1842,13 +1842,13 @@ impl TrackApi {
     }
 }
 
-/// The full price of building `edges` and `stations` new as they stand, and of the constructed stretches
-/// `beyond` (edge, the node it starts at, metres), US$M.
-fn full_price(w: &TrackWorld, edges: &[u32], stations: &[u32], beyond: &[(u32, u32, f64)]) -> f64 {
-    // T-4085: tracks still in the blueprint stay there, paid on Construct at the new settings
-    edges.iter().map(|&e| w.net.edge_cost[e as usize] - w.net.planned_cost(e)).sum::<f64>()
-        + stations.iter().map(|&n| w.net.station_build_price(n)).sum::<f64>()
-        + beyond.iter().map(|&(e, from, m)| stretch_price(&w.net, e, from, m)).sum::<f64>()
+/// The full price of building `edges` and `stations` new as they stand, and of the constructed stretches `beyond` (edge, the node it starts at, metres), US$M.
+fn full_price(edges: Vec<u32>, stations: Vec<u32>, beyond: Vec<(u32, u32, f64)>) -> Price {
+    Price {
+        // T-4085: tracks still in the blueprint stay there, paid on Construct at the new settings
+        pieces: Box::new(move |w| edges.iter().map(|&e| w.net.edge_cost[e as usize] - w.net.planned_cost(e)).sum::<f64>() + beyond.iter().map(|&(e, from, m)| stretch_price(&w.net, e, from, m)).sum::<f64>()),
+        stations: Box::new(move |w| stations.iter().map(|&n| w.net.station_build_price(n)).sum::<f64>()),
+    }
 }
 
 /// T-3060: how the changed edges look once the plan is in, for the preview: per edge its id, track type
@@ -1944,7 +1944,9 @@ impl TrackApi {
         let (price, looks) = if plan.take.is_empty() {
             (0.0, vec![])
         } else {
-            self.w.trial_light(Op::Batch(plan.take.clone()), |w| (full_price(w, &priced, &charged, &plan.beyond), looks_after(&w.net, &changed))).map_or((0.0, vec![]), |r| r.1)
+            let shown = changed.clone();
+            let (r, price, looks) = self.w.priced_around(full_price(priced, charged.clone(), plan.beyond.clone()), move |w| looks_after(&w.net, &shown), |w| w.trial(Op::Batch(plan.take.clone())));
+            r.map_or((0.0, vec![]), |_| (price, looks))
         };
         self.rebuild_looks = looks;
         self.release(&plan.fresh.0, &plan.fresh.1);
@@ -1991,8 +1993,7 @@ impl TrackApi {
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let beyond = plan.beyond;
-        let r = self.w.apply_priced(Op::Batch(plan.take), cash, true, &|w| trains_to_buy(w, fleet), Some(&|w: &TrackWorld| full_price(w, &priced, &charged, &beyond)));
+        let r = self.w.apply_priced(Op::Batch(plan.take), cash, true, &|w| trains_to_buy(w, fleet), Some(full_price(priced, charged, plan.beyond)));
         self.release(&fresh.0, &fresh.1);
         self.settle(r, Some(&before))
     }

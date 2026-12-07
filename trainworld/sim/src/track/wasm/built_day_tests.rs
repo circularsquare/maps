@@ -113,7 +113,7 @@ fn joining_pieces_keeps_the_earliest_day() {
     let late = built_edge(&mut a, p, m);
     a.set_game_day(4);
     let early = built_edge(&mut a, m, q);
-    let (ops, _) = a.unjoin_near(late, 500.0, 2000.0).expect("a plain joint to join across");
+    let (ops, _) = a.w.unjoin_near(late, 500.0, 2000.0).expect("a plain joint to join across");
     a.set_game_day(50);
     a.w.apply(Op::Batch(ops)).unwrap();
     assert_eq!(a.edge_built_days()[late as usize], 4, "the joined piece is as old as its oldest part");

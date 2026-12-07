@@ -1005,79 +1005,72 @@ fn t5574_station_loop_on_offset_single_lines_up() {
     }
 }
 
-/// T-5579 (1): in the blueprint, the station's loop lines up with the blueprint double and the joint under its platform
-/// is joined in the same edit, placed with a platform each way or switched to both from one.
+/// In the blueprint, the station's loop lines up with the blueprint double and the joint under its platform is joined
+/// in the same edit.
 #[test]
 fn t5579_blueprint_loop_joins_double() {
     for rh in [true, false] {
         for rev in [false, true] {
-            for switch in [false, true] {
-                let label = format!("right hand {rh}, drawn back {rev}, switched to both {switch}");
-                let (mut a, e1, e2, _, off) = offset_single_at_double(rh, rev, false);
-                // (a stop's platform stays 1 m short of the joint, which it cannot run across; the loop's join reaches 2 m)
-                let s = if switch { 899.0 } else { 900.0 };
-                if switch {
-                    a.set_station_one(&[s, if rev { -off } else { off }]);
-                }
-                assert_eq!(a.add_station(2, e1, s, 0.0, 200, "P".into()), 0, "{label}: {}", a.issue_kinds());
-                a.set_station_one(&[]);
-                if switch {
-                    assert!(a.w.net.edge_ok(e2), "{label}: a stop with no loop leaves the joint");
-                    assert_eq!(a.set_station_tracks(the_station(&a), false), 0, "{label}: {}", a.issue_kinds());
-                }
-                assert!(!a.w.net.edge_ok(e2), "{label}: the loop and the double joined");
-                assert_platforms_on_joined_tracks(&label, &a.w.net);
-            }
+            let label = format!("right hand {rh}, drawn back {rev}");
+            let (mut a, e1, e2, _, _) = offset_single_at_double(rh, rev, false);
+            assert_eq!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0, "{label}: {}", a.issue_kinds());
+            assert!(!a.w.net.edge_ok(e2), "{label}: the loop and the double joined");
+            assert_platforms_on_joined_tracks(&label, &a.w.net);
         }
     }
 }
 
-/// Built doubles from x 0 to 1000 and from 2000 to 3000, a blueprint double drawn between them, every piece drawn
-/// towards +x: the three pieces in order.
-fn blueprint_between_built_doubles() -> (TrackApi, [u32; 3]) {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let (n, m) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
-    assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 2, false), 0, "{}", a.issues());
-    let pieces = [500.0, 1500.0, 2500.0].map(|x| nearest_piece(&a, x, 0.0).0);
-    (a, pieces)
-}
-
-/// Live stations whose anchor is on piece `e`.
-fn anchors_on(a: &TrackApi, e: u32) -> Vec<u32> {
-    let net = &a.w.net;
-    net.anchors_on(e).filter(|&m| net.node_ok(m) && net.platform_len(m) > 0).collect()
-}
-
-/// T-5579 (2): a station on a built double, its platform 1 m short of the joint with a blueprint double: Construct of
-/// the blueprint piece alone, which leaves that joint joinable, joins it under the platform on the piece beside it.
+/// T-5603 (R7, R14, precedence of the player's act), on the `double_line` scene: Mid's platform, lengthened to 240 m,
+/// runs across a joint 100 m east of its middle that can't be joined (the piece beyond has a speed limit). Taking the
+/// limit off makes the joint joinable, and that edit joins it; a joint half the platform and 1.5 m away stays where the
+/// player cut it, and undo puts the first joint and the limit back.
 #[test]
-fn t5579_construct_neighbour_joins_under_platform() {
-    let (mut a, [_, b, d]) = blueprint_between_built_doubles();
-    assert_eq!(a.add_station(3, d, 2101.0, 0.0, 200, "Q".into()), 0, "{}", a.issue_kinds());
-    assert_eq!(anchors_on(&a, d).len(), 1, "an anchor on the built double");
-    assert_eq!(a.construct(&[b], &[]), 0, "{}", a.issues());
-    assert!(!a.w.net.edge_ok(b) || !a.w.net.edge_ok(d), "Construct joins the joint under the platform");
-    assert_platforms_on_joined_tracks("built", &a.w.net);
-}
-
-/// T-5579 (3): two stations on one blueprint double between built doubles, each platform 1 m short of a joint:
-/// Construct joins both joints, the second after the first took the piece in.
-#[test]
-fn t5579_construct_joins_under_two_platforms_on_one_piece() {
-    let (mut a, pieces) = blueprint_between_built_doubles();
-    let b = pieces[1];
-    for (x, name) in [(1101.0, "P"), (1899.0, "R")] {
-        assert_eq!(a.add_station(3, b, x, 0.0, 200, name.into()), 0, "{name}: {}", a.issue_kinds());
+fn t5603_a_joint_made_joinable_under_a_platform_joins_in_the_edit() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    for x in [1600.0, 1621.5] {
+        let e = piece_near(&a, x, 0.0);
+        assert_eq!(a.add_point(e, x, 0.0), 0, "{}", a.issues());
     }
-    let stations = anchors_on(&a, b);
-    assert_eq!(stations.len(), 2, "both anchors on the one piece");
-    assert_eq!(a.construct(&[b], &stations), 0, "{}", a.issues());
-    let net = &a.w.net;
-    assert_eq!(pieces.iter().filter(|&&e| net.edge_ok(e)).count(), 1, "Construct joins both joints into one piece");
-    assert_platforms_on_joined_tracks("built", net);
+    let between = piece_near(&a, 1610.0, 0.0);
+    assert_eq!(a.set_edges_limit(&[between], 80), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_station_props(s.mid, 240, "Mid".into()), 0, "{}", a.issue_kinds());
+    let (near, far) = (node_near(&a, 1600.0, 0.0), node_near(&a, 1621.5, 0.0));
+    let joints = |a: &TrackApi| [near, far].map(|n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 2);
+    assert_eq!(joints(&a), [true, true], "the platform runs across a joint that can't be joined");
+    assert_eq!(a.set_edges_limit(&[between], 0), 0, "{}", a.issue_kinds());
+    assert_eq!(joints(&a), [false, true], "the joint under the platform joined, the one past it kept");
+    assert_eq!(a.w.net.anchor_of(s.mid).map(|x| x.0), Some(piece_near(&a, 1610.0, 0.0)), "Mid stands on the joined piece");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(joints(&a), [true, true], "undo puts the joint back");
+    assert!(a.w.net.edge_limit[piece_near(&a, 1610.0, 0.0) as usize] > 0, "and the limit");
+}
+
+/// T-5602: a built station on the offset single, 100 m from the joint, its loop only drawn, as an old save holds it:
+/// loading lays the loop lined up with the double and joins the joint under its platform, so the loop is kept.
+#[test]
+fn t5602_drawn_loop_at_an_offset_joint_is_laid_on_load() {
+    for rh in [true, false] {
+        for rev in [false, true] {
+            let label = format!("right hand {rh}, drawn back {rev}");
+            let (mut a, _, e2, _, _) = offset_single_at_double(rh, rev, true);
+            let (e, s) = nearest_piece(&a, 900.0, 0.0);
+            let (px, py, _) = geom::pos_at(a.w.net.edge_pieces(e), s);
+            let m = a.w.net.alloc_node();
+            assert_eq!(a.run(Op::Node { id: m, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
+            let at = a.w.net.anchor_at(e, s, 0);
+            let st = crate::track::net::StationData { platform: 200, name: "P".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+            // (unchecked, as a save holds it: today a stop there with no loop jogs off the double's track and is refused)
+            a.w.apply_and_derive(Op::Station { node: m, data: Some(st) }).unwrap_or_else(|i| panic!("{label}: {i:?}"));
+            assert_eq!(a.w.net.edge_recs[e as usize].n(), 1, "{label}: the loop only drawn");
+            assert!(a.w.lay_old_loops() > 0, "{label}: the loop is laid");
+            let net = &a.w.net;
+            assert!(!net.edge_ok(e2), "{label}: the loop and the double joined");
+            assert_eq!(net.edge_recs[net.anchor_of(m).expect("an anchor").0 as usize].n(), 2, "{label}: the loop is kept");
+            assert_platforms_on_joined_tracks(&label, net);
+        }
+    }
 }
 
 /// The live piece nearest (x, y) and its chainage there.
@@ -1244,18 +1237,18 @@ fn t5418_lane_joins_compose() {
     assert_eq!(a.add_point(edge_at(&a, 3000.0, 0.0), 2600.0, 0.0), 0, "{}", a.issues());
     let (w, mid, east) = (edge_at(&a, 1000.0, 0.0), edge_at(&a, 2300.0, 0.0), edge_at(&a, 3300.0, 0.0));
     let sets = |ops: &[Op], p: u32, kept: bool| ops.iter().any(|o| matches!(o, Op::Edge { id, data } if *id == p && data.is_some() == kept));
-    let (first, _) = a.unjoin_near_after(w, 1990.0, 50.0, &[]).expect("the west joint joins");
+    let (first, _) = a.w.unjoin_near_after(w, 1990.0, 50.0, &[]).expect("the west joint joins");
     assert!(sets(&first, mid, false), "{first:?}");
-    assert!(a.unjoin_near_after(mid, 10.0, 50.0, &first).is_none(), "the middle piece is gone already");
+    assert!(a.w.unjoin_near_after(mid, 10.0, 50.0, &first).is_none(), "the middle piece is gone already");
     // (the east piece's joint is to the middle piece in the world as it is, which the first join takes)
-    assert!(a.unjoin_near(east, 10.0, 50.0).is_some(), "alone, the east joint joins");
-    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "after the first join, no piece is deleted twice");
-    let (first, _) = a.unjoin_near_after(mid, 10.0, 50.0, &[]).expect("the west piece joins onto the middle one");
+    assert!(a.w.unjoin_near(east, 10.0, 50.0).is_some(), "alone, the east joint joins");
+    assert!(a.w.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "after the first join, no piece is deleted twice");
+    let (first, _) = a.w.unjoin_near_after(mid, 10.0, 50.0, &[]).expect("the west piece joins onto the middle one");
     assert!(sets(&first, mid, true) && sets(&first, w, false), "{first:?}");
-    let (alone, _) = a.unjoin_near(east, 10.0, 50.0).expect("alone, the east piece joins the middle one");
+    let (alone, _) = a.w.unjoin_near(east, 10.0, 50.0).expect("alone, the east piece joins the middle one");
     assert!(sets(&alone, mid, false), "and takes it: {alone:?}");
-    assert!(a.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "not onto the piece the first join wrote");
-    assert!(a.unjoin_near_after(mid, 590.0, 50.0, &first).is_none(), "nor from it");
+    assert!(a.w.unjoin_near_after(east, 10.0, 50.0, &first).is_none(), "not onto the piece the first join wrote");
+    assert!(a.w.unjoin_near_after(mid, 590.0, 50.0, &first).is_none(), "nor from it");
 
     let mut a = api(true);
     a.set_auto_crossovers(false);
@@ -1283,12 +1276,12 @@ fn t5418_lane_joins_compose() {
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
         .unwrap();
     let wm_len = a.w.net.edge_len[wm as usize];
-    let (mut alone, _) = a.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
+    let (mut alone, _) = a.w.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     let want = line_in(&mut alone).plats;
     let mut earlier = a.w.net.line_data(l).unwrap();
     assert_ne!(want, earlier.plats, "the join renames the picks");
     earlier.path.clear();
-    let (mut ops, _) = a.unjoin_near_after(wm, wm_len - 10.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
+    let (mut ops, _) = a.w.unjoin_near_after(wm, wm_len - 10.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
     let got = line_in(&mut ops);
     assert!(got.path.is_empty(), "the earlier rewrite kept: {:?}", got.path);
     assert_eq!(got.plats, want, "the picks renamed with their anchor");

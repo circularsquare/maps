@@ -23,6 +23,7 @@ use super::profile;
 use super::roads::{self, RoadTile, Roads};
 use super::save;
 use super::streets::StreetGrid;
+use super::world::join::{concat_part_pis, vertices_of};
 use super::world::{auto_trains, ChargeError, EditResult, Local, Op, TrackWorld};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;

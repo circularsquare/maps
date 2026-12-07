@@ -640,7 +640,7 @@ impl TrackApi {
                 if p.n == 1 {
                     let (pe, which) = (p.ends()[0] >> 1, p.ends()[0] & 1);
                     let ps = if which == 0 { 0.0 } else { self.w.net.edge_len[pe as usize] };
-                    if let Some((more, _)) = self.unjoin_near(pe, ps, st.platform as f64 + 2.0) {
+                    if let Some((more, _)) = self.w.unjoin_near(pe, ps, st.platform as f64 + 2.0) {
                         ops.extend(more);
                     }
                 }
@@ -650,8 +650,8 @@ impl TrackApi {
             }
             // T-3412: within a split's reach of a bare end the platform runs back from it, so the joints
             // within the whole platform go first, as for a station placed on that end
-            let reach = if self.bare_end_near(e, s) { st.platform as f64 + 2.0 } else { st.platform as f64 / 2.0 + 2.0 };
-            let (more, s) = self.unjoin_near_after(e, s, reach, &ops).unwrap_or((vec![], s));
+            let reach = if self.bare_end_near(e, s) { st.platform as f64 + 2.0 } else { Network::platform_clear(st.platform) };
+            let (more, s) = self.w.unjoin_near_after(e, s, reach, &ops).unwrap_or((vec![], s));
             // within a split's reach of a joint that stays (unlike pieces, T-1964), or of a bare end (T-3412), on it
             if let Some(n) = self.joint_at(e, &more, s) {
                 match anchor.then(|| self.anchor_clear_of(n, &st, pick)).flatten() {
@@ -822,9 +822,6 @@ impl TrackApi {
         }
         ops.extend(splits);
         ops.extend(edges);
-        // T-5579: a loop lined up with the double it meets leaves that joint joinable under the platform
-        let joins = self.platform_joins(&ops);
-        ops.extend(joins);
         (ops, fresh)
     }
 
@@ -864,7 +861,7 @@ impl TrackApi {
         let (half, len) = (st.platform as f64 / 2.0, net.edge_len[w as usize]);
         let (more, s) = if is_end {
             let end_s = if at_b { len } else { 0.0 };
-            let (more, end_s) = self.unjoin_near(w, end_s, st.platform as f64 + 4.0).unwrap_or((vec![], end_s));
+            let (more, end_s) = self.w.unjoin_near(w, end_s, st.platform as f64 + 4.0).unwrap_or((vec![], end_s));
             let mut new_len = len;
             for op in &more {
                 if let Op::Edge { id, data: None } = op {
@@ -880,7 +877,7 @@ impl TrackApi {
             (more, s)
         } else {
             let s = if at_b { len - half - 3.0 } else { half + 3.0 }.clamp(0.0, len);
-            self.unjoin_near(w, s, half + 2.0).unwrap_or((vec![], s))
+            self.w.unjoin_near(w, s, Network::platform_clear(st.platform)).unwrap_or((vec![], s))
         };
         Some(self.anchor_ops(w, s, st, &more, &[], pick, None).map(|(node, placed)| (node, more.into_iter().chain(placed).collect())))
     }
@@ -1405,7 +1402,7 @@ impl TrackApi {
         let p = net.node_ports[node as usize];
         // T-4037: an anchor's platform reaches both ways along its piece from its middle
         let anchor = net.anchor_of(node);
-        let reach = if p.n <= 1 && anchor.is_none() { d.platform as f64 } else { d.platform as f64 / 2.0 } + 2.0;
+        let reach = if p.n <= 1 && anchor.is_none() { d.platform as f64 + 2.0 } else { Network::platform_clear(d.platform) };
         let places: Vec<(u32, f64)> = match anchor {
             Some(a) => vec![a],
             None => p.ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })).collect(),
@@ -1416,7 +1413,7 @@ impl TrackApi {
                 continue;
             }
             seen.push(e);
-            if let Some((more, _)) = self.unjoin_near_after(e, s, reach, &ops) {
+            if let Some((more, _)) = self.w.unjoin_near_after(e, s, reach, &ops) {
                 ops.extend(more);
             }
         }
@@ -1500,7 +1497,8 @@ impl TrackApi {
             let mut seen = vec![e];
             let mut prev: Option<(u32, usize)> = None;
             while rem > 0.0 {
-                let Some((o, which, od)) = self.plain_joint(cur_node, cur) else { break };
+                let Some((o, which)) = net.plain_joint_other(cur_node, cur) else { break };
+                let Some(od) = net.edge_data(o) else { break };
                 if seen.contains(&o)
                     || od.tracks.n() != 1
                     || matches!(od.tracks.single_way(), 1 | 2)
@@ -1644,7 +1642,7 @@ impl TrackApi {
                 continue;
             }
             seen.push(e);
-            if let Some((more, _)) = self.unjoin_near_after(e, s, reach, &joins) {
+            if let Some((more, _)) = self.w.unjoin_near_after(e, s, reach, &joins) {
                 joins.extend(more);
             }
         }

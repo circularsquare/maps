@@ -974,7 +974,7 @@ impl TrackApi {
                         r.reverse();
                     }
                 }
-                let single_verts = Self::concat_part_pis(net, parts);
+                let single_verts = concat_part_pis(net, parts);
                 let single_fit = net.fit(&single_verts);
                 let first_d = &emap[&host_chain[0].0].0;
                 let single_kind = if host_chain.iter().all(|&(e, _)| emap[&e].0.kind == first_d.kind) {

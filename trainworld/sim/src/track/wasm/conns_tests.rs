@@ -227,7 +227,7 @@ fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
     for (extra, left) in [(false, 1), (true, 2)] {
         let (mut a, wx, ..) = scene(extra);
         let len = a.w.net.edge_len[wx as usize];
-        let (ops, _) = a.unjoin_near(wx, len / 2.0, 1e9).expect("a joint to join");
+        let (ops, _) = a.w.unjoin_near(wx, len / 2.0, 1e9).expect("a joint to join");
         assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
         assert_eq!(live(&a), left, "extra pair {extra}");
     }
@@ -313,7 +313,7 @@ fn t4913_a_double_off_4_tracks_joins_the_two_nearest() {
         assert_eq!(a.redo(), 0, "{}", a.issues());
         assert_eq!(moves(&a, j), want, "redone");
         assert_eq!(a.delete_edge(b), 0, "{}", a.issues());
-        assert!(a.unjoin_near(w, a.w.net.edge_len[w as usize] - 10.0, 100.0).is_some(), "the halves join again");
+        assert!(a.w.unjoin_near(w, a.w.net.edge_len[w as usize] - 10.0, 100.0).is_some(), "the halves join again");
     }
 }
 
@@ -986,7 +986,7 @@ fn t4914_rebuild_keeps_converted_pairs() {
     assert_eq!(a.rebuild_parts(&[p1, p2], &[], &[], 99.0, 0, 2), 0, "{}", a.issues());
     assert_eq!(mates(&a, p1, 0, m), vec![id_of(&a, p2, 0, m)]);
     assert_eq!(mates(&a, p1, 1, m), vec![id_of(&a, p2, 1, m)]);
-    assert!(a.unjoin_near(p1, a.w.net.edge_len[p1 as usize] - 10.0, 100.0).is_some(), "slot-to-slot joint stays joinable");
+    assert!(a.w.unjoin_near(p1, a.w.net.edge_len[p1 as usize] - 10.0, 100.0).is_some(), "slot-to-slot joint stays joinable");
 }
 
 /// T-4914: One way moving a single's join to the other track of a double (or partner track of 4 tracks) moves that

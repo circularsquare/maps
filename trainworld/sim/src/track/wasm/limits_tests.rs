@@ -110,7 +110,7 @@ fn a_split_keeps_the_limit_on_both_halves_and_unlike_pieces_never_join() {
     a.w.apply(Op::Split { edge: e[1], s: 20000.0, node, new_edge }).unwrap();
     assert_eq!((a.w.net.edge_limit[e[1] as usize], a.w.net.edge_limit[new_edge as usize]), (60, 60));
     // the joint between the two halves joins (same limit); the joint between e0 and e1 does not
-    let (ops, _) = a.unjoin_near(e[1], 1000.0, 30000.0).expect("the halves join");
+    let (ops, _) = a.w.unjoin_near(e[1], 1000.0, 30000.0).expect("the halves join");
     let joined: Vec<u32> = ops.iter().filter_map(|o| match o { Op::Edge { id, data: None } => Some(*id), _ => None }).collect();
     assert!(!joined.contains(&e[0]), "the unlimited piece stays apart: {joined:?}");
     for o in &ops {
@@ -138,7 +138,7 @@ fn a_limit_at_the_top_is_none_and_joins_unlimited_track() {
     assert_eq!(a.set_edges_limit(&[e[0]], 0), 0);
     assert!(a.edge_limits().is_empty());
     assert_eq!(a.set_edges_limit(&[e[1]], 160), 1, "the top again changes nothing");
-    let (ops, _) = a.unjoin_near(e[1], 1000.0, 30000.0).expect("the pieces join");
+    let (ops, _) = a.w.unjoin_near(e[1], 1000.0, 30000.0).expect("the pieces join");
     let gone: Vec<u32> = ops.iter().filter_map(|o| match o { Op::Edge { id, data: None } => Some(*id), _ => None }).collect();
     assert!(gone.contains(&e[0]) || gone.contains(&e[1]), "a piece set to its top joins the unlimited one: {gone:?}");
     // a save written with a limit at the top (before T-3525) loads with none: `LPS1` is read through

@@ -1858,7 +1858,7 @@ fn t5170_split_and_unjoin_carry_stored_spread_continuously() {
     assert!((a.w.net.spread_price(m) - orig_price).abs() < 1e-4, "price preserved across split");
 
     // Rejoin via unjoin_near: collapses back to 2 continuous pushes on `e`
-    let (ops, _) = a.unjoin_near(e, l1, 20.0).expect("unjoin_near dissolves split joint");
+    let (ops, _) = a.w.unjoin_near(e, l1, 20.0).expect("unjoin_near dissolves split joint");
     assert_eq!(a.run(crate::track::world::Op::Batch(ops)), 0, "{}", a.issues());
     let joined = a.w.net.station_spread(m).unwrap();
     assert_eq!(joined.len(), 2, "deduplicated back to 2 pushes: {joined:?}");
@@ -2173,8 +2173,8 @@ fn t5170_multiple_joins_in_one_batch_compose_carried_spreads() {
     let before_joins = a.w.net.station_spread(m).unwrap();
 
     // Plan BOTH disjoint joins BEFORE applying either, then run them in ONE batch (exact `station_joins` pattern).
-    let (mut ops, _) = a.unjoin_near(e, len_l1, 5.0).expect("left join");
-    let (ops_r, _) = a.unjoin_near(right, len_r1, 5.0).expect("right join");
+    let (mut ops, _) = a.w.unjoin_near(e, len_l1, 5.0).expect("left join");
+    let (ops_r, _) = a.w.unjoin_near(right, len_r1, 5.0).expect("right join");
     ops.extend(ops_r);
     assert_eq!(a.run(crate::track::world::Op::Batch(ops)), 0, "{}", a.issues());
 

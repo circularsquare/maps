@@ -71,9 +71,9 @@ fn t4031_a_split_keeps_the_loose_end_on_its_half_and_a_join_of_the_pieces_keeps_
     let (mut a, [_, nb, _], e) = abc();
     // joining pieces across a plain joint (a station placed or removed near it) takes B away, unless a track ends
     // loose there
-    assert!(a.unjoin_near(e, 1500.0, 2000.0).is_some(), "the two doubles join across B");
+    assert!(a.w.unjoin_near(e, 1500.0, 2000.0).is_some(), "the two doubles join across B");
     loosen(&mut a, e);
-    assert!(a.unjoin_near(e, 1500.0, 2000.0).is_none(), "B stays while the eastbound track ends loose there");
+    assert!(a.w.unjoin_near(e, 1500.0, 2000.0).is_none(), "B stays while the eastbound track ends loose there");
     // a point added mid-piece splits it at a plain node: the half at B keeps the loose end, the new node has none
     let (x, y) = (1500.0, 0.0);
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), a.w.net.project(e, x, y).0);

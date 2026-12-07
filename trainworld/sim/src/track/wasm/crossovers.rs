@@ -1168,7 +1168,7 @@ impl TrackApi {
                         (v, r)
                     })
                     .collect();
-                let single_verts = Self::concat_part_pis(net, parts);
+                let single_verts = concat_part_pis(net, parts);
                 let single_fit = net.fit(&single_verts);
                 let host0_d = &emap[&host0.0].0;
                 // the slowest host kind (one family, step 1), so a crossover off mixed HSR/regular track stays regular
@@ -1807,7 +1807,7 @@ impl TrackApi {
             if let Some(mid_e) = mid {
                 if self.w.net.edge_ok(mid_e) {
                     let mid_len = self.w.net.edge_len[mid_e as usize];
-                    if let Some((join_ops, _)) = self.unjoin_near(mid_e, mid_len * 0.5, mid_len * 0.5 + 0.01) {
+                    if let Some((join_ops, _)) = self.w.unjoin_near(mid_e, mid_len * 0.5, mid_len * 0.5 + 0.01) {
                         if let Ok(inv2) = self.w.sketch(Op::Batch(join_ops.clone()), false) {
                             sketched.push(inv2);
                             ops_out.extend(join_ops);
