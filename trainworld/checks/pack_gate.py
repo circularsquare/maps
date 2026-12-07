@@ -1098,9 +1098,23 @@ def browser_run(rows, out_dir, stall_s=None, script=None):
     return out
 
 
-def browser_check(city, header, a, f, reg, out_dir):
-    row, extra = browser_row(city, header, a, f, reg, out_dir)
-    return dict(extra, **browser_run([row], out_dir)[city]) if row else extra
+# Rows all failing one way may be the rows or the app (Spain's 2 rows, under BROWSER_SAME_FAIL, parked for an app copy
+# missing a file), so a shipped zone checked the same way tells them apart; smoke.mjs uses the same zone
+CONTROL_ZONE = os.environ.get("GATE_CONTROL_ZONE", "mcu")
+
+
+def control_fault(seen, reg, logs, out_dir):
+    """The message when every row failed the browser check one way (seen: {id: its browser result}) and CONTROL_ZONE
+    fails it too; None otherwise, and the rows are judged as they are."""
+    sigs = {r.get("sig") for r in seen.values()}
+    got = prepare(CONTROL_ZONE, reg.get(CONTROL_ZONE), logs) if len(sigs) == 1 and None not in sigs else {}
+    if isinstance(got, dict):  # nothing to tell apart, or the control's pack unreadable
+        return None
+    f, header, a = got
+    print(f"  browser: every row failed the same way; checking {CONTROL_ZONE}, already shipped", flush=True)
+    ctl = browser_run([browser_row(CONTROL_ZONE, header, a, f, reg[CONTROL_ZONE], out_dir)[0]], out_dir)[CONTROL_ZONE]
+    return None if ctl["pass"] else (f"the browser check failed on all {len(seen)} rows ({next(iter(sigs))}) and on "
+                                     f"{CONTROL_ZONE}, already shipped ({ctl.get('sig')}), so the app or the check is at fault")
 
 
 # ---------------------------------------------------------------- other packs unchanged
@@ -1276,14 +1290,13 @@ def run(city, reg, logs, rates, opts):
     got = prepare(city, reg, logs)
     if isinstance(got, dict):
         return got
-    f, header, a = got
-    br = browser_check(city, header, a, f, reg, opts["out"]) if opts["browser"] else None
-    return verdict_of(city, reg, f, header, rates, br, opts)
+    return verdict_of(city, reg, got[0], got[1], rates, None, opts)
 
 
 def run_many(ids, reg, logs, rates, opts):
-    """T-928, --browser on several packs: every pack's figures and test row, then the browser
-    check for them all (browser_run), then each verdict. Yields (id, result)."""
+    """T-928, --browser: every pack's figures and test row, then the browser check for them all (browser_run), then
+    each verdict. Yields (id, result). A check at fault (control_fault) ends the gate with no verdict: the rows are
+    not to blame."""
     ready, rows, extra = {}, [], {}
     for city in ids:
         got = prepare(city, reg[city], logs)
@@ -1299,6 +1312,9 @@ def run_many(ids, reg, logs, rates, opts):
     t0 = datetime.datetime.now()
     seen = browser_run(rows, opts["out"]) if rows else {}
     print(f"browser: {len(rows)} packs in {min(BROWSER_SESSIONS, len(rows))} sessions, {(datetime.datetime.now() - t0).total_seconds():.0f} s", flush=True)
+    fault = control_fault(seen, reg, logs, opts["out"])
+    if fault:
+        raise SystemExit(f"browser check at fault, no verdict for {' '.join(seen)}: {fault}")
     for city in ids:
         got = ready[city]
         if isinstance(got, dict):
@@ -1398,8 +1414,7 @@ def main(argv):
     for city in [i for i in ids if i not in reg]:
         print(f"{city}: not in the registry", flush=True)
     ids = [i for i in ids if i in reg]
-    many = opts["browser"] and len(ids) > 1
-    for city, r in (run_many(ids, reg, logs, rates, opts) if many else ((c, run(c, reg[c], logs, rates, opts)) for c in ids)):
+    for city, r in (run_many(ids, reg, logs, rates, opts) if opts["browser"] else ((c, run(c, reg[c], logs, rates, opts)) for c in ids)):
         for c in r["checks"]:
             v = c.get("value")
             vs = f"{v:.4g}" if isinstance(v, (int, float)) else ""

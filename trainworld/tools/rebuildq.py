@@ -31,17 +31,20 @@ The queue is notes/rebuildq.json in the main tree, edited by hand, top job first
       "not_before": "2026-11-29T09:00",  local time
       "hold": "Anita: ...",              set: never started (waits on her word, or on something named here)
       "need_gb": 3,                      disk the job takes before it ends (a rebuild's backup); it starts only when free disk
-                                         stays above MIN_FREE_GB (60) after it
+                                         stays above MIN_FREE_GB (60; FLOOR_GB, 5, for a job that writes no packs) after it
       "asked": {"on": "2026-11-28", "words": "..."},
                                          set when Anita asked for it: the date and her words, so tools/stalled.py names
                                          it her way if it fails or waits over a day (without it, the task's Context)
       "est_min": 5}]}
 
+A job is ready when it is not held, its after jobs are done, it is in its window, and its task is not marked taking in
+TASKS.md (an agent is still on the task's code: a job run before that code is in does nothing, T-5708).
 A job starts only when all of these hold (status prints the first that doesn't):
   - no STOP file (data/work/rebuildq/STOP), no landing under way (data/work/landing.lock, held until its commit is in; the
     main tree's WASM rebuild after it doesn't stop a job, whose gates wait for it themselves)
   - no claim is waiting in cores.py (cores-waiting.json): claims coming in stop new starts; a running job finishes
-  - the disk keeps MIN_FREE_GB free beyond the job's need_gb (REBUILDQ_MIN_FREE_GB overrides it, for tests)
+  - the disk keeps MIN_FREE_GB free beyond the job's need_gb, a packs writer's room to rewrite packs; FLOOR_GB for any
+    other job (REBUILDQ_MIN_FREE_GB overrides MIN_FREE_GB, for tests)
   - the ledger has the job's cores free and RESERVE_DAY (RESERVE_NIGHT at night) more, for agents' checks
   - a packs writer: no world run owns data/packs (no batch-*, gate-* or packs lock held) and 8800 isn't building
     (data/work/snapbuild.lock, snap8800.py)
@@ -54,9 +57,12 @@ the command, so a child that claims honours it), takes the packs lock and makes 
 output in artifacts/trainworld/rebuildq/<id>-<stamp>.log, and records the end in data/work/rebuildq/state.json. A job
 that ends clean after writing data commits the tracked game json it left and, when it ran under the packs lock this runner holds, freezes (T-4760,
 run_commit.py and freeze.py; a live world run does both at its own end); a job
-that fails stays failed (its log named) until "again"; nothing is retried. The runner never runs as a standing process
+that fails stays failed (its log named) until "again"; nothing is retried. A run fault is not the job's failure
+(T-5708; its log says RUN FAULT or that sim/ did not compile, or the runner itself raised): the job stays ready and the
+runner writes STOP with the reason, so one fault does not fail every job behind it; "run" again clears STOP. The runner never runs as a standing process
 by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
-start. REBUILDQ_ROOT=<a trainworld-shaped folder> points queue, state, locks and packs elsewhere, for tests.
+start. REBUILDQ_ROOT=<a trainworld-shaped folder> points queue, state, locks, packs and logs (its parent's artifacts/)
+elsewhere; tests take theirs from tools/testroot.py, which re-roots the queue whatever imported it first.
 """
 import contextlib
 import datetime
@@ -72,18 +78,32 @@ from pathlib import Path
 HERE = Path(os.path.abspath(__file__)).parent
 _maps = HERE.parents[1]
 MAPS = _maps.parent.parent if _maps.parent.name == ".tw-trees" else _maps   # the main tree, from a worktree too
-TW = Path(os.path.abspath(os.environ["REBUILDQ_ROOT"])) if os.environ.get("REBUILDQ_ROOT") else MAPS / "trainworld"
-QUEUE = TW / "notes" / "rebuildq.json"
-WORK = TW / "data" / "work"
-STATE_DIR = WORK / "rebuildq"
-STATE = STATE_DIR / "state.json"
-STOP = STATE_DIR / "STOP"
-LOGS = MAPS / "artifacts" / "trainworld" / "rebuildq"
+ROOT_PATHS = ("TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS")
+
+
+def set_root(root=None):
+    """Every path the queue reads or writes (ROOT_PATHS), from one trainworld folder, its logs in its parent's artifacts/:
+    the main tree's, REBUILDQ_ROOT's when set, or a test's own (tools/testroot.py). Nothing else names these paths."""
+    global TW, QUEUE, WORK, STATE_DIR, STATE, STOP, LOGS
+    TW = Path(os.path.abspath(root or os.environ.get("REBUILDQ_ROOT") or MAPS / "trainworld"))
+    QUEUE = TW / "notes" / "rebuildq.json"
+    WORK = TW / "data" / "work"
+    STATE_DIR = WORK / "rebuildq"
+    STATE = STATE_DIR / "state.json"
+    STOP = STATE_DIR / "STOP"
+    LOGS = TW.parent / "artifacts" / "trainworld" / "rebuildq"
+    return TW
+
+
+set_root()
 PY = MAPS / "venv" / "Scripts" / "python.exe"
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
 RESERVE_DAY, RESERVE_NIGHT = 6, 2   # her 12-07: track work comes first by day
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
+FLOOR_GB = 5
+# a fault of the machinery the job runs on, not of the job (world_run.py prints RUN FAULT; a sim/ copy that won't build)
+FAULT = re.compile(r"RUN FAULT|did not compile|could not compile")
 NIGHT = (22, 8)
 KINDS = ("rebuild", "check", "country")
 FIELDS = {"id", "task", "what", "cmd", "cores", "min", "writes", "locks", "backup", "kind", "when", "after",
@@ -98,6 +118,9 @@ import simbin  # noqa: E402
 
 sys.path.insert(0, str(_maps))
 import cores as ledger  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+import tasks  # noqa: E402
 
 
 def now():
@@ -161,8 +184,18 @@ def run_owns_packs():
     return None
 
 
-def job_status(job, st):
-    """(status, reason): running, done, failed, waits (held), blocked (rule of its own), ready."""
+def taken_tasks():
+    """The task ids marked taking in TASKS.md: an agent is still on them."""
+    try:
+        text = (TW / "TASKS.md").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    return {t for ids in tasks.Root(str(TW)).taken_by(text).values() for t in ids}
+
+
+def job_status(job, st, taken=frozenset()):
+    """(status, reason): running, done, failed, waits (held), blocked (rule of its own), ready. A job a run fault
+    stopped (status faulted) is ready again."""
     rec = st["jobs"].get(job["id"]) or {}
     s = rec.get("status")
     if s == "running":
@@ -171,6 +204,8 @@ def job_status(job, st):
         return s, rec.get("why", "")
     if job.get("hold"):
         return "waits", job["hold"]
+    if job.get("task") in taken:
+        return "blocked", f"{job['task']} is taking in TASKS.md: its code is not in yet"
     for a in job.get("after", []):
         if (st["jobs"].get(a) or {}).get("status") != "done":
             return "blocked", f"after {a}"
@@ -183,20 +218,21 @@ def job_status(job, st):
 
 def snapshot():
     """Jobs with their status, and what is running."""
-    jobs, st = load_queue(), load_state()
-    rows = [(j, *job_status(j, st)) for j in jobs]
+    jobs, st, taken = load_queue(), load_state(), taken_tasks()
+    rows = [(j, *job_status(j, st, taken)) for j in jobs]
     return rows, st
 
 
 def why_not(job, rows):
     """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
     if STOP.exists():
-        return "STOP file"
+        return "STOP file: " + STOP.read_text(encoding="utf-8", errors="replace").strip()
     if shared_lock.lock_file_live(WORK / "landing.lock"):
         return "a landing is under way"
     free_gb = shutil.disk_usage(TW).free / 1e9
-    if free_gb - job.get("need_gb", 0) < MIN_FREE_GB:
-        return f"{free_gb:.0f} GB of disk free; it needs {job.get('need_gb', 0):g} and {MIN_FREE_GB:g} stay free"
+    keep = MIN_FREE_GB if writes_packs(job) else FLOOR_GB
+    if free_gb - job.get("need_gb", 0) < keep:
+        return f"{free_gb:.0f} GB of disk free; it needs {job.get('need_gb', 0):g} and {keep:g} stay free"
     waiting = ledger.load_waiting()
     if waiting:
         return "a claim is waiting: " + ", ".join(f"{w['name']} ({w['cores']})" for w in waiting)
@@ -241,7 +277,7 @@ def tick():
     if why:
         return f"{job['id']} waits: {why}"
     subprocess.Popen([sys.executable, os.path.abspath(__file__), "exec", job["id"]], cwd=str(MAPS),
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     env={**os.environ, "REBUILDQ_ROOT": str(TW)}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=NO_WINDOW if os.name == "nt" else 0)
     return f"started {job['id']}"
 
@@ -391,14 +427,26 @@ def exec_job(jid):
         subprocess.run([sys.executable, str(CORES), "release", name], capture_output=True,
                        creationflags=NO_WINDOW if os.name == "nt" else 0)
 
+    why = why or (run_fault(log) if rc else "")
+    status = "faulted" if why else "failed" if rc else "done"
+    if why:
+        STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
+
     def end(st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
             return
-        rec = st["jobs"][jid]
-        rec.update(status="done" if rc == 0 else "failed", rc=rc, ended=stamp(),
-                   why=why or ("" if rc == 0 else f"exit {rc}"))
+        st["jobs"][jid].update(status=status, rc=rc, ended=stamp(), why=why or (f"exit {rc}" if rc else ""))
     change_state(end)
-    return f"{jid}: {'done' if rc == 0 else 'failed ' + (why or f'exit {rc}')}"
+    return f"{jid}: {status} {why or rc}"
+
+
+def run_fault(log):
+    """The log's first line saying the run itself broke (FAULT), or None."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return next((ln.strip()[:300] for ln in text.splitlines() if FAULT.search(ln)), None)
 
 
 def finish_data(job, out, owned):

@@ -1,4 +1,4 @@
-"""tools/stalled.py: which of her asks show, and in what words.
+"""tools/stalled.py: which of her asks show, and in what words; and the queue's own failure lines.
 
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_stalled.py
@@ -6,20 +6,12 @@ Run from the maps root:
 import datetime
 import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
-from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parent
-
-_root = tempfile.mkdtemp(prefix="stalled-test-")
-os.environ["REBUILDQ_ROOT"] = _root
-if str(TOOLS) not in sys.path:
-    sys.path.insert(0, str(TOOLS))
-
-import rebuildq  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import testroot  # noqa: E402
+from testroot import rebuildq  # noqa: E402
 import stalled  # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 7, 12, 0)
@@ -38,16 +30,14 @@ def job(jid, task="T-1", **kw):
 
 class Stalled(unittest.TestCase):
     def setUp(self):
-        shutil.rmtree(_root, ignore_errors=True)
-        (Path(_root) / "notes").mkdir(parents=True)
-        (Path(_root) / "TASKS.md").write_text(TASKS, encoding="utf-8")
-        self.logs = Path(_root) / "logs"
-        self.logs.mkdir()
-        rebuildq.LOGS = self.logs
+        self.root = testroot.make(self)
+        (self.root / "TASKS.md").write_text(TASKS, encoding="utf-8")
+        self.logs = rebuildq.LOGS
+        self.logs.mkdir(parents=True)
         self.state = {"jobs": {}}
 
     def write(self, jobs):
-        (Path(_root) / "notes" / "rebuildq.json").write_text(json.dumps({"jobs": jobs}), encoding="utf-8")
+        rebuildq.QUEUE.write_text(json.dumps({"jobs": jobs}), encoding="utf-8")
         rebuildq.STATE_DIR.mkdir(parents=True, exist_ok=True)
         rebuildq.STATE.write_text(json.dumps(self.state), encoding="utf-8")
 
@@ -103,6 +93,41 @@ class Stalled(unittest.TestCase):
     def test_check_refuses_a_malformed_asked(self):
         self.write([job("a", asked={"on": "11-28", "words": "x"})])
         self.assertEqual(rebuildq.check(), 1)
+
+
+class QueueLines(unittest.TestCase):
+    """T-5708: the queue's own failures reach the orchestrator through the watch."""
+    setUp, write = Stalled.setUp, Stalled.write
+
+    def end(self, jid, status, minute, why="", body=None):
+        log = self.logs / f"{jid}.log"
+        log.write_text(f"{body or 'ok'}\n2026-12-07T11:00:00 exit 1\n", encoding="utf-8")
+        self.state["jobs"][jid] = {"status": status, "why": why, "log": str(log), "ended": f"2026-12-07T11:{minute:02d}:00"}
+
+    def test_each_bad_end_once_then_three_alike(self):
+        self.end("kg", "faulted", 1, why="RUN FAULT, the run stops: sim/ did not compile (lib test)")
+        self.end("th", "failed", 2, why="exit 1", body="KeyError: 'th-12'")
+        self.write([job("kg"), job("th")])
+        told = set()
+        got = stalled.queue_lines(told, NOW)
+        self.assertIn('queue: "the kg job" faulted: RUN FAULT, the run stops: sim/ did not compile (lib test)', got)
+        self.assertIn('queue: "the th job" failed: KeyError: \'th-12\'', got)
+        self.assertIn("queue: jobs are ready and no runner is running (rebuildq.py run)", got)   # kg is ready again
+        self.assertEqual(stalled.queue_lines(told, NOW), [])
+        self.end("vn", "failed", 3, why="exit 1", body="KeyError: 'vn-7'")
+        self.end("kg", "failed", 4, why="exit 1", body="KeyError: 'kg-3'")
+        self.write([job("kg"), job("th"), job("vn")])
+        got = stalled.queue_lines(told, NOW)
+        self.assertTrue(any(l.startswith("queue: the last 3 jobs failed alike (KeyError: 'kg-3')") for l in got), got)
+
+    def test_old_stop_file_and_old_ends(self):
+        self.end("kg", "failed", 1, why="exit 1")
+        self.write([job("kg")])
+        rebuildq.STOP.write_text("2026-12-07T08:00:00 kg: RUN FAULT x", encoding="utf-8")
+        t = NOW.timestamp() - 3 * 3600
+        os.utime(rebuildq.STOP, (t, t))
+        got = stalled.queue_lines(set(), NOW + datetime.timedelta(days=2))
+        self.assertEqual(got, ["queue: stopped 51 h ago: 2026-12-07T08:00:00 kg: RUN FAULT x"])
 
 
 if __name__ == "__main__":

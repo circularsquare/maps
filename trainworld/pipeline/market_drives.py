@@ -751,13 +751,19 @@ def build(a):
     # cached paths: each source's by its centre and the recipe
     cdir = work / "sources"
     cdir.mkdir(exist_ok=True)
-    cache = {}
+    cache, old = {}, 0
     for k, r in rows.items():
         f = cdir / f"{k}.json"
         if f.exists():
             c = json.loads(f.read_text(encoding="utf-8"))
+            old += c.get("recipe") != recipe
             if c.get("recipe") == recipe and abs(c["lon"] - r["lon"]) < 1e-7 and abs(c["lat"] - r["lat"]) < 1e-7:
                 cache[k] = c["res"]
+    # a new recipe re-searches every place, hours; inside a run's step (a join, its time limit an hour) that spent the
+    # hour and wrote nothing, every join, until the full build ran
+    if old and os.environ.get("TW_STEP_LOG"):
+        raise SystemExit(f"{old} places' searches are of an older recipe: the old table stays (a missing place takes the "
+                         f"drive rule) until a full build (market_drives.py build, its own queue job) routes them all")
     # T-2424: every place is searched from (its search gives its partners' zones' detours towards
     # it), again when a partner within ZONE_MAX_KM is new or its zones moved (a farther one's pair
     # comes from its own search)

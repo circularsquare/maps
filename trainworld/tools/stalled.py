@@ -9,6 +9,8 @@ field comes first because a job outlives its task: T-4659 was archived the day i
 same ask are one item. An ask is stalled while a job of it is not done and a try of that job failed (its logs in
 artifacts/trainworld/rebuildq/ end in a non-zero exit, or in none once it no longer runs) or she asked over STALL_H hours
 ago. A job waiting only behind another job of the same ask is left out: that job carries the reason.
+
+The watch also prints a "queue:" line for the queue's own failures, whoever asked (queue_lines, T-5708).
 """
 import datetime
 import os
@@ -22,6 +24,7 @@ import rebuildq  # noqa: E402
 import tasks  # noqa: E402
 
 STALL_H = 24
+STOP_H = 2   # a STOP file this old: the queue stopped and nothing restarted it
 LOG_RE = r"^{}-(\d{{8}}-\d{{6}})\.log$"
 CONTEXT_RE = re.compile(r"^  - Context: You(?:r)?\b[^:\d]{0,30}?(?:(\d{4})-)?(\d\d)-(\d\d)\b[^:]*:\s*(.+)$")
 EXIT_RE = re.compile(r" exit (-?\d+)\s*$")
@@ -173,6 +176,14 @@ def lines(cap=None):
     return out or ["  none"]
 
 
+def tell_new(found, told):
+    """found's lines whose keys told lacks; told becomes found's keys, so a line gone and back is told again."""
+    out = [line for k, line in found.items() if k not in told]
+    told.intersection_update(found)
+    told.update(found)
+    return out
+
+
 def watch_lines(told):
     """A "stalled:" line for each ask that has just become stalled; told (keys already printed, kept on disk by the
     watch) is updated, and an ask that is done or moving again leaves it."""
@@ -180,11 +191,40 @@ def watch_lines(told):
         found = {key(a): a for a in items()}
     except (OSError, ValueError):
         return []
-    out = [f"stalled: {head(a)}; {a['jobs'][0][1][:200]}; put it to her in her words (handoff.py status)"
-           for k, a in found.items() if k not in told]
-    told.intersection_update(found)
-    told.update(found)
-    return out
+    return tell_new({k: f"stalled: {head(a)}; {a['jobs'][0][1][:200]}; put it to her in her words (handoff.py status)"
+                     for k, a in found.items()}, told)
+
+
+def end_reason(rec):
+    """Why a queue job ended badly: a run fault's own line, else the line of its log that says why."""
+    return rec.get("why") if rec.get("status") == "faulted" or not rec.get("log") else plain_reason(rec["log"])
+
+
+def queue_lines(told, now=None):
+    """A "queue:" line, once each (told as watch_lines), for the rebuild queue's own failures: a job that ended failed or
+    faulted in the last STALL_H hours, the last 3 ended jobs failing alike, ready jobs with no runner, and a STOP file
+    over STOP_H hours old. The orchestrator tells Anita."""
+    now = now or rebuildq.now()
+    try:
+        rows, st = rebuildq.snapshot()
+        stop = rebuildq.STOP.stat().st_mtime if rebuildq.STOP.exists() else None
+        runner = rebuildq.shared_lock.is_held("rebuildq-runner", root=rebuildq.TW)
+    except (OSError, ValueError):
+        return []
+    what = {j["id"]: j["what"] for j, _, _ in rows}
+    ended = sorted((r["ended"], jid, r) for jid, r in st["jobs"].items() if r.get("ended"))
+    bad = [(t, jid, r) for t, jid, r in ended if r.get("status") in ("failed", "faulted")]
+    found = {f"end {jid} {t}": f"queue: \"{what.get(jid, jid)[:90]}\" {r['status']}: {end_reason(r)}"
+             for t, jid, r in bad if now - datetime.datetime.fromisoformat(t) < datetime.timedelta(hours=STALL_H)}
+    alike = {re.sub(r"\d+", "#", (end_reason(r) or "").replace(jid, "<id>")) for _, jid, r in ended[-3:]}
+    if len(bad) >= 3 and bad[-3:] == ended[-3:] and len(alike) == 1:
+        found[f"alike {ended[-1][0]}"] = f"queue: the last 3 jobs failed alike ({end_reason(ended[-1][2])}): one cause to fix"
+    if stop is None and not runner and any(s == "ready" for _, s, _ in rows):
+        found["no runner"] = "queue: jobs are ready and no runner is running (rebuildq.py run)"
+    if stop is not None and now.timestamp() - stop > STOP_H * 3600:
+        found[f"stop {stop:.0f}"] = (f"queue: stopped {(now.timestamp() - stop) / 3600:.0f} h ago: "
+                                     f"{rebuildq.STOP.read_text(encoding='utf-8', errors='replace').strip()[:200]}")
+    return tell_new(found, told)
 
 
 if __name__ == "__main__":

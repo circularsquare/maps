@@ -24,6 +24,9 @@ without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), an
 filter.
 A "stalled:" line when something Anita asked for (a rebuild-queue job linked to her words) first fails or waits over a
 day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
+A "queue:" line, once each, when a queue job ends failed or faulted (its description and the log's reason), when the
+last 3 jobs failed alike, when jobs are ready with no runner, and when a STOP file is over 2 hours old (stalled.py
+queue_lines, T-5708); the orchestrator tells her.
 Once an hour it runs `checks/agent-tree.mjs park` (a tree with no live agent and nothing written in its Rust build
 folder for 6 hours loses it) and prints a line only when a tree was parked.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
@@ -41,10 +44,23 @@ import sys
 import time
 from pathlib import Path
 
-TW = Path(os.path.abspath(__file__)).parents[1]
-INBOX = TW / "notes" / "board-inbox.jsonl"
-sys.path.insert(0, str(TW / "tools"))
-sys.path.insert(0, str(TW / "tools" / "ops"))
+HOME = Path(os.path.abspath(__file__)).parents[1]
+ROOT_PATHS = ("TW", "INBOX", "ROOT")
+
+
+def set_root(tw=None):
+    """The trainworld folder the watch reads and writes its told files in (ROOT_PATHS): this file's, or a test's own
+    (tools/testroot.py)."""
+    global TW, INBOX, ROOT
+    TW = Path(os.path.abspath(tw or HOME))
+    INBOX = TW / "notes" / "board-inbox.jsonl"
+    ROOT = TW.parent
+    return TW
+
+
+set_root()
+sys.path.insert(0, str(HOME / "tools"))
+sys.path.insert(0, str(HOME / "tools" / "ops"))
 import reports  # noqa: E402
 import disk  # noqa: E402
 import stalled  # noqa: E402
@@ -131,8 +147,7 @@ def agent_reports(box, session, told):
     return out
 
 
-ROOT = TW.parent
-HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
+HEAD =re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 IDLE_EVERY = 3600
 REPEAT_AFTER = 900   # a reported action still pending this long is reported again
 QUIET_EVERY = 300
@@ -248,7 +263,7 @@ def disk_check(dw):
 def park_check():
     """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
     try:
-        out = subprocess.run(["node", str(TW / "checks" / "agent-tree.mjs"), "park"], cwd=TW.parent, capture_output=True,
+        out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=ROOT, capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     except (OSError, subprocess.SubprocessError):
         return None
@@ -266,7 +281,7 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
     next_park = time.time() + PARK_EVERY
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
-                    (stalled.watch_lines, quiet_file(session, "stalled"))]
+                    (stalled.watch_lines, quiet_file(session, "stalled")), (stalled.queue_lines, quiet_file(session, "queue"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
         nudge = False

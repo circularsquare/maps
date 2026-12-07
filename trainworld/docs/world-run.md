@@ -205,7 +205,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   **When the browser check breaks** (T-2399): after the first 3 rows (of more than 3) have failed the same way with none
   passing (`pack_gate.BROWSER_SAME_FAIL`; the same way is the failed checks and the error's first line, ids and numbers
   taken out), the rest of the chunk is not run; and a chunk of 3 or more rows all failing one way is a run fault, not
-  parks: the rows stay `built`. `checks/smoke.mjs` runs the same check on one small zone (`mcu`, Macau;
+  parks: the rows stay `built`. Rows all failing one way, 1 or 2 of them too, have the same check run on `mcu`, already
+  shipped (`pack_gate.CONTROL_ZONE`, `GATE_CONTROL_ZONE`; T-5708): if it fails too, the gate ends with no verdict, a
+  run fault; if it passes, 1 or 2 rows park. `checks/smoke.mjs` runs the same check on one small zone (`mcu`, Macau;
   `SMOKE_ZONE`, `SMOKE_NO_ZONE`; `pack_gate.py <id> --browser-only` by hand, BASE the Vite), so run smoke after an app change
   and before a world run.
 
@@ -240,7 +242,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   build --jobs N` (T-2054; log `join.drives.log`, limit `DRIVES_S` 3600 s) routes the drives of the places it added or
   moved over the rows it wrote: each place's searches are cached in `data/work/market_drives/sources/`, so only new
   places and their partners within 400 km are routed (2 s for New Zealand's 6 zones, about 5 minutes for 540 places).
-  A failure is a report problem that parks nothing and does not stop the freeze: the old table stays, and a zone missing
+  When any cached search is of an older recipe (a routing or ferry change re-searches every place, hours), the step
+  stops at once and says so instead of spending its limit (T-5708): the full rebuild is its own queue job. A failure is a report problem that parks nothing and does not stop the freeze: the old table stays, and a zone missing
   from it takes the drive rule. Then `@corridors` (T-4199, `tools/corridor_file.mjs`; log `join.corridors.log`, about
   10 s) makes the market's corridor file for the rows and drives now; a failure is a report problem, and loads work the
   corridors out themselves until a demand WASM build makes it. A new zone needs no terrain step: track is priced from the world's terrain blocks
