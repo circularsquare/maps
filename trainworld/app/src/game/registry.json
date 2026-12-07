@@ -35594,6 +35594,150 @@
       {
         "name": "Barcelona",
         "regionName": "Barcelona region"
+      },
+      {
+        "name": "Tashkent",
+        "regionName": "Tashkent region"
+      },
+      {
+        "name": "Sharof Rashidov",
+        "regionName": "Sharof Rashidov region"
+      },
+      {
+        "name": "Andijan",
+        "regionName": "Andijan region"
+      },
+      {
+        "name": "Denau",
+        "regionName": "Denau region"
+      },
+      {
+        "name": "Urgench",
+        "regionName": "Urgench region"
+      },
+      {
+        "name": "Yangikurgan",
+        "regionName": "Yangikurgan region"
+      },
+      {
+        "name": "Namangan",
+        "regionName": "Namangan region"
+      },
+      {
+        "name": "Samarkand",
+        "regionName": "Samarkand region"
+      },
+      {
+        "name": "Sirdarya",
+        "regionName": "Sirdarya region"
+      },
+      {
+        "name": "Kamashi",
+        "regionName": "Kamashi region"
+      },
+      {
+        "name": "Shakhrixan",
+        "regionName": "Shakhrixan region"
+      },
+      {
+        "name": "Kurgantepa",
+        "regionName": "Kurgantepa region"
+      },
+      {
+        "name": "Khatirchi",
+        "regionName": "Khatirchi region"
+      },
+      {
+        "name": "Chirakchi",
+        "regionName": "Chirakchi region"
+      },
+      {
+        "name": "Gijduvan",
+        "regionName": "Gijduvan region"
+      },
+      {
+        "name": "Kushtepa",
+        "regionName": "Kushtepa region"
+      },
+      {
+        "name": "Kasan",
+        "regionName": "Kasan region"
+      },
+      {
+        "name": "Termez",
+        "regionName": "Termez region"
+      },
+      {
+        "name": "Buvayda",
+        "regionName": "Buvayda region"
+      },
+      {
+        "name": "Turtkul",
+        "regionName": "Turtkul region"
+      },
+      {
+        "name": "Fergana",
+        "regionName": "Fergana region"
+      },
+      {
+        "name": "Bukhara",
+        "regionName": "Bukhara region"
+      },
+      {
+        "name": "Payarik",
+        "regionName": "Payarik region"
+      },
+      {
+        "name": "Nukus",
+        "regionName": "Nukus region"
+      },
+      {
+        "name": "Altiarik",
+        "regionName": "Altiarik region"
+      },
+      {
+        "name": "Besharik",
+        "regionName": "Besharik region"
+      },
+      {
+        "name": "Karshi",
+        "regionName": "Karshi region"
+      },
+      {
+        "name": "Pastdargom",
+        "regionName": "Pastdargom region"
+      },
+      {
+        "name": "Kattakurgan",
+        "regionName": "Kattakurgan region"
+      },
+      {
+        "name": "Urgut",
+        "regionName": "Urgut region"
+      },
+      {
+        "name": "Khanka",
+        "regionName": "Khanka region"
+      },
+      {
+        "name": "Sherabad",
+        "regionName": "Sherabad region"
+      },
+      {
+        "name": "Akhangaran",
+        "regionName": "Akhangaran region"
+      },
+      {
+        "name": "Chust",
+        "regionName": "Chust region"
+      },
+      {
+        "name": "Pskent",
+        "regionName": "Pskent region"
+      },
+      {
+        "name": "Karakul",
+        "regionName": "Karakul region"
       }
     ],
     "rule": {
