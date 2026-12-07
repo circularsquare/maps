@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c411",
+      "text": "Track edits that leave two matching pieces of track meeting under a platform now join them in the same edit, as placing a station does, instead of refusing the edit. This covers removing a speed limit, Construct, passing loops and lengthening a platform, and its preview shows the same. Old saves keep a passing loop drawn beside a double track.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5603",
+      "by": "platform-join-apply",
+      "at": "2026-12-07T12:19:57Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c410",
       "text": "A station placed on single track next to double track, where the single was left to one side by changing two tracks to one, now goes in: its passing loop lines up with the double track, and Construct joins them into one piece.",
       "edited": null,

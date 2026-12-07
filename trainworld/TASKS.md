@@ -599,12 +599,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5600 [P1] {L:track-rework} A station's direction should not depend on piece numbering
   - Context: Design done (notes/T-5600-design.md; Fable review artifacts/trainworld/review/T-5600-fable-review.md): build A, geometry-derived axis from all ends, plus an edit-time mirror so a reshape past north-south never turns a station, and a load-time correction for old saves. Waits on her OK (a-2026-12-07-8); structural, after T-5490.
   - Goal: No edit turns a station around unless the player turned it; one rule, not a mirror step per edit.
-- T-5602 [P3] {L:track-rework} Old saves roll back drawn loops at offset joints
-  - Context: Found by T-5579 run 2: loading runs below the join step, so a saved built station whose loop is only drawn, on an offset single meeting a double, has its loop rolled back on load. Fix: move the platform join code from TrackApi down to TrackWorld so loading joins too. The NYC save has no such station.
-  - Goal: Old saves keep such loops as drawn.
-- T-5603 [P1] {L:track-rework} Join platform joints wherever an edit is applied (taking, 2026-12-07, agent platform-join-apply)
-  - Context: Survey done (notes/T-5603-survey.md): move the platform join family into world/join.rs, run it in apply_rerouted_inner on forward edits (edits, previews, loading), one platform_clear = half + 1 m for check and joins; delete platform_joins calls; folds T-5601 (single_curve test) and T-5602.
-  - Goal: No edit leaves a joinable joint under a platform, and no player cut is erased.
+- T-5610 [P1] {L:track-rework} Platforms across an unjoinable joint still refuse further joins (taking, 2026-12-07, agent platform-walk)
+  - Context: Neon on T-5603 (artifacts/trainworld/gemini/t5603-audit.md finding 2): the platform join looks at the edit's pieces and 1-hop neighbours and stops at the first joint it can't join, while the platform check walks up to 8 hops; a platform crossing an unjoinable joint onto a short piece whose far joint becomes joinable is refused with PlatformJoint.
+  - Goal: The join and the check walk the same stretch of a platform, so no edit is refused for a joint the join step could have joined.
+- T-5613 [P3] {L:track-rework} Fix R41's row issue and broken links in track rules (taking, 2026-12-07, agent track-rules-r41)
+  - Context: T-5603's landing (c4a62519b) added R41 to docs/track-rules.md; the landing check reports 41 of 40 rules (target 36 or fewer), 1 row issue and 2 broken links. Fix the row and links, and fold R41 into an existing row if it restates one.
+  - Goal: The track rules check is clean again.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -618,6 +618,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
   - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
+- T-5612 [P2] {L:track-simplify} Scene where Construct joins a piece with a flat crossing
+  - Context: T-5603 r3 priced edits before the platform join, which fixes a flat crossing on a joined piece being charged twice, but its test (t5603_construct_joining_a_piece_with_a_flat_crossing_charges_nothing_for_it, move_plan_tests.rs) couldn't build a layout where Construct's join takes in the crossed piece; it is ignored naming this task. Add the library scene, then switch the test on.
+  - Goal: The flat-crossing charge after a join is tested on a library scene.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
