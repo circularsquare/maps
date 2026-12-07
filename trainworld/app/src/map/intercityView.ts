@@ -34,7 +34,7 @@ import { groundScale, lngLatToPack, packToLngLat } from "../game/coords";
 import { askMarketTrip, marketKinds, openFarTrip, tripOpenedFrom, workedOut } from "../game/trip";
 import { cityDemandViews, demandView, intercityDemand, INTERCITY_PLACES, intercitySelection, rowsLanded, rowsOf, type IntercitySelection, type PlaceFlows } from "../game/demand";
 import { builtCities } from "../game/worldTotals";
-import { marketPairs, ROW, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
+import { ROW, rowKinds, shownMarket, Z, zoneOf, zoneRowOf, type MarketPairs } from "../game/corridorFigures";
 import { count } from "../game/format";
 import { BUBBLE_ALPHA, bubbleColour, purposeColour3, purposeSchemeOn, rgb, setBubbleColours, setBubbleShade, START_TIER_FILL, UNBUILT_FILL } from "../game/palette";
 import { openedZones } from "../game/openedZones";
@@ -297,7 +297,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   // ---- the market's corridors ----
   let market: MarketPairs | null = null;
   // T-4606: a zone pair's three kinds of trips as the trip explorer counts them (the workers' answer
-  // for the pair, asked when it is first hovered); null: not worked out (`workedOut`), so the hover keeps the bubble's figure
+  // for the pair, asked when it is first hovered); null: not worked out (`workedOut`), so the hover reads the bubble's row (`rowKinds`)
   let pairKinds: { src: MarketPairs | null; got: Map<string, ReturnType<typeof marketKinds> | null | "asking"> } = { src: null, got: new Map() };
   const pairKindsOf = (a: number, b: number) => {
     if (pairKinds.src !== market) pairKinds = { src: market, got: new Map() };
@@ -312,7 +312,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     });
     return "asking" as const;
   };
-  /** a selected zone's rows were asked for and are not in yet */
+  /** a selected zone's rows or everyday partners were asked for and are not in yet */
   let rowWanted = false;
 
   /** What the city view draws: the overview, a selected city, or neither. */
@@ -338,7 +338,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     const ownZone = own ? zoneOf(own.place) : -1;
     // T-2136: the selected zone's rows come from a worker; drawn again as they land (`rowWanted`)
     const row = pairsIn && ownZone >= 0 ? zoneRowOf(pairsIn, ownZone) : null;
-    rowWanted = !!pairsIn && ownZone >= 0 && !row;
+    rowWanted = !!pairsIn && ownZone >= 0 && !pairsIn.rows.has(ownZone);
     const at = (m: Float64Array | null, z: number, w = 3) => (!m || z < 0 ? { all: 0, rail: 0, air: 0 } : { all: m[w * z], rail: m[w * z + 1], air: m[w * z + 2] });
     // (only ever the selected zone's pairs)
     const pair = (a: number, b: number) => {
@@ -378,34 +378,32 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       const tier = unbuilt && tiered ? startTier(c.id) : null;
       // T-494: a zone's local and inter-region trips are two figures, each with a mode bar; written
       // when hovered (T-2748: writing every zone's on each zoom step was most of a step)
-      const pairTag = (a: City, b: City, old: { all: number }, oldBar: string) => {
-        const k = pairKindsOf(a.place, b.place);
-        const between = (n: number) => tr("intercityView.between", { count: count(n), when: day, a: tPlace(a.id, a.name), b: tPlace(b.id, b.name) });
-        if (k === "asking") return [tr("cityInspector.calculating"), tr("intercityView.explore")];
-        if (!k) return [between(old.all), oldBar, tr("intercityView.explore")];
+      const pairTag = (a: City, b: City) => {
+        const asked = pairKindsOf(a.place, b.place);
+        if (asked === "asking") return [tr("cityInspector.calculating"), tr("intercityView.explore")];
+        const k = asked ?? rowKinds(row!, zoneOf(b.place));
         const kinds = ([["inter", k.long], ["commute", k.commute], ["everyday", k.everyday]] as [string, number][]).filter(([, n]) => n >= 0.5)
           .map(([kind, amount]) => tr("intercityView.kind", { kind, amount: count(amount) }));
-        return [between(k.total), modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk), 0, 1, null), tSeries(kinds), tr("intercityView.explore")];
+        const between = tr("intercityView.between", { count: count(k.total), when: day, a: tPlace(a.id, a.name), b: tPlace(b.id, b.name) });
+        return [between, modeBar(k.rail, k.walk, Math.max(0, k.total - k.rail - k.walk), 0, 1, null), tSeries(kinds), tr("intercityView.explore")];
       };
       const tag = () => {
+        if (own && !isOwn) return pairTag(own, c);
         const v = local.get(c.id);
         const localAll = v ? v.tripsPerDay : c.localTrips ?? 0;
         const localLine = tr("intercityView.within", { count: count(localAll), when: day, name: tPlace(c.id, c.name) });
         const lm = localModes(v);
         const localBar = lm ? modeBar(lm.train, lm.walk, lm.drive, lm.none, 1, zoneTransit(v, c.id)) : "";
-        const inter = !own || isOwn ? total(c.place) : t;
+        const inter = total(c.place);
         const interLine = tr("intercityView.interCity", { count: count(inter.all), when: day, name: tPlace(c.id, c.name) });
-        const iw = !own || isOwn ? interWalk(c.place) : 0;
-        // T-3695: a pair of zones has no split of its own by kind of line, so its bar keeps one transit part
-        const interBar = modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw), 0, 1, !own || isOwn ? zoneTransit(demandView.peek(), c.id, true) : null);
+        const iw = interWalk(c.place);
+        const interBar = modeBar(inter.rail, iw, Math.max(0, inter.all - inter.rail - iw), 0, 1, zoneTransit(demandView.peek(), c.id, true));
         // T-3074: before any market result the inter-city figure is unknown, not 0: leave its row out
         // T-3658: a 0 just means it is not calculated yet: leave the row out then too
         const known = pairsIn && Math.round(inter.all) > 0;
         return !own
           ? [localLine, localBar, ...(known ? [interLine, interBar] : []), ...(tier ? [tr("intercityView.startTier", { tier })] : [])]
-          : isOwn
-            ? (known ? [interLine, interBar, `(${localLine})`] : [localLine, localBar])
-            : pairTag(own, c, t, interBar);
+          : known ? [interLine, interBar, `(${localLine})`] : [localLine, localBar];
       };
       return [{ ...t, city: c, isOwn, tag, unbuilt, tier }];
     }).sort((a, b) => b.all - a.all), zq: NaN, spaced: [] };
@@ -578,7 +576,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   effect(() => {
     const r = intercityDemand.value;
     if (!r) return;
-    market = marketPairs(r.corridors, r.everyday);
+    market = shownMarket.value;
     if (cityMode()) untracked(render);
     // T-2136: the zone in view's rows and the built zones', asked as a market's book comes (kept by its
     // key, so once a market), since a question waits for a worker's next break while trips are calculated

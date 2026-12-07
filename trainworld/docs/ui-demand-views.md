@@ -462,7 +462,7 @@ with the zoom the same way [T-525, T-530]: 1,400 trips a day per px² at zoom 6.
 (the selected zone's hover: the inter-city line and its bar first, the local figure in brackets under it; the
 others: "N trips a day between A and B", a bar and the split "465k intercity, 309k commutes, 170k everyday"
 (zero kinds left out), all three kinds counted as the trip explorer counts them, asked from the workers when the
-hover first lands on the pair [T-4606]; the bubble's size and label count the same three kinds, the everyday trips from the workers by partner [T-4610]), a fading line from each other bubble toward
+hover first lands on the pair [T-4606], and where they have no answer the bubble's own figures, split the same way [T-5580]; the bubble's size and label count the same three kinds, the everyday trips from the workers by partner [T-4610]), a fading line from each other bubble toward
 it (Lines to the selection, above), under the bubbles with no hover, so the
 selection shows from afar [T-520, T-858], and the city
 inspector (`ui/inspector/CityInspector.tsx`, T-600) has, under its title, an icon button (hover "Go to Philadelphia"; T-1439)

@@ -14,7 +14,7 @@ import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
-import type { MarketEnd, MarketPeriod } from "./trip";
+import type { marketKinds, MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
 import LONGHAUL from "../../../pipeline/longhaul.json";
@@ -625,22 +625,26 @@ export function stationNear(place: number, stations: readonly { lng: number; lat
 }
 
 /**
- * The trip explorer's answer between two whole places from the rows alone, each period on demand
- * day `day`: the longer trips from `from` to `to`, the plane's and the car's shares of them as the
- * corridor splits them, the car's minutes to `to` and the distance. No rail: for a pair with no
- * station at one end. Null where either place has no row.
+ * The trip explorer's answer between two whole places where the workers have none, each period on demand
+ * day `day`: the trips as `kinds` counts them (the map's figures for the pair, `pairKindsNow`; without them the longer
+ * trips from `from` to `to` by the rows), the plane's and the car's shares of the longer ones as the corridor splits
+ * them, the car's minutes to `to` and the distance. No rail, since no ride is worked out. Null where either place has
+ * no row.
  */
-export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number): (MarketPeriod | null)[] | null {
+export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: ReturnType<typeof marketKinds> | null): (MarketPeriod | null)[] | null {
   const c = corridorOf(from.place, to.place);
   if (!c) return null;
   const trips = placeTrips(from.place, to.place) * (1 + leanSign(day) * placeLean(from.place, to.place));
   const car = carBetween(from.place, to.place);
+  const wholeDay = PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
   return PERIODS.map((_, q) => {
-    const n = trips * longerShare(day, q);
+    // `kinds` are the day's, both ways; a period's longer trips are one way
+    const part = longerShare(day, q) / wholeDay;
+    const n = kinds ? (kinds.long / 2) * part : trips * longerShare(day, q);
     return {
       round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
       railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,
-      km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: 0, rail: 0, walk: 0 }, commute: { legs: 0, rail: 0 },
+      km: c.km, zonePairs: 0, served: 0, baseFarePerceived: 0, minPerUsd: curveWeight(), why: "noRail", pairs: [], routes: [], cut: 0, everyday: { legs: (kinds?.everyday ?? 0) * part, rail: 0, walk: (kinds?.walk ?? 0) * part }, commute: { legs: (kinds?.commute ?? 0) * part, rail: 0 },
     };
   });
 }

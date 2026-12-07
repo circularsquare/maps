@@ -18,6 +18,7 @@ import { askZoneNear, cityCells, demandView, flows, intercitySelection, viewFina
 import { dealFlows } from "../game/farChunks";
 import { distance, minutesText, roughDistance } from "../game/format";
 import { loadMarketRows, rowsAnswer, stationNear } from "../game/marketRule";
+import { pairKindsNow, shownMarket } from "../game/corridorFigures";
 import { NET_INK } from "../game/palette";
 import { shadeColours } from "../game/shades";
 import { periodAt } from "../game/periods";
@@ -229,11 +230,13 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 
   // ---- asking: when the trip, the purpose filter or the demand result (and its day) changes ----
-  let asked = "";
+  let asked = "", askedMarket = shownMarket.peek();
   effect(() => {
     const sel = selection.value;
     const dv = demandView.value;
     const filter = purposeFilter.value;
+    // what `exploreMarket` falls back on; a new one can land apart from the view
+    const market = shownMarket.value;
     if (sel?.kind !== "trip") {
       if (marks) { marks = null; drawn = null; straight = null; redraw(); }
       tripView.value = null;
@@ -251,8 +254,9 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     }
     const key = tripKey(sel.from, sel.to);
     const ask = `${key}|${dv?.version}|${dv?.round}|${shownDay.value}|${filter}`;
-    if (ask === asked) return;
+    if (ask === asked && market === askedMarket) return;
     asked = ask;
+    askedMarket = market;
     // keep the last answer for the same points drawn while the next is on its way
     const last = tripView.peek();
     const same = last?.key === key;
@@ -261,19 +265,20 @@ export function startTripView(map: MlMap, overlay: Overlay): TripTool {
     if (!same) { drawn = null; straight = null; redraw(); }
     const opened = tripOpenedFrom.peek();
     const to = sel.to;
+    const current = () => asked === ask && askedMarket === market;
     const run = (retries: number) => explore(sel.from, to, filter, opened?.trip === sel ? opened.places : null, sel.far, sel.near).then((shown) => {
-      if (asked !== ask) return;
+      if (!current()) return;
       if (shown) tripView.value = { key, ...shown, asking: false };
       // null: the workers moved on and the next result asks again. T-979: on a final result none
       // comes, so it is asked once more (a pack the trip needs may have been opening), then the
       // explorer says there is no answer
       else if (!(viewFinal.peek() && !viewUpdating.peek())) tripView.value = { ...tripView.peek()!, asking: true };
       // (T-4063: a few times, a zone reopening at another level can take longer than one wait)
-      else if (retries < RETRIES) setTimeout(() => { if (asked === ask) run(retries + 1); }, RETRY_MS);
+      else if (retries < RETRIES) setTimeout(() => { if (current()) run(retries + 1); }, RETRY_MS);
       else tripView.value = { ...tripView.peek()!, asking: false, failed: true };
     }, (err) => {
       console.error("trip explorer:", err);
-      if (asked === ask) tripView.value = { ...tripView.peek()!, asking: false, failed: true };
+      if (current()) tripView.value = { ...tripView.peek()!, asking: false, failed: true };
     });
     run(0);
   });
@@ -475,15 +480,22 @@ async function exploreMarket(end: "home" | "work", cells: Uint32Array, fars: Mar
   const w = world.peek();
   // every stop the player can build counts, bus stops too (they are not in the save's stations)
   const stations = w ? [...stopsById(w).values()] : [];
-  const bare = near && near.gid < 0 && fars.every((f) => f.gid < 0) ? [near, ...fars].map((e) => e.place).filter((p) => !stationNear(p, stations)) : [];
+  const whole = !!near && near.gid < 0 && fars.every((f) => f.gid < 0);
+  const bare = whole ? [near, ...fars].map((e) => e.place).filter((p) => !stationNear(p, stations)) : [];
   const noRail = near && (bare.includes(near.place) || fars.every((f) => bare.includes(f.place)));
-  // T-4720: the workers first, as the zone pair's hover asks them, so the two show one count; the rows carry the
-  // longer trips alone, so they answer only where the workers worked nothing out (`workedOut`)
+  // T-4720: the workers first, and between two whole places where they worked nothing out (`workedOut`) the map's
+  // figures, as the zone pair's hover takes them, so the two show one count
   let asked: ((MarketPeriod | null)[] | null)[] = await Promise.all(fars.map((f) => askMarketTrip(end, cells, f.place, f.gid, near)));
   let fromRows = false;
-  if (asked.some((a) => !workedOut(a)) && noRail && (await loadMarketRows())) {
-    const rows = fars.map((f) => rowsAnswer(near, f, shownDay.peek()));
-    if (rows.every((r) => r)) (asked = rows), (fromRows = true);
+  // no answer at all can be passing (workers moved on, a pack opening): with stations the caller asks again
+  const fallsBack = (a: (MarketPeriod | null)[] | null) => !workedOut(a) && (a !== null || noRail);
+  if (whole && asked.some(fallsBack) && (await loadMarketRows())) {
+    asked = await Promise.all(asked.map(async (a, i) => {
+      if (!fallsBack(a)) return a;
+      const rows = rowsAnswer(near, fars[i], shownDay.peek(), await pairKindsNow(near.place, fars[i].place));
+      fromRows ||= !!rows;
+      return rows ?? a;
+    }));
   }
   if (asked.some((a) => !a)) return null;
   const all = asked as (MarketPeriod | null)[][];

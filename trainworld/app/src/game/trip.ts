@@ -783,8 +783,8 @@ export interface MarketShown {
   end?: "home" | "work";
   /** T-1148: the ends' places with no stop near them, when that leaves no train in play */
   unbuilt?: number[];
-  /** the answer is the market rows' (game/marketRule.ts `rowsAnswer`: longer trips only, the car between the
-   * places' centres), the workers having none (T-4720) */
+  /** the answer is `rowsAnswer`'s (game/marketRule.ts: the map's trip counts, the car between the places' centres),
+   * the workers having none (T-4720) */
   fromRows?: boolean;
 }
 

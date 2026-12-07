@@ -2,9 +2,11 @@
 // workers send for a place or two (game/demand.ts `rowsOf`). Each returns null while its rows are
 // asked; a computed or component that calls it works out again when they land.
 
+import { computed } from "@preact/signals";
 import { CITIES } from "./cities";
 import { shareOf } from "./corridorShares";
-import { askEverydayPartners, eachCorridor, INTERCITY_PLACES, rowsLanded, rowsOf, type CorridorRows, type Corridors } from "./demand";
+import { askEverydayPartners, eachCorridor, intercityDemand, INTERCITY_PLACES, rowsLanded, rowsOf, type CorridorRows, type Corridors } from "./demand";
+import type { marketKinds } from "./trip";
 
 const PLACES = INTERCITY_PLACES.length;
 /** T-789: the city view draws zones only, so it keeps the places that hold a zone (`Z` of them),
@@ -32,8 +34,9 @@ export interface MarketPairs {
   /** a selected zone place's everyday outings by partner place (`askEverydayPartners`), `undefined` once asked, null if unanswered */
   partners: Map<number, Float64Array | null | undefined>;
 }
-/** the width of a `zoneRowOf` row's entry for a zone place: trips, rail, air, walking */
-export const ROW = 4;
+/** the width of a `zoneRowOf` row's entry for a zone place: trips, rail, air, walking, and of the trips the
+ * commutes and the everyday outings */
+export const ROW = 6;
 export function marketPairs(c: Corridors, everyday: number[] = []): MarketPairs {
   const b = c.book.totals, totals = new Float64Array(Z * 3), walk = new Float64Array(Z), eve = new Float64Array(Z * 3);
   for (let i = 0; i + 4 < everyday.length; i += 5) {
@@ -58,10 +61,15 @@ export function marketPairs(c: Corridors, everyday: number[] = []): MarketPairs 
   }
   return { c, totals, walk, everyday: eve, rows: new Map(), partners: new Map() };
 }
+/** the shown day's, null before a result */
+export const shownMarket = computed(() => {
+  const r = intercityDemand.value;
+  return r ? marketPairs(r.corridors, r.everyday) : null;
+});
 /** the last answer for each zone place's everyday partners, shown while a newer result's is asked */
 const lastPartners = new Map<number, Float64Array>();
 /**
- * Zone place `za`'s trips with each other zone place, [trips, rail, air, walking] at `zoneOf` index * ROW: the longer
+ * Zone place `za`'s trips with each other zone place, a `ROW` entry at `zoneOf` index * ROW: the longer
  * trips and commutes between the zones, and (T-4610) the everyday outings across their lines, which the market holds
  * only as one total a place and the workers give by partner (asked with the rows, once a selection). The partners'
  * outings are scaled to the place's `everyday` total, so the kind of day and the period weights are the totals'.
@@ -85,7 +93,7 @@ export function zoneRowOf(p: MarketPairs, za: number): Float64Array | null {
   const row = new Float64Array(Z * ROW);
   eachCorridor(p.c, r, (from, to) => { const [a, b] = ends(from, to); return a >= 0 && b >= 0 && (a === za || b === za); }, (from, to, v) => {
     const [a, b] = ends(from, to), o = ROW * (a === za ? b : a);
-    row[o] += v.trips; row[o + 1] += v.rail; row[o + 2] += v.air;
+    row[o] += v.trips; row[o + 1] += v.rail; row[o + 2] += v.air; row[o + 4] += v.commutes;
   });
   if (partners) {
     let all = 0, rail = 0, walk = 0;
@@ -95,6 +103,7 @@ export function zoneRowOf(p: MarketPairs, za: number): Float64Array | null {
       const z = zoneOf(partners[i]);
       if (z < 0 || z === za) continue;
       row[ROW * z] += partners[i + 1] * fa;
+      row[ROW * z + 5] += partners[i + 1] * fa;
       row[ROW * z + 1] += partners[i + 2] * fr;
       row[ROW * z + 3] += partners[i + 3] * fw;
     }
@@ -102,6 +111,20 @@ export function zoneRowOf(p: MarketPairs, za: number): Float64Array | null {
   // (the last answer stands in while a newer one is asked, and is not kept)
   if (asked !== undefined) p.rows.set(za, row);
   return row;
+}
+/** A row's entry for zone place index `z` as the trip explorer's kinds of trips (game/trip.ts `marketKinds`): the pair's
+ * figures wherever the workers have none (`workedOut`). */
+export function rowKinds(row: Float64Array, z: number): ReturnType<typeof marketKinds> {
+  const [total, rail, , walk, commute, everyday] = row.subarray(ROW * z, ROW * (z + 1));
+  return { long: Math.max(0, total - commute - everyday), commute, everyday, total, rail, walk };
+}
+/** `rowKinds` between two places on the shown day, once its rows and everyday partners are in (never the last result's
+ * standing in); null where the map has no such pair. */
+export async function pairKindsNow(a: number, b: number): Promise<ReturnType<typeof marketKinds> | null> {
+  const p = shownMarket.peek(), za = zoneOf(a), zb = zoneOf(b);
+  if (!p || za < 0 || zb < 0) return null;
+  const row = await waitFor(() => (zoneRowOf(p, za), p.rows.get(za))).catch(() => null);
+  return row && rowKinds(row, zb);
 }
 /** `zoneRowOf` for a place, from the corridors alone (checks). */
 export const zoneRow = (c: Corridors, place: number): Float64Array | null => zoneRowOf(marketPairs(c), zoneOf(place));
@@ -140,7 +163,7 @@ export function ownModesFrom(r: CorridorRows, own: number): Float64Array {
 }
 export const ownModesOf = (c: Corridors, own: number): Float64Array | null => { const r = rowsOf(c, own); return r && ownModesFrom(r, own); };
 
-/** For checks: `f()` once it is no longer null (or undefined, with `nullDone`), asking again as rows land. */
+/** `f()` once it is no longer null (or undefined, with `nullDone`), asking again as rows land. */
 export async function waitFor<T>(f: () => T | null | undefined, nullDone = false, ms = 30000): Promise<T> {
   const end = performance.now() + ms;
   for (;;) {
