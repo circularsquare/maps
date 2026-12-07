@@ -9,11 +9,12 @@
 //   node trainworld/checks/l10n.mjs opencc <scope> --opencc <dir>          zh-Hans through OpenCC s2twp against zh-TW, where they differ
 // <scope> is --folder <dir under app/src> (its files' keys; "." for the root), --keys <prefix,prefix> or --all-keys.
 // --opencc: the opencc-js package folder (npm install --prefix <scratch>/opencc opencc-js; then <scratch>/opencc/node_modules/opencc-js).
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { editJson } from "./l10n-write.mjs";
 
 const TW = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(TW, "app", "src");
@@ -33,7 +34,6 @@ const context = readJson(join(I18N, "context.json"));
 const glossary = readJson(join(I18N, "glossary.json"));
 const msgPath = (lang) => join(I18N, "messages", `${lang}.json`);
 const srcPath = (lang) => join(I18N, "sources", `${lang}.json`);
-const sorted = (obj) => Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]]));
 const langArg = (l) => (l && LANGS.includes(l) && l !== "en" ? l : die(`a language, one of ${LANGS.filter((x) => x !== "en").join(", ")}`));
 
 // --- scope: which keys --------------------------------------------------------------------------
@@ -141,16 +141,14 @@ if (cmd === "status") {
   }
   try {
     mkdirSync(join(I18N, "sources"), { recursive: true });
-    const m = readJson(msgPath(lang)), s = readJson(srcPath(lang));
+    const m = {}, s = {};
     for (const [k, v] of Object.entries(add)) {
-      if (typeof v !== "string" || !v.trim()) { delete m[k]; delete s[k]; continue; }   // an empty value takes the key out (English shows)
-      m[k] = v;
-      s[k] = en[k];
+      const out = typeof v !== "string" || !v.trim();   // an empty value takes the key out (English shows)
+      m[k] = out ? null : v;
+      s[k] = out ? null : en[k];
     }
-    for (const [p, obj] of [[msgPath(lang), m], [srcPath(lang), s]]) {
-      writeFileSync(p + ".tmp", JSON.stringify(sorted(obj), null, 2) + "\n", "utf8");
-      renameSync(p + ".tmp", p);
-    }
+    editJson(msgPath(lang), m);
+    editJson(srcPath(lang), s);
   } finally {
     rmdirSync(lock);
   }
@@ -176,13 +174,8 @@ if (cmd === "status") {
         try { mkdirSync(lock); held.push(lock); break; } catch { if (i > 300) die(`${lock} held for a minute; remove it if no merge is running`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); }
       }
     }
-    for (const p of files) {
-      const obj = readJson(p);
-      if (!rest.some((k) => k in obj)) continue;
-      for (const k of rest) delete obj[k];
-      writeFileSync(p + ".tmp", JSON.stringify(obj, null, 2) + "\n", "utf8");   // key order kept: the diff is the dropped lines
-      renameSync(p + ".tmp", p);
-    }
+    const gone = Object.fromEntries(rest.map((k) => [k, null]));
+    for (const p of files) editJson(p, gone);
   } finally {
     for (const lock of held) rmdirSync(lock);
   }
