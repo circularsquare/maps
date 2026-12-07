@@ -57,7 +57,7 @@ function textWidth(t: string): number {
     measureCtx = document.createElement("canvas").getContext("2d");
   }
   // i18n-ignore
-  if (measureCtx) measureCtx.font = `12px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+  if (measureCtx) measureCtx.font = `12px ${getComputedStyle(document.body).fontFamily || '"Nunito", sans-serif'}`;
   return measureCtx ? measureCtx.measureText(t).width : t.length * 6.6;
 }
 

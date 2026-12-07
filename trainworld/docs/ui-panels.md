@@ -9,7 +9,7 @@ Cute: a little pastel, a little Japanese, a little 2010 web,
 still minimal with the map first. **The style applies to the UI only** (dock, panels, buttons,
 bars); the network takes the line colours ([ui-map.md](ui-map.md)).
 
-- **Zen Maru Gothic** (its Latin extended, Nunito for Cyrillic: **Font** below) everywhere, station names, map DOM controls and form controls included (the
+- **Nunito** (Zen Maru Gothic for kana and kanji, T-703) everywhere, station names, map DOM controls and form controls included (the
   map container inherits it rather than MapLibre's Helvetica) [T-101]. Few font sizes and weights:
   3 sizes and 2 weights at most (the T-009 mock's, `mock/`). The basemap's labels are Zen Maru
   Gothic, Regular only, faint grey, from glyph tiles hosted beside the app (`app/public/fonts/`, `pipeline/glyphs.py`,
@@ -705,14 +705,13 @@ text of the map's DOM tags and the hover tag; the map itself is never scaled.
 the divider is dragged, 30% to 70%) and is wider (540 to 720 px by the window, 480 to 960 px dragged, its own
 remembered width), so a list or Settings and the selected line or station are in view together.
 
-**Font** [T-698, T-703, T-1524, T-5623]: not a setting; a font choice stored by an older version is
-dropped on load. Latin text is Zen Maru Gothic with the Vietnamese, Latin Extended-A and Romanian letters it
-lacked, regular and bold (weights 500 and 600 draw as those), with all digits one width
-(`public/fonts/ZenMaruGothicTW-*.woff2`, SIL OFL, written by `pipeline/zenmaru_ext.py`), so one font draws a whole
-Latin name. Cyrillic, and the few Latin letters and signs it lacks, are Nunito (`public/fonts/Nunito-*.woff2`, SIL
-OFL); kana and kanji fall back to the upstream Zen Maru Gothic (`ui/zenmaru.css`). The panels, station names and map
-controls follow the `--font` variable (`style.css`; `game/fonts.ts` loads the files), and station names and capacity
-tags are measured again once it has loaded. The map's own labels are glyph tiles of the same extended regular.
+**Font** [T-698, T-703, T-1524]: Nunito, the only font and not a setting; a font choice stored
+by an older version is dropped on load. Nunito is self-hosted (`public/fonts/`,
+Latin, Latin extended, Vietnamese and Cyrillic subsets of the variable file, SIL OFL) and has no Japanese, so
+kana and kanji fall back to Zen Maru Gothic (`ui/zenmaru.css`). The panels,
+station names and map controls follow the `--font` variable (`style.css`; `game/fonts.ts` loads the
+files), and station names and capacity tags are measured again once it has loaded. The map's own
+labels are glyph tiles and are Zen Maru Gothic.
 
 **Units** [T-381]: "US units" (off by default) shows every distance, length and
 speed in miles, mph and feet instead of kilometres, km/h and metres: panels, inspectors, hovers, the

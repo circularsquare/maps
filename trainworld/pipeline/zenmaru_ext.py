@@ -1,11 +1,10 @@
-"""T-5597, T-5623: Zen Maru Gothic with the letters it lacks, for the map's place names and the page's text.
+"""T-5597: Zen Maru Gothic Regular with the letters it lacks, for the map's place names.
 
-    ..\venv\Scripts\python.exe pipeline\zenmaru_ext.py [--json]
+    ..\venv\Scripts\python.exe pipeline\zenmaru_ext.py [--src TTF] [--out TTF] [--json]
 
 Adds every Vietnamese letter, Latin Extended-A (U+0100-017F) and Romanian s and t with comma below to the cached
-upstream Regular and Bold TTFs (data/raw/glyphs/ttf, fetched by glyphs.py), and writes their Latin to
-app/public/fonts/ZenMaruGothicTW-{400,700}.woff2 as "Zen Maru Gothic TW" (game/fonts.ts). glyphs.py renders the
-map's tiles from the same Regular build. Plan, licence and checks: research/font-extension.md.
+upstream TTF (data/raw/glyphs/ttf, fetched by glyphs.py) and writes it as "Zen Maru Gothic TW" to
+data/raw/glyphs/ext/, a folder glyphs.py never clears. Plan, licence and checks: research/font-extension.md.
 
 MapLibre draws one glyph per code point with no mark positioning, so every new letter is a precomposed glyph: the
 base letter plus mark components, placed with the font's own anchors (its GPOS mark lookup) where it has them and
@@ -15,15 +14,12 @@ circumflex or breve and a smaller tone mark, with acute, grave and hook set besi
 above the font's 1160 ascent.
 """
 import argparse
-import copy
 import json
 import pathlib
 import sys
 import unicodedata
 
 import pathops
-from fontTools import subset
-from fontTools import unicodedata as ud
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.transformPen import TransformPen
@@ -32,28 +28,20 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
-SRC_DIR = HERE / "data" / "raw" / "glyphs" / "ttf"
-WEB_OUT = HERE / "app" / "public" / "fonts"
-
-# the drawn marks' stroke: Regular's own acute and circumflex measure 55-60 mid-stroke, Bold's marks about 25 more
-MARK_STROKE = {"Regular": 52, "Bold": 80}
-WEB_WEIGHT = {"Regular": 400, "Bold": 700}
+SRC = HERE / "data" / "raw" / "glyphs" / "ttf" / "ZenMaruGothic-Regular.ttf"
+OUT = HERE / "data" / "raw" / "glyphs" / "ext" / "ZenMaruGothic-TW-Regular.ttf"
 
 FAMILY = "Zen Maru Gothic TW"
-NOTE = ("Zen Maru Gothic {} 1.002 with Vietnamese, Latin Extended-A and Romanian letters added for "
+PS_NAME = "ZenMaruGothicTW-Regular"
+NOTE = ("Zen Maru Gothic Regular 1.002 with Vietnamese, Latin Extended-A and Romanian letters added for "
         "trainworld (2026); the added marks are drawn to match.")
-
-# The web fonts take Latin letters, digits, punctuation and signs only, from these blocks: everything else falls to the
-# next face in the page's stack (ui/style.css), so Cyrillic, Greek, kana, hanzi and CJK punctuation stay whole.
-WEB_BLOCKS = [(0x20, 0x36F), (0x1D00, 0x1EFF), (0x2000, 0x206F), (0x20A0, 0x214F), (0x2190, 0x2193),
-              (0x2212, 0x2215), (0x2C60, 0x2C7F), (0xA720, 0xA7FF), (0xFB00, 0xFB06)]
-# Line box of the web fonts, near Nunito's: with upstream's 1160/-288 text sits low in buttons and rows.
-WEB_ASCENT, WEB_DESCENT = 1050, -350
 
 # Zen Maru Gothic 1.002, 1000 units per em. Its top marks sit on a 479 anchor (x-height); capitals raise them 221.
 ASCENT, DESCENT = 1160, -288
 XH, CAP, ASC = 479, 700, 722
 VERT_ORIGIN = 880          # vmtx top side bearing = 880 - yMax, as in the upstream glyphs
+MARK_W = 52                # stroke of the drawn marks; the font's acute and circumflex measure 55-60 mid-stroke
+BAR_W = 58                 # its horizontal strokes (E, H, t bars)
 STACK_TONE = 0.82          # tone marks above or beside a circumflex or breve
 CAP_STACK_FLAT = 0.78      # circumflex under a tone mark on capitals (the breve has its own flatter drawing)
 STACK_GAP = 36             # least ink-to-ink gap between two stacked marks
@@ -75,6 +63,13 @@ NEW_MARKS = {"macron": 0x304, "breve": 0x306, "hook": 0x309, "dblacute": 0x30B, 
              "turnedcomma": 0x312, "dotbelow": 0x323, "commabelow": 0x326, "ogonek": 0x328}
 MARK_GLYPH = {**OLD_MARKS, **{k: f"uni{cp:04X}" for k, cp in NEW_MARKS.items()}}
 
+# Hand-set positions on bases with no anchor, read off this font's outlines (stems: l h k 74-135, d 432-493,
+# t 133-193, u right 383-444, n right 393-453, N right 540-602, j 84-145).
+TOP_X = {"h": 104.5, "l": 104.5, "r": 190, "L": 175, "J": 419, "j": 114.5}
+BOTTOM_X = {"r": 105.5, "l": 104.5, "t": 200, "L": 300}
+OGONEK_X = {"a": 412, "e": 300, "A": 598, "E": 380, "I": 114.5, "i": 121, "U": 330, "u": 413.5}
+HORN_AT = {"o": (405, 396), "u": (413.5, 420), "O": (570, 585), "U": (545, 640)}
+UPRIGHT_CARON_AT = {"d": (513, 732), "l": (155, 732), "t": (223, 732), "L": (205, 700)}  # its left and top
 COMMA_ACCENT = set("GKLNRgklnr")                           # cedilla in Unicode, drawn as a comma
 
 
@@ -176,10 +171,8 @@ def to_glyph(p, glyf):
 # ---- the font ----
 
 class Ext:
-    def __init__(self, src, style):
-        self.font = TTFont(src, recalcTimestamp=False)     # a rebuild writes the same bytes
-        self.mark_w = MARK_STROKE[style]
-        self.kern_as = {}        # new glyph -> (base, kerns as it on the left, on the right)
+    def __init__(self, src):
+        self.font = TTFont(src)
         self.glyf = self.font["glyf"]
         self.gs = self.font.getGlyphSet()
         self.cmap = self.font.getBestCmap()
@@ -188,37 +181,6 @@ class Ext:
         self.added = {}          # code point -> glyph name
         self._read_anchors()
         self.cw = area(self.path("period")) < 0
-        self.bar_w = self.spans("H", 300, upright=True)[0]
-        self.bar_w = self.bar_w[1] - self.bar_w[0]          # its horizontal strokes (E, H, t bars)
-        self._place()
-
-    def spans(self, ch, at, upright=False):
-        """The ink intervals of a letter along the line y = at (or x = at when upright)."""
-        line = rect(at - 0.5, -500, at + 0.5, 1500) if upright else rect(-500, at - 0.5, 1500, at + 0.5)
-        cut = pathops.op(self.path(self.name(ch)), line, pathops.PathOp.INTERSECTION)
-        i = 1 if upright else 0
-        return sorted((c.bounds[i], c.bounds[i + 2]) for c in cut.contours)
-
-    def stem(self, ch, side=0, y=150):
-        """(left, right) of a letter's first (side 0) or last (-1) upright stroke at height y."""
-        return self.spans(ch, y)[side]
-
-    def mid(self, ch, side=0, y=150):
-        return sum(self.stem(ch, side, y)) / 2
-
-    def _place(self):
-        """Positions on bases with no anchor, measured from this weight's stems and letter boxes."""
-        mid, stem = self.mid, self.stem
-        right = lambda c: self.bbox(self.name(c))[2]
-        self.top_x = {"h": mid("h"), "l": mid("l"), "r": mid("r") + 85, "L": mid("L") + 60, "J": mid("J", -1, 350),
-                      "j": mid("j")}
-        self.bottom_x = {"r": mid("r"), "l": mid("l"), "t": mid("t") + 37, "L": right("L") - 232}
-        self.ogonek_x = {"a": mid("a", -1), "e": right("e") - 178, "A": right("A") - 34, "E": right("E") - 151,
-                         "I": mid("I"), "i": mid("i"), "U": right("U") - 246, "u": mid("u", -1, 350)}
-        self.horn_at = {"o": (right("o") - 87, 396), "u": (mid("u", -1, 350), 420), "O": (right("O") - 116, 585),
-                        "U": (mid("U", -1, 600), 640)}
-        self.caron_at = {"d": (stem("d", -1, 600)[1] + 20, 732), "l": (stem("l")[1] + 20, 732),   # its left and top
-                         "t": (stem("t")[1] + 30, 732), "L": (stem("L")[1] + 60, 700)}
 
     def _read_anchors(self):
         self.top, self.bottom = {}, {}
@@ -249,9 +211,6 @@ class Ext:
 
     def adv(self, name):
         return self.font["hmtx"][name][0]
-
-    def kerns_as(self, name, base, shift, adv):
-        self.kern_as[name] = (base, shift == 0, int(round(adv - shift)) == self.adv(base))
 
     def _store(self, name, g, adv, cp, mark):
         self.glyf[name] = g
@@ -299,15 +258,15 @@ def glyph_name(cp):
 def build_marks(x):
     """The marks the font lacks, plus flatter and smaller forms for stacks; the mark anchor is where it meets the
     base (y 479 for marks above, as the font's own, 0 for marks below)."""
-    a, g, top, w = x.anchor, MARK_GLYPH, (200, XH), x.mark_w
-    x.add_mark(g["macron"], stroke([(88, 612), (312, 612)], w - 2), top, NEW_MARKS["macron"])
-    x.add_mark(g["breve"], stroke([(92, 675), (97, 528, 303, 528, 308, 675)], w), top, NEW_MARKS["breve"])
-    x.add_mark(g["breve"] + ".cap", stroke([(100, 650), (105, 550, 295, 550, 300, 650)], w), top)
+    a, g, top = x.anchor, MARK_GLYPH, (200, XH)
+    x.add_mark(g["macron"], stroke([(88, 612), (312, 612)], 50), top, NEW_MARKS["macron"])
+    x.add_mark(g["breve"], stroke([(92, 675), (97, 528, 303, 528, 308, 675)], MARK_W), top, NEW_MARKS["breve"])
+    x.add_mark(g["breve"] + ".cap", stroke([(100, 650), (105, 550, 295, 550, 300, 650)], MARK_W), top)
     hook = stroke([(150, 665), (150, 707, 178, 728, 212, 728), (247, 728, 272, 706, 272, 676),
-                   (272, 644, 248, 630, 214, 623), (214, 566)], w - 4)
+                   (272, 644, 248, 630, 214, 623), (214, 566)], 48)
     x.add_mark(g["hook"], hook, (205, XH), NEW_MARKS["hook"])
-    x.add_mark(g["dblacute"], union(stroke([(118, 560), (178, 712)], w - 4), stroke([(250, 560), (310, 712)], w - 4)),
-               top, NEW_MARKS["dblacute"])
+    x.add_mark(g["dblacute"], union(stroke([(118, 560), (178, 712)], 48), stroke([(250, 560), (310, 712)], 48)), top,
+               NEW_MARKS["dblacute"])
     circ = x.path(g["circumflex"])
     c0, c1 = x.bbox(g["circumflex"])[1::2]
     x.add_mark(g["caron"], moved(circ, sy=-1, oy=(c0 + c1) / 2), a[g["circumflex"]], NEW_MARKS["caron"])
@@ -322,12 +281,10 @@ def build_marks(x):
     b = turned.bounds
     x.add_mark(g["turnedcomma"], moved(turned, dy=536 - b[1]), ((b[0] + b[2]) / 2, XH), NEW_MARKS["turnedcomma"])
     x.add_mark(g["ogonek"], stroke([(200, 30), (190, -20, 140, -55, 140, -110), (140, -155, 175, -178, 225, -170)],
-                                   w - 2), (200, 0), NEW_MARKS["ogonek"])
-    horn = stroke([(0, 0), (50, 5, 85, 40, 85, 110)], w)    # drawn from where it leaves the bowl or stem
-    o, big = x.horn_at["o"], x.horn_at["O"]
-    x.add_mark(g["horn"], moved(horn, dx=o[0], dy=o[1]), o, NEW_MARKS["horn"])
-    # scaled up about its start, with the stroke width the smaller horn has
-    x.add_mark(g["horn"] + ".cap", moved(horn, sx=1.2, sy=1.2, dx=big[0], dy=big[1]), big)
+                                   50), (200, 0), NEW_MARKS["ogonek"])
+    horn = stroke([(0, 0), (50, 5, 85, 40, 85, 110)], MARK_W)    # drawn from where it leaves the bowl or stem
+    x.add_mark(g["horn"], moved(horn, dx=HORN_AT["o"][0], dy=HORN_AT["o"][1]), HORN_AT["o"], NEW_MARKS["horn"])
+    x.add_mark(g["horn"] + ".cap", moved(horn, sx=1.2, sy=1.2, dx=HORN_AT["O"][0], dy=HORN_AT["O"][1]), HORN_AT["O"])
     x.add_mark("caron.alt", moved(x.path("quoteright"), sx=0.8, sy=0.8), (0, 0))
     for kind in TONES:
         b = x.bbox(g[kind])
@@ -339,8 +296,8 @@ def build_marks(x):
 
 def top_anchor(x, base, bname):
     y = CAP if base.isupper() else (ASC if x.bbox(bname)[3] > 600 else XH)
-    if base in x.top_x:
-        return x.top_x[base], y
+    if base in TOP_X:
+        return TOP_X[base], y
     if bname in x.top:
         return x.top[bname]
     x0, _, x1, _ = x.bbox(bname)
@@ -348,8 +305,8 @@ def top_anchor(x, base, bname):
 
 
 def bottom_anchor(x, base, bname):
-    if base in x.bottom_x:
-        return x.bottom_x[base], 0
+    if base in BOTTOM_X:
+        return BOTTOM_X[base], 0
     if bname in x.bottom:
         return x.bottom[bname]
     x0, _, x1, _ = x.bbox(bname)
@@ -385,8 +342,8 @@ def compose(x, cp):
         bname = "uni0237"
     parts = [(bname, 0, 0)]
     upper = base.isupper()
-    if top == ["caron"] and base in x.caron_at:
-        left, top_y = x.caron_at[base]
+    if top == ["caron"] and base in UPRIGHT_CARON_AT:
+        left, top_y = UPRIGHT_CARON_AT[base]
         b = x.bbox("caron.alt")
         parts.append(("caron.alt", left - b[0], top_y - b[3]))
         return fit(x, cp, parts, bname)
@@ -404,7 +361,7 @@ def compose(x, cp):
             parts.append((tone, o1[0] + rx, o1[1] + ry))
     for k in bottom:
         if k == "ogonek":
-            parts.append(("uni0328", x.ogonek_x[base] - 200, 0))
+            parts.append(("uni0328", OGONEK_X[base] - 200, 0))
             continue
         mark = MARK_GLYPH[k]
         bx, by = bottom_anchor(x, base, bname)
@@ -414,13 +371,12 @@ def compose(x, cp):
             dx += 5             # a descender in the way (y): the mark moves right of it
         parts.append((mark, dx, by - ay))
     if "horn" in kinds:
-        hx, hy = x.horn_at[base]
+        hx, hy = HORN_AT[base]
         horn = "uni031B.cap" if upper else "uni031B"
         ax, ay = x.anchor[horn]
         parts.append((horn, hx - ax, hy - ay))
     if "horn" in kinds:
         return fit(x, cp, parts, bname)
-    x.kerns_as(glyph_name(cp), bname, 0, x.adv(bname))
     return x.add_composite(glyph_name(cp), parts, x.adv(bname), cp)
 
 
@@ -436,111 +392,64 @@ def widen(x, bname, xmin, xmax):
 def fit(x, cp, parts, bname):
     shift, adv = widen(x, bname, min(x.bbox(g)[0] + dx for g, dx, _ in parts),
                        max(x.bbox(g)[2] + dx for g, dx, _ in parts))
-    x.kerns_as(glyph_name(cp), bname, shift, adv)
     return x.add_composite(glyph_name(cp), [(g, dx + shift, dy) for g, dx, dy in parts], adv, cp)
 
 
 def fit_outline(x, cp, p, bname):
     shift, adv = widen(x, bname, p.bounds[0], p.bounds[2])
-    x.kerns_as(glyph_name(cp), x.name(bname), shift, adv)
     return x.add_outline(glyph_name(cp), moved(p, dx=shift), adv, cp)
 
 
 def build_specials(x):
-    """The letters that do not split into a base and marks, placed from this weight's stems."""
-    P, stem, mid = x.path, x.stem, x.mid
-    bar = lambda x0, x1, y: stroke([(x0, y), (x1, y)], x.bar_w)
-    barred = lambda cp, c, x0, x1, y: fit_outline(x, cp, union(P(c), bar(x0, x1, y)), c)
-    d = stem("d", -1, 600)[1]
-    barred(0x111, "d", d - 156, d + 15, 610)                                          # đ
-    barred(0x110, "D", stem("D")[0] - 44, stem("D")[1] + 105, 350)                    # Đ
-    barred(0x127, "h", stem("h")[0] - 50, stem("h")[1] + 79, 610)                     # ħ
-    barred(0x126, "H", stem("H")[0] - 34, stem("H", -1)[1] + 34, 545)                 # Ħ
-    barred(0x167, "t", stem("t")[0] - 60, stem("t")[1] + 60, 260)                     # ŧ
-    barred(0x166, "T", stem("T")[0] - 88, stem("T")[1] + 89, 330)                     # Ŧ
-    for cp, c, left, right, y0, y1 in ((0x142, "l", 80, 80, 320, 470), (0x141, "L", 85, 95, 255, 425)):   # ł Ł
-        fit_outline(x, cp, union(P(c), stroke([(mid(c) - left, y0), (mid(c) + right, y1)], x.bar_w)), c)
+    """The letters that do not split into a base and marks."""
+    P = x.path
+    bar = lambda x0, x1, y: stroke([(x0, y), (x1, y)], BAR_W)
+    fit_outline(x, 0x111, union(P("d"), bar(337, 508, 610)), "d")                     # đ
+    fit_outline(x, 0x110, union(P("D"), bar(40, 250, 350)), "D")                      # Đ
+    fit_outline(x, 0x127, union(P("h"), bar(24, 214, 610)), "h")                      # ħ
+    fit_outline(x, 0x126, union(P("H"), bar(50, 633, 545)), "H")                      # Ħ
+    fit_outline(x, 0x167, union(P("t"), bar(73, 253, 260)), "t")                      # ŧ
+    fit_outline(x, 0x166, union(P("T"), bar(180, 420, 330)), "T")                     # Ŧ
+    fit_outline(x, 0x142, union(P("l"), stroke([(24, 320), (185, 470)], BAR_W)), "l")      # ł
+    fit_outline(x, 0x141, union(P("L"), stroke([(30, 255), (210, 425)], BAR_W)), "L")     # Ł
     # dotless j (for ĵ), kra, eng, long s, cut from the font's own letters
     x.add_outline("uni0237", clip(P("j"), rect(-500, -500, 1000, 530)), x.adv("j"))
-    k0, k1 = stem("k")
-    x.add_outline(glyph_name(0x138), union(clip(P("k"), union(rect(-500, -500, 1000, 448.5),
-                                                              rect(k1 + 5, -500, 1000, 2000))),
-                                           circle((k0 + k1) / 2, 448.5, (k1 - k0) / 2)), x.adv("k"), 0x138)
+    k = P("k")
+    x.add_outline(glyph_name(0x138), union(clip(k, union(rect(-500, -500, 1000, 448.5), rect(140, -500, 1000, 2000))),
+                                           circle(104.5, 448.5, 30.5)), x.adv("k"), 0x138)
     tail = clip(P("j"), rect(-500, -500, 1000, 300))
-    for cp, c in ((0x14B, "n"), (0x14A, "N")):                                        # ŋ Ŋ
-        fit_outline(x, cp, union(P(c), moved(tail, dx=mid(c, -1) - mid("j"))), c)
-    f0, f1 = stem("f")
-    s = clip(P("f"), union(rect(-500, XH, 1000, 2000), rect(f0 - 1, -500, f1 + 4, 2000)))
+    fit_outline(x, 0x14B, union(P("n"), moved(tail, dx=423 - 114.5)), "n")              # ŋ
+    fit_outline(x, 0x14A, union(P("N"), moved(tail, dx=571 - 114.5)), "N")              # Ŋ
+    f = P("f")
+    s = clip(f, union(rect(-500, 479, 1000, 2000), rect(127, -500, 192, 2000)))
     x.add_outline(glyph_name(0x17F), moved(s, dx=-60), x.adv("f") - 60, 0x17F)          # ſ
     # pairs
     dot = x.bbox("periodcentered")
     dcx, dcy = (dot[0] + dot[2]) / 2, (dot[1] + dot[3]) / 2
-    x.add_composite(glyph_name(0x13F), [("L", 0, 0), ("periodcentered", stem("L")[1] + 145 - dcx, 350 - dcy)],
-                    x.adv("L"), 0x13F)
+    x.add_composite(glyph_name(0x13F), [("L", 0, 0), ("periodcentered", 290 - dcx, 350 - dcy)], x.adv("L"), 0x13F)
     lx = x.adv("l") + 30
     x.add_composite(glyph_name(0x140), [("l", 0, 0), ("periodcentered", lx - dcx, 300 - dcy)],
                     lx + (dot[2] - dot[0]) / 2 + 45, 0x140)
     x.add_composite(glyph_name(0x132), [("I", 0, 0), ("J", x.adv("I") - 10, 0)], x.adv("I") - 10 + x.adv("J"), 0x132)
     x.add_composite(glyph_name(0x133), [("i", 0, 0), ("j", x.adv("i"), 0)], x.adv("i") + x.adv("j"), 0x133)
-    n = x.bbox("quoteright")[2] - 53
-    x.add_composite(glyph_name(0x149), [("quoteright", 0, 0), ("n", n, 0)], n + x.adv("n"), 0x149)
+    x.add_composite(glyph_name(0x149), [("quoteright", 0, 0), ("n", 140, 0)], 140 + x.adv("n"), 0x149)
 
 
-# ---- kerning (browsers only: MapLibre ignores GPOS) ----
-
-def kern_subtables(font):
-    gpos = font["GPOS"].table
-    used = {i for r in gpos.FeatureList.FeatureRecord if r.FeatureTag == "kern" for i in r.Feature.LookupListIndex}
-    return [st for i in sorted(used) for st in gpos.LookupList.Lookup[i].SubTable]
-
-
-def add_kerning(x):
-    """Each new letter kerns as its base does on every side where its ink ends as the base's does."""
-    order = x.font.getReverseGlyphMap(rebuild=True)
-    firsts = {g: base for g, (base, _, right) in x.kern_as.items() if right}
-    seconds = {g: base for g, (base, left, _) in x.kern_as.items() if left}
-    for st in kern_subtables(x.font):
-        cover = st.Coverage.glyphs
-        if st.Format == 2:
-            for defs, new in ((st.ClassDef1.classDefs, firsts), (st.ClassDef2.classDefs, seconds)):
-                defs.update({g: defs[b] for g, b in new.items() if b in defs})
-            st.Coverage.glyphs = sorted(set(cover) | {g for g, b in firsts.items() if b in cover}, key=order.get)
-            continue
-        sets = dict(zip(cover, st.PairSet))
-        for ps in sets.values():
-            by_second = {r.SecondGlyph: r for r in ps.PairValueRecord}
-            for g, b in seconds.items():
-                if b in by_second and g not in by_second:
-                    r = copy.deepcopy(by_second[b])
-                    r.SecondGlyph = g
-                    ps.PairValueRecord.append(r)
-            ps.PairValueRecord.sort(key=lambda r: order[r.SecondGlyph])
-            ps.PairValueCount = len(ps.PairValueRecord)
-        sets.update({g: copy.deepcopy(sets[b]) for g, b in firsts.items() if b in sets and g not in sets})
-        st.Coverage.glyphs = sorted(sets, key=order.get)
-        st.PairSet = [sets[g] for g in st.Coverage.glyphs]
-        st.PairSetCount = len(st.PairSet)
-
-
-def rename(font, style):
+def rename(font):
     names = font["name"]
     for rec in names.names:
         s = rec.toUnicode()
         if rec.nameID in (1, 4):
             rec.string = s.replace("Zen Maru Gothic", FAMILY)
         elif rec.nameID in (3, 6):
-            rec.string = s.replace("ZenMaruGothic-", "ZenMaruGothicTW-")
+            rec.string = s.replace("ZenMaruGothic-Regular", PS_NAME)
         elif rec.nameID == 5:
             rec.string = s + "; TW"
-    names.setName(NOTE.format(style), 10, 3, 1, 0x409)
+    names.setName(NOTE, 10, 3, 1, 0x409)
 
 
-def source(style="Regular"):
-    return SRC_DIR / f"ZenMaruGothic-{style}.ttf"
-
-
-def build(src=None, style="Regular"):
-    x = Ext(src or source(style), style)
+def build(src=SRC):
+    x = Ext(src)
     assert x.cw, "expected clockwise TrueType outlines"
     build_marks(x)
     build_specials(x)
@@ -555,79 +464,13 @@ def build(src=None, style="Regular"):
         if t.isUnicode():
             t.cmap.update(x.added)
     f.setGlyphOrder(list(x.glyf.glyphOrder))
-    add_kerning(x)
     if "DSIG" in f:
         del f["DSIG"]
     os2 = f["OS/2"]
     os2.recalcUnicodeRanges(f)
     os2.ulCodePageRange1 |= (1 << 1) | (1 << 4) | (1 << 7) | (1 << 8)   # Latin 2, Turkish, Baltic, Vietnamese
-    rename(f, style)
+    rename(f)
     return x
-
-
-# ---- web fonts ----
-
-def tabular_digits(font):
-    """Digits all one width and unkerned, as Nunito's were: the panels line figures up in columns, and upstream has
-    no tabular set."""
-    cmap, glyf, hmtx = font.getBestCmap(), font["glyf"], font["hmtx"]
-    digits = [cmap[ord(c)] for c in "0123456789"]
-    width = max(hmtx[g][0] for g in digits)
-    for name in digits:
-        g = glyf[name]
-        assert not g.isComposite(), name
-        g.coordinates.translate(((width - hmtx[name][0]) // 2, 0))
-        g.recalcBounds(glyf)
-        hmtx[name] = (width, g.xMin)
-    for st in kern_subtables(font):
-        if st.Format == 2:
-            for defs in (st.ClassDef1.classDefs, st.ClassDef2.classDefs):
-                for name in digits:
-                    defs.pop(name, None)
-            keep = [i for i, g in enumerate(st.Coverage.glyphs) if g not in digits]
-        else:
-            for ps in st.PairSet:
-                ps.PairValueRecord = [r for r in ps.PairValueRecord if r.SecondGlyph not in digits]
-                ps.PairValueCount = len(ps.PairValueRecord)
-            keep = [i for i, g in enumerate(st.Coverage.glyphs) if g not in digits]
-            st.PairSet = [st.PairSet[i] for i in keep]
-            st.PairSetCount = len(st.PairSet)
-        st.Coverage.glyphs = [st.Coverage.glyphs[i] for i in keep]
-
-
-def web(x):
-    """x's font cut to the page's web font (it is changed in place)."""
-    f = x.font
-    tabular_digits(f)
-    keep = [cp for cp in f.getBestCmap()
-            if any(a <= cp <= b for a, b in WEB_BLOCKS) and ud.script(chr(cp)) in ("Latn", "Zyyy", "Zinh")]
-    options = subset.Options()
-    options.layout_features = ["ccmp", "kern", "mark", "mkmk"]
-    options.name_IDs = ["*"]                   # the copyright and licence lines the OFL asks to keep
-    options.drop_tables += ["vhea", "vmtx"]
-    options.recalc_timestamp = False
-    cut = subset.Subsetter(options)
-    cut.populate(unicodes=keep)
-    cut.subset(f)
-    hhea, os2 = f["hhea"], f["OS/2"]
-    hhea.ascent = os2.sTypoAscender = os2.usWinAscent = WEB_ASCENT
-    hhea.descent = os2.sTypoDescender = WEB_DESCENT
-    os2.usWinDescent = -WEB_DESCENT
-    hhea.lineGap = os2.sTypoLineGap = 0
-    f.flavor = "woff2"
-    return f
-
-
-def write_web(sources=None, out=WEB_OUT):
-    """The page's regular and bold. sources: style -> upstream TTF, by default the cached ones."""
-    built = {}
-    for style, weight in WEB_WEIGHT.items():
-        x = build((sources or {}).get(style), style)
-        built[style] = report(x)
-        path = out / f"ZenMaruGothicTW-{weight}.woff2"
-        web(x).save(path)
-        print(f"{path}: {path.stat().st_size / 1000:.0f} KB")
-    return built
 
 
 def report(x):
@@ -643,17 +486,22 @@ def report(x):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--src", type=pathlib.Path, default=SRC)
+    ap.add_argument("--out", type=pathlib.Path, default=OUT)
     ap.add_argument("--json", action="store_true", help="print every added glyph's advance and height")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    for style, rows in write_web().items():
-        letters = [r for r in rows if unicodedata.category(r["ch"]).startswith("L")]
-        top = max(rows, key=lambda r: r["y"][1])
-        print(f"{style}: {len(letters)} letters and {len(rows) - len(letters)} marks added; "
-              f"tallest {top['ch']} {top['y'][1]}, ceiling {ASCENT}")
-        if a.json:
-            for r in rows:
-                print(json.dumps(r, ensure_ascii=False))
+    x = build(a.src)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    x.font.save(a.out)
+    rows = report(x)
+    letters = [r for r in rows if unicodedata.category(r["ch"]).startswith("L")]
+    top = max(rows, key=lambda r: r["y"][1])
+    print(f"{a.out}: {len(letters)} letters and {len(rows) - len(letters)} marks added; "
+          f"tallest {top['ch']} {top['y'][1]}, ceiling {ASCENT}")
+    if a.json:
+        for r in rows:
+            print(json.dumps(r, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -179,8 +179,8 @@ this device.
 
 ## Fonts
 
-`--font` (`ui/style.css`) follows `<html lang>` and element-level `[lang]` attributes (`ja`, `zh`/`zh-Hans`/`zh-CN`/`zh-SG`, `zh-TW`/`zh-Hant`/`zh-HK`/`zh-MO`, `ko`, `ar`): the extended Zen Maru Gothic then Nunito first everywhere (`--latin`; which draws what: `ui-panels.md` Font), so Latin letters and digits, and so
-tabular figures, are the same in every language and no Latin name in a panel changes font partway (T-5581, T-5623); then the language's own face. Japanese: Zen Maru Gothic
+`--font` (`ui/style.css`) follows `<html lang>` and element-level `[lang]` attributes (`ja`, `zh`/`zh-Hans`/`zh-CN`/`zh-SG`, `zh-TW`/`zh-Hant`/`zh-HK`/`zh-MO`, `ko`, `ar`): Nunito first everywhere (its Latin, Latin extended, Vietnamese and Cyrillic subsets, `game/fonts.ts`), so Latin letters and digits, and so
+tabular figures, are the same in every language and no Latin name in a panel changes font partway (T-5581); then the language's own face. Japanese: Zen Maru Gothic
 (`ui/zenmaru.css`), then Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic, Meiryo, Noto Sans JP, Source Han Sans JP. Traditional Chinese (`zh-TW`, `zh-Hant`, `zh-HK`, `zh-MO`): Huninn (jf open-huninn, rounded like Zen Maru, SIL OFL; Google Fonts'
 111 woff2 slices self-hosted in `public/fonts/Huninn-400-*.woff2`, 2.5 MB in all, `i18n/huninn.css`; a page
 loads only the slices its text uses), then PingFang TC, Microsoft JhengHei, Noto Sans TC, Source Han Sans TC. Huninn has no bold, so

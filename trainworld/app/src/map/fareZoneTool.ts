@@ -579,7 +579,7 @@ function badgeArt(zone: number, ink: string, k: number, d: number): HTMLCanvasEl
   m.lineWidth = 1.5;
   m.strokeStyle = ink;
   m.stroke();
-  m.font = `700 11px ${getComputedStyle(document.body).fontFamily}`;
+  m.font = "700 11px Nunito, sans-serif";
   m.textAlign = "center";
   m.textBaseline = "middle";
   m.fillStyle = inkOn(col);
