@@ -2286,7 +2286,7 @@
   "settingsTab.lineOrderTip": "Hover on the Sort lines by dropdown in Settings.",
   "settingsTab.lineOrderDefault": "Option of Sort lines by: each list keeps the game's usual order.",
   "settingsTab.lineOrderName": "Option of Sort lines by: alphabetical by the line's name.",
-  "settingsTab.lineOrderBullet": "Option of Sort lines by: alphabetical by the letter or number in the line's marker (the bullet).",
+  "settingsTab.lineOrderBullet": "Option of Sort lines by: alphabetical by the letter or number shown in the line's badge (its line symbol).",
   "settingsTab.lineOrderMode": "Option of Sort lines by: by kind of transit (train, high speed, tram, bus, ferry), then by line name.",
   "settingsTab.lineOrderRiders": "Option of Sort lines by: the line with the most riders first.",
   "settingsTab.currencyTip": "Hover on the Currency row once a currency other than USD is picked. rate: how many of it one US dollar buys, e.g. \"0.8\", \"1,300\"; code: \"GBP\", \"EUR\", \"RMB\", \"JPY\" or \"KRW\".",

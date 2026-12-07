@@ -720,10 +720,10 @@ prices per mile. All go through the distance functions in `game/format.ts`; the 
 metric. The Currency row follows.
 
 **Sort lines by** [T-5703, `game/placeLineOrder.ts`], a dropdown under the bullet shapes, remembered in the browser:
-Default, Line name, Line bullet, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at
+Default, Line name, Line symbol, Mode, then name (the Lines tab's Type order), or Riders (most first: the boardings at
 the place where the list has them, else the line's own in the past 24 hours). It orders every list of the lines at a
 station, stop, track or junction (panels, Stations tab, search, transfer bullets, map and diagram tags), and in a
-complex's panel the stations by their first line. Names and bullets sort naturally (2 before 10). Default leaves each
+complex's panel the stations by their first line. Names and line symbols sort naturally (2 before 10). Default leaves each
 list its own order: line group then riders in the Stations tab and a complex's rows, busiest at the place first for
 transfer bullets, mode then name in the station timetable, the order the lines were made elsewhere.
 

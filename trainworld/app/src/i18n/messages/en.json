@@ -2183,7 +2183,7 @@
   "settingsTab.lineOrderTip": "The order of the lines at a station, stop or track",
   "settingsTab.lineOrderDefault": "Default",
   "settingsTab.lineOrderName": "Line name",
-  "settingsTab.lineOrderBullet": "Line bullet",
+  "settingsTab.lineOrderBullet": "Line symbol",
   "settingsTab.lineOrderMode": "Mode, then name",
   "settingsTab.lineOrderRiders": "Riders",
   "settingsTab.currencyTip": "Fixed rate: 1 USD = {rate} {code}",
