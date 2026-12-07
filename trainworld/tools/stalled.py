@@ -57,7 +57,7 @@ def tries(jid):
             continue
         rc = None
         with open(p, "rb") as f:
-            f.seek(max(0, os.path.getsize(p) - 400))
+            f.seek(max(0, os.path.getsize(p) - 4000))   # the exit line comes before rebuildq's END record
             for line in f.read().decode("utf-8", "replace").splitlines():
                 e = EXIT_RE.search(line)
                 if e:
@@ -76,7 +76,7 @@ def plain_reason(path):
         return "its log is gone"
     tests = (lambda l: ": PARKED: " in l, lambda l: l.startswith("problem: "), lambda l: "refused" in l,
              lambda l: "did not start" in l, lambda l: re.match(r"\w*(Error|Exception)\b", l))
-    body = [l for l in lines if not EXIT_RE.search(l)]
+    body = [l for l in lines if not EXIT_RE.search(l) and rebuildq.END not in l]
     hit = next((l for t in tests for l in body if t(l)), body[-1] if body else "no output")
     hit = re.sub(r"\([^()]{30,}\)", "(...)", hit.replace(": PARKED: ", " parked: "))
     return hit[:140]
@@ -215,6 +215,7 @@ def queue_lines(told, now=None):
     ended = sorted((r["ended"], jid, r) for jid, r in st["jobs"].items() if r.get("ended"))
     bad = [(t, jid, r) for t, jid, r in ended if r.get("status") in ("failed", "faulted")]
     found = {f"end {jid} {t}": f"queue: \"{what.get(jid, jid)[:90]}\" {r['status']}: {end_reason(r)}"
+                               + (f"; it was retried because: {r['again'][:160]}" if r.get("again") else "")
              for t, jid, r in bad if now - datetime.datetime.fromisoformat(t) < datetime.timedelta(hours=STALL_H)}
     alike = {re.sub(r"\d+", "#", (end_reason(r) or "").replace(jid, "<id>")) for _, jid, r in ended[-3:]}
     if len(bad) >= 3 and bad[-3:] == ended[-3:] and len(alike) == 1:

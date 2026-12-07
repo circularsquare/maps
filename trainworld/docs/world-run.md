@@ -43,6 +43,7 @@ to 7 and 11 of `docs/adding-a-city-by-hand.md` for it, with the gate (its sectio
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py join --reseam      the solves again where a seamless factor moved
     venv\Scripts\python.exe -I trainworld\pipeline\world_run.py run --rows ist --rebuild T-4659   shipped rows built again on today's code
 
+A parked row in `--rows` is skipped while nothing changed since it parked (code or its plan row), unless `--retry-unchanged "<why>"` (T-5719).
 `--rows a,b` or `--countries GB,PT` instead of `--limit`; `--jobs N` the cores in all (default 2,
 up to 12 on an overnight run Anita approves). A run builds `--workers` rows at once (default N),
 each step of a build on one thread, since a build step keeps about 0.9 of a core busy whatever

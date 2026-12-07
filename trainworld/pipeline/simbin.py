@@ -190,6 +190,41 @@ def source_sha(root, name):
     return h.hexdigest()
 
 
+CODE = ("pipeline", "sim", "app", "checks", "tools")
+WHY_MIN = 40  # a retry of an unchanged failure names its diagnosis or task (rebuildq --why, world_run --retry-unchanged)
+
+
+def code_on(root):
+    """HEAD's files under `root`'s CODE folders, less the files runs write (run_commit.OUTPUTS: every run would count)."""
+    import run_commit
+    r = subprocess.run(["git", "ls-tree", "-r", "HEAD", "--", *CODE], cwd=root, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return "\n".join(ln for ln in r.stdout.splitlines() if ln.split("\t")[-1] not in run_commit.OUTPUTS)
+
+
+def ran_on(root, *entries, code=None):
+    """T-5719: a stamp of what a try ran on, so a failure is never retried unchanged: the code (code_on, now unless the
+    try's start gives it) and `entries` (a queue job, plan rows) less their own outcome (status, run). A landing, a
+    gate_relax or a changed --rows changes it."""
+    import hashlib
+    import json
+    out = [{k: v for k, v in e.items() if k not in ("status", "run")} for e in entries]
+    text = (code_on(root) if code is None else code) + "\n" + json.dumps(out, sort_keys=True)
+    return hashlib.sha1(text.encode()).hexdigest()[:16]
+
+
+def unchanged(root, rec, *entries):
+    """Whether a failure's record (`rec`, its ran_on kept) ran on what `entries` and the code are now."""
+    return bool((rec or {}).get("ran_on")) and rec["ran_on"] == ran_on(root, *entries)
+
+
+def why_given(why, flag):
+    """`why` (None when not given), or SystemExit when it is under WHY_MIN characters."""
+    if why is not None and len(why.strip()) < WHY_MIN:
+        raise SystemExit(f"{flag} takes the diagnosis or T-id, {WHY_MIN} characters or more (got {len(why.strip())})")
+    return why
+
+
 def exe(root, name, jobs="3"):
     """The binary `name`'s path, built first if its code changed."""
     e = env(root, jobs)

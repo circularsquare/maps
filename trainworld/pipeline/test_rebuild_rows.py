@@ -53,5 +53,66 @@ class RebuildRows(unittest.TestCase):
         self.assertIn("sev: gated (join it first)", str(e.exception))
 
 
+class UnchangedParks(unittest.TestCase):
+    """T-5719: a parked row is not built again while nothing changed since it parked (Mapun parked three times)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(HERE.parent / "tools"))
+        import testroot
+        root = testroot.make(self)
+        (root / "pipeline").mkdir()
+        (root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": [row("mpn", "built", 1), row("ang", "built", 2)]}),
+                                                           encoding="utf-8")
+        self.run = world_run.Run({"jobs": 1, "root": str(root), "rows": "mpn,ang"})
+        self.run.park("mpn", "routes failed: IndexError", streak=False)
+
+    def picked(self, **o):
+        self.run.o.update(o)
+        self.run.report.pop("skipped", None)
+        return [r["id"] for r in self.run.select()]
+
+    def test_unchanged_park_is_skipped_until_a_change_or_a_why(self):
+        self.assertEqual(self.picked(), ["ang"])
+        self.assertIn("routes failed", self.run.report["skipped"]["mpn"])
+        with self.assertRaises(SystemExit):
+            self.picked(retry_unchanged="again")
+        self.assertEqual(self.picked(retry_unchanged="T-5718 landed: drive_tables no longer indexes past the end"), ["mpn", "ang"])
+        del self.run.o["retry_unchanged"]
+        self.run.set_row("mpn", run_batch="x", steps={"routes": 3})  # its own outcome is no change
+        self.assertEqual(self.picked(), ["ang"])
+        with self.run.held("plan", "test"):
+            doc = self.run.plan_doc()
+            doc["metros"][0]["gate_relax"] = {"pop_vs_fua": "T-5718"}
+            world_run.shared().write_atomic(self.run.plan_path, json.dumps(doc))
+        self.assertEqual(self.picked(), ["mpn", "ang"])
+
+    def test_a_fix_landing_mid_run_counts_as_a_change(self):
+        self.run.code = "the code at the run's start, before the fix"
+        self.run.park("mpn", "routes failed: IndexError", streak=False)
+        self.assertEqual(self.picked(), ["mpn", "ang"])
+
+
+class Stamp(unittest.TestCase):
+    """simbin.ran_on changes with a code landing, not with the json runs commit."""
+
+    def test_code_counts_run_outputs_do_not(self):
+        import subprocess
+        import simbin
+        sys.path.insert(0, str(HERE.parent / "tools"))
+        import testroot
+        root = testroot.make(self)
+        (root / "pipeline").mkdir()
+
+        def commit(rel, text):
+            (root / rel).write_text(text, encoding="utf-8")
+            for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", rel]):
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+            return simbin.ran_on(root, {"id": "j"})
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        first = commit("pipeline/routes.py", "a = 1\n")
+        self.assertEqual(commit("pipeline/world_plan.json", "{}\n"), first)
+        self.assertNotEqual(commit("pipeline/routes.py", "a = 2\n"), first)
+
+
 if __name__ == "__main__":
     unittest.main()

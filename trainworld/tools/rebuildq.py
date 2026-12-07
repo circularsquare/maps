@@ -3,9 +3,10 @@ started one at a time when the core ledger has room, so free compute does queued
 
     venv\Scripts\python.exe trainworld/tools/rebuildq.py status [--json]   every job and why it is or isn't starting
     venv\Scripts\python.exe trainworld/tools/rebuildq.py tick              start the top ready job if it may start now
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py run               tick every minute until nothing is left to start
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py run [--why W]     tick every minute until nothing is left to start
     venv\Scripts\python.exe trainworld/tools/rebuildq.py stop              the runner starts nothing more and ends (a job running finishes)
-    venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id>        forget a job's done or failed record so it can run again
+    venv\Scripts\python.exe trainworld/tools/rebuildq.py again <id> [--why W]
+                                                                           forget a job's done or failed record so it can run again
     venv\Scripts\python.exe trainworld/tools/rebuildq.py check             the queue file's format, and that each command's script is there and does not refuse a flag it is given (--go)
 
 The queue is notes/rebuildq.json in the main tree, edited by hand, top job first:
@@ -59,7 +60,11 @@ that ends clean after writing data commits the tracked game json it left and, wh
 run_commit.py and freeze.py; a live world run does both at its own end); a job
 that fails stays failed (its log named) until "again"; nothing is retried. A run fault is not the job's failure
 (T-5708; its log says RUN FAULT or that sim/ did not compile, or the runner itself raised): the job stays ready and the
-runner writes STOP with the reason, so one fault does not fail every job behind it; "run" again clears STOP. The runner never runs as a standing process
+runner writes STOP with the reason, so one fault does not fail every job behind it; "run" again clears STOP.
+A failed or faulted record keeps simbin.ran_on, a stamp of the code and of the job's entry and plan rows (T-5719): "again",
+and "run" over a faulted job, refuse while it still matches, unless --why "<diagnosis or T-id>" (40 characters or more,
+kept on the record as "again", which tools/stalled.py shows beside the next failure). Each end is also written to the
+job's log, so a state.json lost or corrupt is read back from the logs and a failed job stays failed. The runner never runs as a standing process
 by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
 start. Every path is asked of tools/twpaths.py at its use (the main tree's, or a test's own from tools/testroot.py).
 """
@@ -146,7 +151,55 @@ def load_state():
     try:
         return shared_lock.read_json(paths().STATE)
     except (FileNotFoundError, ValueError):
-        return {"jobs": {}}
+        return {"jobs": ended_from_logs()}
+
+
+END = " rebuildq end: "
+LOG_NAME = re.compile(r"^(.+)-(\d{8}-\d{6})\.log$")
+
+
+def ended_from_logs():
+    """{id: record} of each job whose newest log ends failed or faulted (its END line), for a state.json lost or broken."""
+    newest = {}
+    for p in sorted(paths().LOGS.glob("*.log")) if paths().LOGS.is_dir() else []:
+        m = LOG_NAME.match(p.name)
+        if m:
+            newest[m.group(1)] = p
+    out = {}
+    for jid, p in newest.items():
+        line = next((ln for ln in reversed(p.read_text(encoding="utf-8", errors="replace").splitlines()) if END in ln), "")
+        try:
+            rec = json.loads(line.split(END, 1)[1]) if line else {}
+        except ValueError:
+            rec = {}
+        if rec.get("status") in ("failed", "faulted"):
+            out[jid] = rec
+    return out
+
+
+def job_entries(job):
+    """What a job runs on besides the code (simbin.ran_on): its queue entry and the world plan rows its --rows names."""
+    cmd = [str(a) for a in job.get("cmd", [])]
+    ids = set(cmd[cmd.index("--rows") + 1].split(",")) if "--rows" in cmd[:-1] else set()
+    try:
+        rows = [r for r in shared_lock.read_json(paths().TW / "pipeline" / "world_plan.json")["metros"] if r.get("id") in ids]
+    except (FileNotFoundError, ValueError, KeyError):
+        rows = []
+    return [job, *rows]
+
+
+def unchanged(job, rec):
+    """Why a retry of a failed or faulted job is refused (nothing changed since), or None."""
+    if rec.get("status") not in ("failed", "faulted") or not simbin.unchanged(paths().TW, rec, *job_entries(job)):
+        return None
+    return (f"{job['id']}: nothing changed since {rec.get('ended')}: {rec.get('why')} (see {rec.get('log')}); land a fix "
+            f"or change its entry or rows, or say why with --why \"<diagnosis or T-id>\" ({simbin.WHY_MIN} characters or more)")
+
+
+def retry_why(argv):
+    """--why's value (simbin.why_given), None when not given."""
+    i = argv.index("--why") if "--why" in argv else None
+    return simbin.why_given(None if i is None else (argv[i + 1:] or [""])[0], "--why")
 
 
 def change_state(fn):
@@ -298,10 +351,12 @@ def leftover(rows):
     return bool(live)
 
 
-def run():
+def run(why=None):
     q = paths()
     if shared_lock.is_held("rebuildq-runner", root=q.TW):
         print("a runner is already running")
+        return 1
+    if q.STOP.exists() and not retry(load_queue(), why):
         return 1
     q.STOP.unlink(missing_ok=True)
     with shared_lock.held("rebuildq-runner", "rebuildq run", root=q.TW):
@@ -316,6 +371,29 @@ def run():
                 print(stamp(), "nothing left to start")
                 return 0
             time.sleep(TICK_S)
+
+
+def retry(jobs, why, forget=False):
+    """Let `jobs` run again: "again" forgets their records (forget), "run" clears STOP over its faulted ones. Refused,
+    saying so, while one failed unchanged and no why is given; a why is kept on the record. True when allowed."""
+    def go(st):
+        recs = {j["id"]: st["jobs"].get(j["id"]) or {} for j in jobs}
+        if not forget:
+            recs = {jid: r for jid, r in recs.items() if r.get("status") == "faulted"}
+        refused = [w for j in jobs if j["id"] in recs and (w := unchanged(j, recs[j["id"]]))]
+        if refused and not why:
+            print("\n".join(refused))
+            return False
+        for jid, rec in recs.items():
+            if forget:
+                st["jobs"].pop(jid, None)
+                if why:
+                    st["jobs"][jid] = {"again": why}
+                print(f"{jid} forgotten")
+            elif why:
+                rec["again"] = why
+        return True
+    return change_state(go)
 
 
 def backup(job):
@@ -372,9 +450,11 @@ def exec_job(jid):
     log = q.LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
 
     def begin(st):
-        if (st["jobs"].get(jid) or {}).get("status") == "running" and pid_alive(st["jobs"][jid].get("pid")):
+        old = st["jobs"].get(jid) or {}
+        if old.get("status") == "running" and pid_alive(old.get("pid")):
             return False
-        st["jobs"][jid] = {"status": "running", "pid": os.getpid(), "started": stamp(), "log": str(log)}
+        st["jobs"][jid] = {"status": "running", "pid": os.getpid(), "started": stamp(), "log": str(log),
+                           **({"again": old["again"]} if old.get("again") else {})}
         return True
     if not change_state(begin):
         return f"{jid} is already running"
@@ -390,7 +470,7 @@ def exec_job(jid):
         change_state(unstart)
         return f"{jid}: no cores ({r.stderr.strip()})"
     granted = int(r.stdout.strip().splitlines()[-1])
-    rc, why = None, ""
+    rc, why, on = None, "", None
     try:
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
@@ -416,6 +496,7 @@ def exec_job(jid):
                     out.write(f"{stamp()} sim/ frozen at {sim}\n")
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
+            on = simbin.ran_on(q.TW, *job_entries(job))   # at the start: a fix landing mid-run was not tried
             rc = subprocess.run(cmd, cwd=str(q.MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
             out.write(f"{stamp()} exit {rc}\n")
@@ -436,10 +517,16 @@ def exec_job(jid):
     if why:
         q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
 
+    fields = dict(status=status, rc=rc, ended=stamp(), why=why or (f"exit {rc}" if rc else ""))
+    if status != "done" and on:
+        fields["ran_on"] = on
+
     def end(st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
             return
-        st["jobs"][jid].update(status=status, rc=rc, ended=stamp(), why=why or (f"exit {rc}" if rc else ""))
+        st["jobs"][jid].update(fields)
+        with open(log, "a", encoding="utf-8") as out:
+            out.write(f"{stamp()}{END}{json.dumps(st['jobs'][jid], ensure_ascii=False)}\n")
     change_state(end)
     return f"{jid}: {status} {why or rc}"
 
@@ -621,17 +708,16 @@ def main(argv):
         print(tick())
         return 0
     if cmd == "run":
-        return run()
+        return run(retry_why(argv))
     if cmd == "stop":
         q = paths()
         q.STATE_DIR.mkdir(parents=True, exist_ok=True)
         q.STOP.write_text(stamp(), encoding="utf-8")
         print("the runner starts nothing more; a job running finishes")
         return 0
-    if cmd == "again" and len(argv) == 2:
-        change_state(lambda st: st["jobs"].pop(argv[1], None))
-        print(f"{argv[1]} forgotten")
-        return 0
+    if cmd == "again" and (len(argv) == 2 or len(argv) == 4 and argv[2] == "--why"):
+        job = next((j for j in load_queue() if j["id"] == argv[1]), {"id": argv[1]})
+        return 0 if retry([job], retry_why(argv), forget=True) else 1
     if cmd == "check":
         return check()
     if cmd == "exec" and len(argv) == 2:

@@ -4,6 +4,7 @@ Spain's jobs (T-5708): the disk reserve, a task still taking, a run fault.
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_rebuildq.py
 """
+import json
 import os
 import sys
 import unittest
@@ -96,21 +97,70 @@ class Rules(unittest.TestCase):
         self.assertEqual(rebuildq.job_status({"id": "a", "task": "T-7"}, {"jobs": {}}, taken)[0], "blocked")
         self.assertEqual(rebuildq.job_status({"id": "b", "task": "T-8"}, {"jobs": {}}, taken)[0], "ready")
 
-    def run_job(self, printed, rc):
+    JOB = {"id": "j", "task": "T-1", "what": "x", "cmd": ["{py}", "x.py", "--rows", "mpn"], "cores": 1}
+    WHY = "T-5718 landed: routes.py drive_tables no longer indexes past the end"
+
+    def run_job(self, printed, rc, job=JOB):
         import subprocess
         from unittest import mock
+        real = subprocess.run
 
         def fake_run(args, **kw):
+            if args[0] == "git":   # simbin.ran_on's stamp
+                return real(args, **kw)
             if str(rebuildq.CORES) in map(str, args):
                 return subprocess.CompletedProcess(args, 0, stdout="1\n", stderr="")
             kw["stdout"].write(printed + "\n")
             return subprocess.CompletedProcess(args, rc)
-        job = {"id": "j", "task": "T-1", "what": "x", "cmd": ["{py}", "x.py"], "cores": 1}
         with mock.patch.object(rebuildq.subprocess, "run", fake_run), \
                 mock.patch.object(rebuildq, "load_queue", return_value=[job]), \
                 mock.patch.dict(os.environ, {"TW_SIM_DIR": str(self.root / "sim")}):
-            said = rebuildq.exec_job("j")
+            said = rebuildq.exec_job(job["id"])
         return said, rebuildq.job_status(job, rebuildq.load_state())
+
+    def plan(self, **mpn):
+        (self.root / "pipeline").mkdir(exist_ok=True)
+        rows = [{"id": "mpn", "units": {"x": [1]}, **mpn}, {"id": "ang", "units": {"x": [2]}}]
+        (self.root / "pipeline" / "world_plan.json").write_text(json.dumps({"metros": rows}), encoding="utf-8")
+
+    def again(self, *args):
+        from unittest import mock
+        with mock.patch.object(rebuildq, "load_queue", return_value=[self.JOB]):
+            return rebuildq.main(["again", "j", *args])
+
+    def test_unchanged_failure_is_not_tried_again_without_a_why(self):
+        self.plan(status="parked")
+        self.run_job("mpn: PARKED: routes failed", 1)
+        self.plan(status="parked", run={"reason": "routes failed"})   # its own outcome is no change
+        self.assertEqual(self.again(), 1)
+        with self.assertRaises(SystemExit):
+            self.again("--why", "retry")
+        self.assertEqual(self.again("--why", self.WHY), 0)
+        self.assertEqual(rebuildq.load_state()["jobs"]["j"], {"again": self.WHY})
+
+    def test_a_changed_plan_row_or_entry_may_go_again(self):
+        self.plan()
+        self.run_job("mpn: PARKED: routes failed", 1)
+        self.plan(gate_relax={"pop_vs_fua": "T-5718"})
+        self.assertEqual(self.again(), 0)
+        self.run_job("mpn: PARKED: routes failed", 1)
+        self.assertEqual(rebuildq.retry([dict(self.JOB, cmd=["{py}", "x.py", "--rows", "ang"])], None, forget=True), True)
+
+    def test_unchanged_fault_keeps_the_queue_stopped_without_a_why(self):
+        from unittest import mock
+        said, _ = self.run_job("RUN FAULT, the run stops (no row parked for it): Vite on 6393 did not start", 2)
+        self.assertIn("faulted", said)
+        with mock.patch.object(rebuildq, "load_queue", return_value=[self.JOB]):
+            self.assertEqual(rebuildq.run(), 1)
+            self.assertTrue(rebuildq.STOP.exists())
+            self.assertTrue(rebuildq.retry([self.JOB], self.WHY))
+        self.assertEqual(rebuildq.load_state()["jobs"]["j"]["again"], self.WHY)
+
+    def test_lost_state_keeps_a_failed_job_failed(self):
+        self.run_job("Traceback: KeyError 'x'", 1)
+        rebuildq.STATE.unlink()
+        self.assertEqual(rebuildq.job_status(self.JOB, rebuildq.load_state())[0], "failed")
+        self.assertEqual(self.again(), 1)
 
     def test_run_fault_stops_queue_job_stays_ready(self):
         said, (status, _) = self.run_job("RUN FAULT, the run stops (no row parked for it): sim/ did not compile", 2)

@@ -22,6 +22,7 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                               takes them between. The old pack serves until the new one gates. The
                               run exits 3 if any of them ends unshipped (restore.py names the undo).
                               With `plan`, what it would do; nothing written.
+             --retry-unchanged "<why>"  build a parked --rows row unchanged since it parked (T-5719), else skipped
              --origins f.json with --rebuild, {id: [lon, lat]}: those rows' new origins, set in the
                               same plan write (old kept as source.origin_was; T-1765,
                               checks/zone_new_origins.py --out makes one)
@@ -158,25 +159,19 @@ class Slots:
 
 
 def shared():
-    """pipeline/shared_lock (the runner runs with -I, so the pipeline is not on the path)."""
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
+    """pipeline/shared_lock, imported at first use (HERE is on the path from the top of this file)."""
     import shared_lock
     return shared_lock
 
 
 def run_commit():
-    """pipeline/run_commit (the runner runs with -I, so the pipeline is not on the path)."""
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
+    """pipeline/run_commit, imported at first use."""
     import run_commit as mod
     return mod
 
 
 def simbin_mod():
-    """pipeline/simbin (the runner runs with -I, so the pipeline is not on the path)."""
-    if str(HERE) not in sys.path:
-        sys.path.insert(0, str(HERE))
+    """pipeline/simbin, imported at first use."""
     import simbin
     return simbin
 
@@ -445,6 +440,7 @@ class Run:
         self.vite = None
         self.frozen = None  # the gate's copy of app/ (freeze_app, T-2298)
         self.frozen_sim = None  # the run's copy of sim/ (freeze_sim, T-5050)
+        self.code = None  # simbin.code_on at the run's start (may_start), in each park's stamp: a fix landing mid-run was not tried
         self.everyday = None  # the gate's rates test, built once a run (build_everyday)
         self.report = {"batch": self.batch, "root": str(self.root), "jobs": self.jobs, "rows": {}, "regions": []}
 
@@ -626,7 +622,18 @@ class Run:
             if taken:
                 print(f"claimed by a live run, left out: {' '.join(taken)}")
             pick = [r for r in pick if r["id"] not in busy]
-        return pick if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
+        return self.skip_unchanged(pick) if self.o.get("rows") else pick[:int(self.o.get("limit") or 10)]
+
+    def skip_unchanged(self, rows):
+        """T-5719: parked rows unchanged since their park (simbin.ran_on) are left out, not counted against the run,
+        unless --retry-unchanged "<why>"."""
+        if simbin_mod().why_given(self.o.get("retry_unchanged"), "--retry-unchanged"):
+            return rows
+        same = {r["id"]: r["run"] for r in rows if r["status"] == "parked" and simbin_mod().unchanged(self.root, r.get("run"), r)}
+        for i in sorted(set(same) - set(self.report.setdefault("skipped", {}))):
+            print(f"{i}: skipped, unchanged since parked {same[i].get('parked', '?')} ({same[i].get('reason', '')[:120]})", flush=True)
+        self.report["skipped"].update({i: run.get("reason", "") for i, run in same.items()})
+        return [r for r in rows if r["id"] not in same]
 
     REBUILD_FROM = ("shipped", "parked", "planned", "built")
 
@@ -653,7 +660,7 @@ class Run:
         bad += [f"{w}: in --origins but not in --rows" for w in self.new_origins() if w not in want]
         if bad:
             raise SystemExit("--rebuild refused, nothing changed: " + "; ".join(bad))
-        return [r for r in rows if r["id"] in want]
+        return self.skip_unchanged([r for r in rows if r["id"] in want])
 
     def new_origins(self):
         """T-1765: --origins f.json, {id: [lon, lat]}: the origin each rebuilt row takes, set in the claim's plan
@@ -781,6 +788,17 @@ class Run:
 
     # ---------------------------------------------------------------- the run
 
+    def may_start(self, sim=True):
+        """SystemExit, nothing run, while the STOP file is there or (sim) sim/ does not build."""
+        if self.stop_file.exists():
+            raise SystemExit(f"{self.stop_file} exists: delete it to run")
+        self.code = simbin_mod().code_on(self.root)
+        try:
+            if sim:
+                self.check_sim()
+        except RunFault as x:
+            raise SystemExit(f"RUN FAULT, nothing run: {x}")
+
     def start(self):
         """The batch's log folder (a second run started in the same second gets its pid added) and
         its lock, held for the run's life: its row claims are live while it is held."""
@@ -797,14 +815,9 @@ class Run:
         if not self.select():
             print("nothing to build")
             return
-        if self.stop_file.exists():
-            raise SystemExit(f"{self.stop_file} exists: delete it to run")
         if self.browser:
             self.check_port()
-        try:
-            self.check_sim()
-        except RunFault as x:
-            raise SystemExit(f"RUN FAULT, nothing run: {x}")
+        self.may_start()
         undo = None
         with self.start():
             rows = self.select()
@@ -899,12 +912,7 @@ class Run:
         if not rows:
             print("nothing gated to join")
             return
-        if self.stop_file.exists():
-            raise SystemExit(f"{self.stop_file} exists: delete it to run")
-        try:
-            self.check_sim()
-        except RunFault as x:
-            raise SystemExit(f"RUN FAULT, nothing run: {x}")
+        self.may_start()
         with self.start():
             rows = self.claim(rows)
             ids = [r["id"] for r in rows]
@@ -1338,7 +1346,7 @@ class Run:
         # earlier row's caches of its id, and Brazil's sudeste rows shipped with European jobs and terrain (T-2437)
         if r["status"] in ("planned", "parked"):
             self.clear_row_caches(cid)
-        self.set_row(cid, run_batch=self.batch, reason=None, steps=None, gate=None, parked=None)
+        self.set_row(cid, run_batch=self.batch, reason=None, steps=None, gate=None, parked=None, ran_on=None, again=self.o.get("retry_unchanged"))
         L = self.logs / cid
         steps, t0 = {}, time.time()
         ex = ",".join(r["extracts"])
@@ -1353,21 +1361,17 @@ class Run:
             mod, args = cmds[s]
             big = r["people"] > BIG_PEOPLE
             log_path = f"{L}.{s}.log"
-            ok, secs, tail = self.step(mod, args, log_path, threads=self.threads, big=big)
-            if not ok:
-                err = step_compile_error(log_path, tail)
+            secs = 0
+            for wait in (0, 60):  # once more: most failures here are a download or a server's timeout
+                time.sleep(wait)
+                ok, took, tail = self.step(mod, args, log_path, threads=self.threads, big=big)
+                secs += took
+                err = None if ok else step_compile_error(log_path, tail)
                 if err:
                     self.stopping = True
                     raise RunFault(f"{cid} {s}: sim/ did not compile ({err}; see {log_path})")
-            if not ok and not str(tail).startswith("stopped after"):
-                time.sleep(60)  # once more: most failures here are a download or a server's timeout
-                ok, secs2, tail = self.step(mod, args, log_path, threads=self.threads, big=big)
-                secs += secs2
-                if not ok:
-                    err = step_compile_error(log_path, tail)
-                    if err:
-                        self.stopping = True
-                        raise RunFault(f"{cid} {s}: sim/ did not compile ({err}; see {log_path})")
+                if ok or str(tail).startswith("stopped after"):
+                    break
             steps[s] = secs
             if not ok:
                 self.set_row(cid, steps=steps)
@@ -1414,7 +1418,8 @@ class Run:
     STREAK = 3
 
     def park(self, cid, reason, gate=None, streak=True):
-        self.set_row(cid, "parked", reason=reason, gate=gate, parked=datetime.datetime.now().isoformat(timespec="seconds"))
+        self.set_row(cid, "parked", reason=reason, gate=gate, parked=datetime.datetime.now().isoformat(timespec="seconds"),
+                     ran_on=simbin_mod().ran_on(self.root, next(r for r in self.rows() if r["id"] == cid), code=self.code))
         self.rec(cid, result="parked", reason=reason)
         print(f"  {cid}: PARKED: {reason[:300]}", flush=True)
         if not streak:
@@ -1566,15 +1571,15 @@ class Run:
                 urllib.request.urlopen(base + "/", timeout=5)
                 time.sleep(1)
                 if self.vite.poll() is not None:  # something else answers: ours is gone
-                    raise SystemExit(f"Vite on {self.port} exited while the URL answers, so another server holds the port (see {L}.vite.log)")
+                    raise RunFault(f"Vite on {self.port} exited while the URL answers, so another server holds the port (see {L}.vite.log)")
                 return base
-            except SystemExit:
+            except RunFault:
                 raise
             except Exception:
                 if self.vite.poll() is not None:
-                    raise SystemExit(f"Vite on {self.port} did not start (see {L}.vite.log)")
+                    raise RunFault(f"Vite on {self.port} did not start (see {L}.vite.log)")
                 time.sleep(1)
-        raise SystemExit(f"Vite on {self.port} did not answer in 2 minutes")
+        raise RunFault(f"Vite on {self.port} did not answer in 2 minutes")
 
     def freeze_app(self, L):
         """T-2298: serve a copy of app/ made after registration so mid-gate WASM/UI landings cannot change the page
@@ -1812,8 +1817,7 @@ class Run:
             want = self.o["ids"].split(",")
         else:
             want = self.join_ids(self.o.get("from_log"))
-        if self.stop_file.exists():
-            raise SystemExit(f"{self.stop_file} exists: delete it to run")
+        self.may_start(sim=False)
         with self.start():
             print(f"batch {self.batch}: the market step again for {len(want)} ids; jobs {self.jobs}; logs {self.logs}", flush=True)
             t0 = time.time()
@@ -1865,12 +1869,7 @@ class Run:
                 print(f"  solve unit {u['name']}: {len(u['members'])} members, {len(u.get('fixed', []))} fixed: {' '.join(u['members'][:12])}"
                       f"{' ...' if len(u['members']) > 12 else ''}")
             return
-        if self.stop_file.exists():
-            raise SystemExit(f"{self.stop_file} exists: delete it to run")
-        try:
-            self.check_sim()
-        except RunFault as x:
-            raise SystemExit(f"RUN FAULT, nothing run: {x}")
+        self.may_start()
         with self.start():
             t0 = time.time()
             L = self.logs / "join"
@@ -2138,6 +2137,7 @@ class Run:
             lines.append(f"joint solve and market, once for the batch: {self.report['join_seconds'] / 60:.1f} min")
         if self.report.get("seamless_stale", {}).get("packs"):
             lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(self.report['seamless_stale']['packs'])}")
+        lines += [f"skipped, unchanged since parked (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in self.report.get("skipped", {}).items()]
         for p in self.report.get("problems", []):
             lines.append("problem: " + p)
         text = "\n".join(lines)
@@ -2179,7 +2179,7 @@ def parse(argv):
              "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
-              "--origins": "origins"}
+              "--origins": "origins", "--retry-unchanged": "retry_unchanged"}
     i = 0
     while i < len(argv):
         a = argv[i]
