@@ -97,29 +97,49 @@ const MYRIAD_UNITS: Partial<Record<Lang, [scale: number, unit: string][]>> = {
 };
 export const myriadUnits = (lang: Lang) => MYRIAD_UNITS[lang];
 
-/** The hour, minute and second words of a short duration where a language has its own (T-2672), then the
- * minute word standing alone ("2分钟", against "4分8秒"). */
-const DURATION_UNITS: Partial<Record<Lang, [string, string, string, string]>> = {
-  ja: ["時間", "分", "秒", "分"],
+/** Each language's hour, minute and second words for a short duration (T-2672, T-5568), each with the
+ * space the language puts after the number, then the minute word standing alone where it differs
+ * ("2分钟", against "4分8秒"). The words are the translators' own (`inspector.min` and the old
+ * `playtime.*` messages); only the shape is shared. */
+const DURATION_UNITS: Record<Lang, [h: string, min: string, s: string, minAlone?: string]> = {
+  en: ["h", "min", "s"],
+  ja: ["時間", "分", "秒"],
   "zh-Hans": ["小时", "分", "秒", "分钟"],
   "zh-TW": ["小時", "分", "秒", "分鐘"],
-  ko: ["시간", "분", "초", "분"],
+  ko: ["시간", "분", "초"],
+  es: [" h", " min", " s"],
+  pt: [" h", " min", " s"],
+  de: [" Std.", " Min", " Sek."],
+  fr: [" h", " min", " s"],
+  tr: [" sa", " dk", " sn"],
+  ru: [" ч", " мин", " с"],
+  ca: [" h", " min", " s"],
+  id: [" jam", " mnt", " dtk"],
+  it: [" h", " min", " s"],
+  pl: [" godz.", " min", " s"],
+  ar: [" ساعة", " دقيقة", " ثانية"],
 };
 
-/** Seconds as a short duration: 83 -> "1m23s", 4330 -> "1h12m" in English (and a language without words of
- * its own); "1分23秒", "1時間12分" in Japanese, a zero minute or second left off ("2分", "1小时"). */
+/** Seconds as a short duration, in the same shape in every language: largest part first, a zero trailing
+ * part left off, over a day still in hours, parts apart where the language spaces words. 42 -> "42s",
+ * 83 -> "1min 23s", 2700 -> "45min", 3900 -> "1h 5min", 7200 -> "2h", 90600 -> "25h 10min" in English;
+ * "1 Std. 5 Min" in German; "45分", "1時間5分" in Japanese. */
 export function formatDuration(lang: Lang, s: number): string {
   s = Math.round(s);
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
-  const u = DURATION_UNITS[lang];
-  if (!u) {
-    if (s >= 3600) return `${h}h${String(m).padStart(2, "0")}m`;
-    if (s >= 60) return `${m}m${String(sec).padStart(2, "0")}s`;
-    return `${s}s`;
-  }
-  if (s >= 3600) return h + u[0] + (m ? m + u[1] : "");
-  if (s >= 60) return sec ? m + u[1] + sec + u[2] : m + u[3];
-  return s + u[2];
+  const [hw, mw, sw, alone = mw] = DURATION_UNITS[lang];
+  const gap = SPACED[lang] ? " " : "";
+  if (s >= 3600) return h + hw + (m ? gap + m + mw : "");
+  if (s >= 60) return sec ? m + mw + gap + sec + sw : m + alone;
+  return s + sw;
+}
+
+/** Whole minutes as a duration: 0 -> "0min", 45 -> "45min", 60 -> "1h", 134 -> "2h 14min". */
+export function formatDurationMin(lang: Lang, minutes: number): string {
+  const total = Math.round(minutes);
+  if (total !== 0) return formatDuration(lang, total * 60);
+  const [, mw, , alone = mw] = DURATION_UNITS[lang];
+  return "0" + alone;
 }
 
 /** ["a", "b", "c"] -> "a, b and c", "a、b、c", "a、b和c"; `or` for "a, b or c". */

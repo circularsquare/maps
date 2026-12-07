@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { lineMoneyTip, Money } from "../MoneyText";
 import { count, duration, headway, money, speed, trainKind } from "../../game/format";
 import { boatFleet } from "../../game/boats";
-import { lowerWord, t, tList, tNumber, tSeries } from "../../i18n";
+import { lowerWord, t, tDurationMin, tList, tNumber, tSeries } from "../../i18n";
 import { pctWhole } from "../../game/tripText";
 import { crowdColour } from "../../game/palette";
 import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHoursText, rowsOf, typedHours, type Cuts, type Row as PeriodRow } from "../../game/periods";
@@ -505,18 +505,18 @@ function rowNudges(d: Float64Array): RowNudge[] {
 }
 /** A click's step, s: 1 min, with Shift 15 s, with Ctrl 10 min (also a moved train's, TrainMove.tsx). */
 export const NUDGE_STEPS: [number, number, number] = [60, 15, 600];
-/** "4 min", "1m15s": seconds as an offset's size. */
+/** "4min", "1min 15s": seconds as an offset's size. */
 export function offsetSize(s: number): string {
   const a = Math.abs(Math.round(s));
-  return a % 60 === 0 ? t("inspector.min", { n: tNumber(a / 60) }) : duration(a);
+  return a === 0 ? tDurationMin(0) : duration(a);
 }
-/** "+4 min", "−1m15s", "0 min". */
+/** "+4min", "−1min 15s", "0min". */
 export function offsetText(s: number): string {
   const r = Math.round(s), v = offsetSize(r);
   return r > 0 ? "+" + v : r < 0 ? "−" + v : v;
 }
 /** Parse a typed offset into seconds (T-5129): plain seconds ("90", "-45", "90s"), m:ss ("1:30", "−2:05"),
- * or the displayed forms ("1m30s", "4 min", "2m"). Returns null for anything else. */
+ * or the displayed forms ("1min 30s", "1m30s", "4min", "1h 5min", "2m"). Returns null for anything else. */
 export function parseOffset(raw: string): number | null {
   const s = raw.trim().replace(/[−–]/g, "-");
   if (!s) return null;
@@ -528,7 +528,10 @@ export function parseOffset(raw: string): number | null {
   else if ((m = body.match(/^(\d*):(\d{2})$/))) {
     const sec = Number(m[2]);
     if (sec < 60) out = sign * (Number(m[1] || 0) * 60 + sec);
-  } else if ((m = body.match(/^(\d+)\s*m\s*(\d+)\s*s?$/i))) {
+  } else if ((m = body.match(/^(\d+)\s*h(?:\s*(\d+)\s*(?:m|min)?)?$/i))) {
+    const min = m[2] ? Number(m[2]) : 0;
+    if (min < 60) out = sign * (Number(m[1]) * 3600 + min * 60);
+  } else if ((m = body.match(/^(\d+)\s*(?:m|min)\s*(\d+)\s*s?$/i))) {
     const sec = Number(m[2]);
     if (sec < 60) out = sign * (Number(m[1]) * 60 + sec);
   } else if ((m = body.match(/^(\d+(?:\.\d+)?)\s*(?:m|min)$/i))) {

@@ -3,7 +3,7 @@
 import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
 import { fifths, type Level } from "./types";
 import { display } from "./ui";
-import { language, t, tCompact, tDuration, tList, tMyriad, tNumber } from "../i18n";
+import { language, t, tCompact, tDuration, tDurationMin, tList, tMyriad, tNumber } from "../i18n";
 
 // one formatter each: `toLocaleString` makes a new one per call, 5-10 µs, which a panel of a few
 // thousand rows felt (T-1165)
@@ -342,22 +342,22 @@ export const boatRunRule = (m: { runCostBoatKm: number }) => t("format.boatRunRu
 export const unitMetres = () => (us() ? M_PER_MILE : 1000);
 export const unitShort = () => (us() ? "mi" : "km");
 
-/** headway in minutes from trains an hour: "5.5 min", "5.5分" */
+/** headway in minutes from trains per hour: "5.5 min", "5.5分" */
 export function headway(tph: number): string {
   if (!tph) return t("format.headwayNone");
   const m = 60 / tph;
   return t("inspector.min", { n: Number.isInteger(m) ? String(m) : m.toFixed(1) });
 }
 
-/** Whole minutes, at least one: "7 min", "7分". */
-export const minutesText = (m: number): string => t("inspector.min", { n: Math.max(1, Math.round(m)) });
+/** Whole minutes as a duration, at least one: "7min", "2h 14min", "7分". */
+export const minutesText = (m: number): string => tDurationMin(Math.max(1, Math.round(m)));
 
 /** trains needed to run `tph` on a round trip of `rtS` seconds */
 export function trainsNeeded(rtS: number, tph: number): number {
   return Math.ceil((rtS * tph) / 3600);
 }
 
-/** 83 -> "1m23s", 4330 -> "1h12m"; "1分23秒", "1時間12分" in Japanese */
+/** 83 -> "1min 23s", 4330 -> "1h 12min"; "1分23秒", "1時間12分" in Japanese */
 export const duration = (s: number): string => tDuration(s);
 
 export function clockTime(minute: number): string {

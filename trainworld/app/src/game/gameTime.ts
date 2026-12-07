@@ -7,7 +7,7 @@
 import { moneyState } from "./money";
 import { choosing } from "./loading";
 import { shareableSlot } from "./account";
-import { t } from "../i18n";
+import { tDurationMin } from "../i18n";
 
 const KEY = "trainworld.gameSeconds";
 const FLUSH_S = 15;
@@ -59,9 +59,7 @@ export function pruneGameTime(keep: string[]) {
   } catch { /* ignore */ }
 }
 
-/** Seconds as "25 min" or "3 h 20 min", at least a minute. */
+/** Seconds as "25min" or "3h 20min", at least a minute. */
 export function playedText(seconds: number): string {
-  const m = Math.max(1, Math.round(seconds / 60));
-  if (m < 60) return t("playtime.min", { n: m });
-  return m % 60 ? t("playtime.hoursMin", { h: Math.floor(m / 60), m: m % 60 }) : t("playtime.hours", { h: m / 60 });
+  return tDurationMin(Math.max(1, Math.round(seconds / 60)));
 }

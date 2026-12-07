@@ -77,11 +77,16 @@ Chinese take theirs, as Intl (ICU) writes them for the locale.
   not chosen starts on the currency of the first browser language that says one (`defaultCurrency`): a language with a
   region by its region (en-GB, es-MX), a plain ja, ko or zh by yen, won and yuan, zh-Hant by Taiwan's dollar (T-3316), the first such entry in the
   list wins (`["ja", "en-US"]` is yen); any other plain language says nothing; USD when none does. Not on the account.
-- **Durations** (`duration`, `i18n/intl.ts` `formatDuration`): English "4m08s", "1h01m", "42s". Japanese 4分8秒,
-  1時間1分, 42秒; zh-Hans 4分8秒, 1小时1分; zh-TW 4分8秒, 1小時1分. A zero last part is left off (1時間, and a
-  whole minute 2分, 2分钟, 2分鐘). A language with no words in `DURATION_UNITS` writes English's.
-- **Minutes** (`headway`, `minutesText`, `game/tripText.ts` `minText` and the like) go through the
-  `inspector.min` message: "5.5 min", 5.5分, 5.5分钟, 5.5分鐘.
+- **Durations** (`duration`, `minutesText`, `playedText`, `minText`, `minRound`, `i18n/intl.ts` `formatDuration` and
+  `formatDurationMin`): English `"42s"`, `"4min 8s"`, `"45min"`, `"1h 5min"`, `"2h"`, `"25h 10min"` (no space inside
+  each part, a space between parts, zero trailing part omitted, over a day kept in hours; see `docs/text-style.md`).
+  Japanese `42秒`, `4分8秒`, `45分`, `1時間5分`, `2時間`; zh-Hans `4分8秒`, `45分钟`, `1小时5分`; zh-TW `4分8秒`,
+  `45分鐘`, `1小時5分`; Korean `4분 8초`, `45분`, `1시간 5분`; German `4 Min 8 Sek.`, `1 Std. 5 Min`; Russian
+  `1 ч 5 мин`. The shape is English's in every language; the words are each language's own, from its
+  translators (`inspector.min` and the old `playtime.*` messages), in `DURATION_UNITS`, a table every
+  language must fill. Parts are apart where the language spaces words (`SPACED`).
+- **Standalone / decimal minutes** (`headway`, `headwayText`, and `game/tripText.ts` `minNum1`/`minFix1` under an hour)
+  go through the `inspector.min` message: `"5.5 min"`, `5.5分`, `5.5分钟`, `5.5分鐘`.
 - **Units** km, m, mi, ft, km/h, mph and m² stay as written in every language: they are international, and
   Japanese and Chinese players read them so in games and on maps.
 

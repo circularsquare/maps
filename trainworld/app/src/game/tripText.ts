@@ -1,7 +1,7 @@
 // Small text helpers shared by the trip and demand panels.
 
 import { capitalise, price, toShown } from "./format";
-import { t, tNumber, type MessageKey } from "../i18n";
+import { t, tDurationMin, tNumber, type MessageKey } from "../i18n";
 import { purposeWords, type PurposeFilter } from "./purposes";
 import type { TripLeg } from "./trip";
 import { wholePeople } from "./trip";
@@ -35,17 +35,17 @@ export const pctOf = (n: number, of: number): string => {
   return n >= 0.5 && p < 0.5 ? underOne() : pctWhole(Math.round(p) / 100);
 };
 
-/** Minutes, at least one: "6 min". */
-export const minText = (m: number): string => t("inspector.min", { n: Math.max(1, Math.round(m)) });
+/** Whole minutes as a duration, at least one: "6min", "2h 14min". */
+export const minText = (m: number): string => tDurationMin(Math.max(1, Math.round(m)));
 
-/** Minutes to the nearest whole one, zero allowed: "0 min". */
-export const minRound = (m: number): string => t("inspector.min", { n: Math.round(m) });
+/** Whole minutes as a duration, zero allowed: "0min", "2h 14min". */
+export const minRound = (m: number): string => tDurationMin(Math.round(m));
 
-/** Minutes to one decimal, a trailing .0 dropped: "3.5 min". */
-export const minNum1 = (m: number): string => t("inspector.min", { n: num1(m) });
+/** Minutes to one decimal under an hour ("3.5 min"), or a duration from an hour up ("2h 14min"). */
+export const minNum1 = (m: number): string => (m >= 59.95 ? tDurationMin(m) : t("inspector.min", { n: num1(m) }));
 
-/** Minutes to one decimal always: "3.0 min". */
-export const minFix1 = (m: number): string => t("inspector.min", { n: fix1(m) });
+/** Minutes to one decimal always under an hour ("3.0 min"), or a duration from an hour up ("2h 14min"). */
+export const minFix1 = (m: number): string => (m >= 59.95 ? tDurationMin(m) : t("inspector.min", { n: fix1(m) }));
 
 /** T-2215: a trip between two land parts no road joins (T-2214) has no car and no walk. */
 export const noRoad = (): string => t("tripText.noRoad");

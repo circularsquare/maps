@@ -8,7 +8,7 @@ import type { BoardHour } from "../../game/boarding";
 import { tripLoad } from "../../game/boarding";
 import { clock } from "../../game/clock";
 import { t as tr } from "../../i18n";
-import { duration, exact as count } from "../../game/format";
+import { duration, exact as count, minutesText } from "../../game/format";
 import { periodAt, PERIODS } from "../../game/periods";
 import type { LineDemand } from "../../game/demand";
 import type { LineInput } from "../../game/types";
@@ -111,7 +111,7 @@ export function TrainStops({ line, dm, board, trip, run, seg, stopS, profile, de
             : tr("trainStops.stopTip", { off: count(r.off), riders: count(r.arriving), name: r.name, on: count(r.on) })}>
             <span class="grow stop-name"><span class="name">{r.name}</span>{r.lines.length > 0 && <span class="bullets">{r.lines.map((l) => <Chip line={l} size="sm" />)}</span>}</span>
             {Number.isFinite(r.inS) && (
-              <span class="muted small" data-tip={tr("trainStops.arrives", { time: duration(r.inS) })}>{r.inS < 60 ? tr("trainStops.underMin") : tr("inspector.min", { n: Math.round(r.inS / 60) })}</span>
+              <span class="muted small" data-tip={tr("trainStops.arrives", { time: duration(r.inS) })}>{r.inS < 60 ? tr("trainStops.underMin") : minutesText(r.inS / 60)}</span>
             )}
             <span class="val w-num" data-tip={tr("trainStops.offTip", { count: count(r.off), n: Math.round(r.off), name: r.name })}>{count(r.off)}</span>
           </li>
