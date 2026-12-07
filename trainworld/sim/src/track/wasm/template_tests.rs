@@ -3,12 +3,8 @@
 
 use super::*;
 use crate::track::net::PlatformAt;
+use crate::track::wasm::test_util::api_rich as api;
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
 fn route(a: &mut TrackApi, tracks: u8) -> u32 {
     let e: Vec<f64> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0].to_vec();
     assert_eq!(a.add_route(&e, &[], tracks, false), 0, "{}", a.issues());

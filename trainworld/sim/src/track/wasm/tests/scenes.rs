@@ -233,6 +233,43 @@ pub(crate) fn four_track() -> FourTrack {
     FourTrack { a, st_a, st_b, st_c, local, express, main }
 }
 
+/// Scene 6: a single running into a 150 m curve, built. A double 0..1500 ends at `joint`, where a single leaves it into
+/// a 150 m curve (its corner at (1620, 0), so the curve starts about 30 m from the joint) and runs on straight to
+/// (2180, 1040). Stations Double (600, 120 m) on the double; Loop (1900, 520), two 60 m platforms on the passing loop
+/// the station tool lays; End (2124, 936), one 60 m platform, where trains reverse. Line L runs Double, Loop, End.
+pub(crate) struct SingleCurve {
+    pub a: TrackApi,
+    pub double: u32,
+    pub loop_station: u32,
+    pub end: u32,
+    pub line: u32,
+    pub joint: u32,
+    pub double_piece: u32,
+    /// The single piece leaving `joint`.
+    pub single: u32,
+    pub loop_piece: u32,
+}
+
+pub(crate) fn single_curve() -> SingleCurve {
+    let mut b = Build::new("single_curve");
+    // The single first and the double drawn on from its end, so both of the double's tracks meet it (a single drawn
+    // off a double's end joins one track, and a line onto it is refused); End before Loop, so the single already runs
+    // both ways (a station on it) and the station tool lays Loop's passing loop rather than one platform.
+    b.route(free(2180.0, 1040.0), free(1500.0, 0.0), &[1620.0, 0.0, 150.0, 0.0], 1);
+    let joint = node_near(&b.a, 1500.0, 0.0);
+    b.route(at_node(&b.a, joint), free(0.0, 0.0), &[], 2);
+    let end = b.station("End", 2124.0, 936.0, PLATFORM_MIN, TEMPLATE_SINGLE, 0, -10.0);
+    let loop_station = b.station("Loop", 1900.0, 520.0, PLATFORM_MIN, TEMPLATE_SIDE, 2, 0.0);
+    let double = b.station("Double", 600.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let line = b.line("L", &[double, loop_station, end]);
+    b.construct_all();
+    let a = b.finish(&[line]);
+    let net = &a.w.net;
+    let single = net.node_ports[joint as usize].ends().iter().map(|&c| c >> 1).find(|&e| net.edge_tracks[e as usize] == 1).expect("a single leaves the joint");
+    let (double_piece, loop_piece) = (piece_near(&a, 1000.0, 0.0), piece_near(&a, 1900.0, 520.0));
+    SingleCurve { a, double, loop_station, end, line, joint, double_piece, single, loop_piece }
+}
+
 /// Each scene builds with the player's tools and passes the rule checks (`Build::finish`); the asserts here pin the
 /// handles docs/test-scenes.md promises.
 mod scene_tests {
@@ -299,5 +336,16 @@ mod scene_tests {
         assert_eq!(s.a.w.net.edge_tracks[s.main as usize], 4);
         assert!(runs(&s.a, s.local, &[s.st_a, s.st_b, s.st_c], &[s.main]));
         assert!(runs(&s.a, s.express, &[s.st_a, s.st_c], &[s.main]));
+    }
+
+    #[test]
+    fn scene_single_curve() {
+        let s = single_curve();
+        let net = &s.a.w.net;
+        assert_eq!([s.double_piece, s.single, s.loop_piece].map(|e| net.edge_tracks[e as usize]), [2, 1, 2]);
+        assert_eq!(net.node_ports[s.joint as usize].n, 2, "an inline joint");
+        assert!(net.edge_pieces(s.single).iter().any(|p| p.k != 0.0 && (1.0 / p.k.abs() - 150.0).abs() < 2.0), "a 150 m curve");
+        assert!([s.loop_station, s.end].iter().all(|&m| platform(&s.a, m) == PLATFORM_MIN));
+        assert!(runs(&s.a, s.line, &[s.double, s.loop_station, s.end], &[s.double_piece, s.single, s.loop_piece]));
     }
 }

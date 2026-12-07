@@ -5,12 +5,8 @@ use super::draw::{TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::geom;
 use crate::track::net::PlatformAt;
+use crate::track::wasm::test_util::api_rich as api;
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
 /// A straight piece of `tracks` along y = `y` (ground m left of y = 0) from x = 0 to 4,000, its id.
 fn route(a: &mut TrackApi, tracks: u8, y: f64) -> u32 {
     let y = y * a.w.net.k_at(0.0);

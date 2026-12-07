@@ -5,6 +5,7 @@
 use super::trackpaths_tests::{api, at_node, chain, ends, free, lay, node_near, piece};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
+use crate::track::wasm::test_util::{api_rich, api_rich_side};
 
 /// Node `n`'s moves as (piece, slot) to (piece, slot), sorted.
 fn moves(a: &TrackApi, n: u32) -> Vec<((u32, usize), (u32, usize))> {
@@ -59,7 +60,7 @@ fn t4826_converting_a_node_keeps_its_moves() {
         assert!(!convert(&mut a, m), "{case}: nothing left to convert");
         let bytes = a.save();
         assert_ne!(bytes, bytes0, "{case}: the ids are saved");
-        let mut b = api_like(&a);
+        let mut b = api_rich();
         assert!(b.load(&bytes), "{case}");
         assert_eq!(b.save(), bytes, "{case}: saved again the same");
         assert_eq!(moves(&b, m), before, "{case}: loaded with the same moves");
@@ -67,12 +68,6 @@ fn t4826_converting_a_node_keeps_its_moves() {
         assert_eq!(a.save(), bytes0, "{case}: undone to the bytes");
         assert_eq!(moves(&a, m), before, "{case}: and the moves");
     }
-}
-
-fn api_like(_: &TrackApi) -> TrackApi {
-    let mut b = TrackApi::new(-73.985, 40.758, true);
-    b.set_cash(1e9);
-    b
 }
 
 /// A pair decides a move where both ends have ids: taking the pair of two tracks out of a converted joint cuts that
@@ -155,12 +150,12 @@ fn t4826_a_level_7_save_with_links_loads_as_pairs() {
     assert!(old != a.save());
     let (net, unread) = crate::track::save::decode_read(&old).unwrap();
     assert_eq!(unread, 0);
-    let mut b = api_like(&a);
+    let mut b = api_rich();
     b.w = TrackWorld::new(net);
     assert_eq!(moves(&b, m), vec![((xm, 1), (my, 0))], "the link is a move, the linked ends take none of `Auto`'s");
     assert!(b.w.net.node_ends(m).iter().all(|e| e.at.id != 0) && !b.w.net.conns_at(m).is_empty());
     // and written again at the current level, loaded again, the same
-    let mut c = api_like(&a);
+    let mut c = api_rich();
     assert!(c.load(&b.save()));
     assert_eq!(moves(&c, m), moves(&b, m));
 }
@@ -210,7 +205,7 @@ fn t4826_linked_ends_are_across_the_node() {
 #[test]
 fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
     let scene = |extra: bool| {
-        let mut a = api_like(&TrackApi::new(0.0, 0.0, true));
+        let mut a = api_rich();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let x = node_near(&a, 2000.0, 0.0);
         // M to X: drawn the other way, so its end b meets W - X's end b at X
@@ -310,7 +305,7 @@ fn t4913_a_double_off_4_tracks_joins_the_two_nearest() {
         want.sort();
         assert_eq!(moves(&a, j), want, "to y {to_y}");
         let after = a.save();
-        let mut c = api_like(&a);
+        let mut c = api_rich();
         assert!(c.load(&after));
         assert_eq!(moves(&c, j), want, "loaded");
         assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -449,7 +444,7 @@ fn t4674_a_double_into_the_middle_two_then_the_outer_two() {
     assert!(!crate::track::capacity::junction_crosses(&a.w.net, p), "no crossing at the parting node");
     assert_eq!(a.w.net.slot_ways(q), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "B B A A from the left");
     let after = a.save();
-    let mut c = api_like(&a);
+    let mut c = api_rich();
     assert!(c.load(&after));
     assert_eq!(moves(&c, end), want, "loaded");
     assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -555,8 +550,7 @@ fn t4993_tracks_drawn_off_a_doubles_end() {
     ] {
         let what = format!("rh {rh}, {count} tracks, to the end {to_end}, flyovers {fly}, at {at}");
         let pointer = at == BARE && count == 4 && !to_end;
-        let mut a = TrackApi::new(-73.985, 40.758, rh);
-        a.set_cash(1e9);
+        let mut a = api_rich_side(rh);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let end = node_near(&a, 3000.0, 0.0);
         let d = piece(&a, node_near(&a, 0.0, 0.0), end);
@@ -603,7 +597,7 @@ fn t4993_tracks_drawn_off_a_doubles_end() {
             continue;
         }
         assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "{what}: no way set");
-        let mut c = api_like(&a);
+        let mut c = api_rich();
         assert!(c.load(&a.save()));
         assert_eq!((moves(&c, end), c.w.net.slot_ways(q)), (want.clone(), ways), "{what}: loaded");
         assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -690,8 +684,7 @@ fn t4994_ghost_shows_parting_and_picked_dots() {
 #[test]
 fn t3969_flying_split_at_quad_end() {
     for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
-        let mut a = TrackApi::new(-73.985, 40.758, rh);
-        a.set_cash(1e9);
+        let mut a = api_rich_side(rh);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let end = node_near(&a, 3000.0, 0.0);
         let q = piece(&a, node_near(&a, 0.0, 0.0), end);
@@ -713,7 +706,7 @@ fn t3969_flying_split_at_quad_end() {
         assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}, side {side}: grouped ways");
         let want = moves(&a, end);
         let after = a.save();
-        let mut c = api_like(&a);
+        let mut c = api_rich();
         assert!(c.load(&after));
         assert_eq!(moves(&c, end), want, "rh {rh}, side {side}: loaded");
         assert!(!crate::track::capacity::junction_crosses(&c.w.net, end), "rh {rh}, side {side}: loaded clean");
@@ -737,8 +730,7 @@ fn t3969_flying_split_at_quad_end() {
 #[test]
 fn t3969_branch_off_aabb_quad_flies_over() {
     for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
-        let mut a = TrackApi::new(-73.985, 40.758, rh);
-        a.set_cash(1e9);
+        let mut a = api_rich_side(rh);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
         // Set A A B B (flip slots 1 and 2)
@@ -931,7 +923,7 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "no flat crossing at j");
     let want = moves(&a, j);
     let after = a.save();
-    let mut c = api_like(&a);
+    let mut c = api_rich();
     assert!(c.load(&after));
     assert_eq!(moves(&c, j), want, "loaded");
     assert_eq!(a.undo(), 0, "{}", a.issues());
@@ -978,7 +970,7 @@ fn t4914_rebuild_keeps_converted_pairs() {
         let mut want_moves = if from == 2 { vec![((w, 1), (b, 0)), ((b, 0), (w, 0))] } else { vec![((b, 0), (w, 0))] };
         want_moves.sort();
         assert_eq!(b_moves, want_moves, "{from} to {to}: moves only onto the paired tracks");
-        let mut c = api_like(&a);
+        let mut c = api_rich();
         assert!(c.load(&a.save()));
         assert_eq!(moves(&c, j), moves(&a, j), "loaded");
     }
@@ -1160,8 +1152,7 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
 
         // 1. Bare 4-track defaults to [left, left, right, right] with partners 0-3 and 1-2.
-        let mut a = TrackApi::new(-73.985, 40.758, rh);
-        a.set_cash(1e9);
+        let mut a = api_rich_side(rh);
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
         let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
         assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: bare 4-track default");
@@ -1169,8 +1160,7 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
         assert_eq!(partners, vec![Some(3), Some(2), Some(1), Some(0)], "rh {rh}: partners 0-3 and 1-2");
 
         // 2. Side-by-side merge of two double tracks into a 4-track bundle preserves W,E,W,E (no flat crossings).
-        let mut b = TrackApi::new(-73.985, 40.758, rh);
-        b.set_cash(1e9);
+        let mut b = api_rich_side(rh);
         assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
         let d1 = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0));
         assert_eq!(b.add_route(&ends(free(0.0, -500.0), [2.0, d1 as f64, 2000.0, 0.0, 0.0]), &[], 2, false), 0, "{}", b.issues());
@@ -1183,8 +1173,7 @@ fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
         assert!(!has_crossing_move(&b, j), "rh {rh}: side-by-side merge has no flat crossings");
 
         // 3. Inner + outer merge of two doubles onto a 4-track end preserves W,W,E,E.
-        let mut c = TrackApi::new(-73.985, 40.758, rh);
-        c.set_cash(1e9);
+        let mut c = api_rich_side(rh);
         assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
         let q_io = piece(&c, node_near(&c, 0.0, 0.0), node_near(&c, 3000.0, 0.0));
         let end = node_near(&c, 3000.0, 0.0);

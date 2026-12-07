@@ -1,10 +1,8 @@
 use super::*;
 use crate::track::geom::height_at;
 use crate::track::tests::{edge, node, world};
+use crate::track::wasm::test_util::api_bare as api;
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
 fn base(a: &TrackApi) -> (f64, f64) {
     let p = a.from_lonlat(-73.985, 40.758);
     (p[0], p[1])

@@ -3,10 +3,7 @@
 use super::*;
 use crate::track::bus::{BusRoute, K_CORNER};
 use crate::track::net::DAY_UNKNOWN;
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
+use crate::track::wasm::test_util::api_bare as api;
 
 fn joint(a: &mut TrackApi, x: f64) -> u32 {
     let id = a.w.net.alloc_node();

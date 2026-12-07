@@ -2,11 +2,10 @@
 
 use super::*;
 use crate::track::net::PlatformAt;
-use crate::track::wasm::test_util::live;
+use crate::track::wasm::test_util::{api_rich, live};
 
 fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
+    let mut a = api_rich();
     a.set_route_tangent(true);
     a
 }

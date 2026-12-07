@@ -1,9 +1,7 @@
 use super::*;
 use crate::track::geom::{height_at, pos_at};
+use crate::track::wasm::test_util::api_bare as api;
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
 /// A world frame (Mercator) network at the same place: plane metres are not ground metres.
 fn merc() -> TrackApi {
     let mut a = api();

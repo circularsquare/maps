@@ -5,12 +5,7 @@ use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::net::LoopKind;
 use crate::track::tests::line;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
+use crate::track::wasm::test_util::api_rich as api;
 
 /// Single track round a triangle A, B, C (edges AB, BC, CA, a to b as named), a station at each corner.
 fn triangle() -> (TrackApi, [u32; 3], [u32; 3]) {

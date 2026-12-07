@@ -4,6 +4,7 @@ use super::*;
 use crate::track::capacity::ResKind;
 use crate::track::net::LoopKind;
 use crate::track::tests::{edge, line, node, single, single_triangle, station, triangle_ab};
+use crate::track::wasm::test_util::api_rich as api;
 
 /// Single track round a ring with a station at each of A, B and C: AB is a straight (the short way
 /// from A to B), BC and CA go round the long way, over the top; edges AB, BC, CA, a to b as named.
@@ -15,12 +16,6 @@ fn of_triangle((w, n, e): (crate::track::world::TrackWorld, [u32; 3], [u32; 3]))
     let mut a = api();
     a.w = w;
     (a, n, e)
-}
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
 }
 
 /// Piece `e` set to run `w` on its own, by force, as a load can leave it: the ring is one segment with no branch

@@ -2,13 +2,7 @@
 
 use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
 use super::*;
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
-    a
-}
+use crate::track::wasm::test_util::api_no_auto as api;
 
 /// A line's rows as `line_run_rows` sends them: flags, then each block's rows.
 struct Sent {

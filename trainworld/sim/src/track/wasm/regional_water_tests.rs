@@ -1,7 +1,7 @@
 use super::*;
-fn api() -> TrackApi { TrackApi::new(-73.985, 40.758, true) }
+use crate::track::wasm::test_util::api_bare as api;
 #[cfg(feature = "demand")]
-fn free(x: f64, y: f64) -> [f64; 5] { [0.0, 0.0, x, y, 0.0] }
+use crate::track::wasm::test_util::free;
 #[test]
 fn pack_water_follows_the_frame_of_the_loaded_save() {
     // A pack at Philadelphia with one water cell of 100 m at its origin, in the Northeast.

@@ -2,6 +2,7 @@
 
 use super::invariants::{self, EditProbe, NONE};
 use super::net::{Issue, PathEntry};
+use super::wasm::test_util::{api_rich as api, scenes};
 use super::wasm::TrackApi;
 use super::world::{Dirty, Op, TrackWorld};
 
@@ -61,30 +62,29 @@ impl Drop for TrackWorld {
     }
 }
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
-
-/// A `tracks`-track corridor with stations at `xs` (m) and a line through them; the api, the line and its stations.
-fn corridor_line(tracks: u8, xs: &[f64], exact: bool) -> (TrackApi, u32, Vec<u32>) {
-    let mut t = api();
-    let end = xs.last().unwrap() + 600.0;
-    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, end, 0.0, 0.0], &[], tracks, false), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-    let mut st = vec![];
-    for (i, &x) in xs.iter().enumerate() {
-        let name = format!("S{i}");
-        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.clone(), 0, tracks, x, 0.0), 0, "{}", t.issue_text());
-        st.push((0..t.w.net.node_count() as u32).find(|&n| t.w.net.is_station(n) && t.w.net.station_name(n) == name).unwrap());
-    }
-    let l = t.new_line_id();
-    assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
+/// The `double_line` scene (2 tracks) or the `four_track` scene's Local line (4): the api, the line and its stations;
+/// the line switched to exact stops (a player edit) when `exact`.
+fn scene_line(tracks: u8, exact: bool) -> (TrackApi, u32, Vec<u32>) {
+    let (mut t, l, st) = match tracks {
+        2 => {
+            let s = scenes::double_line();
+            (s.a, s.line, vec![s.west, s.mid, s.east])
+        }
+        _ => {
+            let s = scenes::four_track();
+            (s.a, s.local, vec![s.st_a, s.st_b, s.st_c])
+        }
+    };
     if exact {
         assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
     }
     (t, l, st)
+}
+
+/// The longest live piece.
+fn longest(t: &TrackApi) -> u32 {
+    let net = &t.w.net;
+    (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).max_by(|&a, &b| net.edge_len[a as usize].total_cmp(&net.edge_len[b as usize])).unwrap()
 }
 
 fn kinds(json: &str) -> Vec<String> {
@@ -94,12 +94,12 @@ fn kinds(json: &str) -> Vec<String> {
 #[test]
 fn valid_lines_break_nothing() {
     for (tracks, exact) in [(2, false), (2, true), (4, false), (4, true)] {
-        let (t, l, _) = corridor_line(tracks, &[500.0, 1500.0, 2500.0], exact);
+        let (t, l, _) = scene_line(tracks, exact);
         assert!(t.w.net.invariant_line(l));
         let back = t.w.net.back_path(l).expect("a way back");
         assert!(t.w.net.runs_join(t.w.net.line_path(l), &back), "{tracks} tracks, exact {exact}");
         assert_eq!(t.w.net.line_breaks(l), vec![], "{tracks} tracks, exact {exact}");
-        assert_eq!(t.invariant_lines(), vec![l]);
+        assert!(t.invariant_lines().contains(&l));
         assert_eq!(t.check_invariants_lines(&[l]), "", "{tracks} tracks, exact {exact}");
     }
 }
@@ -107,7 +107,7 @@ fn valid_lines_break_nothing() {
 /// I1: run 0 with a step left out no longer closes, and says which step.
 #[test]
 fn i1_catches_a_gap_in_the_cycle() {
-    let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], false);
+    let (mut t, l, _) = scene_line(2, false);
     t.allow_invariant_breaks();
     let net = &t.w.net;
     let path = net.line_path(l).to_vec();
@@ -129,7 +129,7 @@ fn i1_catches_a_gap_in_the_cycle() {
 /// I2: run 0's stops out of order stand nowhere the path does.
 #[test]
 fn i2_catches_a_stop_where_no_train_stands() {
-    let (mut t, l, st) = corridor_line(2, &[500.0, 1500.0, 2500.0], true);
+    let (mut t, l, st) = scene_line(2, true);
     t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[0].swap(1, 2);
@@ -141,7 +141,7 @@ fn i2_catches_a_stop_where_no_train_stands() {
     assert!(json.contains(r#""inv":"I2""#) && json.contains(r#""name":"L""#), "{json}");
 
     // a side the train does not arrive on
-    let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], true);
+    let (mut t, l, _) = scene_line(2, true);
     t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
     let s = &mut d.runs[0][1];
@@ -155,7 +155,7 @@ fn i2_catches_a_stop_where_no_train_stands() {
 /// I0: a dead derived id read answers nothing and is noted once.
 #[test]
 fn i0_notes_a_dead_derived_id() {
-    let (t, l, _) = corridor_line(2, &[500.0, 1500.0], false);
+    let (t, l, _) = scene_line(2, false);
     let _ = invariants::take_noted();
     let net = &t.w.net;
     let dead = net.track_id_count() as u32 + 5;
@@ -176,14 +176,15 @@ fn i0_notes_a_dead_derived_id() {
 /// station split.
 #[test]
 fn i3_i4_quiet_on_valid_edits() {
+    let (mut t, l, _) = scene_line(2, false);
     invariants::set_on(true);
-    let (mut t, l, _) = corridor_line(2, &[500.0, 2500.0], false);
     let _ = invariants::take_noted();
-    let e = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).max_by(|&a, &b| t.w.net.edge_len[a as usize].total_cmp(&t.w.net.edge_len[b as usize])).unwrap();
+    let e = longest(&t);
     let _ = t.preview_add_track(&[e], 1);
     assert_eq!(t.add_track(&[e], 1), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32).filter(|&e| t.w.net.edge_ok(e)).max_by(|&a, &b| t.w.net.edge_len[a as usize].total_cmp(&t.w.net.edge_len[b as usize])).unwrap();
-    assert_eq!(t.add_station_as(3, e, 1500.0, 0.0, 120, "M".into(), 0, 3, 1500.0, 0.0), 0, "{}", t.issue_text());
+    let e = scenes::piece_near(&t, 900.0, 0.0);
+    assert_eq!(t.w.net.edge_tracks[e as usize], 3);
+    assert_eq!(t.add_station_as(3, e, 900.0, 0.0, 120, "M".into(), 0, 3, 900.0, 0.0), 0, "{}", t.issue_text());
     let json = t.check_invariants_lines(&[l]);
     invariants::set_on(false);
     assert_eq!(json, "");
@@ -192,8 +193,13 @@ fn i3_i4_quiet_on_valid_edits() {
 /// I3: the rails of a piece laid again with another track count are not where they were.
 #[test]
 fn i3_catches_moved_rails() {
-    let (two, _, _) = corridor_line(2, &[500.0], false);
-    let (three, _, _) = corridor_line(3, &[500.0], false);
+    // (two worlds laid alike but for the track count, so no scene: a piece's rails as one world has them, read in the other)
+    let laid = |tracks: u8| {
+        let mut t = api();
+        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1100.0, 0.0, 0.0], &[], tracks, false), 0, "{}", t.issue_text());
+        t
+    };
+    let (two, three) = (laid(2), laid(3));
     let e = (0..two.w.net.edge_count() as u32).find(|&e| two.w.net.edge_ok(e)).unwrap();
     assert_eq!(two.w.net.edge_vert(e), three.w.net.edge_vert(e), "laid alike");
     invariants::set_on(true);
@@ -211,7 +217,7 @@ fn i3_catches_moved_rails() {
 /// I4: an edit refused where its preview went ahead (or the other way, or for other kinds) on the same world.
 #[test]
 fn i4_catches_preview_and_edit_apart() {
-    let (t, _, _) = corridor_line(2, &[500.0], false);
+    let (t, _, _) = scene_line(2, false);
     let net = &t.w.net;
     let op = Op::Link { pair: [1, 2], on: true };
     let ok = Ok::<(), Vec<Issue>>(());
@@ -236,7 +242,7 @@ fn i4_catches_preview_and_edit_apart() {
 /// Off (a published build), an edit keeps nothing for I3 or I4.
 #[test]
 fn off_keeps_nothing() {
-    let (t, _, _) = corridor_line(2, &[500.0], false);
+    let (t, _, _) = scene_line(2, false);
     invariants::set_on(false);
     assert!(EditProbe::before(&t.w.net, &Op::Link { pair: [1, 2], on: true }, true, (0, 0), 0).is_none());
 }
@@ -268,7 +274,7 @@ fn i1_quiet_on_crossover_turnbacks() {
 #[test]
 fn i1_rejects_parallel_track_jump_and_teleport() {
     use super::net::{entry_part, path_dir, path_edge, path_key, path_part};
-    let (t, l, _) = corridor_line(4, &[500.0, 1500.0, 2500.0], false);
+    let (t, l, _) = scene_line(4, false);
     let net = &t.w.net;
     let path = net.line_path(l);
     let back = net.back_path(l).expect("a way back");
@@ -323,7 +329,7 @@ fn i1_quiet_on_a_circle_both_ways() {
 /// I1: a path naming a dead or never-made piece is a break, not a panic.
 #[test]
 fn i1_catches_a_dead_piece_in_a_path() {
-    let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], false);
+    let (mut t, l, _) = scene_line(2, false);
     t.allow_invariant_breaks();
     // (the store alone: an edit would mend or break the line)
     let dead = super::net::path_edge(t.w.net.line_path(l)[1]);
@@ -421,13 +427,8 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
     let _ = invariants::take_noted();
 
     // 1. Toggle two-way (preview + commit) and track-count change on a corridor with stub turns
-    let (mut t, _l, st) = corridor_line(2, &[500.0, 2500.0], false);
-    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
-    assert_eq!(t.set_station_upgrade(&[st[1]], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32)
-        .filter(|&e| t.w.net.edge_ok(e) && t.w.net.edge_tracks[e as usize] == 2)
-        .max_by(|&a, &b| t.w.net.edge_len[a as usize].total_cmp(&t.w.net.edge_len[b as usize]))
-        .unwrap();
+    let (mut t, _l, _) = scene_line(2, false);
+    let e = longest(&t);
     let _ = t.track_way_effects(&[e], &[0], &[3]);
     assert_eq!(t.set_tracks_way(&[e], &[0], &[3]), 0, "{}", t.issue_text());
     let _ = t.line_polylines();
@@ -443,8 +444,8 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
 
     // 2. Track delete with owed services: queries while owed and after settle_owed must not read dead derived ids,
     // and L2 must not remain stale once settled.
-    let (mut d, _ld, _) = corridor_line(4, &[500.0, 2000.0, 3500.0], false);
-    let mid = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.node_ok(n) && d.w.net.node_x[n as usize] > 4000.0).unwrap();
+    let (mut d, _ld, st) = scene_line(4, false);
+    let mid = super::wasm::test_util::node_near(&d, 4000.0, 0.0);
     let ext = [1.0, mid as f64, d.w.net.node_x[mid as usize], d.w.net.node_y[mid as usize], 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
     assert_eq!(d.add_route(&ext, &[], 4, false), 0, "{}", d.issue_text());
     let tail = (0..d.w.net.edge_count() as u32)
@@ -452,9 +453,8 @@ fn t5540_no_i0_dead_derived_across_edits_and_previews() {
         .unwrap();
     assert_eq!(d.add_station_as(3, tail, 5000.0, 0.0, 120, "S3".into(), 0, 4, 5000.0, 0.0), 0, "{}", d.issue_text());
     let s3 = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.is_station(n) && d.w.net.station_name(n) == "S3").unwrap();
-    let s0 = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.is_station(n) && d.w.net.station_name(n) == "S0").unwrap();
     let l2 = d.new_line_id();
-    assert_eq!(d.set_line_with_trains(l2, &[s0, s3], 4, 2, 1, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", d.issue_text());
+    assert_eq!(d.set_line_with_trains(l2, &[st[0], s3], 4, 2, 1, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", d.issue_text());
     d.w.gap_on = true;
     assert_eq!(d.delete_edge(tail), 0, "{}", d.issue_text());
     assert!(d.w.owes(), "delete_edge must leave services owed when gap_on is enabled");

@@ -4,13 +4,8 @@ use super::*;
 use crate::track::capacity::junction_crosses;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
-use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
 
-fn api(right_hand: bool) -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
-    a.set_cash(1e9);
-    a
-}
 fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
     (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap()
 }

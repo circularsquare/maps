@@ -3,30 +3,16 @@
 
 use super::*;
 use crate::track::compile::TrackId;
+use crate::track::wasm::test_util::{api_rich, at_node, ends, free, node_near};
 
 fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
+    let mut a = api_rich();
     a.set_route_tangent(true);
     a
-}
-fn free(x: f64, y: f64) -> [f64; 5] {
-    [0.0, 0.0, x, y, 0.0]
-}
-fn ends(a: [f64; 5], b: [f64; 5]) -> Vec<f64> {
-    a.iter().chain(b.iter()).copied().collect()
 }
 fn on_edge(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, y).1 < 1.0).unwrap();
     [2.0, e as f64, x, y, 0.0]
-}
-fn at_node(a: &TrackApi, n: u32) -> [f64; 5] {
-    [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0]
-}
-fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
-    let n = &a.w.net;
-    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
-    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
 }
 /// The single piece with an end nearest (x, y).
 fn single_near(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -2280,6 +2266,63 @@ fn t5596_lengthened_loop_meets_at_its_new_ends_and_runs_on_unbroken() {
             }
         }
     }
+}
+
+/// T-5578 (R4, R6), on the `single_curve` scene: the loop the station tool lays on a two-way single running into a
+/// 150 m curve off a double's eased end, the station 40 to 80 m from the joint: every end meets the rail across its
+/// node.
+#[test]
+fn t5578_station_loop_on_a_curve_off_a_double_meets_at_every_end() {
+    t5578_curve_loop(false);
+}
+
+/// T-5578 (R4, R6): as above, then each loop lengthened to 120 m (`extend_loop_op`). Fails today: the station 80 m
+/// from the joint leaves the double's eased end and the lengthened loop's unmet (notes/T-5599.md).
+#[test]
+#[ignore = "extend_loop_op leaves ends unmet beside an eased joint (notes/T-5599.md)"]
+fn t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end() {
+    t5578_curve_loop(true);
+}
+
+fn t5578_curve_loop(lengthen: bool) {
+    use crate::track::params::PLATFORM_MIN;
+    use crate::track::wasm::stations::TEMPLATE_SIDE;
+    use crate::track::wasm::test_util::scenes::{single_curve, station_named};
+    let meets = |a: &TrackApi, label: &str| {
+        let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
+        let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
+        assert!(owed.is_empty(), "{label}: ends left unmet: {owed:?}");
+    };
+    let (mut looped, mut lengthened, mut refused) = (0, 0, vec![]);
+    for s in [40.0, 50.0, 60.0, 80.0] {
+        let label = format!("station {s} m from the joint");
+        let sc = single_curve();
+        let (mut a, e) = (sc.a, sc.single);
+        meets(&a, &format!("{label}, before"));
+        let len = a.w.net.edge_len[e as usize];
+        let at = if a.w.net.edge_a[e as usize] == sc.joint { s } else { len - s };
+        let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), at);
+        if a.add_station_as(3, e, x, y, PLATFORM_MIN, "Stn".into(), TEMPLATE_SIDE, 2, x, y) != 0 {
+            refused.push(format!("{label}: {}", a.issues()));
+            continue;
+        }
+        meets(&a, &format!("{label}, station placed"));
+        let m = station_named(&a, "Stn");
+        let on_loop = a.w.net.anchor_of(m).is_some_and(|(p, _)| a.w.net.edge_tracks[p as usize] == 2);
+        assert!(on_loop, "{label}: the station tool laid a loop");
+        looped += 1;
+        if !lengthen {
+            continue;
+        }
+        // (refused where the longer platform would reach the joint)
+        if a.set_station_props(m, 120, "Stn".into()) != 0 {
+            refused.push(format!("{label}, lengthened: {}", a.issues()));
+            continue;
+        }
+        lengthened += 1;
+        meets(&a, &format!("{label}, loop lengthened"));
+    }
+    assert!(looped >= 2 && (!lengthen || lengthened >= 2), "loops laid {looped}, lengthened {lengthened}: {refused:?}");
 }
 
 /// R3 (I3): Rebuild changing a stretch's track count keeps every rail that stays where it lay, for every count from 1

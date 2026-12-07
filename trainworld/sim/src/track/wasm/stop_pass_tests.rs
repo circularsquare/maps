@@ -6,9 +6,7 @@ use super::*;
 use crate::track::tests::{edge, node, ring_fixture, station, terminals_at_dead_ends, world};
 
 fn api(w: TrackWorld) -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a.set_cash(1e9);
+    let mut a = crate::track::wasm::test_util::api_no_auto();
     a.w = w;
     a
 }

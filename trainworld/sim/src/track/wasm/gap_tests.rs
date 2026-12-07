@@ -1,9 +1,6 @@
 //! T-1896: the gap shown when a stop cannot be added for want of track.
 use super::*;
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
+use crate::track::wasm::test_util::api_bare as api;
 
 fn route(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
     let ends = [0.0, 0.0, x0, y0, 0.0, 0.0, 0.0, x1, y1, 0.0];

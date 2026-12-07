@@ -2,12 +2,8 @@
 
 use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
+use crate::track::wasm::test_util::api_rich as api;
 
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_cash(1e9);
-    a
-}
 /// A piece of `tracks` tracks 4 km long along y = 0 (the first live piece).
 fn route(a: &mut TrackApi, tracks: u8) -> u32 {
     let e = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];

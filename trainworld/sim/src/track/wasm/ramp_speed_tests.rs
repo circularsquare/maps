@@ -2,10 +2,8 @@
 //! there is not, and a piece's ramp length is kept through edits and saves.
 
 use super::*;
+use crate::track::wasm::test_util::api_bare as api;
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
 fn base(a: &TrackApi) -> (f64, f64) {
     let p = a.from_lonlat(-73.985, 40.758);
     (p[0], p[1])

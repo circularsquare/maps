@@ -1,11 +1,6 @@
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-
-fn api() -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(false);
-    a
-}
+use crate::track::wasm::test_util::api_no_xo as api;
 
 use super::stop_edit_tests::detour_fixture as detour;
 

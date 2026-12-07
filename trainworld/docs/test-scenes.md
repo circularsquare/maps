@@ -28,12 +28,20 @@ its own setup.
 | `eased_joint()` | Double drawn at 12 m spacing 0..1500 meets a double at 4 m 1500..3000 (T-5418's 12 m meets 4 m joint); a single leaves the 4 m double's end into a 150 m curve to (3500, 400). Wide (600) and Narrow (2400), 120 m. Line L: Wide, Narrow | `wide`, `narrow`, `line`, `taper`, `single_joint` (inline nodes), `wide_piece`, `narrow_piece`, `single` | Lateral eases and stored offsets across joints, single meeting double, tight curves |
 | `y_junction()` | Double trunk 0..5000; a double branch leaves it at 2500 for (4500, 2000). Trunk (600), Main (4400), Branch (4150, 1650), 120 m. Line M: Trunk, Main; line B: Trunk, Branch | `trunk`, `main`, `branch`, `main_line`, `branch_line`, `junction`, `trunk_piece`, `main_piece`, `branch_piece` | Junctions, two lines sharing a trunk, branch routing |
 | `four_track()` | Four tracks 0..4000, one piece. A (500), B (2000), C (3500), 120 m, two island platforms across all four tracks. Line Local: A, B, C; line Express: A, C | `st_a`, `st_b`, `st_c`, `local`, `express`, `main` (piece under B) | Multi-track pieces, island platforms, two lines on one corridor |
+| `single_curve()` | A single from (2180, 1040) into a 150 m curve (corner (1620, 0)) to `joint` (1500, 0), where a double drawn on from it runs to 0, its end eased onto the single. Double (600, 120 m); Loop (1900, 520), two 60 m platforms on the passing loop the station tool lays; End (2124, 936), one 60 m platform, trains reversing. Line L: Double, Loop, End | `double`, `loop_station`, `end`, `line`, `joint`, `double_piece`, `single` (the single leaving `joint`, the curve on it), `loop_piece` | A two-way single meeting a double at an eased end, stations and loops near a joint, tight curves on single track |
 
 Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
 handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
 
+The order a scene is laid in is the player's: a single drawn off a double's end joins one of its tracks (a line onto
+it is refused), so `single_curve` draws the single first and the double on from it; and a station on a single with
+no other station and a bare end sees one-way track and gets one platform, so a loop station goes after the end one.
+
+A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`, `api_no_xo`,
+`api_no_auto`, `api_hand`), never a private copy.
+
 ## Not here yet
 
 A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes), and
-per-track directions and loose ends laid by the player's path. Existing tests still build their own setups; moving
-them onto these scenes is later work.
+per-track directions and loose ends laid by the player's path. Most existing tests still build their own setups; what
+has moved and what is left, by file: notes/T-5599.md.

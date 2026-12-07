@@ -12,7 +12,12 @@ pub(crate) fn api_bare() -> TrackApi {
 
 /// `api_bare`, money no object.
 pub(crate) fn api_rich() -> TrackApi {
-    let mut a = api_bare();
+    api_rich_side(true)
+}
+
+/// `api_rich` driving on the given side.
+pub(crate) fn api_rich_side(right_hand: bool) -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
     a.set_cash(1e9);
     a
 }
@@ -31,9 +36,8 @@ pub(crate) fn api_no_auto() -> TrackApi {
 
 /// `api_no_auto` driving on the given side.
 pub(crate) fn api_hand(right_hand: bool) -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+    let mut a = api_rich_side(right_hand);
     a.set_auto_crossovers(false);
-    a.set_cash(1e9);
     a
 }
 

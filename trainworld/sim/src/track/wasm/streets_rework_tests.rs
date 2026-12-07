@@ -3,10 +3,7 @@
 
 use super::*;
 use crate::track::bus;
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
+use crate::track::wasm::test_util::api_bare as api;
 
 /// A bus line along x from `x` for 6 km, buses every 10 minutes.
 fn bus(a: &mut TrackApi, x: f64) -> u32 {

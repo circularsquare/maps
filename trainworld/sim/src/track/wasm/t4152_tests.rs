@@ -1,9 +1,7 @@
 //! T-4152: joining new track onto the end of other track.
 use super::*;
+use crate::track::wasm::test_util::api_bare as api;
 
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
 fn node_at(a: &TrackApi, x: f64, y: f64) -> f64 {
     a.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 0.01 && (c[2] - y).abs() < 0.01).map(|c| c[0]).expect("node")
 }

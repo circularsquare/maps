@@ -1,9 +1,6 @@
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-
-fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
-}
+use crate::track::wasm::test_util::api_bare as api;
 
 /// `balloon_fixture` with a long loop (about 40 km): from M, back to A is quicker by reversing at M
 /// than round the loop.

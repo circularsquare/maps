@@ -7,13 +7,8 @@ use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
 use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::Tracks;
-use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
 
-fn api(right_hand: bool) -> TrackApi {
-    let mut a = TrackApi::new(-73.985, 40.758, right_hand);
-    a.set_cash(1e9);
-    a
-}
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap()
