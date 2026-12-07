@@ -34886,6 +34886,714 @@
       {
         "name": "Beijing",
         "regionName": "Beijing region"
+      },
+      {
+        "name": "Madrid",
+        "regionName": "Madrid region"
+      },
+      {
+        "name": "Barcelona",
+        "regionName": "Barcelona region"
+      },
+      {
+        "name": "Ramallah",
+        "regionName": "Ramallah region"
+      },
+      {
+        "name": "Jerusalem",
+        "regionName": "Jerusalem region"
+      },
+      {
+        "name": "Angeles",
+        "regionName": "Angeles region"
+      },
+      {
+        "name": "Malita",
+        "regionName": "Malita region"
+      },
+      {
+        "name": "City of Tarlac",
+        "regionName": "City of Tarlac region"
+      },
+      {
+        "name": "Dagupan City",
+        "regionName": "Dagupan City region"
+      },
+      {
+        "name": "Cabanatuan City",
+        "regionName": "Cabanatuan City region"
+      },
+      {
+        "name": "Cagayan de Oro City",
+        "regionName": "Cagayan de Oro City region"
+      },
+      {
+        "name": "City of Tagum",
+        "regionName": "City of Tagum region"
+      },
+      {
+        "name": "City of Santiago",
+        "regionName": "City of Santiago region"
+      },
+      {
+        "name": "Pagadian City",
+        "regionName": "Pagadian City region"
+      },
+      {
+        "name": "City of Valencia",
+        "regionName": "City of Valencia region"
+      },
+      {
+        "name": "Madrid",
+        "regionName": "Madrid region"
+      },
+      {
+        "name": "Barcelona",
+        "regionName": "Barcelona region"
+      },
+      {
+        "name": "Tashkent",
+        "regionName": "Tashkent region"
+      },
+      {
+        "name": "Andijan",
+        "regionName": "Andijan region"
+      },
+      {
+        "name": "Denau",
+        "regionName": "Denau region"
+      },
+      {
+        "name": "Urgench",
+        "regionName": "Urgench region"
+      },
+      {
+        "name": "Yangikurgan",
+        "regionName": "Yangikurgan region"
+      },
+      {
+        "name": "Namangan",
+        "regionName": "Namangan region"
+      },
+      {
+        "name": "Samarkand",
+        "regionName": "Samarkand region"
+      },
+      {
+        "name": "Sirdarya",
+        "regionName": "Sirdarya region"
+      },
+      {
+        "name": "Kamashi",
+        "regionName": "Kamashi region"
+      },
+      {
+        "name": "Shakhrixan",
+        "regionName": "Shakhrixan region"
+      },
+      {
+        "name": "Baghdad",
+        "regionName": "Baghdad region"
+      },
+      {
+        "name": "Mosul",
+        "regionName": "Mosul region"
+      },
+      {
+        "name": "Basra",
+        "regionName": "Basra region"
+      },
+      {
+        "name": "Erbil",
+        "regionName": "Erbil region"
+      },
+      {
+        "name": "Al Hillah",
+        "regionName": "Al Hillah region"
+      },
+      {
+        "name": "Al-Najaf",
+        "regionName": "Al-Najaf region"
+      },
+      {
+        "name": "Kirkuk",
+        "regionName": "Kirkuk region"
+      },
+      {
+        "name": "Karbala",
+        "regionName": "Karbala region"
+      },
+      {
+        "name": "Duhok",
+        "regionName": "Duhok region"
+      },
+      {
+        "name": "Al-Diwaniya",
+        "regionName": "Al-Diwaniya region"
+      },
+      {
+        "name": "Al-Kahla",
+        "regionName": "Al-Kahla region"
+      },
+      {
+        "name": "Al-Sulaymaniyah",
+        "regionName": "Al-Sulaymaniyah region"
+      },
+      {
+        "name": "Balad",
+        "regionName": "Balad region"
+      },
+      {
+        "name": "Zakho",
+        "regionName": "Zakho region"
+      },
+      {
+        "name": "Al-Samawa",
+        "regionName": "Al-Samawa region"
+      },
+      {
+        "name": "Telafar",
+        "regionName": "Telafar region"
+      },
+      {
+        "name": "Al-Nasiriya",
+        "regionName": "Al-Nasiriya region"
+      },
+      {
+        "name": "Al-Khalis",
+        "regionName": "Al-Khalis region"
+      },
+      {
+        "name": "Al-Hashimiya",
+        "regionName": "Al-Hashimiya region"
+      },
+      {
+        "name": "Al-Falluja",
+        "regionName": "Al-Falluja region"
+      },
+      {
+        "name": "Al-Zubair",
+        "regionName": "Al-Zubair region"
+      },
+      {
+        "name": "Al-Shatra",
+        "regionName": "Al-Shatra region"
+      },
+      {
+        "name": "Al-Qurna",
+        "regionName": "Al-Qurna region"
+      },
+      {
+        "name": "Suq Al-Shoyokh",
+        "regionName": "Suq Al-Shoyokh region"
+      },
+      {
+        "name": "Al-Rifai",
+        "regionName": "Al-Rifai region"
+      },
+      {
+        "name": "Al-Hawiga",
+        "regionName": "Al-Hawiga region"
+      },
+      {
+        "name": "Tilkaef",
+        "regionName": "Tilkaef region"
+      },
+      {
+        "name": "Aqra",
+        "regionName": "Aqra region"
+      },
+      {
+        "name": "Al-Ramadi",
+        "regionName": "Al-Ramadi region"
+      },
+      {
+        "name": "Chamchamal",
+        "regionName": "Chamchamal region"
+      },
+      {
+        "name": "Al-Shirqat",
+        "regionName": "Al-Shirqat region"
+      },
+      {
+        "name": "Tooz Khurmato",
+        "regionName": "Tooz Khurmato region"
+      },
+      {
+        "name": "Al-Manathera",
+        "regionName": "Al-Manathera region"
+      },
+      {
+        "name": "Al-Kaim",
+        "regionName": "Al-Kaim region"
+      },
+      {
+        "name": "Halabcha",
+        "regionName": "Halabcha region"
+      },
+      {
+        "name": "Al-Amadiya",
+        "regionName": "Al-Amadiya region"
+      },
+      {
+        "name": "Al-Hamdaniya",
+        "regionName": "Al-Hamdaniya region"
+      },
+      {
+        "name": "Kuwait City",
+        "regionName": "Kuwait City region"
+      },
+      {
+        "name": "Bar_Elahmadi",
+        "regionName": "Bar_Elahmadi region"
+      },
+      {
+        "name": "Doha",
+        "regionName": "Doha region"
+      },
+      {
+        "name": "75",
+        "regionName": "75 region"
+      },
+      {
+        "name": "Madrid",
+        "regionName": "Madrid region"
+      },
+      {
+        "name": "Barcelona",
+        "regionName": "Barcelona region"
+      },
+      {
+        "name": "Angeles",
+        "regionName": "Angeles region"
+      },
+      {
+        "name": "Malita",
+        "regionName": "Malita region"
+      },
+      {
+        "name": "City of Tarlac",
+        "regionName": "City of Tarlac region"
+      },
+      {
+        "name": "Dagupan City",
+        "regionName": "Dagupan City region"
+      },
+      {
+        "name": "Cabanatuan City",
+        "regionName": "Cabanatuan City region"
+      },
+      {
+        "name": "Cagayan de Oro City",
+        "regionName": "Cagayan de Oro City region"
+      },
+      {
+        "name": "City of Tagum",
+        "regionName": "City of Tagum region"
+      },
+      {
+        "name": "Puerto Princesa City",
+        "regionName": "Puerto Princesa City region"
+      },
+      {
+        "name": "City of Santiago",
+        "regionName": "City of Santiago region"
+      },
+      {
+        "name": "Pagadian City",
+        "regionName": "Pagadian City region"
+      },
+      {
+        "name": "Jolo",
+        "regionName": "Jolo region"
+      },
+      {
+        "name": "City of Valencia",
+        "regionName": "City of Valencia region"
+      },
+      {
+        "name": "Ormoc City",
+        "regionName": "Ormoc City region"
+      },
+      {
+        "name": "City of Bayugan",
+        "regionName": "City of Bayugan region"
+      },
+      {
+        "name": "Tashkent",
+        "regionName": "Tashkent region"
+      },
+      {
+        "name": "Andijan",
+        "regionName": "Andijan region"
+      },
+      {
+        "name": "Denau",
+        "regionName": "Denau region"
+      },
+      {
+        "name": "Urgench",
+        "regionName": "Urgench region"
+      },
+      {
+        "name": "Yangikurgan",
+        "regionName": "Yangikurgan region"
+      },
+      {
+        "name": "Namangan",
+        "regionName": "Namangan region"
+      },
+      {
+        "name": "Samarkand",
+        "regionName": "Samarkand region"
+      },
+      {
+        "name": "Sirdarya",
+        "regionName": "Sirdarya region"
+      },
+      {
+        "name": "Kamashi",
+        "regionName": "Kamashi region"
+      },
+      {
+        "name": "Shakhrixan",
+        "regionName": "Shakhrixan region"
+      },
+      {
+        "name": "Kurgantepa",
+        "regionName": "Kurgantepa region"
+      },
+      {
+        "name": "Khatirchi",
+        "regionName": "Khatirchi region"
+      },
+      {
+        "name": "Chirakchi",
+        "regionName": "Chirakchi region"
+      },
+      {
+        "name": "Gijduvan",
+        "regionName": "Gijduvan region"
+      },
+      {
+        "name": "Termez",
+        "regionName": "Termez region"
+      },
+      {
+        "name": "Buvayda",
+        "regionName": "Buvayda region"
+      },
+      {
+        "name": "Turtkul",
+        "regionName": "Turtkul region"
+      },
+      {
+        "name": "Fergana",
+        "regionName": "Fergana region"
+      },
+      {
+        "name": "Baghdad",
+        "regionName": "Baghdad region"
+      },
+      {
+        "name": "Basra",
+        "regionName": "Basra region"
+      },
+      {
+        "name": "Al-Najaf",
+        "regionName": "Al-Najaf region"
+      },
+      {
+        "name": "Kirkuk",
+        "regionName": "Kirkuk region"
+      },
+      {
+        "name": "Al-Kut",
+        "regionName": "Al-Kut region"
+      },
+      {
+        "name": "Al-Rifai",
+        "regionName": "Al-Rifai region"
+      },
+      {
+        "name": "Tooz Khurmato",
+        "regionName": "Tooz Khurmato region"
+      },
+      {
+        "name": "Al-Amadiya",
+        "regionName": "Al-Amadiya region"
+      },
+      {
+        "name": "Casablanca",
+        "regionName": "Casablanca region"
+      },
+      {
+        "name": "Angeles",
+        "regionName": "Angeles region"
+      },
+      {
+        "name": "Malita",
+        "regionName": "Malita region"
+      },
+      {
+        "name": "City of Tarlac",
+        "regionName": "City of Tarlac region"
+      },
+      {
+        "name": "Dagupan City",
+        "regionName": "Dagupan City region"
+      },
+      {
+        "name": "Cabanatuan City",
+        "regionName": "Cabanatuan City region"
+      },
+      {
+        "name": "Cagayan de Oro City",
+        "regionName": "Cagayan de Oro City region"
+      },
+      {
+        "name": "City of Tagum",
+        "regionName": "City of Tagum region"
+      },
+      {
+        "name": "Puerto Princesa City",
+        "regionName": "Puerto Princesa City region"
+      },
+      {
+        "name": "City of Santiago",
+        "regionName": "City of Santiago region"
+      },
+      {
+        "name": "Pagadian City",
+        "regionName": "Pagadian City region"
+      },
+      {
+        "name": "Jolo",
+        "regionName": "Jolo region"
+      },
+      {
+        "name": "City of Valencia",
+        "regionName": "City of Valencia region"
+      },
+      {
+        "name": "Baguio City",
+        "regionName": "Baguio City region"
+      },
+      {
+        "name": "Ormoc City",
+        "regionName": "Ormoc City region"
+      },
+      {
+        "name": "Zamboanga City",
+        "regionName": "Zamboanga City region"
+      },
+      {
+        "name": "City of Bayugan",
+        "regionName": "City of Bayugan region"
+      },
+      {
+        "name": "City of Urdaneta",
+        "regionName": "City of Urdaneta region"
+      },
+      {
+        "name": "Lucena City",
+        "regionName": "Lucena City region"
+      },
+      {
+        "name": "Dipolog City",
+        "regionName": "Dipolog City region"
+      },
+      {
+        "name": "Naga City",
+        "regionName": "Naga City region"
+      },
+      {
+        "name": "City of Koronadal",
+        "regionName": "City of Koronadal region"
+      },
+      {
+        "name": "Sibalom",
+        "regionName": "Sibalom region"
+      },
+      {
+        "name": "Tacloban City",
+        "regionName": "Tacloban City region"
+      },
+      {
+        "name": "City of Calapan",
+        "regionName": "City of Calapan region"
+      },
+      {
+        "name": "City of Tabaco",
+        "regionName": "City of Tabaco region"
+      },
+      {
+        "name": "City of Catbalogan",
+        "regionName": "City of Catbalogan region"
+      },
+      {
+        "name": "San Carlos City",
+        "regionName": "San Carlos City region"
+      },
+      {
+        "name": "Vigan",
+        "regionName": "Vigan region"
+      },
+      {
+        "name": "Bago City",
+        "regionName": "Bago City region"
+      },
+      {
+        "name": "Roxas City",
+        "regionName": "Roxas City region"
+      },
+      {
+        "name": "City of Masbate",
+        "regionName": "City of Masbate region"
+      },
+      {
+        "name": "Daet",
+        "regionName": "Daet region"
+      },
+      {
+        "name": "Iligan City",
+        "regionName": "Iligan City region"
+      },
+      {
+        "name": "Datu Odin Sinsuat",
+        "regionName": "Datu Odin Sinsuat region"
+      },
+      {
+        "name": "Batangas City",
+        "regionName": "Batangas City region"
+      },
+      {
+        "name": "Midsayap",
+        "regionName": "Midsayap region"
+      },
+      {
+        "name": "City of Kidapawan",
+        "regionName": "City of Kidapawan region"
+      },
+      {
+        "name": "Cotabato City",
+        "regionName": "Cotabato City region"
+      },
+      {
+        "name": "City of Baybay",
+        "regionName": "City of Baybay region"
+      },
+      {
+        "name": "Ilagan City",
+        "regionName": "Ilagan City region"
+      },
+      {
+        "name": "Butuan City",
+        "regionName": "Butuan City region"
+      },
+      {
+        "name": "Tuguegarao City",
+        "regionName": "Tuguegarao City region"
+      },
+      {
+        "name": "City of Passi",
+        "regionName": "City of Passi region"
+      },
+      {
+        "name": "Iloilo City",
+        "regionName": "Iloilo City region"
+      },
+      {
+        "name": "Tagbilaran City",
+        "regionName": "Tagbilaran City region"
+      },
+      {
+        "name": "Legazpi City",
+        "regionName": "Legazpi City region"
+      },
+      {
+        "name": "Calbayog City",
+        "regionName": "Calbayog City region"
+      },
+      {
+        "name": "City of Bayawan",
+        "regionName": "City of Bayawan region"
+      },
+      {
+        "name": "City of Maasin",
+        "regionName": "City of Maasin region"
+      },
+      {
+        "name": "Ubay",
+        "regionName": "Ubay region"
+      },
+      {
+        "name": "City of Tacurong",
+        "regionName": "City of Tacurong region"
+      },
+      {
+        "name": "Gingoog City",
+        "regionName": "Gingoog City region"
+      },
+      {
+        "name": "San Jose",
+        "regionName": "San Jose region"
+      },
+      {
+        "name": "Aparri",
+        "regionName": "Aparri region"
+      },
+      {
+        "name": "Olongapo City",
+        "regionName": "Olongapo City region"
+      },
+      {
+        "name": "Iriga City",
+        "regionName": "Iriga City region"
+      },
+      {
+        "name": "Ipil",
+        "regionName": "Ipil region"
+      },
+      {
+        "name": "Bayombong",
+        "regionName": "Bayombong region"
+      },
+      {
+        "name": "City of Alaminos",
+        "regionName": "City of Alaminos region"
+      },
+      {
+        "name": "Paniqui",
+        "regionName": "Paniqui region"
+      },
+      {
+        "name": "Palimbang",
+        "regionName": "Palimbang region"
+      },
+      {
+        "name": "City of Guihulngan",
+        "regionName": "City of Guihulngan region"
+      },
+      {
+        "name": "Siasi",
+        "regionName": "Siasi region"
+      },
+      {
+        "name": "Talibon",
+        "regionName": "Talibon region"
+      },
+      {
+        "name": "Basco",
+        "regionName": "Basco region"
+      },
+      {
+        "name": "Madrid",
+        "regionName": "Madrid region"
+      },
+      {
+        "name": "Barcelona",
+        "regionName": "Barcelona region"
       }
     ],
     "rule": {
@@ -34910,6 +35618,42 @@
       "u_mean_us": 1.2413,
       "u_ref_people": 100000.0,
       "border": 0.26,
+      "open_area": [
+        "AT",
+        "BE",
+        "BG",
+        "HR",
+        "CY",
+        "CZ",
+        "DK",
+        "EE",
+        "FI",
+        "FR",
+        "DE",
+        "GR",
+        "HU",
+        "IE",
+        "IT",
+        "LV",
+        "LT",
+        "LU",
+        "MT",
+        "NL",
+        "PL",
+        "PT",
+        "RO",
+        "SK",
+        "SI",
+        "ES",
+        "SE",
+        "NO",
+        "IS",
+        "CH",
+        "LI",
+        "GB"
+      ],
+      "open_area_border": 0.5,
+      "border_floors": {},
       "y_us": 76931.3,
       "Rt": 0.00473,
       "pull_gamma": 0.6,
@@ -34945,6 +35689,7 @@
         "CA|US": 0.05,
         "CN|HK": 0.05,
         "DZ|MA": 0,
+        "FI|RU": 0,
         "IL|PS": 0.01,
         "IN|PK": 0,
         "KP|KR": 0,
@@ -36797,56 +37542,6 @@
       "localTrips": 4332376.0,
       "country": "NG",
       "realm": "nigeria"
-    },
-    {
-      "id": "mad",
-      "name": "Madrid",
-      "origin": {
-        "lon": -3.6952,
-        "lat": 40.4578
-      },
-      "center": [
-        -3.6952,
-        40.4578
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -4.603,
-        39.866,
-        -3.029,
-        41.184
-      ],
-      "place": 92,
-      "localTrips": 20367960.0,
-      "country": "ES",
-      "realm": "iberia"
-    },
-    {
-      "id": "bar",
-      "name": "Barcelona",
-      "origin": {
-        "lon": 2.1532,
-        "lat": 41.384
-      },
-      "center": [
-        2.1532,
-        41.384
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        1.336,
-        41.174,
-        2.803,
-        42.342
-      ],
-      "place": 93,
-      "localTrips": 17289432.0,
-      "country": "ES",
-      "realm": "iberia"
     },
     {
       "id": "dor",
@@ -69735,84 +70430,6 @@
       "realm": "australia"
     },
     {
-      "id": "grr",
-      "name": "Greater Geelong",
-      "kind": "zone",
-      "origin": {
-        "lon": 144.3329,
-        "lat": -38.1404
-      },
-      "center": [
-        144.3329,
-        -38.1404
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        140.943,
-        -38.877,
-        144.744,
-        -35.272
-      ],
-      "place": 3984,
-      "country": "AU",
-      "localTrips": 1951465.0,
-      "realm": "australia"
-    },
-    {
-      "id": "wog",
-      "name": "Wollongong",
-      "kind": "zone",
-      "origin": {
-        "lon": 150.9032,
-        "lat": -34.4187
-      },
-      "center": [
-        150.9032,
-        -34.4187
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        148.178,
-        -37.282,
-        151.088,
-        -33.87
-      ],
-      "place": 3985,
-      "country": "AU",
-      "localTrips": 1712953.0,
-      "realm": "australia"
-    },
-    {
-      "id": "uni",
-      "name": "Unincorporated ACT",
-      "kind": "zone",
-      "origin": {
-        "lon": 149.1348,
-        "lat": -35.2643
-      },
-      "center": [
-        149.1348,
-        -35.2643
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        146.048,
-        -36.028,
-        150.238,
-        -33.502
-      ],
-      "place": 3986,
-      "country": "AU",
-      "localTrips": 1764032.0,
-      "realm": "australia"
-    },
-    {
       "id": "sun",
       "name": "Sunshine Coast",
       "kind": "zone",
@@ -70021,32 +70638,6 @@
       "realm": "australia"
     },
     {
-      "id": "tos",
-      "name": "Townsville",
-      "kind": "zone",
-      "origin": {
-        "lon": 146.8043,
-        "lat": -19.2463
-      },
-      "center": [
-        146.8043,
-        -19.2463
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        145.718,
-        -20.415,
-        147.683,
-        -18.346
-      ],
-      "place": 3995,
-      "country": "AU",
-      "localTrips": 669756.0,
-      "realm": "australia"
-    },
-    {
       "id": "grb",
       "name": "Greater Bendigo",
       "kind": "zone",
@@ -70073,32 +70664,6 @@
       "realm": "australia"
     },
     {
-      "id": "rok",
-      "name": "Rockhampton",
-      "kind": "zone",
-      "origin": {
-        "lon": 150.5453,
-        "lat": -23.3514
-      },
-      "center": [
-        150.5453,
-        -23.3514
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        149.347,
-        -24.811,
-        152.74,
-        -22.107
-      ],
-      "place": 3997,
-      "country": "AU",
-      "localTrips": 546554.0,
-      "realm": "australia"
-    },
-    {
       "id": "mck",
       "name": "Mackay",
       "kind": "zone",
@@ -70122,32 +70687,6 @@
       "place": 3998,
       "country": "AU",
       "localTrips": 474074.0,
-      "realm": "australia"
-    },
-    {
-      "id": "sls",
-      "name": "Port Pirie",
-      "kind": "zone",
-      "origin": {
-        "lon": 138.0167,
-        "lat": -33.1858
-      },
-      "center": [
-        138.0167,
-        -33.1858
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        136.799,
-        -35.319,
-        140.988,
-        -32.924
-      ],
-      "place": 4001,
-      "country": "AU",
-      "localTrips": 275444.0,
       "realm": "australia"
     },
     {
@@ -76370,32 +76909,6 @@
       "localTrips": 1864309.0
     },
     {
-      "id": "cif",
-      "name": "City of Bayugan",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.7439,
-        "lat": 8.7112
-      },
-      "center": [
-        125.7439,
-        8.7112
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.219,
-        7.876,
-        126.478,
-        8.97
-      ],
-      "place": 4417,
-      "country": "PH",
-      "localTrips": 3286640.0,
-      "realm": "mindanao"
-    },
-    {
       "id": "gel",
       "name": "General Santos City",
       "kind": "zone",
@@ -76420,84 +76933,6 @@
       "country": "PH",
       "localTrips": 3483572.0,
       "realm": "mindanao"
-    },
-    {
-      "id": "cbn",
-      "name": "Cabanatuan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.9586,
-        "lat": 15.4752
-      },
-      "center": [
-        120.9586,
-        15.4752
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.716,
-        15.226,
-        122.262,
-        16.528
-      ],
-      "place": 4419,
-      "country": "PH",
-      "localTrips": 3069807.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "snr",
-      "name": "San Carlos City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.3576,
-        "lat": 15.9266
-      },
-      "center": [
-        120.3576,
-        15.9266
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.863,
-        15.728,
-        120.512,
-        16.16
-      ],
-      "place": 4420,
-      "country": "PH",
-      "localTrips": 3147956.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "nay",
-      "name": "Naga City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.1897,
-        "lat": 13.6326
-      },
-      "center": [
-        123.1897,
-        13.6326
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.534,
-        13.436,
-        123.45,
-        14.148
-      ],
-      "place": 4421,
-      "country": "PH",
-      "localTrips": 3127175.0,
-      "realm": "luzon"
     },
     {
       "id": "bco",
@@ -76552,58 +76987,6 @@
       "realm": "luzon"
     },
     {
-      "id": "pga",
-      "name": "Pagadian City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.4423,
-        "lat": 7.8261
-      },
-      "center": [
-        123.4423,
-        7.8261
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.761,
-        7.249,
-        123.508,
-        8.024
-      ],
-      "place": 4425,
-      "country": "PH",
-      "localTrips": 3023186.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "bui",
-      "name": "Butuan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.5474,
-        "lat": 8.9712
-      },
-      "center": [
-        125.5474,
-        8.9712
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.189,
-        8.721,
-        126.348,
-        9.557
-      ],
-      "place": 4426,
-      "country": "PH",
-      "localTrips": 2963848.0,
-      "realm": "mindanao"
-    },
-    {
       "id": "tot",
       "name": "Toledo City",
       "kind": "zone",
@@ -76627,214 +77010,6 @@
       "place": 4427,
       "country": "PH",
       "localTrips": 2820119.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "cim",
-      "name": "City of Tagum",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.7944,
-        "lat": 7.4609
-      },
-      "center": [
-        125.7944,
-        7.4609
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.356,
-        7.292,
-        126.015,
-        8.083
-      ],
-      "place": 4428,
-      "country": "PH",
-      "localTrips": 2560807.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "clb",
-      "name": "Calbayog City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.5972,
-        "lat": 12.0646
-      },
-      "center": [
-        124.5972,
-        12.0646
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.984,
-        11.923,
-        125.445,
-        12.715
-      ],
-      "place": 4429,
-      "country": "PH",
-      "localTrips": 2819812.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "aro",
-      "name": "Aroroy",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.4019,
-        "lat": 12.5134
-      },
-      "center": [
-        123.4019,
-        12.5134
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.838,
-        11.702,
-        124.116,
-        13.192
-      ],
-      "place": 4430,
-      "country": "PH",
-      "localTrips": 2764954.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "snj",
-      "name": "San Jose City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.9835,
-        "lat": 15.7952
-      },
-      "center": [
-        120.9835,
-        15.7952
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.609,
-        15.372,
-        121.304,
-        16.152
-      ],
-      "place": 4431,
-      "country": "PH",
-      "localTrips": 2521159.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cip",
-      "name": "City of Calapan",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.1806,
-        "lat": 13.4119
-      },
-      "center": [
-        121.1806,
-        13.4119
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.28,
-        12.608,
-        121.577,
-        13.55
-      ],
-      "place": 4432,
-      "country": "PH",
-      "localTrips": 2800647.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "civ",
-      "name": "City of Valencia",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.0932,
-        "lat": 7.9072
-      },
-      "center": [
-        125.0932,
-        7.9072
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.633,
-        7.604,
-        125.463,
-        8.62
-      ],
-      "place": 4433,
-      "country": "PH",
-      "localTrips": 2535046.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "iri",
-      "name": "Iriga City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.4111,
-        "lat": 13.4364
-      },
-      "center": [
-        123.4111,
-        13.4364
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.123,
-        13.11,
-        123.624,
-        13.674
-      ],
-      "place": 4435,
-      "country": "PH",
-      "localTrips": 2482069.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cii",
-      "name": "City of Passi",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.6468,
-        "lat": 11.1027
-      },
-      "center": [
-        122.6468,
-        11.1027
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.221,
-        10.754,
-        122.964,
-        11.255
-      ],
-      "place": 4436,
-      "country": "PH",
-      "localTrips": 2545412.0,
       "realm": "visayas"
     },
     {
@@ -76864,162 +77039,6 @@
       "realm": "visayas"
     },
     {
-      "id": "cty",
-      "name": "City of Santiago",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.55,
-        "lat": 16.6906
-      },
-      "center": [
-        121.55,
-        16.6906
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.204,
-        15.736,
-        122.137,
-        16.972
-      ],
-      "place": 4438,
-      "country": "PH",
-      "localTrips": 2508692.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cik",
-      "name": "City of Tabuk",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.4411,
-        "lat": 17.4147
-      },
-      "center": [
-        121.4411,
-        17.4147
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.563,
-        16.537,
-        121.667,
-        17.891
-      ],
-      "place": 4439,
-      "country": "PH",
-      "localTrips": 2350073.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cto",
-      "name": "City of Candon",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.4472,
-        "lat": 17.1924
-      },
-      "center": [
-        120.4472,
-        17.1924
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.325,
-        16.971,
-        121.012,
-        17.879
-      ],
-      "place": 4441,
-      "country": "PH",
-      "localTrips": 2538978.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ilg",
-      "name": "Iligan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.243,
-        "lat": 8.2401
-      },
-      "center": [
-        124.243,
-        8.2401
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.883,
-        7.928,
-        124.586,
-        8.567
-      ],
-      "place": 4442,
-      "country": "PH",
-      "localTrips": 2248786.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "tuo",
-      "name": "Tuguegarao City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.7182,
-        "lat": 17.6124
-      },
-      "center": [
-        121.7182,
-        17.6124
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.287,
-        17.479,
-        122.21,
-        18.136
-      ],
-      "place": 4443,
-      "country": "PH",
-      "localTrips": 2426529.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "pup",
-      "name": "Puerto Princesa City",
-      "kind": "zone",
-      "origin": {
-        "lon": 118.7327,
-        "lat": 9.7434
-      },
-      "center": [
-        118.7327,
-        9.7434
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        116.91,
-        7.488,
-        119.167,
-        10.329
-      ],
-      "place": 4444,
-      "country": "PH",
-      "localTrips": 2326227.0,
-      "realm": "luzon"
-    },
-    {
       "id": "ctf",
       "name": "City of Mati",
       "kind": "zone",
@@ -77044,84 +77063,6 @@
       "country": "PH",
       "localTrips": 2159743.0,
       "realm": "mindanao"
-    },
-    {
-      "id": "sry",
-      "name": "Sariaya",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.5305,
-        "lat": 13.968
-      },
-      "center": [
-        121.5305,
-        13.968
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.145,
-        13.636,
-        121.766,
-        14.114
-      ],
-      "place": 4446,
-      "country": "PH",
-      "localTrips": 2058084.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ciw",
-      "name": "City of Bayawan",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.8055,
-        "lat": 9.3613
-      },
-      "center": [
-        122.8055,
-        9.3613
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.57,
-        9.139,
-        123.271,
-        10.159
-      ],
-      "place": 4448,
-      "country": "PH",
-      "localTrips": 2249996.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "maq",
-      "name": "Malasiqui",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.4159,
-        "lat": 15.9184
-      },
-      "center": [
-        120.4159,
-        15.9184
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.125,
-        15.599,
-        120.762,
-        15.995
-      ],
-      "place": 4451,
-      "country": "PH",
-      "localTrips": 1818736.0,
-      "realm": "luzon"
     },
     {
       "id": "lay",
@@ -77150,110 +77091,6 @@
       "realm": "luzon"
     },
     {
-      "id": "quz",
-      "name": "Quezon",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.1003,
-        "lat": 7.7287
-      },
-      "center": [
-        125.1003,
-        7.7287
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.61,
-        7.385,
-        125.406,
-        7.975
-      ],
-      "place": 4455,
-      "country": "PH",
-      "localTrips": 1806496.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ipi",
-      "name": "Ipil",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.592,
-        "lat": 7.7855
-      },
-      "center": [
-        122.592,
-        7.7855
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.053,
-        7.448,
-        122.962,
-        8.181
-      ],
-      "place": 4457,
-      "country": "PH",
-      "localTrips": 1936453.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "cmp",
-      "name": "Compostela",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.0832,
-        "lat": 7.6719
-      },
-      "center": [
-        126.0832,
-        7.6719
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.874,
-        7.383,
-        126.618,
-        8.008
-      ],
-      "place": 4470,
-      "country": "PH",
-      "localTrips": 1602175.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ctk",
-      "name": "City of Koronadal",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.8406,
-        "lat": 6.4795
-      },
-      "center": [
-        124.8406,
-        6.4795
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.672,
-        6.22,
-        125.139,
-        6.775
-      ],
-      "place": 4471,
-      "country": "PH",
-      "localTrips": 1519938.0,
-      "realm": "mindanao"
-    },
-    {
       "id": "cdi",
       "name": "Cadiz City",
       "kind": "zone",
@@ -77278,58 +77115,6 @@
       "country": "PH",
       "localTrips": 1816344.0,
       "realm": "visayas"
-    },
-    {
-      "id": "gin",
-      "name": "Gingoog City",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.1043,
-        "lat": 8.8249
-      },
-      "center": [
-        125.1043,
-        8.8249
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.72,
-        8.54,
-        125.325,
-        9.112
-      ],
-      "place": 4473,
-      "country": "PH",
-      "localTrips": 1599221.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "apa",
-      "name": "Aparri",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.6435,
-        "lat": 18.3543
-      },
-      "center": [
-        121.6435,
-        18.3543
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.912,
-        17.818,
-        122.357,
-        18.924
-      ],
-      "place": 4474,
-      "country": "PH",
-      "localTrips": 1668164.0,
-      "realm": "luzon"
     },
     {
       "id": "kpa",
@@ -77358,162 +77143,6 @@
       "realm": "mindanao"
     },
     {
-      "id": "byo",
-      "name": "Bayombong",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.1523,
-        "lat": 16.4851
-      },
-      "center": [
-        121.1523,
-        16.4851
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.751,
-        15.854,
-        121.54,
-        16.844
-      ],
-      "place": 4477,
-      "country": "PH",
-      "localTrips": 1516572.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "sns",
-      "name": "San Jose",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.074,
-        "lat": 12.342
-      },
-      "center": [
-        121.074,
-        12.342
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.894,
-        11.806,
-        121.604,
-        12.813
-      ],
-      "place": 4478,
-      "country": "PH",
-      "localTrips": 1564479.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "oln",
-      "name": "Olongapo City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.2715,
-        "lat": 14.8276
-      },
-      "center": [
-        120.2715,
-        14.8276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.033,
-        14.719,
-        120.576,
-        15.068
-      ],
-      "place": 4480,
-      "country": "PH",
-      "localTrips": 1440185.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "rxa",
-      "name": "Roxas",
-      "kind": "zone",
-      "origin": {
-        "lon": 119.4615,
-        "lat": 10.378
-      },
-      "center": [
-        119.343,
-        10.31963
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        118.946,
-        10.007,
-        121.253,
-        12.389
-      ],
-      "place": 4481,
-      "country": "PH",
-      "localTrips": 1339621.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ctc",
-      "name": "City of Catbalogan",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.888,
-        "lat": 11.771
-      },
-      "center": [
-        124.888,
-        11.771
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.605,
-        11.445,
-        125.592,
-        12.295
-      ],
-      "place": 4482,
-      "country": "PH",
-      "localTrips": 1487975.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "sbl",
-      "name": "Sibalom",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.0129,
-        "lat": 10.7932
-      },
-      "center": [
-        122.0129,
-        10.7932
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.893,
-        10.388,
-        122.341,
-        11.377
-      ],
-      "place": 4483,
-      "country": "PH",
-      "localTrips": 1559709.0,
-      "realm": "visayas"
-    },
-    {
       "id": "ctn",
       "name": "City of Panabo",
       "kind": "zone",
@@ -77540,188 +77169,6 @@
       "realm": "mindanao"
     },
     {
-      "id": "ctm",
-      "name": "City of Maasin",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.8351,
-        "lat": 10.1339
-      },
-      "center": [
-        124.8351,
-        10.1339
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.597,
-        9.877,
-        125.318,
-        10.533
-      ],
-      "place": 4485,
-      "country": "PH",
-      "localTrips": 1568615.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "bgo",
-      "name": "Bago City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.8357,
-        "lat": 10.5327
-      },
-      "center": [
-        122.8357,
-        10.5327
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.776,
-        9.898,
-        123.175,
-        10.614
-      ],
-      "place": 4486,
-      "country": "PH",
-      "localTrips": 1421227.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "btg",
-      "name": "Batangas City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.058,
-        "lat": 13.7635
-      },
-      "center": [
-        121.058,
-        13.7635
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.982,
-        13.508,
-        121.379,
-        13.882
-      ],
-      "place": 4487,
-      "country": "PH",
-      "localTrips": 1260177.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "mlv",
-      "name": "Molave",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.4921,
-        "lat": 8.094
-      },
-      "center": [
-        123.4921,
-        8.094
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.125,
-        7.804,
-        123.703,
-        8.387
-      ],
-      "place": 4488,
-      "country": "PH",
-      "localTrips": 1199698.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "cih",
-      "name": "City of Guihulngan",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.2696,
-        "lat": 10.1176
-      },
-      "center": [
-        123.2696,
-        10.1176
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.819,
-        9.678,
-        123.355,
-        10.456
-      ],
-      "place": 4489,
-      "country": "PH",
-      "localTrips": 1187115.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "ctu",
-      "name": "City of Cauayan",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.7709,
-        "lat": 16.9374
-      },
-      "center": [
-        121.7709,
-        16.9374
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.543,
-        16.598,
-        122.548,
-        17.161
-      ],
-      "place": 4490,
-      "country": "PH",
-      "localTrips": 1264122.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "lui",
-      "name": "Lucena City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.6113,
-        "lat": 13.9352
-      },
-      "center": [
-        121.6113,
-        13.9352
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.536,
-        13.858,
-        122.057,
-        14.092
-      ],
-      "place": 4492,
-      "country": "PH",
-      "localTrips": 1279713.0,
-      "realm": "luzon"
-    },
-    {
       "id": "ctl",
       "name": "City of Kabankalan",
       "kind": "zone",
@@ -77745,110 +77192,6 @@
       "place": 4493,
       "country": "PH",
       "localTrips": 1319214.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "nva",
-      "name": "Naval",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.407,
-        "lat": 11.5672
-      },
-      "center": [
-        124.407,
-        11.5672
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.235,
-        11.162,
-        124.839,
-        11.836
-      ],
-      "place": 4494,
-      "country": "PH",
-      "localTrips": 1100925.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "cyo",
-      "name": "City of Alaminos",
-      "kind": "zone",
-      "origin": {
-        "lon": 119.9832,
-        "lat": 16.1565
-      },
-      "center": [
-        119.9832,
-        16.1565
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.73,
-        15.859,
-        120.145,
-        16.463
-      ],
-      "place": 4495,
-      "country": "PH",
-      "localTrips": 1221396.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "paq",
-      "name": "Paniqui",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5838,
-        "lat": 15.6803
-      },
-      "center": [
-        120.5838,
-        15.6803
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.233,
-        15.576,
-        120.81,
-        15.884
-      ],
-      "place": 4496,
-      "country": "PH",
-      "localTrips": 965803.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ctr",
-      "name": "City of Borongan",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.4366,
-        "lat": 11.5998
-      },
-      "center": [
-        125.4366,
-        11.5998
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.958,
-        10.669,
-        125.988,
-        11.819
-      ],
-      "place": 4497,
-      "country": "PH",
-      "localTrips": 980781.0,
       "realm": "visayas"
     },
     {
@@ -77980,266 +77323,6 @@
       "realm": "mindanao"
     },
     {
-      "id": "ili",
-      "name": "Iloilo City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.5634,
-        "lat": 10.6955
-      },
-      "center": [
-        122.5634,
-        10.6955
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.08,
-        10.312,
-        122.763,
-        10.963
-      ],
-      "place": 4512,
-      "country": "PH",
-      "localTrips": 4019360.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "ciy",
-      "name": "City of Tarlac",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.6029,
-        "lat": 15.508
-      },
-      "center": [
-        120.6029,
-        15.508
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.767,
-        15.01,
-        120.784,
-        15.893
-      ],
-      "place": 4513,
-      "country": "PH",
-      "localTrips": 3647184.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cay",
-      "name": "Cagayan de Oro City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.6309,
-        "lat": 8.4756
-      },
-      "center": [
-        124.6309,
-        8.4756
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.308,
-        7.838,
-        125.137,
-        8.643
-      ],
-      "place": 4514,
-      "country": "PH",
-      "localTrips": 3756867.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "cio",
-      "name": "City of Urdaneta",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5732,
-        "lat": 15.984
-      },
-      "center": [
-        120.5732,
-        15.984
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.299,
-        15.775,
-        120.94,
-        16.505
-      ],
-      "place": 4515,
-      "country": "PH",
-      "localTrips": 3400654.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "lgp",
-      "name": "Legazpi City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.732,
-        "lat": 13.134
-      },
-      "center": [
-        123.732,
-        13.134
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.463,
-        12.505,
-        124.239,
-        13.373
-      ],
-      "place": 4516,
-      "country": "PH",
-      "localTrips": 3786056.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "roi",
-      "name": "Roxas City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.7542,
-        "lat": 11.5835
-      },
-      "center": [
-        122.7542,
-        11.5835
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.158,
-        11.009,
-        123.379,
-        11.664
-      ],
-      "place": 4517,
-      "country": "PH",
-      "localTrips": 3628013.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "tgb",
-      "name": "Tagbilaran City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.8569,
-        "lat": 9.654
-      },
-      "center": [
-        123.8569,
-        9.654
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.699,
-        9.467,
-        124.638,
-        10.271
-      ],
-      "place": 4518,
-      "country": "PH",
-      "localTrips": 3735371.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "tcl",
-      "name": "Tacloban City",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.0055,
-        "lat": 11.2412
-      },
-      "center": [
-        125.0055,
-        11.2412
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.254,
-        10.567,
-        125.119,
-        11.527
-      ],
-      "place": 4519,
-      "country": "PH",
-      "localTrips": 3141832.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "zam",
-      "name": "Zamboanga City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.0245,
-        "lat": 6.9255
-      },
-      "center": [
-        122.0245,
-        6.9255
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.878,
-        6.84,
-        122.412,
-        7.515
-      ],
-      "place": 4520,
-      "country": "PH",
-      "localTrips": 2529520.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "bgu",
-      "name": "Baguio City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5977,
-        "lat": 16.4276
-      },
-      "center": [
-        120.5977,
-        16.4276
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.425,
-        16.162,
-        120.912,
-        16.711
-      ],
-      "place": 4521,
-      "country": "PH",
-      "localTrips": 2239797.0,
-      "realm": "luzon"
-    },
-    {
       "id": "oza",
       "name": "Ozamis City",
       "kind": "zone",
@@ -78264,84 +77347,6 @@
       "country": "PH",
       "localTrips": 1895592.0,
       "realm": "mindanao"
-    },
-    {
-      "id": "dip",
-      "name": "Dipolog City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.356,
-        "lat": 8.5812
-      },
-      "center": [
-        123.356,
-        8.5812
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.839,
-        7.901,
-        123.583,
-        8.746
-      ],
-      "place": 4523,
-      "country": "PH",
-      "localTrips": 2060078.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ctt",
-      "name": "City of Tabaco",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.7303,
-        "lat": 13.3547
-      },
-      "center": [
-        123.7303,
-        13.3547
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.262,
-        12.97,
-        123.871,
-        13.542
-      ],
-      "place": 4524,
-      "country": "PH",
-      "localTrips": 1796903.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ila",
-      "name": "Ilagan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.8746,
-        "lat": 17.1184
-      },
-      "center": [
-        121.8746,
-        17.1184
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.511,
-        16.949,
-        122.338,
-        17.568
-      ],
-      "place": 4525,
-      "country": "PH",
-      "localTrips": 1836715.0,
-      "realm": "luzon"
     },
     {
       "id": "loy",
@@ -78422,84 +77427,6 @@
       "realm": "mindanao"
     },
     {
-      "id": "pli",
-      "name": "Palimbang",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.3471,
-        "lat": 6.1228
-      },
-      "center": [
-        124.18835,
-        6.2103
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.017,
-        5.868,
-        125.082,
-        6.548
-      ],
-      "place": 4529,
-      "country": "PH",
-      "localTrips": 1682733.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "dex",
-      "name": "Daet",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.9515,
-        "lat": 14.1152
-      },
-      "center": [
-        122.9515,
-        14.1152
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.28,
-        13.819,
-        123.133,
-        14.513
-      ],
-      "place": 4530,
-      "country": "PH",
-      "localTrips": 1816937.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ctx",
-      "name": "City of Baybay",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.8064,
-        "lat": 10.6711
-      },
-      "center": [
-        124.8064,
-        10.6711
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.65,
-        10.42,
-        125.21,
-        11.258
-      ],
-      "place": 4531,
-      "country": "PH",
-      "localTrips": 1638474.0,
-      "realm": "visayas"
-    },
-    {
       "id": "cts",
       "name": "City of San Fernando",
       "kind": "zone",
@@ -78524,84 +77451,6 @@
       "country": "PH",
       "localTrips": 1745664.0,
       "realm": "luzon"
-    },
-    {
-      "id": "isu",
-      "name": "Isulan",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.6039,
-        "lat": 6.6335
-      },
-      "center": [
-        124.6039,
-        6.6335
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.263,
-        6.332,
-        125.027,
-        6.917
-      ],
-      "place": 4533,
-      "country": "PH",
-      "localTrips": 1534138.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "pki",
-      "name": "Pikit",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.6719,
-        "lat": 7.0552
-      },
-      "center": [
-        124.6719,
-        7.0552
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.512,
-        6.928,
-        125.142,
-        7.521
-      ],
-      "place": 4535,
-      "country": "PH",
-      "localTrips": 1456920.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ctp",
-      "name": "City of Kidapawan",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.0848,
-        "lat": 7.0066
-      },
-      "center": [
-        125.0848,
-        7.0066
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.799,
-        6.712,
-        125.333,
-        7.318
-      ],
-      "place": 4536,
-      "country": "PH",
-      "localTrips": 1406129.0,
-      "realm": "mindanao"
     },
     {
       "id": "dum",
@@ -78630,32 +77479,6 @@
       "realm": "visayas"
     },
     {
-      "id": "mli",
-      "name": "Malita",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.612,
-        "lat": 6.4146
-      },
-      "center": [
-        125.612,
-        6.4146
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.314,
-        5.537,
-        125.734,
-        6.535
-      ],
-      "place": 4539,
-      "country": "PH",
-      "localTrips": 645487.0,
-      "realm": "mindanao"
-    },
-    {
       "id": "pll",
       "name": "Polillo",
       "kind": "zone",
@@ -78680,32 +77503,6 @@
       "country": "PH",
       "localTrips": 225931.0,
       "realm": "luzon"
-    },
-    {
-      "id": "mmb",
-      "name": "Mambajao",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.7222,
-        "lat": 9.2475
-      },
-      "center": [
-        124.7222,
-        9.2475
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.614,
-        9.06,
-        124.825,
-        9.277
-      ],
-      "place": 4542,
-      "country": "PH",
-      "localTrips": 258274.0,
-      "realm": "mindanao"
     },
     {
       "id": "sfe",
@@ -78994,58 +77791,6 @@
       "realm": "id-east"
     },
     {
-      "id": "ctb",
-      "name": "Cotabato City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.2479,
-        "lat": 7.2175
-      },
-      "center": [
-        124.2479,
-        7.2175
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.996,
-        7.01,
-        124.824,
-        7.674
-      ],
-      "place": 4561,
-      "country": "PH",
-      "localTrips": 3218082.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "lbx",
-      "name": "Lebak",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.0629,
-        "lat": 6.6335
-      },
-      "center": [
-        124.0629,
-        6.6335
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.992,
-        6.411,
-        124.841,
-        7.259
-      ],
-      "place": 4562,
-      "country": "PH",
-      "localTrips": 2631892.0,
-      "realm": "mindanao"
-    },
-    {
       "id": "mrw",
       "name": "Marawi City",
       "kind": "zone",
@@ -79069,32 +77814,6 @@
       "place": 4563,
       "country": "PH",
       "localTrips": 3207274.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "pti",
-      "name": "Patikul",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.0137,
-        "lat": 6.058
-      },
-      "center": [
-        121.0137,
-        6.058
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.633,
-        4.772,
-        122.426,
-        6.927
-      ],
-      "place": 4564,
-      "country": "PH",
-      "localTrips": 4595632.0,
       "realm": "mindanao"
     },
     {
@@ -126902,32 +125621,6 @@
       "localTrips": 1052497.0
     },
     {
-      "id": "xah",
-      "name": "75",
-      "kind": "zone",
-      "origin": {
-        "lon": 51.5423,
-        "lat": 25.7329
-      },
-      "center": [
-        51.5423,
-        25.7329
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        50.729,
-        24.452,
-        51.681,
-        26.177
-      ],
-      "place": 6957,
-      "country": "QA",
-      "realm": "gulf",
-      "localTrips": 1194730.0
-    },
-    {
       "id": "wit",
       "name": "WILAYAT AS SEEB",
       "kind": "zone",
@@ -129520,31 +128213,6 @@
       "country": "BN",
       "realm": "borneo",
       "localTrips": 1249404.0
-    },
-    {
-      "id": "cas",
-      "name": "Casablanca",
-      "origin": {
-        "lon": -7.5247,
-        "lat": 33.5676
-      },
-      "center": [
-        -7.5247,
-        33.5676
-      ],
-      "zoom": 11.2,
-      "utcOffset": 1,
-      "market": -1,
-      "box": [
-        -7.903,
-        33.25,
-        -7.254,
-        33.752
-      ],
-      "place": 7089,
-      "country": "MA",
-      "localTrips": 12524842.0,
-      "realm": "morocco"
     },
     {
       "id": "rab",
@@ -133951,32 +132619,7 @@
       ],
       "place": 7327,
       "country": "IL",
-      "localTrips": 2489433.0,
-      "realm": "levant"
-    },
-    {
-      "id": "jer",
-      "name": "Jerusalem",
-      "origin": {
-        "lon": 35.2068,
-        "lat": 31.7887
-      },
-      "center": [
-        35.2068,
-        31.7887
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        34.813,
-        31.585,
-        35.252,
-        31.872
-      ],
-      "place": 7337,
-      "country": "IL",
-      "localTrips": 1908889.0,
+      "localTrips": 2489667.0,
       "realm": "levant"
     },
     {
@@ -134002,7 +132645,7 @@
       ],
       "place": 7338,
       "country": "PS",
-      "localTrips": 3485982.0,
+      "localTrips": 3486659.0,
       "realm": "levant"
     },
     {
@@ -134028,32 +132671,7 @@
       ],
       "place": 7339,
       "country": "PS",
-      "localTrips": 2299131.0,
-      "realm": "levant"
-    },
-    {
-      "id": "ram",
-      "name": "Ramallah",
-      "origin": {
-        "lon": 35.2268,
-        "lat": 31.7801
-      },
-      "center": [
-        35.19523,
-        31.90305
-      ],
-      "zoom": 11.2,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        34.94,
-        31.444,
-        35.591,
-        32.214
-      ],
-      "place": 7340,
-      "country": "PS",
-      "localTrips": 3177943.0,
+      "localTrips": 2300719.0,
       "realm": "levant"
     },
     {
@@ -139518,82 +138136,6 @@
       "country": "EG",
       "localTrips": 1000943.0,
       "realm": "egypt"
-    },
-    {
-      "id": "kuw",
-      "name": "Kuwait City",
-      "origin": {
-        "lon": 48.0174,
-        "lat": 29.3315
-      },
-      "center": [
-        48.0174,
-        29.3315
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.531,
-        28.659,
-        48.425,
-        29.505
-      ],
-      "place": 7592,
-      "country": "KW",
-      "localTrips": 13043318.0,
-      "realm": "gulf"
-    },
-    {
-      "id": "doh",
-      "name": "Doha",
-      "origin": {
-        "lon": 51.5277,
-        "lat": 25.2787
-      },
-      "center": [
-        51.5277,
-        25.2787
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        50.869,
-        24.7,
-        51.651,
-        25.674
-      ],
-      "place": 7593,
-      "country": "QA",
-      "localTrips": 7755065.0,
-      "realm": "gulf"
-    },
-    {
-      "id": "brm",
-      "name": "Bar_Elahmadi",
-      "kind": "zone",
-      "origin": {
-        "lon": 48.1659,
-        "lat": 28.8717
-      },
-      "center": [
-        48.1659,
-        28.8717
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.869,
-        28.506,
-        48.451,
-        30.122
-      ],
-      "place": 7594,
-      "country": "KW",
-      "localTrips": 369858.0,
-      "realm": "gulf"
     },
     {
       "id": "bus",
@@ -146494,907 +145036,6 @@
       "realm": "iran"
     },
     {
-      "id": "bag",
-      "name": "Baghdad",
-      "origin": {
-        "lon": 44.41,
-        "lat": 33.325
-      },
-      "center": [
-        44.41,
-        33.325
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.822,
-        32.818,
-        46.03,
-        34.124
-      ],
-      "place": 7977,
-      "country": "IQ",
-      "localTrips": 24674945.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "mou",
-      "name": "Mosul",
-      "origin": {
-        "lon": 43.1276,
-        "lat": 36.3414
-      },
-      "center": [
-        43.1276,
-        36.3414
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.671,
-        34.879,
-        43.565,
-        36.591
-      ],
-      "place": 7978,
-      "country": "IQ",
-      "localTrips": 7036670.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "bas",
-      "name": "Basra",
-      "origin": {
-        "lon": 47.814,
-        "lat": 30.5101
-      },
-      "center": [
-        47.814,
-        30.5101
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        47.322,
-        29.809,
-        48.645,
-        31.02
-      ],
-      "place": 7979,
-      "country": "IQ",
-      "localTrips": 5869554.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "erb",
-      "name": "Erbil",
-      "origin": {
-        "lon": 44.0533,
-        "lat": 36.1834
-      },
-      "center": [
-        44.0533,
-        36.1834
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.298,
-        35.423,
-        44.348,
-        36.449
-      ],
-      "place": 7980,
-      "country": "IQ",
-      "localTrips": 5045250.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "alh",
-      "name": "Al Hillah",
-      "origin": {
-        "lon": 44.2413,
-        "lat": 32.547
-      },
-      "center": [
-        44.43281,
-        32.48224
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.015,
-        32.107,
-        44.647,
-        32.673
-      ],
-      "place": 7981,
-      "country": "IQ",
-      "localTrips": 4360309.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aln",
-      "name": "Al-Najaf",
-      "origin": {
-        "lon": 44.3173,
-        "lat": 31.9952
-      },
-      "center": [
-        44.3173,
-        31.9952
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.877,
-        29.83,
-        44.79,
-        32.353
-      ],
-      "place": 7982,
-      "country": "IQ",
-      "localTrips": 3888990.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "kir",
-      "name": "Kirkuk",
-      "origin": {
-        "lon": 44.4309,
-        "lat": 35.4391
-      },
-      "center": [
-        44.4309,
-        35.4391
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.728,
-        34.667,
-        44.822,
-        35.928
-      ],
-      "place": 7983,
-      "country": "IQ",
-      "localTrips": 3452570.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "kal",
-      "name": "Karbala",
-      "origin": {
-        "lon": 44.0295,
-        "lat": 32.616
-      },
-      "center": [
-        44.0295,
-        32.616
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.17,
-        32.142,
-        44.289,
-        32.866
-      ],
-      "place": 7984,
-      "country": "IQ",
-      "localTrips": 2999631.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "duo",
-      "name": "Duhok",
-      "origin": {
-        "lon": 42.98,
-        "lat": 36.865
-      },
-      "center": [
-        42.98,
-        36.865
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.355,
-        36.686,
-        43.314,
-        37.138
-      ],
-      "place": 7985,
-      "country": "IQ",
-      "localTrips": 3500517.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "alw",
-      "name": "Al-Diwaniya",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.9224,
-        "lat": 31.9866
-      },
-      "center": [
-        44.9224,
-        31.9866
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.36,
-        31.276,
-        45.82,
-        32.437
-      ],
-      "place": 7986,
-      "country": "IQ",
-      "localTrips": 4642245.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "akx",
-      "name": "Al-Kut",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.8109,
-        "lat": 32.5297
-      },
-      "center": [
-        45.8109,
-        32.5297
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.51,
-        31.956,
-        46.587,
-        33.508
-      ],
-      "place": 7987,
-      "country": "IQ",
-      "localTrips": 3818687.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "akl",
-      "name": "Al-Kahla",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.1326,
-        "lat": 31.8489
-      },
-      "center": [
-        47.1326,
-        31.8489
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.3,
-        31.105,
-        47.888,
-        32.886
-      ],
-      "place": 7988,
-      "country": "IQ",
-      "localTrips": 3351261.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aly",
-      "name": "Al-Sulaymaniyah",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.3866,
-        "lat": 35.579
-      },
-      "center": [
-        45.3866,
-        35.579
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.616,
-        35.016,
-        45.918,
-        36.203
-      ],
-      "place": 7989,
-      "country": "IQ",
-      "localTrips": 3331598.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "bcj",
-      "name": "Balad",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.88,
-        "lat": 34.196
-      },
-      "center": [
-        43.88,
-        34.196
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.402,
-        33.628,
-        44.555,
-        35.386
-      ],
-      "place": 7990,
-      "country": "IQ",
-      "localTrips": 2756416.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aqr",
-      "name": "Aqra",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.8691,
-        "lat": 36.7281
-      },
-      "center": [
-        43.8691,
-        36.7281
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.103,
-        35.807,
-        45.405,
-        37.341
-      ],
-      "place": 7991,
-      "country": "IQ",
-      "localTrips": 2628390.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ard",
-      "name": "Al-Ramadi",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.3093,
-        "lat": 33.4203
-      },
-      "center": [
-        43.3093,
-        33.4203
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.075,
-        32.613,
-        43.837,
-        35.175
-      ],
-      "place": 7992,
-      "country": "IQ",
-      "localTrips": 2519284.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "zak",
-      "name": "Zakho",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.6972,
-        "lat": 37.1419
-      },
-      "center": [
-        42.6972,
-        37.1419
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.325,
-        36.996,
-        43.206,
-        37.399
-      ],
-      "place": 7993,
-      "country": "IQ",
-      "localTrips": 2230309.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "asm",
-      "name": "Al-Samawa",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.2686,
-        "lat": 31.3074
-      },
-      "center": [
-        45.2686,
-        31.3074
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.791,
-        29.04,
-        46.77,
-        31.773
-      ],
-      "place": 7994,
-      "country": "IQ",
-      "localTrips": 2456021.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "tlf",
-      "name": "Telafar",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.4549,
-        "lat": 36.3765
-      },
-      "center": [
-        42.4549,
-        36.3765
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        41.186,
-        35.017,
-        42.919,
-        37.079
-      ],
-      "place": 7995,
-      "country": "IQ",
-      "localTrips": 2394839.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aas",
-      "name": "Al-Nasiriya",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.2404,
-        "lat": 31.067
-      },
-      "center": [
-        46.2404,
-        31.067
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.612,
-        30.781,
-        46.876,
-        31.601
-      ],
-      "place": 7996,
-      "country": "IQ",
-      "localTrips": 2525923.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aki",
-      "name": "Al-Khalis",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.5202,
-        "lat": 33.8538
-      },
-      "center": [
-        44.5202,
-        33.8538
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.266,
-        33.557,
-        45.82,
-        35.187
-      ],
-      "place": 7997,
-      "country": "IQ",
-      "localTrips": 2130706.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ahs",
-      "name": "Al-Hashimiya",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.6854,
-        "lat": 32.2968
-      },
-      "center": [
-        44.6854,
-        32.2968
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.95,
-        32.08,
-        45.178,
-        33.105
-      ],
-      "place": 7998,
-      "country": "IQ",
-      "localTrips": 1685970.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "afl",
-      "name": "Al-Falluja",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.7702,
-        "lat": 33.3596
-      },
-      "center": [
-        43.7702,
-        33.3596
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.324,
-        32.758,
-        44.182,
-        33.739
-      ],
-      "place": 7999,
-      "country": "IQ",
-      "localTrips": 1853717.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "azu",
-      "name": "Al-Zubair",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.7119,
-        "lat": 30.3902
-      },
-      "center": [
-        47.7119,
-        30.3902
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.51,
-        29.101,
-        47.992,
-        30.764
-      ],
-      "place": 8000,
-      "country": "IQ",
-      "localTrips": 1232388.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aht",
-      "name": "Al-Shatra",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.169,
-        "lat": 31.4104
-      },
-      "center": [
-        46.169,
-        31.4104
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.906,
-        31.188,
-        46.6,
-        31.709
-      ],
-      "place": 8001,
-      "country": "IQ",
-      "localTrips": 1275143.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aqn",
-      "name": "Al-Qurna",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.4325,
-        "lat": 31.0156
-      },
-      "center": [
-        47.4325,
-        31.0156
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        47.079,
-        30.573,
-        47.709,
-        31.307
-      ],
-      "place": 8002,
-      "country": "IQ",
-      "localTrips": 1251217.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "sqa",
-      "name": "Suq Al-Shoyokh",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.4714,
-        "lat": 30.887
-      },
-      "center": [
-        46.4714,
-        30.887
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.148,
-        30.513,
-        47.161,
-        31.162
-      ],
-      "place": 8003,
-      "country": "IQ",
-      "localTrips": 1211294.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "arf",
-      "name": "Al-Rifai",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.0755,
-        "lat": 31.8575
-      },
-      "center": [
-        46.0755,
-        31.8575
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.684,
-        31.33,
-        46.477,
-        32.022
-      ],
-      "place": 8004,
-      "country": "IQ",
-      "localTrips": 1131838.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "ahi",
-      "name": "Al-Hawiga",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.7806,
-        "lat": 35.3255
-      },
-      "center": [
-        43.7806,
-        35.3255
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.329,
-        34.957,
-        44.446,
-        35.875
-      ],
-      "place": 8005,
-      "country": "IQ",
-      "localTrips": 836585.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "cmm",
-      "name": "Chamchamal",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.8269,
-        "lat": 35.5353
-      },
-      "center": [
-        44.8269,
-        35.5353
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.562,
-        34.939,
-        45.459,
-        35.915
-      ],
-      "place": 8007,
-      "country": "IQ",
-      "localTrips": 808561.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "asi",
-      "name": "Al-Shirqat",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.2337,
-        "lat": 35.5178
-      },
-      "center": [
-        43.2337,
-        35.5178
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.829,
-        35.216,
-        43.521,
-        35.717
-      ],
-      "place": 8008,
-      "country": "IQ",
-      "localTrips": 634965.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "toz",
-      "name": "Tooz Khurmato",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.6305,
-        "lat": 34.8978
-      },
-      "center": [
-        44.6305,
-        34.8978
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.294,
-        34.498,
-        44.968,
-        35.169
-      ],
-      "place": 8009,
-      "country": "IQ",
-      "localTrips": 630979.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "akm",
-      "name": "Al-Kaim",
-      "kind": "zone",
-      "origin": {
-        "lon": 40.988,
-        "lat": 34.3926
-      },
-      "center": [
-        40.988,
-        34.3926
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        39.787,
-        33.734,
-        41.65,
-        35.079
-      ],
-      "place": 8011,
-      "country": "IQ",
-      "localTrips": 468389.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "hlb",
-      "name": "Halabcha",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.9921,
-        "lat": 35.177
-      },
-      "center": [
-        45.9921,
-        35.177
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.661,
-        34.875,
-        46.37,
-        35.877
-      ],
-      "place": 8012,
-      "country": "IQ",
-      "localTrips": 477797.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "aam",
-      "name": "Al-Amadiya",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.793,
-        "lat": 37.0274
-      },
-      "center": [
-        43.793,
-        37.0274
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.044,
-        36.801,
-        44.124,
-        37.378
-      ],
-      "place": 8013,
-      "country": "IQ",
-      "localTrips": 341200.0,
-      "realm": "iraq"
-    },
-    {
       "id": "mas",
       "name": "Mashhad",
       "origin": {
@@ -147602,32 +145243,6 @@
       "realm": "iran"
     },
     {
-      "id": "ahd",
-      "name": "Al-Hamdaniya",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.38,
-        "lat": 36.27
-      },
-      "center": [
-        43.38,
-        36.27
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.242,
-        35.946,
-        43.753,
-        36.41
-      ],
-      "place": 8022,
-      "country": "IQ",
-      "localTrips": 223875.0,
-      "realm": "iraq"
-    },
-    {
       "id": "mvn",
       "name": "Marivan",
       "kind": "zone",
@@ -147652,58 +145267,6 @@
       "country": "IR",
       "localTrips": 3340024.0,
       "realm": "iran"
-    },
-    {
-      "id": "tke",
-      "name": "Tilkaef",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.12,
-        "lat": 36.49
-      },
-      "center": [
-        43.12,
-        36.49
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.722,
-        36.373,
-        43.298,
-        36.788
-      ],
-      "place": 8024,
-      "country": "IQ",
-      "localTrips": 274244.0,
-      "realm": "iraq"
-    },
-    {
-      "id": "amh",
-      "name": "Al-Manathera",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.492,
-        "lat": 31.804
-      },
-      "center": [
-        44.492,
-        31.804
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.333,
-        31.578,
-        44.598,
-        31.919
-      ],
-      "place": 8025,
-      "country": "IQ",
-      "localTrips": 308929.0,
-      "realm": "iraq"
     },
     {
       "id": "kar",
@@ -156551,31 +154114,6 @@
       "realm": "luzon"
     },
     {
-      "id": "ang",
-      "name": "Angeles",
-      "origin": {
-        "lon": 120.5887,
-        "lat": 15.145
-      },
-      "center": [
-        120.5887,
-        15.145
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.105,
-        14.723,
-        120.93,
-        15.349
-      ],
-      "place": 8432,
-      "country": "PH",
-      "localTrips": 7791958.0,
-      "realm": "luzon"
-    },
-    {
       "id": "smg",
       "name": "San Miguel",
       "kind": "zone",
@@ -158517,7 +156055,7 @@
       ],
       "place": 8523,
       "country": "IL",
-      "localTrips": 13365731.0,
+      "localTrips": 13365822.0,
       "realm": "levant"
     },
     {
@@ -158543,7 +156081,7 @@
       ],
       "place": 8524,
       "country": "IL",
-      "localTrips": 8076659.0,
+      "localTrips": 8076466.0,
       "realm": "levant"
     },
     {
@@ -159572,889 +157110,6 @@
       "realm": "taiwan"
     },
     {
-      "id": "tas",
-      "name": "Tashkent",
-      "origin": {
-        "lon": 69.2106,
-        "lat": 41.1947
-      },
-      "center": [
-        69.2106,
-        41.1947
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        68.784,
-        40.877,
-        69.764,
-        41.713
-      ],
-      "place": 8603,
-      "country": "UZ",
-      "localTrips": 13073769.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "srv",
-      "name": "Sharof Rashidov",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.8301,
-        "lat": 40.1351
-      },
-      "center": [
-        67.8301,
-        40.1351
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.929,
-        39.466,
-        69.048,
-        40.878
-      ],
-      "place": 8604,
-      "country": "UZ",
-      "localTrips": 3875559.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "adj",
-      "name": "Andijan",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.3484,
-        "lat": 40.754
-      },
-      "center": [
-        72.3484,
-        40.754
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        72.033,
-        40.538,
-        72.617,
-        41.092
-      ],
-      "place": 8605,
-      "country": "UZ",
-      "localTrips": 3736264.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "dba",
-      "name": "Denau",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.904,
-        "lat": 38.2645
-      },
-      "center": [
-        67.904,
-        38.2645
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        67.235,
-        37.368,
-        68.429,
-        39.054
-      ],
-      "place": 8606,
-      "country": "UZ",
-      "localTrips": 3479224.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "ure",
-      "name": "Urgench",
-      "kind": "zone",
-      "origin": {
-        "lon": 60.6266,
-        "lat": 41.5644
-      },
-      "center": [
-        60.6266,
-        41.5644
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        59.713,
-        41.194,
-        60.784,
-        42.372
-      ],
-      "place": 8607,
-      "country": "UZ",
-      "localTrips": 3469209.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "ynk",
-      "name": "Yangikurgan",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.6659,
-        "lat": 41.0417
-      },
-      "center": [
-        71.72598,
-        41.18375
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        71.359,
-        40.859,
-        72.253,
-        41.573
-      ],
-      "place": 8608,
-      "country": "UZ",
-      "localTrips": 3044789.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "nmn",
-      "name": "Namangan",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.618,
-        "lat": 41.0237
-      },
-      "center": [
-        71.618,
-        41.0237
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        71.027,
-        40.622,
-        71.803,
-        41.104
-      ],
-      "place": 8609,
-      "country": "UZ",
-      "localTrips": 2984217.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "sjk",
-      "name": "Samarkand",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.0027,
-        "lat": 39.6702
-      },
-      "center": [
-        67.0027,
-        39.6702
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.567,
-        39.351,
-        67.322,
-        40.006
-      ],
-      "place": 8610,
-      "country": "UZ",
-      "localTrips": 2886514.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "sjl",
-      "name": "Sirdarya",
-      "kind": "zone",
-      "origin": {
-        "lon": 68.5054,
-        "lat": 40.8438
-      },
-      "center": [
-        68.5054,
-        40.8438
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        68.069,
-        40.133,
-        69.372,
-        41.099
-      ],
-      "place": 8611,
-      "country": "UZ",
-      "localTrips": 2788975.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kby",
-      "name": "Kamashi",
-      "kind": "zone",
-      "origin": {
-        "lon": 66.4652,
-        "lat": 38.8059
-      },
-      "center": [
-        66.4652,
-        38.8059
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        65.76,
-        37.989,
-        67.709,
-        39.166
-      ],
-      "place": 8612,
-      "country": "UZ",
-      "localTrips": 2539120.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "sxa",
-      "name": "Shakhrixan",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.0571,
-        "lat": 40.7091
-      },
-      "center": [
-        72.0571,
-        40.7091
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        71.46,
-        40.587,
-        72.442,
-        41.033
-      ],
-      "place": 8613,
-      "country": "UZ",
-      "localTrips": 2032862.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kge",
-      "name": "Kurgantepa",
-      "kind": "zone",
-      "origin": {
-        "lon": 72.644,
-        "lat": 40.718
-      },
-      "center": [
-        72.76286,
-        40.73396
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        72.068,
-        40.367,
-        73.239,
-        40.922
-      ],
-      "place": 8614,
-      "country": "UZ",
-      "localTrips": 2495680.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kci",
-      "name": "Khatirchi",
-      "kind": "zone",
-      "origin": {
-        "lon": 65.6603,
-        "lat": 40.0367
-      },
-      "center": [
-        65.6603,
-        40.0367
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        64.563,
-        39.387,
-        66.802,
-        41.13
-      ],
-      "place": 8615,
-      "country": "UZ",
-      "localTrips": 2656999.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "gij",
-      "name": "Gijduvan",
-      "kind": "zone",
-      "origin": {
-        "lon": 64.6846,
-        "lat": 40.0993
-      },
-      "center": [
-        64.6846,
-        40.0993
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        63.659,
-        39.882,
-        65.403,
-        40.972
-      ],
-      "place": 8617,
-      "country": "UZ",
-      "localTrips": 2130880.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "ksp",
-      "name": "Kushtepa",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.752,
-        "lat": 40.4667
-      },
-      "center": [
-        71.752,
-        40.4667
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        71.348,
-        40.384,
-        72.226,
-        40.764
-      ],
-      "place": 8618,
-      "country": "UZ",
-      "localTrips": 2068594.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kbz",
-      "name": "Kasan",
-      "kind": "zone",
-      "origin": {
-        "lon": 65.7737,
-        "lat": 38.8593
-      },
-      "center": [
-        65.5859,
-        39.04068
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        64.272,
-        38.201,
-        66.101,
-        39.588
-      ],
-      "place": 8619,
-      "country": "UZ",
-      "localTrips": 2212632.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "trm",
-      "name": "Termez",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.2956,
-        "lat": 37.2389
-      },
-      "center": [
-        67.2956,
-        37.2389
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.477,
-        37.163,
-        67.865,
-        37.809
-      ],
-      "place": 8620,
-      "country": "UZ",
-      "localTrips": 2390034.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "bva",
-      "name": "Buvayda",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.1374,
-        "lat": 40.5564
-      },
-      "center": [
-        71.08501,
-        40.6385
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        70.619,
-        40.297,
-        71.297,
-        40.777
-      ],
-      "place": 8621,
-      "country": "UZ",
-      "localTrips": 2322056.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "ttk",
-      "name": "Turtkul",
-      "kind": "zone",
-      "origin": {
-        "lon": 61.0222,
-        "lat": 41.5464
-      },
-      "center": [
-        61.0222,
-        41.5464
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        60.215,
-        40.935,
-        62.476,
-        43.133
-      ],
-      "place": 8622,
-      "country": "UZ",
-      "localTrips": 2094936.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "frg",
-      "name": "Fergana",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.8456,
-        "lat": 40.3591
-      },
-      "center": [
-        71.8456,
-        40.3591
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        70.929,
-        39.856,
-        72.112,
-        40.498
-      ],
-      "place": 8623,
-      "country": "UZ",
-      "localTrips": 1986749.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "bdt",
-      "name": "Bukhara",
-      "kind": "zone",
-      "origin": {
-        "lon": 64.4304,
-        "lat": 39.7684
-      },
-      "center": [
-        64.4304,
-        39.7684
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        62.115,
-        39.274,
-        64.813,
-        41.102
-      ],
-      "place": 8624,
-      "country": "UZ",
-      "localTrips": 2480713.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "pyk",
-      "name": "Payarik",
-      "kind": "zone",
-      "origin": {
-        "lon": 66.7516,
-        "lat": 39.8757
-      },
-      "center": [
-        66.7516,
-        39.8757
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.149,
-        39.719,
-        67.1,
-        40.641
-      ],
-      "place": 8625,
-      "country": "UZ",
-      "localTrips": 1920980.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "nuk",
-      "name": "Nukus",
-      "kind": "zone",
-      "origin": {
-        "lon": 59.621,
-        "lat": 42.4603
-      },
-      "center": [
-        59.621,
-        42.4603
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        58.597,
-        42.257,
-        60.014,
-        43.419
-      ],
-      "place": 8626,
-      "country": "UZ",
-      "localTrips": 2228520.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "atx",
-      "name": "Altiarik",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.4794,
-        "lat": 40.377
-      },
-      "center": [
-        71.4794,
-        40.377
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        71.008,
-        40.268,
-        71.664,
-        40.714
-      ],
-      "place": 8627,
-      "country": "UZ",
-      "localTrips": 1847650.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "bdv",
-      "name": "Besharik",
-      "kind": "zone",
-      "origin": {
-        "lon": 70.6108,
-        "lat": 40.4398
-      },
-      "center": [
-        70.6108,
-        40.4398
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        70.304,
-        40.159,
-        71.064,
-        40.652
-      ],
-      "place": 8628,
-      "country": "UZ",
-      "localTrips": 1506673.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kca",
-      "name": "Karshi",
-      "kind": "zone",
-      "origin": {
-        "lon": 65.7933,
-        "lat": 38.8326
-      },
-      "center": [
-        65.7933,
-        38.8326
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        65.116,
-        38.231,
-        66.088,
-        38.964
-      ],
-      "place": 8629,
-      "country": "UZ",
-      "localTrips": 1515391.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kku",
-      "name": "Kattakurgan",
-      "kind": "zone",
-      "origin": {
-        "lon": 66.2503,
-        "lat": 39.9025
-      },
-      "center": [
-        66.2503,
-        39.9025
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        65.168,
-        39.686,
-        66.487,
-        40.343
-      ],
-      "place": 8631,
-      "country": "UZ",
-      "localTrips": 1363753.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "urt",
-      "name": "Urgut",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.2385,
-        "lat": 39.4203
-      },
-      "center": [
-        67.2385,
-        39.4203
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.836,
-        39.212,
-        67.548,
-        39.642
-      ],
-      "place": 8632,
-      "country": "UZ",
-      "localTrips": 1458309.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kcb",
-      "name": "Khanka",
-      "kind": "zone",
-      "origin": {
-        "lon": 60.7886,
-        "lat": 41.4742
-      },
-      "center": [
-        60.7886,
-        41.4742
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        60.355,
-        40.532,
-        62.443,
-        41.561
-      ],
-      "place": 8633,
-      "country": "UZ",
-      "localTrips": 1396836.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "sjm",
-      "name": "Sherabad",
-      "kind": "zone",
-      "origin": {
-        "lon": 67.0085,
-        "lat": 37.6715
-      },
-      "center": [
-        67.0085,
-        37.6715
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        66.47,
-        37.329,
-        67.543,
-        38.601
-      ],
-      "place": 8634,
-      "country": "UZ",
-      "localTrips": 1243244.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "akn",
-      "name": "Akhangaran",
-      "kind": "zone",
-      "origin": {
-        "lon": 70.0843,
-        "lat": 41.0057
-      },
-      "center": [
-        70.0843,
-        41.0057
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        69.39,
-        40.681,
-        71.293,
-        42.314
-      ],
-      "place": 8635,
-      "country": "UZ",
-      "localTrips": 1037220.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "cbv",
-      "name": "Chust",
-      "kind": "zone",
-      "origin": {
-        "lon": 71.2312,
-        "lat": 40.9967
-      },
-      "center": [
-        71.2312,
-        40.9967
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        70.363,
-        40.624,
-        71.423,
-        41.49
-      ],
-      "place": 8636,
-      "country": "UZ",
-      "localTrips": 1355569.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "pse",
-      "name": "Pskent",
-      "kind": "zone",
-      "origin": {
-        "lon": 69.609,
-        "lat": 40.8438
-      },
-      "center": [
-        69.34171,
-        40.8951
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        68.613,
-        40.583,
-        69.845,
-        41.158
-      ],
-      "place": 8637,
-      "country": "UZ",
-      "localTrips": 1022832.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "kcc",
-      "name": "Karakul",
-      "kind": "zone",
-      "origin": {
-        "lon": 63.8526,
-        "lat": 39.5006
-      },
-      "center": [
-        63.8526,
-        39.5006
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        62.333,
-        38.941,
-        64.658,
-        40.406
-      ],
-      "place": 8638,
-      "country": "UZ",
-      "localTrips": 509798.0,
-      "realm": "central-asia"
-    },
-    {
       "id": "alm",
       "name": "Almaty",
       "origin": {
@@ -161177,58 +157832,6 @@
       "place": 8669,
       "country": "KZ",
       "localTrips": 2317673.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "ckc",
-      "name": "Chirakchi",
-      "kind": "zone",
-      "origin": {
-        "lon": 66.8267,
-        "lat": 39.0639
-      },
-      "center": [
-        66.5758,
-        39.03341
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        65.789,
-        38.832,
-        67.688,
-        39.428
-      ],
-      "place": 8670,
-      "country": "UZ",
-      "localTrips": 1802197.0,
-      "realm": "central-asia"
-    },
-    {
-      "id": "psd",
-      "name": "Pastdargom",
-      "kind": "zone",
-      "origin": {
-        "lon": 66.6657,
-        "lat": 39.7148
-      },
-      "center": [
-        66.6657,
-        39.7148
-      ],
-      "zoom": 10.5,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        65.191,
-        39.256,
-        66.895,
-        39.936
-      ],
-      "place": 8672,
-      "country": "UZ",
-      "localTrips": 1238803.0,
       "realm": "central-asia"
     },
     {
@@ -162236,6 +158839,1831 @@
       "country": "CN",
       "localTrips": 61030638.0,
       "realm": "cn-north"
+    },
+    {
+      "id": "ram",
+      "name": "Ramallah",
+      "origin": {
+        "lon": 35.2268,
+        "lat": 31.7801
+      },
+      "center": [
+        35.2268,
+        31.7801
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        34.94,
+        31.444,
+        35.591,
+        32.214
+      ],
+      "place": 8719,
+      "country": "PS",
+      "localTrips": 2936941.0,
+      "realm": "levant"
+    },
+    {
+      "id": "jer",
+      "name": "Jerusalem",
+      "origin": {
+        "lon": 35.2068,
+        "lat": 31.7887
+      },
+      "center": [
+        35.2068,
+        31.7887
+      ],
+      "zoom": 11.2,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        34.813,
+        31.585,
+        35.252,
+        31.871
+      ],
+      "place": 8720,
+      "country": "IL",
+      "localTrips": 1817376.0,
+      "realm": "levant"
+    },
+    {
+      "id": "mou",
+      "name": "Mosul",
+      "origin": {
+        "lon": 43.1276,
+        "lat": 36.3414
+      },
+      "center": [
+        43.1276,
+        36.3414
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.749,
+        34.917,
+        43.565,
+        36.591
+      ],
+      "place": 8744,
+      "country": "IQ",
+      "localTrips": 6114781.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "erb",
+      "name": "Erbil",
+      "origin": {
+        "lon": 44.0533,
+        "lat": 36.1834
+      },
+      "center": [
+        44.0533,
+        36.1834
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.298,
+        35.423,
+        44.348,
+        36.449
+      ],
+      "place": 8746,
+      "country": "IQ",
+      "localTrips": 5161486.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "alh",
+      "name": "Al Hillah",
+      "origin": {
+        "lon": 44.2413,
+        "lat": 32.547
+      },
+      "center": [
+        44.2413,
+        32.547
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.015,
+        32.107,
+        44.647,
+        32.673
+      ],
+      "place": 8747,
+      "country": "IQ",
+      "localTrips": 4073614.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "kal",
+      "name": "Karbala",
+      "origin": {
+        "lon": 44.0295,
+        "lat": 32.616
+      },
+      "center": [
+        44.0295,
+        32.616
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.17,
+        32.134,
+        44.289,
+        32.866
+      ],
+      "place": 8750,
+      "country": "IQ",
+      "localTrips": 3223018.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "duo",
+      "name": "Duhok",
+      "origin": {
+        "lon": 42.98,
+        "lat": 36.865
+      },
+      "center": [
+        42.98,
+        36.865
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.355,
+        36.686,
+        43.314,
+        37.138
+      ],
+      "place": 8751,
+      "country": "IQ",
+      "localTrips": 2334741.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "alw",
+      "name": "Al-Diwaniya",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.9224,
+        "lat": 31.9866
+      },
+      "center": [
+        44.9224,
+        31.9866
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.388,
+        31.276,
+        45.82,
+        32.437
+      ],
+      "place": 8752,
+      "country": "IQ",
+      "localTrips": 3854539.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "akl",
+      "name": "Al-Kahla",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.1326,
+        "lat": 31.8489
+      },
+      "center": [
+        47.1326,
+        31.8489
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.3,
+        31.105,
+        47.888,
+        32.886
+      ],
+      "place": 8753,
+      "country": "IQ",
+      "localTrips": 3438402.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aly",
+      "name": "Al-Sulaymaniyah",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.3866,
+        "lat": 35.579
+      },
+      "center": [
+        45.3866,
+        35.579
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.616,
+        35.016,
+        45.918,
+        36.203
+      ],
+      "place": 8754,
+      "country": "IQ",
+      "localTrips": 3575392.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "bcj",
+      "name": "Balad",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.88,
+        "lat": 34.196
+      },
+      "center": [
+        43.88,
+        34.196
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.402,
+        33.628,
+        44.555,
+        35.386
+      ],
+      "place": 8755,
+      "country": "IQ",
+      "localTrips": 3480325.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "zak",
+      "name": "Zakho",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.6972,
+        "lat": 37.1419
+      },
+      "center": [
+        42.6972,
+        37.1419
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.325,
+        36.996,
+        43.206,
+        37.399
+      ],
+      "place": 8756,
+      "country": "IQ",
+      "localTrips": 1108711.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "asm",
+      "name": "Al-Samawa",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.2686,
+        "lat": 31.3074
+      },
+      "center": [
+        45.2686,
+        31.3074
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.791,
+        29.04,
+        46.666,
+        31.773
+      ],
+      "place": 8757,
+      "country": "IQ",
+      "localTrips": 2776598.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "tlf",
+      "name": "Telafar",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.4549,
+        "lat": 36.3765
+      },
+      "center": [
+        42.4549,
+        36.3765
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.186,
+        35.006,
+        42.919,
+        37.079
+      ],
+      "place": 8758,
+      "country": "IQ",
+      "localTrips": 2187179.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aas",
+      "name": "Al-Nasiriya",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.2404,
+        "lat": 31.067
+      },
+      "center": [
+        46.2404,
+        31.067
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.643,
+        30.781,
+        46.876,
+        31.601
+      ],
+      "place": 8759,
+      "country": "IQ",
+      "localTrips": 2724943.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aki",
+      "name": "Al-Khalis",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.5202,
+        "lat": 33.8538
+      },
+      "center": [
+        44.5202,
+        33.8538
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.266,
+        33.557,
+        45.82,
+        35.187
+      ],
+      "place": 8760,
+      "country": "IQ",
+      "localTrips": 3021232.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahs",
+      "name": "Al-Hashimiya",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.6854,
+        "lat": 32.2968
+      },
+      "center": [
+        44.6854,
+        32.2968
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.95,
+        32.08,
+        45.178,
+        33.105
+      ],
+      "place": 8761,
+      "country": "IQ",
+      "localTrips": 3434476.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "afl",
+      "name": "Al-Falluja",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.7702,
+        "lat": 33.3596
+      },
+      "center": [
+        43.7702,
+        33.3596
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.492,
+        32.758,
+        44.182,
+        33.739
+      ],
+      "place": 8762,
+      "country": "IQ",
+      "localTrips": 1733515.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "azu",
+      "name": "Al-Zubair",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.7119,
+        "lat": 30.3902
+      },
+      "center": [
+        47.7119,
+        30.3902
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.51,
+        29.085,
+        47.992,
+        30.764
+      ],
+      "place": 8763,
+      "country": "IQ",
+      "localTrips": 1384435.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aht",
+      "name": "Al-Shatra",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.169,
+        "lat": 31.4104
+      },
+      "center": [
+        46.169,
+        31.4104
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.906,
+        31.101,
+        46.626,
+        31.709
+      ],
+      "place": 8764,
+      "country": "IQ",
+      "localTrips": 1435944.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aqn",
+      "name": "Al-Qurna",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.4325,
+        "lat": 31.0156
+      },
+      "center": [
+        47.4325,
+        31.0156
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        47.071,
+        30.573,
+        47.709,
+        31.307
+      ],
+      "place": 8765,
+      "country": "IQ",
+      "localTrips": 1288190.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "sqa",
+      "name": "Suq Al-Shoyokh",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.4714,
+        "lat": 30.887
+      },
+      "center": [
+        46.4714,
+        30.887
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.148,
+        30.513,
+        47.161,
+        31.162
+      ],
+      "place": 8766,
+      "country": "IQ",
+      "localTrips": 1207239.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahi",
+      "name": "Al-Hawiga",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.7806,
+        "lat": 35.3255
+      },
+      "center": [
+        43.7806,
+        35.3255
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.329,
+        34.957,
+        44.483,
+        35.875
+      ],
+      "place": 8768,
+      "country": "IQ",
+      "localTrips": 1051872.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "tke",
+      "name": "Tilkaef",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.12,
+        "lat": 36.49
+      },
+      "center": [
+        43.12,
+        36.49
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.722,
+        36.373,
+        43.298,
+        36.788
+      ],
+      "place": 8769,
+      "country": "IQ",
+      "localTrips": 286187.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "aqr",
+      "name": "Aqra",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.8691,
+        "lat": 36.7281
+      },
+      "center": [
+        43.8691,
+        36.7281
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.103,
+        35.794,
+        45.405,
+        37.341
+      ],
+      "place": 8770,
+      "country": "IQ",
+      "localTrips": 3489077.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ard",
+      "name": "Al-Ramadi",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.3093,
+        "lat": 33.4203
+      },
+      "center": [
+        43.3093,
+        33.4203
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.075,
+        32.596,
+        43.837,
+        35.175
+      ],
+      "place": 8771,
+      "country": "IQ",
+      "localTrips": 2846202.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "cmm",
+      "name": "Chamchamal",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.8269,
+        "lat": 35.5353
+      },
+      "center": [
+        44.8269,
+        35.5353
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.562,
+        34.939,
+        45.459,
+        35.915
+      ],
+      "place": 8772,
+      "country": "IQ",
+      "localTrips": 277511.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "asi",
+      "name": "Al-Shirqat",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.2337,
+        "lat": 35.5178
+      },
+      "center": [
+        43.2337,
+        35.5178
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.829,
+        35.216,
+        43.521,
+        35.717
+      ],
+      "place": 8773,
+      "country": "IQ",
+      "localTrips": 659192.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "amh",
+      "name": "Al-Manathera",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.492,
+        "lat": 31.804
+      },
+      "center": [
+        44.492,
+        31.804
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        44.295,
+        31.578,
+        44.612,
+        31.966
+      ],
+      "place": 8775,
+      "country": "IQ",
+      "localTrips": 707626.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "akm",
+      "name": "Al-Kaim",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.988,
+        "lat": 34.3926
+      },
+      "center": [
+        40.988,
+        34.3926
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.787,
+        33.734,
+        41.65,
+        35.079
+      ],
+      "place": 8776,
+      "country": "IQ",
+      "localTrips": 484373.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "hlb",
+      "name": "Halabcha",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.9921,
+        "lat": 35.177
+      },
+      "center": [
+        45.9921,
+        35.177
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.661,
+        34.875,
+        46.37,
+        35.877
+      ],
+      "place": 8777,
+      "country": "IQ",
+      "localTrips": 669569.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "ahd",
+      "name": "Al-Hamdaniya",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.38,
+        "lat": 36.27
+      },
+      "center": [
+        43.38,
+        36.27
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.148,
+        35.946,
+        43.753,
+        36.419
+      ],
+      "place": 8779,
+      "country": "IQ",
+      "localTrips": 291248.0,
+      "realm": "iraq"
+    },
+    {
+      "id": "kuw",
+      "name": "Kuwait City",
+      "origin": {
+        "lon": 48.0174,
+        "lat": 29.3315
+      },
+      "center": [
+        48.0174,
+        29.3315
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.531,
+        28.659,
+        48.425,
+        29.505
+      ],
+      "place": 8780,
+      "country": "KW",
+      "localTrips": 13963347.0,
+      "realm": "gulf"
+    },
+    {
+      "id": "brm",
+      "name": "Bar_Elahmadi",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.1659,
+        "lat": 28.8717
+      },
+      "center": [
+        48.1659,
+        28.8717
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.703,
+        28.506,
+        48.451,
+        30.122
+      ],
+      "place": 8781,
+      "country": "KW",
+      "localTrips": 295021.0,
+      "realm": "gulf"
+    },
+    {
+      "id": "doh",
+      "name": "Doha",
+      "origin": {
+        "lon": 51.5277,
+        "lat": 25.2787
+      },
+      "center": [
+        51.5277,
+        25.2787
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        50.869,
+        24.7,
+        51.651,
+        25.674
+      ],
+      "place": 8782,
+      "country": "QA",
+      "localTrips": 8826073.0,
+      "realm": "gulf"
+    },
+    {
+      "id": "xah",
+      "name": "75",
+      "kind": "zone",
+      "origin": {
+        "lon": 51.5423,
+        "lat": 25.7329
+      },
+      "center": [
+        51.5423,
+        25.7329
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        50.729,
+        24.452,
+        51.681,
+        26.177
+      ],
+      "place": 8783,
+      "country": "QA",
+      "localTrips": 575398.0,
+      "realm": "gulf"
+    },
+    {
+      "id": "mli",
+      "name": "Malita",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.612,
+        "lat": 6.4146
+      },
+      "center": [
+        125.612,
+        6.4146
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.31,
+        5.347,
+        125.734,
+        6.535
+      ],
+      "place": 8828,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "cyt",
+      "name": "City of Tarlac",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.6029,
+        "lat": 15.508
+      },
+      "center": [
+        120.6029,
+        15.508
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.143,
+        15.226,
+        121.304,
+        16.152
+      ],
+      "place": 8829,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "dgu",
+      "name": "Dagupan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3421,
+        "lat": 16.0497
+      },
+      "center": [
+        120.3421,
+        16.0497
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.025,
+        15.908,
+        120.663,
+        16.505
+      ],
+      "place": 8830,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cby",
+      "name": "Cabanatuan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.9586,
+        "lat": 15.4752
+      },
+      "center": [
+        120.9586,
+        15.4752
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.716,
+        15.226,
+        122.262,
+        16.528
+      ],
+      "place": 8831,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cgy",
+      "name": "Cagayan de Oro City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.6309,
+        "lat": 8.4756
+      },
+      "center": [
+        124.6309,
+        8.4756
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.265,
+        7.838,
+        125.316,
+        8.643
+      ],
+      "place": 8832,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "cya",
+      "name": "City of Tagum",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.7944,
+        "lat": 7.4609
+      },
+      "center": [
+        125.7944,
+        7.4609
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.356,
+        7.292,
+        126.618,
+        8.083
+      ],
+      "place": 8833,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "pty",
+      "name": "Puerto Princesa City",
+      "kind": "zone",
+      "origin": {
+        "lon": 118.7428,
+        "lat": 9.7434
+      },
+      "center": [
+        118.7428,
+        9.7434
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        116.91,
+        7.488,
+        121.254,
+        12.389
+      ],
+      "place": 8834,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cys",
+      "name": "City of Santiago",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.55,
+        "lat": 16.6906
+      },
+      "center": [
+        121.55,
+        16.6906
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.204,
+        15.736,
+        122.548,
+        17.161
+      ],
+      "place": 8835,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "pgd",
+      "name": "Pagadian City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.4423,
+        "lat": 7.8261
+      },
+      "center": [
+        123.4423,
+        7.8261
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.761,
+        7.249,
+        123.685,
+        8.13
+      ],
+      "place": 8836,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "jol",
+      "name": "Jolo",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.0037,
+        "lat": 6.058
+      },
+      "center": [
+        121.0037,
+        6.058
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.823,
+        5.76,
+        122.426,
+        6.927
+      ],
+      "place": 8837,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "cyv",
+      "name": "City of Valencia",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.0932,
+        "lat": 7.9072
+      },
+      "center": [
+        125.0932,
+        7.9072
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.61,
+        7.385,
+        125.463,
+        8.355
+      ],
+      "place": 8838,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "orm",
+      "name": "Ormoc City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.6019,
+        "lat": 11.0131
+      },
+      "center": [
+        124.6019,
+        11.0131
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.126,
+        10.567,
+        124.901,
+        12.103
+      ],
+      "place": 8840,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "cyb",
+      "name": "City of Bayugan",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.7439,
+        "lat": 8.7112
+      },
+      "center": [
+        125.7439,
+        8.7112
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.162,
+        7.9,
+        126.478,
+        8.901
+      ],
+      "place": 8842,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "cyu",
+      "name": "City of Urdaneta",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5732,
+        "lat": 15.984
+      },
+      "center": [
+        120.5732,
+        15.984
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.346,
+        15.704,
+        120.94,
+        16.219
+      ],
+      "place": 8843,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "lty",
+      "name": "Lucena City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.6113,
+        "lat": 13.9352
+      },
+      "center": [
+        121.6113,
+        13.9352
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.22,
+        13.797,
+        122.057,
+        14.114
+      ],
+      "place": 8844,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "ngc",
+      "name": "Naga City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.1897,
+        "lat": 13.6326
+      },
+      "center": [
+        123.1897,
+        13.6326
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.534,
+        13.436,
+        123.45,
+        14.148
+      ],
+      "place": 8846,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cyk",
+      "name": "City of Koronadal",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.8406,
+        "lat": 6.4795
+      },
+      "center": [
+        124.8406,
+        6.4795
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.356,
+        5.99,
+        125.139,
+        6.775
+      ],
+      "place": 8847,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "oto",
+      "name": "Sibalom",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.0129,
+        "lat": 10.7932
+      },
+      "center": [
+        122.0129,
+        10.7932
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.893,
+        10.388,
+        122.351,
+        11.377
+      ],
+      "place": 8848,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "cyc",
+      "name": "City of Calapan",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.1806,
+        "lat": 13.4119
+      },
+      "center": [
+        121.1806,
+        13.4119
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.999,
+        12.638,
+        121.577,
+        13.918
+      ],
+      "place": 8850,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cyx",
+      "name": "City of Tabaco",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.7303,
+        "lat": 13.3547
+      },
+      "center": [
+        123.7303,
+        13.3547
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.262,
+        12.97,
+        123.871,
+        13.542
+      ],
+      "place": 8851,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "cyg",
+      "name": "City of Catbalogan",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.888,
+        "lat": 11.771
+      },
+      "center": [
+        124.888,
+        11.771
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.605,
+        11.445,
+        125.592,
+        12.705
+      ],
+      "place": 8852,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "ssy",
+      "name": "San Carlos City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3576,
+        "lat": 15.9266
+      },
+      "center": [
+        120.3576,
+        15.9266
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.767,
+        15.069,
+        120.453,
+        16.02
+      ],
+      "place": 8853,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "vga",
+      "name": "Vigan",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.4472,
+        "lat": 17.1924
+      },
+      "center": [
+        120.4472,
+        17.1924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.325,
+        16.971,
+        121.019,
+        17.879
+      ],
+      "place": 8854,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "bgy",
+      "name": "Bago City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.8357,
+        "lat": 10.5327
+      },
+      "center": [
+        122.8357,
+        10.5327
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.776,
+        9.898,
+        123.214,
+        10.614
+      ],
+      "place": 8855,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "rxs",
+      "name": "Roxas City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.7542,
+        "lat": 11.5835
+      },
+      "center": [
+        122.7542,
+        11.5835
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.175,
+        11.009,
+        123.379,
+        11.664
+      ],
+      "place": 8856,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "cfm",
+      "name": "City of Masbate",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.6244,
+        "lat": 12.3747
+      },
+      "center": [
+        123.6244,
+        12.3747
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.838,
+        11.702,
+        124.116,
+        13.192
+      ],
+      "place": 8857,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "dtx",
+      "name": "Daet",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.9515,
+        "lat": 14.1152
+      },
+      "center": [
+        122.9515,
+        14.1152
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.28,
+        13.819,
+        123.133,
+        14.513
+      ],
+      "place": 8858,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "iln",
+      "name": "Iligan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.243,
+        "lat": 8.2401
+      },
+      "center": [
+        124.243,
+        8.2401
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.883,
+        7.928,
+        124.586,
+        8.434
+      ],
+      "place": 8859,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "dtu",
+      "name": "Datu Odin Sinsuat",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.3156,
+        "lat": 7.0228
+      },
+      "center": [
+        124.3156,
+        7.0228
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.925,
+        6.678,
+        124.841,
+        7.259
+      ],
+      "place": 8860,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "bts",
+      "name": "Batangas City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.058,
+        "lat": 13.7635
+      },
+      "center": [
+        121.058,
+        13.7635
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.982,
+        13.508,
+        121.49,
+        13.889
+      ],
+      "place": 8861,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "msp",
+      "name": "Midsayap",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.5346,
+        "lat": 7.1931
+      },
+      "center": [
+        124.5346,
+        7.1931
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.32,
+        6.928,
+        124.902,
+        7.674
+      ],
+      "place": 8862,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "ctw",
+      "name": "City of Kidapawan",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.0848,
+        "lat": 7.0066
+      },
+      "center": [
+        125.0848,
+        7.0066
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.763,
+        6.712,
+        125.333,
+        7.472
+      ],
+      "place": 8863,
+      "country": "PH",
+      "realm": "mindanao"
+    },
+    {
+      "id": "cyy",
+      "name": "City of Baybay",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.8064,
+        "lat": 10.6711
+      },
+      "center": [
+        124.8064,
+        10.6711
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.688,
+        10.42,
+        125.21,
+        11.258
+      ],
+      "place": 8865,
+      "country": "PH",
+      "realm": "visayas"
+    },
+    {
+      "id": "ilt",
+      "name": "Ilagan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.8746,
+        "lat": 17.1184
+      },
+      "center": [
+        121.8746,
+        17.1184
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.511,
+        16.915,
+        122.338,
+        17.589
+      ],
+      "place": 8866,
+      "country": "PH",
+      "realm": "luzon"
+    },
+    {
+      "id": "mad",
+      "name": "Madrid",
+      "origin": {
+        "lon": -3.6952,
+        "lat": 40.4578
+      },
+      "center": [
+        -3.6952,
+        40.4578
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        -4.603,
+        39.866,
+        -3.029,
+        41.184
+      ],
+      "place": 8892,
+      "country": "ES",
+      "realm": "iberia"
+    },
+    {
+      "id": "bar",
+      "name": "Barcelona",
+      "origin": {
+        "lon": 2.1532,
+        "lat": 41.384
+      },
+      "center": [
+        2.1532,
+        41.384
+      ],
+      "zoom": 11.2,
+      "utcOffset": 1,
+      "market": -1,
+      "box": [
+        1.336,
+        41.174,
+        2.803,
+        42.342
+      ],
+      "place": 8893,
+      "country": "ES",
+      "realm": "iberia"
     }
   ]
 }
