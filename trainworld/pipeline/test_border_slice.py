@@ -135,6 +135,46 @@ class TestBorderSlicePipeline(unittest.TestCase):
             res3 = seam_record.check(packs, bpath, net_commuting=npath)
             self.assertEqual(res3["stale"], {})
 
+    def test_shipped_net_commuting_table_is_valid(self):
+        net = borders.load_net_commuting()
+        share = float(net["max_feeder_share"])
+        self.assertGreater(share, 0.0)
+        self.assertLessEqual(share, 1.0)
+        rows = net.get("rows")
+        self.assertIsInstance(rows, list)
+        self.assertGreater(len(rows), 0)
+
+        # registry.json lists only the current world's cities; world_plan.json holds every pack's ISO-2.
+        plan_path = Path(__file__).resolve().parent / "world_plan.json"
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        pack_country = {m["id"]: (m.get("iso2") or "").upper() for m in plan["metros"]}
+        countries = set(pack_country.values())
+
+        seen_keys = set()
+        for r in rows:
+            hubs = r.get("hubs")
+            self.assertIsInstance(hubs, list)
+            self.assertGreater(len(hubs), 0)
+            self.assertEqual(len(hubs), len(set(hubs)), f"duplicate hub in {r}")
+            fc = r["from_country"]
+            tc = r["to_country"]
+            self.assertTrue(len(fc) == 2 and fc.isupper(), f"invalid from_country {fc!r}")
+            self.assertTrue(len(tc) == 2 and tc.isupper(), f"invalid to_country {tc!r}")
+            self.assertNotEqual(fc, tc)
+            self.assertNotEqual(tc, "MC", "Monaco stays inside Nice (no Monaco row)")
+            self.assertIn(fc, countries, f"from_country {fc} missing from world_plan.json")
+            for h in hubs:
+                self.assertIn(h, pack_country, f"hub pack {h} missing from world_plan.json")
+                self.assertEqual(pack_country[h], tc, f"hub pack {h} country mismatch")
+            self.assertGreater(float(r["workers"]), 0.0)
+            self.assertIsInstance(r.get("year"), int)
+            self.assertTrue(str(r.get("source") or "").strip())
+            if "max_km" in r and r["max_km"] is not None:
+                self.assertGreater(float(r["max_km"]), 0.0)
+            key = borders.net_row_key(r)
+            self.assertNotIn(key, seen_keys, f"duplicate row key {key}")
+            seen_keys.add(key)
+
 
 if __name__ == "__main__":
     unittest.main()

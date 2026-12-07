@@ -823,4 +823,23 @@ mod tests {
             vec![("BE->lum".into(), 0.0), ("FR->lum".into(), 10_000.0)]
         );
     }
+
+    #[test]
+    fn shipped_net_commuting_json_parses_cleanly() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../pipeline/net_commuting.json");
+        let net = load_net_commuting(path);
+        assert!(net.max_feeder_share > 0.0 && net.max_feeder_share <= 1.0);
+        assert!(!net.rows.is_empty(), "shipped net_commuting.json should have populated rows");
+        let mut keys = HashSet::new();
+        for row in &net.rows {
+            assert!(!row.hubs.is_empty());
+            assert_eq!(row.from_country.len(), 2);
+            let tc = row.to_country.as_deref().expect("shipped row should specify to_country");
+            assert_eq!(tc.len(), 2);
+            assert_ne!(tc, row.from_country);
+            assert_ne!(tc, "MC", "Monaco stays inside Nice");
+            assert!(row.workers > 0.0);
+            assert!(keys.insert(row_key(row)), "duplicate row key {}", row_key(row));
+        }
+    }
 }

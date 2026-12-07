@@ -1,5 +1,22 @@
 {
-  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Empty rows list leaves every pack bit-identical.",
+  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Monaco stays inside Nice (no Monaco row). Pending web fetch (notes/T-4053.md): STATEC/IGSS BE->LU and DE->LU, BFS GGS Swiss cantons, DSEC CN->MO.",
   "max_feeder_share": 0.5,
-  "rows": []
+  "rows": [
+    {
+      "hubs": ["lum"],
+      "from_country": "FR",
+      "to_country": "LU",
+      "workers": 108016,
+      "year": 2022,
+      "source": "INSEE MOBPRO 2022 (data/raw/tier0/france/insee_2022_jobs_by_commune_of_work.csv, sum of all 98 LU work-commune rows; notes/T-4053.md)"
+    },
+    {
+      "hubs": ["hon"],
+      "from_country": "CN",
+      "to_country": "HK",
+      "workers": 25300,
+      "year": 2017,
+      "source": "Hong Kong Planning Department Cross-boundary Travel Survey 2017 (Northbound Southbound 2017, data.gov.hk: 25,300 mainland residents working in HK, 24,900 in Shenzhen; notes/T-3484.md)"
+    }
+  ]
 }
