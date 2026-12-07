@@ -53,13 +53,12 @@ import twpaths  # noqa: E402
 
 
 def ledger_path():
-    return twpaths.maps() / "cores.json"
+    return twpaths.ledgers()["cores"]
 
 
 def waiting_path():
     # Its own file, not a key in the ledger: an older copy of this script rewrites the ledger with only the keys it knows.
-    p = ledger_path()
-    return p.with_name(p.stem + "-waiting.json")
+    return twpaths.ledgers()["waiting"]
 
 
 MACHINE = 16
