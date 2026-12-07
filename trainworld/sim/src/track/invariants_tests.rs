@@ -344,3 +344,125 @@ fn synthetic_network_lines_hold_and_time() {
     eprintln!("T-5477: {} lines, {ms:.3} ms a line", lines.len());
     eprintln!("T-5477: {} breaks", breaks.len());
 }
+
+/// T-5540: track delete (including while services are owed), toggle two-way + preview, and crossover + track-count
+/// rebuild with stub turns never trigger an I0 dead derived id read.
+#[test]
+fn t5540_no_i0_dead_derived_across_edits_and_previews() {
+    let assert_no_i0 = |step: &str| {
+        let i0: Vec<_> = invariants::take_noted().0.into_iter().filter(|b| b.inv == "I0").collect();
+        assert!(i0.is_empty(), "{step}: {i0:?}");
+    };
+    let _ = invariants::take_noted();
+
+    // 1. Toggle two-way (preview + commit) and track-count change on a corridor with stub turns
+    let (mut t, _l, st) = corridor_line(2, &[500.0, 2500.0], false);
+    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
+    assert_eq!(t.set_station_upgrade(&[st[1]], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
+    let e = (0..t.w.net.edge_count() as u32)
+        .filter(|&e| t.w.net.edge_ok(e) && t.w.net.edge_tracks[e as usize] == 2)
+        .max_by(|&a, &b| t.w.net.edge_len[a as usize].total_cmp(&t.w.net.edge_len[b as usize]))
+        .unwrap();
+    let _ = t.track_way_effects(&[e], &[0], &[3]);
+    assert_eq!(t.set_tracks_way(&[e], &[0], &[3]), 0, "{}", t.issue_text());
+    let _ = t.line_polylines();
+    assert_no_i0("toggle two-way");
+
+    // Add a track and undo it while stub turns exist, reading polylines after each edit
+    assert!(!t.w.net.stub_moves().is_empty(), "precondition: corridor with terminal crossover has stub turns");
+    assert_eq!(t.add_track(&[e], 1), 0, "{}", t.issue_text());
+    let _ = t.line_polylines();
+    assert_eq!(t.undo(), 0);
+    let _ = t.line_polylines();
+    assert_no_i0("add_track + undo with stub turns");
+
+    // 2. Track delete with owed services: queries while owed and after settle_owed must not read dead derived ids,
+    // and L2 must not remain stale once settled.
+    let (mut d, _ld, _) = corridor_line(4, &[500.0, 2000.0, 3500.0], false);
+    let mid = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.node_ok(n) && d.w.net.node_x[n as usize] > 4000.0).unwrap();
+    let ext = [1.0, mid as f64, d.w.net.node_x[mid as usize], d.w.net.node_y[mid as usize], 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
+    assert_eq!(d.add_route(&ext, &[], 4, false), 0, "{}", d.issue_text());
+    let tail = (0..d.w.net.edge_count() as u32)
+        .find(|&e| d.w.net.edge_ok(e) && d.w.net.node_x[d.w.net.edge_b[e as usize] as usize].max(d.w.net.node_x[d.w.net.edge_a[e as usize] as usize]) > 5000.0)
+        .unwrap();
+    assert_eq!(d.add_station_as(3, tail, 5000.0, 0.0, 120, "S3".into(), 0, 4, 5000.0, 0.0), 0, "{}", d.issue_text());
+    let s3 = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.is_station(n) && d.w.net.station_name(n) == "S3").unwrap();
+    let s0 = (0..d.w.net.node_count() as u32).find(|&n| d.w.net.is_station(n) && d.w.net.station_name(n) == "S0").unwrap();
+    let l2 = d.new_line_id();
+    assert_eq!(d.set_line_with_trains(l2, &[s0, s3], 4, 2, 1, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", d.issue_text());
+    d.w.gap_on = true;
+    assert_eq!(d.delete_edge(tail), 0, "{}", d.issue_text());
+    assert!(d.w.owes(), "delete_edge must leave services owed when gap_on is enabled");
+    let _ = d.line_polylines();
+    let _ = d.line_stretch_speeds(l2);
+    let _ = d.line_related(l2, &[]);
+    assert_no_i0("delete_edge while owed");
+    d.w.settle_owed();
+    assert!(!d.w.owes());
+    assert!(!d.w.svc.lines[l2 as usize].stale(&d.w.net), "L2 must not stay stale after settle_owed");
+    assert!(!d.line_polylines().is_empty(), "surviving line must remain drawn after settle_owed");
+    let _ = d.line_stretch_speeds(l2);
+    assert_no_i0("delete_edge after settle_owed");
+}
+
+/// T-5540: an edit that takes away the derived ids of a piece only a line's return run (run 1) runs over, the line
+/// keeping no return (`line_back`), leaves no stale service and no I0 read. (The edit's reroute keeps a return again,
+/// so `Touch::backs` names the line here as well as `lines_touched`'s own run 1 check; the debug assertion in
+/// `services_begin` fails the test if neither does.)
+#[test]
+fn t5540_run1_only_piece_edit_rebuilds_line() {
+    let _ = invariants::take_noted();
+    let mut t = api();
+    // Double track A(500,0) - ja(1000,0) - N(3000,0) - jb(5000,0) - B(5500,0), and a double-track bypass from ja to jb
+    // through S(3000,-500)
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
+    let ja = (0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && (t.w.net.node_x[n as usize] - 1000.0).abs() < 1.0).unwrap();
+    assert_eq!(t.add_route(&[1.0, ja as f64, 1000.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
+    let jb = (0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && (t.w.net.node_x[n as usize] - 5000.0).abs() < 1.0).unwrap();
+    assert_eq!(t.add_route(&[1.0, jb as f64, 5000.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
+    let bot = [1.0, ja as f64, 1000.0, 0.0, 0.0, 1.0, jb as f64, 5000.0, 0.0, 0.0];
+    let bot_pis = [2000.0, -500.0, 0.0, 0.0, 4000.0, -500.0, 0.0, 0.0];
+    assert_eq!(t.add_route(&bot, &bot_pis, 2, false), 0, "{}", t.issue_text());
+    let e_a = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_vertices(e).iter().all(|v| v.x <= 1001.0)).unwrap();
+    let e_n = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_a[e as usize] == ja && t.w.net.edge_b[e as usize] == jb && t.w.net.edge_vertices(e).iter().all(|v| v.y.abs() < 1.0)).unwrap();
+    let e_b = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_vertices(e).iter().all(|v| v.x >= 4999.0)).unwrap();
+    let bypass = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_vertices(e).iter().any(|v| v.y < -100.0)).unwrap();
+    assert_eq!(t.add_station_as(3, e_a, 500.0, 0.0, 120, "A".into(), 0, 2, 500.0, 0.0), 0, "{}", t.issue_text());
+    assert_eq!(t.add_station_as(3, e_n, 3000.0, 0.0, 120, "N".into(), 0, 2, 3000.0, 0.0), 0, "{}", t.issue_text());
+    assert_eq!(t.add_station_as(3, e_b, 5500.0, 0.0, 120, "B".into(), 0, 2, 5500.0, 0.0), 0, "{}", t.issue_text());
+    assert_eq!(t.add_station_as(3, bypass, 3000.0, -500.0, 120, "S".into(), 0, 2, 3000.0, -500.0), 0, "{}", t.issue_text());
+    let st = |t: &TrackApi, name: &str| (0..t.w.net.node_count() as u32).find(|&n| t.w.net.is_station(n) && t.w.net.station_name(n) == name).unwrap();
+    let (sa, sn, sb, ss) = (st(&t, "A"), st(&t, "N"), st(&t, "B"), st(&t, "S"));
+    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
+    assert_eq!(t.set_station_upgrade(&[sa], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
+    assert_eq!(t.set_station_upgrade(&[sb], super::upgrades::TERMINAL, true), 0, "{}", t.issue_text());
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[sa, sn, sb], 4, 2, 1, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issue_text());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());
+    // Run 1 pinned back via S; with its kept return dropped below, `back_run` routes it by those stops
+    let mut d = t.w.net.line_data(l).unwrap();
+    d.runs[1] = [sb, ss, sa].into_iter().map(super::runs::RunStop::auto).collect();
+    let back = super::net::CycleInput::on_track(&t.w.net, l, &mut d).expect("precondition: asymmetric cycle routes");
+    for rs in &mut d.runs[1] {
+        rs.pin = super::runs::Pin::Pinned;
+    }
+    assert_eq!(t.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }])), 0, "{}", t.issue_text());
+    // (the line's own turnbacks are laid as blueprints: built, it runs A to B rather than its built stretch)
+    assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
+    t.w.settle_owed();
+    t.w.net.line_back[l as usize] = None;
+    assert!(t.w.svc.lines[l as usize].ok, "precondition: line service built");
+    let run1: Vec<u32> = t.w.svc.lines[l as usize].runs[1].segs.iter().map(|p| t.w.net.d_piece(p.edge())).collect();
+    let e_bot = *run1.iter().find(|&&e| t.w.net.lines_on_edge(e).is_empty() && t.w.net.edge_vertices(e).iter().any(|v| v.y < -100.0)).unwrap_or_else(|| panic!("precondition: run 1 leaves run 0's pieces: {run1:?}"));
+    assert!(t.w.net.back_watch(&[e_bot]).is_empty(), "precondition: back_watch does not name l");
+    let old: Vec<u32> = t.w.svc.lines[l as usize].runs[1].segs.iter().map(|p| p.edge()).filter(|&d| t.w.net.d_piece(d) == e_bot).collect();
+
+    // A third track gives e_bot a new track block: the ids run 1 was built on go
+    assert_eq!(t.add_track(&[e_bot], 1), 0, "{}", t.issue_text());
+    t.w.settle_owed();
+    assert!(old.iter().any(|&d| !t.w.net.d_live(d)), "precondition: the edit takes away run 1's derived ids on e_bot");
+    assert!(!t.w.svc.lines[l as usize].stale(&t.w.net), "line service must be rebuilt when a run-1-only piece changes");
+    assert!(!t.line_polylines().is_empty(), "line must remain drawn");
+    let i0: Vec<_> = invariants::take_noted().0.into_iter().filter(|b| b.inv == "I0").collect();
+    assert!(i0.is_empty(), "zero I0 reads after editing run-1-only piece: {i0:?}");
+}

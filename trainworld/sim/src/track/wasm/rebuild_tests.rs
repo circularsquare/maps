@@ -814,8 +814,10 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
 #[test]
 fn t5009_wider_track_to_double_and_single() {
     use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::invariants;
     use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
     use crate::track::tracks::TrackRec;
+    let _ = invariants::take_noted();
 
     // 1. Blueprint 4-track piece with two anchor stations and a rail line -> Double, undo, then Single, undo
     let mut a = api();
@@ -921,6 +923,8 @@ fn t5009_wider_track_to_double_and_single() {
     assert_eq!(c.set_parts_tracks(&[e3], &[], 2), 0, "{}", c.issue_kinds());
     assert_eq!(c.w.net.edge_tracks[e3 as usize], 2);
     assert!(!c.w.net.drawn_by_track(e3), "3-track keeps standard running-side double");
+    let i0: Vec<_> = invariants::take_noted().0.into_iter().filter(|b| b.inv == "I0").collect();
+    assert!(i0.is_empty(), "T-5540: zero I0 dead derived id reads: {i0:?}");
 }
 
 /// T-5220: blueprint and rebuild track-count edits generalize across 1..=16 tracks (2 -> 4, 6 -> 4, 1 -> 4),

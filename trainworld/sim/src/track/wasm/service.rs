@@ -334,7 +334,7 @@ impl TrackApi {
         // moves: (in port, out port) -> line directions through it
         let mut moves: Vec<((usize, usize), Vec<(u32, u8)>)> = vec![];
         for (l, ls) in svc.lines.iter().enumerate() {
-            if !ls.running {
+            if !self.svc_live(ls) || !ls.running {
                 continue;
             }
             for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {

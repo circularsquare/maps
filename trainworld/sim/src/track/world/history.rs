@@ -1178,6 +1178,10 @@ impl TrackWorld {
         });
         self.svc.recut_only = der.recut_only.clone();
         let mut svc = self.svc.update_scoped(&self.net, &lines, &schedules, cap_dirty, Some((&der.edges, &cap_nodes)));
+        debug_assert!(
+            !self.svc.lines.iter().enumerate().any(|(l, s)| s.ok && self.net.line_ok(l as u32) && s.stale(&self.net)),
+            "a line's service holds track the edit took away (lines_touched missed it)"
+        );
         if let Some(d) = done {
             for (v, w) in [(&mut svc.rebuilt, d.rebuilt), (&mut svc.recomputed, d.recomputed), (&mut svc.shared, d.shared), (&mut svc.demand, d.demand)] {
                 v.extend(w);
@@ -1340,6 +1344,15 @@ impl TrackWorld {
             lines.extend(self.net.back_over(&der.edges));
         }
         lines.extend_from_slice(&t.backs);
+        // T-5540: a return run routed by its own stops with no way back kept (an exact line's) is in neither
+        // `lines_on_edge` (run 0) nor `back_watch` (kept returns): its built run says where it went
+        if !der.edges.is_empty() {
+            let net = &self.net;
+            lines.extend(self.svc.lines.iter().enumerate().filter(|(l, s)| {
+                s.ok && !s.is_bus() && s.live_runs() > 1 && net.line_ok(*l as u32)
+                    && s.runs[1].segs.iter().any(|p| !net.d_live(p.edge()) || der.moved.binary_search(&net.d_piece(p.edge())).is_ok())
+            }).map(|(l, _)| l as u32));
+        }
         if !t.stations.is_empty() {
             for l in 0..self.net.line_count() as u32 {
                 if self.net.line_ok(l) && self.net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok()) {

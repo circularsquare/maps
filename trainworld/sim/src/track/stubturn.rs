@@ -97,7 +97,13 @@ impl Network {
         if legs.is_empty() {
             return;
         }
-        let wrong = StubW { len: legs.iter().map(|&(p, _)| self.entry_len(p)).sum(), single: s, r: self.path_nodes(last).1 };
+        let leg_len = |p: PathEntry, t: TrackId| {
+            self.d_of(t, path_part(p)).map_or_else(
+                || self.edge_len[path_edge(p) as usize],
+                |d| { let (a, b, _) = self.d_window(d); b - a },
+            )
+        };
+        let wrong = StubW { len: legs.iter().map(|&(p, t)| leg_len(p, t)).sum(), single: s, r: self.path_nodes(last).1 };
         if walk.iter().all(|&p| runs(p)) && runs(out) {
             st.moves.push((last, flip(last)));
             st.moves.extend(walk.windows(2).map(|x| (flip(x[1]), flip(x[0]))));

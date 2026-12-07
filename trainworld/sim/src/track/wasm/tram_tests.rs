@@ -576,7 +576,9 @@ fn single_tram_and_high_speed_track_are_drawn_priced_and_saved() {
 #[test]
 fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     use crate::track::capacity::ResKind;
+    use crate::track::invariants;
     use crate::track::upgrades;
+    let _ = invariants::take_noted();
     let (mut a, stops) = tram_line();
     let t = stops[1];
     assert!((a.station_upgrade_cost(t, upgrades::TERMINAL) - 37.5).abs() < 1e-9, "{}", a.station_upgrade_cost(t, upgrades::TERMINAL));
@@ -606,6 +608,8 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     let r = (0..rail.w.net.node_count() as u32).find(|&n| rail.w.net.platform_len(n) > 0).unwrap();
     assert!((rail.station_upgrade_cost(r, upgrades::TERMINAL) - 37.5).abs() < 1e-9);
     assert!(rail.station_upgrade_cost(r, upgrades::PASSING) > passing, "rail track costs more than tram track");
+    let i0: Vec<_> = invariants::take_noted().0.into_iter().filter(|b| b.inv == "I0").collect();
+    assert!(i0.is_empty(), "T-5540: zero I0 dead derived id reads: {i0:?}");
 }
 
 /// T-4438: street tram track is capped at 60 km/h at ground; raised it is priced as tram track and runs at 75.

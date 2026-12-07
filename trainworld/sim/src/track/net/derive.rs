@@ -168,6 +168,8 @@ impl Network {
         pieces.extend_from_slice(&d.ways);
         pieces.sort_unstable();
         pieces.dedup();
+        // Clear old stub-turn legs before compile_piece frees TrackIds so nothing in the compile window reads dead ids via entry_track (I0).
+        self.stubs = Default::default();
         for &e in &pieces {
             self.compile_piece(e);
             self.derive_parts(e);
