@@ -394,11 +394,12 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     return brief, game_text
 
 
-def worker_env(run_dir, game, base=None, task=None):
+def worker_env(run_dir, tree, game, base=None, task=None):
     """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file.
-    TW_WORKER_STOP is where agent_cargo.py says it refused a run (T-5577); TW_WORKER_TASK names the notes file it checks."""
+    TW_WORKER_STOP is where agent_cargo.py says it refused a run (T-5577); TW_WORKER_TASK names the notes file it checks.
+    The write guard (twpaths.writable) lets the worker's Python change only its tree, scratch folder and a few shared files."""
     env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name,
-               TW_WORKER_STOP=str(Path(run_dir) / STOP_FLAG))
+               TW_WORKER_STOP=str(Path(run_dir) / STOP_FLAG), **{twpaths.WORKER_TREE: str(tree)})
     if task:
         env["TW_WORKER_TASK"] = task
     if game:
@@ -486,7 +487,7 @@ def run(a):
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
                                py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
                                note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
-        env = worker_env(run_dir, a.game, task=a.task)
+        env = worker_env(run_dir, tree, a.game, task=a.task)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
                                    cli_log=run_dir / "agy-cli.log", env=env)

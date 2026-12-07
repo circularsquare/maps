@@ -248,7 +248,7 @@ Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki
 - Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping.
 - In Bash, name paths inside your tree from the tree root: no `../` and no `/c/...`. The exceptions take main-tree paths: your scratch-folder scripts, `git -C <another tree> diff|log|show ...` and `git apply [-3] <patch under artifacts/trainworld/>`. Read a file outside your tree (artifacts, the main TASKS.md, data/, other trees) with the Read or Grep tool by its main-tree path.
 - Run commands from the tree root without `cd`, and never `cd` before git. No shell variables, `$?`, PIPESTATUS, loops or `sleep`: wait on a log with `node trainworld/checks/wait.mjs <file> <pattern> <seconds>`, and read exit codes from the tool result.
-- Run Python as `python` and checks as `node trainworld/checks/<check>.mjs`. Figure-diff outputs are named `figures-<name>`.
+- Run Python as `venv/Scripts/python.exe` (only the venv's python runs; it refuses deletes and writes outside your tree and scratch folder) and checks as `node trainworld/checks/<check>.mjs`. Figure-diff outputs are named `figures-<name>`.
 - Files you write go in your scratch folder (your brief names it), never the temp folder or `artifacts/<task>`.
 - One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
 - If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
@@ -522,7 +522,7 @@ def run(a):
         say("%s claude -p (model=%s, account=%d, timeout=%dm)" % (
             "resuming" if a.resume else "starting", a.model, a.account, a.timeout))
 
-        run_env = gemini_agent.worker_env(run_dir, a.game, base=claude_audit.clean_env(a.account), task=a.task)
+        run_env = gemini_agent.worker_env(run_dir, tree, a.game, base=claude_audit.clean_env(a.account), task=a.task)
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
         rc, why = run_until(cmd, prompt, tree, run_env, run_dir, gemini_agent.stop_at(t0, a.timeout))

@@ -1,10 +1,11 @@
 """A test's own maps folder (T-5713, T-5715): a fresh temp folder that tools/twpaths.py hands out as the maps root to
-every tool, in this process and every child, so a test can never write the main tree, data/ or the cores ledger.
+every tool, in this process and every child.
 
     self.root = testroot.make(self)      in setUp: <temp>/trainworld, removed at the test's cleanup
 
 The root is never put back: a test that forgets make() after one that used it writes in a dead temp folder, and a test
-process that never called it is refused the real tree (twpaths.Refused).
+process that never called it is refused the real tree (twpaths.Refused). The write guard (twpaths.guard) refuses any
+test process a delete or write outside the temp folder, whatever path a tool hands it.
 """
 import os
 import shutil
@@ -18,15 +19,7 @@ for _d in (_TW / "tools", _TW / "board"):
         sys.path.insert(0, str(_d))
 
 import twpaths  # noqa: E402
-import rebuildq  # noqa: E402  (also puts pipeline/ and the maps root on the path)
-import watch  # noqa: E402
-import cores  # noqa: E402
-import shared_lock  # noqa: E402
-
-
-def inside(path, base):
-    p, b = os.path.realpath(path), os.path.realpath(base)
-    return os.path.normcase(os.path.commonpath([p, b])) == os.path.normcase(b)
+import rebuildq  # noqa: E402,F401  (puts pipeline/ and the maps root on the path)
 
 
 def make(test):
@@ -35,9 +28,4 @@ def make(test):
     tw = base / "trainworld"
     (tw / "notes").mkdir(parents=True)
     twpaths.mark_test(base)
-    paths = {f"rebuildq.{n}": getattr(rebuildq, n) for n in rebuildq.ROOT_PATHS}
-    paths.update({"watch.TW": watch.tw(), "cores ledger": cores.ledger_path(), "a lock without a root": shared_lock._dir(None)})
-    outside = [f"{k} = {p}" for k, p in paths.items() if not inside(p, base)]
-    if outside:
-        raise RuntimeError(f"test paths outside {base}, nothing ran: " + "; ".join(outside))
     return tw

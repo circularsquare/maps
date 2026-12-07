@@ -181,11 +181,12 @@ class RealTreeRefused(unittest.TestCase):
     def test_test_without_its_root_is_refused(self):
         from unittest import mock
         import twpaths
+        import shared_lock
         with mock.patch.dict(os.environ, {twpaths.OVERRIDE: ""}):
             for name in rebuildq.ROOT_PATHS:
                 with self.assertRaises(twpaths.Refused):
                     getattr(rebuildq, name)
-            for fn in (twpaths.tree, lambda: testroot.shared_lock._dir(None)):
+            for fn in (twpaths.tree, lambda: shared_lock._dir(None)):
                 with self.assertRaises(twpaths.Refused):
                     fn()
 

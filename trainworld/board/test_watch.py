@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 import testroot  # noqa: E402
 import agent_cargo  # noqa: E402
 import handoff  # noqa: E402
-from testroot import watch  # noqa: E402
+import watch  # noqa: E402
 
 
 class Done(Exception):

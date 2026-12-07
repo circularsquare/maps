@@ -59,13 +59,13 @@ _ATEXIT_REGISTERED = set()
 
 
 def ledger_path():
-    return twpaths.maps() / "cores.json"
+    return twpaths.ledgers()["cores"]
 
 
 def registry_path():
     if os.environ.get("TW_CORE_REGISTRY"):
         return pathlib.Path(os.environ["TW_CORE_REGISTRY"]).resolve()
-    return twpaths.maps() / "artifacts" / "trainworld" / "check-cores.json"
+    return twpaths.ledgers()["pins"]
 
 
 def read_cap(path=None):

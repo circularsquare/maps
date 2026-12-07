@@ -70,14 +70,16 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         self.assertIn("Bash(git status:*)", allow)
         self.assertIn("Bash(npm run check --prefix trainworld/app)", allow)
         self.assertIn("Bash(node trainworld/checks/play.mjs:*)", allow)
-        self.assertIn("Bash(python trainworld/tools/agent_cargo.py test:*)", allow)
-        self.assertIn("Bash(python trainworld/tools/agent_cargo.py wasm:*)", allow)
-        self.assertIn("Bash(python trainworld/tools/changelog.py add:*)", allow)
+        self.assertIn("Bash(venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm:*)", allow)
+        self.assertIn("Bash(venv/Scripts/python.exe trainworld/tools/changelog.py add:*)", allow)
         self.assertFalse(any(r.endswith("agent_cargo.py:*)") for r in allow))
-        # Filtered runs (`test t5418_`, `test --lib x -- --nocapture`) ride the `test:*` prefix for every interpreter prefix;
-        # agent_cargo.parse_test_opts is what rejects unsafe filter args. Raw `cargo`/`--tree` forms stay unallowed.
-        for py in ("python", "python3", "venv/Scripts/python.exe"):
+        # Filtered runs (`test t5418_`, `test --lib x -- --nocapture`) ride the `test:*` prefix for every spelling of the
+        # venv's python (the only one allowed: T-5727); agent_cargo.parse_test_opts rejects unsafe filter args. Raw
+        # `cargo`/`--tree` forms stay unallowed.
+        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
             self.assertIn(f"Bash({py} trainworld/tools/agent_cargo.py test:*)", allow)
+        for py in ("python", "python3", "py"):
+            self.assertFalse(any(r.startswith(f"Bash({py} ") for r in allow), py)
         self.assertFalse(any("agent_cargo.py cargo" in r or "agent_cargo.py figures" in r or "agent_cargo.py --tree" in r
                              for r in allow))
         self.assertFalse(any("commit" in r or "push" in r or "restart_serve" in r or "r2_purge" in r for r in allow))
@@ -132,7 +134,7 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             "Bash(ruff check:*)",
         ):
             self.assertIn(rule, allow)
-        for py in ("python", "venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
+        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
             for rule in (
                 f"Bash({py} -m unittest:*)",
                 f"Bash({py} -m ruff check:*)",

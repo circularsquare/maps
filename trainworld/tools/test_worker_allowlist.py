@@ -31,7 +31,14 @@ import testroot  # noqa: E402
 import worker_allowlist as wl  # noqa: E402
 import twpaths  # noqa: E402
 
-ALLOWED = [
+
+
+def venv(cmd):
+    """A command as a worker types it, with the venv's python (the only one the rules allow) for a leading python."""
+    return wl.VENV_PY + cmd[len("python"):] if cmd.startswith("python ") else cmd
+
+
+ALLOWED = [venv(c) for c in [
     "python trainworld/tools/agent_cargo.py test",
     "python trainworld/tools/agent_cargo.py test track::history --skip slow_one",
     "python trainworld/tools/agent_cargo.py check",
@@ -49,8 +56,8 @@ ALLOWED = [
     "python trainworld/board/linecounts.py --dry-run",
     "node trainworld/checks/line-limit.mjs",
     "node trainworld/checks/gates.mjs --change tooling",
-]
-DENIED = [
+]]
+DENIED = [venv(c) for c in [
     "python trainworld/tools/ops/tree_guard.py",
     "python trainworld/tools/aws/status.py",
     "aws s3 ls",
@@ -85,7 +92,7 @@ DENIED = [
     "python trainworld/tools/country/restore.py --go",
     "python trainworld/tools/opensource/export.py",
     "node trainworld/checks/dev-nowatch.mjs 88''00",
-]
+]] + ["python trainworld/tools/changelog.py list", "py trainworld/tools/agent_cargo.py test"]   # not the venv's python
 # Claude only: Gemini's script paths take no "..", Claude's * does, so any ".." is refused there; Ops/ and the 0x port
 # reach rules Gemini's allow list never matches (and the 0x port is a known gap for Gemini).
 CLAUDE_DENIED = [
@@ -157,12 +164,12 @@ class SharedRules(Rooted):
     def test_claude_wildcard_rules_have_a_shape_claude_code_matches(self):
         allow = wl.claude_allow()
         self.assertEqual([r for r in allow if r.endswith(":*)") and "*" in r[:-3]], [])
-        for py in ("python", "py", wl.VENV_PY):
-            for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
-                self.assertIn(f"Bash({py} {script})", allow)
-                self.assertIn(f"Bash({py} {script} *)", allow)
-        self.assertIn(r"Bash(python trainworld\tools\\*.py *)", allow)
-        for cmd in (r"python trainworld\tools\task_tree.py", r"python trainworld\tools\task_tree.py a.svg"):
+        for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
+            self.assertIn(f"Bash({wl.VENV_PY} {script})", allow)
+            self.assertIn(f"Bash({wl.VENV_PY} {script} *)", allow)
+            self.assertFalse([r for r in allow if r.startswith(("Bash(python ", "Bash(py "))])
+        self.assertIn(r"Bash(venv\Scripts\python.exe trainworld\tools\\*.py *)", allow)
+        for cmd in (r"venv\Scripts\python.exe trainworld\tools\task_tree.py", r"venv\Scripts\python.exe trainworld\tools\task_tree.py a.svg"):
             self.assertTrue(wl.claude_ok(cmd, allow, []), cmd)
         for d in wl.REFUSED_DIRS:   # the deny rule itself, without the hook
             self.assertTrue(any(wl._claude_rule_regex(r[5:-1]).fullmatch(rf"python trainworld\tools\{d}\x.py")
@@ -235,7 +242,7 @@ class SharedRules(Rooted):
                 'node trainworld/checks/wait.mjs C:/Users/anita/.gemini/x/tasks/task-140.log "test result:|FAILED" 150',
                 # P6 tools/ and board/ tests
                 "node --test trainworld/tools/dense_countryside.test.mjs", "node --test trainworld/board/linecounts.test.mjs",
-                "python trainworld/board/test_watch.py", "venv\\Scripts\\python.exe -I trainworld\\board\\test_watch.py",
+                venv("python trainworld/board/test_watch.py"), "venv\\Scripts\\python.exe -I trainworld\\board\\test_watch.py",
                 # P7 read-only git
                 "git check-ignore -v trainworld/sim/target/x.log", "git rev-list --left-right --count master...HEAD",
                 "git merge-base HEAD master", "git rev-parse --abbrev-ref HEAD",
@@ -244,7 +251,7 @@ class SharedRules(Rooted):
                 'git grep -n "landing" trainworld/tools/tasks.py',
                 # P3 ".." that is not a path step
                 "node trainworld/checks/play.mjs do '[...out].sort()'",
-                "python trainworld/tools/agent_cargo.py test range_0..n",
+                venv("python trainworld/tools/agent_cargo.py test range_0..n"),
             ]),
             (claude_only, [
                 "node --check trainworld/app/src/ui/x.ts",
@@ -311,14 +318,14 @@ class SharedRules(Rooted):
             self.assertFalse(wl.verdict(cmd, "mine")["claude"], cmd)
         for cmd in (f"timeout 5 git apply --unsafe-paths {patch}", "time node trainworld/checks/agent-tree.mjs finish mine",
                     f"nohup git -C {maps} commit -m x", f"X=1 git apply {parked['docs']}", "nice -n 5 node --check trainworld/a.mjs -e 1",
-                    f"timeout 60s node --test trainworld/tools/perf_bench.mjs"):   # wrapper words Claude Code may drop
+                    "timeout 60s node --test trainworld/tools/perf_bench.mjs"):   # wrapper words Claude Code may drop
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
         for cmd in ("ls ../", "cat ../../artifacts/x", "cd .."):
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
 
     def test_figure_diff_writes_only_in_sim_target_or_the_scratch_folder(self):
-        mine, sn, fig = wl.scratch_dir("mine"), "python trainworld/checks/save_net.py", "python trainworld/tools/agent_cargo.py figures"
+        mine, sn, fig = wl.scratch_dir("mine"), venv("python trainworld/checks/save_net.py"), venv("python trainworld/tools/agent_cargo.py figures")
         both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
         ok = [
             f"{sn} trainworld/T-007-real-nyc.save trainworld/sim/target/figures-nyc.net",
@@ -402,7 +409,7 @@ class SharedRules(Rooted):
         self.assertEqual(self.hook({"command": f"git apply -3 {patch['docs']}"}, "--worker", cwd=tree), 2)
         patch = patch["good"]
         self.assertEqual(self.hook({"command": f"git apply -3 {patch}"}, "--worker", cwd="C:/m/artifacts/trainworld/scratch/mine"), 2)
-        self.assertEqual(self.hook({"command": f"git -C C:/m/.tw-trees/x commit -m status"}, "--worker", cwd=tree), 2)
+        self.assertEqual(self.hook({"command": "git -C C:/m/.tw-trees/x commit -m status"}, "--worker", cwd=tree), 2)
         self.assertEqual(wl.tree_of("C:\\m\\.tw-trees\\mine\\trainworld"), "mine")
         self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
@@ -418,7 +425,7 @@ class BriefCommands(Rooted):
     def test_every_command_the_brief_gives_is_allowed(self):
         for ids in ("none", "T-2"):
             text = self.build(ids)
-            cmds = re.findall(r"\b(?:python|node) trainworld/[\w/.-]+\.(?:py|mjs)(?: \d+)?", text)
+            cmds = re.findall(r"(?:\bpython|\bnode|venv/Scripts/python\.exe) trainworld/[\w/.-]+\.(?:py|mjs)(?: \d+)?", text)
             self.assertTrue(cmds)
             for cmd in cmds:
                 self.assertEqual(wl.verdict(cmd), {"gemini": True, "claude": True}, cmd)
@@ -431,9 +438,9 @@ class BriefCommands(Rooted):
 
     def test_gemini_prompt_python_lines_are_allowed(self):
         lines = wl.prompt_lines()
-        self.assertTrue(lines[0].startswith("python trainworld/tools/agent_cargo.py test | wasm | check | tested"))
+        self.assertTrue(lines[0].startswith(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py test | wasm | check | tested"))
         for sub in wl.SCRIPT_SUBCOMMANDS["agent_cargo.py"]:
-            self.assertTrue(wl.verdict(f"python trainworld/tools/agent_cargo.py {sub}")["gemini"])
+            self.assertTrue(wl.verdict(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py {sub}")["gemini"])
 
 
 class RerunCap(unittest.TestCase):

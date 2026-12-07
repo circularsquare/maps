@@ -16,8 +16,8 @@ mistakes: names match in any case (Windows paths do), a Claude worker's command 
 --worker checks Claude's deny rules again on the command as the shell runs it (claude_refusal). Pipeline scripts
 download data, run world builds and write packs, the plan and borders.json, so a worker runs only pipeline/test_*.py and
 the read-only forms in PIPELINE_READS. The NYC figure diff writes only where figure_out takes (Gemini: agy_figure_allow
-and agy_deny; Claude: claude_refusal). Every Python command is accepted in each spelling workers use: python, py or the venv's python.exe by a
-relative or absolute path, with or without -I, with / or \\ in the paths.
+and agy_deny; Claude: claude_refusal). Every Python command is accepted with the venv's python.exe only (bare python and py skip the write guard,
+twpaths.guard), by a relative or absolute path, with or without -I, with / or \\ in the paths.
 """
 import re
 import sys
@@ -100,7 +100,7 @@ def _bash_path(p):
 def scratch_dir(tree):
     """The worker's folder for screenshots and other files it writes (scratch_run runs its .py files), outside its tree and outside the temp folder (which
     both runners deny): artifacts/trainworld/scratch/<tree>. The brief names it; prepare_run makes it."""
-    return (twpaths.maps() / "artifacts" / "trainworld" / "scratch" / Path(tree).name).as_posix()
+    return twpaths.scratch(tree).as_posix()
 
 
 def trees_posix():
@@ -108,14 +108,10 @@ def trees_posix():
 
 
 def py_spellings():
-    """The interpreters as workers type them, forward slashes; claude_allow adds the backslash forms."""
+    """The venv's python as workers type it, forward slashes; claude_allow adds the backslash forms. Only the venv's
+    python loads the write guard (twpaths.guard); bare python and py start another install."""
     absolute = f"{twpaths.maps().as_posix()}/{VENV_PY}"
-    return ("python", "python3", "py", VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute))
-
-
-def venv_py_spellings():
-    """The venv's python as workers type it, the only interpreter a scratch script runs on (the packages a repro needs)."""
-    return tuple(s for s in py_spellings() if s.strip("'").endswith(VENV_PY))
+    return (VENV_PY, "../../" + VENV_PY, absolute, f"'{absolute}'", _bash_path(absolute))
 
 
 def scratch_run_dirs(tree):
@@ -235,7 +231,7 @@ def agy_scratch_run(sep, tree, arg):
     """The venv's python on one .py file, or node on one .mjs file, directly in the worker's scratch folder, any arguments."""
     if not tree:
         return []
-    py = "(%s)( -I)?" % "|".join(sorted({_lit(s).replace("/", sep) for s in venv_py_spellings()}, key=len, reverse=True))
+    py = _agy_py(sep)
     dirs = "|".join(_path_lit(d, sep) for d in scratch_run_dirs(tree))
     return [r"command(regex:%s (%s)%s%s\.py( %s*)?)" % (py, dirs, sep, _NAME, arg),
             r"command(regex:node (%s)%s%s\.mjs( %s*)?)" % (dirs, sep, _NAME, arg)]
@@ -318,7 +314,7 @@ def claude_allow(tree=None):
             out += [f"Bash({py} {b})" for b in bodies]
     for py in _claude_py():
         out += [f"Bash({py} -m {m}:*)" for m in PY_MODULES]   # fixed module runners only; never -c or other -m modules
-    for py in (p for p in _claude_py() if p.replace("\\", "/").removesuffix(" -I").strip("'").endswith(VENV_PY)):
+    for py in _claude_py():
         for d in scratch_run_dirs(tree):   # the * spans / and spaces: claude_refusal holds it to one file name
             for sep in ("/",) if d.startswith("/") else ("/", "\\"):
                 body = _rule_path(d + "/*.py", sep)
@@ -354,14 +350,15 @@ def claude_deny():
 def prompt_lines(tree=None):
     """The Python commands in a worker prompt's list of what runs."""
     reads = ", ".join(f"{s} {v}".strip() for s, vs in PIPELINE_READS.items() for v in vs)
+    py = VENV_PY
     out = [
-        "python trainworld/tools/agent_cargo.py " + " | ".join(SCRIPT_SUBCOMMANDS["agent_cargo.py"])
+        f"{py} trainworld/tools/agent_cargo.py " + " | ".join(SCRIPT_SUBCOMMANDS["agent_cargo.py"])
         + "   (never raw cargo; test claims cores and writes tw-sim-tested; wasm only when app/ or game checks need it)",
-        "python trainworld/tools/changelog.py " + " | ".join(SCRIPT_SUBCOMMANDS["changelog.py"]) + " ...",
-        "python trainworld/tools/<script>.py ... and trainworld/pipeline/test_*.py ...; python -m "
+        f"{py} trainworld/tools/changelog.py " + " | ".join(SCRIPT_SUBCOMMANDS["changelog.py"]) + " ...",
+        f"{py} trainworld/tools/<script>.py ... and trainworld/pipeline/test_*.py ...; {py} -m "
         + " | ".join(PY_MODULES) + " ...",
-        "python trainworld/pipeline/<script>.py, read-only forms only: " + reads,
-        f"the NYC figure diff: python {SAVE_NET} <save> <out>, then python trainworld/tools/agent_cargo.py figures "
+        f"{py} trainworld/pipeline/<script>.py, read-only forms only: " + reads,
+        f"the NYC figure diff: {py} {SAVE_NET} <save> <out>, then {py} trainworld/tools/agent_cargo.py figures "
         "--zones nyc --save <out> --rounds 3 --lines <file>; <out>, --lines and --meta are one file named "
         "trainworld/sim/target/figures-<name>" + (f" or {scratch_dir(tree)}/<name>" if tree else ""),
         "  (not tools/ops, tools/aws or the orchestrator's " + ", ".join(REFUSED_SCRIPTS[:3]) + " and the like)",
@@ -415,7 +412,7 @@ def _scratch_refusal(part, tree):
     run = r"(\S*/)?(python3?|py|python\.exe)( -i)? "
     if not re.match(run + r"\S*artifacts/trainworld/scratch/", part):
         return False
-    py = "|".join(_lit(s.strip("'").lower()) for s in venv_py_spellings() if ".." not in s)
+    py = "|".join(_lit(s.strip("'").lower()) for s in py_spellings() if ".." not in s)
     return not (dirs and re.fullmatch(r"(%s)( -i)? (%s)/%s\.py( .*)?" % (py, dirs, _NAME.lower()), part))
 
 
@@ -430,7 +427,7 @@ def _node_refusal(part, tree):
                 "and --test-name-pattern=<text>")
     if re.match(r"(\S*/)?node(\.exe)? ", part) and "agent-tree" in part and not (
             tree and re.fullmatch(r"node trainworld/checks/agent-tree\.mjs (%s) %s" % ("|".join(TREE_SUBCOMMANDS), _lit(tree.lower())), part)):
-        return f"agent-tree.mjs runs only as node trainworld/checks/agent-tree.mjs rebase|continue <your tree>"
+        return "agent-tree.mjs runs only as node trainworld/checks/agent-tree.mjs rebase|continue <your tree>"
     if part.startswith("node trainworld/checks/") and not re.match(r"node trainworld/checks/[^ ]+\.mjs( |$)", part):
         return "a check runs as node trainworld/checks/<name>.mjs [args]"
     return None

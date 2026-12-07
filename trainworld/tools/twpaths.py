@@ -11,7 +11,14 @@ sets it). Without it, Refused is raised instead of handing out the real tree
   - while a test runs (testroot.make() was called, or the process is a unittest or pytest run): every path;
   - in a worker run (TW_WORKER_RUN, set by the runners): main() and data(). A worker's tools use its own tree; the
     ledger, venv and artifacts under maps() are shared by design.
-Standard library only (cores.py imports it).
+
+The write guard (T-5727): every start of the venv's Python, -I too, loads the main tree's copy of this file through
+tw_write_guard.pth in the venv's site-packages and calls guard(), an audit hook refusing (PermissionError) a delete,
+rename or write-open outside writable(). Python only: node, git and cmd are not checked.
+
+    venv/Scripts/python.exe trainworld/tools/twpaths.py install    writes the .pth (once per venv)
+
+Standard library only (cores.py imports it, and it loads before any package).
 """
 import os
 import sys
@@ -19,6 +26,8 @@ from pathlib import Path
 
 OVERRIDE = "TW_TEST_ROOT"
 _TESTING = False   # testroot.make() was called in this process: never the real tree again, even if the env var goes
+WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
+WORKER_FLAGS = ("TW_WORKER_STOP", "TW_WORKER_WARNED")   # files the runner names for the worker's tools to write
 
 
 class Refused(RuntimeError):
@@ -29,13 +38,18 @@ def _real_tree():
     return Path(os.path.abspath(__file__)).parents[1]
 
 
+def _git_dir(checkout):
+    try:   # a worktree's .git is a file: "gitdir: <maps>/.git/worktrees/<name>"
+        line = next(l for l in (checkout / ".git").read_text(encoding="utf-8").splitlines() if l.startswith("gitdir:"))
+        return Path(os.path.abspath(line[7:].strip()))
+    except (OSError, StopIteration):
+        return checkout / ".git"
+
+
 def _real_maps():
     tree = _real_tree().parent
-    try:   # a worktree's .git is a file: "gitdir: <maps>/.git/worktrees/<name>"
-        line = next(l for l in (tree / ".git").read_text(encoding="utf-8").splitlines() if l.startswith("gitdir:"))
-        return Path(os.path.abspath(line[7:].strip())).parents[2]
-    except (OSError, StopIteration):
-        return tree
+    git = _git_dir(tree)
+    return git.parents[2] if git.parent.name == "worktrees" else tree
 
 
 def in_test():
@@ -88,3 +102,114 @@ def tree():
 def is_main(path):
     """True when path is the real main tree's trainworld/ (refuses nothing: a comparison hands out no path)."""
     return os.path.normcase(os.path.abspath(path)) == os.path.normcase(str(_real_maps() / "trainworld"))
+
+
+def ledgers():
+    """The shared core records: the ledger and its waiting list (cores.py), and the pinned cores (win_pin.py)."""
+    m = maps()
+    return {"cores": m / "cores.json", "waiting": m / "cores-waiting.json",
+            "pins": m / "artifacts" / "trainworld" / "check-cores.json"}
+
+
+def scratch(tree):
+    """A worker's folder for the files it writes: artifacts/trainworld/scratch/<tree name>."""
+    return maps() / "artifacts" / "trainworld" / "scratch" / Path(tree).name
+
+
+def _prefix(path, folder=True):
+    p = os.path.normcase(os.path.realpath(path))
+    return p.rstrip(os.sep) + os.sep if folder else p
+
+
+def writable():
+    """Where this process may delete, rename or write, links resolved, as prefixes: a folder's ends in a separator, a
+    file's does not, so the .tmp and .lock beside it pass too. None for anywhere.
+      - a test process (in_test(), or a test root set, which children inherit): the temp folder only;
+      - a worker run: the temp folder, its tree and the tree's git dir, its scratch folder, the runner's flag files, the
+        cores ledger and the warm seed's lock and reader marks (agent_cargo.py);
+      - anything else (the orchestrator, the pipeline, the board): None."""
+    import tempfile
+    temp = [_prefix(tempfile.gettempdir())]
+    if os.environ.get(OVERRIDE) or in_test():
+        return temp
+    if not os.environ.get("TW_WORKER_RUN"):
+        return None
+    seed = maps() / ".tw-trees" / "_seed"
+    files = [*ledgers().values(), seed / "seed.lock", *filter(None, map(os.environ.get, WORKER_FLAGS))]
+    out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
+    tree = os.environ.get(WORKER_TREE)
+    if tree:
+        out += [_prefix(tree), _prefix(_git_dir(Path(tree))), _prefix(scratch(tree))]
+    return out
+
+
+_ENTRY_EVENTS = ("os.remove", "os.rmdir", "os.rename", "shutil.rmtree")   # os.replace reports as os.rename
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
+
+
+def refusal(event, args, roots):
+    """Why roots refuse this audit event, or None. A removed or renamed path is judged by its folder with links resolved
+    and its own name kept, so removing a link in an own folder passes, while a written file is judged where its
+    content lands."""
+    if event == "open":
+        if not args[2] & _WRITE_FLAGS:
+            return None
+        paths, entry = args[:1], False
+    elif event in _ENTRY_EVENTS:
+        paths, entry = args[:2] if event == "os.rename" else args[:1], True
+    else:
+        return None
+    for p in paths:
+        if isinstance(p, int):   # an open file descriptor
+            continue
+        p = os.path.abspath(os.fsdecode(p))
+        where = os.path.join(_prefix(os.path.dirname(p)), os.path.normcase(os.path.basename(p))) if entry \
+            else _prefix(p, folder=False)
+        if os.path.basename(os.path.dirname(where)) == "__pycache__":
+            continue
+        if not any(where.startswith(r) for r in roots):
+            return f"{event} of {p}: outside the folders this process may change (twpaths.writable(), T-5727)"
+    return None
+
+
+def guard():
+    """Installs the audit hook; it asks writable() again only when the test or worker state changes."""
+    seen = {"key": None, "roots": None, "busy": False}
+
+    def hook(event, args):
+        if seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open" else event not in _ENTRY_EVENTS):
+            return
+        key = (os.environ.get(OVERRIDE), os.environ.get("TW_WORKER_RUN"), os.environ.get(WORKER_TREE), in_test())
+        if key != seen["key"]:
+            seen["busy"] = True   # writable() opens files itself (tempfile probes the temp folder)
+            try:
+                seen["roots"], seen["key"] = writable(), key
+            finally:
+                seen["busy"] = False
+        why = seen["roots"] is not None and refusal(event, args, seen["roots"])
+        if why:
+            raise PermissionError(why)
+
+    if not getattr(sys, "tw_write_guard", False):   # site.py on 3.9 venvs runs a .pth twice; a second hook would deadlock tempfile
+        sys.tw_write_guard = True
+        sys.addaudithook(hook)
+
+
+def pth_line(src):
+    """The .pth line loading src as its own module (a worker's tools still import their tree's twpaths) and calling
+    guard(). Not importlib.util: it pulls in typing, 20 ms on every start."""
+    return ("import types; m = types.ModuleType('tw_write_guard'); m.__file__ = %r; "
+            "exec(compile(open(m.__file__, encoding='utf-8').read(), m.__file__, 'exec'), m.__dict__); m.guard()" % str(src))
+
+
+def install():
+    """tw_write_guard.pth in the running venv's site-packages: each start loads the main tree's copy of this file."""
+    import sysconfig
+    src = _real_maps() / "trainworld" / "tools" / "twpaths.py"
+    pth = Path(sysconfig.get_paths()["purelib"]) / "tw_write_guard.pth"
+    pth.write_text(pth_line(src) + "\n", encoding="utf-8")
+    print(f"wrote {pth}: every start of {sys.executable} loads the write guard from {src}")
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["install"]:
+    install()
