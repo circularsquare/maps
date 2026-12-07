@@ -17,10 +17,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4703 [P3] {L:new-countries} Mongolia's two new zones built
   - Context: Plan change landed (reach 43,000, smallest zone 10,000); rebuild queued as t4703-mn-plan then t4703-mn. Close once both new zones ship.
   - Goal: Both zones shipped by the queue job; close the task then
-- T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
-  - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
-  - Goal: She or another Safari player sees the rings back on the next build.
-- T-5126 [P1] {L:station-placement} Station ghost box and arrows misaligned with target tracks
+- T-5126 [P1] {L:station-placement} {after:her 8800 check} Station ghost box and arrows misaligned with target tracks
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
@@ -107,7 +104,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
-  - Context: TS-1 + TS-2 (A4 Construct: knownEdges incremental piece words, gen-gated ChargeShareTracker, non-empty rail patch guard, run_charged untouched; clockPatchLines/clockShares/clockWordPieces tests + incremental-state-rows + Sonnet re-audit PASS) landed. Left in notes/T-4451-prep.md: TS-3 A5-TS, RS-1 A5-Rust.
+  - Context: TS-1, TS-2, TS-3 landed (TS-3: new and copied rail lines patched whole via newLines, built by stateRows row builder; addLine with stops answers with rows). Left in notes/T-4451-prep.md: RS-1 A5-Rust single-commit addLine/copyLine.
   - Goal: On your Asia save a delete that breaks a line done in under 0.1 s, as are Delete line, New line, Construct and passageways; Construct still refused short of cash.
   - Other: Folds in T-4452, T-4453, T-4454. notes/T-4267.md section 4 (A2-A5)
 - T-4501 [P2] {L:loading} A city's bubbles wait minutes on one core
@@ -129,9 +126,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-4053 [P3] {L:borders} Border factors where crossing is easy
-  - Context: Part A A0 and A2-A3 landed (opt-in taper_km=0 default, US excluded, 5-10 km seams ramp + river-gap bridge; 10/10 bin tests, 17/17 test_seams); Part B split into T-5538 and T-5539. Left: Part A A1-A2 census fitting (DE/FR/GB/NL/IT/JP) and post-rebuildq combined re-solve.
-  - Goal: Those crossings within 25% of published counts, by a rule you pick.
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -153,7 +147,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 2 (11-29): an edit's loads wait only for the hour's kind of day, so windrush count edits' trains show up after 0.59-1.23 s instead of 1.29-2.10 s. Left: the sim's own apply (86-650 ms) and 0.4-0.6 s of boarding for the 99-126 lines a small edit nudges through the shared track's pacing.
   - Goal: London windrush train-count and headway edits show up in under 0.5 s, about half off their 0.59-1.23 s now; figures within the pacing's own noise.
   - Other: notes/T-3388.md, notes/T-1779.md "T-1787", notes/T-1936.md, notes/review-edit-speed-2026-11-20.md
-- T-5278 [P1] {L:edit-speed} Fix track extension ghost lag on big saves
+- T-5278 [P1] {L:edit-speed} {after:her 8800 check} Fix track extension ghost lag on big saves
   - Context: O(touched) hover fast path landed (2.7 ms p50 NYC double-track extension, ~91% faster). Waiting for Anita to confirm it feels instant on 8800.
   - Goal: Normal double-track extension hover/ghost on big saves (Asia/NYC) is instant again with no regression vs live v0.4.7.1.
 - T-5506 [P3] {L:edit-speed} Expose mirror status WASM reader for clockPatch
@@ -187,9 +181,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
+- T-5270 [P1] {L:checks} {after:the 0.5 code freeze} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Preliminary 10-save perf_bench, fps_bench, bisect, T-5504 (-26.5% Belgrade), and T-5505 Part 1 (-45% NYC / -35% Tokyo firstMap) recorded in notes/T-5270-prelim.md. Left: final post-freeze benchmark pass before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5550 [P1] {L:checks} Show each task's run count and agent time
+  - Context: Her 12-06: on twboard, show what run each task is on and the agent time spent so far, so she sees it before the 3- and 6-run limits. Also: tasks.py launch warns when the task already landed twice in pieces (--left), saying to split the rest.
+  - Goal: Each task row on the board shows runs and agent hours; launch prints the split warning.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -207,11 +204,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-1605.md
 
 ## Interface
-- T-4373 [P4] {L:small-fixes} Line panel shows another city's line and won't close
-  - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
-  - Goal: Reopen if another player reports it with steps or a diagnostics download.
-  - Other: notes/T-4373.md
-- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
+- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5 (taking, 2026-12-06, agent mode-filtering-fixes)
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
@@ -491,18 +484,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
-- T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views
+- T-5265 [P1] {L:map-look} {after:her 8800 check} Match bundle track thickness to single track in colored views
   - Context: Round 3 folds a lone line's per-track strokes onto the centre line at z16 (110 strokeWidth tests pass), keeping open until Anita checks Line view at z16 on 8800.
   - Goal: Track segments in level, speed, profit, and line views all draw at the thinner single-track width regardless of bundle count.
   - Other: notes/repeats.md
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load
+- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load (taking, 2026-12-06, agent ofm-tile-style-cache)
   - Context: Anita (12-03) asked to reduce load on OpenFreeMap servers. Currently glyphs are local, but Positron style/sprites/ne2_shaded still fetch from OFM, MapLibre uses default tile cache limits, and MapLibre, BusRoads, and RoadFeed fetch the same z14 vector tiles separately with no cross-session Cache API persistence.
   - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
   - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
-- T-5464 [P1] {L:map-look} Fix thin split lines around bare single tram track
+- T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
 
@@ -548,27 +541,23 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-5127 [P1] {L:track-rework} Dead-end double-track island station does not spread tracks
+- T-5127 [P1] {L:track-rework} {after:her 8800 check} Dead-end double-track island station does not spread tracks
   - Context: Repeat fix landed (dead-end double-track island stations now anchor and part tracks). Waiting for Anita to confirm on 8800 (notes/repeats.md).
   - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5213 [P1] {L:releases} Build opt-in 0.5 beta channel with cloned saves
-  - Context: Anita (12-02) approved all 5 choices: `/trainsworld/beta/`, on-demand 0.4 save cloning under fresh cloud IDs (kept separate at 0.5 launch so nobody loses progress), shared UI settings, unranked beta, and 0.4.7.2 changelog opt-in banner via `beta.json`. Split into T-5214..T-5217.
-  - Goal: Players can opt into `/trainsworld/beta/` from 0.4 with 0.4 saves safely cloned and untouched, plus beta-tagged feedback.
-  - Other: notes/T-4706.md; DECISIONS.md 2026-12-02
-- T-5217 [P2] {L:releases} Prepare 0.4.7.2 changelog opt-in banner gated by beta.json
+- T-5217 [P2] {L:releases} {after:her OK to launch the beta} Prepare 0.4.7.2 changelog opt-in banner gated by beta.json
   - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
+- T-5348 [P1] {L:track-rework} {after:her 8800 check} Use nearby crossover for turnback and accept passed-through platforms
   - Context: Fixed resolve_existing_turnback facing/trailing walk, keep_continuous_back match_run check, passed-through return platform handling, and dry-run crossover validation (1519/0 pass, NYC +11 rail trips), keeping open until Anita confirms on 8800.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
-- T-5349 [P1] {L:track-rework} Guarantee continuous drawn line routes across all crossovers and junctions
+- T-5349 [P1] {L:track-rework} {after:her 8800 check} Guarantee continuous drawn line routes across all crossovers and junctions
   - Context: Stage 2 landed (mirrored wide-double partner coverage, apart recordEmitted guard, leadOffs, geometric continuity check 17/17 pass), keeping open until Anita confirms on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
-- T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails
+- T-5401 [P1] {L:track-rework} {after:her 8800 check} Enforce invariant that track edits never move existing rails
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
@@ -580,7 +569,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 0, Construct extra-quote cut, and Remove track R1 (delete_station_track run_answered + offer clear) landed; left: timed NYC edit_bench under bench_hold.ps1 once rebuildq clears.
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
   - Other: Complements T-4451; notes/T-5442.md
-- T-5443 [P1] {L:track-rework} Fix track ghost bendiness and snaking behind cursor
+- T-5443 [P1] {L:track-rework} {after:her 8800 check} Fix track ghost bendiness and snaking behind cursor
   - Context: Fix landed on master (deleted bend() smoothstep warping; fresh local tangent-arc curves with settings-keyed cache, two-way flip, per-request localOff, and center-line leaveOf; 7128 unit tests pass). Repeat stays open until Anita confirms snaking is gone on 8800.
   - Goal: Track ghost draws clean local curves between sim previews for starts on existing track/stations and all modes without snaking; verified by Anita on 8800.
   - Other: notes/repeats.md; notes/T-5443.md
@@ -605,7 +594,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5489 [P3] {L:track-simplify} {after:0.5} Move off bundled centerlines to single-rail track primitives
   - Context: Fable 2026-12-05 post-0.5 follow-up ({after:0.5}): move off bundled centerlines to single-rail primitives.
   - Goal: Replace bundled centerlines with single-rail primitives as in NIMBY Rails / TF2 after v0.5 ships.
-- T-5490 [P1] {L:track-simplify} Enable I1-I4 in test helpers and consolidate wasm test_util
+- T-5490 [P1] {L:track-simplify} Enable I1-I4 in test helpers and consolidate wasm test_util (taking, 2026-12-06, agent fixture-builders)
   - Context: All 6 Fable corrections folded into notes/T-5490-plan.md; ready for Gemini Neon after stable-point batch.
   - Goal: Enable I1-I4 in shared helpers, deduplicate 152 helper copies into wasm/tests/util.rs, delete whole_line_count_edit_timing and redundant pinning tests; net -1,200+ test lines.
 - T-5499 [P3] {L:track-rework} Fix 4-track pair crossing, OneWayReach error, and stale undo UI
@@ -619,13 +608,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5540 [P1] {L:track-rework} Fix I0 derived id read after its track went (taking, 2026-12-06, agent t5540-i0-dead-derived)
-  - Context: Anita 12-06 on 8800 (512ca4db): copied red banner shows I0 (6 dead derived ids read 29x each) AND I3 (piece 654/663 track 0 rail moved 30-79 cm during preview). Full JSON in notes/T-5540.md.
-  - Goal: Find and fix the stale derived-id reader path so editing or deleting track never triggers I0.
 - T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5544 [P1] {L:track-rework} Keep existing rails stationary when changing track count
+- T-5544 [P1] {L:track-rework} Keep existing rails stationary when changing track count (taking, 2026-12-06, agent t5544-keep-rails-stationary)
   - Context: Anita 12-06: no R3 exception. Audit found 4 Rust holdovers discarding TrackRec::off (wasm/rebuild.rs 1->N & N->1, loops.rs, passing.rs, wasm/flyover.rs) plus app oneTrack.ts:68. Full inventory in notes/T-5544.md.
   - Goal: Changing track count preserves existing rails' offsets (zero I3 breaks across all 16 rebuild/double/passloop/conns tests).
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
@@ -635,6 +621,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-5472 Stage 3b, split off: stop clicks, stop markers and loop turns still use the old router. Design ready.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
+- T-5546 [P1] {L:track-simplify} {after:T-5544} Added track at a node station breaks I2
+  - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug F): t5430_added_track_at_node_station_goes_through breaks I2 using only player tools.
+  - Goal: That test passes with I2 on, by fixing the sim, not the test.
+- T-5545 [P1] {L:track-simplify} {after:T-5472} Pinned first stop stored opposite the train's side
+  - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
+  - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -662,7 +654,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
+- T-5501 [P2] {L:cleanup} {after:T-5544} Retire dead track-purpose feature keeping old saves loadable
   - Context: Post-T-5414 1-shot deletion plan (~ -730 net lines, keeping save-decode skip) ready in notes/T-5501-prep.md.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
 
@@ -696,10 +688,18 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5539 [P2] {L:borders} Add border-commuter slice for cross-border job-magnet hubs (taking, 2026-12-06, agent t5539-border-slice)
-  - Context: Anita approved 12-06 (solve-only first; Monaco stays in Nice): border-commuter slice from published counts for Luxembourg, Geneva, Basel, Ticino, HK, Macau, Singapore with Carbon named-multiplier guard and 0.5*o_g cap.
-  - Goal: Job-magnet hub inflows match published cross-border commuter counts within 25% without shifting US/CA/MX/JP or non-hub packs.
-  - Other: artifacts/trainworld/claude-reviews/t4053-net-incommuting-fable-v2.md
+- T-5547 [P3] {L:borders} Fetch published cross-border worker counts (taking, 2026-12-06, agent border-counts)
+  - Context: Split from T-4053 (her 12-06). Fetch Belgium and Germany to Luxembourg (STATEC/IGSS), Swiss cross-border workers by canton (BFS GGS), mainland China to Macau (DSEC) into pipeline/net_commuting.json; notes/T-4053.md lists the packs and sources.
+  - Goal: Those counts are in net_commuting.json with source, year and definition; tests pass.
+  - Other: notes/T-4053.md
+- T-5548 [P3] {L:borders} {after:the rebuild queue} Fit border factors to census commuter counts
+  - Context: Split from T-4053 (her 12-06): Part A steps A1-A2 in notes/T-4053.md, census fitting per border, after the rebuild queue frees data/packs.
+  - Goal: Each border with a published count has a fitted factor, by the fit-per-border rule she chose 11-30.
+  - Other: notes/T-4053.md
+- T-5549 [P3] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
+  - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
+  - Goal: Those crossings within 25% of published counts.
+  - Other: notes/T-4053.md
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)

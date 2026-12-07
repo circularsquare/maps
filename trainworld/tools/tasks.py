@@ -70,7 +70,7 @@ PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than
 # fewer than MIN_AGENTS run whatever the cores say (agents queue on core claims); otherwise, unless an allow-fewer
 # reason stands for the current agent set, while fewer than TARGET_AGENTS run, or fewer than MAX_AGENTS run and more
 # than SPARE_CORES cores are free. Up next keeps UPNEXT_MIN startable tasks. Current knobs live in docs/orchestrator.md "Current settings".
-MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 2, 3, 8, 6, 2
+MIN_AGENTS, TARGET_AGENTS, MAX_AGENTS, SPARE_CORES, UPNEXT_MIN = 1, 3, 7, 6, 2
 ALLOW_FEWER_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs, or more
 # than RETRY_HOURS of agent time, needs --diagnosis (trend, root cause, what changed); it then tells the orchestrator to

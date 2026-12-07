@@ -53,8 +53,8 @@ class AllowFewer(unittest.TestCase):
         return self.run_cmd(tasks.cmd_allow_fewer, reason=reason)
 
     def test_knobs(self):
-        self.assertEqual((tasks.MIN_AGENTS, tasks.TARGET_AGENTS), (2, 5))
-        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (8, 6, 2))
+        self.assertEqual((tasks.MIN_AGENTS, tasks.TARGET_AGENTS), (1, 3))
+        self.assertEqual((tasks.MAX_AGENTS, tasks.SPARE_CORES, tasks.UPNEXT_MIN), (7, 6, 2))
 
     def test_wants_start(self):
         lo, tgt, mx, sp = tasks.MIN_AGENTS, tasks.TARGET_AGENTS, tasks.MAX_AGENTS, tasks.SPARE_CORES
@@ -68,7 +68,7 @@ class AllowFewer(unittest.TestCase):
         self.assertFalse(tasks.wants_start(tgt - 1, sp + 1, allowed=True))
         self.assertTrue(tasks.wants_start(0, 20, allowed=True))
         self.assertFalse(tasks.wants_start(tgt, None))
-        self.assertTrue(tasks.wants_start(tgt, sp + 1))
+        self.assertEqual(tasks.wants_start(tgt, sp + 1), tgt < mx)  # spare cores start more only below the max
         self.assertFalse(tasks.wants_start(mx, 20))
 
     def test_set_and_read(self):
