@@ -39,8 +39,8 @@ a job that dies releases its cores without anyone remembering to.  A claim made 
 is dropped after 6 hours instead.  Claiming a name that already exists replaces that claim.
 
 The ledger is cores.json at the maps root (trainworld/tools/twpaths.py, asked at each use; a test gets its own), also
-from a worktree's or .tw-snap's copy of this file.  CORES_LEDGER=<path> overrides it (checks/cores.mjs and win_pin.py
-read it too).  Standard library only.
+from a worktree's or .tw-snap's copy of this file (checks/cores.mjs and win_pin.py read it there too).  Standard
+library only.
 """
 import json
 import os
@@ -53,8 +53,6 @@ import twpaths  # noqa: E402
 
 
 def ledger_path():
-    if os.environ.get("CORES_LEDGER"):
-        return pathlib.Path(os.path.abspath(os.environ["CORES_LEDGER"]))
     return twpaths.maps() / "cores.json"
 
 
