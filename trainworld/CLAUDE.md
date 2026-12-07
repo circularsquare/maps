@@ -156,7 +156,7 @@ new standing process.
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a
   player could hit, and fix the cause so its cousins are covered too. Before coding, state the general rule/invariant
   that should hold; if your fix would stack another special-case branch on top of existing ones, stop and unify/simplify
-  the underlying rule instead (her 12-03). The report leads with that reasoning and invariant. A test confirms a specific claim and never hunts for new failures (no trying 20 shapes to see what breaks); a generated property test is allowed only as the invariant-fix step, written after the fix, checking the stated invariant.
+  the underlying rule instead (her 12-03). A design or plan (a design round, a stage list, a split) first names the simplest model that would make the problem disappear, usually storing a thing once instead of deriving it and repairing it after edits, with its cost in landings; a plan that repairs derived state says why storing it was worse (her 12-07: "simplicity is very necessary"). The report leads with that reasoning and invariant. A test confirms a specific claim and never hunts for new failures (no trying 20 shapes to see what breaks); a generated property test is allowed only as the invariant-fix step, written after the fix, checking the stated invariant.
 - **Waiting**: no `sleep` or polling loops of your own: `node trainworld/checks/wait.mjs` for a log or build (at most
   170 s a call; wait again if it times out), `play.mjs do 'wait.final()'` for the game. Never end your turn while
   something you need is running (a watch on a background process doesn't hold the turn open). Work that needs no

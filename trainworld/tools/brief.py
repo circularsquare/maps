@@ -236,6 +236,7 @@ def build(a, root):
     # gemini_agent.py has no resume
     resumed = "" if a.model.startswith("gemini") else " The orchestrator will resume this session after clearing the block."
     L.append("If a command you need to finish is refused by the allowlist, stop immediately and report the exact command." + resumed)
+    L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net (her 12-07; this replaces branch counting).")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 

@@ -272,6 +272,7 @@ def floor_block(data):
 def floor_nag(data):
     """PostToolUse: the floor_condition text, at most once per FLOOR_NAG_GAP per session while it holds, else None.
     The condition is looked up at most once per FLOOR_CHECK_GAP (it reads the board). Never blocks."""
+    return None  # her 12-07: one nag source only, watch.py's idle line (at most every 5 minutes, only when it changes)
     if not _is_floor_orchestrator(data):
         return None
     sid = data["session_id"]
@@ -398,6 +399,7 @@ def waiting_message(transcript):
 
 def reply_nudge(data):
     """The reminder text, or None."""
+    return None  # her 12-07: no reply nag; reply whenever, and at once only when she asks for a reply
     if data.get("agent_id"):          # a subagent's tool call, not the orchestrator
         return None
     sid = data.get("session_id", "")

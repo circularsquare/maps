@@ -26,3 +26,10 @@ Columns: date | task | kind | model | minutes | first review (who: verdict) | ro
 | 12-07 | T-5654 station compass (T-5600 s2) | track refactor + save level | Opus | 85 | Neon: PASS | 1 | clean; timed out before the load check (WASM build), a Sonnet check run follows |
 | 12-07 | T-5666a loop laps router | track router | Opus | 90 + 30 | Neon: FAIL | 1 + 1 resume | hard=true drops lap 1; candidates chosen lap by lap pick a worse cycle; shared cands leak; two no_partway leaks; test g missing |
 | 12-07 | T-5698 r2 cleanup for the gate | app/workers | Sonnet | 5 | Neon: FAIL | 1 | folding into one helper moved the ask-turn read after the reply (a missed bump can leave a click stuck): a gate-driven fold broke behaviour, as with T-5691 |
+| 12-07 | T-5718 roadless zones | pipeline data | Opus | 7 | Neon: PASS (non-blocking) | 1 | clean; gate now silent on a wrong extract (T-5721) |
+| 12-07 | T-5707 panel reads | app logic | Opus | 9 + 4 | Neon: FAIL | 1 + 1 resume | error boundary hid panel crashes from console.error; guard kept its error on a same-selection return |
+| 12-07 | T-5693 multi-select lines | app UI | Opus | 7 | none (UI) | 1 | clean |
+| 12-07 | T-5714 Total travel modes | app/workers | Opus | 6 | Neon: PASS (non-blocking) | 1 | clean; the earlier failed patch read first |
+| 12-07 | T-5655 station mirror | track (stopgap) | Opus | 90 + 35 | Neon: PASS (non-blocking) | 1 + 1 resume | first run stopped on a wrong undo assertion in its own test |
+| 12-07 | T-5719 unchanged retry | tooling | Opus | 10 | none (tooling) | 1 | clean |
+| 12-07 | T-5720 feedback once | tooling | Opus | 5 | none (tooling) | 1 | clean; one skill line blocked by permissions |

@@ -53,6 +53,7 @@ SYSTEM_PROMPT = (
     "{market-rows,registry,zone-aliases,zone-names}.json (agent-tree.mjs restores unedited copies on land) "
     "unless the diff shows intentional edits to them. "
     "Cite exact file paths and line numbers for every issue. "
+    "Simplicity first (Anita 12-07): before listing gaps, ask whether this is the simplest model that would work. If a gap, repair step, backstop or extra stage exists only because something is derived (from geometry, ids or order) and fixed up after edits, where storing it once or a simpler model would make the problem disappear, say so and end with 'VERDICT: FAIL - redo simpler: <the simpler model>' instead of proposing a patch. If you are unsure whether the complexity is necessary, say 'on the edge' and why. "
     "Include clear verdict lines containing the standalone word PASS or FAIL (one per reviewed area or one overall line "
     "at the end such as 'VERDICT: PASS' or 'VERDICT: FAIL — <one-line reason>') so verdict.py can parse them."
 )

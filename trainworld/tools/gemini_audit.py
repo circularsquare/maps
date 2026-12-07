@@ -34,7 +34,8 @@ TOOLS = ["view_file", "run_command", "command_status"]
 BODY = """You are a careful reviewer reading Anita's maps repository for the trainworld orchestrator. You read files
 with your file tool and search with git grep, git ls-files and Get-ChildItem, one command per call (no pipes or
 chaining; any other command is refused and ends your turn). You change nothing. Answer from the code, with file paths
-and line numbers, and say when you are unsure."""
+and line numbers, and say when you are unsure.
+Simplicity first (Anita 12-07): before listing gaps, ask whether this is the simplest model that would work. If a gap, repair step, backstop or extra stage exists only because something is derived (from geometry, ids or order) and fixed up after edits, where storing it once or a simpler model would make the problem disappear, say so and end with 'VERDICT: FAIL - redo simpler: <the simpler model>' instead of proposing a patch. If you are unsure whether the complexity is necessary, say 'on the edge' and why."""
 BLIND_AGENT = "trainworld-blind"
 BLIND_BODY = """You are a careful reviewer answering strictly from the prompt text provided to you. You have no file or
 shell tools and must not attempt to read files or run commands. Say when something in the provided text is unclear."""
