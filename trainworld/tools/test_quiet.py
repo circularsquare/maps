@@ -178,7 +178,7 @@ class QuietMinutesTests(unittest.TestCase):
                 self.assertIn("stale-fix", out)
 
                 # 2. board/watch.py quiet_lines
-                with mock.patch.object(watch, "TW", Path(r.root)):
+                with mock.patch.object(watch, "tw", return_value=Path(r.root)):
                     lines = watch.quiet_lines(set())
                 self.assertEqual(len(lines), 1)
                 self.assertIn("stale-fix", lines[0])

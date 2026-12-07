@@ -160,8 +160,7 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertNotIn("runs", data["tasks"]["T-1"])
 
     def test_refresh_board_skips_non_main_root(self):
-        with mock.patch.object(tasks, "main_root", return_value=str(self.root.parent / "real-main")), \
-                mock.patch.object(tasks.subprocess, "Popen") as popen:
+        with mock.patch.object(tasks.subprocess, "Popen") as popen:
             self.assertFalse(tasks.refresh_board(str(self.root)))
             popen.assert_not_called()
 

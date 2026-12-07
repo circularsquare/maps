@@ -125,5 +125,27 @@ class Rules(unittest.TestCase):
         self.assertFalse(rebuildq.STOP.exists())
 
 
+class RealTreeRefused(unittest.TestCase):
+    """T-5715: no path into the real main tree while a test or a worker run is going."""
+
+    def test_test_without_its_root_is_refused(self):
+        from unittest import mock
+        import twpaths
+        with mock.patch.dict(os.environ, {twpaths.OVERRIDE: ""}):
+            for name in rebuildq.ROOT_PATHS:
+                with self.assertRaises(twpaths.Refused):
+                    getattr(rebuildq, name)
+
+    def test_worker_run_gets_the_ledger_not_the_main_tree(self):
+        from unittest import mock
+        import twpaths
+        with mock.patch.dict(os.environ, {twpaths.OVERRIDE: "", "TW_WORKER_RUN": "run-a"}), \
+                mock.patch.object(twpaths, "in_test", return_value=False):
+            self.assertTrue((twpaths.maps() / ".git").exists())
+            for fn in (twpaths.main, twpaths.data):
+                with self.assertRaises(twpaths.Refused):
+                    fn()
+
+
 if __name__ == "__main__":
     unittest.main()

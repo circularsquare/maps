@@ -6,7 +6,6 @@ Run from the maps root:
 import io
 import json
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -19,6 +18,7 @@ for p in (str(TOOLS), str(TOOLS.parent / "board")):
         sys.path.insert(0, p)
 
 import tasks  # noqa: E402
+import testroot  # noqa: E402
 import watch  # noqa: E402
 
 TASKS_MD = "# Tasks\n\n- T-1 [P2] {L:x} First task. Open.\n- T-2 [P2] {L:x} Second task. Open.\n"
@@ -30,15 +30,10 @@ def agent_names(n):
 
 class AllowFewer(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        root = Path(self.tmp.name)
-        (root / "notes").mkdir()
+        root = testroot.make(self)
         (root / "TASKS.md").write_text(TASKS_MD, encoding="utf-8")
         self.r = tasks.Root(str(root))
         self.set_agents(agent_names(tasks.MIN_AGENTS))
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def set_agents(self, names, extra=None):
         b = {"agents": [{"name": n, "task": ""} for n in names], "upnext": []}
@@ -134,8 +129,7 @@ class AllowFewer(unittest.TestCase):
         self.assertNotIn("allow_fewer", self.r.board())
 
     def idle(self, free):
-        with mock.patch.object(watch, "TW", Path(self.r.root)), \
-                mock.patch.object(tasks, "free_cores", return_value=(16, free)):
+        with mock.patch.object(tasks, "free_cores", return_value=(16, free)):
             return watch.idle_line()
 
     def test_watch_idle_respects_allow_fewer(self):

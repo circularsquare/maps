@@ -5,7 +5,7 @@ r"""Open asks by command (T-3667). Run from the maps root:
 notes/asks.json is the board's list of asks that are not tasks: [{id, title, text, since, by}], oldest first.
 Ids are a-YYYY-MM-DD-N and are never reused: every add and answer is also appended to notes/asks-log.jsonl, and the
 next N for a day is one past the highest seen in the file or the log. Nothing else edits asks.json.
---root <dir> runs on another copy of trainworld/ (for testing)."""
+--root <dir> runs on another copy of trainworld/ (default: the main tree's, tools/twpaths.py)."""
 import argparse
 import json
 import os
@@ -17,8 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
+import twpaths  # noqa: E402
 
-ID = re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
+ID =re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
 
 
 class Store:
@@ -128,7 +129,7 @@ def cmd_list(s, a):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default=os.path.dirname(HERE))
+    ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("add")
     p.add_argument("--title", required=True)
@@ -141,7 +142,7 @@ def main():
     p = sub.add_parser("list")
     p.add_argument("--full", action="store_true")
     a = ap.parse_args()
-    s = Store(a.root)
+    s = Store(a.root or str(twpaths.main()))
     sys.exit({"add": cmd_add, "answer": cmd_answer, "list": cmd_list}[a.cmd](s, a))
 
 

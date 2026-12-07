@@ -30,6 +30,7 @@ if HERE not in sys.path:
 import run_history  # noqa: E402
 import stalled  # noqa: E402
 import tasks  # noqa: E402
+import twpaths  # noqa: E402
 
 STALLED_HEAD = "her asks failed or waiting over a day (put each to her: her words, how long, why; tools/stalled.py):"
 
@@ -114,7 +115,7 @@ def agent_runs(now_t):
     ga = _gemini_agent()
     import claude_agent
     rows = []
-    for kind, runs_dir in (("gemini", ga.RUNS), ("claude", claude_agent.RUNS)):
+    for kind, runs_dir in (("gemini", ga.RUNS), ("claude", claude_agent.runs_dir())):
         rows += [(kind, r) for r in ga.run_rows(runs_dir, now_t=now_t)[0] if r.get("status") == "running"]
     return sorted(rows, key=lambda kr: kr[1]["t"])
 
@@ -475,16 +476,10 @@ def save_snapshot(path, snap):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default=os.path.dirname(HERE))
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status").add_argument("--wake", action="store_true", help="about 10 lines for a routine wakeup")
     a = ap.parse_args()
-    root = a.root
-    main_tree = os.path.dirname(root)
-    wl = git(main_tree, "worktree", "list", "--porcelain") or ""
-    first = next((l[9:] for l in wl.split("\n") if l.startswith("worktree ")), main_tree)
-    main_tree = first
-    live_root = os.path.join(main_tree, "trainworld")
+    main_tree, live_root = str(twpaths.maps()), str(twpaths.main())
     board = jload(os.path.join(live_root, "notes", "board-live.json"))
     t0 = time.time()
     out = [f"handoff status {datetime.now().strftime('%Y-%m-%d %H:%M')} local (orchestrator on the board: {(board or {}).get('orchestrator', '?')})"]

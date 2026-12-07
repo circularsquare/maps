@@ -56,6 +56,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from filelock import FileLock
 import run_history  # noqa: E402
+import twpaths  # noqa: E402
 
 HEAD = re.compile(r"^- (T-\d+) \[(P\d)\] (.*)$")
 TAKING = re.compile(r" \(taking, [^,)]*, agent ([^)]+)\)")
@@ -279,7 +280,7 @@ def active_allow_fewer(live=None, r=None):
     """The standing allow-fewer reason, or None. live: a board dict (default: read from r, or the main tree's)."""
     if live is None:
         try:
-            live = (r or Root(main_root())).board()
+            live = (r or Root(str(twpaths.main()))).board()
         except (OSError, ValueError):
             return None
     af = live.get("allow_fewer")
@@ -603,7 +604,7 @@ def release(r, keys, match_tree=True):
 
 def refresh_board(root):
     """Fire-and-forget board/build.py refresh for the main tree; skips test roots."""
-    if os.path.normcase(os.path.abspath(root)) != os.path.normcase(os.path.abspath(main_root())):
+    if not twpaths.is_main(root):
         return False
     script = os.path.join(os.path.abspath(root), "board", "build.py")
     if not os.path.exists(script):
@@ -644,18 +645,6 @@ def cmd_set(r, a):
 
 FIELD_RE = re.compile(r"^  - (Need from Anita|Context|Goal):(.*)$")
 TAG_RUN = re.compile(r"^(?:\{(?:L|waits|after):[^}]*\}\s*)+")
-
-
-def main_root():
-    """The main tree's trainworld/ from any copy of this script, an agent's worktree included (agent-tree.mjs finds
-    the main tree the same way)."""
-    try:
-        p = subprocess.run(["git", "-C", HERE, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
-                           encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError):
-        return os.path.dirname(HERE)
-    out = p.stdout.strip() if p.returncode == 0 else ""
-    return os.path.join(os.path.dirname(os.path.abspath(os.path.join(HERE, out))), "trainworld") if out else os.path.dirname(HERE)
 
 
 def rewrite_open(lines, tid, title, context, goal):
@@ -1322,7 +1311,7 @@ def main():
     af = sub.add_parser("allow-fewer")
     af.add_argument("reason", help="why starting no more agents is right for now")
     a = ap.parse_args()
-    r = Root(a.root or main_root())
+    r = Root(a.root or str(twpaths.main()))
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),

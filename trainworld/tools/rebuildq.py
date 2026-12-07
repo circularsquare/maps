@@ -61,8 +61,7 @@ that fails stays failed (its log named) until "again"; nothing is retried. A run
 (T-5708; its log says RUN FAULT or that sim/ did not compile, or the runner itself raised): the job stays ready and the
 runner writes STOP with the reason, so one fault does not fail every job behind it; "run" again clears STOP. The runner never runs as a standing process
 by itself: the orchestrator starts it (tools/country/start_hidden.ps1 on a .cmd) and it ends when nothing is left to
-start. REBUILDQ_ROOT=<a trainworld-shaped folder> points queue, state, locks, packs and logs (its parent's artifacts/)
-elsewhere; tests take theirs from tools/testroot.py, which re-roots the queue whatever imported it first.
+start. Every path is asked of tools/twpaths.py at its use (the main tree's, or a test's own from tools/testroot.py).
 """
 import contextlib
 import datetime
@@ -73,31 +72,13 @@ import shutil
 import subprocess
 import sys
 import time
+import types
 from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
 _maps = HERE.parents[1]
-MAPS = _maps.parent.parent if _maps.parent.name == ".tw-trees" else _maps   # the main tree, from a worktree too
-ROOT_PATHS = ("TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS")
-
-
-def set_root(root=None):
-    """Every path the queue reads or writes (ROOT_PATHS), from one trainworld folder, its logs in its parent's artifacts/:
-    the main tree's, REBUILDQ_ROOT's when set, or a test's own (tools/testroot.py). Nothing else names these paths."""
-    global TW, QUEUE, WORK, STATE_DIR, STATE, STOP, LOGS
-    TW = Path(os.path.abspath(root or os.environ.get("REBUILDQ_ROOT") or MAPS / "trainworld"))
-    QUEUE = TW / "notes" / "rebuildq.json"
-    WORK = TW / "data" / "work"
-    STATE_DIR = WORK / "rebuildq"
-    STATE = STATE_DIR / "state.json"
-    STOP = STATE_DIR / "STOP"
-    LOGS = TW.parent / "artifacts" / "trainworld" / "rebuildq"
-    return TW
-
-
-set_root()
-PY = MAPS / "venv" / "Scripts" / "python.exe"
 CORES = _maps / "cores.py"      # this tree's copy; any copy uses the main tree's ledger
+ROOT_PATHS = ("MAPS", "TW", "QUEUE", "WORK", "STATE_DIR", "STATE", "STOP", "LOGS", "PY")
 TICK_S = int(os.environ.get("REBUILDQ_TICK", 60))
 RESERVE_DAY, RESERVE_NIGHT = 6, 2   # her 12-07: track work comes first by day
 MIN_FREE_GB = float(os.environ.get("REBUILDQ_MIN_FREE_GB", 60))
@@ -121,6 +102,24 @@ import cores as ledger  # noqa: E402
 
 sys.path.insert(0, str(HERE))
 import tasks  # noqa: E402
+import twpaths  # noqa: E402
+
+
+def paths():
+    """Every path the queue reads or writes (ROOT_PATHS), from twpaths at each use. Nothing else names these paths."""
+    maps = twpaths.maps()
+    tw = twpaths.main()
+    work = tw / "data" / "work"
+    return types.SimpleNamespace(
+        MAPS=maps, TW=tw, QUEUE=tw / "notes" / "rebuildq.json", WORK=work, STATE_DIR=work / "rebuildq",
+        STATE=work / "rebuildq" / "state.json", STOP=work / "rebuildq" / "STOP",
+        LOGS=maps / "artifacts" / "trainworld" / "rebuildq", PY=maps / "venv" / "Scripts" / "python.exe")
+
+
+def __getattr__(name):   # rebuildq.QUEUE etc. for readers outside this file, asked at the moment of use
+    if name in ROOT_PATHS:
+        return getattr(paths(), name)
+    raise AttributeError(name)
 
 
 def now():
@@ -138,25 +137,26 @@ def is_night(t=None):
 
 def load_queue():
     try:
-        return shared_lock.read_json(QUEUE).get("jobs", [])
+        return shared_lock.read_json(paths().QUEUE).get("jobs", [])
     except FileNotFoundError:
         return []
 
 
 def load_state():
     try:
-        return shared_lock.read_json(STATE)
+        return shared_lock.read_json(paths().STATE)
     except (FileNotFoundError, ValueError):
         return {"jobs": {}}
 
 
 def change_state(fn):
     """Read, change and write the state under its lock (the runner and every job's process write it)."""
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    with shared_lock.held("rebuildq", "rebuildq state", root=TW):
+    q = paths()
+    q.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with shared_lock.held("rebuildq", "rebuildq state", root=q.TW):
         st = load_state()
         out = fn(st)
-        shared_lock.write_atomic(STATE, json.dumps(st, indent=1, ensure_ascii=False) + "\n")
+        shared_lock.write_atomic(q.STATE, json.dumps(st, indent=1, ensure_ascii=False) + "\n")
     return out
 
 
@@ -176,21 +176,23 @@ def pid_alive(pid):
 
 def run_owns_packs():
     """Why a world run, light pass or freeze owns data/packs now, or None."""
-    locks = WORK / "world_run" / "locks"
+    q = paths()
+    locks = q.WORK / "world_run" / "locks"
     for p in sorted(locks.glob("batch-*.lock")) + sorted(locks.glob("gate-*.lock")) + [locks / "packs.lock"]:
-        if p.exists() and shared_lock.is_held(p.stem, root=TW):
-            w = shared_lock.who(p.stem, root=TW) or {}
+        if p.exists() and shared_lock.is_held(p.stem, root=q.TW):
+            w = shared_lock.who(p.stem, root=q.TW) or {}
             return f"{p.stem} is held (pid {w.get('pid')}: {w.get('what')})"
     return None
 
 
 def taken_tasks():
     """The task ids marked taking in TASKS.md: an agent is still on them."""
+    tw = paths().TW
     try:
-        text = (TW / "TASKS.md").read_text(encoding="utf-8")
+        text = (tw / "TASKS.md").read_text(encoding="utf-8")
     except FileNotFoundError:
         return set()
-    return {t for ids in tasks.Root(str(TW)).taken_by(text).values() for t in ids}
+    return {t for ids in tasks.Root(str(tw)).taken_by(text).values() for t in ids}
 
 
 def job_status(job, st, taken=frozenset()):
@@ -225,11 +227,12 @@ def snapshot():
 
 def why_not(job, rows):
     """None if the job may start now, else the first rule that stops it; the claim is the exec's."""
-    if STOP.exists():
-        return "STOP file: " + STOP.read_text(encoding="utf-8", errors="replace").strip()
-    if shared_lock.lock_file_live(WORK / "landing.lock"):
+    q = paths()
+    if q.STOP.exists():
+        return "STOP file: " + q.STOP.read_text(encoding="utf-8", errors="replace").strip()
+    if shared_lock.lock_file_live(q.WORK / "landing.lock"):
         return "a landing is under way"
-    free_gb = shutil.disk_usage(TW).free / 1e9
+    free_gb = shutil.disk_usage(q.TW).free / 1e9
     keep = MIN_FREE_GB if writes_packs(job) else FLOOR_GB
     if free_gb - job.get("need_gb", 0) < keep:
         return f"{free_gb:.0f} GB of disk free; it needs {job.get('need_gb', 0):g} and {keep:g} stay free"
@@ -243,7 +246,7 @@ def why_not(job, rows):
         owner = run_owns_packs()
         if owner:
             return f"a run owns data/packs: {owner}"
-        if shared_lock.lock_file_live(WORK / "snapbuild.lock"):
+        if shared_lock.lock_file_live(q.WORK / "snapbuild.lock"):
             return "8800 is building (snapbuild.lock)"
     cap, claims = ledger.load()
     claims, _ = ledger.prune(claims)
@@ -276,8 +279,7 @@ def tick():
     why = why_not(job, rows)
     if why:
         return f"{job['id']} waits: {why}"
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "exec", job["id"]], cwd=str(MAPS),
-                     env={**os.environ, "REBUILDQ_ROOT": str(TW)}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "exec", job["id"]], cwd=str(paths().MAPS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=NO_WINDOW if os.name == "nt" else 0)
     return f"started {job['id']}"
 
@@ -297,15 +299,16 @@ def leftover(rows):
 
 
 def run():
-    if shared_lock.is_held("rebuildq-runner", root=TW):
+    q = paths()
+    if shared_lock.is_held("rebuildq-runner", root=q.TW):
         print("a runner is already running")
         return 1
-    STOP.unlink(missing_ok=True)
-    with shared_lock.held("rebuildq-runner", "rebuildq run", root=TW):
+    q.STOP.unlink(missing_ok=True)
+    with shared_lock.held("rebuildq-runner", "rebuildq run", root=q.TW):
         while True:
             print(stamp(), tick(), flush=True)
             rows, _ = snapshot()
-            if STOP.exists():
+            if q.STOP.exists():
                 if not any(s == "running" for _, s, _ in rows):
                     print(stamp(), "stopped")
                     return 0
@@ -318,10 +321,10 @@ def run():
 def backup(job):
     """data/packs hard-linked into data/work/pre-<task>/ (every pack writer replaces files, so a link keeps the old
     file at no space). Kept if it is already there: the first backup of a task is the state before it."""
-    dest = WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}" / "packs"
+    dest = backup_dir(job) / "packs"
     if dest.exists():
         return dest, "kept"
-    src = TW / "data" / "packs"
+    src = twpaths.data() / "packs"
     tmp = dest.with_name("packs.part")
     shutil.rmtree(tmp, ignore_errors=True)
     n = 0
@@ -339,7 +342,7 @@ KEEP_BACKUPS = 2
 
 
 def backup_dir(job):
-    return WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}"
+    return paths().WORK / f"pre-{(job.get('task') or job['id']).replace('-', '')}"
 
 
 def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
@@ -353,7 +356,7 @@ def prune_backup(job, jobs, st, keep=KEEP_BACKUPS):
         if j["id"] != job["id"] and (j.get("task") or j["id"]) == task and \
                 (st["jobs"].get(j["id"]) or {}).get("status") not in ("done", "failed"):
             return f"{dest.name} kept: {j['id']} of the same task has not ended"
-    newest = sorted((d for d in WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
+    newest = sorted((d for d in paths().WORK.glob("pre-*") if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:keep]
     if dest in newest:
         return f"{dest.name} kept: one of the newest {keep} backups"
     shutil.rmtree(dest, ignore_errors=True)
@@ -364,8 +367,9 @@ def exec_job(jid):
     job = next((j for j in load_queue() if j["id"] == jid), None)
     if job is None:
         return f"no job {jid}"
-    LOGS.mkdir(parents=True, exist_ok=True)
-    log = LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
+    q = paths()
+    q.LOGS.mkdir(parents=True, exist_ok=True)
+    log = q.LOGS / f"{jid}-{now().strftime('%Y%m%d-%H%M%S')}.log"
 
     def begin(st):
         if (st["jobs"].get(jid) or {}).get("status") == "running" and pid_alive(st["jobs"][jid].get("pid")):
@@ -391,10 +395,10 @@ def exec_job(jid):
         with open(log, "w", encoding="utf-8", errors="replace") as out, contextlib.ExitStack() as hold:
             out.write(f"{stamp()} rebuildq {jid} ({job.get('task', '')}): {job['what']}; {granted} cores\n")
             if writes_packs(job) and job.get("locks", "packs") == "packs":
-                if shared_lock.is_held("packs", root=TW):
+                if shared_lock.is_held("packs", root=q.TW):
                     change_state(unstart)
                     return f"{jid}: the packs lock was taken meanwhile"
-                hold.enter_context(shared_lock.held("packs", f"rebuildq {jid}", root=TW, say=lambda s: out.write(s + "\n")))
+                hold.enter_context(shared_lock.held("packs", f"rebuildq {jid}", root=q.TW, say=lambda s: out.write(s + "\n")))
                 owner = run_owns_packs_but_packs()
                 if owner:       # a run started between the check and the lock
                     change_state(unstart)
@@ -402,17 +406,17 @@ def exec_job(jid):
             if writes_packs(job) and job.get("backup", True):
                 dest, what = backup(job)
                 out.write(f"{stamp()} backup {dest}: {what}\n")
-            cmd = [str(a).replace("{py}", str(PY)).replace("{cores}", str(granted)).replace("{maps}", str(MAPS))
+            cmd = [str(a).replace("{py}", str(q.PY)).replace("{cores}", str(granted)).replace("{maps}", str(q.MAPS))
                    for a in job["cmd"]]
             env = {**os.environ, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
             if not env.get("TW_SIM_DIR"):
-                sim = hold.enter_context(simbin.frozen_sim(TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
+                sim = hold.enter_context(simbin.frozen_sim(q.TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
                 if sim is not None:
                     env["TW_SIM_DIR"] = str(sim)
                     out.write(f"{stamp()} sim/ frozen at {sim}\n")
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
-            rc = subprocess.run(cmd, cwd=str(MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            rc = subprocess.run(cmd, cwd=str(q.MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
             out.write(f"{stamp()} exit {rc}\n")
             if rc == 0 and job.get("writes") and job.get("kind") != "check":
@@ -430,7 +434,7 @@ def exec_job(jid):
     why = why or (run_fault(log) if rc else "")
     status = "faulted" if why else "failed" if rc else "done"
     if why:
-        STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
+        q.STOP.write_text(f"{stamp()} {jid}: {why} (see {log})", encoding="utf-8")
 
     def end(st):
         if (st["jobs"].get(jid) or {}).get("pid") != os.getpid():
@@ -456,14 +460,15 @@ def finish_data(job, out, owned):
     holds the packs lock; a job that takes it itself (light_pass, a join) freezes as it always did."""
     def say(s):
         out.write(f"{stamp()} {s.strip()}\n")
-    what, problem = run_commit.commit(TW, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
+    tw = paths().TW
+    what, problem = run_commit.commit(tw, f"rebuildq {job['id']} ({job.get('task', '')})", say=say)
     say(f"run commit: {what}")
     if problem:
         say(f"PROBLEM: {problem}")
         return
-    if owned and not freeze.live_runs(TW):
+    if owned and not freeze.live_runs(tw):
         try:
-            freeze.freeze(TW, f"rebuildq {job['id']}", locked=True)
+            freeze.freeze(tw, f"rebuildq {job['id']}", locked=True)
         except SystemExit as x:     # a freeze that refuses says why; the job itself ended clean
             say(f"not frozen: {x}")
         except Exception as e:  # noqa: BLE001
@@ -472,9 +477,10 @@ def finish_data(job, out, owned):
 
 def run_owns_packs_but_packs():
     """run_owns_packs for a process holding the packs lock itself (its own lock reads as held)."""
-    locks = WORK / "world_run" / "locks"
+    q = paths()
+    locks = q.WORK / "world_run" / "locks"
     for p in sorted(locks.glob("batch-*.lock")) + sorted(locks.glob("gate-*.lock")):
-        if shared_lock.is_held(p.stem, root=TW):
+        if shared_lock.is_held(p.stem, root=q.TW):
             return f"{p.stem} is held"
     return None
 
@@ -501,15 +507,15 @@ def status(as_json):
                           "queued": sum(r["status"] in ("ready", "blocked") for r in out),
                           "waits": sum(r["status"] == "waits" for r in out),
                           "last": ended[-1] if ended else None,
-                          "runner": shared_lock.is_held("rebuildq-runner", root=TW)}, ensure_ascii=False))
+                          "runner": shared_lock.is_held("rebuildq-runner", root=paths().TW)}, ensure_ascii=False))
         return
     if not out:
-        print(f"no jobs in {QUEUE}")
+        print(f"no jobs in {paths().QUEUE}")
     for r in out:
         when = f" {age(r['ended'])} ago" if r["ended"] else (f" for {age(r['started'])}" if r["status"] == "running" else "")
         print(f"{r['id']:22} {r['status']:8} {r['cores']:>2}  {r['task'] or '':7} {r['what'][:60]}{when}"
               + (f"\n{'':24}{r['why']}" if r["why"] else ""))
-    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=TW) else "not running"))
+    print("runner: " + ("running" if shared_lock.is_held("rebuildq-runner", root=paths().TW) else "not running"))
 
 
 def refused_flag(script, flag):
@@ -549,11 +555,12 @@ def check_command(jid, cmd):
     """Problems with a job's command that would make it fail when it runs: a script that is not there, or one that
     refuses a flag the job passes (apply flags such as --go)."""
     bad = []
-    args = [str(a).replace("{maps}", str(MAPS)) for a in cmd]
+    maps = twpaths.maps()
+    args = [str(a).replace("{maps}", str(maps)) for a in cmd]
     for a in args:
         if a.startswith("-") or a.startswith("{") or not re.search(r"\.(py|mjs|cmd|ps1)$", a):
             continue
-        path = Path(a) if Path(a).is_absolute() else MAPS / a
+        path = Path(a) if Path(a).is_absolute() else maps / a
         if not path.exists():
             bad.append(f"{jid}: {a} is not there")
         elif path.suffix == ".py":
@@ -616,8 +623,9 @@ def main(argv):
     if cmd == "run":
         return run()
     if cmd == "stop":
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        STOP.write_text(stamp(), encoding="utf-8")
+        q = paths()
+        q.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        q.STOP.write_text(stamp(), encoding="utf-8")
         print("the runner starts nothing more; a job running finishes")
         return 0
     if cmd == "again" and len(argv) == 2:

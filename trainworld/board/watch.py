@@ -45,26 +45,18 @@ import time
 from pathlib import Path
 
 HOME = Path(os.path.abspath(__file__)).parents[1]
-ROOT_PATHS = ("TW", "INBOX", "ROOT")
-
-
-def set_root(tw=None):
-    """The trainworld folder the watch reads and writes its told files in (ROOT_PATHS): this file's, or a test's own
-    (tools/testroot.py)."""
-    global TW, INBOX, ROOT
-    TW = Path(os.path.abspath(tw or HOME))
-    INBOX = TW / "notes" / "board-inbox.jsonl"
-    ROOT = TW.parent
-    return TW
-
-
-set_root()
 sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
 import reports  # noqa: E402
 import disk  # noqa: E402
 import stalled  # noqa: E402
 import tasks  # noqa: E402
+import twpaths  # noqa: E402
+
+
+def tw():
+    """The trainworld folder the watch reads and writes its told files in: the main tree's, or a test's own."""
+    return twpaths.main()
 
 sys.stdout.reconfigure(encoding="utf-8")   # her text has CJK; Windows consoles default to cp1252
 
@@ -111,11 +103,11 @@ def state(path):
 
 
 def told_file(session):
-    return TW / "notes" / f"watch-told-{(session or 'none')[:8]}.json"
+    return tw() / "notes" / f"watch-told-{(session or 'none')[:8]}.json"
 
 
 def quiet_file(session, kind="quiet"):
-    return TW / "notes" / f"watch-told-{kind}-{(session or 'none')[:8]}.json"
+    return tw() / "notes" / f"watch-told-{kind}-{(session or 'none')[:8]}.json"
 
 
 def load_told_file(path):
@@ -160,10 +152,10 @@ FLOOR_EVERY = 300   # the idle line is looked at this often as well as hourly an
 def idle_line():
     """The idle nudge, or None when tasks.wants_start says no (it honours a standing allow-fewer reason).
     Reads files only when called."""
-    r = tasks.Root(str(TW))
+    r = tasks.Root(str(tw()))
     agents, upnext, others, _ = tasks.start_candidates(r)
     n = len(agents)
-    cap, free = (None, None) if n < tasks.MIN_AGENTS else tasks.free_cores(str(ROOT))
+    cap, free = (None, None) if n < tasks.MIN_AGENTS else tasks.free_cores(str(twpaths.maps()))
     if not tasks.wants_start(n, free, bool(tasks.active_allow_fewer(r=r))):
         return None
     start = (upnext + others)[:5]
@@ -177,7 +169,7 @@ def idle_line():
 def quiet_lines(told):
     """A "quiet:" line for each board agent that has just gone quiet; told (names already reported, kept on disk
     so a restart doesn't repeat them) is updated, and an agent that is active again or off the board leaves it."""
-    r = tasks.Root(str(TW))
+    r = tasks.Root(str(tw()))
     try:
         board = r.board()
     except (OSError, ValueError):
@@ -197,7 +189,7 @@ def quiet_lines(told):
 def spinning_lines(told, root=None):
     """A "spinning:" line when a board agent reruns one agent_cargo.py test filter RERUN_SOFT times without a pass, and
     again when that reaches the RERUN_HARD refusal or another filter spins; told holds "name, filter, level" entries."""
-    r = tasks.Root(str(root or TW))
+    r = tasks.Root(str(root or tw()))
     try:
         board = r.board()
     except (OSError, ValueError):
@@ -220,8 +212,9 @@ def spinning_lines(told, root=None):
 
 def claims():
     """(claimed, cap) from cores.py list, or None"""
+    maps = twpaths.maps()
     try:
-        r = subprocess.run([sys.executable, str(ROOT / "cores.py"), "list"], cwd=str(ROOT), capture_output=True,
+        r = subprocess.run([sys.executable, str(maps / "cores.py"), "list"], cwd=str(maps), capture_output=True,
                            text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
@@ -263,7 +256,7 @@ def disk_check(dw):
 def park_check():
     """The line `agent-tree.mjs park` prints when it parked a tree (idle six hours, no live agent), else None."""
     try:
-        out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=ROOT, capture_output=True,
+        out = subprocess.run(["node", str(HOME / "checks" / "agent-tree.mjs"), "park"], cwd=twpaths.maps(), capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     except (OSError, subprocess.SubprocessError):
         return None
@@ -366,9 +359,9 @@ def main():
     ap.add_argument("--note", default="", help="what was done, a few words")
     ap.add_argument("--idle", type=int, default=180)
     ap.add_argument("--poll", type=float, default=2.0)
-    ap.add_argument("--inbox", default=str(INBOX))
+    ap.add_argument("--inbox", default=str(tw() / "notes" / "board-inbox.jsonl"))
     ap.add_argument("--session", help="this orchestrator's session id: registers it for agent reports")
-    ap.add_argument("--root", default=str(TW), help="the trainworld/ whose agent reports to watch (for testing)")
+    ap.add_argument("--root", default=str(tw()), help="the trainworld/ whose agent reports to watch (for testing)")
     ap.add_argument("--disk-warn-gb", type=float, default=disk.WARN_GB, help="free space that prints the low line")
     ap.add_argument("--disk-urgent-gb", type=float, default=disk.URGENT_GB, help="free space that prints the urgent line")
     a = ap.parse_args()

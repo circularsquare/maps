@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "board")]
 import build  # noqa: E402
 import tasks as tasktool  # noqa: E402
+import twpaths  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -417,7 +418,7 @@ def render(svg_path, png_path, height):
 
 
 def main():
-    root = Path(tasktool.main_root())
+    root = twpaths.main()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scope", choices=("active", "all"), default="active")
     ap.add_argument("--out", help="the PNG; relative paths are from the main maps folder")

@@ -21,9 +21,12 @@ if str(TOOLS) not in sys.path:
 import claude_agent  # noqa: E402
 import gemini_agent  # noqa: E402
 import run_history  # noqa: E402
+import testroot  # noqa: E402
 
 
 class ClaudeAgentLockdownTests(unittest.TestCase):
+    def setUp(self):
+        testroot.make(self)
     def test_build_claude_cmd_isolates_settings_and_mcp(self):
         settings_path = Path("C:/tmp/worker-settings.json")
         mcp_path = Path("C:/tmp/mcp-empty.json")
@@ -199,18 +202,11 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
 
 class ResumeTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        maps = Path(tmp.name)
-        self.root = maps / "trainworld"
-        (self.root / "notes").mkdir(parents=True)
+        self.root = testroot.make(self)
+        maps = self.root.parent
         (maps / ".tw-trees" / "fix-a" / ".git").mkdir(parents=True)
-        self.dir = maps / "artifacts" / "trainworld" / "claude" / "agents" / "fix-a-1"
+        self.dir = claude_agent.runs_dir() / "fix-a-1"
         self.dir.mkdir(parents=True)
-        for name, value in (("TREES", maps / ".tw-trees"), ("RUNS", self.dir.parent)):
-            p = mock.patch.object(claude_agent, name, value)
-            p.start()
-            self.addCleanup(p.stop)
         self.state = {"name": "fix-a", "status": "done", "tree": "fix-a", "task": "T-1", "model": "sonnet", "account": 1,
                       "effort": "medium", "timeout": 45, "session_id": "sid-1", "started": "2026-12-07 10:00:00",
                       "ended": "2026-12-07 10:30:00", "changed": [], "report": "r-1"}

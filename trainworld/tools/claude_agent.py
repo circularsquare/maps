@@ -43,14 +43,19 @@ import gemini_agent  # noqa: E402
 import handoff  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
+import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 
-TW = HERE.parent
-MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)
-TREES = MAPS / ".tw-trees"
-RUNS = MAPS / "artifacts" / "trainworld" / "claude" / "agents"
-PY = MAPS / "venv" / "Scripts" / "python.exe"
+
+def trees_dir():
+    return twpaths.maps() / ".tw-trees"
+
+
+def runs_dir():
+    return twpaths.maps() / "artifacts" / "trainworld" / "claude" / "agents"
+
+
 MARK = "END OF REPORT"
 
 _GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "grep")
@@ -184,8 +189,8 @@ def worker_deny_rules(tree=None):
 
 def worker_hooks():
     """Safety PreToolUse hooks only (aws/guard.py + ops/tree_guard.py); never inherits orchestrator hooks."""
-    py_posix = PY.as_posix()
-    maps_posix = MAPS.as_posix()
+    maps_posix = worker_allowlist.MAPS.as_posix()   # the same root as the settings' allow rules
+    py_posix = maps_posix + "/venv/Scripts/python.exe"
     return {
         "PreToolUse": [
             {
@@ -411,14 +416,14 @@ def _dry_run(a, tree):
         note=(a.task + ".md") if a.task else "T-xxxx.md",
         report_lines=reports.REPORT_LINES,
     )
-    dry_dir = RUNS / f"{a.name}-dry-run"
+    dry_dir = runs_dir() / f"{a.name}-dry-run"
     settings_path = dry_dir / "worker-settings.json"
     mcp_path = dry_dir / "mcp-empty.json"
     cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree)
     print("CMD:", " ".join(cmd))
     print("CWD:", tree, "" if (tree / ".git").exists() else "(new tree)" if a.new_tree else "(missing)")
     print("ACCOUNT:", a.account, "(~/.claude-2)" if a.account == 2 else "(~/.claude)")
-    print("RUNS_DIR:", RUNS)
+    print("RUNS_DIR:", runs_dir())
     print("TIMEOUT_MIN:", a.timeout)
     if a.game:
         print("GAME:", a.game)
@@ -448,14 +453,14 @@ def set_aside(run_dir, n):
 
 
 def run(a):
-    tree = TREES / a.tree
+    tree = trees_dir() / a.tree
     if a.dry_run:
         return _dry_run(a, tree)
 
     claude_bin = claude_audit.find_claude()
 
     win_pin.pin_self()
-    run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir = Path(a.run_dir) if a.run_dir else runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
     state = {
@@ -566,7 +571,7 @@ def run(a):
         )
         report = text.strip() + "\n\n" + foot
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
-        rec = reports.Box(str(TW)).add(
+        rec = reports.Box(str(twpaths.main())).add(
             a.name,
             report,
             task=a.task,
@@ -585,7 +590,7 @@ def run(a):
             num_turns=num_turns,
         )
         gemini_agent.save_json(state_path, state)
-        gemini_agent.release_from_board(a.name, TW)
+        gemini_agent.release_from_board(a.name, twpaths.main())
         say("report %s, status %s" % (rec["id"], status))
         runner_log.close()
 
@@ -593,15 +598,15 @@ def run(a):
 
 
 def runs():
-    return gemini_agent.runs_in(RUNS)
+    return gemini_agent.runs_in(runs_dir())
 
 
 def start(a):
-    tree = TREES / a.tree
+    tree = trees_dir() / a.tree
     if a.dry_run:
         return _dry_run(a, tree)
     win_pin.pin_self()
-    run_dir = RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
+    run_dir = runs_dir() / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
     gemini_agent.spawn_detached(run_dir, _run_args(a, run_dir))
     print(
@@ -657,7 +662,7 @@ def resume(a):
     r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
     why = ("it is still running" if r.get("status") == "running" and gemini_agent.alive(r["pid"]) else
            "it has no session id" if not r.get("session_id") else
-           "its tree %s is gone" % r["tree"] if not (TREES / r["tree"] / ".git").exists() else
+           "its tree %s is gone" % r["tree"] if not (trees_dir() / r["tree"] / ".git").exists() else
            session_held(r["session_id"]))
     if why:
         print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
@@ -677,7 +682,7 @@ def resume(a):
 
 
 def stop(a):
-    return gemini_agent.stop_runs(RUNS, a.name, "claude", "claude.json", "Claude", session="claude")
+    return gemini_agent.stop_runs(runs_dir(), a.name, "claude", "claude.json", "Claude", session="claude")
 
 
 def _add_claude_args(s):
@@ -706,7 +711,7 @@ def main():
         return resume(a)
     if a.cmd == "stop":
         return stop(a)
-    gemini_agent.list_runs(RUNS, a.all)
+    gemini_agent.list_runs(runs_dir(), a.all)
     return 0
 
 
