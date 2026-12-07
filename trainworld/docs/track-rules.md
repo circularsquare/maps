@@ -55,8 +55,8 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R5 | A new track starts exactly at the clicked end and finishes exactly on the rail it joins. | rule | `wasm/route.rs` | `wasm/connect_tests.rs`, `wasm/anchor_tests.rs` |
 | R6 | Between its two ends, a new track tapers, then shifts sideways, and is refused when neither fits. | rule | `ends.rs` `end_eases`, `lateral.rs` `taper_lens`, `fits`, `world/reroute.rs` `end_ops` | `wasm/offset_tests.rs` |
 | R7 | Splitting a track cuts its stored offset profile at the cut, and joining two tracks concatenates their profiles. | rule | `lateral.rs` `slice_lateral` | I3 |
-| R8 | Station spread is worked out only when platforms are placed or edited, and undo restores the stored spread. | rule | `net/stations.rs` `set_station_spread` | `wasm/spread_tests.rs` |
-| E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs` |
+| R8 | Station spread is worked out only when platforms are placed or edited, or a piece carrying a spread changes track count, and undo restores the stored spread. | rule | `net/stations.rs` `set_station_spread`, `world/ops.rs` `apply_spread_updates` | `wasm/spread_tests.rs` |
+| E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs`, I3 |
 | E2 | The move tool moves the track the player picked. | exception to R3 | `wasm/move_plan.rs` | `wasm/move_plan_tests.rs` |
 | E3 | Deleting a track removes that rail. | exception to R3 | `wasm/oneway.rs` `delete_track` | `wasm/trackedit_tests.rs` |
 

@@ -803,7 +803,6 @@ fn t4518_parts_between_stations_go_single_and_up_in_one_undo() {
 /// T-5009: a piece of 3+ tracks reduced to Double or Single in one edit keeps its stations (anchor and node-by-slot)
 /// and lines as Remove track keeps them, costs nothing on constructed track, and one undo restores every byte.
 #[test]
-#[ignore = "T-5620: rebuild preview moves a rail 300 cm (left by T-5544)"]
 fn t5009_wider_track_to_double_and_single() {
     use crate::track::compile::{WAY_AB, WAY_BA};
     use crate::track::invariants;

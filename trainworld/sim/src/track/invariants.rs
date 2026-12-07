@@ -4,7 +4,8 @@
 //! - I0: no read of a dead derived id: `d_window` and `d_time` answer one with nothing and note it here.
 //! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
 //! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
-//! - I3: placed rails never move: 5 points per track of the pieces an edit may touch lie within 1 cm of a rail after it.
+//! - I3: placed rails never move: 5 points per track of the pieces an edit may touch lie within 1 cm of a rail after it,
+//!   once moved by the change in station push there (E1).
 //! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
 //!   issue kinds.
 //!
@@ -246,8 +247,8 @@ impl Network {
         for r in self.edge_recs[e as usize].recs() {
             for j in 1..=SAMPLES {
                 let s = len * j as f64 / (SAMPLES + 1) as f64;
-                let (x, y, _) = self.track_pos_at(e, r.key, s);
-                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y] });
+                let (x, y, th) = self.track_pos_at(e, r.key, s);
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, push: self.spread_push_at(e, r.key, s, &[]) });
             }
         }
     }
@@ -316,22 +317,18 @@ fn moves_rails(op: &Op) -> bool {
     }
 }
 
-/// I3: where `op`'s splits put each piece they split: its parts, each by the chainage along the piece it starts at, in
-/// order. A point's rail is checked on the part holding it, so a part the batch rewrites keeps its rails too, and one
-/// it drops or takes the track off took them with it (E3).
-fn split_parts(op: &Op) -> Vec<(u32, Vec<(f64, u32)>)> {
-    fn walk(op: &Op, out: &mut Vec<(u32, Vec<(f64, u32)>)>) {
+/// I3: the parts `op`'s splits cut each piece they split into. A point's rail is checked on the part holding it, so a
+/// part the batch rewrites keeps its rails too, and one it drops or takes the track off took them with it (E3).
+fn split_parts(op: &Op) -> Vec<(u32, Vec<u32>)> {
+    fn walk(op: &Op, out: &mut Vec<(u32, Vec<u32>)>) {
         match op {
             Op::Batch(v) => v.iter().for_each(|o| walk(o, out)),
-            Op::Split { edge, s, new_edge, .. } => {
-                let i = out.iter().position(|x| x.1.iter().any(|p| p.1 == *edge)).unwrap_or_else(|| {
-                    out.push((*edge, vec![(0.0, *edge)]));
+            Op::Split { edge, new_edge, .. } => {
+                let i = out.iter().position(|x| x.1.contains(edge)).unwrap_or_else(|| {
+                    out.push((*edge, vec![*edge]));
                     out.len() - 1
                 });
-                let parts = &mut out[i].1;
-                let start = parts.iter().find(|p| p.1 == *edge).map_or(0.0, |p| p.0);
-                parts.push((start + s, *new_edge));
-                parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+                out[i].1.push(*new_edge);
             }
             _ => {}
         }
@@ -358,6 +355,10 @@ struct RailPoint {
     /// Its chainage along `edge`, m.
     s: f64,
     at: [f64; 2],
+    /// The piece's heading there, rad.
+    th: f64,
+    /// How far station spreads pushed it aside there, ground m, left looking a to b (`Network::spread_push_at`).
+    push: f64,
 }
 
 /// I4: a preview's op, the world it ran on and how it went.
@@ -387,7 +388,7 @@ pub struct EditProbe {
     pieces: Vec<u32>,
     verts: Vec<Vec<[f64; 2]>>,
     points: Vec<RailPoint>,
-    splits: Vec<(u32, Vec<(f64, u32)>)>,
+    splits: Vec<(u32, Vec<u32>)>,
 }
 
 impl EditProbe {
@@ -435,18 +436,33 @@ impl EditProbe {
             .filter(|&(&e, v)| self.splits.iter().any(|x| x.0 == e) || (net.live_piece(e) && piece_shape(net, e) == *v))
             .map(|(&e, _)| e)
             .collect();
-        let parts = self.splits.iter().flat_map(|x| x.1.iter().map(|p| p.1));
+        let parts = self.splits.iter().flat_map(|x| x.1.iter().copied());
         let mut near: Vec<u32> = self.pieces.iter().chain(touched).copied().chain(parts).filter(|&e| net.live_piece(e)).collect();
         near.sort_unstable();
         near.dedup();
         for p in &self.points {
+            // (on a split piece, the part holding the point and its chainage there are read from where the split put its
+            // node, which may lie off the asked chainage: the live part nearest the point)
+            let (part, s) = match self.splits.iter().find(|x| x.0 == p.edge) {
+                None => (p.edge, p.s),
+                Some(x) => {
+                    let near_part = x.1.iter().filter(|&&q| net.live_piece(q)).map(|&q| (q, net.project(q, p.at[0], p.at[1]))).min_by(|a, b| a.1 .1.total_cmp(&b.1 .1));
+                    let Some((q, (s, _))) = near_part else { continue };
+                    // (a point past that part's end lay on a part the edit dropped)
+                    if (s <= 1e-6 || s >= net.edge_len[q as usize] - 1e-6) && x.1.iter().any(|&r| !net.live_piece(r)) {
+                        continue;
+                    }
+                    (q, s)
+                }
+            };
             // (a track taken off a piece kept, or off the part of a split piece holding the point, took its rail with it)
-            let part = self.splits.iter().find(|x| x.0 == p.edge).and_then(|x| x.1.iter().rev().find(|q| q.0 <= p.s)).map_or(p.edge, |q| q.1);
             let gone = !net.live_piece(part) || !net.edge_recs.get(part as usize).is_some_and(|t| t.recs().iter().any(|r| r.key == p.key));
             if !kept.contains(&p.edge) || gone {
                 continue;
             }
-            let gap = net.rail_gap(p.at, &near);
+            // E1: the rail may move only by the change in station push at the point (a split relabels pushes, moving nothing)
+            let o = (net.spread_push_at(part, p.key, s, &[]) - p.push) * net.k_at(p.at[1]);
+            let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], &near);
             if gap > RAIL_KEPT_M {
                 let detail = format!("piece {} track {} rail moved {:.1} cm at ({:.1}, {:.1}){}", p.edge, p.key, gap * 100.0, p.at[0], p.at[1], if self.trial { " (preview)" } else { "" });
                 note(Break { inv: "I3", line: NONE, node: net.edge_a.get(p.edge as usize).copied().unwrap_or(NONE), detail });

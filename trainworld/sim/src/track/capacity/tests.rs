@@ -506,7 +506,9 @@ fn random_op(w: &mut TrackWorld, rng: &mut Rng) -> Option<Op> {
         6 => {
             let e = pick_edge(rng);
             let mut d = n.edge_data(e)?;
-            d.tracks = crate::track::tracks::Tracks::new(3 - d.tracks.n());
+            // (as Add track and Remove track do it, each kept track where it lies)
+            let rh = n.right_hand;
+            d.tracks = if d.tracks.n() == 1 { d.tracks.widened(0, 1, rh) } else { d.tracks.without(&[d.tracks.recs()[1].key], rh) };
             Op::Edge { id: e, data: Some(d) }
         }
         7 => {
@@ -558,7 +560,6 @@ fn same_as_global(w: &TrackWorld, what: &str) {
 /// T-050: random edit sequences (with undo and redo) on synthetic networks; after every
 /// step the incremental capacity pass must equal the global one.
 #[test]
-#[ignore = "T-5620: fuzz retracks laid pieces on purpose, moving a rail"]
 fn incremental_equals_global() {
     let (mut applied, mut counts) = (0, 0);
     for seed in 1..=6u64 {

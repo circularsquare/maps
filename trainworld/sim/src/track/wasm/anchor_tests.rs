@@ -416,9 +416,9 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
 /// T-4517 review: a track added to a piece (still in the blueprint) beside an anchor of four platforms leaves it priced on
 /// its four tracks, as Construct will keep them, and what Construct charges for it is nothing.
 #[test]
-#[ignore = "T-5620: adding a planned track is the subject, moving a rail"]
 fn t4517_a_planned_track_beside_four_platforms_keeps_the_price_on_four() {
     let (mut a, m, e, _, keys) = four_platform_anchor();
+    a.allow_invariant_breaks();
     assert_eq!(a.w.net.station_tracks(m), 4);
     let mut d = a.w.net.edge_data(e).unwrap();
     {
@@ -441,10 +441,10 @@ fn t4517_a_planned_track_beside_four_platforms_keeps_the_price_on_four() {
 /// T-4517 review: taking a track away from a piece laid again beside an anchor of four platforms (its two outer ones
 /// laid again, the others kept) leaves no track named twice.
 #[test]
-#[ignore = "T-5620: removing a track is the subject, moving a rail"]
 fn t4517_a_track_gone_beside_four_platforms_repeats_no_track() {
     use crate::track::net::PlatformAt;
     let (mut a, m, e, _, _) = four_platform_anchor();
+    a.allow_invariant_breaks();
     for gone in [0usize, 1] {
         let mut d = a.w.net.edge_data(e).unwrap();
         let mut recs = d.tracks.recs().to_vec();
