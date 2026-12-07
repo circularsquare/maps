@@ -5,6 +5,7 @@ import { NEW_GAME_FRAME, zoneBox, zonesTouching } from "../game/cities";
 import { blockFile, indexHas, parseBlockIndex, type BlockIndex } from "../game/terrainBlocks";
 import { M_PER_DEG, makeFrame } from "../game/frame";
 import { fetchRange, packHeader } from "./rangeFetch";
+import { groundFetch } from "./patientFetch";
 import { trackFrameKind, SAVE_DAMAGED } from "./saveFile";
 import { RoadFeed } from "./roadFeed";
 import { scheduleSnapshot } from "./clockDemand";
@@ -70,7 +71,7 @@ export function fetchWater(id: string): Promise<WaterRaster | null> {
   } else {
     const url = new URL(id, groundState.packBase).href;
     const once = async (): Promise<WaterRaster | null> => {
-      const head = await packHeader(url, GROUND_TIMEOUT_MS);
+      const head = await packHeader(url);
       if (!head) return null;
       const row = head.arrays.find((a: any) => a.name === "water_row");
       const xs = head.arrays.find((a: any) => a.name === "water_x");
@@ -119,10 +120,10 @@ export function fetchWaterDepth(id: string): Promise<WaterDepth | null> {
   }
   const url = new URL(id, groundState.packBase).href;
   p = (async (): Promise<WaterDepth | null> => {
-    const head = await packHeader(url, GROUND_TIMEOUT_MS);
+    const head = await packHeader(url);
     const d = head?.water_depth, a = head?.arrays.find((x: any) => x.name === "water_depth");
     if (!d || !a) return null;
-    const buf = await fetchRange(url + ".bin", a.offset, a.offset + a.count, GROUND_TIMEOUT_MS);
+    const buf = await fetchRange(url + ".bin", a.offset, a.offset + a.count);
     return { cell: d.cell_m, x0: d.origin_m[0], y0: d.origin_m[1], w: d.size[0], h: d.size[1], m: new Uint8Array(buf) };
   })();
   depthFetches.set(id, p);
@@ -185,7 +186,7 @@ export function terrainIndexIntoModel(): Promise<void> {
   if (groundState.terrainIndexIn) return Promise.resolve();
   if (!terrainIndexFetch) {
     const p = (async () => {
-      const res = await fetch(new URL("index.bin", groundState.terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await groundFetch(new URL("index.bin", groundState.terrainBase).href);
       if (!res.ok) throw new Error(`${res.status}`);
       return await res.arrayBuffer();
     })();
@@ -212,7 +213,7 @@ function fetchBlock(key: number): Promise<ArrayBuffer> {
   let p = blockFetches.get(key);
   if (!p) {
     p = (async () => {
-      const res = await fetch(new URL(blockFile(key), groundState.terrainBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await groundFetch(new URL(blockFile(key), groundState.terrainBase).href);
       // only listed blocks are asked for, so a missing file is a fault, never flat ground
       if (!res.ok) throw new Error(`${res.status}`);
       const b = await res.arrayBuffer();
@@ -303,9 +304,8 @@ async function terrainForLoaded() {
 // The terrain blocks, the zones' water masks and the world's water price track and say where it may
 // go. The page is told how many are on their way and how many failed (the status tag), and a failed
 // one still needed by the view or the blueprint is fetched again, 2 s after the failure doubling to 30 s.
-
-/** a download given up after this long (a stalled connection would hold Construct for minutes) */
-const GROUND_TIMEOUT_MS = 60_000;
+// T-5641: each is given up after 45 s with no byte, or 10 minutes in all (groundFetch): a 60 s limit on the whole
+// download failed every try of the 0.6 MB world water on a slow line, and each edit waited out the limit again.
 const GROUND_RETRY_MS = [2_000, 30_000];
 /** keys ("t:<block>", "index", "w:<zone>", "world") on their way, and those whose last fetch failed */
 const groundPending = new Set<string>(), groundFailed = new Set<string>();
@@ -388,7 +388,7 @@ function fetchStreets(id: string): Promise<StreetData | null> {
   if (!p) {
     const url = new URL(id, groundState.packBase).href;
     p = (async () => {
-      const head = await packHeader(url, GROUND_TIMEOUT_MS);
+      const head = await packHeader(url);
       const g = head.gravity;
       const arr = (name: string) => head.arrays.find((a: any) => a.name === name);
       const need = ["pop", "jobs", "zone", "zone_gx", "zone_gy", "zone_cells9"].map(arr);
@@ -450,12 +450,14 @@ export async function ensureStreets(ids: Iterable<string>): Promise<void> {
 // sea outside the zones as land.
 
 let worldWaterFetch: Promise<ArrayBuffer | null> | null = null;
+/** T-5641: a network was opened without the world water: its landing reprices that track, and the state follows once */
+let worldWaterOwed = false;
 
 export function worldWaterIntoModel(): Promise<void> {
   if (groundState.worldWaterIn) return Promise.resolve();
   if (!worldWaterFetch) {
     const p = (async () => {
-      const res = await fetch(new URL("world.water", groundState.packBase).href, { signal: AbortSignal.timeout(GROUND_TIMEOUT_MS) });
+      const res = await groundFetch(new URL("world.water", groundState.packBase).href);
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`${res.status}`);
       return await res.arrayBuffer();
@@ -474,6 +476,9 @@ export function worldWaterIntoModel(): Promise<void> {
     // a server that answers a missing file with a page gives no mask either
     if (b) { cs.api.add_world_water(new Uint8Array(b)); patchOutside(cs.api); }
     groundState.worldWaterIn = true;
+    // (a load still under way sends its own state)
+    if (worldWaterOwed && b && !cs.midLoad) sendStateOutside();
+    worldWaterOwed = false;
   }, () => {});
 }
 
@@ -636,13 +641,28 @@ let askedAtLoad = new Set<string>();
 /** T-4072: the load's step, for a report on a load that never ends */
 const loadStep = (step: string) => send({ kind: "loadStep", step });
 
+/** T-4072, T-5641: a load waits for a ground download at most loadMaskWaitMs (a slow line's download goes on, and is
+ * installed when it lands); true when it came in time */
+async function inTimeForLoad(p: Promise<unknown>): Promise<boolean> {
+  let done = false;
+  await within(p.then(() => { done = true; }), performance.now() + groundState.loadMaskWaitMs);
+  return done;
+}
+
+/** T-5641: the world's water, waited for as a zone's mask is; late or failed, installed when it lands, its state then */
+async function worldWaterBeforeLoad() {
+  await inTimeForLoad(worldWaterIntoModel());
+  if (groundState.worldWaterIn) return;
+  worldWaterOwed = true;
+  loadStep("world water late, the load goes on"); // i18n-ignore
+  send({ kind: "error", message: `world water not in after ${groundState.loadMaskWaitMs / 1000} s; the game opens without it` }); // i18n-ignore
+}
+
 /** The masks of `ids`, waited for at most loadMaskWaitMs; those later are installed when they land. */
 async function loadMasks(ids: string[]) {
   loadStep(`water masks for ${ids.length} zones`); // i18n-ignore
   const p = ensureMasks(ids, false);
-  let done = false;
-  await within(p.then(() => { done = true; }), performance.now() + groundState.loadMaskWaitMs);
-  if (done) return;
+  if (await inTimeForLoad(p)) return;
   const late = ids.filter((id) => !masksIn.has(id)).length;
   loadStep(`water masks: ${late} of ${ids.length} late, the load goes on`); // i18n-ignore
   send({ kind: "error", message: `water masks: ${late} of ${ids.length} not in after ${groundState.loadMaskWaitMs / 1000} s; the game opens without them` }); // i18n-ignore
@@ -691,7 +711,7 @@ export async function openNetwork(net: Uint8Array, level?: number) {
   loadStep("world water, terrain index and water masks"); // i18n-ignore
   // T-5453: none waits on another; T-3478: a stalled index holds the open no longer than its blocks may; the blocks
   // follow when it lands
-  await Promise.all([worldWaterIntoModel(), Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]), masksBeforeLoad(net)]);
+  await Promise.all([worldWaterBeforeLoad(), Promise.race([terrainIndexIntoModel(), new Promise((r) => setTimeout(r, LOAD_TERRAIN_WAIT_MS))]), masksBeforeLoad(net)]);
   loadStep("network into the track model"); // i18n-ignore
   if (level !== undefined) cs.api!.set_load_level(level);
   if (!cs.api!.load(net)) throw new Error(SAVE_DAMAGED);
