@@ -162,6 +162,38 @@ def similar(live, kind, tid):
     return s + (f" {over} of {len(v)} ran past 500k: split it." if over * 3 >= len(v) else "")
 
 
+PATH = re.compile(r"[\w./\\-]+\.(?:tsx|ts|rs|py|mjs|js|css)\b")
+
+
+def task_block(live, tid):
+    """The task's TASKS.md entry: its line and the indented lines under it."""
+    lines = text(os.path.join(live, "TASKS.md")).split("\n")
+    i = next((i for i, l in enumerate(lines) if l.startswith(f"- {tid} [")), None)
+    if i is None:
+        return ""
+    j = i + 1
+    while j < len(lines) and lines[j].startswith(" "):
+        j += 1
+    return "\n".join(lines[i:j])
+
+
+def over_limit_warning(root, sources):
+    """One line per file named in `sources` (the task entry, its note, --decisions, --todo) that is already over the
+    landing gate's line limit (T-5552). The gate's rules and limit stay in checks/line-limit.mjs, which does the matching."""
+    names = sorted({m.group(0) for s in sources for m in PATH.finditer(s)})
+    script = os.path.join(root, "checks", "line-limit.mjs")
+    if not names or not os.path.exists(script):
+        return []
+    try:
+        r = subprocess.run(["node", script, "--over", *names], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=30)
+        hits = json.loads(r.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    return [f"{h['file'].removeprefix('trainworld/')} is {h['lines']:,} lines, over the 2,000-line limit: a landing can't add net "
+            f"lines to it; simplify in the same file if you must add." for h in hits]
+
+
 def build(a, root):
     live = main_root(root)
     title, notes = task_info(live, a.task, root)
@@ -179,6 +211,9 @@ def build(a, root):
         L.append(f"Decision: {d}")
     if a.todo:
         L.append("From TODO.md, verbatim:\n" + todo_item(live, a.todo))
+    notes_file = notes.split(" ")[0]
+    L += over_limit_warning(root, [task_block(live, a.task), text(os.path.join(live, notes_file)), *(a.decisions or []),
+                                   todo_item(live, a.todo) if a.todo else ""])
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")

@@ -49,7 +49,27 @@ export function sourcePairs(dir, files, into = 'master') {
   return files.filter(gated).map((file) => ({ file, before: at(from.get(file) ?? file), after: now(file) }));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Of the mentioned paths (as written in a task: full, or ending in a tracked path), the gated tracked files already over the
+// limit, as [{ file, lines }]. A name matching several tracked files is skipped. brief.py warns agents with it.
+export function overLimitMentioned(dir, mentioned) {
+  const tracked = execFileSync('git', ['-C', dir, 'ls-files'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\n').filter(gated);
+  const out = new Map();
+  for (const m of mentioned) {
+    const p = m.replace(/\\/g, '/').replace(/^\.\//, '');
+    const hit = tracked.filter((f) => f === p || f.endsWith('/' + p));
+    if (hit.length !== 1) continue;
+    let n = 0;
+    try { n = countLines(fs.readFileSync(path.join(dir, hit[0]), 'utf8')); } catch { continue; }
+    if (n > LIMIT) out.set(hit[0], n);
+  }
+  return [...out].map(([file, lines]) => ({ file, lines }));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--over') {
+  // node trainworld/checks/line-limit.mjs --over <path>...   JSON of the named files already over the limit (for brief.py)
+  const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+  console.log(JSON.stringify(overLimitMentioned(dir, process.argv.slice(3))));
+} else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const into = process.argv[2] ?? 'master';
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true }).split('\n').filter(Boolean);
