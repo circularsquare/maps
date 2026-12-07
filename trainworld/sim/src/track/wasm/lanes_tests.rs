@@ -918,6 +918,7 @@ fn t5418_station_loop_meets_double() {
     assert_ne!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0);
     assert_eq!(a.issue_kinds(), "PlatformJoint");
     assert_eq!(a.add_station(2, e1, 880.0, 0.0, 200, "P".into()), 0, "{}", a.issues());
+    assert_platforms_on_joined_tracks("centre-line single", &a.w.net);
     let net = &a.w.net;
     let m = (0..net.node_count() as u32).find(|&m| net.node_ok(m) && net.platform_len(m) > 0).unwrap();
     let (lp, _) = net.anchor_of(m).expect("an anchor");
@@ -927,6 +928,161 @@ fn t5418_station_loop_meets_double() {
     let mut offs: Vec<f64> = net.piece_tracks(lp).map(|t| net.track(t).off as f64).collect();
     offs.sort_by(f64::total_cmp);
     assert!(offs.iter().zip([0.0, 4.0]).all(|(o, w)| (o - w).abs() < 0.05), "the single where it lay: {offs:?}");
+}
+
+/// T-5579: every anchor's platform that reaches an end of its piece runs on there, track for track, onto the track the
+/// joint carries it to (`track_step`, which pairs by `joint_slot`), lying in line with it.
+fn assert_platforms_on_joined_tracks(label: &str, net: &crate::track::net::Network) {
+    use crate::track::net::{PlatformAt, Through};
+    for m in (0..net.node_count() as u32).filter(|&m| net.node_ok(m)) {
+        let Some((e, mid)) = net.anchor_of(m) else { continue };
+        let half = net.platform_len(m) as f64 / 2.0;
+        let keys: Vec<u8> = net.node_platforms(m).filter_map(|x| if let Some(PlatformAt::On { key, .. }) = x.1.at() { Some(key) } else { None }).collect();
+        for (end, room) in [(0usize, mid), (1, net.edge_len[e as usize] - mid)] {
+            if room - half >= 1.0 {
+                continue;
+            }
+            for &key in &keys {
+                let slot = net.edge_recs[e as usize].slot_of(key).unwrap() as usize;
+                let (o, w, t) = net.track_step(e, end, slot, Through::Plain).unwrap_or_else(|| panic!("{label}: station {m}'s track {key} runs on past end {end} of {e}, which no track carries on"));
+                let sign = if end != w { 1.0 } else { -1.0 };
+                let (own, next) = (net.track_own(e, key), net.track_own(o, net.edge_recs[o as usize].recs()[t].key));
+                assert!((own - sign * next).abs() < 0.05, "{label}: station {m}'s track at {own} runs on onto the joint's track at {}", sign * next);
+            }
+        }
+    }
+}
+
+/// T-5574, T-5579: a station on built single track that a change from two tracks to one left beside the centre line
+/// (R3), placed with its platform up to and across the joint where the single meets the double it was part of: its
+/// loop's new track goes on the side that lines the loop up with the double, the station goes in, its platform runs on
+/// only along the tracks the joint really connects, and Construct joins the joint. Both running sides, the
+/// single drawn either way.
+/// A double from x 0 to 1000 (drawn back if `rev`) meeting a double on to 2000, built if `built`, the first changed
+/// from two tracks to one (T-5544: the single kept where one of the two lay, beside the centre line). The single, the
+/// double, the node where they meet, and the single's offset.
+fn offset_single_at_double(rh: bool, rev: bool, built: bool) -> (TrackApi, u32, u32, u32, f64) {
+    let mut a = api(rh);
+    let (p, q) = if rev { (free(1000.0, 0.0), free(0.0, 0.0)) } else { (free(0.0, 0.0), free(1000.0, 0.0)) };
+    assert_eq!(a.add_route(&ends(p, q), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    if built {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(a.rebuild_pieces(&[edge_at(&a, 500.0, 0.0)], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    } else {
+        assert_eq!(a.set_edges_tracks(&[edge_at(&a, 500.0, 0.0)], 1), 0, "{}", a.issue_kinds());
+    }
+    let (e1, e2) = (nearest_piece(&a, 500.0, 0.0).0, nearest_piece(&a, 1500.0, 0.0).0);
+    let off = a.w.net.piece_tracks(e1).map(|t| a.w.net.track(t).off as f64).next().unwrap();
+    assert!((off.abs() - 2.0).abs() < 0.05, "the single kept beside the centre line, at {off}");
+    (a, e1, e2, n, off)
+}
+
+/// The one station with a platform.
+fn the_station(a: &TrackApi) -> u32 {
+    let net = &a.w.net;
+    (0..net.node_count() as u32).find(|&m| net.node_ok(m) && net.platform_len(m) > 0).unwrap()
+}
+
+#[test]
+fn t5574_station_loop_on_offset_single_lines_up() {
+    for rh in [true, false] {
+        for rev in [false, true] {
+            for s in [900.0, 950.0] {
+                let label = format!("right hand {rh}, drawn back {rev}, station at {s}");
+                let (mut a, e1, e2, n, _) = offset_single_at_double(rh, rev, true);
+                assert_eq!(a.preview_station(2, e1, s, 0.0, 200), 0, "{label}: {}", a.issue_kinds());
+                assert_eq!(a.add_station(2, e1, s, 0.0, 200, "P".into()), 0, "{label}: {}", a.issue_kinds());
+                assert_platforms_on_joined_tracks(&label, &a.w.net);
+                let net = &a.w.net;
+                let lp = net.anchor_of(the_station(&a)).expect("an anchor").0;
+                let end = if net.end_node(lp, 1) == n { 1 } else { 0 };
+                assert_eq!(net.inline_other(lp, end).map(|x| x.0), Some(e2), "{label}: the loop runs up to the joint");
+                let line_cost = a.construct_cost(&[lp], &[], &[]);
+                assert!(line_cost > 0.0, "{label}: the loop's second track priced as Construct builds it, not {line_cost}");
+                assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+                let net = &a.w.net;
+                assert!(!net.edge_ok(lp) || !net.edge_ok(e2), "{label}: Construct joins the built loop and the double");
+                assert_platforms_on_joined_tracks(&format!("{label}, built"), net);
+            }
+        }
+    }
+}
+
+/// T-5579 (1): in the blueprint, the station's loop lines up with the blueprint double and the joint under its platform
+/// is joined in the same edit, placed with a platform each way or switched to both from one.
+#[test]
+fn t5579_blueprint_loop_joins_double() {
+    for rh in [true, false] {
+        for rev in [false, true] {
+            for switch in [false, true] {
+                let label = format!("right hand {rh}, drawn back {rev}, switched to both {switch}");
+                let (mut a, e1, e2, _, off) = offset_single_at_double(rh, rev, false);
+                // (a stop's platform stays 1 m short of the joint, which it cannot run across; the loop's join reaches 2 m)
+                let s = if switch { 899.0 } else { 900.0 };
+                if switch {
+                    a.set_station_one(&[s, if rev { -off } else { off }]);
+                }
+                assert_eq!(a.add_station(2, e1, s, 0.0, 200, "P".into()), 0, "{label}: {}", a.issue_kinds());
+                a.set_station_one(&[]);
+                if switch {
+                    assert!(a.w.net.edge_ok(e2), "{label}: a stop with no loop leaves the joint");
+                    assert_eq!(a.set_station_tracks(the_station(&a), false), 0, "{label}: {}", a.issue_kinds());
+                }
+                assert!(!a.w.net.edge_ok(e2), "{label}: the loop and the double joined");
+                assert_platforms_on_joined_tracks(&label, &a.w.net);
+            }
+        }
+    }
+}
+
+/// Built doubles from x 0 to 1000 and from 2000 to 3000, a blueprint double drawn between them, every piece drawn
+/// towards +x: the three pieces in order.
+fn blueprint_between_built_doubles() -> (TrackApi, [u32; 3]) {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(2000.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (n, m) = (node_near(&a, 1000.0, 0.0), node_near(&a, 2000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, n), at_node(&a, m)), &[], 2, false), 0, "{}", a.issues());
+    let pieces = [500.0, 1500.0, 2500.0].map(|x| nearest_piece(&a, x, 0.0).0);
+    (a, pieces)
+}
+
+/// Live stations whose anchor is on piece `e`.
+fn anchors_on(a: &TrackApi, e: u32) -> Vec<u32> {
+    let net = &a.w.net;
+    net.anchors_on(e).filter(|&m| net.node_ok(m) && net.platform_len(m) > 0).collect()
+}
+
+/// T-5579 (2): a station on a built double, its platform 1 m short of the joint with a blueprint double: Construct of
+/// the blueprint piece alone, which leaves that joint joinable, joins it under the platform on the piece beside it.
+#[test]
+fn t5579_construct_neighbour_joins_under_platform() {
+    let (mut a, [_, b, d]) = blueprint_between_built_doubles();
+    assert_eq!(a.add_station(3, d, 2101.0, 0.0, 200, "Q".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(anchors_on(&a, d).len(), 1, "an anchor on the built double");
+    assert_eq!(a.construct(&[b], &[]), 0, "{}", a.issues());
+    assert!(!a.w.net.edge_ok(b) || !a.w.net.edge_ok(d), "Construct joins the joint under the platform");
+    assert_platforms_on_joined_tracks("built", &a.w.net);
+}
+
+/// T-5579 (3): two stations on one blueprint double between built doubles, each platform 1 m short of a joint:
+/// Construct joins both joints, the second after the first took the piece in.
+#[test]
+fn t5579_construct_joins_under_two_platforms_on_one_piece() {
+    let (mut a, pieces) = blueprint_between_built_doubles();
+    let b = pieces[1];
+    for (x, name) in [(1101.0, "P"), (1899.0, "R")] {
+        assert_eq!(a.add_station(3, b, x, 0.0, 200, name.into()), 0, "{name}: {}", a.issue_kinds());
+    }
+    let stations = anchors_on(&a, b);
+    assert_eq!(stations.len(), 2, "both anchors on the one piece");
+    assert_eq!(a.construct(&[b], &stations), 0, "{}", a.issues());
+    let net = &a.w.net;
+    assert_eq!(pieces.iter().filter(|&&e| net.edge_ok(e)).count(), 1, "Construct joins both joints into one piece");
+    assert_platforms_on_joined_tracks("built", net);
 }
 
 /// The live piece nearest (x, y) and its chainage there.

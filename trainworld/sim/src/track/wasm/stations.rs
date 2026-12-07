@@ -822,6 +822,9 @@ impl TrackApi {
         }
         ops.extend(splits);
         ops.extend(edges);
+        // T-5579: a loop lined up with the double it meets leaves that joint joinable under the platform
+        let joins = self.platform_joins(&ops);
+        ops.extend(joins);
         (ops, fresh)
     }
 

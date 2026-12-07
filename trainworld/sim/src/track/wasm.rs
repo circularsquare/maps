@@ -634,13 +634,13 @@ impl TrackApi {
         self.run(Op::Station { node, data: Some(StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None }) })
     }
     /// What constructing these would cost now, US$M (junctions and crossings they complete
-    /// included).
+    /// included), trialled as the very edit Construct makes (`construct_batch`).
     fn construct_cost(&mut self, edges: &[u32], stations: &[u32], buses: &[u32]) -> f64 {
         let ops = self.construct_ops(edges, stations, buses);
         if ops.is_empty() {
             return 0.0;
         }
-        self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge)
+        self.construct_batch(ops).ok().and_then(|op| self.w.trial(op).ok()).map_or(0.0, |r| r.charge)
     }
     /// The most cars `line`'s shortest platform fits, and the station with that platform (T-733).
     pub fn line_cars_cap(&self, line: u32) -> Vec<u32> {
