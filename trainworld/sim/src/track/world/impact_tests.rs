@@ -693,3 +693,107 @@ fn t5496_removal_report_parity() {
         }
     }
 }
+
+/// T-5583: a 4-track corridor with by-track 2-platform stations A, B, C and line L through them (exact: `exact`).
+fn plats4(exact: bool) -> (TrackApi, u32, [u32; 3]) {
+    let mut a = api();
+    a.set_auto_crossovers(false);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issue_text());
+    let mut st = [0; 3];
+    for (i, (x, name)) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")].into_iter().enumerate() {
+        let e = edge_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), 0, 2, x, 0.0), 0, "{name}: {}", a.issue_text());
+        st[i] = st_near(&a, x, 0.0);
+    }
+    let l = make_line(&mut a, &st, "L");
+    if exact {
+        assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issue_text());
+    }
+    (a, l, st)
+}
+
+/// Moves the platform line `l` stops at at station `s` to an empty track of its piece, with no reroute: the path stays
+/// on the old track, so the stop stands off it (I2).
+fn move_off(a: &mut TrackApi, l: u32, s: u32) {
+    let n = &a.w.net;
+    let back = n.back_path(l).unwrap_or_default();
+    let old = n.line_path(l).iter().chain(&back).find(|&&p| n.path_nodes(p).1 == s).map(|&p| path_key(p)).unwrap();
+    let new = if old >= 2 { 3 } else { 0 };
+    let mut sd = n.station_data(s).unwrap();
+    for p in sd.at.iter_mut() {
+        if let crate::track::net::PlatformAt::On { key, face, .. } = p {
+            if *key == old {
+                (*key, *face) = (new, new as u16);
+            }
+        }
+    }
+    a.w.apply_raw(Op::Station { node: s, data: Some(sd) }).unwrap();
+    assert!(a.w.net.stops_off_path(l), "setup: stop at {s} off the path");
+}
+
+/// An edit at station `s` that changes nothing there.
+fn touch(a: &mut TrackApi, s: u32) {
+    let sd = a.w.net.station_data(s);
+    assert_eq!(a.run(Op::Station { node: s, data: sd }), 0, "{}", a.issue_text());
+}
+
+/// T-5583: a kept line any of whose Auto stops lost its platform on the line's track (the path still on it) routes again
+/// onto a platformed track when an edit touches it, so no stop stands off its path, also where another stop of it
+/// settles in the same edit (the decision reads the runs as settled).
+#[test]
+fn t5583_kept_line_off_path_routes_again() {
+    let mut kept = 0;
+    for at in 0..3 {
+        for other_settles in [false, true] {
+            let (mut a, l, st) = plats4(false);
+            a.allow_invariant_breaks();
+            move_off(&mut a, l, st[at]);
+            // (at an end, where it turns with no crossover, a platform on another track breaks the line: not kept)
+            if a.w.net.check_line(l).is_err() {
+                continue;
+            }
+            kept += 1;
+            if other_settles {
+                a.w.net.line_runs[l as usize][0][(at + 1) % 3].place = Some(9);
+            }
+            touch(&mut a, st[at]);
+            let n = &a.w.net;
+            assert!(!a.line_broken(l) && n.line_stops(l) == &st[..], "stop {at}, other settles {other_settles}: broken {} stops {:?} check {:?} runs {:?}", a.line_broken(l), n.line_stops(l), n.check_line(l), n.line_runs(l));
+            assert_eq!(n.line_breaks(l), vec![], "stop {at}, other settles {other_settles}");
+        }
+    }
+    assert!(kept >= 2, "{kept} kept cases");
+}
+
+/// T-5583: a line whose kept return the edit dropped gets it back when its runs settle to nothing new, before (and
+/// so also without) routing again.
+#[test]
+fn t5583_kept_return_back_before_routing_again() {
+    let (mut a, l, st) = plats4(false);
+    a.allow_invariant_breaks();
+    move_off(&mut a, l, st[1]);
+    a.w.net.line_back[l as usize] = None;
+    let keep = a.w.net.back_to_keep(l);
+    assert!(keep.is_some(), "setup: a return to keep");
+    let n = &a.w.net;
+    let was = Frozen::capture(n, &op_info(n, &Op::Batch(vec![])), false);
+    let (ops, _) = a.w.rederive_ops(&[(l, Why::Kept)], &was);
+    assert!(matches!(ops.first(), Some(Op::Back { id, back }) if *id == l && *back == keep), "{ops:?}");
+}
+
+/// T-5583: an exact line (the player's own route) is left as it is when an edit touches it, an Auto stop of it off
+/// its path (as an old save's, T-5533) too.
+#[test]
+fn t5583_exact_line_off_path_stays() {
+    let (mut a, l, st) = plats4(true);
+    a.allow_invariant_breaks();
+    for s in a.w.net.line_runs[l as usize].iter_mut().flatten() {
+        s.pin = crate::track::runs::Pin::Auto;
+    }
+    move_off(&mut a, l, st[1]);
+    assert!(a.w.net.check_line(l).is_ok(), "setup: a valid line");
+    let before = route(&a.w, l);
+    touch(&mut a, st[1]);
+    assert!(!a.line_broken(l));
+    assert_eq!(route(&a.w, l), before);
+}

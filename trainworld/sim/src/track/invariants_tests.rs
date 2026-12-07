@@ -3,7 +3,63 @@
 use super::invariants::{self, EditProbe, NONE};
 use super::net::{Issue, PathEntry};
 use super::wasm::TrackApi;
-use super::world::Op;
+use super::world::{Dirty, Op, TrackWorld};
+
+// T-5583: every test edit and every world dropped asserts the rule checks while they are on (`invariants::on`), unless
+// the test breaks them on purpose (`allow_invariant_breaks`).
+impl TrackWorld {
+    pub(crate) fn allow_invariant_breaks(&mut self) {
+        self.invariants = false;
+    }
+
+    pub(crate) fn test_noted_clean(&self) {
+        if !invariants::on() {
+            return;
+        }
+        let (breaks, dropped) = invariants::take_noted();
+        if !self.invariants {
+            return;
+        }
+        assert!(breaks.is_empty() && dropped == 0, "invariant break on edit: {breaks:?} (dropped {dropped})");
+    }
+
+    pub(crate) fn test_lines_clean(&self, dirty: &Dirty) {
+        if !invariants::on() || !self.invariants || self.owes() || self.net.cycle_lenient {
+            return;
+        }
+        let mut lines: Vec<u32> = dirty.lines.iter().chain(&dirty.service.rebuilt).copied().collect();
+        lines.sort_unstable();
+        lines.dedup();
+        let breaks: Vec<_> = lines.into_iter().flat_map(|l| self.net.line_breaks(l)).collect();
+        assert!(breaks.is_empty(), "invariant break on edit: {breaks:?}");
+    }
+}
+
+impl TrackApi {
+    pub(crate) fn allow_invariant_breaks(&mut self) {
+        self.w.allow_invariant_breaks();
+    }
+}
+
+impl Drop for TrackWorld {
+    fn drop(&mut self) {
+        invariants::forget_preview(self as *const TrackWorld as usize);
+        // (a test already failing says why; a second panic here would abort the run)
+        if std::thread::panicking() || !invariants::on() {
+            return;
+        }
+        let (noted, dropped) = invariants::take_noted();
+        if !self.invariants {
+            return;
+        }
+        assert!(noted.is_empty() && dropped == 0, "invariant break on drop: {noted:?} (dropped {dropped})");
+        if self.owes() || self.net.cycle_lenient {
+            return;
+        }
+        let breaks: Vec<_> = (0..self.net.line_count() as u32).flat_map(|l| self.net.line_breaks(l)).collect();
+        assert!(breaks.is_empty(), "invariant break on drop: {breaks:?}");
+    }
+}
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -52,6 +108,7 @@ fn valid_lines_break_nothing() {
 #[test]
 fn i1_catches_a_gap_in_the_cycle() {
     let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], false);
+    t.allow_invariant_breaks();
     let net = &t.w.net;
     let path = net.line_path(l).to_vec();
     let back = net.back_path(l).expect("a way back");
@@ -73,6 +130,7 @@ fn i1_catches_a_gap_in_the_cycle() {
 #[test]
 fn i2_catches_a_stop_where_no_train_stands() {
     let (mut t, l, st) = corridor_line(2, &[500.0, 1500.0, 2500.0], true);
+    t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[0].swap(1, 2);
     t.w.net.set_line(l, Some(d)).unwrap();
@@ -84,6 +142,7 @@ fn i2_catches_a_stop_where_no_train_stands() {
 
     // a side the train does not arrive on
     let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], true);
+    t.allow_invariant_breaks();
     let mut d = t.w.net.line_data(l).unwrap();
     let s = &mut d.runs[0][1];
     assert!(s.side < 2, "{s:?}");
@@ -139,10 +198,10 @@ fn i3_catches_moved_rails() {
     assert_eq!(two.w.net.edge_vert(e), three.w.net.edge_vert(e), "laid alike");
     invariants::set_on(true);
     let _ = invariants::take_noted();
-    let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0)).unwrap();
+    let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0), 0).unwrap();
     p.after(&two.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
     assert_eq!(invariants::take_noted().0, vec![], "nothing moved");
-    let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0)).unwrap();
+    let p = EditProbe::before(&two.w.net, &Op::Edge { id: e, data: None }, false, (0, 0), 0).unwrap();
     p.after(&three.w.net, &Ok::<(), Vec<Issue>>(()), &[e]);
     let (b, _) = invariants::take_noted();
     invariants::set_on(false);
@@ -159,7 +218,7 @@ fn i4_catches_preview_and_edit_apart() {
     let refused = Err::<(), Vec<Issue>>(vec![Issue::BridgeNoRoom]);
     invariants::set_on(true);
     let _ = invariants::take_noted();
-    let run = |trial: bool, rev: (usize, usize), r: &Result<(), Vec<Issue>>| EditProbe::before(net, &op, trial, rev).unwrap().after(net, r, &[]);
+    let run = |trial: bool, rev: (usize, usize), r: &Result<(), Vec<Issue>>| EditProbe::before(net, &op, trial, rev, 0).unwrap().after(net, r, &[]);
     run(true, (3, 0), &refused);
     run(false, (3, 0), &refused);
     run(true, (3, 0), &ok);
@@ -179,7 +238,7 @@ fn i4_catches_preview_and_edit_apart() {
 fn off_keeps_nothing() {
     let (t, _, _) = corridor_line(2, &[500.0], false);
     invariants::set_on(false);
-    assert!(EditProbe::before(&t.w.net, &Op::Link { pair: [1, 2], on: true }, true, (0, 0)).is_none());
+    assert!(EditProbe::before(&t.w.net, &Op::Link { pair: [1, 2], on: true }, true, (0, 0), 0).is_none());
 }
 
 /// I1 on a double-track line that turns on crossovers laid past each end: the cycle closes through them, nothing breaks.
@@ -265,6 +324,7 @@ fn i1_quiet_on_a_circle_both_ways() {
 #[test]
 fn i1_catches_a_dead_piece_in_a_path() {
     let (mut t, l, _) = corridor_line(2, &[500.0, 1500.0, 2500.0], false);
+    t.allow_invariant_breaks();
     // (the store alone: an edit would mend or break the line)
     let dead = super::net::path_edge(t.w.net.line_path(l)[1]);
     t.w.net.set_edge(dead, None).unwrap();
@@ -296,7 +356,7 @@ fn i3_on_split_then_delete_or_downgrade() {
             _ => Op::DeleteEdge { id: new_edge },
         };
         invariants::set_on(true);
-        let p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e)]), false, (0, 0)).unwrap();
+        let p = EditProbe::before(&t.w.net, &Op::Batch(vec![split.clone(), then(&t.w.net, e)]), false, (0, 0), 0).unwrap();
         invariants::set_on(false);
         t.w.apply(split).unwrap();
         let op = then(&t.w.net, new_edge);
@@ -323,7 +383,7 @@ fn i3_quiet_on_middle_window_split() {
     let s2 = Op::Split { edge: e, s: len / 4.0, node: n2, new_edge: e2 };
     invariants::set_on(true);
     let batch = Op::Batch(vec![s1.clone(), s2.clone(), Op::DeleteEdge { id: e2 }]);
-    let p = EditProbe::before(&t.w.net, &batch, false, (0, 0)).unwrap();
+    let p = EditProbe::before(&t.w.net, &batch, false, (0, 0), 0).unwrap();
     invariants::set_on(false);
     t.w.apply(s1).unwrap();
     t.w.apply(s2).unwrap();

@@ -388,6 +388,9 @@ pub struct TrackWorld {
     pub(crate) impact: Vec<LineImpact>,
     /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
     pub(crate) manual_xo: bool,
+    /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
+    #[cfg(test)]
+    pub(crate) invariants: bool,
 }
 
 impl TrackWorld {

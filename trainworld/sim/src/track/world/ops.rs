@@ -845,6 +845,15 @@ impl TrackWorld {
                 let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
                 first.tracks.set_eases(first_eases);
                 second.tracks.set_eases(second_eases);
+                // A station node's lowest end names its side 1; the split renames the piece's b end to `new_edge`, so
+                // when another end, on side 0, becomes the lowest, the node's sides swap and the runs' stored sides there
+                // must swap with them.
+                let b_node = second.b;
+                let flip_b = n.is_station(b_node) && !n.by_track(b_node) && {
+                    let p = n.node_ports[b_node as usize];
+                    let (old, new) = (edge << 1 | 1, new_edge << 1 | 1);
+                    p.ends().iter().enumerate().min_by_key(|&(_, &c)| if c == old { new } else { c }).is_some_and(|(k, _)| p.side[k] == 0)
+                };
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -884,15 +893,21 @@ impl TrackWorld {
                     let fwd_uses = n.line_path(l).iter().any(|&p| path_edge(p) == edge);
                     let back = n.line_back.get(l as usize).and_then(|b| b.as_ref());
                     let back_uses = back.is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));
-                    if !fwd_uses && !back_uses {
+                    let flips_here = flip_b && n.line_runs(l).iter().flatten().any(|s| s.node == b_node && s.side < 2);
+                    if !fwd_uses && !back_uses && !flips_here {
                         continue;
                     }
                     let mut restore_plats = None;
                     let vias_move = n.line_vias(l).iter().any(|v| v.piece == edge && v.s as f64 >= len1);
-                    if fwd_uses || vias_move {
+                    if fwd_uses || vias_move || flips_here {
                         let mut d = n.line_data(l).unwrap();
                         if fwd_uses {
                             d.path = split_path(&d.path);
+                        }
+                        if flips_here {
+                            for s in d.runs.iter_mut().flatten().filter(|s| s.node == b_node && s.side < 2) {
+                                s.side = 1 - s.side;
+                            }
                         }
                         // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
                         for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {

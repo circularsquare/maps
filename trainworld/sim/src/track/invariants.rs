@@ -14,7 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 
 use super::net::{path_edge, Issue, Network, PathEntry};
-use super::runs::{exact_closed, run_ins, RunStop, EXACT_ONLY};
+use super::runs::{exact_closed, run_ins, RunStop, Runs, EXACT_ONLY};
 use super::world::Op;
 
 /// I3: how far, ground m, a kept rail point may lie from every rail after an edit.
@@ -52,6 +52,16 @@ pub fn set_on(v: bool) {
     if !v {
         PREVIEW.with(|p| p.borrow_mut().take());
     }
+}
+
+/// Drops a preview `world` left, so a later world at its address is not checked against it.
+#[cfg(test)]
+pub(crate) fn forget_preview(world: usize) {
+    PREVIEW.with(|p| {
+        if p.borrow().as_ref().is_some_and(|pv| pv.world == world) {
+            p.borrow_mut().take();
+        }
+    });
 }
 
 fn note(b: Break) {
@@ -131,7 +141,24 @@ impl Network {
 
     /// Whether some stored stop of line `l` stands nowhere its path or return run stops (an I2 break).
     pub fn stops_off_path(&self, l: u32) -> bool {
-        self.line_breaks(l).iter().any(|b| b.inv == "I2")
+        self.invariant_line(l) && self.runs_off_path(self.line_runs(l), [self.line_path(l), &self.back_path(l).unwrap_or_default()])
+    }
+
+    /// I2 on `runs` run on `paths` (a line's runs as stored or as an edit settles them): whether some stop stands
+    /// nowhere its run's path stops. False while a path names a dead piece (I1's break).
+    pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
+        self.dead_step(paths).is_none() && self.stop_gaps(runs, paths).iter().any(Option::is_some)
+    }
+
+    /// I1: the first step of `paths` naming a dead piece, as (run, step).
+    fn dead_step(&self, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
+        paths.iter().enumerate().find_map(|(r, path)| path.iter().position(|&p| !self.edge_ok(path_edge(p))).map(|k| (r, k)))
+    }
+
+    /// I2: each run's first stop off its path (`stop_gap`).
+    fn stop_gaps(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> [Option<(usize, u32, String)>; 2] {
+        let ins = run_ins(runs, paths);
+        [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], ins[r], !runs[1 - r].is_empty()))
     }
 
     /// Line `l`'s I1 and I2 breaks (none for a line `invariant_line` leaves out).
@@ -143,12 +170,10 @@ impl Network {
         let back = self.back_path(l).unwrap_or_default();
         let paths: [&[PathEntry]; 2] = [self.line_path(l), &back];
         // (the step checks below read each entry's piece ends unchecked)
-        for (r, path) in paths.iter().enumerate() {
-            if let Some(k) = path.iter().position(|&p| !self.edge_ok(path_edge(p))) {
-                let detail = format!("run {r} step {k} of {} names dead piece {}", path.len(), path_edge(path[k]));
-                out.push(Break { inv: "I1", line: l, node: NONE, detail });
-                return out;
-            }
+        if let Some((r, k)) = self.dead_step(paths) {
+            let detail = format!("run {r} step {k} of {} names dead piece {}", paths[r].len(), path_edge(paths[r][k]));
+            out.push(Break { inv: "I1", line: l, node: NONE, detail });
+            return out;
         }
         let runs = self.line_runs(l);
         // (a closed loop's two runs are laps of their own, `run_ins`; else run 0 then run 1 make one cycle)
@@ -164,9 +189,8 @@ impl Network {
             let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap onto the next run)" } else { "" });
             out.push(Break { inv: "I1", line: l, node: self.path_nodes(a).1, detail });
         }
-        let ins = run_ins(runs, paths);
-        for r in 0..2 {
-            if let Some((k, node, why)) = self.stop_gap(&runs[r], paths[r], ins[r], !runs[1 - r].is_empty()) {
+        for (r, gap) in self.stop_gaps(runs, paths).into_iter().enumerate() {
+            if let Some((k, node, why)) = gap {
                 out.push(Break { inv: "I2", line: l, node, detail: format!("run {r} stop {k}: {why}") });
             }
         }
@@ -317,6 +341,16 @@ fn split_parts(op: &Op) -> Vec<(u32, Vec<(f64, u32)>)> {
     out
 }
 
+/// I3: a piece's endpoints and interior vertices (a piece whose endpoints or PIs moved was reshaped on purpose).
+fn piece_shape(net: &Network, e: u32) -> Vec<[f64; 2]> {
+    let (a, b) = (net.edge_a[e as usize] as usize, net.edge_b[e as usize] as usize);
+    let mut v = Vec::with_capacity(net.edge_vert(e).len() + 2);
+    v.push([net.node_x[a], net.node_y[a]]);
+    v.extend_from_slice(net.edge_vert(e));
+    v.push([net.node_x[b], net.node_y[b]]);
+    v
+}
+
 #[derive(Clone, Copy, Debug)]
 struct RailPoint {
     edge: u32,
@@ -328,6 +362,7 @@ struct RailPoint {
 
 /// I4: a preview's op, the world it ran on and how it went.
 struct Preview {
+    world: usize,
     print: u64,
     rev: (usize, usize),
     kinds: Option<Vec<String>>,
@@ -345,6 +380,7 @@ fn kinds_of<T>(r: &Result<T, Vec<Issue>>) -> Option<Vec<String>> {
 /// What `TrackWorld::apply_checked_inner` keeps of the world before an edit for I3 and I4 (only while the checks are
 /// on); `after` checks the edit against it.
 pub struct EditProbe {
+    world: usize,
     print: u64,
     rev: (usize, usize),
     trial: bool,
@@ -355,8 +391,9 @@ pub struct EditProbe {
 }
 
 impl EditProbe {
-    /// `rev`: what tells one world from another between a preview and its edit (the undo and redo depths).
-    pub fn before(net: &Network, op: &Op, trial: bool, rev: (usize, usize)) -> Option<Self> {
+    /// `world`: the world's address; `rev`: what tells one state of it from another between a preview and its edit
+    /// (the undo and redo depths).
+    pub fn before(net: &Network, op: &Op, trial: bool, rev: (usize, usize), world: usize) -> Option<Self> {
         if !on() {
             return None;
         }
@@ -367,9 +404,9 @@ impl EditProbe {
         for &e in &pieces {
             net.rail_points(e, &mut points);
         }
-        let verts = pieces.iter().map(|&e| net.edge_vert(e).to_vec()).collect();
+        let verts = pieces.iter().map(|&e| piece_shape(net, e)).collect();
         let splits = split_parts(op);
-        Some(Self { print: h.finish(), rev, trial, pieces, verts, points, splits })
+        Some(Self { world, print: h.finish(), rev, trial, pieces, verts, points, splits })
     }
 
     /// I3 on the edit as applied (`touched`: the pieces it set or derived again), and I4 on how it went.
@@ -379,11 +416,11 @@ impl EditProbe {
         }
         let kinds = kinds_of(r);
         if self.trial {
-            PREVIEW.with(|p| *p.borrow_mut() = Some(Preview { print: self.print, rev: self.rev, kinds }));
+            PREVIEW.with(|p| *p.borrow_mut() = Some(Preview { world: self.world, print: self.print, rev: self.rev, kinds }));
             return;
         }
         let Some(p) = PREVIEW.with(|p| p.borrow_mut().take()) else { return };
-        if p.print == self.print && p.rev == self.rev && p.kinds != kinds {
+        if p.world == self.world && p.print == self.print && p.rev == self.rev && p.kinds != kinds {
             let say = |k: &Option<Vec<String>>| k.as_ref().map_or("went ahead".to_string(), |k| format!("refused {}", k.join(", ")));
             note(Break { inv: "I4", line: NONE, node: NONE, detail: format!("preview {}, edit {}", say(&p.kinds), say(&kinds)) });
         }
@@ -395,7 +432,7 @@ impl EditProbe {
             .pieces
             .iter()
             .zip(&self.verts)
-            .filter(|&(&e, v)| self.splits.iter().any(|x| x.0 == e) || (net.live_piece(e) && net.edge_vert(e) == &v[..]))
+            .filter(|&(&e, v)| self.splits.iter().any(|x| x.0 == e) || (net.live_piece(e) && piece_shape(net, e) == *v))
             .map(|(&e, _)| e)
             .collect();
         let parts = self.splits.iter().flat_map(|x| x.1.iter().map(|p| p.1));

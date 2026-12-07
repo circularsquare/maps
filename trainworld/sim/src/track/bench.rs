@@ -218,8 +218,8 @@ pub fn synth(km: f64, stations: usize, lines: usize, seed: u64) -> Network {
         let ok = w.net.set_line(id, Some(d)).is_ok();
         made += ok as usize;
     }
-    let TrackWorld { net, .. } = w;
-    net
+    // (tests give TrackWorld a Drop, so its net is taken, not moved out)
+    std::mem::replace(&mut w.net, Network::new(0.0, 0.0, true))
 }
 
 fn median(v: &mut [f64]) -> f64 {

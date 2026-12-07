@@ -254,7 +254,7 @@ fn t3976_spreads_are_charged_as_quoted() {
     assert!((quote - b.blueprint_cost() - want).abs() < 1e-6, "Island's quote is Side's and the spread");
     charged_as_quoted(&mut a, Some(quote), "built track");
     let before = moves(&a);
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     let mut after: Vec<(usize, f64, f64)> = back.station_spread(n).unwrap().iter().map(|p| (back.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l[0])).collect();
     after.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -349,7 +349,7 @@ fn t3976_spreads_are_charged_as_quoted() {
     assert_eq!(a.set_platform_edges(m, rows[1].0, 0.0, 1, 0), 0, "{}", a.issues());
     assert_eq!(edges_of(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![4 + 16 + 32, 1 + 16 + 32]);
     assert!((a.blueprint_cost() - want).abs() < 1e-6);
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(back.station_planned(n) && back.station_spread(n).unwrap().is_empty() && back.station_spread_as(n, true).unwrap().len() == 2, "the save keeps what is held");
     // Construct lays it: the tracks 3 m apart each way
@@ -641,7 +641,7 @@ fn t3977_a_second_edge_on_a_track_is_the_spanish_solution_and_spreads_like_any_f
     let mv = moves(&a);
     assert!(mv.len() == 2 && near(mv[0].1, 3.0) && near(mv[1].1, -3.0), "{mv:?}");
     // the save keeps what each edge is for
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     let faces: Vec<u16> = back.node_platforms(n).filter_map(|p| match p.1.at() { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
     let spanish = faces.iter().copied().find(|f| f & FACE_SIDES == FACE_LEFT | FACE_RIGHT).expect("a platform with both edges");
@@ -872,7 +872,7 @@ fn t5024_older_built_side_station_drags_to_island_and_adds_removes_edge() {
     assert!((a.blueprint_cost() - want).abs() < 1e-6);
     kept_same(&mut a, "older Side held as island");
     // save round-trip keeps the held plan with laid = 0
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(back.station_planned(n) && back.station_spread(n).unwrap().is_empty() && back.station_spread_as(n, true).unwrap().len() == 2);
     // Construct lays the island and charges as quoted
@@ -1031,7 +1031,7 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
     assert!(near(a.cash(), cash) && a.blueprint_cost() < 1e-9);
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 3, 0), 0, "{}", a.issues());
     assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![3, 4]);
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(!back.station_planned(n) && !back.station_faced(n) && back.station_spread(n).unwrap().is_empty());
     let uses: Vec<u16> = back.node_platforms(n).filter_map(|p| match p.1.at() { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();

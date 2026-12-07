@@ -970,6 +970,8 @@ impl TrackWorld {
             Some(a) => self.services_after(&t, der, &a),
             None => Dirty { edges: der.edges, nodes: der.nodes, crossings: der.crossings, ..Default::default() },
         };
+        #[cfg(test)]
+        self.test_lines_clean(&dirty);
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // below a millionth of a dollar is rounding from re-summing the same shapes (T-624)
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
@@ -1020,9 +1022,11 @@ impl TrackWorld {
     /// `trial`: None for a real edit, else a trial rolled back by the caller, which mends lines broken before it only
     /// where `Some(true)` (`trial_impact`; T-5417: hover previews skip routing every broken line).
     fn apply_checked_inner(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
-        let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len())) } else { None };
+        let probe = if checked { crate::track::invariants::EditProbe::before(&self.net, &op, trial.is_some(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, checked, trial);
         if let Some(p) = probe { p.after(&self.net, &r, r.as_ref().map_or(&[][..], |x| &x.2.edges)); }
+        #[cfg(test)]
+        self.test_noted_clean();
         r
     }
 

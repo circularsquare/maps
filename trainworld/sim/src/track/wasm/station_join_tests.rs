@@ -212,7 +212,7 @@ fn t5066_extra_platforms_beside_a_built_station_land_as_blueprint() {
 
     // save and load round-trips the blueprint platforms and their quote
     let bytes = crate::track::save::encode(&a.w.net);
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&bytes).expect("decode")).net;
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&bytes).expect("decode")).net;
     let bm = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(back.station_built(bm) && back.station_planned(bm) && back.has_blueprint_platforms(bm));
     assert!((back.total_cost() - back.built_cost() - quote).abs() < 1e-6, "round-trip quote");

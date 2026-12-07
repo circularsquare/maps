@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput, StopRules};
-use crate::track::runs::{any_pinned, autofill_with_path, settle_auto, split_stale};
+use crate::track::runs::{any_pinned, autofill_with_path, settle_auto, split_stale, Runs};
 
 /// Wire discriminant shared with `app/src/game/impact.ts`.
 #[repr(u8)]
@@ -56,6 +56,13 @@ impl Frozen {
 
 fn is_rail_parent(net: &Network, l: u32) -> bool {
     net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l)
+}
+
+/// Whether line `l`, run as `runs` on `paths`, routes again onto a track whose platforms its stops stand at: a stop
+/// of it stands nowhere its path stops (I2). An exact line is the player's own route, left as it is (an old save's
+/// kept off its path, T-5533, too: docs/track-rules.md puts the player's act above routes staying put).
+fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
+    !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths)
 }
 
 fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
@@ -210,7 +217,7 @@ impl TrackWorld {
                 let stale = !net.line_exact[l as usize] && !net.line_path(l).is_empty() && !net.exact_asymmetric(l)
                     && net.line_stops(l).iter().any(|&st| nodes.binary_search(&st).is_ok() && split_stale(net, net.line_runs(l), st));
                 let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
-                if net.check_line(l).is_err() { affected.push((l, Why::Broken)); } else if partner_brk || stale || unkept { affected.push((l, Why::Kept)); }
+                if net.check_line(l).is_err() { affected.push((l, Why::Broken)); } else if partner_brk || stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) { affected.push((l, Why::Kept)); }
             }
         }
         // `Bridged`: a valid line the edit's track may shorten, either a crossover the player draws joining two tracks it
@@ -257,15 +264,18 @@ impl TrackWorld {
                 // (no kept return: it runs its partner run back on the path as it is now, not the one it ran before)
                 let bp = back.as_ref().map_or_else(|| net.back_path(l).unwrap_or_default(), |b| b.path.clone());
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()]);
+                // (a kept line still off its path once settled routes again below; these ops stand where that finds no
+                // route, and its ops, coming later, win where it does)
+                let reroute = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
                 if d.runs != old_runs {
                     d.sync_views(net);
-                    ops.push(Op::Line { id: l, data: Some(d) });
+                    ops.push(Op::Line { id: l, data: Some(d.clone()) });
                     ops.push(Op::Back { id: l, back });
                 } else if back != net.line_back[l as usize] {
                     ops.push(Op::Back { id: l, back });
                 }
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
-                continue;
+                if !reroute { continue; }
             }
             let (new_r0, new_back) = if let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
                 let cr = oc.runs();
@@ -291,6 +301,8 @@ impl TrackWorld {
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
         }
+        // (a kept line routed again may note Rerouted twice)
+        rows.dedup();
         (ops, rows)
     }
 

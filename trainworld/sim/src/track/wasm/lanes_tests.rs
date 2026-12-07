@@ -541,12 +541,12 @@ fn t3137_save_keeps_joins() {
     };
     let net = &a.w.net;
     assert_eq!(singles(&a).iter().filter(|&&e| (0..2u32).any(|k| net.end_join(e << 1 | k) == Join::Link)).count(), 2);
-    let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(net)).unwrap()).net;
-    assert_eq!(key(&back), key(net));
+    let back = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(net)).unwrap()).net;
+    assert_eq!(key(back), key(net));
     assert!(key(net).iter().any(|k| k.1 == 3) && key(net).iter().any(|k| k.2 != 0));
     unjoin(&mut a);
-    let old = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
-    assert!(key(&old).iter().all(|k| k.0 == [0, 0] && k.2 == 0));
+    let old = &crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
+    assert!(key(old).iter().all(|k| k.0 == [0, 0] && k.2 == 0));
 }
 
 /// T-3092's flyovers set their legs one way and join them at J and J3: the way the joins give by
