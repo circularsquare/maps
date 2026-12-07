@@ -41,6 +41,14 @@ impl Build {
         station_named(&self.a, name)
     }
 
+    /// A station placed with the station tool on node `n`; `n`.
+    fn node_station(&mut self, name: &str, n: u32, platform: u16) -> u32 {
+        let (x, y) = (self.a.w.net.node_x[n as usize], self.a.w.net.node_y[n as usize]);
+        let r = self.a.add_station(1, n, x, y, platform, name.into());
+        self.ok(r, &format!("station {name}"));
+        n
+    }
+
     fn line(&mut self, name: &str, stops: &[u32]) -> u32 {
         let l = self.a.new_line_id();
         let r = self.a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into());
@@ -270,6 +278,50 @@ pub(crate) fn single_curve() -> SingleCurve {
     SingleCurve { a, double, loop_station, end, line, joint, double_piece, single, loop_piece }
 }
 
+/// Scene 7: a station on a node, by track. Doubles W (0) - X (2000) - M (4000) - Y (6000) - E (8000) and a single X - Y
+/// bowed 400 m north, so X and Y are junctions and X - M - Y is one segment. West, Mid and East placed with the station
+/// tool on the nodes W, M and E (200 m); line L runs West, Mid, East; then Add a track on X - M - Y, so Mid stands on
+/// three tracks with its platforms by slot across the node.
+pub(crate) struct NodeStation {
+    pub a: TrackApi,
+    pub west: u32,
+    pub mid: u32,
+    pub east: u32,
+    pub line: u32,
+    pub x: u32,
+    pub y: u32,
+    /// The three-track pieces X - M and M - Y.
+    pub xm: u32,
+    pub my: u32,
+}
+
+pub(crate) fn node_station() -> NodeStation {
+    let mut b = Build::new("node_station");
+    b.route(free(0.0, 0.0), free(2000.0, 0.0), &[], 2);
+    for k in 1..4 {
+        let from = node_near(&b.a, 2000.0 * k as f64, 0.0);
+        b.route(at_node(&b.a, from), free(2000.0 * (k + 1) as f64, 0.0), &[], 2);
+    }
+    let [w, x, m, y, e] = [0, 1, 2, 3, 4].map(|k| node_near(&b.a, 2000.0 * k as f64, 0.0));
+    b.route(at_node(&b.a, x), at_node(&b.a, y), &[4000.0, 400.0, 0.0, 0.0], 1);
+    let [west, mid, east] = [(w, "West"), (m, "Mid"), (e, "East")].map(|(n, name)| b.node_station(name, n, 200));
+    let line = b.line("L", &[west, mid, east]);
+    b.construct_all();
+    let xm = piece_between(&b.a, x, m);
+    let r = b.a.add_track(&[xm], 0);
+    b.ok(r, "Add a track on X - M - Y");
+    b.construct_all();
+    let a = b.finish(&[line]);
+    let (xm, my) = (piece_between(&a, x, m), piece_between(&a, m, y));
+    NodeStation { a, west, mid, east, line, x, y, xm, my }
+}
+
+/// The live piece from node `m` to node `n`.
+pub(crate) fn piece_between(a: &TrackApi, m: u32, n: u32) -> u32 {
+    let net = &a.w.net;
+    (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap_or_else(|| panic!("no piece {m} - {n}"))
+}
+
 /// Each scene builds with the player's tools and passes the rule checks (`Build::finish`); the asserts here pin the
 /// handles docs/test-scenes.md promises.
 mod scene_tests {
@@ -347,5 +399,21 @@ mod scene_tests {
         assert!(net.edge_pieces(s.single).iter().any(|p| p.k != 0.0 && (1.0 / p.k.abs() - 150.0).abs() < 2.0), "a 150 m curve");
         assert!([s.loop_station, s.end].iter().all(|&m| platform(&s.a, m) == PLATFORM_MIN));
         assert!(runs(&s.a, s.line, &[s.double, s.loop_station, s.end], &[s.double_piece, s.single, s.loop_piece]));
+    }
+
+    #[test]
+    fn scene_node_station() {
+        use crate::track::net::PlatformAt;
+        let s = node_station();
+        let net = &s.a.w.net;
+        assert!([s.x, s.y].iter().all(|&n| net.node_ports[n as usize].n == 3), "junctions");
+        assert_eq!([s.xm, s.my].map(|e| net.edge_tracks[e as usize]), [3, 3]);
+        assert!(net.is_station(s.mid) && net.node_ports[s.mid as usize].n == 2 && net.by_track(s.mid), "Mid on a node, by track");
+        assert!(net.node_heading[s.mid as usize].cos() < 0.0, "Mid points west");
+        let mut slots: Vec<PlatformAt> = net.node_platforms(s.mid).filter_map(|p| p.1.at()).collect();
+        slots.sort_by_key(|a| a.place());
+        assert_eq!(slots, [PlatformAt::Slot(0), PlatformAt::Slot(1)], "platforms on one side of the three tracks");
+        assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
+        assert!(runs(&s.a, s.line, &[s.west, s.mid, s.east], &[s.xm, s.my]));
     }
 }

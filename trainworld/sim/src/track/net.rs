@@ -112,23 +112,31 @@ impl Ports {
     pub fn find(&self, edge: u32, which: u32) -> Option<usize> {
         self.ends().iter().position(|&e| e == edge << 1 | which)
     }
-    fn add(&mut self, code: u32) -> bool {
+    /// T-5592: `code` added with the side and rank it takes until the next derive; the other ends keep theirs, so an op
+    /// later in the same batch (`axis_swap`, `slot_on`, the split's mirror) reads each end's own.
+    fn add(&mut self, code: u32, (side, rank): (u8, u8)) -> bool {
         if self.n as usize >= MAX_PORTS {
             return false;
         }
         let i = self.ends().partition_point(|&e| e < code);
         let n = self.n as usize;
         self.end.copy_within(i..n, i + 1);
-        self.end[i] = code;
+        self.side.copy_within(i..n, i + 1);
+        self.rank.copy_within(i..n, i + 1);
+        (self.end[i], self.side[i], self.rank[i]) = (code, side, rank);
         self.n += 1;
         true
     }
-    fn remove(&mut self, code: u32) {
-        if let Some(i) = self.ends().iter().position(|&e| e == code) {
-            let n = self.n as usize;
-            self.end.copy_within(i + 1..n, i);
-            self.n -= 1;
-        }
+    /// `code` removed, giving its side and rank.
+    fn remove(&mut self, code: u32) -> Option<(u8, u8)> {
+        let i = self.ends().iter().position(|&e| e == code)?;
+        let n = self.n as usize;
+        let was = (self.side[i], self.rank[i]);
+        self.end.copy_within(i + 1..n, i);
+        self.side.copy_within(i + 1..n, i);
+        self.rank.copy_within(i + 1..n, i);
+        self.n -= 1;
+        Some(was)
     }
 }
 

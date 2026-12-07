@@ -238,12 +238,14 @@ impl Network {
                 self.touch.ports_before.insert(n, seen);
             }
         }
+        // an end staying at its node keeps its side and rank; a new one has none until the derive
+        let mut was = [(u32::MAX, None); 2];
         if let Some(o) = &old {
-            self.node_ports[o.a as usize].remove(id << 1);
-            self.node_ports[o.b as usize].remove(id << 1 | 1);
+            was = [(o.a, self.node_ports[o.a as usize].remove(id << 1)), (o.b, self.node_ports[o.b as usize].remove(id << 1 | 1))];
             self.touch_node(o.a);
             self.touch_node(o.b);
         }
+        let kept = |w: usize, node: u32| was[w].1.filter(|_| was[w].0 == node).unwrap_or((0, 0));
         match data {
             Some(d) => {
                 self.claim_edge(id);
@@ -264,8 +266,8 @@ impl Network {
                 self.edge_limit[i] = piece_limit(d.limit, d.kind);
                 self.edge_ramp[i] = d.ramp;
                 self.set_bundle_of(id, d.bundle);
-                self.node_ports[d.a as usize].add(id << 1);
-                self.node_ports[d.b as usize].add(id << 1 | 1);
+                self.node_ports[d.a as usize].add(id << 1, kept(0, d.a));
+                self.node_ports[d.b as usize].add(id << 1 | 1, kept(1, d.b));
                 self.touch_node(d.a);
                 self.touch_node(d.b);
             }

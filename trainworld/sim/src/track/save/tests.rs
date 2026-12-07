@@ -1868,3 +1868,72 @@ fn t5474_pre_ends_save_stores_ends_once_on_load() {
     assert!(recs(&w.net).iter().all(|v| v.is_empty()), "a save at LEVEL keeps its records as saved");
     assert_eq!(encode(&w.net), flat, "round trip at LEVEL");
 }
+
+/// T-5600: the save level of the build that wrote `t5600-west-node-station.net`. Stage 2 of T-5600 changes what a node
+/// station's stored slots and stop sides mean and corrects saves below its level on load; this fixture is such a save,
+/// which no build after it can write.
+const T5600_LEVEL: u32 = 75;
+
+/// The offset (m from the centre line, north positive) of the track on piece `xm` (X - Mid, running east) that `at`
+/// at station `mid` names.
+fn t5600_off(a: &crate::track::wasm::TrackApi, mid: u32, xm: u32, at: PlatformAt) -> f32 {
+    let net = &a.w.net;
+    let s = net.slot_on(mid, xm, at).expect("a slot on X - Mid");
+    let key = net.edge_recs[xm as usize].recs()[s as usize].key;
+    net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == key).expect("its track").off
+}
+
+/// Station Mid of the `node_station` scene with line L's stop there pinned by place: the tracks (as `t5600_off`)
+/// Mid's platforms stand beside, in order, and the one L's pinned stop is on.
+fn t5600_tracks(a: &crate::track::wasm::TrackApi) -> (Vec<f32>, f32) {
+    use crate::track::wasm::test_util::scenes::{piece_between, station_named};
+    let net = &a.w.net;
+    let mid = station_named(a, "Mid");
+    let x = crate::track::wasm::test_util::node_near(a, 2000.0, 0.0);
+    let xm = piece_between(a, x, mid);
+    let mut plats: Vec<f32> = net.node_platforms(mid).filter_map(|p| p.1.at()).map(|at| t5600_off(a, mid, xm, at)).collect();
+    plats.sort_by(f32::total_cmp);
+    let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).expect("line L");
+    let pinned: Vec<u8> = net.line_runs(l).iter().flatten().filter(|s| s.node == mid && s.side < 2 && s.is_pinned()).filter_map(|s| s.place).collect();
+    let [place] = pinned[..] else { panic!("one stop pinned by place at Mid: {pinned:?}") };
+    (plats, t5600_off(a, mid, xm, PlatformAt::Slot(place)))
+}
+
+/// Writes the fixture: the `node_station` scene (Mid on a node pointing west, its platforms on slots 0 and 1 of three,
+/// L keeping its return) with L's stop at Mid on side 1 taken off and put back by its platform, so it is pinned there
+/// on slot 0, which a mirror would move to slot 2. Run by name, by hand, only on a build at `T5600_LEVEL`.
+#[test]
+#[ignore]
+fn t5600_write_fixture() {
+    assert_eq!(LEVEL, T5600_LEVEL, "the fixture is the save of a build at its level, not a later one");
+    let s = crate::track::wasm::test_util::scenes::node_station();
+    let mut a = s.a;
+    assert!(a.w.net.node_heading[s.mid as usize].cos() < 0.0, "Mid points west");
+    let rows = a.line_platforms(s.line);
+    let row = rows.chunks_exact(6).find(|r| r[0] as u32 == s.mid && r[1] == 1.0).expect("Mid's side 1 platform");
+    let place = row[4] as u32;
+    for _ in 0..2 {
+        assert_eq!(a.platform_stop(s.line, s.mid, 1, place), 0, "{}", a.issue_text());
+    }
+    let net = &a.w.net;
+    assert!(net.line_runs(s.line).iter().flatten().any(|r| r.node == s.mid && r.side == 1 && r.is_pinned() && r.place == Some(0)), "{:?}", net.line_runs(s.line));
+    assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
+    assert!(!net.line_broken[s.line as usize] && net.check_line(s.line).is_ok(), "L runs");
+    assert_eq!(t5600_tracks(&a), (vec![-2.0, 2.0], -2.0));
+    std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/track/save/t5600-west-node-station.net"), a.save()).unwrap();
+}
+
+/// T-5600: the fixture, saved by a build before stage 2 (`T5600_LEVEL`), loads with Mid's platforms beside the tracks
+/// 2 m south and 2 m north of X - Mid's centre line and L's stop pinned at Mid on the south one, as when it was saved,
+/// and L running with its return kept. Read through whatever frame the loading build stores slots and sides in.
+#[test]
+fn t5600_old_west_node_station_keeps_its_tracks() {
+    let mut a = crate::track::wasm::test_util::api_rich();
+    a.set_load_level(T5600_LEVEL);
+    assert!(a.load(include_bytes!("t5600-west-node-station.net")));
+    assert_eq!(t5600_tracks(&a), (vec![-2.0, 2.0], -2.0));
+    let net = &a.w.net;
+    let l = (0..net.line_count() as u32).find(|&l| net.line_ok(l)).unwrap();
+    assert!(net.line_back[l as usize].is_some(), "L keeps its return");
+    assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "L runs");
+}
