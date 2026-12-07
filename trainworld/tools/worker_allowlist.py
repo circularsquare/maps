@@ -2,7 +2,7 @@
 regex rules, claude_agent.py as Claude Code permission rules, so the two can't drift apart (test_worker_allowlist.py
 also checks that the brief never tells a worker to run a refused command).
 
-    python trainworld/tools/worker_allowlist.py "<command>"     whether a Gemini and a Claude worker may run it
+    python trainworld/tools/worker_allowlist.py "<command>" [--tree <name>]    whether a Gemini and a Claude worker (on tree <name>) may run it
 
 A worker runs scripts under trainworld/tools/ (its own new ones too) at the trust of the checks it already runs (Anita
 12-06): asked, not enforced, since an allowed command runs whatever the tree holds. The orchestrator's own scripts,
@@ -11,6 +11,14 @@ so a worker runs only pipeline/test_*.py.
 """
 import re
 import sys
+from pathlib import Path
+
+CHECKS = Path(__file__).resolve().parent.parent / "checks"
+# agent-tree.mjs makes and lands trees; a worker runs only these two, on its own tree (CLAUDE.md "Git worktrees").
+# Deny rules beat allow rules, so agent-tree is not denied by name: it is left out of the checks a worker may run, and
+# the two own-tree commands are allowed one by one.
+AGENT_TREE = "agent-tree.mjs"
+TREE_SUBCOMMANDS = ("rebase", "continue")
 
 # Scripts whose other forms reach outside the tree: agent_cargo.py cargo/figures/warm-seed/--tree run any cargo command,
 # read master's json, refresh the shared seed or build another tree.
@@ -29,6 +37,31 @@ REFUSED_DIRS = ("ops", "aws")
 def _lit(s):
     """re.escape for agy's regex engine too, which may refuse an escaped space."""
     return re.sub(r"([.\\+*?^$()\[\]{}|])", r"\\\1", s)
+
+
+def checks_scripts():
+    """The node checks a worker may run with any arguments: every one but agent-tree.mjs and smoke.mjs (denied by name anyway)."""
+    return sorted(p.name for p in CHECKS.glob("*.mjs") if p.name not in (AGENT_TREE, "smoke.mjs"))
+
+
+def agy_checks(sep, safe):
+    names = "|".join(map(_lit, checks_scripts()))
+    return r"command(regex:node trainworld%schecks%s(%s)( %s*)?)" % (sep, sep, names, safe)
+
+
+def agy_tree_allow(sep, tree):
+    """rebase and continue on the worker's own tree, nothing after the name."""
+    if not tree:
+        return []
+    return [r"command(regex:node trainworld%schecks%s%s (%s) %s)" % (sep, sep, _lit(AGENT_TREE), "|".join(TREE_SUBCOMMANDS), _lit(tree))]
+
+
+def claude_checks():
+    return [f"Bash(node trainworld/checks/{n}:*)" for n in checks_scripts()]
+
+
+def claude_tree_allow(tree):
+    return [f"Bash(node trainworld/checks/{AGENT_TREE} {s} {tree})" for s in TREE_SUBCOMMANDS] if tree else []
 
 
 def agy_allow(sep, safe, arg):
@@ -67,6 +100,7 @@ def claude_deny():
     for d in REFUSED_DIRS:
         out += [f"Bash(*tools/{d}/*)", f"Bash(*tools\\{d}\\*)"]
     out += [f"Bash(*agent_cargo.py {a}*)" for a in AGENT_CARGO_REFUSED]
+    out.append(f"Bash(node --test*{AGENT_TREE}*)")   # the node --test allowance would otherwise run it
     return out
 
 
@@ -101,18 +135,18 @@ def agy_ok(cmd, allow, deny):
     return hits(allow) and not hits(deny)
 
 
-def verdict(cmd):
-    """{"gemini": bool, "claude": bool} for one command, by the rules each runner writes for its workers."""
+def verdict(cmd, tree=None):
+    """{"gemini": bool, "claude": bool} for one command, by the rules each runner writes for the worker on `tree`."""
     import claude_agent
     import gemini_agent
-    g = gemini_agent.settings()["permissions"]
-    c = claude_agent.worker_settings()["permissions"]
+    g = gemini_agent.settings(tree)["permissions"]
+    c = claude_agent.worker_settings(tree)["permissions"]
     return {"gemini": agy_ok(cmd, g["allow"], g["deny"]), "claude": claude_ok(cmd, c["allow"], c["deny"])}
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 4) or (len(sys.argv) == 4 and sys.argv[2] != "--tree"):
         sys.exit(__doc__)
-    v = verdict(sys.argv[1])
+    v = verdict(sys.argv[1], sys.argv[3] if len(sys.argv) == 4 else None)
     print(", ".join(f"{k}: {'allowed' if ok else 'refused'}" for k, ok in v.items()))
     sys.exit(0 if all(v.values()) else 1)

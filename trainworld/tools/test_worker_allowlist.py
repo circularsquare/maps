@@ -94,6 +94,20 @@ class SharedRules(unittest.TestCase):
         for cmd in DENIED:
             self.assertEqual(wl.verdict(cmd), {"gemini": False, "claude": False}, cmd)
 
+    def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
+        at = "node trainworld/checks/agent-tree.mjs"
+        both = {"gemini": True, "claude": True}
+        none = {"gemini": False, "claude": False}
+        for sub in ("rebase", "continue"):
+            self.assertEqual(wl.verdict(f"{at} {sub} mine", "mine"), both, sub)
+            self.assertEqual(wl.verdict(f"{at} {sub} other", "mine"), none, sub)
+            self.assertEqual(wl.verdict(f"{at} {sub} mine", None), none, sub)
+            self.assertEqual(wl.verdict(f"{at} {sub} mine --force", "mine"), none, sub)
+        for sub in ("finish", "remove", "new", "park", "land"):
+            self.assertEqual(wl.verdict(f"{at} {sub} mine", "mine"), none, sub)
+        self.assertEqual(wl.verdict("node --test trainworld/checks/agent-tree.mjs finish mine", "mine")["claude"], False)
+        self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), both)
+
     def test_safety_hooks_still_run_for_claude(self):
         cmds = [h["command"] for m in claude_agent.worker_hooks()["PreToolUse"] for h in m["hooks"]]
         self.assertTrue(any(c.endswith("trainworld/tools/aws/guard.py --hook") for c in cmds))

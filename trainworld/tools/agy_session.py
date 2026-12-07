@@ -77,14 +77,16 @@ def git_option_denies():
     return rules
 
 
-def backstop_rules():
+def backstop_rules(agent_tree=True):
     """Deny rules for what no Gemini run may do. A deny beats any allow, also the global grants in
-    ~/.gemini/config/config.json (two aws commands among them), and fails only that call rather than the whole turn."""
+    ~/.gemini/config/config.json (two aws commands among them), and fails only that call rather than the whole turn.
+    A code worker passes agent_tree=False: worker_allowlist.py decides which agent-tree commands it may run."""
+    at = "agent-tree|" if agent_tree else ""
     return [
         r"command(regex:git( .*)? (commit|push|pull|fetch|merge|rebase|reset|stash|checkout|switch|restore|clean"
         r"|worktree|cherry-pick|revert|am|apply|gc|prune|update-ref|config|remote|submodule|filter-branch)( .*)?)",
         r"command(regex:.*\b(aws|taskkill|tskill|Stop-Process|wmic)\b.*)",
-        r"command(regex:.*(8800|agent-tree|checks%ssmoke\.mjs|smoke8800|tools%s(ops|aws)%s).*)" % (SEP, SEP, SEP),
+        r"command(regex:.*(8800|%schecks%ssmoke\.mjs|smoke8800|tools%s(ops|aws)%s).*)" % (at, SEP, SEP, SEP),
         "mcp(*)",
     ] + git_option_denies()
 

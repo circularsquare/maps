@@ -109,7 +109,7 @@ class ClaudePlayLockdownTests(unittest.TestCase):
             "Bash(cargo:*)",
             "Bash(taskkill:*)",
             "Bash(*8800*)",
-            "Bash(*agent-tree*)",
+            "Bash(node --test*agent-tree.mjs*)",
             "Bash(*smoke.mjs*)",
             "Bash(*tools/ops/*)",
             "Bash(*tools/aws/*)",

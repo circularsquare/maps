@@ -97,7 +97,8 @@ def temp_dirs():
     return dirs
 
 
-def settings():
+def settings(tree=None):
+    """agy settings for the worker on the tree named `tree` (a name, as --tree takes it)."""
     SAFE, SEP, ARG = agy_session.SAFE, agy_session.SEP, agy_session.ARG
     return {
         "agentMode": "accept-edits",
@@ -106,12 +107,13 @@ def settings():
             "allow": agy_session.read_rules() + [git_rm_guard.agy_allow_rule(),
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
                 *worker_allowlist.agy_allow(SEP, SAFE, ARG),
-                r"command(regex:node trainworld%schecks%s[\w.-]+\.mjs( %s*)?)" % (SEP, SEP, SAFE),
+                worker_allowlist.agy_checks(SEP, SAFE),
+                *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % MAPS.as_posix(),
             ],
-            "deny": agy_session.backstop_rules() + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
+            "deny": agy_session.backstop_rules(agent_tree=False) + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
@@ -397,7 +399,7 @@ def run(a):
     try:
         brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
         settings_path = run_dir / "settings.json"
-        save_json(settings_path, settings())
+        save_json(settings_path, settings(a.tree))
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,

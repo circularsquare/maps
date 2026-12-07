@@ -69,8 +69,8 @@ def _claude_abs_path(path_str):
     return p
 
 
-def worker_allow_rules():
-    """Explicit allow rules for unattended Claude dev workers (mirrors gemini_agent.py)."""
+def worker_allow_rules(tree=None):
+    """Explicit allow rules for unattended Claude dev workers on the tree named `tree` (mirrors gemini_agent.py)."""
     allow = [
         "Read",
         "Grep",
@@ -102,13 +102,18 @@ def worker_allow_rules():
         "Bash(node trainworld/checks/i18n.mjs:*)",
         "Bash(node trainworld/checks/line-limit.mjs)",
         "Bash(node trainworld/checks/line-limit.mjs:*)",
-        "Bash(node trainworld/checks/*.mjs:*)",
+        *worker_allowlist.claude_checks(),
         "Bash(npx vite-node:*)",
         "Bash(NODE_OPTIONS=* npx vite-node:*)",
         "Bash(cd trainworld/app && npx vite-node:*)",
         "Bash(cd trainworld/app && NODE_OPTIONS=* npx vite-node:*)",
     ]
-    return allow + worker_allowlist.claude_allow(_PY_PREFIXES)
+    return allow + worker_allowlist.claude_allow(_PY_PREFIXES) + worker_allowlist.claude_tree_allow(_tree_name(tree))
+
+
+def _tree_name(tree):
+    """The runner holds the tree as a name or a path under .tw-trees."""
+    return Path(tree).name if tree else None
 
 
 def worker_deny_rules(tree=None):
@@ -136,7 +141,7 @@ def worker_deny_rules(tree=None):
         "Bash(git * --textconv*)",
         "Bash(git * --no-index*)",
         "Bash(git * -O*)",
-        # AWS, raw cargo, process killers, ops/aws/deploy/orchestrator tools, port 8800, agent-tree, smoke, arbitrary exec.
+        # AWS, raw cargo, process killers, ops/aws/deploy/orchestrator tools, port 8800, smoke, arbitrary exec (agent-tree: see worker_allowlist.py).
         "Bash(aws:*)",
         "Bash(*aws *)",
         "Bash(*boto3*)",
@@ -147,7 +152,6 @@ def worker_deny_rules(tree=None):
         "Bash(Stop-Process:*)",
         "Bash(wmic:*)",
         "Bash(*8800*)",
-        "Bash(*agent-tree*)",
         "Bash(*smoke.mjs*)",
         "Bash(*smoke8800*)",
         *worker_allowlist.claude_deny(),
@@ -206,8 +210,6 @@ def worker_hooks():
     }
 
 
-ALLOWED_TOOLS = worker_allow_rules()
-
 DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch", "NotebookEdit", "PowerShell"]
 
 EMPTY_MCP_CONFIG = {"mcpServers": {}}
@@ -217,7 +219,7 @@ def worker_settings(tree=None):
     """Isolated Claude Code settings for an unattended dev worker (never inherits .claude/settings.json)."""
     return {
         "permissions": {
-            "allow": list(ALLOWED_TOOLS),
+            "allow": worker_allow_rules(tree),
             "deny": worker_deny_rules(tree),
         },
         "disableClaudeAiConnectors": True,
@@ -270,7 +272,7 @@ def _strip_marker(text, marker=MARK):
     return text
 
 
-def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None):
+def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None, tree=None):
     # --setting-sources "" prevents inheriting .claude/settings.json, .claude/settings.local.json, and user settings.
     cmd = [
         claude_bin,
@@ -284,7 +286,7 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
     if mcp_config_path is not None:
         cmd += ["--mcp-config", str(mcp_config_path), "--strict-mcp-config"]
     cmd += [
-        "--allowedTools", *ALLOWED_TOOLS,
+        "--allowedTools", *worker_allow_rules(tree),
         "--disallowedTools", *DISALLOWED_TOOLS,
         "--append-system-prompt", SYSTEM_PROMPT,
         "--output-format", "json",
@@ -336,7 +338,7 @@ def _dry_run(a, tree):
     dry_dir = RUNS / f"{a.name}-dry-run"
     settings_path = dry_dir / "worker-settings.json"
     mcp_path = dry_dir / "mcp-empty.json"
-    cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
+    cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree)
     print("CMD:", " ".join(cmd))
     print("CWD:", tree, "" if (tree / ".git").exists() else "(new tree)" if a.new_tree else "(missing)")
     print("ACCOUNT:", a.account, "(~/.claude-2)" if a.account == 2 else "(~/.claude)")
@@ -399,7 +401,7 @@ def run(a):
         mcp_path = run_dir / "mcp-empty.json"
         gemini_agent.save_json(settings_path, worker_settings(tree))
         gemini_agent.save_json(mcp_path, EMPTY_MCP_CONFIG)
-        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
+        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path, tree=a.tree)
         say("starting claude -p (model=%s, account=%d, timeout=%dm)" % (a.model, a.account, a.timeout))
 
         run_env = gemini_agent.worker_env(run_dir, a.game, base=claude_audit.clean_env(a.account))
