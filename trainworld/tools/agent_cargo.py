@@ -9,6 +9,9 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--skip <name>] [-- --nocapture|--exact|...]
                                                    a filtered run (names: letters, digits, _ and :: only); never stamps
                                                    tw-sim-tested, so landing still needs the full `test`
+                                                   every test run is a line in target/agent-cargo-runs.jsonl; the 3rd run of
+                                                   one filter in a row without a pass warns, the 6th is refused (--force:
+                                                   the orchestrator's, refused inside a worker run)
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
@@ -691,6 +694,88 @@ def test_suites(force_demand, changed_files):
     )
 
 
+# Reruns of one test filter without a pass (play.mjs caps a worker's game calls the same way, at 3 and 10): a nudge at
+# the soft count, a refusal at the hard one. Runs older than the window, or by another worker run (TW_WORKER_RUN, set by
+# gemini_agent.py and claude_agent.py), don't count, so a reused tree starts afresh.
+RERUN_SOFT = int(os.environ.get("TW_CARGO_RERUN_SOFT", "3"))
+RERUN_HARD = int(os.environ.get("TW_CARGO_RERUN_HARD", "6"))
+RERUN_WINDOW_MIN = 90
+_FAILED_TEST = re.compile(r"^test (\S+) \.\.\. FAILED", re.M)
+
+
+def runs_log(sim=None):
+    """One JSON line per `test` run, in the tree's gitignored target/ (watch.py reads it for its spinning: line)."""
+    return os.path.join(sim or SIM, "target", "agent-cargo-runs.jsonl")
+
+
+def run_key(harness):
+    """The test filter a run names, harness flags left out (--nocapture doesn't make it another run); "(full)" for none."""
+    return " ".join(a for a in harness if a not in _HARNESS_FLAGS) or "(full)"
+
+
+def read_runs(path):
+    out = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict):
+                    out.append(e)
+    except OSError:
+        pass
+    return out
+
+
+def log_run(path, key, rc, seconds, failed=None, refused=False):
+    rec = {"at": _iso_now(), "t": round(time.time()), "key": key, "exit": rc, "duration_s": round(seconds, 1),
+           "failed": failed, "pid": os.getpid(), "run": os.environ.get("TW_WORKER_RUN", "")}
+    if refused:
+        rec["refused"] = True
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(rec) + "\n")
+    except OSError as e:
+        print(f"note: could not log the run to {path} ({e})", file=sys.stderr)
+
+
+def streaks(entries, now=None, run=None):
+    """{filter: its latest runs in a row without a pass}, counting back until a pass, a run older than RERUN_WINDOW_MIN,
+    or another worker run (run, or by default the one of the filter's newest entry)."""
+    now = time.time() if now is None else now
+    counts, owner, closed = {}, {}, set()
+    for e in reversed(entries):
+        k = e.get("key")
+        if not isinstance(k, str) or k in closed:
+            continue
+        want = run if run is not None else owner.setdefault(k, e.get("run") or "")
+        if e.get("exit") == 0 or (e.get("run") or "") != want or now - (e.get("t") or 0) > RERUN_WINDOW_MIN * 60:
+            closed.add(k)
+            continue
+        counts[k] = counts.get(k, 0) + 1
+    return counts
+
+
+def rerun_gate(key, force=False, path=None):
+    """(run number, refusal text or None) for the run about to start."""
+    path = path or runs_log()
+    n = streaks(read_runs(path), run=os.environ.get("TW_WORKER_RUN", "")).get(key, 0) + 1
+    if n < RERUN_HARD or force:
+        return n, None
+    return n, (f"refused: this would be run {n} of `agent_cargo.py test {key}` in a row without a pass (cap {RERUN_HARD}). "
+               "Stop and report the blocker: the failing tests, what you tried, and the fixture or helper you lack.")
+
+
+def rerun_warning(n, key):
+    if n < RERUN_SOFT:
+        return None
+    return (f"WARNING: run {n} of `agent_cargo.py test {key}` in a row without a pass: stop iterating blind; read the code "
+            f"and the existing test helpers, or report the blocker (run {RERUN_HARD} is refused).")
+
+
 def parse_wasm_args(argv):
     """Parse `agent_cargo.py wasm` options; returns force_demand bool or raises ValueError."""
     force_demand = False
@@ -1005,12 +1090,23 @@ def main(argv=None):
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
+    run_n = 0
     if cmd == "test":
+        force = "--force" in rest
+        if force and os.environ.get("TW_WORKER_RUN"):
+            print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
+            sys.exit(2)
         try:
-            force_demand, verbose, cargo_args, harness = parse_test_opts(rest)
+            force_demand, verbose, cargo_args, harness = parse_test_opts([a for a in rest if a != "--force"])
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
+        key = run_key(harness)
+        run_n, refusal = rerun_gate(key, force)
+        if refusal:
+            log_run(runs_log(), key, None, 0.0, refused=True)
+            print(refusal, file=sys.stderr)
+            sys.exit(3)
     elif cmd == "wasm":
         try:
             force_demand = parse_wasm_args(rest)
@@ -1032,6 +1128,7 @@ def main(argv=None):
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
+            t0, failed = time.time(), None
             if verbose:
                 for extra in suites:
                     rc = subprocess.call(_test_cmd(extra, jobs, cargo_args, harness), cwd=SIM, env=env, shell=sh)
@@ -1054,6 +1151,11 @@ def main(argv=None):
                 if summary:
                     print(summary)
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
+                failed = sorted(set(_FAILED_TEST.findall(combined)))[:20]
+            log_run(runs_log(), run_key(harness), rc, time.time() - t0, failed)
+            warning = rerun_warning(run_n, run_key(harness)) if rc else None
+            if warning:
+                print(warning)
             if rc == 0 and filtered:
                 print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
             elif rc == 0:

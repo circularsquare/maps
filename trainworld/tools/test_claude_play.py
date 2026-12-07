@@ -113,9 +113,9 @@ class ClaudePlayLockdownTests(unittest.TestCase):
             "Bash(*smoke.mjs*)",
             "Bash(*tools/ops/*)",
             "Bash(*tools/aws/*)",
-            "Bash(*cores.py*)",
-            "Bash(*tasks.py*)",
-            "Bash(*handoff.py*)",
+            "Bash(*/cores.py*)",
+            "Bash(*/tasks.py*)",
+            "Bash(*/handoff.py*)",
             "Bash(python -c:*)",
         ):
             self.assertIn(rule, deny)

@@ -28,6 +28,13 @@ Anita + Fable 12-05:
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
 - **Model**: "Current settings". Agents don't call the advisor unless the brief says so; log each of your advisor calls in notes/handoff-log.md (what was asked, whether it changed anything).
 - **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids> [--decisions "..."] [--todo "<text>"] [--out <file>]` (pass a TODO.md short-term item verbatim via `--todo`). TaskStop leftover background work once a report is in.
+- **Before "go"** (worker-supervision review 12-06), only when the task touches `sim/` track code or shared test helpers,
+  needs a fixture that doesn't exist, switches an assertion on across many tests, runs a script it creates, or crosses into
+  a binary or pipeline code: answer five questions in the brief through `--decisions`. (1) Done command: what proves it,
+  and may this kind of worker run it (`tools/worker_allowlist.py "<command>"`)? (2) Blast radius: roughly how many tests or
+  callers break? Unknown: a `--review` survey first. (3) Fixture: which helper or test to copy; none: "if it doesn't
+  reproduce in 2 runs, stop and report the shape you need". (4) Order: fix first, then tune the test. (5) Model: a new
+  fixture or an invariant switch-on goes to Opus. React to watch's `spinning:` lines with the 1-failure diagnosis; no check-ins.
 - **UI briefs** ask the agent to judge its own screenshots (gaps above and below anything added); look at the one
   going to her before saying it is done. A look to change with no numbers: three clearly different versions beside the
   current one, at map size, on one sheet; land your pick, send her the sheet to swap by letter. With numbers, one

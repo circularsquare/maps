@@ -10,8 +10,8 @@
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
 `--allowedTools`, `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants.
-Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, `agent_cargo.py test [filter]|wasm|check|tested`,
-`changelog.py add|list|reword`, safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws scripts,
+Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, the Python commands of `worker_allowlist.py`,
+safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws and orchestrator scripts,
 port 8800, agent-tree, smoke, MCP, and protected docs, with `aws/guard.py` and `ops/tree_guard.py` PreToolUse hooks) with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
@@ -31,6 +31,7 @@ import claude_audit  # noqa: E402
 import gemini_agent  # noqa: E402
 import reports  # noqa: E402
 import win_pin  # noqa: E402
+import worker_allowlist  # noqa: E402
 
 TW = HERE.parent
 MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)
@@ -107,18 +108,7 @@ def worker_allow_rules():
         "Bash(cd trainworld/app && npx vite-node:*)",
         "Bash(cd trainworld/app && NODE_OPTIONS=* npx vite-node:*)",
     ]
-    for py in _PY_PREFIXES:
-        for sub in ("test", "wasm", "check", "tested"):
-            allow.append(f"Bash({py} trainworld/tools/agent_cargo.py {sub})")
-            allow.append(f"Bash({py} trainworld/tools/agent_cargo.py {sub}:*)")
-        # Fixed module runners only; never `-c` or other `-m` modules.
-        for runner in ("-m unittest", "-m ruff check", "-m py_compile"):
-            allow.append(f"Bash({py} {runner}:*)")
-        allow.append(f"Bash({py} trainworld/tools/test_*.py:*)")
-        allow.append(f"Bash({py} trainworld/board/linecounts.py --dry-run)")
-        for sub in ("add", "list", "reword"):
-            allow.append(f"Bash({py} trainworld/tools/changelog.py {sub}:*)")
-    return allow
+    return allow + worker_allowlist.claude_allow(_PY_PREFIXES)
 
 
 def worker_deny_rules(tree=None):
@@ -160,16 +150,7 @@ def worker_deny_rules(tree=None):
         "Bash(*agent-tree*)",
         "Bash(*smoke.mjs*)",
         "Bash(*smoke8800*)",
-        "Bash(*tools/ops/*)",
-        r"Bash(*tools\ops\*)",
-        "Bash(*tools/aws/*)",
-        r"Bash(*tools\aws\*)",
-        "Bash(*r2_purge*)",
-        "Bash(*deploy.py*)",
-        "Bash(*restart_serve*)",
-        "Bash(*cores.py*)",
-        "Bash(*tasks.py*)",
-        "Bash(*handoff.py*)",
+        *worker_allowlist.claude_deny(),
         "Bash(curl:*)",
         "Bash(wget:*)",
         "Bash(ssh:*)",
@@ -421,11 +402,9 @@ def run(a):
         cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
         say("starting claude -p (model=%s, account=%d, timeout=%dm)" % (a.model, a.account, a.timeout))
 
-        run_env = claude_audit.clean_env(a.account)
+        run_env = gemini_agent.worker_env(run_dir, a.game, base=claude_audit.clean_env(a.account))
         run_env["TW_WORKER_DEADLINE"] = str(time.time() + a.timeout * 60)
         run_env["TW_WORKER_WARNED"] = str(run_dir / "warned.flag")
-        if a.game:
-            run_env["TW_PLAY_COUNT_FILE"] = str(run_dir / "play-count.txt")   # play.mjs caps a worker's calls (soft 3, hard 10)
         try:
             proc = subprocess.run(
                 cmd,

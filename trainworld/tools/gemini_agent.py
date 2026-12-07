@@ -35,8 +35,8 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
 - Its tools are only those of the custom agent trainworld-coder (written to ~/.gemini/config/agents/ each run): read,
   write and edit files, run a command. No subagents, browser, web search, MCP or scheduling.
 - Commands: only those matching an allow rule in settings.json of its run (git status/diff/log/show/blame/ls-files/
-  grep, Get-ChildItem, the typecheck, agent_cargo.py test|wasm, changelog.py add|list|reword, node
-  trainworld/checks/<x>.mjs), one per call, no chaining or redirection. Anything else is refused by agy, and deny
+  grep, Get-ChildItem, the typecheck, node trainworld/checks/<x>.mjs, and the Python commands in worker_allowlist.py,
+  shared with claude_agent.py), one per call, no chaining or redirection. Anything else is refused by agy, and deny
   rules (agy_session.backstop_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops,
   tools/aws, agent-tree, smoke, 8800) also beat the global grants in ~/.gemini/config/config.json. Refused in the git
   reads too (T-4404, also as abbreviations and with quotes inside): -O / --open-files-in-pager (runs a program),
@@ -67,6 +67,7 @@ import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
 import win_pin  # noqa: E402
+import worker_allowlist  # noqa: E402
 
 TW = HERE.parent
 MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)   # the maps root (trees, runs, venv, cores.py); set only to try a copy of this file from a worktree (T-4261)
@@ -98,21 +99,20 @@ def temp_dirs():
 
 def settings():
     SAFE, SEP, ARG = agy_session.SAFE, agy_session.SEP, agy_session.ARG
-    py = r"(python|py|venv%sScripts%spython(\.exe)?)" % (SEP, SEP)
     return {
         "agentMode": "accept-edits",
         "toolPermission": "request-review",
         "permissions": {
             "allow": agy_session.read_rules() + [git_rm_guard.agy_allow_rule(),
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
-                r"command(regex:%s trainworld%stools%s(agent_cargo\.py (test|wasm)|changelog\.py (add|list|reword))( %s*)?)"
-                % (py, SEP, SEP, SAFE),
+                *worker_allowlist.agy_allow(SEP, SAFE, ARG),
                 r"command(regex:node trainworld%schecks%s[\w.-]+\.mjs( %s*)?)" % (SEP, SEP, SAFE),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % MAPS.as_posix(),
             ],
             "deny": agy_session.backstop_rules() + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
+                    + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
     }
@@ -133,8 +133,7 @@ This run:
     git status | diff | log | show | blame | ls-files | grep, with arguments (git grep is your search)
     Get-ChildItem (or ls, dir) to list folders; read files with your file tool
     npm run check --prefix trainworld/app        (the typecheck)
-    python trainworld/tools/agent_cargo.py test | wasm   (never raw cargo test; test claims cores and writes tw-sim-tested; wasm only when app/ or game checks need it)
-    python trainworld/tools/changelog.py add | list | reword ...
+{py_commands}
     node trainworld/checks/<check>.mjs ...       (a Vite of your own on a port in 6100-6199, never 8800)
   Search for alternatives with several -e patterns or one pattern in double quotes: git grep -n -e "a" -e "b" dir/,
   git grep -n -E "a|b" dir/ (single quotes work too; a | outside quotes is a pipe and is refused).
@@ -370,6 +369,14 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
     return brief, game_text
 
 
+def worker_env(run_dir, game, base=None):
+    """TW_WORKER_RUN scopes agent_cargo.py's rerun count to this run; play.mjs counts a worker's calls in the file."""
+    env = dict(os.environ if base is None else base, TW_WORKER_RUN=Path(run_dir).name)
+    if game:
+        env["TW_PLAY_COUNT_FILE"] = str(Path(run_dir) / "play-count.txt")   # play.mjs caps a worker's calls (soft 3, hard 10)
+    return env
+
+
 def run(a):
     win_pin.pin_self()
     run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
@@ -394,11 +401,12 @@ def run(a):
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
+                               py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines()),
                                note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
                                    cli_log=run_dir / "agy-cli.log",
-                                   env=dict(os.environ, TW_PLAY_COUNT_FILE=str(run_dir / "play-count.txt")) if a.game else None)
+                                   env=worker_env(run_dir, a.game))
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
         say("agy started, pid %s" % state["agy_pid"])

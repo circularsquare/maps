@@ -183,11 +183,11 @@ def build(a, root):
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
     L.append(f"Your scratchpad folder: {scratch(live, a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
-    filing = "" if a.ids.strip().lower() == "none" else (" File one with tasks.py add <id> --line <slug> --title \"...\" --context \"...\" [--priority P3] [--goal \"...\"] [--after \"...\"] "
-                                                         "from your tree (it writes the main TASKS.md and checks the limits; --dry-run first if unsure).")
-    L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you; run tasks.py start <id> --agent {a.tree} "
-             f"(maps root) only for another task you pick up, and tasks.py done {a.task} when it is done. If {a.task} stays open, run tasks.py left {a.task} --context \"...\" "
-             f"[--title \"...\"] [--goal \"...\"] from your tree to say what is left (a hook stops edits to TASKS.md; word limits are checked). Don't commit.")
+    filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
+                                                         "the orchestrator files it.")
+    L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
+             f"done or left from your report: say whether it is done, or what is left in one context line. Don't run tasks.py, and don't commit.")
+    L.append("If a command you need to finish is refused by the allowlist, stop immediately and report the exact command.")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")
     return "\n".join(L) + "\n"
 
@@ -220,4 +220,5 @@ def main():
         print(brief, end="")
 
 
-main()
+if __name__ == "__main__":
+    main()

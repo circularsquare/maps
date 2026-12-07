@@ -1047,6 +1047,15 @@ def quiet_minutes(r, ag, board=None):
     return (time.time() - max(seen)) / 60 if seen else None
 
 
+def spinning(r, ag):
+    """{test filter: runs in a row without a pass} for each filter a board agent's tree ran `agent_cargo.py test` on at
+    least agent_cargo.RERUN_SOFT times (its runs log): busy, so never quiet, but getting nowhere."""
+    import agent_cargo
+    sim = os.path.join(os.path.dirname(r.root), ".tw-trees", ag.get("tree") or ag["name"], "trainworld", "sim")
+    return {k: n for k, n in agent_cargo.streaks(agent_cargo.read_runs(agent_cargo.runs_log(sim))).items()
+            if n >= agent_cargo.RERUN_SOFT}
+
+
 def git_out(cwd, *args):
     """stdout of a git call in cwd, or "" when git or the repository is not there (a --root copy)."""
     try:

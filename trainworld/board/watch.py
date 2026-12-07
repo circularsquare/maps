@@ -18,6 +18,8 @@ It also prints a "busy:" line when the core claims stay at 12 or more for over 2
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
 It also prints a "quiet:" line once for each board agent whose tree files and transcript have both stayed unchanged
 for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
+Beside it, a "spinning:" line when a board agent's tree has run one agent_cargo.py test filter 3 times in a row without
+a pass (its target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another filter.
 It also prints a line for each unread agent report (tools/reports.py, T-3668) that another session's agent
 sent: the current orchestrator's own agents already reach it directly. --session registers this session for
 the reports hook (ids already printed are kept per session in notes/watch-told-<session>.json, so the 30-minute
@@ -89,8 +91,8 @@ def told_file(session):
     return TW / "notes" / f"watch-told-{(session or 'none')[:8]}.json"
 
 
-def quiet_file(session):
-    return TW / "notes" / f"watch-told-quiet-{(session or 'none')[:8]}.json"
+def quiet_file(session, kind="quiet"):
+    return TW / "notes" / f"watch-told-{kind}-{(session or 'none')[:8]}.json"
 
 
 def load_told_file(path):
@@ -168,6 +170,30 @@ def quiet_lines(told):
     return out
 
 
+def spinning_lines(told, root=None):
+    """A "spinning:" line when a board agent reruns one agent_cargo.py test filter RERUN_SOFT times without a pass, and
+    again when that reaches the RERUN_HARD refusal or another filter spins; told holds "name, filter, level" entries."""
+    r = tasks.Root(str(root or TW))
+    try:
+        board = r.board()
+    except (OSError, ValueError):
+        return []
+    import agent_cargo
+    now, out = set(), []
+    for ag in board.get("agents") or []:
+        for key, n in tasks.spinning(r, ag).items():
+            hard = n >= agent_cargo.RERUN_HARD
+            tag = "\t".join((ag["name"], key, "hard" if hard else "soft"))
+            now.add(tag)
+            if tag not in told:
+                out.append(f"spinning: {ag['name']} ({ag.get('task') or 'no task'}) ran `agent_cargo.py test {key}` {n} times "
+                           f"in a row without a pass{'; the cap now refuses it' if hard else ''}; diagnose (1-failure rule) "
+                           "or stop it")
+    told.intersection_update(now)
+    told.update(now)
+    return out
+
+
 def claims():
     """(claimed, cap) from cores.py list, or None"""
     try:
@@ -218,7 +244,8 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
     next_disk = next_busy = next_quiet = 0.0
     busy = {}
-    quiet_told = load_told_file(quiet_file(session))
+    agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning"))]
+    agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
         nudge = False
         if time.time() >= next_busy:
@@ -233,14 +260,15 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
                 print(l, flush=True)
         if box is not None and time.time() >= next_quiet:
             next_quiet = time.time() + QUIET_EVERY
-            before = set(quiet_told)
-            for l in quiet_lines(quiet_told):
-                print(l, flush=True)
-            if quiet_told != before:
-                try:
-                    quiet_file(session).write_text(json.dumps(sorted(quiet_told)), encoding="utf-8")
-                except OSError:
-                    pass
+            for (lines, path), told_set in zip(agent_checks, agent_told):
+                before = set(told_set)
+                for l in lines(told_set):
+                    print(l, flush=True)
+                if told_set != before:
+                    try:
+                        path.write_text(json.dumps(sorted(told_set)), encoding="utf-8")
+                    except OSError:
+                        pass
         if box is not None and time.time() >= next_reports:
             next_reports = time.time() + 10
             lines = agent_reports(box, session, told)
