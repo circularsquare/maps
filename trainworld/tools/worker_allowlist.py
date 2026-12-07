@@ -33,10 +33,13 @@ CHECKS = TW / "checks"
 AGENT_TREE = "agent-tree.mjs"
 TREE_SUBCOMMANDS = ("rebase", "continue")
 
-# Scripts whose other forms reach outside the tree: agent_cargo.py cargo/warm-seed/--tree run any cargo command,
-# refresh the shared seed or build another tree.
+# Scripts whose other forms reach outside the tree: agent_cargo.py warm-seed/--tree refresh the shared seed or build
+# another tree (agent_cargo.py refuses both in a worker run too, and holds its cargo form to compile-only commands).
 SCRIPT_SUBCOMMANDS = {"agent_cargo.py": ("test", "wasm", "check", "tested"), "changelog.py": ("add", "list", "reword")}
-AGENT_CARGO_REFUSED = ("cargo", "warm-seed", "--tree")
+AGENT_CARGO_REFUSED = ("warm-seed", "--tree")
+# python -S skips site, so the venv's write guard (tw_write_guard.pth) never loads; -s is refused with it, as Claude's
+# hook reads commands in lower case. Options before the script or -m only.
+_PY_NO_SITE = r"(.*[ /\\])?(python[0-9.]*|py|pythonw)(\.exe)?['\"]?( -[A-Za-z]+| -[XWxw] [^ ]+)* -[A-Za-z]*[sS]( .*)?"
 # The NYC figure diff (T-5589): save_net.py <save> <out>, then agent_cargo.py figures <args>, whose only writes besides
 # its own sim/target build are demand_mem's --lines and --meta FILEs. Every path they write is one file name, no "..",
 # directly in the tree's own sim/target behind figures- (off the files agent_cargo and the warm seed's hard links keep
@@ -281,6 +284,7 @@ def agy_deny(tree=None):
     flags = [_quoted("figures")] + [_quoted(f) for f in FIGURE_OUT_FLAGS]
     return [r"command(regex:%s(%s).*)" % (_AGY_RUNNER, "|".join(map(_lit, REFUSED_SCRIPTS))),
             r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
+            r"command(regex:%s)" % _PY_NO_SITE,
             r"command(regex:%s)" % _figures_bad(blank, flags, figure_not_out(tree, sep, "/\\", blank))]
 
 
@@ -357,11 +361,14 @@ def claude_deny():
 
 def prompt_lines(tree=None):
     """The Python commands in a worker prompt's list of what runs."""
+    import agent_cargo
     reads = ", ".join(f"{s} {v}".strip() for s, vs in PIPELINE_READS.items() for v in vs)
     py = VENV_PY
     out = [
         f"{py} trainworld/tools/agent_cargo.py " + " | ".join(SCRIPT_SUBCOMMANDS["agent_cargo.py"])
         + "   (never raw cargo; test claims cores and writes tw-sim-tested; wasm only when app/ or game checks need it)",
+        f"{py} trainworld/tools/agent_cargo.py cargo " + " | ".join(agent_cargo.WORKER_VERBS)
+        + " ...   (compile only: test needs --no-run before --; no --release, other --profile or --target-dir)",
         f"{py} trainworld/tools/changelog.py " + " | ".join(SCRIPT_SUBCOMMANDS["changelog.py"]) + " ...",
         f"{py} trainworld/tools/<script>.py ... and trainworld/pipeline/test_*.py ...; {py} -m "
         + " | ".join(PY_MODULES) + " ...",
@@ -525,6 +532,8 @@ def _part_refusal(part, n_parts, tree, rules, figures):
         return f"refused: '..' in a worker command ({part}); name the path from the tree root"
     if any(r.fullmatch(part) for r in rules):
         return f"refused for workers: {part}"
+    if re.fullmatch(_PY_NO_SITE, part):
+        return f"refused: python -S skips the write guard ({part})"
     if _scratch_refusal(part, tree):
         return (f"refused: a worker runs only its own script directly in its scratch folder, with the venv's python: "
                 f"{twpaths.maps().as_posix()}/{VENV_PY} [-I] {scratch_dir(tree) if tree else '(your scratch folder)'}/<name>.py, "

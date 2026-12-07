@@ -25,7 +25,9 @@ import json, os, shutil, sys
 exec(sys.argv[1]); exec(sys.argv[1])   # the .pth line, twice as site.py may run it
 ops = {"write": lambda p: open(p, "w").close(), "append": lambda p: open(p, "a").close(), "unlink": os.remove,
        "rmdir": os.rmdir, "rmtree": lambda p: shutil.rmtree(p, ignore_errors=True),
-       "rename": lambda p: os.replace(p, p + ".moved"), "into": lambda p: os.replace(sys.argv[3], p)}
+       "rename": lambda p: os.replace(p, p + ".moved"), "into": lambda p: os.replace(sys.argv[3], p),
+       "forget": lambda p: [os.environ.pop(k, None) for k in ("TW_WORKER_RUN", "TW_WORKER_TREE")],
+       "devnull": lambda p: os.close(os.open(os.devnull, os.O_RDWR))}
 out = []
 for op, p in json.loads(sys.argv[2]):
     try:
@@ -86,7 +88,7 @@ class WriteGuard(unittest.TestCase):
         clean.update(TMPDIR=str(self.base / "temp"), TEMP=str(self.base / "temp"), TMP=str(self.base / "temp"), **env)
         r = subprocess.run([sys.executable, "-I", "-S", "-c", CHILD, twpaths.pth_line(TWPATHS), json.dumps([[o, str(self.base / p)] for o, p in ops]),
                             str(self.base / "temp" / "src.txt")], env=clean, capture_output=True, text=True,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
@@ -94,11 +96,21 @@ class WriteGuard(unittest.TestCase):
         (self.base / "temp" / "src.txt").write_text("x", encoding="utf-8")
         got = self.run_child([("write", "tree/a.txt"), ("append", "temp/b.txt"), ("write", "outside/c.txt"),
                               ("write", "tree/link/d.txt"), ("rmtree", "outside"), ("unlink", "outside/keep.txt"),
-                              ("rename", "tree/own.txt"), ("into", "outside/e.txt"), ("rmdir", "tree/link")],
+                              ("rename", "tree/own.txt"), ("into", "outside/e.txt"), ("rmdir", "tree/link"), ("devnull", "")],
                              TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
-        self.assertEqual(got, ["ok", "ok", "refused", "refused", "refused", "refused", "ok", "refused", "ok"])
+        self.assertEqual(got, ["ok", "ok", "refused", "refused", "refused", "refused", "ok", "refused", "ok", "ok"])
         self.assertTrue((self.base / "outside" / "keep.txt").exists())   # removing the link left its target alone
         self.assertEqual(sorted(p.name for p in (self.base / "outside").iterdir()), ["keep.txt"])
+
+    def test_a_worker_run_writes_no_bookkeeping_doc_and_stays_one(self):
+        for d in ("trainworld", ".claude"):
+            (self.base / "tree" / d).mkdir()
+        got = self.run_child([("write", "tree/trainworld/TASKS.md"), ("write", "tree/trainworld/tasks.md.tmp"),
+                              ("write", "tree/CLAUDE.md"), ("write", "tree/.claude/settings.json"),
+                              ("write", "tree/trainworld/notes.md"), ("forget", ""), ("write", "outside/a.txt"),
+                              ("write", "tree/trainworld/DECISIONS.md")],
+                             TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
+        self.assertEqual(got, ["refused", "refused", "refused", "refused", "ok", "ok", "refused", "refused"])
 
     def test_a_test_process_changes_only_temp(self):
         got = self.run_child([("write", "temp/a.txt"), ("write", "tree/b.txt"), ("rmtree", "tree")],

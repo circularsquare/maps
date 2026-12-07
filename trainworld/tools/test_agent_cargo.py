@@ -296,6 +296,7 @@ class TreeFlagTests(unittest.TestCase):
             (tree / ".git").write_text("gitdir: ../../.git/worktrees/demo-2\n", encoding="utf-8")
 
             with mock.patch.object(agent_cargo.win_pin, "pin_self"), \
+                 mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=""), \
                  mock.patch.object(agent_cargo, "tested", return_value=0) as m_tested:
                 with self.assertRaises(SystemExit) as cm:
                     agent_cargo.main(["--tree", "demo-2", "tested"])
@@ -535,6 +536,55 @@ class SeedCopyTests(unittest.TestCase):
         self.assertEqual(f(["test", "--profile=dev"]), ["test", "--profile=dev"])
         self.assertEqual(f(["fmt"]), ["fmt"])
         self.assertEqual(f([]), [])
+
+
+class WorkerCargoTests(unittest.TestCase):
+    """T-5743: in a worker run the cargo form compiles and inspects only, on the worker's own tree."""
+
+    def test_compile_only_forms_pass(self):
+        f = agent_cargo.worker_refusal
+        for verb, args in (("build", ["--lib", "--features", "demand"]), ("check", ["--all-targets"]),
+                           ("test", ["--lib", "--no-run", "--", "x"]), ("test", ["--no-run", "--profile", "agent"]),
+                           ("clippy", ["--", "-D", "warnings", "-Aclippy::x"]), ("tree", ["-p", "trainworld_sim"]),
+                           ("metadata", ["--format-version", "1"]), ("build", ["--profile=agent", "-j2", "-q"])):
+            self.assertIsNone(f(verb, args), (verb, args))
+
+    def test_running_other_profiles_and_other_folders_are_refused(self):
+        f = agent_cargo.worker_refusal
+        for verb, args in (("run", []), ("bench", []), ("install", ["x"]), ("clean", []), ("+nightly", ["build"]),
+                           ("test", []), ("test", ["--", "--no-run"]), ("build", ["--release"]), ("build", ["-r"]),
+                           ("build", ["-vr"]), ("build", ["--profile", "release"]), ("build", ["--profile=dev"]),
+                           ("build", ["--profile"]), ("build", ["--target-dir", "x"]), ("build", ["--target-dir=x"]),
+                           ("build", ["--out-dir", "x"]), ("build", ["--manifest-path", "../x/Cargo.toml"]),
+                           ("build", ["--config", "x"]), ("build", ["-C", "x"]),
+                           ("clippy", ["--", "-C", "linker=calc"]), ("clippy", ["--", "-Clinker=calc"]),
+                           ("clippy", ["--", "x.rs"])):
+            self.assertIsNotNone(f(verb, args), (verb, args))
+
+    def test_main_refuses_before_claiming(self):
+        testroot.make(self)
+        with mock.patch.object(agent_cargo.twpaths, "worker_run", return_value="run-a"), \
+             mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE), \
+             mock.patch.object(agent_cargo, "claim") as claim, mock.patch.object(agent_cargo, "seed_target") as seed, \
+             mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch("sys.stderr", new_callable=io.StringIO):
+            for argv in (["warm-seed", "--dry-run"], ["cargo", "run"], ["cargo"], ["check", "--target-dir", "x"]):
+                with self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main(argv)
+                self.assertEqual(ex.exception.code, 2, argv)
+            claim.assert_not_called()
+            seed.assert_not_called()
+        self.assertEqual(agent_cargo.worker_main_refusal("test", [], agent_cargo.FILE_TREE), None)
+        with mock.patch.object(agent_cargo.twpaths, "worker_tree", return_value=agent_cargo.FILE_TREE):
+            self.assertIn("own tree", agent_cargo.worker_main_refusal("test", [], os.path.dirname(agent_cargo.FILE_TREE)))
+
+    def test_cargo_runs_by_its_path_without_a_shell(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d, "cargo.exe" if os.name == "nt" else "cargo")
+            exe.write_text("", encoding="utf-8")
+            exe.chmod(0o755)
+            self.assertEqual(os.path.normcase(agent_cargo.cargo_exe({"PATH": d})), os.path.normcase(str(exe)))
+            with self.assertRaises(SystemExit):
+                agent_cargo.cargo_exe({"PATH": os.path.join(d, "none")})
 
 
 if __name__ == "__main__":

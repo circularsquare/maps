@@ -34,6 +34,8 @@ cores claimed in the ledger for the run and released after.
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
     python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
                                                    any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
+                                                   in a worker run (T-5743): build, check, test --no-run, clippy, tree or metadata
+                                                   only, on the worker's own target folder and the agent profile (worker_refusal)
 
 Run from anywhere; it works on the tree this file is in (or `.tw-trees/<name>` when `--tree <name>` is passed).
 Never ships: landing, 8800 and deploy use release/wasm.
@@ -59,7 +61,7 @@ if _TOOLS_DIR not in sys.path:
 import twpaths  # noqa: E402
 import win_pin  # noqa: E402
 
-TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
+TREE = FILE_TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
 MAPS_CORES = os.path.join(TREE, "cores.py")   # finds the shared ledger itself from a worktree
 SIM = os.path.join(TREE, "trainworld", "sim")
 APP = os.path.join(TREE, "trainworld", "app")
@@ -417,6 +419,57 @@ def cargo_passthrough_args(rest):
     if any(a in ("--release", "-r") or a == "--profile" or a.startswith("--profile=") for a in args):
         return list(rest)
     return [rest[0], "--profile", "agent"] + list(args)
+
+
+# A worker compiles and inspects; running code, other profiles and other build folders are the orchestrator's (T-5743).
+# Tests run only through `test`, which keeps T-5577's rerun and streak limits.
+WORKER_VERBS = ("build", "check", "test", "clippy", "tree", "metadata")
+WORKER_REFUSED_FLAGS = ("--target-dir", "--out-dir", "--artifact-dir", "--manifest-path", "--config", "--release")
+_LINT_LEVELS = ("-D", "-W", "-A", "-F")
+
+
+def worker_refusal(verb, args):
+    """Why a worker run may not run `cargo <verb> <args>`, or None."""
+    if verb not in WORKER_VERBS:
+        return f"a worker runs cargo {' | '.join(WORKER_VERBS)} only (tests: agent_cargo.py test), not cargo {verb}"
+    before, after = (args[:args.index("--")], args[args.index("--") + 1:]) if "--" in args else (args, [])
+    for i, a in enumerate(before):
+        flag = a.split("=", 1)[0]
+        if flag in WORKER_REFUSED_FLAGS or (a.startswith("-") and not a.startswith("--") and ("r" in a or "C" in a)):
+            return f"{a}: a worker builds in its own target folder with the agent profile (no -r/-C or {', '.join(WORKER_REFUSED_FLAGS)})"
+        if flag == "--profile" and (a.split("=", 1)[1] if "=" in a else (before[i + 1] if i + 1 < len(before) else "")) != "agent":
+            return "a worker builds with --profile agent only"
+    if verb == "test" and "--no-run" not in before:
+        return "a worker's cargo test compiles only: add --no-run before -- (agent_cargo.py test runs them)"
+    # clippy hands what follows -- to the compiler, where -C linker=... would run a program: lint levels only
+    if verb == "clippy" and not all(w[:2] in _LINT_LEVELS or (i and after[i - 1] in _LINT_LEVELS)
+                                    for i, w in enumerate(after)):
+        return "cargo clippy takes only lint levels after -- (-D|-W|-A|-F <lint>)"
+    return None
+
+
+def worker_main_refusal(cmd, rest, tree=None):
+    """Why a worker run may not run `agent_cargo.py [--tree] <cmd> <rest>`, or None: --tree names the worker's own tree
+    only (TW_WORKER_TREE, else the one this file is in), no warm-seed (the seed every tree shares), and the cargo
+    arguments `check` and `cargo` pass on by worker_refusal."""
+    own = twpaths.worker_tree() or FILE_TREE
+    if tree and os.path.normcase(os.path.realpath(tree)) != os.path.normcase(os.path.realpath(own)):
+        return "a worker builds only its own tree (no --tree <other>)"
+    if cmd == "warm-seed":
+        return "warm-seed refreshes the seed every tree shares; the orchestrator runs it"
+    if cmd == "check":
+        return worker_refusal("check", rest)
+    if cmd == "cargo":
+        return worker_refusal(rest[0], rest[1:]) if rest else "cargo needs a command"
+    return None
+
+
+def cargo_exe(env):
+    """cargo by its full path on the build's PATH, run without a shell, so no argument can start another command."""
+    exe = shutil.which("cargo", path=env.get("PATH"))
+    if not exe:
+        sys.exit("cargo not found on PATH")
+    return exe
 
 
 def sim_tree():
@@ -1480,6 +1533,11 @@ def main(argv=None):
             sys.exit(2)
     cmd = args[0]
     rest = args[1:]
+    if twpaths.worker_run():
+        why = worker_main_refusal(cmd, rest, TREE if tree_name is not None else None)
+        if why:
+            print(f"refused in a worker run: {why}", file=sys.stderr)
+            sys.exit(2)
     win_pin.pin_self()
     if cmd == "tested":
         sys.exit(tested())
@@ -1491,7 +1549,7 @@ def main(argv=None):
     run_n = 0
     if cmd == "test":
         force = "--force" in rest
-        if force and os.environ.get("TW_WORKER_RUN"):
+        if force and twpaths.worker_run():
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
             sys.exit(2)
         try:
@@ -1595,7 +1653,7 @@ def main(argv=None):
                     print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
         elif cmd == "check":
             for extra in CHECKS:
-                rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + rest, cwd=SIM, env=env, shell=sh)
+                rc = subprocess.call([cargo_exe(env), "check", "--profile", "agent"] + extra + rest, cwd=SIM, env=env)
                 if rc:
                     break
         elif cmd == "wasm":
@@ -1617,14 +1675,14 @@ def main(argv=None):
                     f.write(built_from + "\n")
         elif cmd == "figures":
             env["TW_GAME_JSON"] = master_game_json()
-            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + figure_args(rest),
-                                 cwd=SIM, env=env, shell=sh)
+            rc = subprocess.call([cargo_exe(env), "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"]
+                                 + figure_args(rest), cwd=SIM, env=env)
         else:
             try:
                 env["TW_GAME_JSON"] = master_game_json()
             except (OSError, subprocess.CalledProcessError):
                 pass   # no master branch to read: the bins use the tree's own json
-            rc = subprocess.call(["cargo"] + cargo_passthrough_args(rest), cwd=SIM, env=env, shell=sh)
+            rc = subprocess.call([cargo_exe(env)] + cargo_passthrough_args(rest), cwd=SIM, env=env)
     finally:
         win_pin.release_claimed()
         subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)

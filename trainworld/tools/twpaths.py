@@ -14,7 +14,8 @@ sets it). Without it, Refused is raised instead of handing out the real tree
 
 The write guard (T-5727): every start of the venv's Python, -I too, loads the main tree's copy of this file through
 tw_write_guard.pth in the venv's site-packages and calls guard(), an audit hook refusing (PermissionError) a delete,
-rename or write-open outside writable(). Python only: node, git and cmd are not checked.
+rename or write-open outside writable() or inside barred() (a worker tree's bookkeeping docs, T-5743). Python only:
+node, git and cmd are not checked. TW_WORKER_RUN and TW_WORKER_TREE are read at import and stay set (worker_run()).
 
     venv/Scripts/python.exe trainworld/tools/twpaths.py install    writes the .pth (once per venv)
 
@@ -29,6 +30,14 @@ OVERRIDE = "TW_TEST_ROOT"
 _TESTING = False   # testroot.make() was called in this process: never the real tree again, even if the env var goes
 WORKER_TREE = "TW_WORKER_TREE"   # the runners set it beside TW_WORKER_RUN: the worker's tree, the only one it may write
 WORKER_FLAGS = ("TW_WORKER_STOP", "TW_WORKER_WARNED")   # files the runner names for the worker's tools to write
+# Latched at import like _TESTING (T-5743): a worker's Python that clears the variables stays a worker run.
+_WORKER_RUN = os.environ.get("TW_WORKER_RUN", "")
+_WORKER_TREE = os.environ.get(WORKER_TREE, "")
+# Edited in the main tree only (the orchestrator lands them), and the agents' settings folders: a worker's Python
+# writes none of its tree's copies (a folder's name bars everything under it).
+BOOKKEEPING = ("trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
+               "trainworld/LINES.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
+               "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md", ".agents", ".claude")
 
 
 class Refused(RuntimeError):
@@ -74,11 +83,21 @@ def _over(what):
     return None
 
 
+def worker_run():
+    """The worker run this process is part of (TW_WORKER_RUN, latched), or ""."""
+    return _WORKER_RUN or os.environ.get("TW_WORKER_RUN", "")
+
+
+def worker_tree():
+    """The worker's own tree (TW_WORKER_TREE, latched), or ""."""
+    return _WORKER_TREE or os.environ.get(WORKER_TREE, "")
+
+
 def _root(what, worker_ok):
     over = _over(what)
     if over:
         return over
-    if not worker_ok and os.environ.get("TW_WORKER_RUN"):
+    if not worker_ok and worker_run():
         raise Refused(f"a worker run asked for the main tree's {what}: a worker's tools use its own tree")
     return _real_maps()
 
@@ -174,26 +193,35 @@ def writable():
       - anything else (the orchestrator, the pipeline, the board): None."""
     if os.environ.get(OVERRIDE) or in_test():
         return [_prefix(_tempdir())]
-    if not os.environ.get("TW_WORKER_RUN"):
+    if not worker_run():
         return None
     temp = [_prefix(_tempdir())]
     seed = maps() / ".tw-trees" / "_seed"
     files = [*ledgers().values(), seed / "seed.lock", *filter(None, map(os.environ.get, WORKER_FLAGS))]
     out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
-    tree = os.environ.get(WORKER_TREE)
+    tree = worker_tree()
     if tree:
         out += [_prefix(tree), _prefix(_git_dir(Path(tree))), _prefix(scratch(tree))]
     return out
+
+
+def barred():
+    """Prefixes inside writable() this process still may not change: a worker tree's BOOKKEEPING files and folders
+    (with the .tmp and .lock beside them)."""
+    tree = worker_tree()
+    if not worker_run() or not tree or os.environ.get(OVERRIDE) or in_test():
+        return []
+    return [_prefix(Path(tree) / f, folder=False) for f in BOOKKEEPING]
 
 
 _ENTRY_EVENTS = ("os.remove", "os.rmdir", "os.rename", "shutil.rmtree")   # os.replace reports as os.rename
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
-def refusal(event, args, roots):
-    """Why roots refuse this audit event, or None. A removed or renamed path is judged by its folder with links resolved
-    and its own name kept, so removing a link in an own folder passes, while a written file is judged where its
-    content lands."""
+def refusal(event, args, roots, bars=()):
+    """Why roots (less bars) refuse this audit event, or None. A removed or renamed path is judged by its folder with
+    links resolved and its own name kept, so removing a link in an own folder passes, while a written file is judged
+    where its content lands."""
     if event == "open":
         if not args[2] & _WRITE_FLAGS:
             return None
@@ -203,7 +231,7 @@ def refusal(event, args, roots):
     else:
         return None
     for p in paths:
-        if isinstance(p, int):   # an open file descriptor
+        if isinstance(p, int) or os.fsdecode(p) == os.devnull:   # an open file descriptor; subprocess's DEVNULL
             continue
         p = os.path.abspath(os.fsdecode(p))
         where = os.path.join(_prefix(os.path.dirname(p)), os.path.normcase(os.path.basename(p))) if entry \
@@ -212,27 +240,29 @@ def refusal(event, args, roots):
             continue
         if not any(where.startswith(r) for r in roots):
             return f"{event} of {p}: outside the folders this process may change (twpaths.writable(), T-5727)"
+        if any(where.startswith(b) for b in bars):
+            return f"{event} of {p}: a bookkeeping doc or agent settings, edited in the main tree only (twpaths.barred(), T-5727)"
     return None
 
 
 def guard():
     """Installs the audit hook; it asks writable() again only when the test or worker state changes. The hook imports
     nothing and takes no lock (it can run inside an import or inside tempfile), so writable() must not either."""
-    seen = {"key": None, "roots": None, "busy": set()}   # busy: threads inside writable(), whose own writes pass
+    seen = {"key": None, "roots": None, "bars": [], "busy": set()}   # busy: threads inside writable(), whose own writes pass
 
     def hook(event, args):
         tid = _thread.get_ident()
         if tid in seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open"
                                                    else event not in _ENTRY_EVENTS):
             return
-        key = (os.environ.get(OVERRIDE), os.environ.get("TW_WORKER_RUN"), os.environ.get(WORKER_TREE), in_test())
+        key = (os.environ.get(OVERRIDE), worker_run(), worker_tree(), in_test())
         if key != seen["key"]:
             seen["busy"].add(tid)   # writable() probes the temp folder itself
             try:
-                seen["roots"], seen["key"] = writable(), key
+                seen["roots"], seen["bars"], seen["key"] = writable(), barred(), key
             finally:
                 seen["busy"].discard(tid)
-        why = seen["roots"] is not None and refusal(event, args, seen["roots"])
+        why = seen["roots"] is not None and refusal(event, args, seen["roots"], seen["bars"])
         if why:
             raise PermissionError(why)
 

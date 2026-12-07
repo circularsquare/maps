@@ -99,10 +99,7 @@ TOOLS = ["view_file", "write_to_file", "replace_file_content", "run_command", "c
 AGENT_BODY = """You are a code agent working unattended in a git worktree of Anita's maps repository, for the trainworld
 orchestrator. Follow the worker rules and command limits in the user prompt. Work carefully, change only what the task
 needs, and finish with the report asked for."""
-PROTECTED = ["trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md",
-             "trainworld/ARCHIVE-to-2026-10-19.md", "trainworld/LINES.md", "trainworld/TODO.md",
-             "trainworld/notes/handoff.md", "trainworld/notes/asks.json", "trainworld/CLAUDE.md", "CLAUDE.md",
-             "GEMINI.md", ".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS]
+PROTECTED = [*twpaths.BOOKKEEPING, ".git", *worker_allowlist.JUNCTIONS]
 
 
 def temp_dirs():

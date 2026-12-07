@@ -45,6 +45,8 @@ ALLOWED = [venv(c) for c in [
     "python trainworld/tools/agent_cargo.py check",
     "python trainworld/tools/agent_cargo.py tested",
     "python trainworld/tools/agent_cargo.py wasm",
+    "python trainworld/tools/agent_cargo.py cargo build --lib",   # agent_cargo.py holds the cargo form in a worker run
+    "python trainworld/tools/agent_cargo.py cargo test --no-run",
     "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test",
     "python trainworld/tools/changelog.py list",
     "python -m unittest trainworld/tools/test_worker_allowlist.py",
@@ -75,7 +77,6 @@ DENIED = [venv(c) for c in [
     "python trainworld/tools/claude_agent.py start x --brief b.md",
     "python trainworld/tools/deploy.py",
     "python trainworld/serve.py",
-    "python trainworld/tools/agent_cargo.py cargo build",
     "python trainworld/tools/agent_cargo.py --tree other test",
     "python trainworld/tools/agent_cargo.py warm-seed",
     "python trainworld/pipeline/world_run.py",
@@ -86,9 +87,12 @@ DENIED = [venv(c) for c in [
     "cargo test",
     # the T-5576 review: case, quotes, scripts that write packs or act outside the tree, 8800 spelled apart
     "python trainworld/tools/Tasks.py list",
-    "python trainworld/tools/Agent_cargo.py cargo build",
-    'python trainworld/tools/agent_cargo.py "cargo" build',
-    'python trainworld/tools/agent_cargo.py ca""rgo build',
+    "python trainworld/tools/Agent_cargo.py warm-seed",
+    'python trainworld/tools/agent_cargo.py "warm-seed"',
+    'python trainworld/tools/agent_cargo.py wa""rm-seed',
+    "python -S trainworld/tools/task_tree.py",   # skips the write guard (T-5743)
+    "python -IS trainworld/tools/task_tree.py",
+    "python -I -S -m unittest trainworld/tools/test_tasks.py",
     "python trainworld/tools/packzip.py pack x trainworld/data/packs",
     "python trainworld/tools/country/restore.py --go",
     "python trainworld/tools/opensource/export.py",
@@ -102,7 +106,7 @@ CLAUDE_DENIED = [
     "python trainworld/tools/Ops/snap8800.py",
     "python trainworld/tools/Aws/bench.py up",
     "node --test trainworld/checks/Smoke.mjs",
-    "python trainworld/tools/agent_cargo.py  cargo build",
+    "python trainworld/tools/agent_cargo.py  warm-seed",
     "node trainworld/checks/dev-nowatch.mjs 0x2260",
     "../../venv/Scripts/python.exe -I -m unittest trainworld/pipeline/test_seams.py",
     "npx vite-node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/mine/x.ts",
@@ -539,6 +543,19 @@ class RerunCap(unittest.TestCase):
         self.assertEqual((e["key"], e["exit"], e["failed"], e["run"], e["pid"]), ("foo", 101, ["foo::bar"], "run-a", os.getpid()))
         self.assertEqual(agent_cargo.run_key(["a::b", "--nocapture", "--skip", "c"]), "a::b --skip c")
         self.assertEqual(agent_cargo.run_key([]), "(full)")
+
+
+class NoSite(Rooted):
+    def test_python_dash_s_is_refused_by_both_runners_own_rule(self):
+        deny = wl.agy_deny()
+        for cmd in ("venv/Scripts/python.exe -S x.py", "C:/m/venv/Scripts/python.exe -I -S -m unittest x",
+                    "python -IS x.py", "python3 -W ignore -S x.py", "pythonw.exe -s x.py"):
+            self.assertIn("python -S", wl.claude_refusal(cmd, []) or "", cmd)
+            self.assertFalse(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
+        for cmd in ("venv/Scripts/python.exe trainworld/tools/x.py -s", "venv/Scripts/python.exe -I -m unittest -s x",
+                    "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --skip x", "pytest -s"):
+            self.assertIsNone(wl.claude_refusal(cmd, []), cmd)
+            self.assertTrue(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
 
 
 class Spinning(unittest.TestCase):
