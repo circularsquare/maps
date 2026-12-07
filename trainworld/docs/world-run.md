@@ -303,6 +303,11 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Clean up**: the region's `.osm.pbf` files and the OSM caches the runner made go once the
   region is done (`--keep-downloads` keeps them); caches already on disk before, and the small
   `.admin.fgb`, stay.
+  At the end of a run, `pipeline/osm_sweep.py` (also `world_run.py sweep-osm [--dry-run]`) deletes the downloads
+  that were there before too (`.osm.pbf` and every cache) of each extract whose plan rows are all shipped, unless a
+  rebuild-queue job that has not ended clean names one of those rows (a row id or country code in its command; a
+  `world_run.py run` with no `--rows`/`--countries` keeps everything) or a run holds the extract. `.admin.fgb` stays.
+  A later rebuild downloads the extract again (`downloads()`).
 
 ### The light pass (T-3244)
 

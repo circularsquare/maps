@@ -9,6 +9,7 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                                                                seams.py, then the solves again of the
                                                                shipped packs whose seamless factor moved (T-2112)
     python -I pipeline/world_run.py status                     rows by status, parked reasons, locks
+    python -I pipeline/world_run.py sweep-osm [--dry-run]      delete the OSM downloads of fully shipped extracts
 
     select   --rows a,b,c  (in plan order, any status but shipped or gated) | --countries GB,PT |
              --limit N (the next N planned or half-done rows in plan order; default 10)
@@ -93,6 +94,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePath
 
 HERE = Path(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(HERE))
+import osm_sweep  # noqa: E402
 REAL = HERE.parent
 MAPS = REAL.parent
 OSM = REAL / "data/raw/osm"
@@ -825,6 +828,8 @@ class Run:
                       f"since): {undo}", flush=True)
                 sys.exit(3)
             print(f"--rebuild: every row shipped; the backup goes once checked clean ({undo.split(' --go')[0]} lists it)", flush=True)
+        if not self.o.get("keep_downloads") and not self.scratch:
+            osm_sweep.run(self.rows(), REAL, OSM, go=True)
 
     def run_rows(self, rows):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
@@ -2119,15 +2124,7 @@ class Run:
     def clean(self, exs):
         """The region's .osm.pbf files, and the OSM caches runs made (those there before stay; the
         small .admin.fgb stays too)."""
-        made, gone = self.made(), []
-        for e in exs:
-            stem = str(OSM / e.replace("/", "_"))
-            for c in [".osm.pbf"] + made.get(e, []):
-                p = Path(stem + c)
-                if p.exists():
-                    mb = p.stat().st_size / 1e6
-                    p.unlink()
-                    gone.append(f"{p.name} {mb:.0f} MB")
+        gone = osm_sweep.remove(OSM, exs, self.made())
         self.made(drop=exs)
         if gone:
             print(f"  deleted {', '.join(gone)}", flush=True)
@@ -2199,7 +2196,7 @@ def parse(argv):
     o = {}
     flags = {"--no-browser": "no_browser", "--keep-downloads": "keep_downloads", "--no-join": "no_join",
              "--build-only": "build_only", "--market-only": "market_only",
-             "--reseam": "reseam", "--dry": "dry"}
+             "--reseam": "reseam", "--dry": "dry", "--dry-run": "dry_run"}
     valued = {"--ids": "ids", "--from-log": "from_log", "--rows": "rows", "--countries": "countries", "--limit": "limit", "--jobs": "jobs",
               "--port": "port", "--root": "root", "--workers": "workers", "--coarse": "coarse", "--rebuild": "rebuild",
               "--origins": "origins"}
@@ -2232,5 +2229,7 @@ if __name__ == "__main__":
         Run(opts).join_only()
     elif cmd == "status":
         status(opts.get("root"))
+    elif cmd == "sweep-osm":
+        osm_sweep.run(Run(opts).rows(), REAL, OSM, go=not opts.get("dry_run"))
     else:
         raise SystemExit(__doc__)
