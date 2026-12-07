@@ -846,14 +846,18 @@ impl TrackWorld {
                 first.tracks.set_eases(first_eases);
                 second.tracks.set_eases(second_eases);
                 // A station node's lowest end names its side 1; the split renames the piece's b end to `new_edge`, so
-                // when another end, on side 0, becomes the lowest, the node's sides swap and the runs' stored sides there
-                // must swap with them.
+                // when another end, on side 0, becomes the lowest, the node's axis turns round. Everything stored by
+                // that axis turns with it in this batch: the runs' sides, and its `PlatformAt::Slot`s (counted from the
+                // axis's left, `axis_swap`) with the run places naming them, slot s becoming count-1-s.
                 let b_node = second.b;
-                let flip_b = n.is_station(b_node) && !n.by_track(b_node) && {
+                let flip_b = n.is_station(b_node) && {
                     let p = n.node_ports[b_node as usize];
                     let (old, new) = (edge << 1 | 1, new_edge << 1 | 1);
                     p.ends().iter().enumerate().min_by_key(|&(_, &c)| if c == old { new } else { c }).is_some_and(|(k, _)| p.side[k] == 0)
                 };
+                let b_count = n.edge_recs[edge as usize].n();
+                let b_slots: Vec<u8> = if flip_b { n.station_data(b_node).map_or(vec![], |d| d.at.all().filter_map(|a| match a { PlatformAt::Slot(s) => Some(*s), _ => None }).collect()) } else { vec![] };
+                let mirror = |s: u8| if b_slots.contains(&s) && s < b_count { b_count - 1 - s } else { s };
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -868,6 +872,16 @@ impl TrackWorld {
                         }
                     }
                     ops.push(Op::Station { node: m, data: Some(d) });
+                }
+                if !b_slots.is_empty() {
+                    if let Some(mut d) = n.station_data(b_node) {
+                        for a in d.at.all_mut() {
+                            if let PlatformAt::Slot(s) = a {
+                                *s = mirror(*s);
+                            }
+                        }
+                        ops.push(Op::Station { node: b_node, data: Some(d) });
+                    }
                 }
                 // T-5170: the stored spread pushes, sliced above, after the stations
                 ops.extend(spread_ops);
@@ -907,6 +921,7 @@ impl TrackWorld {
                         if flips_here {
                             for s in d.runs.iter_mut().flatten().filter(|s| s.node == b_node && s.side < 2) {
                                 s.side = 1 - s.side;
+                                s.place = s.place.map(mirror);
                             }
                         }
                         // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
