@@ -19,6 +19,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TW = HERE.parent
 MAPS = TW.parent
+sys.path.insert(0, str(TW / "tools"))
+
+import run_history  # noqa: E402
 
 AREAS = [
     ("track", "Track and stations"),
@@ -227,10 +230,6 @@ def filter_live_agents(agents, root=TW, alive_fn=None):
     """Drop board agents whose matching runner state.json is non-'running' or whose PID is dead."""
     if not agents:
         return []
-    tools = str(TW / "tools")
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    import run_history
     stale = run_history.stale_runner_agents(str(root), agents, alive_fn=alive_fn)
     return [a for a in agents if a.get("name") not in stale]
 
@@ -306,6 +305,7 @@ def main():
                 "area": "ops", "update": None, "done": None, "tasks": []}
 
     notes_index = index_notes()
+    run_sources = run_history.sources(str(live_root))
     seen, task_out = set(), {}
     for t in tasks:
         if t["id"] in seen:
@@ -316,6 +316,9 @@ def main():
         # a P4 task nobody is on and nobody waits on is parked: it is left out of the open counts
         t["p4"] = t["pri"] == "P4" and t["status"] in ("ready", "after")
         t["agent"] = busy.get(t["id"]) or t["taker"]
+        h = run_history.history(str(live_root), [t["id"]], src=run_sources)
+        if h["runs"]:
+            t["runs"], t["hours"] = h["runs"], h["hours"]
         slug = t["lines"][0] if t["lines"] else None
         if len(t["lines"]) > 1:
             warnings.append(f"{t['id']} has {len(t['lines'])} line tags")

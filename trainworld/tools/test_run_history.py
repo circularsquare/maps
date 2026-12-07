@@ -329,6 +329,19 @@ class RetryGate(Fixture):
         self.assertNotIn("agent dead-old)", tasks_text)
 
 
+class LandedInPieces(Fixture):
+    def test_launch_warns_from_the_second_left_landing_and_goes_ahead(self):
+        path = str(self.root / run_history.LANDINGS)
+        for n in (1, 2):
+            run_history.append(path, {"t": "2026-12-02T00:00:00Z", "tree": f"t{n}", "tasks": [], "left": ["T-1"]})
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a"], task="T-1", tree=None, model=None,
+                                                                what=None, diagnosis=None))
+            self.assertEqual(code, 0)
+            self.assertEqual("T-1 has landed in pieces 2 times" in buf.getvalue(), n == 2)
+
+
 class TreeHealth(Fixture):
     def test_runs_hours_files_and_behind(self):
         repo = self.maps / "fix-a"

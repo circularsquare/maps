@@ -104,6 +104,12 @@ function icon(name) {
 function priBadge(p) {
   return p && PRI_RANK[p] ? el('span', { class: `pri ${p.toLowerCase()}` }, p) : el('span', { class: 'pri none' }, 'no priority');
 }
+/** the task's agent runs and hours; marked from the 3rd run (past the retry limit) and harder from the 5th (one short of the ceiling) */
+function runBadge(t) {
+  if (!t.runs) return null;
+  const level = t.runs >= 5 ? ' high' : t.runs >= 3 ? ' warn' : '';
+  return el('span', { class: `runs${level}` }, `run ${t.runs} · ${t.hours.toFixed(1)} h`);
+}
 /** text with its P1..P4 shown as pills, the rest as rich text */
 function withPri(text) {
   return String(text).split(/\b(P[1-4])\b/).flatMap((part, i) => (i % 2 ? [priBadge(part)] : [].concat(rich(part))));
@@ -372,17 +378,13 @@ function buildView() {
   VIEW = order.map((s) => bySlug.get(s));
 }
 
-function lineName(slug) {
-  const l = DATA.lines.find((x) => x.slug === slug);
-  return l ? l.name : slug;
-}
-function areaName(slug) {
-  const a = DATA.areas.find((x) => x.slug === slug);
-  return a ? a.name : slug;
-}
+const lineOf = (slug) => DATA.lines.find((l) => l.slug === slug);
+const askOf = (id) => (DATA.asks || []).find((x) => x.id === id);
+const lineName = (slug) => (lineOf(slug) || { name: slug }).name;
+const areaName = (slug) => (DATA.areas.find((x) => x.slug === slug) || { name: slug }).name;
 
 function askText(id) {
-  const a = (DATA.asks || []).find((x) => x.id === id);
+  const a = askOf(id);
   const t = a ? a.title || a.text : id;
   return t.length > 70 ? t.slice(0, 70) + '...' : t;
 }
@@ -866,7 +868,7 @@ function askCard(a) {
 }
 
 function askPanel(id) {
-  const a = (DATA.asks || []).find((x) => x.id === id);
+  const a = askOf(id);
   if (!a) return [head('Ask'), el('p', { class: 'meta' }, 'This ask is gone: it was answered or removed.')];
   const k = `ask:${id}`;
   const mine = INBOX.pending.filter((p) => p.type === 'ask-answer' && p.ask === id);
@@ -891,13 +893,13 @@ function progressTasks(q) {
   return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)))
     .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
 }
-function upnextArea(t) { return (DATA.lines.find((l) => l.slug === t.line) || {}).area || 'ops'; }
+function upnextArea(t) { return (lineOf(t.line) || {}).area || 'ops'; }
 function taskCard(t, col) {
-  const line = DATA.lines.find((l) => l.slug === t.line);
+  const line = lineOf(t.line);
   return el('button', { class: 'card task', type: 'button', style: colour(col), 'data-task': t.id, onclick: () => goTask(t.id) },
     el('div', { class: 'row' }, el('div', { class: 'name' }, t.id), col === 'progress' && t.agent ? el('div', { class: 'agent', title: t.agent }, t.agent) : null, priBadge(t.pri)),
     el('div', { class: 'ttl' }, t.text),
-    line ? el('div', { class: 'sub' }, line.name) : null);
+    el('div', { class: 'foot' }, line ? el('div', { class: 'sub' }, line.name) : null, runBadge(t)));
 }
 
 function card(line, hits) {
@@ -1052,11 +1054,10 @@ async function doConfirm(key) {
 
 function areaOptions() { return DATA.areas.map((a) => ({ value: a.slug, label: a.name })); }
 function lineOptions(extra) {
-  const groups = DATA.areas.map((a) => ({
+  return DATA.areas.map((a) => ({
     group: a.name,
     options: VIEW.filter((l) => l.area === a.slug && (l.slug !== 'not-sorted' || l.slug === extra)).map((l) => ({ value: l.slug, label: l.name })),
-  }));
-  return groups.filter((g) => g.options.length);
+  })).filter((g) => g.options.length);
 }
 
 /** where up and down would take a line: its neighbours in the same cell */
@@ -1073,9 +1074,7 @@ function move(line, dir) {
   const area = VIEW.filter((l) => l.area === line.area).map((l) => l.slug).filter((s) => s !== line.slug);
   const at = area.indexOf(other.slug) + (dir === 'up' ? 0 : 1);
   area.splice(at, 0, line.slug);
-  const action = { type: 'reorder', line: line.slug, area: line.area, dir, order: area };
-  action[dir === 'up' ? 'before' : 'after'] = other.slug;
-  queue(action);
+  queue({ type: 'reorder', line: line.slug, area: line.area, dir, order: area, [dir === 'up' ? 'before' : 'after']: other.slug });
 }
 
 function linePanel(line) {
@@ -1183,7 +1182,7 @@ function taskRow(t, key, q) {
   const pc = t.pri && PRI_RANK[t.pri] ? `; --pc: var(--${t.pri.toLowerCase()})` : '';
   // the row's parts in order; the notes sit right above the answer box so she can read and answer in one place
   return el('div', { class: 'task-row' + (q && taskHits(t, q) ? ' hit' : '') + (flash ? ' flash' : ''), style: colour(key) + pc, 'data-task': t.id },
-    el('div', { class: 'top' }, el('b', { class: 'tid' }, t.id), priBadge(t.pri), el('span', { class: t.fields ? 'title' : 'text' }, rich(t.text))),
+    el('div', { class: 'top' }, el('b', { class: 'tid' }, t.id), priBadge(t.pri), el('span', { class: t.fields ? 'title' : 'text' }, rich(t.text)), runBadge(t)),
     taskBody(t),
     waitingOn(t),
     small,
@@ -1702,7 +1701,7 @@ function closedPanel(id) {
   const a = ARCHIVE[id];
   if (!a) return k.concat(el('p', { class: 'meta' }, 'Not in the task files'));
   const m = a.text.match(/\{L:([\w-]+)\}/);
-  const line = m && DATA.lines.find((l) => l.slug === m[1]);
+  const line = m && lineOf(m[1]);
   return k.concat(
     el('div', { class: 'meta' }, `Closed, in ${a.file}`, line ? ' · ' : null,
       line ? el('button', { class: 'link', type: 'button', onclick: () => openPanel({ kind: 'line', slug: line.slug }) }, line.name) : null),

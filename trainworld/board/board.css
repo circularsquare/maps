@@ -403,7 +403,9 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 .bar span { display: block; height: 100%; flex: 1; }
 .bar.pri-bar { height: 2px; margin-top: 1px; border-radius: 1px; }
 .card.task .ttl { margin-top: 1px; font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.card.task .sub { margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.task .foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin-top: 2px; }
+.card.task .sub { flex: 1 1 60px; min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.task .foot .runs { margin-left: auto; }
 .card .queued { font-size: 12px; color: var(--accent); margin-top: 2px; }
 
 /* side panel */
@@ -479,6 +481,11 @@ a.task:hover, button.link:hover { text-decoration: underline; }
 .pri.p4 { background: var(--p4); color: var(--p4-ink); }
 .pri.none { color: var(--muted); font-weight: 400; padding: 0; }
 .queued-item .what .pri { vertical-align: 1px; }
+
+/* a task's agent runs and hours */
+.runs { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.runs.warn, .runs.high { padding: 0 4px; border-radius: 3px; border: 1px solid var(--s-you); font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--s-you) 22%, transparent); }
+.runs.high { border-color: var(--p1); background: var(--p1); color: var(--p1-ink); }
 
 .meta { color: var(--muted); font-size: 12px; }
 

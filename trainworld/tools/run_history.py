@@ -1,4 +1,5 @@
-"""Agent runs per task and tree (T-5502), for tasks.py launch's retry circuit-breaker and handoff.py status's tree health.
+"""Agent runs per task and tree (T-5502), for tasks.py launch's retry circuit-breaker, handoff.py status's tree health
+and the board's task rows (board/build.py).
 
 Sources, all read-only here:
   ../artifacts/trainworld/{claude,gemini}/agents/*/state.json   claude_agent.py / gemini_agent.py runs (task, tree,
@@ -175,13 +176,26 @@ def _drop_stopped_launches(launches, stopped):
     return [launch for i, launch in enumerate(launches) if i not in used]
 
 
-def history(root, tasks=(), tree=None, now=None):
+def sources(root):
+    """The files history() counts from, read once for a caller that asks about many tasks."""
+    return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runner_runs(root),
+            "tokens": jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")),
+            "launches": jsonl(os.path.join(root, LAUNCHES))}
+
+
+def partial_landing_count(root, task):
+    """Landings that did part of the task and left it open."""
+    return sum(task in (row.get("left") or []) for row in jsonl(os.path.join(root, LANDINGS)))
+
+
+def history(root, tasks=(), tree=None, now=None, src=None):
     """{"runs", "hours", "launches"} for the given task ids and/or tree."""
+    src = sources(root) if src is None else src
     now = time.time() if now is None else now
     tasks = {t for t in tasks if t}
     tree = (tree or "").lower()
 
-    land = jsonl(os.path.join(root, LANDINGS))
+    land = src["landings"]
     task_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tasks & _landing_tasks(x)], default=-1)
     tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
 
@@ -195,7 +209,7 @@ def history(root, tasks=(), tree=None, now=None):
 
     secs, done = 0.0, 0
     stopped = []
-    for r in runner_runs(root):
+    for r in src["runners"]:
         t0 = local_epoch(r.get("started"))
         if not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
             continue
@@ -205,12 +219,12 @@ def history(root, tasks=(), tree=None, now=None):
         t1 = local_epoch(r.get("ended")) or (now if r.get("status") == "running" else t0)
         done += 1
         secs += max(0.0, (t1 or 0) - (t0 or 0)) if t0 else 0.0
-    for r in jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")):
+    for r in src["tokens"]:
         if not hit(r, [r.get("task")], [str(r.get("name") or "").split(":")[0].strip()], iso_epoch(r.get("start") or r.get("at"))):
             continue
         done += 1
         secs += (r.get("minutes") or 0) * 60
-    launches = [r for r in jsonl(os.path.join(root, LAUNCHES))
+    launches = [r for r in src["launches"]
                 if hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t")))]
     launches = _drop_stopped_launches(launches, stopped)
     return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches)}

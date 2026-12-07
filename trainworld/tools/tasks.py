@@ -22,7 +22,7 @@ notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent t
 without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At 6 runs or 6 h even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --review (a read-only
 review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
-agent-tree.mjs finish) don't count.
+agent-tree.mjs finish) don't count. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 allow-fewer "<reason>": with MIN_AGENTS..TARGET_AGENTS-1 agents on the board, lets the Stop hook end the turn below the
@@ -78,6 +78,7 @@ ALLOW_FEWER_MIN_CHARS = 5
 RETRY_RUNS, RETRY_HOURS, DIAGNOSIS_MIN_CHARS = 2, 2.0, 40
 # Hard ceiling (Anita 12-06): --diagnosis alone no longer opens the breaker at this point; her explicit words (--anita-ok) do.
 HARD_RETRY_RUNS, HARD_RETRY_HOURS = 6, 6.0
+PIECES_WARN = 2   # launch warns once this many landings have left the task open
 HANDOFF_LINES = 240   # check flags a longer notes/handoff.md (Anita 12-05: up to ~240 lines)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
 
@@ -474,6 +475,7 @@ def cmd_launch(r, a):
         return 2
     review = bool(getattr(a, "review", False))   # read-only: no gate, never counted (T-5503)
     if (ids or a.tree) and not review:
+        warn_landed_in_pieces(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
     code = 0
@@ -487,6 +489,14 @@ def cmd_launch(r, a):
         run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, review)
     clear_allow_fewer(r)
     return code
+
+
+def warn_landed_in_pieces(r, ids):
+    for tid in ids:
+        n = run_history.partial_landing_count(r.root, tid)
+        if n >= PIECES_WARN:
+            print(f"warning: {tid} has landed in pieces {n} times; split the rest into their own tasks "
+                  "(docs/orchestrator-ref.md Task-filing rules)")
 
 
 def retry_gate(r, ids, tree, diagnosis, anita_ok=None):
