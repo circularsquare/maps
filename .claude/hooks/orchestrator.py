@@ -1,18 +1,16 @@
 """Hooks for orchestrator continuity: the live handoff file each project keeps in notes/handoff.md.
 
     session-start  prints this session's id and where each project's handoff stands
-    stop           first, the agent floor (T-4667): the session on trainworld's handoff Orchestrator line may not end a
-                   turn when tasks.wants_start (under MIN_AGENTS agents, or spare cores under MAX_AGENTS) and Up next has a
-                   startable task (block, naming the top one), or when Up next holds under UPNEXT_MIN startable tasks
-                   (block: unblock or refill); then, once at 200k, a look at what filled the context; then once per 100k tokens past 500k that it is
-                   time for a fresh session. Neither note is printed at Stop (a Stop note makes the session reply
-                   again, and that reply buries its last message to Anita): it is held in the state dir and given
-                   at the next PostToolUse or UserPromptSubmit (T-4563)
+    stop           blocks only when a board agent has gone quiet (_quiet_block, T-4670) for the session on trainworld's
+                   handoff Orchestrator line; then, once at 200k, a look at what filled the context; then once per 100k tokens
+                   past 500k that it is time for a fresh session. Neither note is printed at Stop (a Stop note makes the
+                   session reply again, and that reply buries its last message to Anita): it is held in the state dir and
+                   given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
     agent-guard    stops a handed-over orchestrator from starting new agents
     reply-nudge    (PostToolUse) once per message: if her latest message has gone REPLY_AFTER seconds
                    with no reply text from this orchestrator, add a reminder to the tool result;
-                   also the intake reminder and the read-code reminder (post is the same command), and a
+                   also the agent floor and Up next nag (floor_nag, once per FLOOR_NAG_GAP; T-4667, her 12-07: it was a Stop block that hid her answers), the intake reminder and the read-code reminder (post is the same command), and a
                    subagent's one note when its context passes 400k (T-4600)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
                    app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
@@ -175,10 +173,8 @@ def early(data, tokens):
 
 
 FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
-FLOOR_BLOCKS = 3              # consecutive blocks with nothing changing before the turn is let through
-FLOOR_WINDOW = 1800           # seconds; blocks further apart than this are not consecutive
-FLOOR_COOLDOWN = 300          # seconds the same reason stays quiet after a block: every wakeup and subagent
-                              # notification starts a turn, and blocking each cost ~8 extra turns (T-5500)
+FLOOR_NAG_GAP = 600           # seconds between two floor / Up next nags per session (her 12-07: nags at PostToolUse, not Stop)
+FLOOR_CHECK_GAP = 60          # seconds between two looks at the board for it
 QUIET_BUDGET = 6              # seconds the quiet check may take (a quiet agent costs a git call); the Stop hook times out at 10
 
 
@@ -224,70 +220,78 @@ def _quiet_block(tasks, r, sid, agents):
         "changes).")}
 
 
-def floor_block(data):
-    """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
-    FLOOR_PROJECT's handoff.md only (T-4667, her 11-28). Blocks when
-      - a board agent has gone quiet (_quiet_block, T-4670): check its output file, start a fresh agent on its tree if dead;
-      - unless a tasks.py allow-fewer reason stands (never below MIN_AGENTS): fewer than TARGET_AGENTS board agents:
+def floor_condition(tasks, r, agents, upnext, others, titles):
+    """The one place the floor is judged (T-4667, her 11-28): (signature, nag text) when
+      - unless a tasks.py allow-fewer reason stands (MIN_AGENTS up to MAX_AGENTS-1, never below MIN_AGENTS): fewer than TARGET_AGENTS board agents:
         start the top of Up next, or fill it; or more than SPARE_CORES cores free under MAX_AGENTS: start the top one;
-      - else when Up next holds fewer than UPNEXT_MIN startable tasks: unblock or refill it.
-    After FLOOR_BLOCKS blocks in a row that changed nothing (same message state) it lets the turn through with a
-    systemMessage to Anita, so a floor that can't be met doesn't trap the session. The same reason is not repeated
-    within FLOOR_COOLDOWN of its last block. A cores.py that can't be read counts as no spare cores."""
-    sid = data.get("session_id", "")
-    if data.get("agent_id") or not sid:
-        return None
-    if not any(p == FLOOR_PROJECT and sid in orch for p, _, orch, _, _ in handoffs()):
-        return None
-    tasks, r = _floor_tasks()
-    agents, upnext, others, titles = tasks.start_candidates(r)
+      - else Up next holds fewer than UPNEXT_MIN startable tasks (unless a tasks.py upnext short reason stands):
+        unblock or refill it.
+    else None. A cores.py that can't be read counts as no spare cores."""
     n = len(agents)
-    quiet = _quiet_block(tasks, r, sid, agents)
-    if quiet:
-        return quiet
     free = None if n < tasks.MIN_AGENTS else tasks.free_cores(str(MAPS))[1]
     allowed = n >= tasks.MIN_AGENTS and bool(tasks.active_allow_fewer(r=r))
-    state = STATE_DIR / f"{sid}.floor.json"
     if n < tasks.TARGET_AGENTS and not allowed:
         top = upnext[0] if upnext else None
-        sig = f"floor:{top}:{n}"
         start = (f"Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent (docs/orchestrator.md)"
                  if top else "Put a ready in-scope task in Up next and start it (tasks.py upnext add, tasks.py launch)")
         reason = (f"Only {n} agents run on the board (hard floor {tasks.MIN_AGENTS}, no bypass). {start}."
                   if n < tasks.MIN_AGENTS else
                   f"Only {n} agents run on the board (target {tasks.TARGET_AGENTS}). {start}, or if fewer is genuinely "
-                  'right say why: tasks.py allow-fewer "<reason>" (clears on launch/release or at '
-                  f"{tasks.TARGET_AGENTS} agents).")
-    elif tasks.wants_start(n, free, allowed) and upnext:
+                  'right say why: tasks.py allow-fewer "<reason>" (clears on launch/release).')
+        return f"floor:{top}:{n}", reason
+    if tasks.wants_start(n, free, allowed) and upnext:
         top = upnext[0]
-        sig = f"start:{top}:{n}"
-        reason = (f"{free} cores are free and only {n} agents run. Start {top} ({titles.get(top, '')}) from Up next now: "
-                  "tasks.py launch, then Agent (docs/orchestrator.md).")
-    elif len(upnext) < tasks.UPNEXT_MIN:
-        sig = f"refill:{len(upnext)}:{n}"
+        return f"start:{top}:{n}", (f"{free} cores are free and only {n} agents run. Start {top} ({titles.get(top, '')}) from Up next now: "
+                                    "tasks.py launch, then Agent (docs/orchestrator.md).")
+    if len(upnext) < tasks.UPNEXT_MIN and not tasks.active_upnext_short(r):
         pick = ", ".join(others[:4])
-        reason = (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
-                  f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "")
-                  + ".")
-    else:
-        state.unlink(missing_ok=True)
+        return f"refill:{len(upnext)}:{n}", (f"Up next has {len(upnext)} startable tasks (keep {tasks.UPNEXT_MIN}). Unblock the ones waiting on a task, "
+                                             f"or add ready ones now: tasks.py upnext add <ids>" + (f" (ready: {pick})" if pick else "") + ".")
+    return None
+
+
+def _is_floor_orchestrator(data):
+    sid = data.get("session_id", "")
+    if data.get("agent_id") or not sid:
+        return False
+    return any(p == FLOOR_PROJECT and sid in orch for p, _, orch, _, _ in handoffs())
+
+
+def floor_block(data):
+    """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
+    FLOOR_PROJECT's handoff.md only. The only Stop block left is a board agent gone quiet (_quiet_block, T-4670):
+    check its output file, start a fresh agent on its tree if dead. The floor and Up next nags are not blocks any
+    more: floor_nag gives them at PostToolUse, so the closing message is not replaced by a short one (her 12-07)."""
+    if not _is_floor_orchestrator(data):
         return None
-    count = 0
+    tasks, r = _floor_tasks()
+    agents = tasks.start_candidates(r)[0]
+    return _quiet_block(tasks, r, data.get("session_id", ""), agents)
+
+
+def floor_nag(data):
+    """PostToolUse: the floor_condition text, at most once per FLOOR_NAG_GAP per session while it holds, else None.
+    The condition is looked up at most once per FLOOR_CHECK_GAP (it reads the board). Never blocks."""
+    if not _is_floor_orchestrator(data):
+        return None
+    sid = data["session_id"]
+    state = STATE_DIR / f"{sid}.floornag.json"
+    now = time.time()
     try:
         st = json.loads(state.read_text())
-        age = time.time() - st.get("at", 0) if st.get("sig") == sig else FLOOR_WINDOW
-        if age < FLOOR_COOLDOWN:
-            return None
-        if age < FLOOR_WINDOW:
-            count = st.get("count", 0)
     except (OSError, ValueError):
-        pass
-    if count >= FLOOR_BLOCKS:
-        state.unlink(missing_ok=True)
-        return {"systemMessage": f"The orchestrator ended its turn after {count} reminders ({sig.split(':')[0]}), with {n} agents and {len(upnext)} startable in Up next."}
+        st = {}
+    if now - st.get("nagged", 0) < FLOOR_NAG_GAP or now - st.get("checked", 0) < FLOOR_CHECK_GAP:
+        return None
+    st["checked"] = now
+    tasks, r = _floor_tasks()
+    agents, upnext, others, titles = tasks.start_candidates(r)
+    found = floor_condition(tasks, r, agents, upnext, others, titles)
+    if found:
+        st["nagged"] = now
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({"sig": sig, "count": count + 1, "at": time.time()}))
-    return {"decision": "block", "reason": reason}
+    state.write_text(json.dumps(st))
+    return found[1] if found else None
 
 
 def stop(data):
@@ -627,7 +631,7 @@ def agent_budget(data):
 def post(data):
     """PostToolUse: every reminder that is due, as one additionalContext."""
     parts = []
-    for fn in (take_held, reply_nudge, intake, read_nudge, agent_budget):
+    for fn in (take_held, reply_nudge, floor_nag, intake, read_nudge, agent_budget):
         try:
             text = fn(data)
         except Exception:
