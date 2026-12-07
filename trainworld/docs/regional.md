@@ -234,7 +234,8 @@ air by hours on the train: notes/T-712.md.
   drive round less and zones across its widest part more; the corridor split keeps the centres'.
   Commutes and outings between zones take the road km ratios alone, on the local car (below). Within one place, beyond 1,500 km, across the Channel or the Tsugaru
   Strait, or with no table, the rule. A car takes a *ferry* only where OSM maps a car ferry
-  (`route=ferry` with `motor_vehicle`, `motorcar` or `vehicle` yes): 90 minutes (check-in, the wait for a
+  (`route=ferry` whose most specific of `motorcar`, `motor_vehicle` and `vehicle` says yes; with none of
+  them set, one of 50 km or more not closed by `access`, T-2426): 90 minutes (check-in, the wait for a
   sailing, loading and unloading) plus the crossing at 30 km/h, and a fare of $80 plus 50 cents a
   km per car, shared by the two, so a ferry is clearly worse than a bridge (the path uses it where
   that costs less than going around; a gap of up to 24 km is swum at 6 km/h, which beats a ferry under

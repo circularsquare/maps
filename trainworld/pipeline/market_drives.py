@@ -15,8 +15,8 @@ Sources (put them in data/raw/):
       CC BY 4.0; https://dataportaal.pbl.nl/data/GRIP4/GRIP4_density_tp1.zip, _tp2, _total, unzipped)
   gedtm30/gedtm_rf_m_240m_v1.2.tif  as zone_terrain.py
   world_field/wikidata_links.json   as world_field.py (T-375)
-  market_drives/car_ferries.tsv   OSM's car ferries (route=ferry with motor_vehicle, motorcar or vehicle yes),
-      fetched from QLever's OSM planet on the first build ((c) OpenStreetMap contributors, ODbL), and
+  market_drives/car_ferries.tsv   OSM's ferries (every route=ferry with its access tags; `carries_cars` picks
+      the car ferries), fetched from QLever's OSM planet on the first build ((c) OpenStreetMap contributors, ODbL), and
   market_drives/car_ferries_extra.json   the ferries in EXTRA_WAYS, from Overpass; the work folder's
       car_ferries.npy is made from both whenever either is newer
   data/ne_10m_lakes/ne_10m_ocean.shp  Natural Earth's 1:10m ocean (public domain)
@@ -92,28 +92,31 @@ HOKKAIDO_LAT = 41.4
 WATER_SRC = TW / "data" / "terrain" / "world.water"
 LINKS_SRC = TW / "data" / "raw" / "world_field" / "wikidata_links.json"
 DEM_SRC = TW / "data" / "raw" / "gedtm30" / "gedtm_rf_m_240m_v1.2.tif"
-# OSM's car ferries, ways and route relations, from QLever's OSM planet (seconds; Overpass timed
+# OSM's ferries, ways and route relations, from QLever's OSM planet (seconds; Overpass timed
 # out on world and 30 degree queries, 2026-11-04)
 FERRIES_SRC = TW / "data" / "raw" / "market_drives" / "car_ferries.tsv"
 FERRIES_URL = "https://qlever.dev/api/osm-planet"
-# `vehicle` is the access key above motor_vehicle: a ferry tagged vehicle=yes carries cars unless it says
-# motor_vehicle or motorcar no (the Hoyo Strait's Misaki - Saganoseki ferry is tagged so, T-4710)
 FERRIES_Q = """PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-SELECT ?osm ?mv ?mc ?vh ?geometry WHERE {
+SELECT ?osm ?mc ?mv ?vh ?acc ?geometry WHERE {
   ?osm osmkey:route "ferry" .
-  OPTIONAL { ?osm osmkey:motor_vehicle ?mv }
   OPTIONAL { ?osm osmkey:motorcar ?mc }
+  OPTIONAL { ?osm osmkey:motor_vehicle ?mv }
   OPTIONAL { ?osm osmkey:vehicle ?vh }
-  FILTER (?mv IN ("yes", "designated", "permissive") || ?mc IN ("yes", "designated", "permissive")
-    || (?vh IN ("yes", "designated", "permissive") && COALESCE(?mv, "") != "no" && COALESCE(?mc, "") != "no"))
+  OPTIONAL { ?osm osmkey:access ?acc }
   ?osm geo:hasGeometry/geo:asWKT ?geometry .
 }"""
-FERRIES_HEAD = "?osm\t?mv\t?mc\t?vh\t?geometry"  # a cached file with another header is from an older query
-# QLever's planet is a snapshot, so a ferry tagged since is missing from it.
-# These OSM ways are fetched from Overpass as they are now: Yawatahama - Usuki (Hoyo Strait, motor_vehicle=yes,
-# T-4710; the second is its Orange Ferry copy). Drop an id once QLever's list holds it.
-EXTRA_WAYS = (412851835, 1580480203)
+FERRIES_HEAD = "?osm\t?mc\t?mv\t?vh\t?acc\t?geometry"  # a cached file with another header is from an older query
+# T-2426: a ferry with no car tag carries cars from this length on. Of the OSM ferries tagged either
+# way, the share open to cars rises with length: 27% under 20 km, 39% at 20-50, 59% at 50-100, 79% at
+# 100-300. Long untagged ones are mostly roll-on ferries (Dalian - Yantai, Marseille - Skikda,
+# Niigata - Akita); the passenger boats among them mostly cost more than the road round (notes/T-2426.md)
+UNTAGGED_CAR_FERRY_KM = 50.0
+ACCESS_YES = ("yes", "designated", "permissive", "destination", "customers")
+# QLever's planet is a snapshot, so a ferry tagged since is missing from it: the OSM ways listed here
+# are fetched from Overpass as they are now. Drop an id once QLever's list holds it (T-4710's
+# Yawatahama - Usuki ways, 412851835 and 1580480203, were dropped 2026-12-06).
+EXTRA_WAYS = ()
 FERRIES_EXTRA = TW / "data" / "raw" / "market_drives" / "car_ferries_extra.json"
 
 
@@ -223,8 +226,8 @@ def burn_links(water):
 
 
 def fetch_ferries():
-    """FERRIES_SRC from QLever (TSV: id, motor_vehicle, motorcar, vehicle, WKT) and FERRIES_EXTRA from
-    Overpass, each when missing or from another query."""
+    """FERRIES_SRC from QLever (TSV: id, motorcar, motor_vehicle, vehicle, access, WKT) and FERRIES_EXTRA
+    from Overpass, each when missing or from another query."""
     import requests
     import overpass
     ua = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
@@ -238,12 +241,12 @@ def fetch_ferries():
         r.raise_for_status()
         FERRIES_SRC.parent.mkdir(parents=True, exist_ok=True)
         tmp = FERRIES_SRC.with_suffix(".tmp")
-        tmp.write_text(r.text, encoding="utf-8")
+        tmp.write_bytes(r.content)  # UTF-8; r.text would guess Latin-1 from the bare content type
         os.replace(tmp, FERRIES_SRC)
     ids = list(EXTRA_WAYS)
     if not FERRIES_EXTRA.exists() or json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["ids"] != ids:
         q = "[out:json][timeout:120];way(id:" + ",".join(map(str, ids)) + ");out geom;"
-        lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in overpass.query("car ferry ways", q)["elements"]]
+        lines = [[[p["lon"], p["lat"]] for p in e["geometry"]] for e in overpass.query("car ferry ways", q)["elements"]] if ids else []
         if len(lines) != len(ids):
             raise RuntimeError(f"Overpass returned {len(lines)} of the {len(ids)} extra car ferry ways")
         tmp = FERRIES_EXTRA.with_suffix(".tmp")
@@ -251,21 +254,52 @@ def fetch_ferries():
         os.replace(tmp, FERRIES_EXTRA)
 
 
-def ferry_lines():
-    """OSM's car ferries as lon/lat polylines (`route=ferry`, `motor_vehicle`, `motorcar` or `vehicle` yes,
-    designated or permissive): the ways, and the lines of route relations, and the EXTRA_WAYS."""
+def carries_cars(motorcar, motor_vehicle, vehicle, access, km):
+    """Whether an OSM ferry carries cars (T-2426). The most specific of motorcar, motor_vehicle and
+    vehicle that is set decides; with none set, a ferry of UNTAGGED_CAR_FERRY_KM or more does, unless
+    its access says otherwise (no, private: rail and freight ferries). `km`: all its lines together.
+    Tags are '' where unset."""
+    for v in (motorcar, motor_vehicle, vehicle):
+        if v:
+            return v in ACCESS_YES
+    return km >= UNTAGGED_CAR_FERRY_KM and (not access or access in ACCESS_YES)
+
+
+def line_km(coords):
+    p = np.radians(np.asarray(coords, float))
+    if len(p) < 2:
+        return 0.0
+    h = (np.sin(np.diff(p[:, 1]) / 2) ** 2
+         + np.cos(p[:-1, 1]) * np.cos(p[1:, 1]) * np.sin(np.diff(p[:, 0]) / 2) ** 2)
+    return float((2 * R_KM * np.arcsin(np.minimum(1.0, np.sqrt(h)))).sum())
+
+
+def wkt_lines(g):
+    """The lon/lat polylines of a WKT geometry: its lines, and a closed way's ring (QLever gives a closed
+    way as a polygon); points add none."""
     from shapely import wkt
+    out, stack = [], [wkt.loads(g)]
+    while stack:
+        x = stack.pop()
+        if x.geom_type == "LineString":
+            out.append(list(x.coords))
+        elif x.geom_type == "Polygon":
+            out.append(list(x.exterior.coords))
+        elif hasattr(x, "geoms"):
+            stack += list(x.geoms)
+    return out
+
+
+def ferry_lines():
+    """OSM's car ferries (`carries_cars`) as lon/lat polylines: the ways, the lines of route relations,
+    and the EXTRA_WAYS."""
     out = [[tuple(p) for p in ln] for ln in json.loads(FERRIES_EXTRA.read_text(encoding="utf-8"))["lines"]]
+    unq = lambda v: v[1:v.rindex('"')] if v.startswith('"') else v
     for ln in FERRIES_SRC.read_text(encoding="utf-8").splitlines()[1:]:
-        g = ln.split("\t")[-1]
-        g = wkt.loads(g[1:g.rindex('"')])
-        stack = [g]
-        while stack:
-            x = stack.pop()
-            if x.geom_type == "LineString":
-                out.append(list(x.coords))
-            elif hasattr(x, "geoms"):
-                stack += list(x.geoms)
+        f = ln.split("\t")
+        lines = wkt_lines(unq(f[5]))
+        if carries_cars(*map(unq, f[1:5]), sum(line_km(x) for x in lines)):
+            out += lines
     return out
 
 
