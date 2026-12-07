@@ -210,6 +210,7 @@ function keepSeed(dir) {
       if (!hasWasm && movedOld && fs.existsSync(path.join(oldDir, 'wasm32-unknown-unknown', 'agent'))) {
         try { fs.renameSync(path.join(oldDir, 'wasm32-unknown-unknown'), path.join(seedDir, 'wasm32-unknown-unknown')); } catch { /* best effort */ }
       }
+      try { fs.rmSync(path.join(seedDir, 'debug'), { recursive: true, force: true }); } catch { /* best effort */ }
       const meta = {
         sim: treeSim,
         commit: git(dir, 'rev-parse', '--short', 'HEAD'),

@@ -506,5 +506,22 @@ class LldLinkTests(unittest.TestCase):
         self.assertEqual(self._env({LINKER_VAR: "link.exe"})[LINKER_VAR], "link.exe")
 
 
+class SeedCopyTests(unittest.TestCase):
+    def test_parts_never_include_debug(self):
+        names = [n for n, _ in agent_cargo.seed_parts(False)]
+        self.assertIn("agent", names)
+        self.assertNotIn("debug", names)
+        self.assertNotIn("wasm32-unknown-unknown", names)
+        self.assertIn("wasm32-unknown-unknown", [n for n, _ in agent_cargo.seed_parts(True)])
+
+    def test_passthrough_adds_agent_profile(self):
+        f = agent_cargo.cargo_passthrough_args
+        self.assertEqual(f(["build", "--lib"]), ["build", "--profile", "agent", "--lib"])
+        self.assertEqual(f(["build", "--release"]), ["build", "--release"])
+        self.assertEqual(f(["test", "--profile=dev"]), ["test", "--profile=dev"])
+        self.assertEqual(f(["fmt"]), ["fmt"])
+        self.assertEqual(f([]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

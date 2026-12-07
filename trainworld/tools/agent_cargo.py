@@ -287,8 +287,21 @@ def _cleanup_old_dirs(seed_root, prefix):
         shutil.rmtree(os.path.join(seed_root, name), ignore_errors=True)
 
 
-def seed_target():
-    """Copies the warm Rust target into a tree that has built nothing yet (a main-tree run, or a tree with its own, is left alone)."""
+SEED_ROOT_FILES = (".rustc_info.json", "CACHEDIR.TAG")
+
+
+def seed_parts(wasm):
+    """What the warm copy takes from _seed/target: (name, is_dir) pairs. The agent profile and the root files cargo wants;
+    the WASM folder only when the tree builds WASM; never debug/."""
+    parts = [(n, False) for n in SEED_ROOT_FILES] + [("agent", True)]
+    if wasm:
+        parts.append(("wasm32-unknown-unknown", True))
+    return parts
+
+
+def seed_target(wasm=False):
+    """Copies the warm Rust target's parts (seed_parts) into a tree that has not built them yet (a main-tree run, or a tree
+    with its own, is left alone)."""
     trees = os.path.dirname(TREE)
     if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED"):
         return
@@ -297,7 +310,8 @@ def seed_target():
     tgt = os.path.join(SIM, "target")
     if not os.path.isdir(seed):
         return
-    if any(os.path.exists(os.path.join(tgt, *p)) for p in (("agent",), ("wasm32-unknown-unknown", "agent"))):
+    have = [n for n, is_dir in seed_parts(wasm) if is_dir and os.path.exists(os.path.join(tgt, n))]
+    if wasm and "wasm32-unknown-unknown" in have or not wasm and "agent" in have:
         return
     if not shutil.which("robocopy"):
         return
@@ -315,10 +329,19 @@ def seed_target():
         if not os.path.isdir(seed):
             return
         t0 = time.time()
-        rc = subprocess.call(
-            ["robocopy", seed, tgt, "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"],
-            creationflags=CREATE_NO_WINDOW,
-        )
+        os.makedirs(tgt, exist_ok=True)
+        rc = 0
+        for name, is_dir in seed_parts(wasm):
+            src = os.path.join(seed, name)
+            if not os.path.exists(src) or os.path.exists(os.path.join(tgt, name)):
+                continue
+            if is_dir:
+                rc = max(rc, subprocess.call(
+                    ["robocopy", src, os.path.join(tgt, name), "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"],
+                    creationflags=CREATE_NO_WINDOW,
+                ))
+            else:
+                shutil.copy2(src, os.path.join(tgt, name))
         if rc >= 8:
             print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
         else:
@@ -329,6 +352,19 @@ def seed_target():
                 print("note: warm Rust cache is behind master's sim/ (refresh: python trainworld/tools/agent_cargo.py warm-seed)")
     finally:
         _unregister_reader(marker)
+
+
+PROFILE_VERBS = ("build", "b", "check", "c", "test", "t", "run", "r", "bench", "clippy", "doc", "d")
+
+
+def cargo_passthrough_args(rest):
+    """The passthrough's arguments with the agent profile added to a build-like command that names no profile (so no debug/ gets built)."""
+    if not rest or rest[0] not in PROFILE_VERBS:
+        return list(rest)
+    args = rest[1:]
+    if any(a in ("--release", "-r") or a == "--profile" or a.startswith("--profile=") for a in args):
+        return list(rest)
+    return [rest[0], "--profile", "agent"] + list(args)
 
 
 def sim_tree():
@@ -1114,7 +1150,7 @@ def main(argv=None):
             print(str(e), file=sys.stderr)
             sys.exit(2)
     name = "rust-" + os.path.basename(TREE)
-    seed_target()
+    seed_target(wasm=cmd == "wasm")
     jobs = claim(name)
     win_pin.pin_claimed(jobs)
     env = _cargo_env(jobs)
@@ -1194,7 +1230,7 @@ def main(argv=None):
                 env["TW_GAME_JSON"] = master_game_json()
             except (OSError, subprocess.CalledProcessError):
                 pass   # no master branch to read: the bins use the tree's own json
-            rc = subprocess.call(["cargo"] + rest, cwd=SIM, env=env, shell=sh)
+            rc = subprocess.call(["cargo"] + cargo_passthrough_args(rest), cwd=SIM, env=env, shell=sh)
     finally:
         win_pin.release_claimed()
         subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)
