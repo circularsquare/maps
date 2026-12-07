@@ -1,9 +1,44 @@
 [
   {
-    "id": "a-2026-12-06-34",
-    "title": "Re-solve Europe now for cross-border commuters, or wait",
-    "text": "Border work for Europe and Japan has landed as code but no European or Japanese zone has been re-solved since 11-28. Europe could go now (about 5 h on 8 cores): Luxembourg's incoming workers go from about 6k to about 229k, Geneva and Ticino stop running backwards; Europe then gets re-solved again when the border-factor fitting lands. Japan needs that fitting first. Go now, or wait and do both once? Recommended: go now.",
-    "since": "2026-12-06",
-    "by": "maps-e3"
+    "id": "a-2026-12-07-4",
+    "title": "A design or review round is currently taken",
+    "text": "Ask Anita: A design or review round is currently taken on the orchestrator's label. Do you want a check that makes it count if it changed code? That would be a new rule on what counts, so I haven't built it. (from r-1195abbf T-5575, report)",
+    "since": "2026-12-07",
+    "by": "maps-52"
+  },
+  {
+    "id": "a-2026-12-07-5",
+    "title": "After Japan, Europe and China are re-solved, should",
+    "text": "Ask Anita: After Japan, Europe and China are re-solved, should the rest of the world be re-solved right away with no cut and the default curve (about 2 days of the machine, est.), or should each country take the new rule at its next rebuild? Fable and I would let them follow at their next rebuild. (from r-11d1e5c3 T-5548, report)",
+    "since": "2026-12-07",
+    "by": "maps-52"
+  },
+  {
+    "id": "a-2026-12-07-6",
+    "title": "Make the countryside zones bigger (0.75M–2M people, now",
+    "text": "Ask Anita: Make the countryside zones bigger (0.75M–2M people, now 0.5M–1.5M) in regions with 400+ people per km²? That changes Bangladesh 134→91 zones, Pakistan's Punjab 90→79, Java/Bali 53→45, Egypt's Nile 53→36, the Philippines 33→24, Vietnam's deltas 27→16, Fergana 8→6 and Algeria 4→2: 414→311 zones, about 5.5 hours of rebuilds, with zone successors for saves. Or use a cut of 300 per km² (533→388)? (from r-718e13a5 T-5584, report)",
+    "since": "2026-12-07",
+    "by": "maps-52"
+  },
+  {
+    "id": "a-2026-12-07-7",
+    "title": "the game doesn't know where a long-distance traveller",
+    "text": "Ask Anita: the game doesn't know where a long-distance traveller lives, so with counting both ways, selecting all of a city's homes now shows as many long trips to another city as the two whole cities have between them, and the combined homes-and-destinations view shows twice that. Is that acceptable? I'd keep it, since it only shows on very large selections. (from r-9412298b T-5594, report)",
+    "since": "2026-12-07",
+    "by": "maps-52"
+  },
+  {
+    "id": "a-2026-12-07-8",
+    "title": "Stations keep their direction (T-5600)",
+    "text": "Right now a station's platforms can swap sides when you edit nearby track, because which way a station faces depends on the order its track pieces were numbered. The fix works the direction out from where the track runs instead. One case is left: if you reshape the track under a station so it swings past due north-south, the station would still flip. Fable's review says this can be closed in the same fix, with nothing new saved: when an edit swings a station past north-south, its platforms and each line's chosen platform are kept where they were. OK to build it that way? I'd say yes. Old saves get a one-time correction when they load. If that went wrong, platforms would show on the wrong tracks and lines would stop running there. I'd check it on your real NYC save before and after, and load your Asia save once too. OK?",
+    "since": "2026-12-07",
+    "by": "maps-3c"
+  },
+  {
+    "id": "a-2026-12-07-9",
+    "title": "Drop the word legs in the trip panel",
+    "text": "Long trips in a selection's trip panel now count both ways, like commutes and everyday trips (landed). The panel calls those both-way counts \"legs\" (\"Commutes 17 legs\", \"1.0k legs\"), and you found \"legs\" confusing. Neon's text review suggests dropping \"legs\" from the whole panel and saying \"trips\", with \"both ways\" in the hover where it matters: \"17 trips\", \"1.0k other long trips\", hover \"1.0k long trips per day between these homes and Philadelphia, both ways\". OK to switch the panel to that? It's a small text-only change.",
+    "since": "2026-12-07",
+    "by": "maps-3c"
   }
 ]

@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5594 [P2] {L:map-look} Count a selection's long trips like its other rows (2026-12-07): Long trips counted in legs both ways via LONG_LEGS; Neon code PASS; NYC-Philadelphia run: bubble equals panel total, long trips doubled. notes/T-5594.md.
+- T-5572 [P1] {L:map-look} Weight a line's Average load by segment length (2026-12-07): Code had landed in a4d44b882; NYC top-5 shifts recorded (BNTNM 28.9% to 33.8%, median move 0.8 points). notes/T-5572.md.
+- T-5596 [P1] {L:track-rework} Lengthening a loop skips end shapes on its new track (2026-12-07): Lengthened loops ease only their laid ends; old joint ramps dropped; Neon r2 PASS; 1605 tests pass. notes/T-5596.md.
+- T-5585 [P2] {L:cleanup} Split style.css by area (2026-12-07): Landed e4f89c0a9: style.css split into four files by area, none over 2,000 lines.
 - T-5588 [P3] {L:demand-ideas} Test helper far_line drops the return trip's distance fare (2026-12-07): LONG_POWER 8 in intercity.rs and marketRule.ts; one rail_share; far_line return fare fixed; speed table in notes/T-5573.md; NYC long trips +10.5%, total -0.002%; Neon PASS.
 - T-5573 [P2] {L:demand-ideas} Long trips on the city curve, own steepness (2026-12-07): LONG_POWER 8 in intercity.rs and marketRule.ts; one rail_share; far_line return fare fixed; speed table in notes/T-5573.md; NYC long trips +10.5%, total -0.002%; Neon PASS.
 - T-5546 [P1] {L:track-simplify} Added track at a node station breaks I2 (2026-12-07): Op::Split mirrors PlatformAt::Slot and run sides when the station flips, for every station node; other edits that flip a station filed as T-5600.

@@ -118,7 +118,7 @@ function pasteBox() {
 }
 
 function reportItem(r) {
-  const meta = [KIND[r.kind] || r.kind, stamp(r.time), r.name, r.lang].filter(Boolean).join(' · ');
+  const meta = [KIND[r.kind] || r.kind, padStamp(r.time), r.name, r.lang].filter(Boolean).join(' · ');
   return el('div', { class: 'report' },
     el('div', { class: 'rmeta' }, meta, r.pictures ? ` · ${r.pictures} ${r.pictures === 1 ? 'picture' : 'pictures'}` : ''),
     el('div', { class: 'rtext' }, rich(r.text || '')));
@@ -127,7 +127,7 @@ function reportItem(r) {
 function pasteItem(p) {
   const link = safeLink(p.link);
   return el('div', { class: 'report' },
-    el('div', { class: 'rmeta' }, [p.source || 'Other', stamp(p.at)].join(' · '), link ? ' · ' : null, link),
+    el('div', { class: 'rmeta' }, [p.source || 'Other', padStamp(p.at)].join(' · '), link ? ' · ' : null, link),
     el('div', { class: 'rtext' }, rich(p.text || '')));
 }
 

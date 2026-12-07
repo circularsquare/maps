@@ -481,12 +481,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
-- T-5572 [P1] {L:map-look} Weight a line's Average load by segment length
-  - Context: Her 12-06: the load chart was right, she misread it (no label changes). She'd like Average load weighted by segment (distance) instead of time, so it follows fares and running costs (notes/T-5572.md).
-  - Goal: Average load is distance-weighted; the shift on the real NYC save is listed for her.
-- T-5594 [P2] {L:map-look} Count a selection's long trips like its other rows
-  - Context: Her 12-07 on a-2026-12-06-39 (count each leg?): do whatever is consistent with parallel cases. Check how the other trip panel rows and the inter-city bubbles count a round trip, and match them.
-  - Goal: Long trips in a selection's trip panel are counted the same way as its other rows.
 - T-5597 [P2] {L:map-look} Extend Zen Maru with the letters map labels lack
   - Context: Her 12-07: keep the cute map font and extend it ourselves. research/font-extension.md: 216 missing letters (Vietnamese, Latin Extended-A, Romanian), about 10 new marks drawn with fontTools and skia-pathops, OFL with no reserved name, glyph files need build_pbf_glyphs (cargo install). About 2.5-3 h over 3-4 agents.
   - Goal: Every Latin-script place name on the map draws in one rounded font, checked on a proof sheet and real labels at zooms 6-12.
@@ -599,21 +593,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5574 [P1] {L:track-rework} Station loop on an offset single refused at a double (taking, 2026-12-07, agent platform-joints-r2)
+- T-5574 [P1] {L:track-rework} Station loop on an offset single refused at a double
   - Context: Since T-5544, 2 tracks to 1 leaves the single at +2 m or -2 m. A station loop there should line up with the double so the joint merges, but the station tool refuses it. The fix belongs in the merge check (why join_across refuses that joint), not a second path in stations.rs.
   - Goal: A station placed where an offset single meets a double goes in, its loop lined up with the double.
-- T-5579 [P1] {L:track-rework} Platform joint check matches tracks by offset only (taking, 2026-12-07, agent platform-joints-r2)
+- T-5579 [P1] {L:track-rework} Platform joint check matches tracks by offset only
   - Context: Neon review of T-5544: anchor_continues_across in net/stations.rs matches tracks across a joint by offset without checking they connect at the joint (joint_slot). Check against the code first; may tie in with T-5574.
   - Goal: A platform runs across a joint only where its tracks really connect there.
 - T-5592 [P3] {L:track-rework} Port sides go stale inside a multi-split batch
   - Context: From the T-5583 audit check (finding 2): Ports::add and remove shift end but not side or rank, so a later op in the same batch can read a stale side. No wrong case found by hand yet.
   - Goal: Ports::add and remove keep side and rank aligned with end.
-- T-5596 [P1] {L:track-rework} Lengthening a loop skips end shapes on its new track
-  - Context: Neon review of T-5578 (artifacts/trainworld/gemini/t5578-audit.md): lengthen_loop_op splits and doubles part p, the join deletes p, and unjoin_near_after shifts the surviving loop piece's eases, so laid_by counts it as given and end_ops skips it (R4). Test on the single_loop library scene.
-  - Goal: After lengthening a station loop, every end of the new track meets the rail across its node.
 - T-5600 [P1] {L:track-rework} A station's direction should not depend on piece numbering
   - Context: Neon review of T-5591 (artifacts/trainworld/gemini/t5591-audit.md): a node station's sides come from its lowest-numbered end, so any edit that renames, adds or deletes an end can turn it around. T-5591 mirrors platforms on a single split; multi-split batches (T-5592), unjoin_near_after, DeleteEdge and new lower-id edges still flip it.
   - Goal: No edit turns a station around unless the player turned it; one rule, not a mirror step per edit.
+- T-5601 [P1] {L:track-rework} Lengthened loop near an eased joint leaves ends apart
+  - Context: Found by T-5599 stage 1: a loop station 80 m from a joint where a double eases onto a single, lengthened to 120 m, leaves the double and the loop with ends that don't meet; players see kinked rails. Kept as an ignored test, t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end (scene single_curve). Run it first: T-5596 may have fixed it.
+  - Goal: Lengthening a loop near an eased joint leaves every end meeting; the ignored test is switched on.
+- T-5602 [P3] {L:track-rework} Old saves roll back drawn loops at offset joints
+  - Context: Found by T-5579 run 2: loading runs below the join step, so a saved built station whose loop is only drawn, on an offset single meeting a double, has its loop rolled back on load. Fix: move the platform join code from TrackApi down to TrackWorld so loading joins too. The NYC save has no such station.
+  - Goal: Old saves keep such loops as drawn.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -624,7 +621,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5545 [P1] {L:track-simplify} {after:T-5472} Pinned first stop stored opposite the train's side
   - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
   - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
-- T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library (taking, 2026-12-07, agent scene-migrate)
+- T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
   - Context: T-5590 landed five library scenes (docs/test-scenes.md). The survey (notes/test-scenes-survey-2026-12-07.md) counts 185 home-made scene builders in 97 test files, 128 raw edits, 64 tests turning auto crossovers off. Also add a scene: a single running into a 150 m curve with a loop station (T-5578's second dropped case).
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -657,9 +654,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
   - Context: Post-T-5414 1-shot deletion plan (~ -730 net lines, keeping save-decode skip) ready in notes/T-5501-prep.md.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
-- T-5585 [P2] {L:cleanup} Split style.css by area
-  - Context: app/src/ui/style.css is 2,845 lines, one of two source files over the 2,000-line limit. Split it into a few files by area (panels, map overlays, toolbar, board-like lists), same rules in the same order, no visual change.
-  - Goal: No CSS file over 2,000 lines and the game looks the same.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
