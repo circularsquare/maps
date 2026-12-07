@@ -8,17 +8,16 @@ Reads TASKS.md, notes, TODO.md and the board from the main tree (a worktree has 
 Prints the orchestrator's launch line (tasks.py launch <tree> --task <id> ...) to stderr; the brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
-import glob
 import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from reports import REPORT_LINES  # noqa: E402
+from worker_allowlist import scratch_dir  # noqa: E402
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 
 
@@ -127,16 +126,6 @@ def others(live, me):
     return out
 
 
-def scratch(live, tree):
-    try:
-        orch = json.loads(text(os.path.join(live, "notes", "board-live.json"))).get("orchestrator", "").split()[0]
-    except (ValueError, IndexError):
-        orch = ""
-    hits = glob.glob(os.path.join(tempfile.gettempdir(), "claude", "*", orch + "*", "scratchpad")) if orch else []
-    base = hits[0] if hits else "<your scratchpad>"
-    return os.path.join(base, tree).replace("\\", "/")
-
-
 def similar(live, kind, tid):
     """One line on what finished agents of the same budget row (and the task's LINES line, if 3+ share it) used, from
     notes/agent-tokens.jsonl (T-4600; her 11-28: 200-500k tokens an agent, a note at 400k)."""
@@ -217,7 +206,7 @@ def build(a, root):
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
-    L.append(f"Your scratchpad folder: {scratch(live, a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
+    L.append(f"Your scratch folder, for screenshots and other files you write (nothing in it runs): {scratch_dir(a.tree)}. Vite port {a.port}: node trainworld/checks/dev-nowatch.mjs {a.port}.")
     filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "

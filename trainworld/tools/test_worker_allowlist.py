@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -41,6 +42,9 @@ ALLOWED = [
     "python trainworld/tools/task_tree.py a.svg",   # not --out: agy's git --output backstop refuses it in any command
     "python trainworld/tools/test_tasks.py",
     "python trainworld/pipeline/test_seams.py",
+    "venv\\Scripts\\python.exe -I trainworld\\pipeline\\world_plan.py airports",
+    wl._bash_path(f"{wl.MAPS.as_posix()}/{wl.VENV_PY}") + " trainworld/tools/changelog.py add x --task T-1 --by w",
+    "python trainworld/pipeline/seams.py --dry",
     "python trainworld/board/linecounts.py --dry-run",
     "node trainworld/checks/line-limit.mjs",
     "node trainworld/checks/branch-delta.mjs --change tooling",
@@ -66,7 +70,33 @@ DENIED = [
     "python trainworld/tools/agent_cargo.py --tree other test",
     "python trainworld/tools/agent_cargo.py warm-seed",
     "python trainworld/pipeline/world_run.py",
+    "python trainworld/pipeline/world_plan.py",
+    "python trainworld/pipeline/world_plan.py zones --countries FR",
+    "python trainworld/pipeline/seams.py",
+    "python trainworld/notes/T-3455/kit/plan_edit.py x.json --go",
     "cargo test",
+    # the T-5576 review: case, quotes, scripts that write packs or act outside the tree, 8800 spelled apart
+    "python trainworld/tools/Tasks.py list",
+    "python trainworld/tools/Agent_cargo.py cargo build",
+    'python trainworld/tools/agent_cargo.py "cargo" build',
+    'python trainworld/tools/agent_cargo.py ca""rgo build',
+    "python trainworld/tools/packzip.py pack x trainworld/data/packs",
+    "python trainworld/tools/country/restore.py --go",
+    "python trainworld/tools/opensource/export.py",
+    "node trainworld/checks/dev-nowatch.mjs 88''00",
+]
+# Claude only: Gemini's script paths take no "..", Claude's * does, so any ".." is refused there; Ops/ and the 0x port
+# reach rules Gemini's allow list never matches (and the 0x port is a known gap for Gemini).
+CLAUDE_DENIED = [
+    "python trainworld/tools/../pipeline/world_run.py",
+    "python trainworld/tools/Ops/snap8800.py",
+    "python trainworld/tools/Aws/bench.py up",
+    "node --test trainworld/checks/Smoke.mjs",
+    "python trainworld/tools/agent_cargo.py  cargo build",
+    "node trainworld/checks/dev-nowatch.mjs 0x2260",
+    "../../venv/Scripts/python.exe -I -m unittest trainworld/pipeline/test_seams.py",
+    "npx vite-node C:/Users/anita/projects/maps/artifacts/trainworld/scratch/mine/x.ts",
+    "git status && python trainworld/tools/Tasks.py list",
 ]
 
 
@@ -83,7 +113,7 @@ class SharedRules(unittest.TestCase):
             self.assertIn(r, g["allow"])
         for r in wl.agy_deny():
             self.assertIn(r, g["deny"])
-        for r in wl.claude_allow(claude_agent._PY_PREFIXES):
+        for r in wl.claude_allow():
             self.assertIn(r, c["allow"])
         for r in wl.claude_deny():
             self.assertIn(r, c["deny"])
@@ -93,6 +123,9 @@ class SharedRules(unittest.TestCase):
             self.assertEqual(wl.verdict(cmd), {"gemini": True, "claude": True}, cmd)
         for cmd in DENIED:
             self.assertEqual(wl.verdict(cmd), {"gemini": False, "claude": False}, cmd)
+        for cmd in CLAUDE_DENIED:
+            self.assertFalse(wl.verdict(cmd)["claude"], cmd)
+        self.assertEqual(wl.verdict("git log --oneline master..HEAD"), {"gemini": True, "claude": True})
 
     def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
         at = "node trainworld/checks/agent-tree.mjs"
@@ -108,10 +141,37 @@ class SharedRules(unittest.TestCase):
         self.assertEqual(wl.verdict("node --test trainworld/checks/agent-tree.mjs finish mine", "mine")["claude"], False)
         self.assertEqual(wl.verdict("node trainworld/checks/line-limit.mjs", "mine"), both)
 
+    def test_scratch_folder_is_written_never_run(self):
+        mine = wl.scratch_dir("mine")
+        for cmd in (f"node {mine}/shot.mjs", f"python -I {mine}/peek.py a.json", f"node --test {mine}/a.mjs"):
+            self.assertEqual(wl.verdict(cmd, "mine"), {"gemini": False, "claude": False}, cmd)
+        self.assertEqual(wl.verdict(f"node trainworld/checks/play.mjs do 'shot(\"{mine}/a.png\")'", "mine"),
+                         {"gemini": True, "claude": True})
+        self.assertIn(f"write_file({mine})", gemini_agent.settings("mine")["permissions"]["allow"])
+        self.assertIn(f"Write(/{wl._bash_path(mine)}/**)", claude_agent.worker_settings("mine")["permissions"]["allow"])
+
     def test_safety_hooks_still_run_for_claude(self):
         cmds = [h["command"] for m in claude_agent.worker_hooks()["PreToolUse"] for h in m["hooks"]]
         self.assertTrue(any(c.endswith("trainworld/tools/aws/guard.py --hook") for c in cmds))
-        self.assertTrue(any(c.endswith("trainworld/tools/ops/tree_guard.py") for c in cmds))
+        self.assertTrue(any(c.endswith("trainworld/tools/ops/tree_guard.py --worker") for c in cmds))
+
+    def hook(self, tool_input, *args):
+        r = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), *args], input=json.dumps(
+            {"tool_input": tool_input}), capture_output=True, text=True, **gemini_agent.hidden())
+        return r.returncode
+
+    def test_tree_guard_refuses_the_tree_links_and_worker_commands(self):
+        tree = "C:/m/.tw-trees/mine"
+        for j in wl.JUNCTIONS:
+            self.assertEqual(self.hook({"file_path": f"{tree}/{j}/x.json"}), 2, j)
+            self.assertIn(f"Edit({j}/**)", claude_agent.worker_deny_rules())
+            self.assertIn(j, gemini_agent.PROTECTED)
+        self.assertEqual(self.hook({"file_path": f"{tree}\\Trainworld\\Data\\packs\\a.pack"}), 2)
+        self.assertEqual(self.hook({"file_path": f"{tree}/trainworld/notes/T-1.md"}), 0)
+        self.assertEqual(self.hook({"file_path": "C:/m/artifacts/trainworld/scratch/mine/a.png"}), 0)
+        self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}, "--worker"), 2)
+        self.assertEqual(self.hook({"command": "python trainworld/tools/Tasks.py list"}), 0)   # the orchestrator's hook
+        self.assertEqual(self.hook({"command": "python trainworld/tools/changelog.py list"}, "--worker"), 0)
 
 
 class BriefCommands(unittest.TestCase):

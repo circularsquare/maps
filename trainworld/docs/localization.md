@@ -31,6 +31,9 @@ is plain text.
   One key per meaning, not per English wording: "Keep" on two different questions is two keys, since another
   language may word them differently.
 - **Every key gets a note** in `context.json`, written with the message.
+- **A key no code uses any more** goes with `node trainworld/checks/l10n.mjs drop <key> [<key> ...]`, which takes it
+  out of `en.json`, `context.json` and every language's `messages/` and `sources/` at once (a key left in one of them
+  fails the check). Not by hand or with sed.
 - **A sentence is one message.** Never join pieces of a sentence in code ("Fares cover " + chip + " of costs"):
   write `"Fares cover {share} of costs"` and pass the piece as a value; another language moves `{share}`
   where its grammar wants it. Joining whole sentences is fine only where each is a message of its own.

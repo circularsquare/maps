@@ -9,10 +9,12 @@
 
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
-`--allowedTools`, `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants.
-Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, the Python commands of `worker_allowlist.py`,
-safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws and orchestrator scripts,
-port 8800, agent-tree, smoke, MCP, and protected docs, with `aws/guard.py` and `ops/tree_guard.py` PreToolUse hooks) with
+`--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants; the allow rules live in the
+settings file only (over a thousand Python spellings would pass Windows' 32k command line). Mirrors `gemini_agent.py` /
+`agy_session.backstop_rules()` (read-only git, typecheck, the commands of `worker_allowlist.py`, writes to the worker's scratch
+folder, safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws and orchestrator scripts,
+port 8800, agent-tree, smoke, MCP, protected docs and the tree's links to shared folders, with `aws/guard.py` and
+`ops/tree_guard.py --worker` PreToolUse hooks, the second also checking commands in any case, without quotes or "..") with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
@@ -40,16 +42,6 @@ RUNS = MAPS / "artifacts" / "trainworld" / "claude" / "agents"
 PY = MAPS / "venv" / "Scripts" / "python.exe"
 MARK = "END OF REPORT"
 
-_PY_PREFIXES = (
-    "python",
-    "python3",
-    "py",
-    "venv/Scripts/python.exe",
-    r"venv\Scripts\python.exe",
-    f"{MAPS.as_posix()}/venv/Scripts/python.exe",
-    f"'{MAPS.as_posix()}/venv/Scripts/python.exe'",
-)
-
 _GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "grep")
 
 _GIT_DENY_SUBCOMMANDS = (
@@ -59,7 +51,7 @@ _GIT_DENY_SUBCOMMANDS = (
     "filter-branch", "add",
 )
 
-_PROTECTED_DIRS = {".git", ".agents", ".claude"}
+_PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
 
 
 def _claude_abs_path(path_str):
@@ -108,7 +100,7 @@ def worker_allow_rules(tree=None):
         "Bash(cd trainworld/app && npx vite-node:*)",
         "Bash(cd trainworld/app && NODE_OPTIONS=* npx vite-node:*)",
     ]
-    return allow + worker_allowlist.claude_allow(_PY_PREFIXES) + worker_allowlist.claude_tree_allow(_tree_name(tree))
+    return allow + worker_allowlist.claude_allow(_tree_name(tree)) + worker_allowlist.claude_tree_allow(_tree_name(tree))
 
 
 def _tree_name(tree):
@@ -201,7 +193,7 @@ def worker_hooks():
                 "hooks": [
                     {
                         "type": "command",
-                        "command": f"{py_posix} {maps_posix}/trainworld/tools/ops/tree_guard.py",
+                        "command": f"{py_posix} {maps_posix}/trainworld/tools/ops/tree_guard.py --worker",
                         "timeout": 10,
                     }
                 ],
@@ -285,8 +277,9 @@ def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_confi
         cmd += ["--settings", str(settings_path)]
     if mcp_config_path is not None:
         cmd += ["--mcp-config", str(mcp_config_path), "--strict-mcp-config"]
+    if tree:
+        cmd += ["--add-dir", worker_allowlist.scratch_dir(tree)]
     cmd += [
-        "--allowedTools", *worker_allow_rules(tree),
         "--disallowedTools", *DISALLOWED_TOOLS,
         "--append-system-prompt", SYSTEM_PROMPT,
         "--output-format", "json",

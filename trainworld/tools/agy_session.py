@@ -86,7 +86,8 @@ def backstop_rules(agent_tree=True):
         r"command(regex:git( .*)? (commit|push|pull|fetch|merge|rebase|reset|stash|checkout|switch|restore|clean"
         r"|worktree|cherry-pick|revert|am|apply|gc|prune|update-ref|config|remote|submodule|filter-branch)( .*)?)",
         r"command(regex:.*\b(aws|taskkill|tskill|Stop-Process|wmic)\b.*)",
-        r"command(regex:.*(8800|%schecks%ssmoke\.mjs|smoke8800|tools%s(ops|aws)%s).*)" % (at, SEP, SEP, SEP),
+        # 8800 also split by quotes (88''00), which PowerShell joins
+        r"command(regex:.*(%s|%schecks%ssmoke\.mjs|smoke8800|tools%s(ops|aws)%s).*)" % (Q.join("8800"), at, SEP, SEP, SEP),
         "mcp(*)",
     ] + git_option_denies()
 

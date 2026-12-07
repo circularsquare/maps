@@ -2,6 +2,7 @@
 //   node trainworld/checks/l10n.mjs status [<lang>]                         keys, translated and stale per folder
 //   node trainworld/checks/l10n.mjs batch <lang> <scope> [--all] --out <f>  what to translate: key, English, note, glossary terms
 //   node trainworld/checks/l10n.mjs merge <lang> <file>                     a {key: translation} file into messages/ and sources/, then checked
+//   node trainworld/checks/l10n.mjs drop <key> [<key> ...]                  keys no code uses, out of en.json, context.json and every language
 //   node trainworld/checks/l10n.mjs back <lang> <scope> --out <f>           the translations alone, for the back-translator
 //   node trainworld/checks/l10n.mjs compare <lang> <back file> <scope> --out <f>   English, translation and back-translation side by side
 //   node trainworld/checks/l10n.mjs lint <lang> <scope> [--opencc <dir>]    mechanical warnings (punctuation, spaces, English left, length, register)
@@ -159,6 +160,33 @@ if (cmd === "status") {
   for (const l of mine) console.log(l);
   console.log(mine.length ? `${mine.length} faults in this batch: fix them and merge again` : "checks/i18n.mjs: no fault in this batch");
   process.exit(mine.length ? 1 : 0);
+} else if (cmd === "drop") {
+  if (!rest.length) die("drop <key> [<key> ...]");
+  const files = [join(I18N, "messages", "en.json"), join(I18N, "context.json"),
+    ...LANGS.filter((l) => l !== "en").flatMap((l) => [msgPath(l), srcPath(l)])].filter((f) => existsSync(f));
+  // a key already gone from en.json but left in a language (an i18n.mjs fault) goes the same way
+  const nowhere = rest.filter((k) => !files.some((f) => k in readJson(f)));
+  if (nowhere.length) die(`in no message file: ${nowhere.join(", ")}`);
+  // the same lock folders as merge: a translator may be merging into any language while keys go
+  const locks = LANGS.filter((l) => l !== "en").map((l) => join(I18N, `.merge-${l}.lock`));
+  const held = [];
+  try {
+    for (const lock of locks) {
+      for (let i = 0; ; i++) {
+        try { mkdirSync(lock); held.push(lock); break; } catch { if (i > 300) die(`${lock} held for a minute; remove it if no merge is running`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); }
+      }
+    }
+    for (const p of files) {
+      const obj = readJson(p);
+      if (!rest.some((k) => k in obj)) continue;
+      for (const k of rest) delete obj[k];
+      writeFileSync(p + ".tmp", JSON.stringify(obj, null, 2) + "\n", "utf8");   // key order kept: the diff is the dropped lines
+      renameSync(p + ".tmp", p);
+    }
+  } finally {
+    for (const lock of held) rmdirSync(lock);
+  }
+  console.log(`dropped ${rest.length} keys from en.json, context.json and ${LANGS.length - 1} languages`);
 } else if (cmd === "back") {
   const lang = langArg(rest[0]);
   const m = readJson(msgPath(lang));

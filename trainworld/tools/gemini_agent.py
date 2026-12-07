@@ -42,9 +42,10 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
   reads too (T-4404, also as abbreviations and with quotes inside): -O / --open-files-in-pager (runs a program),
   --output (writes a file), --ext-diff and --textconv (run a configured driver), --no-index (reads anywhere), and any
   option before the subcommand (-c, --config-env, -C, --exec-path, --git-dir, --work-tree, -p).
-- File writes: inside its tree only (outside, including through the tree's links to the main tree's data, node_modules,
-  venv and artifacts, agy asks and print mode refuses), and not to TASKS, DECISIONS, ARCHIVE, LINES, TODO, the
-  handoff, asks.json, the CLAUDE.md and GEMINI.md files, .git, .agents or .claude, nor the temp folder.
+- File writes: inside its tree and its scratch folder only (not through the tree's links to the main tree's data,
+  node_modules, venv and artifacts, which PROTECTED denies by name; anywhere else agy asks and print mode refuses), and
+  not to TASKS, DECISIONS, ARCHIVE, LINES, TODO, the handoff, asks.json, the CLAUDE.md and GEMINI.md files, .git,
+  .agents or .claude, nor the temp folder.
 Not enforced: an allowed command runs whatever the tree holds, so an agent that edits a check, package.json or build.rs
 can run anything as Anita's user. The rules in GEMINI.md and trainworld/CLAUDE.md are asked, not enforced.
 """
@@ -86,7 +87,7 @@ needs, and finish with the report asked for."""
 PROTECTED = ["trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md",
              "trainworld/ARCHIVE-to-2026-10-19.md", "trainworld/LINES.md", "trainworld/TODO.md",
              "trainworld/notes/handoff.md", "trainworld/notes/asks.json", "trainworld/CLAUDE.md", "CLAUDE.md",
-             "GEMINI.md", ".git", ".agents", ".claude"]
+             "GEMINI.md", ".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS]
 
 
 def temp_dirs():
@@ -107,6 +108,7 @@ def settings(tree=None):
             "allow": agy_session.read_rules() + [git_rm_guard.agy_allow_rule(),
                 r"command(regex:npm run check --prefix trainworld%sapp)" % SEP,
                 *worker_allowlist.agy_allow(SEP, SAFE, ARG),
+                *worker_allowlist.agy_write(tree),
                 worker_allowlist.agy_checks(SEP, SAFE),
                 *worker_allowlist.agy_tree_allow(SEP, tree),
                 # play.mjs calls are JS in quotes: do 'act.camera([1,2], 3)' (T-4261)
@@ -358,6 +360,7 @@ def prepare_run(a, tree, run_dir, state, state_path, say):
         say("tasks.py start: exit %d %s" % (code, out.strip()))
     brief = Path(a.brief).read_text(encoding="utf-8", errors="replace")
     (run_dir / "brief.md").write_text(brief, encoding="utf-8")
+    Path(worker_allowlist.scratch_dir(a.tree)).mkdir(parents=True, exist_ok=True)
     game_text = GAME_NONE
     if a.game:
         try:
@@ -403,7 +406,7 @@ def run(a):
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
                                  TOOLS, AGENT_BODY)
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
-                               py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines()),
+                               py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
                                note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
