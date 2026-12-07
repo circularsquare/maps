@@ -711,8 +711,10 @@ function selectAt(x: number, y: number, add: boolean, ctrl = false) {
     clearBpPicked();
     const cur = selection.peek();
     let hit = demandOnTop(x, y, add) ?? pick(overlay, x, y, display.peek().trains && !onMark(x, y), cur, true, (num, seg) => lineSizeAt(overlay, num, seg), (edge) => narrowsAt(was, edge, overlay.screenToLocal(x, y)));
-    // T-5542: asking for one track means the track, not the line drawn on it
-    const one = oneAsked(ctrl), under = one && hit?.kind === "line" ? blueprintBox.trackAt(x, y) : null;
+    // The view decides what the first click on a line picks, All tracks or One track only how much a track pick takes:
+    // in the Line and Traffic views the line comes first (T-5689), in the others asking for one track passes it over (T-5542)
+    const one = oneAsked(ctrl), view = display.peek().trackColour;
+    const under = one && view !== "line" && view !== "traffic" && hit?.kind === "line" ? blueprintBox.trackAt(x, y) : null;
     if (under !== null) hit = { kind: "track", edge: under };
     // a station of the selected complex, or another of a station opened alone from it: that station alone (T-3539);
     // the same station again goes back to its complex
