@@ -322,6 +322,45 @@ pub(crate) fn piece_between(a: &TrackApi, m: u32, n: u32) -> u32 {
     (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_a[e as usize] == m && net.edge_b[e as usize] == n).unwrap_or_else(|| panic!("no piece {m} - {n}"))
 }
 
+/// Scene 8: a teardrop (balloon) with a tail behind its first stop, built. A single tail 0..400 (its bare end at
+/// `tail_end`) meets a double at `tail_joint`, drawn on from the single so both tracks meet it; the double runs to
+/// `junction` (4000), where two straight double legs leave east, `loop_out` to (5000, 400) and `loop_back` to
+/// (5000, -400), joined by a double arc around through K (6000, 0). First (700), Mid (2400) and K, 120 m, no Terminal.
+/// No line: the writer cannot store a balloon lap yet, so tests route First, Mid, K, Mid, First themselves.
+pub(crate) struct TeardropTail {
+    pub a: TrackApi,
+    pub first: u32,
+    pub mid: u32,
+    pub k: u32,
+    pub tail_end: u32,
+    pub tail_joint: u32,
+    pub junction: u32,
+    /// The double under Mid.
+    pub stem: u32,
+    pub loop_out: u32,
+    pub loop_back: u32,
+}
+
+pub(crate) fn teardrop_tail() -> TeardropTail {
+    let mut b = Build::new("teardrop_tail");
+    b.route(free(0.0, 0.0), free(400.0, 0.0), &[], 1);
+    let tail_joint = node_near(&b.a, 400.0, 0.0);
+    b.route(at_node(&b.a, tail_joint), free(4000.0, 0.0), &[], 2);
+    let junction = node_near(&b.a, 4000.0, 0.0);
+    // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
+    b.route(at_node(&b.a, junction), free(5000.0, 400.0), &[], 2);
+    b.route(at_node(&b.a, junction), free(5000.0, -400.0), &[], 2);
+    let (north, south) = (node_near(&b.a, 5000.0, 400.0), node_near(&b.a, 5000.0, -400.0));
+    b.route(at_node(&b.a, north), at_node(&b.a, south), &[6000.0, 800.0, 400.0, 0.0, 6000.0, -800.0, 400.0, 0.0], 2);
+    let first = b.station("First", 700.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let mid = b.station("Mid", 2400.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let k = b.station("K", 6000.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    b.construct_all();
+    let a = b.finish(&[]);
+    let (tail_end, stem, loop_out, loop_back) = (node_near(&a, 0.0, 0.0), piece_near(&a, 2400.0, 0.0), piece_near(&a, 4700.0, 200.0), piece_near(&a, 4700.0, -200.0));
+    TeardropTail { a, first, mid, k, tail_end, tail_joint, junction, stem, loop_out, loop_back }
+}
+
 /// Each scene builds with the player's tools and passes the rule checks (`Build::finish`); the asserts here pin the
 /// handles docs/test-scenes.md promises.
 mod scene_tests {
@@ -415,5 +454,16 @@ mod scene_tests {
         assert_eq!(slots, [PlatformAt::Slot(1), PlatformAt::Slot(2)], "platforms on one side of the three tracks");
         assert!(net.line_back[s.line as usize].is_some(), "L keeps its return");
         assert!(runs(&s.a, s.line, &[s.west, s.mid, s.east], &[s.xm, s.my]));
+    }
+
+    #[test]
+    fn scene_teardrop_tail() {
+        let s = teardrop_tail();
+        let net = &s.a.w.net;
+        assert_eq!([s.stem, s.loop_out, s.loop_back].map(|e| net.edge_tracks[e as usize]), [2, 2, 2]);
+        assert_eq!(net.edge_tracks[piece_near(&s.a, 200.0, 0.0) as usize], 1, "the tail");
+        assert_eq!(net.node_ports[s.tail_end as usize].n, 1, "the tail's bare end");
+        assert_eq!(net.node_ports[s.junction as usize].n, 3, "the loop's junction");
+        assert!([s.first, s.mid, s.k].iter().all(|&m| platform(&s.a, m) == 120));
     }
 }

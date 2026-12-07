@@ -559,6 +559,30 @@ impl Network {
         }
     }
 
+    /// L2: a lap over loop stops `stops` is a balloon lap when it turns back from its last
+    /// entry into its first, or reverses on a stretch touching its first stop (before its first arrival at the second
+    /// stop, or after its last departure from the last stop but one) anywhere but at a stop: a train turning on track
+    /// behind its first stop is ending its run there. Any other lap is a circle. Read by the full-loop router and
+    /// `cycle_cost`.
+    pub fn lap_kind(&self, stops: &[u32], lap: &[PathEntry]) -> LoopKind {
+        let kind = self.loop_kind(stops, lap);
+        if kind != LoopKind::Circle {
+            return kind;
+        }
+        let by_first = self.by_first_stop(stops, lap);
+        let touching = |k: usize| by_first(k) && !stops.contains(&self.path_nodes(lap[k]).0);
+        if self.path_reversals(lap).into_iter().any(touching) { LoopKind::Balloon } else { LoopKind::Circle }
+    }
+
+    /// Whether node `k` of `lap` over loop stops `stops` (the node `lap[k]` leaves) lies on a stretch touching its first
+    /// stop: before the lap first arrives at the second stop, or after it last leaves the last stop but one.
+    pub fn by_first_stop(&self, stops: &[u32], lap: &[PathEntry]) -> impl Fn(usize) -> bool + use<> {
+        let (second, penult) = (stops[1], stops[stops.len() - 2]);
+        let first_in = lap.iter().position(|&p| self.path_nodes(p).1 == second).unwrap_or(lap.len());
+        let last_out = lap.iter().rposition(|&p| self.path_nodes(p).0 == penult).unwrap_or(0);
+        move |k| k <= first_in || k > last_out
+    }
+
     pub fn line_loop(&self, l: u32) -> LoopKind {
         self.loop_kind(self.line_stops(l), self.line_path(l))
     }

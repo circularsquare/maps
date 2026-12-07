@@ -72,7 +72,7 @@ fn t5424_drawn_xo_honoured_on_tram() {
     draw_xo(&mut a, 550.0, 2.0, 700.0, -2.0);
     draw_xo(&mut a, 2200.0, -2.0, 2050.0, 2.0);
     let back = [es, w];
-    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[] };
+    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: true, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: Default::default() };
     let cy = a.w.net.route_cycle(&c, Some(&mut Default::default())).expect("a cycle");
     assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
 }

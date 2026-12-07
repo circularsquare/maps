@@ -168,7 +168,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[] };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
         let cy = net.route_cycle(&runs, None).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -200,10 +200,10 @@ fn t5415_settle_cap_per_call() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[] };
-    let mut pass = Pass::new(net, &c, usize::MAX, false, true).unwrap();
+    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
+    let mut pass = Pass::new(net, &c, usize::MAX, false, true, false).unwrap();
     for s in net.cycle_starts(w) {
-        pass.search(&[s], None, &[], f64::INFINITY);
+        pass.search(s, None, &[], f64::INFINITY);
     }
     let full = net.route_cycle(&c, None).expect("a cycle");
     let enough = net.route_cycle_in(&c, None, pass.settled, false).expect("every start searched");
@@ -242,4 +242,117 @@ fn t5415_costs_in_effective_seconds() {
     // two run ends (180 s each); W's reversal at its platform and E's at the bare end are in those turnarounds
     let expect = run + 2.0 * 180.0;
     assert!((cy.cost_s - expect).abs() < 1e-6, "{} against {expect}", cy.cost_s);
+}
+
+/// The teardrop's loop stops (First, Mid, K, Mid, First) as one lap, or one lap each way, in `mode`.
+fn teardrop_cycle(s: &crate::track::wasm::test_util::scenes::TeardropTail, two_way: bool, mode: LapMode) -> Option<Cycle> {
+    let lap = [s.first, s.mid, s.k, s.mid, s.first];
+    let runs = CycleRuns {
+        runs: [&lap, if two_way { &lap } else { &[] }],
+        vias: [&[], &[]],
+        one_way: !two_way,
+        tram: false,
+        line: None,
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapRules { mode, no_partway: false },
+    };
+    s.a.w.net.route_cycle(&runs, None).map(|cy| {
+        assert!((s.a.w.net.cycle_cost(&runs, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "cycle_cost equals the router's cost: {cy:?}");
+        cy
+    })
+}
+
+/// Each step of lap `r` one a train makes, its last into its first too (I1 on the lap alone).
+fn closes(net: &Network, r: &[PathEntry]) -> bool {
+    r.windows(2).chain([[r[r.len() - 1], r[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]))
+}
+
+/// On the teardrop one way, balloon mode turns on the tail behind
+/// First, a balloon by L2 though its last step into its first carries straight on, priced as an open line's run end
+/// (running and one turnaround, no 60 s) and costed the same by `cycle_cost`. Circle mode, which every live caller
+/// asks for for now, finds no lap there.
+#[test]
+fn t5666_teardrop_balloon_turns_on_its_tail() {
+    let s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let net = &s.a.w.net;
+    let stops = [s.first, s.mid, s.k, s.mid, s.first];
+    let cy = teardrop_cycle(&s, false, LapMode::Balloon).expect("a balloon lap");
+    let lap = &cy.runs[0];
+    assert!(cy.runs[1].is_empty() && cy.laid.is_empty() && closes(net, lap), "{cy:?}");
+    assert_eq!(net.lap_kind(&stops, lap), LoopKind::Balloon);
+    assert!(!net.turns_back(lap[lap.len() - 1], lap[0]), "it closes carrying straight on");
+    assert!(lap.iter().any(|&p| net.path_nodes(p).1 == s.tail_end), "it turns on the tail");
+    let run: f64 = lap.iter().map(|&p| net.entry_time(p)).sum();
+    assert!((cy.cost_s - run - 180.0).abs() < 1e-6, "{} against running {run} and one turnaround", cy.cost_s);
+    assert!(teardrop_cycle(&s, false, LapMode::Circle).is_none(), "circle mode never turns behind First");
+    assert_eq!(teardrop_cycle(&s, false, LapMode::Either), Some(cy));
+}
+
+/// Rule L6: both ways, lap 1 is a balloon lap of its own: the same stem and tail, the loop the other
+/// way around, and each lap closes on itself.
+#[test]
+fn t5666_teardrop_lap_one_goes_the_other_way_around() {
+    let s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let net = &s.a.w.net;
+    let cy = teardrop_cycle(&s, true, LapMode::Balloon).expect("two laps");
+    let [l0, l1] = &cy.runs;
+    assert!(!l1.is_empty() && closes(net, l0) && closes(net, l1), "{cy:?}");
+    let on = |r: &[PathEntry], e: u32| r.iter().filter(|&&p| path_edge(p) == e).map(|&p| net.path_nodes(p)).collect::<Vec<_>>();
+    for e in [s.loop_out, s.loop_back] {
+        let (a, b) = (on(l0, e), on(l1, e));
+        assert!(a.len() == 1 && b.len() == 1 && a[0] == (b[0].1, b[0].0), "piece {e}: lap 0 {a:?}, lap 1 {b:?}");
+    }
+    assert!(l1.iter().any(|&p| net.path_nodes(p).1 == s.tail_end), "lap 1 turns on the same tail");
+}
+
+/// The teardrop with its tail deleted and a crossover drawn by hand behind First (on the side its trains arrive from,
+/// as `Turnback::Arrival` lies at W): First's only turn is the stub turn over it.
+fn teardrop_stub() -> crate::track::wasm::test_util::scenes::TeardropTail {
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let tail = crate::track::wasm::test_util::scenes::piece_near(&s.a, 200.0, 0.0);
+    assert_eq!(s.a.delete_edge(tail), 0, "{}", s.a.issue_text());
+    draw_xo(&mut s.a, 900.0, 2.0, 1050.0, -2.0);
+    s
+}
+
+/// With no tail, the balloon lap starts on the stub turn's wrong-way leg at First and closes onto it.
+#[test]
+fn t5666_teardrop_balloon_turns_by_a_stub_turn() {
+    let s = teardrop_stub();
+    let net = &s.a.w.net;
+    let cy = teardrop_cycle(&s, false, LapMode::Balloon).expect("a balloon lap");
+    let lap = &cy.runs[0];
+    assert!(net.stubs_turning_at(s.first).contains(&lap[0]), "it leaves First on the stub turn's first leg: {cy:?}");
+    assert!(closes(net, lap) && net.turns_back(lap[lap.len() - 1], lap[0]));
+    assert_eq!(net.lap_kind(&[s.first, s.mid, s.k, s.mid, s.first], lap), LoopKind::Balloon);
+}
+
+/// Rule L6's crossover exception: the no-tail layout both ways. Lap 1 turns over the same crossover by the
+/// same wrong-way leg, and goes around the loop the other way.
+#[test]
+fn t5666_teardrop_laps_share_their_turnback() {
+    let s = teardrop_stub();
+    let net = &s.a.w.net;
+    let cy = teardrop_cycle(&s, true, LapMode::Balloon).expect("two laps");
+    let [l0, l1] = &cy.runs;
+    assert!(!l1.is_empty() && closes(net, l0) && closes(net, l1), "{cy:?}");
+    assert_eq!(l0[0], l1[0], "the same wrong-way leg");
+    let xo: Vec<u32> = l0.iter().map(|&p| path_edge(p)).filter(|&e| net.is_crossover_single(e)).collect();
+    assert!(!xo.is_empty() && xo.iter().all(|e| l1.iter().any(|&p| path_edge(p) == *e)), "the same crossover");
+    let on = |r: &[PathEntry], e: u32| r.iter().filter(|&&p| path_edge(p) == e).map(|&p| net.path_nodes(p)).collect::<Vec<_>>();
+    let (a, b) = (on(l0, s.loop_out), on(l1, s.loop_out));
+    assert!(a.len() == 1 && b.len() == 1 && a[0] == (b[0].1, b[0].0), "the loop the other way: {a:?}, {b:?}");
+}
+
+/// With both tracks of the loop's arc set the same way, lap 0 still goes around and lap 1, which
+/// would have to run the arc the way lap 0 does, is none.
+#[test]
+fn t5666_teardrop_one_way_arc_has_no_lap_one() {
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let arc = crate::track::wasm::test_util::scenes::piece_near(&s.a, 6000.0, 300.0);
+    assert_eq!(s.a.set_tracks_way(&[arc, arc], &[0, 1], &[1, 1]), 0, "{}", s.a.issue_text());
+    let cy = teardrop_cycle(&s, true, LapMode::Balloon).expect("lap 0 goes around");
+    assert!(!cy.runs[0].is_empty() && cy.runs[1].is_empty(), "{cy:?}");
 }
