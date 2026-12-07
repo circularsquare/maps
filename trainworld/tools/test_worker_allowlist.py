@@ -127,6 +127,27 @@ class SharedRules(unittest.TestCase):
             self.assertFalse(wl.verdict(cmd)["claude"], cmd)
         self.assertEqual(wl.verdict("git log --oneline master..HEAD"), {"gemini": True, "claude": True})
 
+    def test_claude_wildcard_rules_have_a_shape_claude_code_matches(self):
+        allow = wl.claude_allow()
+        self.assertEqual([r for r in allow if r.endswith(":*)") and "*" in r[:-3]], [])
+        for py in ("python", "py", wl.VENV_PY):
+            for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
+                self.assertIn(f"Bash({py} {script})", allow)
+                self.assertIn(f"Bash({py} {script} *)", allow)
+        self.assertIn(r"Bash(python trainworld\tools\\*.py *)", allow)
+        for cmd in (r"python trainworld\tools\task_tree.py", r"python trainworld\tools\task_tree.py a.svg"):
+            self.assertTrue(wl.claude_ok(cmd, allow, []), cmd)
+        for d in wl.REFUSED_DIRS:   # the deny rule itself, without the hook
+            self.assertTrue(any(wl._claude_rule_regex(r[5:-1]).fullmatch(rf"python trainworld\tools\{d}\x.py")
+                                for r in wl.claude_deny()), d)
+        run = "python trainworld/tools/x.py"
+        self.assertFalse(wl.claude_ok(run, ["Bash(python trainworld/tools/*.py:*)"], []))
+        self.assertFalse(wl.claude_ok(run, ["Bash(python trainworld/tools/*.py *)"], []))
+        self.assertTrue(wl.claude_ok(run + " a", ["Bash(python trainworld/tools/*.py *)"], []))
+        self.assertTrue(wl.claude_ok(run, [f"Bash({run} *)"], []))
+        for cmd in ("node --check trainworld/checks/play.mjs", "node -e 1", "jq . a.json"):
+            self.assertFalse(wl.verdict(cmd)["claude"], cmd)
+
     def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
         at = "node trainworld/checks/agent-tree.mjs"
         both = {"gemini": True, "claude": True}

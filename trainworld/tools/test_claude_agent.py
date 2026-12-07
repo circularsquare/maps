@@ -134,8 +134,8 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
                 f"Bash({py} -m unittest:*)",
                 f"Bash({py} -m ruff check:*)",
                 f"Bash({py} -m py_compile:*)",
-                f"Bash({py} trainworld/tools/*.py:*)",
-                f"Bash({py} trainworld/pipeline/test_*.py:*)",
+                f"Bash({py} trainworld/tools/*.py *)",
+                f"Bash({py} trainworld/pipeline/test_*.py *)",
                 f"Bash({py} trainworld/board/linecounts.py --dry-run)",
                 *[f"Bash({py} trainworld/tools/agent_cargo.py {s})" for s in ("test", "check", "wasm", "tested")],
             ):

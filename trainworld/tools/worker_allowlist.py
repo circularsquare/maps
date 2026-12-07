@@ -233,15 +233,22 @@ def _claude_py():
     return out
 
 
+def _rule_path(p, sep):
+    r"""A path pattern in a rule: Claude Code reads \* as a literal *, so a \ before a wildcard is written twice."""
+    return p.replace("/", sep).replace("\\*", "\\\\*")
+
+
 def claude_allow(tree=None):
-    """Claude Code Bash rules (a trailing :* is any arguments) and the scratch folder's Edit/Write."""
+    """Claude Code Bash rules and the scratch folder's Edit/Write. A trailing :* is any arguments only on a rule with no
+    wildcard (_claude_rule_regex), so a wildcard path is written twice: bare, and with " *"."""
     out = []
     for sep in ("/", "\\"):
-        tw = "trainworld" + sep
-        forms = [tw + p.replace("/", sep) + (f" {s}" if s else "") for p, v in _subcommands() for s in v]
+        forms = [_rule_path(f"trainworld/{p}", sep) + (f" {s}" if s else "") for p, v in _subcommands() for s in v]
         bodies = forms + [f + ":*" for f in forms]
-        bodies += [f"{tw}tools{sep}*.py:*", f"{tw}pipeline{sep}test_*.py:*", SAVE_NET.replace("/", sep) + ":*"]
-        bodies += [f.replace("/", sep) for f in FIXED]
+        for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
+            bodies += [_rule_path(script, sep), _rule_path(script, sep) + " *"]
+        bodies.append(_rule_path(SAVE_NET, sep) + ":*")
+        bodies += [_rule_path(f, sep) for f in FIXED]
         for py in _claude_py():
             out += [f"Bash({py} {b})" for b in bodies]
     for py in _claude_py():
@@ -256,7 +263,7 @@ def claude_deny():
     # A name after / \\ or a space, so test_tasks.py and the like still run.
     out = [f"Bash({pre}{n}*)" for n in REFUSED_SCRIPTS for pre in ("*/", "*\\", "* ", "")]
     for d in REFUSED_DIRS:
-        out += [f"Bash(*tools/{d}/*)", f"Bash(*tools\\{d}\\*)"]
+        out += [f"Bash({_rule_path(f'*tools/{d}/*', sep)})" for sep in ("/", "\\")]
     out += [f"Bash(*agent_cargo.py {a}*)" for a in AGENT_CARGO_REFUSED]
     out.append(f"Bash(node --test*{AGENT_TREE}*)")   # the node --test allowance would otherwise run it
     # nothing in a scratch folder runs, also by the two runners that take any file
@@ -286,9 +293,17 @@ def prompt_lines(tree=None):
 
 
 def _claude_rule_regex(body):
-    tail = r"( .*)?" if body.endswith(":*") else ""
-    body = body[:-2] if tail else body
-    return re.compile(".*".join(map(re.escape, body.split("*"))) + tail, re.S)
+    r"""A Bash rule as Claude Code's own matcher reads it. Ending in :*, it is the text before, taken literally (a * too),
+    then any arguments. Otherwise * is any text and \* and \\ are a literal * and \; a lone trailing " *" is optional.
+    A rule with no wildcard is the exact command."""
+    if body.endswith(":*") and len(body) > 2:
+        return re.compile(re.escape(body[:-2]) + r"( .*)?", re.S)
+    tokens = re.findall(r"\\\*|\\\\|.", body, re.S)
+    if "*" not in tokens:
+        return re.compile(re.escape(body))
+    optional = tokens.count("*") == 1 and tokens[-2:] == [" ", "*"]
+    out = "".join(".*" if t == "*" else re.escape(t[-1]) for t in (tokens[:-2] if optional else tokens))
+    return re.compile(out + (r"( .*)?" if optional else ""), re.S)
 
 
 def _shell_form(s):
@@ -328,8 +343,8 @@ def claude_refusal(cmd, deny, tree=None):
 
 
 def claude_ok(cmd, allow, deny, tree=None):
-    """Approximates Claude Code's Bash rule match (* is any text, a trailing :* any arguments; a deny beats an allow)
-    plus the tree_guard.py --worker hook."""
+    """Approximates Claude Code's Bash rule match (_claude_rule_regex; a deny beats an allow) plus the
+    tree_guard.py --worker hook."""
     def hits(rules):
         return any(r.startswith("Bash(") and _claude_rule_regex(r[5:-1]).fullmatch(cmd) for r in rules)
     return hits(allow) and not hits(deny) and not claude_refusal(cmd, deny, tree)
