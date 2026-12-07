@@ -103,12 +103,12 @@ class AllowFewer(unittest.TestCase):
 
     def test_launch_clears(self):
         self.allow()
-        self.run_cmd(tasks.cmd_launch, names=["z"], task=None, tree=None, model=None, what=None, diagnosis=None)
+        self.run_cmd(tasks.cmd_launch, names=["z"], task=None, tree=None, model=None, what=None, diagnosis=None, no_task="test")
         self.assertNotIn("allow_fewer", self.r.board())
 
     def test_launch_existing_name_still_clears(self):
         self.allow()
-        self.run_cmd(tasks.cmd_launch, names=["a"], task=None, tree=None, model=None, what=None, diagnosis=None)
+        self.run_cmd(tasks.cmd_launch, names=["a"], task=None, tree=None, model=None, what=None, diagnosis=None, no_task="test")
         self.assertNotIn("allow_fewer", self.r.board())
 
     def test_release_clears(self):

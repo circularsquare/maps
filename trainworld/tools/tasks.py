@@ -15,14 +15,14 @@ title and Goal when given, to what is left; priority, tags, taking mark and the 
 upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
 their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2] [--tree t] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
-starts an agent: puts it on the board and, with --task, marks those tasks as start does. Several names with no --task put
-task-less agents on the board. The agent runs start only for another task it picks up. Each launch is a row in
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
+starts an agent: puts it on the board and, with --task, marks those tasks as start does. A working launch with no --task is
+refused unless --no-task "<why>" is given (stored on the row); a task number in the name or tree must be in --task. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent time on it (tools/run_history.py), is refused
 without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At 6 runs or 6 h even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --review (a read-only
 review run) skips that gate and is never counted. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
-agent-tree.mjs finish) don't count. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
+agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 allow-fewer "<reason>": with MIN_AGENTS..TARGET_AGENTS-1 agents on the board, lets the Stop hook end the turn below the
@@ -474,6 +474,10 @@ def cmd_launch(r, a):
         print("--task and --tree go with one agent name")
         return 2
     review = bool(getattr(a, "review", False))   # read-only: no gate, never counted (T-5503)
+    no_task = (getattr(a, "no_task", None) or "").strip()
+    if not review and not ids and not no_task:
+        print(untasked_launch_message(a.names + [a.tree or ""]))
+        return 2
     if (ids or a.tree) and not review:
         warn_landed_in_pieces(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
@@ -486,9 +490,17 @@ def cmd_launch(r, a):
             print(f"board: {name} already there")
             continue
         code = take(r, ids, name, a.model, a.what, a.tree, launch=True) or code
-        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, review)
+        run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, review, getattr(a, "anita_ok", None), no_task)
     clear_allow_fewer(r)
     return code
+
+
+def untasked_launch_message(names):
+    """Why a working launch with no --task is refused: a task number in a name or tree is named, else --no-task is asked for."""
+    named = next((m.group(1) for n in names if (m := re.search(r"(?<![a-z0-9])t-?(\d{3,})", n.lower()))), None)
+    if named:
+        return f"launch refused: the name or tree carries a task number, so add --task T-{named} (its runs are counted by task)."
+    return "launch refused: no --task. Give the task, or --no-task \"<why>\" for tooling or bookkeeping that has none."
 
 
 def warn_landed_in_pieces(r, ids):
@@ -1234,6 +1246,7 @@ def main():
     l.add_argument("--tree", help="the agent's worktree folder name under .tw-trees")
     l.add_argument("--model")
     l.add_argument("--what")
+    l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
     l.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs or {RETRY_HOURS:g} h on the task or tree: "
                                        "trend + root cause + what changed")

@@ -269,8 +269,45 @@ class RetryGate(Fixture):
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = tasks.cmd_launch(self.r, SimpleNamespace(names=["a", "b"], task=None, tree=None, model=None, what=None,
-                                                            diagnosis=None))
+                                                            diagnosis=None, no_task="bookkeeping"))
         self.assertEqual(code, 0)
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["no_task"], "bookkeeping")
+
+    def bare_launch(self, name, **kw):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None, what=None,
+                                                            diagnosis=None, **kw))
+        return code, buf.getvalue()
+
+    def test_working_launch_without_task_is_refused_unless_no_task_given(self):
+        code, out = self.bare_launch("tool-fix")
+        self.assertEqual(code, 2)
+        self.assertIn("--no-task", out)
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES)), [])
+        self.assertEqual(self.bare_launch("tool-fix", review=True)[0], 0)
+
+    def test_task_number_in_name_must_be_in_task(self):
+        for name, want in (("t5490-reconcile", "T-5490"), ("fix-t4153-doubleup", "T-4153"), ("t-4153x", "T-4153")):
+            code, out = self.bare_launch(name)
+            self.assertEqual(code, 2)
+            self.assertIn(f"--task {want}", out)
+
+    def test_folded_ids_count_with_the_task(self):
+        (self.root / "TASKS.md").write_text(TASKS_MD + "  - Other: Folds in T-7, T-8. Their notes: x\n- T-3 [P2] {L:x} Later.\n", encoding="utf-8")
+        self.tokens("T-7", "a: x", 60)
+        self.tokens("T-8", "b: x", 30)
+        self.tokens("T-2", "c: x", 30)
+        self.tokens("T-3", "d: x", 30)
+        h = run_history.history(str(self.root), ["T-2"], None)
+        self.assertEqual((h["runs"], h["hours"]), (3, 2.0))
+        self.assertEqual(run_history.history(str(self.root), ["T-3"], None)["runs"], 1)
+        self.assertEqual(run_history.history(str(self.root), ["T-7"], None)["runs"], 1)
+
+    def test_anita_ok_is_stored_on_the_launch_row(self):
+        self.prior_runs(6)
+        self.launch(diagnosis=self.WHY, anita_ok="Anita: yes, one more go")
+        self.assertEqual(run_history.jsonl(str(self.root / run_history.LAUNCHES))[-1]["anita_ok"], "Anita: yes, one more go")
 
     def test_stopped_runs_do_not_trip_retry_gate(self):
         self.runner("claude", "fix-a", "T-1", "fix-a", 90, status="stopped", launch=True)

@@ -12,12 +12,15 @@ Sources, all read-only here:
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
                              tasks in `tasks` and still reset them
 Review runs ("review": true on a row, tasks.py launch --review) are read-only and never count.
+A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
+can't reset a count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
 asked for. runs = the larger of the launches and the finished-or-running runs (excluding "stopped" runs); hours sum the runs' durations."""
 import glob
 import json
 import os
 import sys
+import re
 import time
 from datetime import datetime, timezone
 
@@ -176,11 +179,27 @@ def _drop_stopped_launches(launches, stopped):
     return [launch for i, launch in enumerate(launches) if i not in used]
 
 
+def folded_ids(root):
+    """{open task id: [ids its TASKS.md "Folds in" line lists]}."""
+    out, head = {}, None
+    try:
+        with open(os.path.join(root, "TASKS.md"), encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"- (T-\d+) ", line)
+                head = m.group(1) if m else head
+                m = re.search(r"Folds in ((?:T-\d+[, ]*(?:and )?)+)", line)
+                if m and head:
+                    out.setdefault(head, []).extend(re.findall(r"T-\d+", m.group(1)))
+    except OSError:
+        pass
+    return out
+
+
 def sources(root):
     """The files history() counts from, read once for a caller that asks about many tasks."""
     return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runner_runs(root),
             "tokens": jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")),
-            "launches": jsonl(os.path.join(root, LAUNCHES))}
+            "launches": jsonl(os.path.join(root, LAUNCHES)), "folds": folded_ids(root)}
 
 
 def partial_landing_count(root, task):
@@ -193,6 +212,7 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     src = sources(root) if src is None else src
     now = time.time() if now is None else now
     tasks = {t for t in tasks if t}
+    tasks |= {f for t in list(tasks) for f in src["folds"].get(t, ())}
     tree = (tree or "").lower()
 
     land = src["landings"]
@@ -235,10 +255,14 @@ def append(path, row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
-def record_launch(root, name, tasks, tree, diagnosis=None, review=False):
+def record_launch(root, name, tasks, tree, diagnosis=None, review=False, anita_ok=None, no_task=None):
     row = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "name": name, "tasks": list(tasks), "tree": tree or name}
     if diagnosis:
         row["diagnosis"] = diagnosis
     if review:
         row["review"] = True
+    if (anita_ok or "").strip():
+        row["anita_ok"] = anita_ok.strip()
+    if (no_task or "").strip():
+        row["no_task"] = no_task.strip()
     append(os.path.join(root, LAUNCHES), row)
