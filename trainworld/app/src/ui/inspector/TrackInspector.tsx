@@ -12,7 +12,8 @@ import { trackBuilt } from "../../game/remove";
 import { PieceLimit } from "./PieceLimit";
 import { bpPicked, pickedTracks, pickPlace } from "../../game/blueprintPick";
 import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
-import type { Level, TrackEdge } from "../../game/types";
+import type { Level, LineInput, TrackEdge } from "../../game/types";
+import { runsOnTrack } from "../../map/runRows";
 import { pairedIn, type OneTrack } from "../../map/trackPick";
 import { movePlanRootForEdge } from "../../map/movePlan";
 import { MovePlanActions } from "./MovePlanActions";
@@ -64,15 +65,23 @@ export function TrackInspector({ edge }: { edge: number }) {
           </Row>
         )}
       </ul>
-      {lines.length > 0 && <div class="h">{t("trackInspector.linesHere")}</div>}
-      {lines.length === 0 && (
-        <div class="h">
-          {t("trackInspector.linesHere")}
+      <LinesHere e={e} lines={lines} />
+    </>
+  );
+}
+
+/** The lines on the track a panel shows, each opening its line; with none, a new line from the stations on `e`. */
+function LinesHere({ e, lines }: { e: TrackEdge; lines: readonly LineInput[] }) {
+  return (
+    <>
+      <div class="h">
+        {t("trackInspector.linesHere")}
+        {lines.length === 0 && (
           <span class="right">
             <button class="btn icon" data-tip={t("trackInspector.newLineTip")} aria-label={t("trackInspector.newLine")} onClick={() => void createLine(e)}><Icon.plus /></button>
           </span>
-        </div>
-      )}
+        )}
+      </div>
       <ul class="rows pick">
         {lines.map((l) => (
           <li onClick={() => (selection.value = { kind: "line", line: l.id })}>
@@ -107,8 +116,8 @@ function OnlyFor({ rows, tracks }: { rows: readonly TrackEdge[]; tracks?: readon
 }
 
 /** T-3956: the panel of one track of a piece of two or more: "Eastbound track", "Part of double track" (or of more), its
- * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price,
- * upkeep and lines stay the pieces', shown on the whole pick. */
+ * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price
+ * and upkeep stay the pieces', shown on the whole pick. */
 function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks: readonly OneTrack[] }) {
   const w = world.value!;
   const place = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]);
@@ -121,6 +130,10 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
   const bound = dir === null ? "both" : boundOf(w, e, dir);
   const title = count >= 2 && idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
   const movePlan = rows.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
+  const lines = w.save.lines.filter((l) => {
+    const rr = w.lineStats[l.id]?.runRows;
+    return !!rr && tracks.some((o) => runsOnTrack(rr, o.edge, o.slot));
+  });
   return (
     <>
       <div class="title">
@@ -134,6 +147,7 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
       <ul class="rows top-speed">
         <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>
       </ul>
+      <LinesHere e={e} lines={lines} />
     </>
   );
 }

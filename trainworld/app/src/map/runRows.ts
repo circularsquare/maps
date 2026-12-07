@@ -55,6 +55,16 @@ export function backPathOf(rr: RunRows | undefined): number[] {
   return out;
 }
 
+/** Whether the line's trains run on track `track` of `piece`, over its built run and the plan it does not run yet. A
+ * mirrored run's rows back, and the plan's, are not sent: on a pair drawn as one they take the other track. */
+export function runsOnTrack(rr: RunRows, piece: number, track: number): boolean {
+  const on = (rows: readonly number[], partner: boolean) => {
+    for (let i = 0; i < rows.length; i += ROW) if (rows[i] === piece && (rows[i + 1] === track || (partner && rows[i + 6] >= 0))) return true;
+    return false;
+  };
+  return on(rr.own, rr.mirror) || on(rr.back, false) || on(rr.faded, true) || on(rr.extra ?? [], false);
+}
+
 /** A stretch of a piece run 1 runs that run 0's strokes do not draw (window `lo`..`hi` from end a) */
 export interface RowLeft {
   piece: number;

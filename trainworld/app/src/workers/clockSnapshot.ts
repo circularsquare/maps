@@ -545,6 +545,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       stopS: l.stopS,
       path: l.path,
       ...((backPathOf(l.runRows).length) ? { back: backPathOf(l.runRows) } : {}),
+      ...(l.runRows ? { runRows: l.runRows } : {}),
       dwellS: l.dwell,
       turnaroundS: l.turnaround,
       shift: l.shift,

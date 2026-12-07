@@ -312,6 +312,8 @@ export interface LineStats {
   path: number[];
   /** the return run's path where it is not `path` backward, last stop to first (T-3117), else absent */
   back?: number[];
+  /** a rail line's runs track by track, as the map draws them */
+  runRows?: import("../map/runRows").RunRows;
   /** dwell at each intermediate stop, and the layover at each end, s */
   dwellS: number;
   turnaroundS: number;

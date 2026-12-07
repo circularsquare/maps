@@ -1170,7 +1170,8 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
   160 km/h or 320 on high-speed track (the tram kinds' 60 and 80), its hover saying which trains run up to what while
   no limit is set [T-817]; with a limit set, a **Speed limit** row gives it [T-3405; `ui/inspector/PieceLimit.tsx`];
   then Slowest curve (on high-speed track counted up to 320), Cost to construct and
-  Upkeep with its hover. Then the lines here, each opening its line, and with none a **+** for a new line from the
+  Upkeep with its hover. Then the lines here (one track picked or traced has them too: the lines that run on it [T-5690]),
+  each opening its line, and with none a **+** for a new line from the
   stations on it [T-1669]. It stays for what the bar cannot hold: the lines through the piece, its slowest curve, its
   cost and upkeep. It has no corner list and no curve radius: corners are dragged on the map.
 - **One piece in the selection bar** [T-3746, T-2283; `PickOnePiece`, `PickOneWay`, `PickLimit` in
