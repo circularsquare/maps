@@ -38,8 +38,9 @@ Nothing is enforced on any process; this is a promise between agents.  A claim w
 a job that dies releases its cores without anyone remembering to.  A claim made without --pid
 is dropped after 6 hours instead.  Claiming a name that already exists replaces that claim.
 
-The ledger is cores.json at the maps root, also from a worktree's copy of this file in .tw-trees/<name>/ or .tw-snap/ (CORES_LEDGER=<path> overrides it, for tests).  Standard
-library only.
+The ledger is cores.json at the maps root (trainworld/tools/twpaths.py, asked at each use; a test gets its own), also
+from a worktree's or .tw-snap's copy of this file.  CORES_LEDGER=<path> overrides it (checks/cores.mjs and win_pin.py
+read it too).  Standard library only.
 """
 import json
 import os
@@ -47,20 +48,22 @@ import pathlib
 import sys
 import time
 
-def _root_dir():
-    here = pathlib.Path(__file__).resolve().parent
-    # Inside an agent worktree (maps/.tw-trees/<name>/) or snapshot (.tw-snap/), share the main repo's ledger.
-    if here.parent.name == ".tw-trees":
-        return here.parent.parent
-    if here.name == ".tw-snap":
-        return here.parent
-    return here
+sys.path.append(str(pathlib.Path(os.path.abspath(__file__)).parent / "trainworld" / "tools"))
+import twpaths  # noqa: E402
 
 
-HERE = _root_dir()
-LEDGER = pathlib.Path(os.environ["CORES_LEDGER"]).resolve() if os.environ.get("CORES_LEDGER") else HERE / "cores.json"
-# Its own file, not a key in the ledger: an older copy of this script rewrites the ledger with only the keys it knows.
-WAITING = LEDGER.with_name(LEDGER.stem + "-waiting.json")
+def ledger_path():
+    if os.environ.get("CORES_LEDGER"):
+        return pathlib.Path(os.path.abspath(os.environ["CORES_LEDGER"]))
+    return twpaths.maps() / "cores.json"
+
+
+def waiting_path():
+    # Its own file, not a key in the ledger: an older copy of this script rewrites the ledger with only the keys it knows.
+    p = ledger_path()
+    return p.with_name(p.stem + "-waiting.json")
+
+
 MACHINE = 16
 DEFAULT_CAP = 10
 NO_PID_HOURS = 6
@@ -98,9 +101,9 @@ def alive(pid):
 
 class Locked:
     """Agents in different sessions claim at once; without this one write can undo another."""
-    path = LEDGER.with_name(LEDGER.name + ".lock")
-
     def __enter__(self):
+        p = ledger_path()
+        self.path = p.with_name(p.name + ".lock")
         for _ in range(100):
             try:
                 os.close(os.open(self.path, os.O_CREAT | os.O_EXCL))
@@ -122,7 +125,7 @@ def load():
     """(cap, claims) from cores.json; defaults if it is missing or half-written."""
     global OVER
     try:
-        data = json.loads(LEDGER.read_text(encoding="utf-8"))
+        data = json.loads(ledger_path().read_text(encoding="utf-8"))
         cap = int(data.get("cap", DEFAULT_CAP))
         claims = [c for c in data.get("claims", []) if isinstance(c, dict) and "name" in c]
         OVER = float(data.get("over", 0))
@@ -138,15 +141,16 @@ def save(cap, claims):
     global OVER
     if claimed(claims) > cap:
         OVER = time.time()
-    tmp = LEDGER.with_suffix(".json.tmp")
+    ledger = ledger_path()
+    tmp = ledger.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"cap": cap, "claims": claims, "over": OVER}, indent=2, ensure_ascii=False) + "\n",
                    encoding="utf-8")
     for _ in range(20):
         try:
-            return os.replace(tmp, LEDGER)
+            return os.replace(tmp, ledger)
         except PermissionError:         # Windows: another call is reading it this instant
             time.sleep(0.05)
-    os.replace(tmp, LEDGER)
+    os.replace(tmp, ledger)
 
 
 def prune(claims):
@@ -165,7 +169,7 @@ def prune(claims):
 
 def load_waiting_raw():
     try:
-        rows = json.loads(WAITING.read_text(encoding="utf-8"))
+        rows = json.loads(waiting_path().read_text(encoding="utf-8"))
         return [w for w in rows if isinstance(w, dict) and w.get("pid")]
     except (OSError, ValueError, TypeError):
         return []
@@ -185,12 +189,13 @@ def set_waiting(name, cores, on):
     rows = [w for w in old if w not in mine]
     if on:
         rows.append({"name": name, "cores": cores, "pid": os.getpid(), "t": mine[0]["t"] if mine else int(time.time())})
+    waiting = waiting_path()
     if not rows:
-        WAITING.unlink(missing_ok=True)
+        waiting.unlink(missing_ok=True)
         return
-    tmp = WAITING.with_suffix(".json.tmp")
+    tmp = waiting.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, WAITING)
+    os.replace(tmp, waiting)
 
 
 def claimed(claims):
