@@ -4,7 +4,7 @@
 use super::*;
 use crate::track::net::PlatformAt;
 use crate::track::save::{decode_read, encode};
-use crate::track::wasm::test_util::api_rich as api;
+use crate::track::wasm::test_util::{api_rich as api, ones_at, plat_of};
 use crate::track::wasm::{PlatReach, TrackApi};
 
 const TEMPLATE_SIDE: u8 = 0;
@@ -102,7 +102,7 @@ fn t5416_stops_at_pick_after_add() {
     } else {
         assert_eq!(code, 0, "{}", t.issue_text());
     }
-    let places = t.w.net.line_places(l);
+    let places = plat_of(&t.w.net, l);
     assert!(places.contains(&(b, 0, b_s0)), "routed path actually stops at ({b}, 0, {b_s0}): {places:?}");
 }
 
@@ -328,7 +328,7 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     let b_s1 = t.w.net.side_places(b, 1)[0];
     assert_eq!(t.platform_stop(l, b, 1, b_s1 as u32), 0, "{}", t.issue_text());
-    assert!(t.w.net.line_ones(l).iter().any(|&(n, sd)| n == b && sd == 0), "B one way: {:?}", t.w.net.line_ones(l));
+    assert!(ones_at(&t.w.net, l).iter().any(|&(n, sd)| n == b && sd == 0), "B one way: {:?}", ones_at(&t.w.net, l));
 
     // A pre-LRS1 save keeps only the views (`stops`/`ones`/`plats`/`path`): derive the runs from them again.
     t.w.net.line_runs[l as usize] = [vec![], vec![]];

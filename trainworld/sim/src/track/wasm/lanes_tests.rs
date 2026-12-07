@@ -1311,22 +1311,23 @@ fn t5418_lane_joins_compose() {
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, s, c], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let at = a.w.net.station_data(s).unwrap().at;
-    a.w.net.line_plats[l as usize] = vec![(s, 0, at[0].place()), (s, 1, at[1].place())];
+    // the line's stops at the anchor, as `(side, place)`
+    let placed = |d: &crate::track::net::LineData| -> Vec<(u8, Option<u8>)> { d.runs.iter().flatten().filter(|x| x.node == s && x.side < 2).map(|x| (x.side, x.place)).collect() };
     let line_in = |ops: &mut Vec<Op>| crate::track::world::last_line_mut(ops, l).and_then(|d| d.clone()).expect("the edit sets the line");
     let wm = (0..a.w.net.edge_count() as u32)
         .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_b[e as usize] == m && a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 2000.0)
         .unwrap();
     let wm_len = a.w.net.edge_len[wm as usize];
     let (mut alone, _) = a.w.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
-    let want = line_in(&mut alone).plats;
+    let want = placed(&line_in(&mut alone));
     let mut earlier = a.w.net.line_data(l).unwrap();
-    assert_ne!(want, earlier.plats, "the join renames the picks");
+    assert!(placed(&earlier).iter().all(|x| x.1.is_some()) && !placed(&earlier).is_empty(), "{:?}", earlier.runs);
+    assert_ne!(want, placed(&earlier), "the join renames the picks");
     earlier.path.clear();
     let (mut ops, _) = a.w.unjoin_near_after(wm, wm_len - 10.0, 50.0, &[Op::Line { id: l, data: Some(earlier) }]).expect("W - M and C - M join across M");
     let got = line_in(&mut ops);
     assert!(got.path.is_empty(), "the earlier rewrite kept: {:?}", got.path);
-    assert_eq!(got.plats, want, "the picks renamed with their anchor");
+    assert_eq!(placed(&got), want, "the picks renamed with their anchor");
 }
 
 /// T-5418: platforms that run across an inline node that cannot be joined (unlike limits) push the piece past it even

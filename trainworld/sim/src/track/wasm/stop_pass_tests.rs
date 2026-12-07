@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, ring_fixture, station, terminals_at_dead_ends, world};
+use crate::track::wasm::test_util::ones_at;
 
 fn api(w: TrackWorld) -> TrackApi {
     let mut a = crate::track::wasm::test_util::api_no_auto();
@@ -353,7 +354,7 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     let mut a = api(w);
     let id = clicked(&mut a, &[wn, s, c]);
     assert_eq!(a.one_way_stop(id, s), 0, "{}", a.issues());
-    let ones = a.w.net.line_ones(id).to_vec();
+    let ones = ones_at(&a.w.net,id).to_vec();
     assert!(matches!(ones[..], [(x, side)] if x == s && side < 2), "{ones:?}");
     let way = |a: &TrackApi| a.line_stop_ways(id).chunks_exact(2).find(|c| c[0] as u32 == s).map(|c| c[1]);
     let before = way(&a).expect("served one way");
@@ -367,10 +368,10 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     let (ops, _) = a.w.unjoin_near(wm, wm_len - 10.0, 50.0).expect("W - M and C - M join across M");
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
     assert!(!a.w.net.edge_ok(cm), "joined");
-    assert_eq!(a.w.net.line_ones(id), &[(s, ones[0].1 ^ 1)], "the side along the joined piece");
+    assert_eq!(ones_at(&a.w.net,id), &[(s, ones[0].1 ^ 1)], "the side along the joined piece");
     assert!(way(&a).is_some_and(|h| (h - before).cos() > 0.99), "the same way: {before} then {:?}", way(&a));
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_ones(id), &ones[..]);
+    assert_eq!(ones_at(&a.w.net,id), &ones[..]);
 }
 
 /// T-5200: a non-exact open line terminating at a mid-corridor station without a crossover (so run 0

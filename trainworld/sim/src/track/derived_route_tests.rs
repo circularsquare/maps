@@ -4,6 +4,7 @@
 
 use super::super::super::capacity::ResKind;
 use super::super::super::net::{app_path, path_edge};
+use super::super::super::wasm::test_util::stand_in_of;
 use super::super::super::wasm::TrackApi;
 use super::super::super::world::Op;
 use super::*;
@@ -432,7 +433,7 @@ fn t4036_picks_at_anchors_as_split() {
         assert_eq!(api.add_stop(id, e), 0, "{}", api.issue_text());
         let net = &api.world_mut().net;
         assert_eq!(net.line_stops(id), &[p, e, q]);
-        assert_eq!(net.line_picks(id), &[(e, w)], "the click picked W for the other way");
+        assert_eq!(stand_in_of(net, id), &[(e, w)], "the click picked W for the other way");
         // (the line's turnbacks are laid as blueprints; unbuilt, it runs only the built part from E)
         api.construct_all();
         api.world_mut().reload();
@@ -531,7 +532,7 @@ fn t3961_split_legs_as_anchors_as_split() {
                 let other = if click == n { s } else { n };
                 let net = &a.world().net;
                 assert_eq!(net.line_stops(l), &[p, click, q], "{what}");
-                assert_eq!(net.line_picks(l), &[(click, other)], "{what}");
+                assert_eq!(stand_in_of(net, l), &[(click, other)], "{what}");
                 assert!(!net.line_broken[l as usize] && net.check_line(l).is_ok(), "{what}");
                 assert!(net.path_reversals(net.line_path(l)).is_empty(), "{what}: no turn back on the way out");
                 let ls = &a.world().svc.lines[l as usize];
@@ -540,16 +541,16 @@ fn t3961_split_legs_as_anchors_as_split() {
                 assert!(at.contains(&n) && at.contains(&s), "{what}: each run at its own leg, {at:?}");
                 // shift clicked, served one way by its own leg's run; again, both ways
                 assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());
-                assert!(a.world().net.line_picks(l).is_empty(), "{what}");
+                assert!(stand_in_of(&a.world().net, l).is_empty(), "{what}");
                 assert_eq!(a.world().svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "{what}: served one way");
                 assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issue_text());
-                picks.push(a.world().net.line_picks(l).to_vec());
+                picks.push(stand_in_of(&a.world().net, l));
             }
             // a line listing both legs: each stop served once, by the run its leg carries (T-3605)
             let l = a.world_mut().net.alloc_line();
             assert_eq!(a.set_line_with_trains(l, &[p, n, s, q], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{what}: {}", a.issue_text());
             let net = &a.world().net;
-            assert!(!net.line_broken[l as usize] && net.line_picks(l).is_empty(), "{what}");
+            assert!(!net.line_broken[l as usize] && stand_in_of(net, l).is_empty(), "{what}");
             assert_eq!(a.world().svc.lines[l as usize].runs.iter().map(|r| r.pass.iter().filter(|&&x| x).count()).collect::<Vec<_>>(), [1, 1], "{what}");
             let stops = net.line_stops(l).to_vec();
             a.world_mut().reload();

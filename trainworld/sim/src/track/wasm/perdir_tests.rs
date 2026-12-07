@@ -1,7 +1,7 @@
 //! T-3348 stage 1: per-direction stops.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, ones_at, stand_in_of};
 
 /// A station splitting the track nearest (x, y), at its point nearest.
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
@@ -93,7 +93,7 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             // T-3960 (Anita's decision 3, 11-21): one click makes a two-way stop, the run its leg does not
             // carry stopping at the other leg's station, picked at the click and stored
             let other = if click == n { s } else { n };
-            assert_eq!(net.line_picks(l), &[(click, other)], "right hand {right_hand}");
+            assert_eq!(stand_in_of(net, l), &[(click, other)], "right hand {right_hand}");
             assert!(net.line_path(l).iter().all(|&e| net.dir_ok(e)));
             assert!(net.path_reversals(net.line_path(l)).is_empty(), "no turn back on the way out");
             let (back_stops, back) = net.back_run(l).unwrap();
@@ -117,32 +117,32 @@ fn t3348_split_legs_stop_each_way_on_its_own_leg() {
             assert_eq!(a.set_stop_pick(l, click, th, out), 1);
             assert_eq!(a.set_stop_pick(l, click, th + std::f64::consts::PI, back), 1);
             assert_ne!(a.set_stop_pick(l, click, th, back), 0, "a station that doesn't serve that way is refused");
-            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
+            assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
             // saved and loaded, the pick stays
             let back_in = crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap();
-            assert_eq!(back_in.line_picks(l), &[(click, other)]);
+            assert_eq!(stand_in_of(&back_in, l), &[(click, other)]);
             // shift-clicked, it is one way again (served by its own leg's run alone); again, both ways
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
-            assert!(a.w.net.line_picks(l).is_empty());
+            assert!(stand_in_of(&a.w.net, l).is_empty());
             assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1, "right hand {right_hand}: served one way");
             // T-3962: the chip offers the other leg's station to the way that passes; picked, both ways again, one undo
             let (th, at, choices) = chip_row(&a, l);
             let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
             assert_eq!((at[1 - r], &choices[r][..]), (Some(click), &[other][..]), "right hand {right_hand}");
             assert_eq!(a.set_stop_pick(l, click, th + if r == 1 { PI } else { 0.0 }, other), 0, "{}", a.issues());
-            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
+            assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
             assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
             assert_eq!(a.undo(), 0);
-            assert!(a.w.net.line_picks(l).is_empty());
+            assert!(stand_in_of(&a.w.net, l).is_empty());
             assert_eq!(a.one_way_stop(l, click), 0, "{}", a.issues());
-            assert_eq!(a.w.net.line_picks(l), &[(click, other)]);
+            assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)]);
             // the other leg's station removed, nothing else stands in: the run passes, and the line runs
             assert_eq!(a.remove_station(other), 0, "{}", a.issues());
             a.settle_owed();
-            assert!(a.w.net.line_picks(l).is_empty() && !a.w.net.line_broken[l as usize]);
+            assert!(stand_in_of(&a.w.net, l).is_empty() && !a.w.net.line_broken[l as usize]);
             assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
             assert_eq!(a.undo(), 0);
-            assert_eq!(a.w.net.line_picks(l), &[(click, other)], "undo puts the station and the pick back");
+            assert_eq!(stand_in_of(&a.w.net, l), &[(click, other)], "undo puts the station and the pick back");
             assert_eq!(a.remove_line(l), 0, "{}", a.issues());
         }
     }
@@ -166,8 +166,8 @@ fn t4678_shift_click_on_each_split_leg_is_a_one_way_stop() {
             let tag = format!("right hand {right_hand}, clicked {clicks:?}: stops {stops:?}");
             assert!(!net.line_broken[l as usize], "{tag}");
             assert!(stops.len() == 4 && stops[0] == p && stops[3] == q, "{tag}");
-            assert!(net.line_picks(l).is_empty(), "{tag}");
-            let sides: Vec<u8> = [n, s].iter().map(|&x| net.line_ones(l).iter().find(|o| o.0 == x).map(|o| o.1).unwrap_or(9)).collect();
+            assert!(stand_in_of(net, l).is_empty(), "{tag}");
+            let sides: Vec<u8> = [n, s].iter().map(|&x| ones_at(net, l).iter().find(|o| o.0 == x).map(|o| o.1).unwrap_or(9)).collect();
             assert!(sides.iter().all(|&w| w < 2) && sides[0] != sides[1], "{tag}: sides {sides:?}");
             assert!(net.path_reversals(net.line_path(l)).is_empty(), "{tag}: no turn back on the way out");
             assert!(net.path_reversals(&net.back_run(l).unwrap().1).is_empty(), "{tag}: no turn back on the way back");
@@ -205,24 +205,24 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         assert!(net.one_side(e).is_some() && net.one_side(w).is_some() && net.one_side(e) != net.one_side(w) || net.station_one(e) != net.station_one(w));
         assert!(net.complex_of(e).contains(&w));
         // T-3960: picks are made at the click and kept, so the station built after it changes nothing
-        assert!(net.line_picks(l).is_empty(), "right hand {right_hand}: nothing picked after the click");
+        assert!(stand_in_of(net, l).is_empty(), "right hand {right_hand}: nothing picked after the click");
         assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
         // T-3962: the chip offers the station beside to the way that passes; picking it is one edit, one undo
         let (th, at, choices) = chip_row(&a, l);
         let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
         assert_eq!((at[1 - r], &choices[r][..], &choices[1 - r][..]), (Some(e), &[w][..], &[e][..]), "right hand {right_hand}");
         assert_eq!(a.set_stop_pick(l, e, th + if r == 1 { PI } else { 0.0 }, w), 0, "{}", a.issues());
-        assert_eq!(a.w.net.line_picks(l), &[(e, w)]);
+        assert_eq!(stand_in_of(&a.w.net, l), &[(e, w)]);
         assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
         let (_, at, _) = chip_row(&a, l);
         assert!(at.contains(&Some(e)) && at.contains(&Some(w)), "right hand {right_hand}: one station each way, {at:?}");
         assert_eq!(a.undo(), 0);
-        assert!(a.w.net.line_picks(l).is_empty());
+        assert!(stand_in_of(&a.w.net, l).is_empty());
         // clicked again, the stop takes it for the other way
         assert_eq!(a.set_stops(l, &[p, q]), 0, "{}", a.issues());
         assert_eq!(a.add_stop(l, e), 0, "{}", a.issues());
         let net = &a.w.net;
-        assert_eq!(net.line_picks(l), &[(e, w)], "right hand {right_hand}");
+        assert_eq!(stand_in_of(net, l), &[(e, w)], "right hand {right_hand}");
         assert!(!net.line_broken[l as usize]);
         let ls = &a.w.svc.lines[l as usize];
         assert!(ls.ok);
@@ -284,11 +284,11 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
                 let tag = format!("Y right_hand={right_hand} built={built} order={order:?}");
                 assert_eq!(a.add_stop(l, order[0]), 0, "{tag} tap 1: {}", a.issues());
                 assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap 1 stops");
-                assert_eq!(a.w.net.line_picks(l), &[(order[0], order[1])], "{tag} tap 1 picks");
+                assert_eq!(stand_in_of(&a.w.net, l), &[(order[0], order[1])], "{tag} tap 1 picks");
                 // Tapping the partner does not refuse OneTrackStop and keeps one stop with its pick.
                 assert_eq!(a.add_stop(l, order[1]), 0, "{tag} tap partner: {}", a.issues());
                 assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap partner stops");
-                assert_eq!(a.w.net.line_picks(l), &[(order[0], order[1])], "{tag} tap partner picks");
+                assert_eq!(stand_in_of(&a.w.net, l), &[(order[0], order[1])], "{tag} tap partner picks");
                 assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "{tag}: no forward reversal");
                 let (_, back) = a.w.net.back_run(l).unwrap();
                 assert!(a.w.net.path_reversals(&back).is_empty(), "{tag}: no return reversal");
@@ -297,9 +297,9 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
                     // Tapping a different return-track platform in the group switches that direction's stored pick to it.
                     assert_eq!(a.add_stop(l, in_alt), 0, "{tag} tap alt: {}", a.issues());
                     assert_eq!(a.w.net.line_stops(l), &[p, out_st, q], "{tag} tap alt stops");
-                    assert_eq!(a.w.net.line_picks(l), &[(out_st, in_alt)], "{tag} tap alt picks");
+                    assert_eq!(stand_in_of(&a.w.net, l), &[(out_st, in_alt)], "{tag} tap alt picks");
                     assert_eq!(a.undo(), 0);
-                    assert_eq!(a.w.net.line_picks(l), &[(out_st, in_st)], "{tag} undo restores pick");
+                    assert_eq!(stand_in_of(&a.w.net, l), &[(out_st, in_st)], "{tag} undo restores pick");
                 }
                 assert_eq!(a.remove_line(l), 0, "{}", a.issues());
             }
@@ -323,7 +323,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert_eq!(a.add_stop(l, s_out), 0, "right_hand={right_hand}: {}", a.issues());
         assert_eq!(a.add_stop(l, s_in), 0, "right_hand={right_hand}: {}", a.issues());
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: no ping-pong");
-        assert_eq!(a.w.net.line_picks(l), &[(s_out, s_in)], "right_hand={right_hand}");
+        assert_eq!(stand_in_of(&a.w.net, l), &[(s_out, s_in)], "right_hand={right_hand}");
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
         // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
         a.auto_turnbacks = false;

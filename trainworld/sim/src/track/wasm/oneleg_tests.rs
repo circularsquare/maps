@@ -2,7 +2,7 @@
 //! trip, by the run along its leg, wherever it was clicked in.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, ones_at, stand_in_of};
 
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
@@ -227,10 +227,10 @@ fn t3605_side_by_side_stations_are_stops_of_their_own() {
                 assert_eq!(a.w.net.line_stops(l), &[p, side[out], q][..], "{what}: the station clicked, alone");
                 // T-3960 (smart allocation): one click is a two-way stop, the other side's station picked for the way
                 // the clicked one does not run
-                assert_eq!(a.w.net.line_picks(l), &[(side[out], side[keep])], "{what}: the other side picked");
+                assert_eq!(stand_in_of(&a.w.net,l), &[(side[out], side[keep])], "{what}: the other side picked");
                 assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "{what}: served both ways");
                 assert_eq!(a.add_stop(l, side[keep]), 0, "{}", a.issues());
-                assert!(a.w.net.line_picks(l).is_empty(), "{what}: listed, the other side is a stop of its own");
+                assert!(stand_in_of(&a.w.net,l).is_empty(), "{what}: listed, the other side is a stop of its own");
                 assert_served_once(&a, l, &[n, s], &format!("{what}, both"));
                 let first = a.w.net.line_stops(l)[0];
                 if by_drop {
@@ -500,7 +500,7 @@ fn t4748_leg_end_served_once_by_the_arriving_run() {
             let net = &a.w.net;
             let stops = net.line_stops(l).to_vec();
             assert!(net.check_line(l).is_ok() && !net.line_broken[l as usize], "{what}: runs, {stops:?}");
-            assert!(net.line_picks(l).is_empty(), "{what}: no picks, {:?}", net.line_picks(l));
+            assert!(stand_in_of(net, l).is_empty(), "{what}: no picks, {:?}", stand_in_of(net, l));
             let ls = &a.w.svc.lines[l as usize];
             let n = ls.stops.len();
             assert!(n == 4 && [ns[0], ss[0]].contains(&ls.stops[n - 1]), "{what}: ends on a leg, {:?}", ls.stops);
@@ -531,7 +531,7 @@ fn t4772_way_change_lists_a_line_moved_to_another_platform() {
         let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
         let l = new_line(&mut a, &[p, q]);
         assert_eq!(a.add_stop(l, s), 0, "{}", a.issues());
-        assert!(a.w.net.line_picks(l).contains(&(s, n)), "right hand {right_hand}: the other way at the other leg, {:?}", a.w.net.line_picks(l));
+        assert!(stand_in_of(&a.w.net,l).contains(&(s, n)), "right hand {right_hand}: the other way at the other leg, {:?}", stand_in_of(&a.w.net,l));
         let net = &a.w.net;
         // both legs turned around: each run would have to take the other leg's platform
         let near = |k: u32| {
@@ -886,15 +886,15 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         let zig = a.w.svc.lines[l as usize].runs.iter().any(|r| !a.w.net.path_reversals(&r.piece_path(&a.w.net)).is_empty());
         assert!(zig, "{rh}: the line zigzags without it, stops {:?}", a.w.net.line_stops(l));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
-        assert!(a.w.net.line_ones(l).iter().any(|&(x, w)| x == n && w < 2), "{rh}: N one way, {:?}", a.w.net.line_ones(l));
+        assert!(ones_at(&a.w.net,l).iter().any(|&(x, w)| x == n && w < 2), "{rh}: N one way, {:?}", ones_at(&a.w.net,l));
         assert_served_once(&a, l, &[n, s], &format!("{rh}, given"));
         let mut b = api(right_hand);
         assert!(b.load(&a.save()), "{rh}: loads");
-        assert_eq!(b.w.net.line_ones(l), a.w.net.line_ones(l), "{rh}: the save keeps it");
+        assert_eq!(ones_at(&b.w.net, l), ones_at(&a.w.net,l), "{rh}: the save keeps it");
         assert_eq!(made(&b, l), made(&a, l), "{rh}: the line loads as it was");
         assert_served_once(&b, l, &[n, s], &format!("{rh}, loaded"));
         assert_eq!(a.one_way_stop(l, n), 0, "{rh}: {}", a.issues());
-        assert!(a.w.net.line_ones(l).is_empty(), "{rh}: both ways again");
+        assert!(ones_at(&a.w.net,l).is_empty(), "{rh}: both ways again");
         assert!(a.w.net.check_line(l).is_ok(), "{rh}: runs");
         for order in 0..2 {
             let what = format!("{rh}, clicked, order {order}");
@@ -967,14 +967,14 @@ fn t4749_platform_buttons_turn_one_platform_each() {
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: both legs");
         assert_eq!(a.platform_stop(l, s, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(false), Some(true)), "{what}: north leg kept");
-        assert!(a.w.net.line_picks(l).is_empty() && a.w.net.check_line(l).is_ok(), "{what}: no pick, runs");
+        assert!(stand_in_of(&a.w.net,l).is_empty() && a.w.net.check_line(l).is_ok(), "{what}: no pick, runs");
         // a plain click's pick (the other leg) is a platform: off, the stop is served one way; on again, both stops
         let l = new_line(&mut a, &[p, q]);
         assert_eq!(a.add_stop(l, s), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: picked");
         assert_eq!(a.platform_stop(l, n, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(false)), "{what}: pick off");
-        assert!(!a.w.net.line_stops(l).contains(&n) && a.w.net.line_picks(l).is_empty(), "{what}: no pick");
+        assert!(!a.w.net.line_stops(l).contains(&n) && stand_in_of(&a.w.net,l).is_empty(), "{what}: no pick");
         assert_eq!(a.platform_stop(l, n, 2, 255), 0, "{what}: {}", a.issues());
         assert_eq!((on(&a, l, s, 2), on(&a, l, n, 2)), (Some(true), Some(true)), "{what}: pick on again");
         // the stop off with its pick kept: the pick becomes the stop
@@ -1071,7 +1071,7 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
             let l = new_line(&mut a, stops);
             let d = a.w.net.line_data(l).unwrap();
             let Some((path, Some(back))) = super::crossovers::CycleInput::route_edit(&a.w.net, l, &d) else { continue };
-            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &path, d.rules(l), &d.picks), "{what}");
+            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
             let ops = vec![Op::Line { id: l, data: Some(LineData { path, ..d }) }, Op::Back { id: l, back: Some(back.clone()) }];
             assert_eq!(a.run(Op::Batch(ops)), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");

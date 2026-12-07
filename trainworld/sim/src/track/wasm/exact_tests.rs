@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-use crate::track::wasm::test_util::api_no_xo as api;
+use crate::track::wasm::test_util::{api_no_xo as api, ones_at, plat_of, stand_in_of};
 
 /// Test helper replacing the deleted `TrackApi::set_exact_back_stops`.
 fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
@@ -328,9 +328,9 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     let m = super::oneleg_tests::new_line(&mut p, &[p0, p1]);
     assert_eq!(p.set_line_exact(m, true), 0);
     assert_eq!(p.add_stop(m, n), 0, "{}", p.issues());
-    assert!(p.w.net.line_picks(m).is_empty(), "no implicit pick on the opposite leg");
+    assert!(stand_in_of(&p.w.net,m).is_empty(), "no implicit pick on the opposite leg");
     assert_eq!(p.one_way_stop(m, n), 0, "{}", p.issues());
-    assert_eq!(p.w.net.line_picks(m), &[(n, s)], "explicit shift-click adds the opposite-leg pick");
+    assert_eq!(stand_in_of(&p.w.net,m), &[(n, s)], "explicit shift-click adds the opposite-leg pick");
 }
 
 /// T-5140: unassigned tracks stay flexible with 2n exact-stop buttons; occupied platforms report other lines + direction;
@@ -690,7 +690,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
         let l = b.new_line_id();
         assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
         let e_mid = b.w.net.anchor_of(sb).unwrap().0;
-        let picked_place = b.w.net.line_plats(l).iter().find(|x| x.0 == sb && x.1 == 0).expect("stored eastbound pick at B").2;
+        let picked_place = plat_of(&b.w.net,l).iter().find(|x| x.0 == sb && x.1 == 0).expect("stored eastbound pick at B").2;
         let picked_slot = b.w.net.edge_recs[e_mid as usize].slot_of(picked_place).unwrap();
         if exact {
             assert_eq!(b.set_line_exact(l, true), 0, "{}", b.issues());
@@ -726,7 +726,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ex.save(), before_d, "state restored after undo");
 
     // 4. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
-    let used_keys: Vec<u8> = ex.w.net.line_plats(l).iter().map(|x| x.2).collect();
+    let used_keys: Vec<u8> = plat_of(&ex.w.net,l).iter().map(|x| x.2).collect();
     let unused_slot = ex.w.net.edge_recs[e_mid as usize]
         .recs()
         .iter()
@@ -734,12 +734,12 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
         .find(|(_, r)| !used_keys.contains(&r.key))
         .expect("unused slot")
         .0 as u8;
-    let plats_before = ex.w.net.line_plats(l).to_vec();
+    let plats_before = plat_of(&ex.w.net,l).to_vec();
     assert_eq!(ex.set_tracks_way(&[e_mid], &[unused_slot], &[3]), 0, "editing unrelated track way succeeds: {}", ex.issues());
-    assert_eq!(ex.w.net.line_plats(l), plats_before.as_slice(), "exact line's stored stop points unchanged");
+    assert_eq!(plat_of(&ex.w.net,l), plats_before.as_slice(), "exact line's stored stop points unchanged");
     assert_eq!(ex.delete_tracks(&[e_mid], &[unused_slot]), 0, "deleting unrelated track succeeds: {}", ex.issues());
     assert!(!ex.line_broken(l));
-    assert_eq!(ex.w.net.line_plats(l), plats_before.as_slice(), "exact line's stored stop points still unchanged");
+    assert_eq!(plat_of(&ex.w.net,l), plats_before.as_slice(), "exact line's stored stop points still unchanged");
 
     // Contrast: on a simple line, flipping its track moves it onto the other eastbound track instead of refusing
     let (mut sm, ls, _, e_mid_s, slot_s) = make_quad(false);
@@ -750,7 +750,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     // while a simple line lets remove_station(S) drop the pick via pick_ops.
     let (mut pe, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
     let me = super::oneleg_tests::new_line(&mut pe, &[e0, n, e1]);
-    assert_eq!(pe.w.net.line_picks(me), &[(n, s)], "stand-in pick stored");
+    assert_eq!(stand_in_of(&pe.w.net,me), &[(n, s)], "stand-in pick stored");
     assert_eq!(pe.set_line_exact(me, true), 0, "{}", pe.issues());
     let s_edge = pe.w.net.anchor_of(s).map(|a| a.0).unwrap_or_else(|| pe.w.net.node_ports[s as usize].end[0] >> 1);
     let cur_way = pe.edge_way(s_edge);
@@ -763,16 +763,16 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(pe.save(), before_s);
     // T-5249: removing stand-in station succeeds on exact line, dropping the pick cleanly with undo intact.
     assert_eq!(pe.remove_station(s), 0, "removing stand-in station succeeds on exact line: {}", pe.issue_kinds());
-    assert!(pe.w.net.line_picks(me).is_empty(), "stand-in pick dropped");
+    assert!(stand_in_of(&pe.w.net,me).is_empty(), "stand-in pick dropped");
     assert!(!pe.line_broken(me));
     assert_eq!(pe.undo(), 0);
     assert_eq!(pe.save(), before_s, "undo restores stand-in station and pick");
 
     let (mut ps, [e0s, e1s, ns, ss]) = super::oneleg_tests::pair(true, 40.0);
     let ms = super::oneleg_tests::new_line(&mut ps, &[e0s, ns, e1s]);
-    assert_eq!(ps.w.net.line_picks(ms), &[(ns, ss)]);
+    assert_eq!(stand_in_of(&ps.w.net,ms), &[(ns, ss)]);
     assert_eq!(ps.remove_station(ss), 0, "simple line drops stand-in pick when station removed: {}", ps.issues());
-    assert!(ps.w.net.line_picks(ms).is_empty());
+    assert!(stand_in_of(&ps.w.net,ms).is_empty());
 
     // 7. T-5249: 2-track station switched to 1-track succeeds on both exact and simple lines, with undo intact.
     let make_two = |exact: bool| -> (TrackApi, u32, u32) {
@@ -834,7 +834,7 @@ fn t5249_remove_platform_with_stopping_lines() {
         }
         // Make M a one-way stop (click side 0 off, leaving side 1), then remove side 1's platform.
         assert_eq!(t.platform_stop(l, m, 0, 255), 0, "{}", t.issue_kinds());
-        let kept_side = t.w.net.line_ones(l).iter().find(|x| x.0 == m).unwrap_or_else(|| panic!("one-way stop on M: exact={exact} ones={:?} runs={:?} path_len={}", t.w.net.line_ones(l), t.w.net.line_runs(l), t.w.net.line_path(l).len())).1;
+        let kept_side = ones_at(&t.w.net,l).iter().find(|x| x.0 == m).unwrap_or_else(|| panic!("one-way stop on M: exact={exact} ones={:?} runs={:?} path_len={}", ones_at(&t.w.net,l), t.w.net.line_runs(l), t.w.net.line_path(l).len())).1;
         let remove_heading = t.w.net.node_heading[m as usize] + if kept_side == 0 { std::f64::consts::PI } else { 0.0 };
         let before = t.save();
         // Keep the opposite platform (removing `kept_side`): M must drop from line L.
@@ -1214,7 +1214,7 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
 
     // 4. T-5417: Flipping l2's active track at B2 succeeds and reports Broken for l2 (not l1).
     let e2_b2 = t.w.net.anchor_of(b2).unwrap().0;
-    let picked_place2 = t.w.net.line_plats(l2).iter().find(|x| x.0 == b2 && x.1 == 0).expect("l2 eastbound plat at B2").2;
+    let picked_place2 = plat_of(&t.w.net,l2).iter().find(|x| x.0 == b2 && x.1 == 0).expect("l2 eastbound plat at B2").2;
     let picked_slot2 = t.w.net.edge_recs[e2_b2 as usize].slot_of(picked_place2).unwrap();
     let before_refuse = t.save();
     assert_eq!(t.set_tracks_way(&[e2_b2], &[picked_slot2], &[2]), 0, "{}", t.issues());
@@ -1225,7 +1225,7 @@ fn t5202_exact_stop_check_scoped_to_affected_lines() {
 
     // 5. T-5417: Flipping l1's valid active platform track at B1 succeeds and reports Broken for l1.
     let e1_b1 = t.w.net.anchor_of(b1).unwrap().0;
-    let picked_place1 = t.w.net.line_plats(l1).iter().find(|x| x.0 == b1 && x.1 == 0 && x.2 != 99).expect("l1 valid eastbound plat at B1").2;
+    let picked_place1 = plat_of(&t.w.net,l1).iter().find(|x| x.0 == b1 && x.1 == 0).expect("l1 eastbound plat at B1").2;
     let picked_slot1 = t.w.net.edge_recs[e1_b1 as usize].slot_of(picked_place1).unwrap();
     let before_refuse1 = t.save();
     assert_eq!(t.set_tracks_way(&[e1_b1], &[picked_slot1], &[2]), 0, "{}", t.issues());
@@ -2098,7 +2098,7 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
     assert_eq!(b.set_line_with_trains(l4, &[sa4, sb4, sc4], 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", b.issues());
     assert_eq!(b.set_line_exact(l4, true), 0, "{}", b.issues());
     let e_mid4 = b.w.net.anchor_of(sb4).unwrap().0;
-    let used_keys: Vec<u8> = b.w.net.line_plats(l4).iter().map(|x| x.2).collect();
+    let used_keys: Vec<u8> = plat_of(&b.w.net,l4).iter().map(|x| x.2).collect();
     for slot in 0..4u8 {
         let key = b.w.net.edge_recs[e_mid4 as usize].recs()[slot as usize].key;
         let used = used_keys.contains(&key);

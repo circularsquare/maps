@@ -434,7 +434,7 @@ fn lrw2_round_trips_return_via_beside_picked_station() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.add_stop(l, e), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_picks(l), &[(e, w)]);
+    assert_eq!(crate::track::wasm::test_util::stand_in_of(&a.w.net, l), &[(e, w)]);
     let (back_stops, back_path) = a.w.net.back_run(l).expect("return run");
     assert_eq!(back_stops, vec![q, w, p], "return stops at picked stand-in W");
 

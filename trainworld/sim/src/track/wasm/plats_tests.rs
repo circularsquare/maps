@@ -5,7 +5,7 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
-use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near, ones_at, plat_of, stand_in_of};
 
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
@@ -230,7 +230,7 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
     assert_ne!(k1, k2, "the second line ends on another platform");
     for (l, k) in [(l1, k1), (l2, k2)] {
         assert!(runs(&a, l), "line {l} runs");
-        assert!(a.w.net.line_plats(l).contains(&(t, from_w, k)), "line {l}'s pick is where it stops: {:?}", a.w.net.line_plats(l));
+        assert!(plat_of(&a.w.net, l).contains(&(t, from_w, k)), "line {l}'s pick is where it stops: {:?}", plat_of(&a.w.net, l));
     }
 }
 
@@ -298,7 +298,7 @@ fn plat_rows(a: &TrackApi, l: u32, n: u32) -> Vec<(u8, bool, u8, f64)> {
 
 /// The platform key line `l` stops at at `n` for the trains arriving by `side`: its pick.
 fn pick_at(a: &TrackApi, l: u32, n: u32, side: u8) -> Option<u8> {
-    a.w.net.line_plats(l).iter().find(|x| (x.0, x.1) == (n, side)).map(|x| x.2)
+    plat_of(&a.w.net, l).iter().find(|x| (x.0, x.1) == (n, side)).map(|x| x.2)
 }
 
 /// T-4773 (notes/T-4758.md, stage 3): at the end of a line on four tracks there is one button per platform, on the side
@@ -539,7 +539,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
                 "with_loop={with_loop} exact={exact}: clicking interior return-side platform must succeed: {}",
                 a.issues()
             );
-            assert!(a.w.net.line_ones(l).contains(&(nm, ret_side)), "with_loop={with_loop} exact={exact}: ones keeps return side");
+            assert!(ones_at(&a.w.net, l).contains(&(nm, ret_side)), "with_loop={with_loop} exact={exact}: ones keeps return side");
 
             // Run 0 must stay on the straight bypass (never detouring around the loop to reach M from the return side).
             let fwd = a.w.net.line_path(l);
@@ -553,7 +553,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             }
 
             // Run 1 must serve M on the clicked return side.
-            let (_, back) = a.w.net.back_run_with(a.w.net.line_stops(l), fwd, a.w.net.line_rules(l), a.w.net.line_picks(l)).expect("return run");
+            let (_, back) = a.w.net.back_run_with(a.w.net.line_stops(l), fwd, a.w.net.line_rules(l), &stand_in_of(&a.w.net, l)).expect("return run");
             assert!(
                 a.w.net.path_serves(&back, nm, &[(nm, ret_side)]),
                 "with_loop={with_loop} exact={exact}: return run must serve M on clicked side {ret_side}"

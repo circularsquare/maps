@@ -6,7 +6,7 @@ use crate::track::net::PathEntry;
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge};
-use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, plat_of};
 
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;
@@ -573,18 +573,18 @@ fn t4772_lines_keep_their_platforms_at_an_aa_station() {
     let at = a.w.net.anchor_at(wx, 1000.0, 0);
     let t = anchor(&mut a, wx, 1000.0, 0, at);
     let l1 = line(&mut a, &[w, s, e]);
-    assert!(a.w.net.line_plats(l1).is_empty(), "one platform each way: no pick");
+    assert!(plat_of(&a.w.net,l1).is_empty(), "one platform each way: no pick");
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(runs(&a, l1));
-    assert_eq!(a.w.net.line_plats(l1), &[(s, 0, k1)], "line 1 keeps the platform it stopped at, as its pick");
+    assert_eq!(plat_of(&a.w.net,l1), &[(s, 0, k1)], "line 1 keeps the platform it stopped at, as its pick");
     let l2 = line(&mut a, &[w, s, e]);
     assert!(runs(&a, l2));
-    let other = a.w.net.line_plats(l2).to_vec();
+    let other = plat_of(&a.w.net,l2).to_vec();
     assert!(matches!(other[..], [(x, 0, k)] if x == s && k != k1), "line 2 takes the other platform: {other:?}");
     assert_eq!(a.add_stop(l1, t), 0, "{}", a.issues());
     assert!(a.w.net.line_stops(l1).contains(&t) && runs(&a, l1));
-    assert_eq!(a.w.net.line_plats(l1), &[(s, 0, k1)], "line 1 still at its own platform");
-    assert_eq!(a.w.net.line_plats(l2), &other[..], "line 2 untouched");
+    assert_eq!(plat_of(&a.w.net,l1), &[(s, 0, k1)], "line 1 still at its own platform");
+    assert_eq!(plat_of(&a.w.net,l2), &other[..], "line 2 untouched");
 }
 
 /// T-4797: X - M - Y as two pieces of 4 tracks running A A B B, a station at M by slot on all four (the two it names

@@ -968,6 +968,7 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
 /// conversion, and round-trips save -> load -> save byte for byte.
 #[test]
 fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
+    use crate::track::wasm::test_util::{plat_of, stand_in_of};
     use crate::track::wasm::TrackApi;
 
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -1014,16 +1015,18 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[t0, s_east, t1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
     assert_eq!(a.w.net.line_stops(l), &[t0, s_east, t1]);
-    assert_eq!(a.w.net.line_picks(l), &[(s_east, stand_in)]);
+    assert_eq!(stand_in_of(&a.w.net, l), &[(s_east, stand_in)]);
     let places = a.w.net.side_places(stand_in, 1);
     assert_eq!(places.len(), 2);
-    let initial = a.w.net.line_plats(l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2);
+    let initial = plat_of(&a.w.net, l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2);
     let first_place = initial.expect("stand-in platform pick kept by plats_now");
     let other_place = *places.iter().find(|&&p| p != first_place).unwrap();
+    // (read from the runs as stored: a decode leaves the platforms a side has to the derive)
+    let picked = |net: &crate::track::net::Network| net.line_runs(l).iter().flatten().any(|s| (s.node, s.side, s.place) == (stand_in, 1, Some(other_place)));
 
     // Move the stand-in's platform pick to the other westbound platform via platform_stop.
     assert_eq!(a.platform_stop(l, stand_in, 1, other_place as u32), 0, "{}", a.issue_kinds());
-    assert!(a.w.net.line_plats(l).contains(&(stand_in, 1, other_place)), "pick moved on stand-in: {:?}", a.w.net.line_plats(l));
+    assert!(plat_of(&a.w.net, l).contains(&(stand_in, 1, other_place)), "pick moved on stand-in: {:?}", plat_of(&a.w.net, l));
 
     // Encode writes LPF2 (after LSS1) and no LPF1, decodes cleanly with 0 unread, and round-trips bit-for-bit.
     let raw = encode(&a.w.net);
@@ -1035,7 +1038,7 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     }
     let (decoded, unread) = decode_read(&raw).unwrap();
     assert_eq!(unread, 0);
-    assert!(decoded.line_plats(l).contains(&(stand_in, 1, other_place)));
+    assert!(picked(&decoded));
     assert_eq!(encode(&decoded), raw, "decode -> encode bit-identical");
 
     // Full TrackApi save -> load -> save parity, preserving the chosen stand-in platform.
@@ -1043,14 +1046,14 @@ fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
     assert_eq!(TrackApi::save_unread(&saved), 0);
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&saved));
-    assert!(b.w.net.line_plats(l).contains(&(stand_in, 1, other_place)), "stand-in pick survived load: {:?}", b.w.net.line_plats(l));
+    assert!(plat_of(&b.w.net, l).contains(&(stand_in, 1, other_place)), "stand-in pick survived load: {:?}", plat_of(&b.w.net, l));
     assert_eq!(b.save(), saved, "save -> load -> save parity");
 
     // Frame conversion preserves the stand-in pick too.
     let lcc = convert_frame(&raw, FrameKind::Lcc).unwrap();
     let (lcc_net, lcc_unread) = decode_read(&lcc).unwrap();
     assert_eq!(lcc_unread, 0);
-    assert!(lcc_net.line_plats(l).contains(&(stand_in, 1, other_place)));
+    assert!(picked(&lcc_net));
 }
 
 /// T-4910: an older save with `LPF1` (stops-index format) still decodes with 0 unread at both its old level and the
@@ -1070,7 +1073,7 @@ fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
     let (t0, mid, t1) = (find_st("W"), find_st("Mid"), find_st("E"));
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[t0, mid, t1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
-    let want = a.w.net.line_plats(l).to_vec();
+    let want = crate::track::wasm::test_util::plat_of(&a.w.net, l);
     assert!(!want.is_empty());
 
     // Strip LPF2 and splice a legacy LPF1 block right before LFC1 (after LPX1), keyed by stop index in `stops`.
@@ -1190,6 +1193,7 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
 /// preserves the parent's picks, and re-saves as a plain line without `LTW1` or `LTW2`.
 #[test]
 fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
+    use crate::track::wasm::test_util::plat_of;
     use crate::track::wasm::TrackApi;
 
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -1209,7 +1213,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     assert_eq!(a.set_line_with_trains(l, &stops, 3, 2, 1, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
     let t = a.new_line_id();
     assert_eq!(a.set_line_with_trains(t, &stops, 3, 2, 1, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
-    let want_l_plats = a.w.net.line_plats(l).to_vec();
+    let want_l_plats = plat_of(&a.w.net, l);
     assert!(!want_l_plats.is_empty(), "parent has platform picks on the 4-track stations");
 
     // Build the exact byte shape written by pre-T-5005 LTW1 builds: both lines encoded with their
@@ -1250,7 +1254,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     assert!(b.load(&twin_bytes), "TrackApi::load succeeds");
     assert!(b.w.net.line_ok(l) && !b.w.net.line_ok(t));
     assert_eq!(b.w.net.line_trains[l as usize], Some([6, 4, 2]));
-    assert_eq!(b.w.net.line_plats(l), &want_l_plats[..]);
+    assert_eq!(plat_of(&b.w.net, l), want_l_plats);
 
     // Re-saving writes neither LTW1 nor LTW2 and has 0 unread.
     let resaved = b.save();

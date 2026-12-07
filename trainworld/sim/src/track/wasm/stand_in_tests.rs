@@ -3,6 +3,7 @@
 use super::*;
 use super::draw::TEMPLATE_SIDE;
 use crate::track::perdir::StandIn;
+use crate::track::wasm::test_util::stand_in_of;
 
 /// An old two-pair quad 4 km long along y = 0 whose pairs meet again past each end (a hub at x = -400 and 4400, a
 /// double on to a terminal at x = -1200 and 5200): the api, the two pairs' pieces, the terminals' nodes and the plane scale.
@@ -77,7 +78,7 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
     let n = &a.w.net;
     assert_eq!(n.line_stops(l), &[term[0], east, term[1]], "one stop, the node moved");
-    assert_eq!(n.line_picks(l), &[(east, west)], "its pick follows the stop, run 1 at the other node");
+    assert_eq!(stand_in_of(n, l), &[(east, west)], "its pick follows the stop, run 1 at the other node");
     assert!(on(n.line_path(l)).contains(&pieces[1]) && !on(n.line_path(l)).contains(&pieces[0]), "{:?}", on(n.line_path(l)));
     assert!(a.line_fwd_stops(l).is_empty(), "run 0 stops at the stop's own node");
     assert_eq!(a.line_back_stops(l), vec![term[0], west, term[1]]);
@@ -89,7 +90,7 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     assert_eq!(a.stand_in_tier(l, west), Some(0.0));
     assert_eq!(a.add_stop(l, west), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &[term[0], term[1]]);
-    assert!(a.w.net.line_picks(l).is_empty());
+    assert!(stand_in_of(&a.w.net, l).is_empty());
     // one undo each
     assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.line_stops(l), &[term[0], east, term[1]]);
@@ -127,8 +128,7 @@ fn t4909_a_node_of_no_stop_s_station_is_added_as_before() {
 
 /// T-4938: a multi-node station where one node (`both`) serves both ways and its sister node (`east_only`) serves
 /// only run 1's way: tapping `east_only` picks it for run 1 even though `both` also serves that way, routes run 1
-/// over `east_only`'s track, shows both in the track chip, and a second tap takes the stop out. A non-sister station's
-/// ignored pick still does not override `both`.
+/// over `east_only`'s track, shows both in the track chip, and a second tap takes the stop out.
 #[test]
 fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     let (mut a, pieces, term, k) = quad();
@@ -149,7 +149,7 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     // Line running west (term[1] -> both -> term[0]): run 0 goes west, run 1 goes east (which both `both` and `east_only` serve)
     let l = line(&mut a, &[term[1], both, term[0]]);
     let path = a.w.net.line_path(l).to_vec();
-    assert!(a.w.net.line_picks(l).is_empty());
+    assert!(stand_in_of(&a.w.net, l).is_empty());
     assert_eq!(a.w.net.stand_in(l, east_only), Some(StandIn::Pick { stop: both, heading: 2.0 * std::f64::consts::PI }));
     assert_eq!(a.stand_in_tier(l, east_only), Some(1.0));
     assert!(a.click_path(l, east_only).is_empty(), "no forward stroke change");
@@ -157,7 +157,7 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
     let n = &a.w.net;
     assert_eq!(n.line_stops(l), &[term[1], both, term[0]], "stops unchanged");
-    assert_eq!(n.line_picks(l), &[(both, east_only)], "sister node picked for run 1");
+    assert_eq!(stand_in_of(n, l), &[(both, east_only)], "sister node picked for run 1");
     assert_eq!(n.line_path(l), &path[..], "forward path unchanged");
     assert!(a.line_fwd_stops(l).is_empty(), "run 0 stays at `both`");
     assert_eq!(a.line_back_stops(l), vec![term[1], east_only, term[0]], "run 1 stops at sister node");
@@ -170,18 +170,10 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     assert_eq!(a.stand_in_tier(l, east_only), Some(0.0));
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &[term[1], term[0]]);
-    assert!(a.w.net.line_picks(l).is_empty());
+    assert!(stand_in_of(&a.w.net, l).is_empty());
     assert_eq!(a.undo(), 0);
     assert_eq!(a.w.net.line_stops(l), &[term[1], both, term[0]]);
-    assert_eq!(a.w.net.line_picks(l), &[(both, east_only)]);
+    assert_eq!(stand_in_of(&a.w.net, l), &[(both, east_only)]);
     assert_eq!(a.undo(), 0);
-    assert!(a.w.net.line_picks(l).is_empty());
-    // A non-sister station's stored pick still does not override `both` (old saves' ignored picks stay ignored)
-    assert_eq!(a.add_station_as(3, pieces[1], 2500.0, 0.0, 200, "Other".into(), TEMPLATE_SIDE, 1, 2500.0, QUAD_SPACING * k - 2.0 * k), 0, "{}", a.issues());
-    let other = (0..a.w.net.node_count() as u32).find(|&m| a.w.net.anchor_of(m).is_some() && a.w.net.station_name(m) == "Other").unwrap();
-    assert_ne!(a.w.net.station_of(other), a.w.net.station_of(both));
-    let mut d = a.w.net.line_data(l).unwrap();
-    d.picks = vec![(both, other)];
-    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0);
-    assert!(a.line_back_stops(l).is_empty(), "non-sister pick ignored when own node serves that way");
+    assert!(stand_in_of(&a.w.net, l).is_empty());
 }

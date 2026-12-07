@@ -1,6 +1,8 @@
 //! T-5490: helpers the track tests share: the api a test starts from, the route tool's ends, and lookups by place.
 
 use super::TrackApi;
+use crate::track::net::Network;
+use crate::track::runs::ones_of;
 
 #[path = "scenes.rs"]
 pub(crate) mod scenes;
@@ -66,4 +68,30 @@ pub(crate) fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
 /// Every live piece.
 pub(crate) fn live(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
+}
+
+// The three readers below read line `l`'s runs, so a test asserts the stop the train makes rather than a stored copy
+// worked out from it (T-5679).
+
+/// Line `l`'s stand-ins: `(station listed, node stopped at)` for each stop made at another node than its station's,
+/// run 0's first, each pair once.
+pub(crate) fn stand_in_of(net: &Network, l: u32) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = vec![];
+    for s in net.line_runs(l).iter().flatten().filter(|s| s.serves != s.node) {
+        if !out.contains(&(s.serves, s.node)) {
+            out.push((s.serves, s.node));
+        }
+    }
+    out
+}
+
+/// Line `l`'s platform picks: `(node, side, place)` where it stops at one of 2 or more platforms on that side, the
+/// first for each node and side.
+pub(crate) fn plat_of(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
+    net.runs_plats(net.line_runs(l), false)
+}
+
+/// Line `l`'s one-way stops: `(station, side)` for each station a player can make one-way that only one run stops at.
+pub(crate) fn ones_at(net: &Network, l: u32) -> Vec<(u32, u8)> {
+    ones_of(net, net.line_runs(l), net.line_one_way[l as usize])
 }
