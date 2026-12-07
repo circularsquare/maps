@@ -13,7 +13,7 @@ bars); the network takes the line colours ([ui-map.md](ui-map.md)).
   map container inherits it rather than MapLibre's Helvetica) [T-101]. Few font sizes and weights:
   3 sizes and 2 weights at most (the T-009 mock's, `mock/`). The basemap's labels are Zen Maru
   Gothic, Regular only, faint grey, from glyph tiles hosted beside the app (`app/public/fonts/`, `pipeline/glyphs.py`,
-  Noto Sans merged in for other scripts); kana and kanji are drawn in the system font for now
+  Noto Sans merged in for every other script, Greek and Cyrillic included, so a word never mixes the two; Zen Maru's Latin is extended with the Vietnamese, Latin Extended-A and Romanian letters it lacked by `pipeline/zenmaru_ext.py`); kana and kanji are drawn in the system font for now
   [T-057, notes/T-056.md].
 - **Few colour tokens**: background, text, one accent, plus `--bad`, `--warn` and `--yellow` for warnings, as
   CSS variables (`ui/style.css`); everything else is mixed from them, so a theme is a token swap.

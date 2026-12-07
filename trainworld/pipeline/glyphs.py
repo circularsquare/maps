@@ -3,10 +3,13 @@
     ..\\venv\\Scripts\\python.exe pipeline\\glyphs.py
 
 writes app/public/fonts/Zen Maru Gothic Regular,Noto Sans Regular/{start}-{end}.pbf, the font stack
-basemap.ts gives every basemap label. Each file holds Zen Maru Gothic's glyphs for its 256
-codepoints and, for codepoints Zen Maru lacks (Arabic, Devanagari, Thai...), OpenFreeMap's
-Noto Sans Regular glyphs, the font the Positron style used before. MapLibre fetches one file per
-stack and range, so the fallback has to live inside the file.
+basemap.ts gives every basemap label (the name stays, so the app needs no change). Latin letters,
+digits, punctuation and symbols come from our extended Zen Maru Gothic (pipeline/zenmaru_ext.py,
+T-5597: every Vietnamese, Latin Extended-A and Romanian letter added); every other script comes
+wholly from OpenFreeMap's Noto Sans Regular, the font the Positron style used before. Zen Maru has
+Greek and Russian Cyrillic but not Ukrainian, Serbian or polytonic letters, so taking those scripts
+from it would mix two fonts inside one word. MapLibre fetches one file per stack and range, so the
+fallback has to live inside the file.
 
 Left out, because MapLibre never fetches them:
 - ranges whose every glyph is one MapLibre draws itself (kana, kanji, hangul and the other
@@ -18,11 +21,12 @@ Ranges neither font has but Protomaps' Noto Sans Regular does (Canadian syllabic
 Buginese, Yijing) are copied from it, so the start menu's world map (Nunavut) logs no 404.
 
 Steps: download the font and its licence and OpenFreeMap's Noto ranges (cached in
-data/raw/glyphs/, 39 MB), run `build_pbf_glyphs` (Stadia Maps' sdf_font_tools, Rust) to render
-Zen Maru and combine it with Noto (Zen Maru first) in data/work/glyphs/, then copy the ranges
-worth shipping. The tool: `cargo install build_pbf_glyphs --locked`; on Windows its bundled FreeType
-build needs zlib's headers, so set CFLAGS=-I<cargo registry>/libz-sys-*/src/zlib first. Pass its
-path with --tool if it is not on PATH. notes/T-056.md.
+data/raw/glyphs/, 39 MB), build the extended Zen Maru keeping only the scripts above, run
+`build_pbf_glyphs` (Stadia Maps' sdf_font_tools, Rust) to render it and combine it with Noto (Zen
+Maru first) in data/work/glyphs/, then copy the ranges worth shipping. The tool: `cargo install
+build_pbf_glyphs --locked`; on Windows its bundled FreeType build needs zlib's headers, so set
+CFLAGS=-I<cargo registry>/libz-sys-*/src/zlib first (the registry has libz-sys only after a first, failing
+install). Pass its path with --tool if it is not on PATH. notes/T-056.md.
 """
 import argparse
 import json
@@ -34,6 +38,10 @@ import time
 import urllib.parse
 import urllib.request
 
+from fontTools import unicodedata as ud
+
+import zenmaru_ext
+
 HERE = pathlib.Path(__file__).resolve().parent.parent
 RAW = HERE / "data" / "raw" / "glyphs"
 WORK = HERE / "data" / "work" / "glyphs"
@@ -41,6 +49,10 @@ OUT = HERE / "app" / "public" / "fonts"
 
 FONT_URL = "https://github.com/google/fonts/raw/main/ofl/zenmarugothic/"
 FONT_FILE = "ZenMaruGothic-Regular.ttf"
+ZEN = "ZenMaruGothic-TW-Regular"       # build_pbf_glyphs names a font's output folder after its file
+# Scripts whose glyphs come from Zen Maru: Latin, the shared digits, punctuation, symbols and marks, and the Japanese
+# ones (drawn by the browser, never fetched, kept so nothing there changes).
+ZEN_SCRIPTS = {"Latn", "Zyyy", "Zinh", "Hani", "Hira", "Kana"}
 NOTO_OFL_URL = "https://github.com/google/fonts/raw/main/ofl/notosans/OFL.txt"
 NOTO = "Noto Sans Regular"
 NOTO_URL = "https://tiles.openfreemap.org/fonts/{stack}/{range}.pbf"
@@ -113,6 +125,16 @@ def glyph_ids(path):
     return ids
 
 
+def zen_maru(path):
+    """The extended Zen Maru with the code points of every other script unmapped, so Noto draws those."""
+    font = zenmaru_ext.build(RAW / "ttf" / FONT_FILE).font
+    for t in font["cmap"].tables:
+        if t.isUnicode():
+            t.cmap = {cp: g for cp, g in t.cmap.items() if ud.script(cp) in ZEN_SCRIPTS}
+    path.parent.mkdir(parents=True)
+    font.save(path)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tool", default=shutil.which("build_pbf_glyphs") or "build_pbf_glyphs")
@@ -131,10 +153,12 @@ def main():
         shutil.rmtree(WORK)
     WORK.mkdir(parents=True)
     shutil.copytree(RAW / "noto" / NOTO, WORK / NOTO)
-    combos = WORK.parent / "glyph_combinations.json"
-    combos.write_text(json.dumps({STACK: ["ZenMaruGothic-Regular", NOTO]}), encoding="utf-8")
+    zen_maru(WORK / "ttf" / f"{ZEN}.ttf")
+    combos = WORK / "glyph_combinations.json"
+    combos.write_text(json.dumps({STACK: [ZEN, NOTO]}), encoding="utf-8")
     env = {**os.environ, "RAYON_NUM_THREADS": "2"}
-    subprocess.run([args.tool, "-c", str(combos), str(RAW / "ttf"), str(WORK)], check=True, env=env)
+    subprocess.run([args.tool, "-c", str(combos), str(WORK / "ttf"), str(WORK)], check=True, env=env,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     # 3. Ship the ranges MapLibre can ask for.
     out = OUT / STACK
@@ -143,7 +167,7 @@ def main():
     out.mkdir(parents=True)
     shipped = size = zen = 0
     zen_ids = {}
-    for p in (WORK / "ZenMaruGothic-Regular").glob("*.pbf"):
+    for p in (WORK / ZEN).glob("*.pbf"):
         zen_ids[p.name] = set(glyph_ids(p))
     for r in range(256):
         name = f"{r * 256}-{r * 256 + 255}.pbf"
