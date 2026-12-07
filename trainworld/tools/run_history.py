@@ -12,8 +12,8 @@ Sources, all read-only here:
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
                              tasks in `tasks` and still reset them
 Design and review rounds are not tries and never count. The launch row says which a run is ("readonly": "design" |
-"review", tasks.py launch --design / --review), for the row itself and for the runner or in-session run paired with it;
-a run with no launch row counts.
+"review", tasks.py launch --design / --review), for the row itself and for the one runner or in-session run paired with
+it, whatever that run is called; a run with no launch row counts.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
 can't reset a count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 
 LAUNCHES = os.path.join("notes", "launches.jsonl")
 LANDINGS = os.path.join("notes", "landings.jsonl")
+SPAWN_GAP = 300          # seconds from tasks.py launch to its agent starting, for a run not named as its launch is
 
 
 def jsonl(path):
@@ -97,29 +98,28 @@ def _token_span(r):
 
 
 def _launch_run_dist(launch, run):
-    """Seconds between launch and a run's span when they match (name, tree, tasks, time window), else None."""
+    """(not named alike, seconds apart) when the launch could be this run's, lower being likelier, else None. An
+    in-session run's name is often its description, so one under another name matches if it started with the launch."""
     tl = iso_epoch(launch.get("t"))
     t0, t1 = run["t0"], run["t1"]
     if tl is None or t0 is None:
         return None
-    if not (t0 - 3600 <= tl <= max(t1 if t1 is not None else t0 + 5, t0 + 5)):
-        return None
-    if (launch.get("name") or "").lower() != run["name"]:
-        return None
-    l_tree = (launch.get("tree") or "").lower()
-    if run["tree"] and l_tree and l_tree != run["tree"]:
-        return None
     l_tasks = {str(t).strip() for t in (launch.get("tasks") or []) if str(t).strip()}
     if run["tasks"] and l_tasks and not (run["tasks"] & l_tasks):
         return None
-    return abs(tl - t0)
+    gap = abs(tl - t0)
+    l_tree = (launch.get("tree") or "").lower()
+    if ((launch.get("name") or "").lower() == run["name"] and not (run["tree"] and l_tree and l_tree != run["tree"])
+            and t0 - 3600 <= tl <= max(t1 if t1 is not None else t0 + 5, t0 + 5)):
+        return False, gap
+    return (True, gap) if gap <= SPAWN_GAP else None
 
 
-def _pair(launches, spans):
-    """{span index: launch index}, one to one, nearest pairs first: a run belongs to the launch nearest it, so a design or
-    review launch can't excuse a build run that has a launch of its own."""
+def _pair(launches, spans, named_only=False):
+    """{span index: launch index}, one to one, likeliest pairs first: a run belongs to its own launch, so a design or
+    review launch can't excuse a build run that has one."""
     pairs = sorted((d, i, j) for i, s in enumerate(spans) for j, l in enumerate(launches)
-                   if (d := _launch_run_dist(l, s)) is not None)
+                   if (d := _launch_run_dist(l, s)) is not None and not (named_only and d[0]))
     out, used = {}, set()
     for _, i, j in pairs:
         if i not in out and j not in used:
@@ -128,10 +128,13 @@ def _pair(launches, spans):
     return out
 
 
-def _marked(runs, span, launches):
-    """The runs, each carrying its launch row's `readonly`: neither a runner nor an in-session agent records its own."""
-    kinds = {i: readonly_kind(launches[j]) for i, j in _pair(launches, [span(r) for r in runs]).items()}
-    return [{**r, "readonly": kinds[i]} if kinds.get(i) else r for i, r in enumerate(runs)]
+def _marked(runners, tokens, launches):
+    """(runners, tokens), each run carrying its launch row's `readonly`: neither a runner nor an in-session agent records
+    its own. Paired together, as a launch starts only one of them."""
+    spans = [_runner_span(r) for r in runners] + [_token_span(r) for r in tokens]
+    kinds = {i: readonly_kind(launches[j]) for i, j in _pair(launches, spans).items()}
+    out = [{**r, "readonly": kinds[i]} if kinds.get(i) else r for i, r in enumerate(runners + tokens)]
+    return out[:len(runners)], out[len(runners):]
 
 
 def _pid_alive(pid):
@@ -191,7 +194,7 @@ def _landing_tasks(row):
 
 def _drop_stopped_launches(launches, stopped):
     """Exclude launches.jsonl entries whose corresponding state.json run ended 'stopped'."""
-    used = set(_pair(launches, [_runner_span(r) for r in stopped]).values())
+    used = set(_pair(launches, [_runner_span(r) for r in stopped], named_only=True).values())
     return [launch for i, launch in enumerate(launches) if i not in used]
 
 
@@ -214,9 +217,8 @@ def folded_ids(root):
 def sources(root):
     """The files history() counts from, read once for a caller that asks about many tasks."""
     launches = jsonl(os.path.join(root, LAUNCHES))
-    return {"landings": jsonl(os.path.join(root, LANDINGS)),
-            "runners": _marked(_all_runner_runs(root), _runner_span, launches),
-            "tokens": _marked(jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), _token_span, launches),
+    runners, tokens = _marked(_all_runner_runs(root), jsonl(os.path.join(root, "notes", "agent-tokens.jsonl")), launches)
+    return {"landings": jsonl(os.path.join(root, LANDINGS)), "runners": runners, "tokens": tokens,
             "launches": launches, "folds": folded_ids(root)}
 
 

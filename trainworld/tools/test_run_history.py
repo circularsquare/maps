@@ -123,6 +123,33 @@ class History(Fixture):
         self.assertEqual((h["runs"], h["hours"]), (1, 0.5))
 
 
+    def test_review_run_under_another_name_is_not_counted(self):
+        def launch(name, t, **kw):
+            run_history.append(str(self.root / run_history.LAUNCHES),
+                               {"t": f"2026-12-07T{t}Z", "name": name, "tasks": ["T-1"], "tree": name, **kw})
+
+        def token(name, start):
+            run_history.append(str(self.root / "notes" / "agent-tokens.jsonl"), {
+                "task": "T-1", "name": name, "minutes": 6, "start": f"2026-12-07T{start}Z", "at": f"2026-12-07T{start}Z"})
+
+        # T-5490's case: the token row is named from the agent's description
+        launch("helpers-diagnosis", "01:41:01", readonly="review")
+        token("T-1 run-3 diagnosis (read-only)", "01:41:16")
+        h = run_history.history(str(self.root), ["T-1"])
+        self.assertEqual((h["runs"], h["hours"]), (0, 0.0))
+        # the review's launch excuses one run only, and none that starts long after it
+        token("second agent", "01:42:00")
+        token("later agent", "03:00:00")
+        self.assertEqual(run_history.history(str(self.root), ["T-1"])["runs"], 2)
+        # nearer to a build launch than to a review's: the build's
+        launch("rev", "05:00:00", readonly="review")
+        launch("build", "05:01:00")
+        token("reading it over", "05:00:10")
+        token("fixing it", "05:01:10")
+        h = run_history.history(str(self.root), ["T-1"])
+        self.assertEqual((h["runs"], h["hours"]), (3, 0.3))
+
+
 class RetryGate(Fixture):
     def launch(self, diagnosis=None, task="T-1", name="fix-a", anita_ok=None):
         buf = io.StringIO()
