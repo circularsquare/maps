@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session 87ff5e5a-b92d-4dec-920d-c5d7e28b55bc, name maps-3c, account 1, since 2026-12-07 03:02
-Updated: 2026-12-07 07:31
+Updated: 2026-12-07 08:13
 ## In flight (maps-52, handing over at 2026-12-07 03:01)
 Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figure diff perms, T-5586 board split, T-5593 ports any shore, T-5575 design rounds, T-5598 worker wildcards, T-5587 gate warns, T-5580 pair figures, T-5578 track ends, T-5590 scene library, T-5565 bus speeds (new save level), T-5583 port-rule hooks, T-5581 panel Vietnamese font, T-5573+T-5588 long trips power 8, T-5591+T-5546 station flip. brief.py --invariant now uses library scenes (her 12-07). Master 2ac2cf9bd.
 - 8800 rebuild at 2ac2cf9bd started 03:00 (snap8800 --live --broken-packs; log in maps-52's scratchpad snapbuild.log). --broken-packs because a few dozen Middle East zones' packs don't fit the committed registry (the main tree's uncommitted game json fits them). After it: write her try list (see Morning).
@@ -17,15 +17,17 @@ Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figu
 
 ## In flight (maps-3c, from 2026-12-07 03:02)
 - Landed this session: T-5596, T-5572 figures, T-5594, T-5579+T-5574, T-5599 stage 1, T-5604 (frozen sim links pipeline/), T-5603 survey, T-5606 (pack cut on valid shapes), T-5607 (review runs keep their flag), T-5605 (one per-row cache list). 8800 at 410d941db (has the track and trip fixes; later landings are pipeline/tooling only).
-- T-5603 + T-5602 landed c4a62519b after 4 rounds (join step for every edit and load; prices read before the join, stations after spreads). 8800 rebuild at c4a62519b running (scratchpad snapbuild2.log). Follow-ups running: platform-walk (T-5610, Opus: join uses the check's walk) and track-rules-r41 (T-5613, Sonnet: R41 row issue and links). T-5612 (scene for the flat-crossing test) open.
+- T-5603 + T-5602 landed c4a62519b after 4 rounds (join step for every edit and load; prices read before the join, stations after spreads). 8800 rebuilt at c4a62519b (07:3x). Follow-ups running: platform-walk (T-5610, Opus: join uses the check's walk) ; T-5613 landed (R41 + E8, rules test unpinned; still 41 of 40 rules). T-5612 (scene for the flat-crossing test) open.
 - T-5609 landed (Iraq: GEOS wrapper, census gate warns). Queue: t5609-iq-plan (relax arf/toz/aam) then t5609-iq (8 rows, ~90 min). Registry in the working tree lacks 111 zones (Iraq 8, Uzbek 26, mad/bar, 75 retired PH/AU zones awaiting successor jobs): runs ship but freezes/commits stay uncommitted until those land. t4659-es parked mad and bar on a gate browser timeout (openPage 240 s; maybe overlapped the 8800 build): requeue once; diagnose if it repeats.
 - iraq-parked (T-5609, Sonnet, --review): why t4656-iq parked 8 Iraq rows.
-- T-5490: at the 6-run ceiling again; diagnosis notes/T-5490-ceiling2-diagnosis.md recommends one relaunch as switch-on-and-sort (Opus, <=2 suite runs, stop past 30 failures). Asked her a-2026-12-07-10; relaunch needs --anita-ok "<her words>" plus --diagnosis. I started a worker past the refusal by mistake and stopped it within seconds (r-e6f6da5c). T-5472 waits on it.
+- T-5490: her OK 12-07 07:50 ("yes fine to continue"). Launch right after T-5610 lands (structural, alone), with --anita-ok "yes fine to continue" + --diagnosis from notes/T-5490-ceiling2-diagnosis.md; brief: switch-on-and-sort only, Opus, <=2 suite runs, stop past 30 failures, accidental setup breaks switched off naming T-5599. T-5472 waits on it.
 - Rebuild queue: runner restarted 04:01 (artifacts/trainworld/rebuildq/runner.log); 15 sim-fault failures requeued; t4647-uz requeued without --rebuild (T-5606); t4686-ph-build requeued (T-5605). Every world_run job had failed 12-06 20:30 to 12-07 03:37 on the frozen-sim fault.
 - T-5571: 23 jobs queued (no Shijiazhuang, Warnes stays its own zone: plan_edit can't run the merge tests), ~530 min of 4-core time.
 - Waiting on her: T-5597 map sheet OK (Neon PASS); T-5600 A + edit-time mirror (a-8); "legs" -> "trips" (a-9); T-5490 relaunch (a-10).
 - My calls: T-5601 folded into T-5603; T-5602 filed P3; T-5603 filed from Neon's FAIL on T-5579 r2 (landed anyway: findings were other edit paths, branch green).
 - Lesson: launch every Agent-tool helper that works on a task with tasks.py launch --review first, or it counts as a try (T-5490's diagnosis did).
+
+- Morning landings: T-5613, T-5614 (only runs that change code count), T-5616 (backfill: T-5490 now 3 tries), T-5617 (trips not legs; i18n diff rebuilt minimal), T-5615 (claude_agent.py resume). platform-walk-r2 (T-5610, perf: walk only stations near touched pieces) running; T-5490 brief ready in my scratchpad (brief-T-5490.md, ids T-5619..T-5622), launch the moment T-5610 lands. T-5618 filed (translation merge rewrites whole files).
 
 ## Next (3 lanes)
 - Track core: land platform-joints-r2 and loop-lengthen -> T-5490 (switch rule checks on, structural, alone; sort failures into groups first; real bugs filed) -> T-5600 build (after Fable on its design) -> T-5472 -> T-5484 -> T-5486/T-5537/T-5475. T-5501 (retire track purpose, ~25 files, structural) alone, last. T-5592 folds into T-5600.
@@ -39,6 +41,12 @@ Landed tonight (maps-52): T-5595 board answers, T-5577 worker-stops, T-5589 figu
 - Not yet told: Zen Maru map sheet OK to land (told at 02:34, in the For you); T-5594 strings + "legs" flag; NYC figure diff for long trips (told: long trips +10.5%, total -0.002%).
 
 ## Her words (2026-12-07)
+- ~08:10: "trip panel: yes would prefer \"trips\" over legs ... is there anything else that neesd me? not just from this session, from any other overnight sessions. and whats the entire list of things we got done overnigth? it seems rather thin." -> T-5617 started (trips); gave full overnight list and every open ask.
+- ~08:05: "please do better! and if in hindsight you realize that something is a review, it coutns as a review." + asked what a block and a worker are and why a blocked worker is ended (answered; T-5616 retro-classifies old runs).
+- ~08:00: "had we not already said earlier that planning only rounds dont coutn as runs? ... why dont we just resume those runs rather than starting new ones?" -> told her the 12-06 rule keyed on launch flags, so unflagged runs (older ones, my own T-5490 diagnosis) still counted; T-5614 keys it on code changed; T-5615 filed: resume a worker stopped by a refused command.
+- ~07:55 on T-5600: "of course its platforms should stay put. isnt that the whole point of the task? yes sure checking is fine, thats not blocking" -> build A + edit-time mirror, after T-5490.
+- ~07:50: "planning runs shouldnt coutn! what the heck? can we make thos enot count? and yes fine to continue." -> T-5490 relaunch OK (after T-5610 lands: structural, alone); T-5614 filed and started: only runs that change code count as tries.
+- Morning ~07:40: "hi good morning! what should i look at first? just woke up so first only anything super high prio" (gave her T-5490 relaunch OK and T-5600 OK only).
 - Never count only what came up in the new tab at a takeover: run `watch.py pending` first and ask the old session for what she told it (6 board answers were lost at this handover; now in docs/orchestrator.md "At takeover start").
 - An ask with no reply from a third party for 5 days is dead: close it (a-45, the timeout player: close 2026-12-12).
 - Border factor fitting before the Europe re-solve. Her idea: drop city-border demand falloff entirely ("randomass borders"); Fable is writing notes/border-falloff-question.md for her.

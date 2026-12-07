@@ -597,14 +597,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From the T-5583 audit check (finding 2): Ports::add and remove shift end but not side or rank, so a later op in the same batch can read a stale side. No wrong case found by hand yet.
   - Goal: Ports::add and remove keep side and rank aligned with end.
 - T-5600 [P1] {L:track-rework} A station's direction should not depend on piece numbering
-  - Context: Design done (notes/T-5600-design.md; Fable review artifacts/trainworld/review/T-5600-fable-review.md): build A, geometry-derived axis from all ends, plus an edit-time mirror so a reshape past north-south never turns a station, and a load-time correction for old saves. Waits on her OK (a-2026-12-07-8); structural, after T-5490.
+  - Context: Her OK 12-07: build A, the axis from where all a station's ends run, plus an edit-time mirror so no edit, including a reshape past due north-south, ever turns a station; old saves get a one-time load correction, checked on the real NYC save and one load of her Asia save. Design: notes/T-5600-design.md, Fable review artifacts/trainworld/review/T-5600-fable-review.md. Structural: after T-5490.
   - Goal: No edit turns a station around unless the player turned it; one rule, not a mirror step per edit.
-- T-5610 [P1] {L:track-rework} Platforms across an unjoinable joint still refuse further joins (taking, 2026-12-07, agent platform-walk)
+- T-5610 [P1] {L:track-rework} Platforms across an unjoinable joint still refuse further joins (taking, 2026-12-07, agent platform-walk-r2)
   - Context: Neon on T-5603 (artifacts/trainworld/gemini/t5603-audit.md finding 2): the platform join looks at the edit's pieces and 1-hop neighbours and stops at the first joint it can't join, while the platform check walks up to 8 hops; a platform crossing an unjoinable joint onto a short piece whose far joint becomes joinable is refused with PlatformJoint.
   - Goal: The join and the check walk the same stretch of a platform, so no edit is refused for a joint the join step could have joined.
-- T-5613 [P3] {L:track-rework} Fix R41's row issue and broken links in track rules (taking, 2026-12-07, agent track-rules-r41)
-  - Context: T-5603's landing (c4a62519b) added R41 to docs/track-rules.md; the landing check reports 41 of 40 rules (target 36 or fewer), 1 row issue and 2 broken links. Fix the row and links, and fold R41 into an existing row if it restates one.
-  - Goal: The track rules check is clean again.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -651,6 +648,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
   - Context: Post-T-5414 1-shot deletion plan (~ -730 net lines, keeping save-decode skip) ready in notes/T-5501-prep.md.
   - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
+- T-5618 [P3] {L:cleanup} Translation merge rewrites whole language files
+  - Context: T-5617 (12-07): merging 14 changed strings rewrote every messages/ and sources/ language file whole (about 47,000 lines changed, keys reordered), which conflicts with any other text change; a helper rebuilt the files with only the changed keys. Find which step (l10n.mjs or the agent) reorders keys and make it keep the file's order and newlines.
+  - Goal: A text change touches only the changed keys in each language file.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

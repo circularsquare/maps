@@ -1,12 +1,5 @@
 [
   {
-    "id": "a-2026-12-07-4",
-    "title": "A design or review round is currently taken",
-    "text": "Ask Anita: A design or review round is currently taken on the orchestrator's label. Do you want a check that makes it count if it changed code? That would be a new rule on what counts, so I haven't built it. (from r-1195abbf T-5575, report)",
-    "since": "2026-12-07",
-    "by": "maps-52"
-  },
-  {
     "id": "a-2026-12-07-5",
     "title": "After Japan, Europe and China are re-solved, should",
     "text": "Ask Anita: After Japan, Europe and China are re-solved, should the rest of the world be re-solved right away with no cut and the default curve (about 2 days of the machine, est.), or should each country take the new rule at its next rebuild? Fable and I would let them follow at their next rebuild. (from r-11d1e5c3 T-5548, report)",
@@ -28,30 +21,16 @@
     "by": "maps-52"
   },
   {
-    "id": "a-2026-12-07-8",
-    "title": "Stations keep their direction (T-5600)",
-    "text": "Right now a station's platforms can swap sides when you edit nearby track, because which way a station faces depends on the order its track pieces were numbered. The fix works the direction out from where the track runs instead. One case is left: if you reshape the track under a station so it swings past due north-south, the station would still flip. Fable's review says this can be closed in the same fix, with nothing new saved: when an edit swings a station past north-south, its platforms and each line's chosen platform are kept where they were. OK to build it that way? I'd say yes. Old saves get a one-time correction when they load. If that went wrong, platforms would show on the wrong tracks and lines would stop running there. I'd check it on your real NYC save before and after, and load your Asia save once too. OK?",
-    "since": "2026-12-07",
-    "by": "maps-3c"
-  },
-  {
-    "id": "a-2026-12-07-9",
-    "title": "Drop the word legs in the trip panel",
-    "text": "Long trips in a selection's trip panel now count both ways, like commutes and everyday trips (landed). The panel calls those both-way counts \"legs\" (\"Commutes 17 legs\", \"1.0k legs\"), and you found \"legs\" confusing. Neon's text review suggests dropping \"legs\" from the whole panel and saying \"trips\", with \"both ways\" in the hover where it matters: \"17 trips\", \"1.0k other long trips\", hover \"1.0k long trips per day between these homes and Philadelphia, both ways\". OK to switch the panel to that? It's a small text-only change.",
-    "since": "2026-12-07",
-    "by": "maps-3c"
-  },
-  {
-    "id": "a-2026-12-07-10",
-    "title": "Relaunch the rule-checks task once (T-5490)",
-    "text": "The task that turns the track rule checks on for all tests hit its 6-try limit again. Three of the six were planning, a review, or a one-minute run blocked by permissions; of the three real tries, two (12-06) drowned in failures from the tests' own setups, and the third fixed those setups and landed. The step that blocked it is gone: the checks' code landed this morning. What's left is small: switch the checks on, run the tests once, sort the failures into a table, delete 2 outdated tests, and switch the other failures off, each naming a filed bug. No fixes in this run; about 30-60 minutes. It stops if more than 30 tests fail. OK to relaunch it once? And OK to switch off tests whose setup breaks a rule by accident, each naming the test-setup task (T-5599), so the checks go on now? I'd say yes to both. The routing rewrite (T-5472) waits on this.",
-    "since": "2026-12-07",
-    "by": "maps-3c"
-  },
-  {
     "id": "a-2026-12-07-11",
     "title": "Let pipeline workers reproduce on real data",
     "text": "A third try on the Iraq geometry fix (T-5609) set off the retry warning. Both earlier tries fixed the code blind: the worker allowlist refused their scripts that would rerun the failing build step on real data (the same happened for the Uzbekistan fix, T-5606), so neither could see the actual error, and Neon failed both. Workflow change to consider: allow workers to run a read-only reproduction script against the main data folder (it reads the inputs, stops at the failing step, writes only to the worker's scratch folder), or have an orchestrator helper run the repro before a pipeline fix starts. I'd do the second now (no permission change) and the first only if you want. What I changed meanwhile: the third try uses one safe wrapper for every geometry operation and must test the exact kind of failure seen. OK?",
+    "since": "2026-12-07",
+    "by": "maps-3c"
+  },
+  {
+    "id": "a-2026-12-07-12",
+    "title": "Closed-route hover wording",
+    "text": "The trip panel now says trips instead of legs everywhere (landed, 16 languages). One hover keeps \"legs\" because there it means the walks and rides inside one route: \"Click to see its legs and effective time\". Change it to \"Click to see walks, rides and effective time\"? (Neon also suggested \"steps\", which can read like walking.)",
     "since": "2026-12-07",
     "by": "maps-3c"
   }

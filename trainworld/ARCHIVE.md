@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5615 [P2] {L:checks} Resume a worker stopped by a refused command (2026-12-07): claude_agent.py resume <name> [--note]; same run folder and record; brief tells workers they will be resumed; 4 tests; real resume untried. notes/T-5615.md.
+- T-5617 [P2] {L:map-look} Say trips, not legs, in the trip panel (2026-12-07): 14 English strings and their translations now say trips; legs stays only for a route's walks and rides (closed-route hover, asked her). notes/T-5617.md.
+- T-5616 [P1] {L:checks} Older runs that wrote no code count as reviews (2026-12-07): agent_tokens.py backfill (also run by sync) fills changed with its evidence source; unknown stays counted; test added. notes/T-5616.md.
+- T-5614 [P1] {L:checks} Only runs that change code count as tries (2026-12-07): Runners record the source files a run changed; run_history counts only runs that changed code; 4 tests; T-5490 is 3 real tries by the new rule (older records lack the field). notes/T-5614.md.
+- T-5613 [P3] {L:track-rework} Fix R41's row issue and broken links in track rules (2026-12-07): 0 row issues, 0 broken links; R41 30 words + E8; track-rules.test.mjs unpinned (8/8). Rules count 41 of 40 (target 36) remains a review trigger. notes/T-5613.md.
 - T-5602 [P3] {L:track-rework} Old saves roll back drawn loops at offset joints (2026-12-07): Join step in apply_rerouted_inner for edits, previews and loads; platform_clear = half + 1 m for check and joins; prices read before the join (stations after spreads); R41 in track-rules; 1615 tests pass; NYC: no rail moved. Neon findings fixed over 4 rounds; T-5610, T-5612 filed. notes/T-5603.md.
 - T-5603 [P1] {L:track-rework} Join platform joints wherever an edit is applied (2026-12-07): Join step in apply_rerouted_inner for edits, previews and loads; platform_clear = half + 1 m for check and joins; prices read before the join (stations after spreads); R41 in track-rules; 1615 tests pass; NYC: no rail moved. Neon findings fixed over 4 rounds; T-5610, T-5612 filed. notes/T-5603.md.
 - T-5611 [P3] {L:checks} Spin warning repeats an earlier run's test failures (2026-12-07): Spin warnings keyed on the run folder; landed.
