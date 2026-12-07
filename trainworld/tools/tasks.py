@@ -25,7 +25,7 @@ notes/launches.jsonl; the 3rd+ run of a task or tree, or one past 2 h of agent t
 without --diagnosis "<trend + root cause + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At 6 runs or 6 h even
 --diagnosis is refused unless --anita-ok "<her words>" is also given (hard ceiling, Anita 12-06). --design (a design round
 that builds nothing) and --review (a read-only review run) skip that gate, are never counted, and are stored as the row's and
-the board entry's "readonly". Runs before a task's or tree's last landing (notes/landings.jsonl, written by
+the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.

@@ -11,24 +11,88 @@ Sources, all read-only here:
                              the count for the tasks it closed (`tasks`, never `left`: a --left task stays open, so its
                              runs and hours keep adding up) and for its tree. Rows before `left` existed listed --left
                              tasks in `tasks` and still reset them
-Design and review rounds are not tries and never count. The launch row says which a run is ("readonly": "design" |
-"review", tasks.py launch --design / --review), for the row itself and for the one runner or in-session run paired with
-it, whatever that run is called; a run with no launch row counts.
+Only a run that changed source files is a try (is_source), however small the change. A runner's state.json and an
+in-session record carry "changed": the source files that run changed; one that is still running, or recorded before
+"changed" existed, says nothing and counts. Design and review rounds never count either way: the launch row says which a
+run is ("readonly": "design" | "review", tasks.py launch --design / --review), for the row itself and for the one runner
+or in-session run paired with it, whatever that run is called. A launch paired with a run that is no try doesn't count.
 A task's "Folds in T-a, T-b" line in TASKS.md (read once, in sources()) adds those ids' runs and hours to its own, so a fold
 can't reset a count.
 A run matches when its task is one asked for, or its tree (or agent name, which is the tree by convention) is the tree
-asked for. runs = the larger of the launches and the finished-or-running runs (excluding "stopped" runs); hours sum the runs' durations."""
+asked for. runs = the larger of the launches and the tries (excluding "stopped" runs); hours sum the tries' durations."""
 import glob
+import hashlib
 import json
 import os
+import subprocess
 import sys
 import re
 import time
 from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path += [p for p in (HERE, os.path.join(HERE, "ops")) if p not in sys.path]
+import claude_audit  # noqa: E402
+import tree_guard  # noqa: E402
 
 LAUNCHES = os.path.join("notes", "launches.jsonl")
 LANDINGS = os.path.join("notes", "landings.jsonl")
 SPAWN_GAP = 300          # seconds from tasks.py launch to its agent starting, for a run not named as its launch is
+
+
+def is_source(rel):
+    """Whether a change to this repo path is work on the code, not notes, check output or the shared bookkeeping docs."""
+    parts = rel.replace("\\", "/").split("/")
+    return not ("notes" in parts[:-1] or parts[0] == "artifacts" or parts[-1] in tree_guard.DOCS)
+
+
+def edited_sources(root, paths):
+    """The source files among the absolute paths an agent wrote, named from their tree. Only the projects folder holds
+    code, so scratch and memory files elsewhere never count."""
+    maps = os.path.dirname(os.path.abspath(root))
+    projects = os.path.dirname(maps).replace("\\", "/").rstrip("/") + "/"
+    in_tree = r"^(?:%s/)?(?:\.tw-trees/[^/]+/)?" % re.escape(os.path.basename(maps))
+    out = set()
+    for p in paths:
+        p = os.path.normpath(p).replace("\\", "/")
+        if p.lower().startswith(projects.lower()):
+            rel = re.sub(in_tree, "", p[len(projects):], flags=re.I)
+            if is_source(rel):
+                out.add(rel)
+    return sorted(out)
+
+
+def tree_snapshot(tree):
+    """{path: content hash, None if deleted} of the tree's uncommitted source files, or None when git can't say. Game
+    JSON copied in with the tree and not edited is nobody's change."""
+    try:
+        r = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "-z", "--no-renames", "-uall"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                           creationflags=claude_audit.CREATE_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode:
+        return None
+    copied = set(claude_audit.copied_unedited_game_json(Path(tree)))
+    out = {}
+    for rel in (e[3:] for e in r.stdout.split("\0") if e):
+        if rel in copied or not is_source(rel):
+            continue
+        try:
+            with open(os.path.join(tree, rel), "rb") as f:
+                out[rel] = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            out[rel] = None
+    return out
+
+
+def changed_since(tree, before):
+    """The source files that differ from a tree_snapshot, or None when either side is unknown."""
+    after = None if before is None else tree_snapshot(tree)
+    if after is None:
+        return None
+    return sorted(p for p in before.keys() | after.keys() if before.get(p, "") != after.get(p, ""))
 
 
 def jsonl(path):
@@ -129,12 +193,22 @@ def _pair(launches, spans, named_only=False):
 
 
 def _marked(runners, tokens, launches):
-    """(runners, tokens), each run carrying its launch row's `readonly`: neither a runner nor an in-session agent records
-    its own. Paired together, as a launch starts only one of them."""
+    """(runners, tokens), each run carrying its launch's index ("launch") and that row's `readonly`: neither a runner nor
+    an in-session agent records its own. Paired together, as a launch starts only one of them."""
     spans = [_runner_span(r) for r in runners] + [_token_span(r) for r in tokens]
-    kinds = {i: readonly_kind(launches[j]) for i, j in _pair(launches, spans).items()}
-    out = [{**r, "readonly": kinds[i]} if kinds.get(i) else r for i, r in enumerate(runners + tokens)]
+    pairs = _pair(launches, spans)
+    out = []
+    for i, r in enumerate(runners + tokens):
+        j = pairs.get(i)
+        if j is not None:
+            kind = readonly_kind(launches[j])
+            r = {**r, "launch": j, **({"readonly": kind} if kind else {})}
+        out.append(r)
     return out[:len(runners)], out[len(runners):]
+
+
+def _is_try(run):
+    return not readonly_kind(run) and run.get("changed") != []
 
 
 def _pid_alive(pid):
@@ -192,10 +266,10 @@ def _landing_tasks(row):
     return out
 
 
-def _drop_stopped_launches(launches, stopped):
-    """Exclude launches.jsonl entries whose corresponding state.json run ended 'stopped'."""
-    used = set(_pair(launches, [_runner_span(r) for r in stopped], named_only=True).values())
-    return [launch for i, launch in enumerate(launches) if i not in used]
+def _stopped_launches(launches, stopped):
+    """Indexes of the launches whose state.json run ended 'stopped'. By name only: a stopped runner must not take
+    another agent's launch with it."""
+    return set(_pair(launches, [_runner_span(r) for r in stopped], named_only=True).values())
 
 
 def folded_ids(root):
@@ -247,9 +321,10 @@ def history(root, tasks=(), tree=None, now=None, src=None):
 
     secs, done = 0.0, 0
     stopped = []
+    no_try = {r["launch"] for r in src["runners"] + src["tokens"] if "launch" in r and not _is_try(r)}
     for r in src["runners"]:
         t0 = local_epoch(r.get("started"))
-        if readonly_kind(r) or not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
+        if not _is_try(r) or not hit(r, [r.get("task")], [r.get("tree"), r.get("name")], t0):
             continue
         if r.get("status") == "stopped":
             stopped.append(r)
@@ -258,20 +333,22 @@ def history(root, tasks=(), tree=None, now=None, src=None):
         done += 1
         secs += max(0.0, (t1 or 0) - (t0 or 0)) if t0 else 0.0
     for r in src["tokens"]:
-        if readonly_kind(r) or not hit(r, [r.get("task")], [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
+        if not _is_try(r) or not hit(r, [r.get("task")], [_token_name(r)], iso_epoch(r.get("start") or r.get("at"))):
             continue
         done += 1
         secs += (r.get("minutes") or 0) * 60
-    launches, readonly = [], {}
-    for r in src["launches"]:
+    launches, readonly = {}, {}
+    for j, r in enumerate(src["launches"]):
         if not hit(r, r.get("tasks") or [], [r.get("tree"), r.get("name")], iso_epoch(r.get("t"))):
             continue
         kind = readonly_kind(r)
         if kind:
             readonly[kind] = readonly.get(kind, 0) + 1
-        else:
-            launches.append(r)
-    launches = _drop_stopped_launches(launches, stopped)
+        elif j not in no_try:
+            launches[j] = r
+    keys = list(launches)
+    for k in _stopped_launches(list(launches.values()), stopped):
+        del launches[keys[k]]
     return {"runs": max(done, len(launches)), "hours": round(secs / 3600, 2), "launches": len(launches), "readonly": readonly}
 
 

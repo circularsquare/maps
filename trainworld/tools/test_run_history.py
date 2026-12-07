@@ -20,6 +20,7 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import agent_tokens  # noqa: E402
 import handoff  # noqa: E402
 import run_history  # noqa: E402
 import tasks  # noqa: E402
@@ -148,6 +149,58 @@ class History(Fixture):
         token("fixing it", "05:01:10")
         h = run_history.history(str(self.root), ["T-1"])
         self.assertEqual((h["runs"], h["hours"]), (3, 0.3))
+
+
+class OnlyChangesAreTries(Fixture):
+    def test_a_run_counts_only_if_it_changed_source(self):
+        def launch(name, t):
+            run_history.append(str(self.root / run_history.LAUNCHES),
+                               {"t": f"2026-12-07T{t}Z", "name": name, "tasks": ["T-1"], "tree": name})
+
+        def token(name, start, **kw):
+            run_history.append(str(self.root / "notes" / "agent-tokens.jsonl"), {
+                "task": "T-1", "name": name, "minutes": 60, "start": f"2026-12-07T{start}Z",
+                "at": f"2026-12-07T{start}Z", **kw})
+
+        def counted():
+            h = run_history.history(str(self.root), ["T-1"])
+            return h["runs"], h["launches"], h["hours"]
+
+        launch("plan", "01:00:00")                              # unflagged, and wrote only notes
+        token("reading the code", "01:00:20", changed=[])
+        token("a helper with no launch", "02:00:00", changed=[])
+        self.assertEqual(counted(), (0, 0, 0.0))
+        launch("fix", "03:00:00")
+        token("fix: one line", "03:00:20", changed=["trainworld/tools/a.py"])
+        token("from before the field", "04:00:00")
+        self.assertEqual(counted(), (2, 1, 2.0))
+
+    def test_in_session_record_lists_only_writes_that_went_through(self):
+        def use(i, name, path):
+            return {"message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": {"file_path": path}}]}}
+
+        refused = {"message": {"content": [{"type": "tool_result", "tool_use_id": "2", "is_error": True}]}}
+        es = [use("1", "Edit", "a"), use("2", "Write", "b"), refused, use("3", "Read", "c"), {"message": {"content": "hi"}}]
+        self.assertEqual(agent_tokens.written_paths(es), ["a"])
+
+    def test_what_is_source(self):
+        maps = str(self.maps).replace("\\", "/")
+        paths = [f"{maps}/.tw-trees/x/trainworld/sim/a.rs", f"{maps}/trainworld/docs/b.md",
+                 f"{maps}/trainworld/notes/T-1.md", f"{maps}/.tw-trees/x/trainworld/notes/T-1/c.py",
+                 f"{maps}/trainworld/TASKS.md", f"{maps}/artifacts/trainworld/scratch/x/d.py", "Z:/elsewhere/e.py"]
+        self.assertEqual(run_history.edited_sources(str(self.root), paths),
+                         ["trainworld/docs/b.md", "trainworld/sim/a.rs"])
+
+    def test_tree_snapshot_sees_only_what_changed_after_it(self):
+        repo = self.maps / "tree"
+        (repo / "trainworld" / "notes").mkdir(parents=True)
+        subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, capture_output=True)
+        (repo / "trainworld" / "a.py").write_text("earlier run\n", encoding="utf-8")
+        before = run_history.tree_snapshot(repo)
+        (repo / "trainworld" / "notes" / "T-1.md").write_text("plan\n", encoding="utf-8")
+        self.assertEqual(run_history.changed_since(repo, before), [])
+        (repo / "trainworld" / "a.py").write_text("this run\n", encoding="utf-8")
+        self.assertEqual(run_history.changed_since(repo, before), ["trainworld/a.py"])
 
 
 class RetryGate(Fixture):

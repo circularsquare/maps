@@ -8,7 +8,8 @@ ones used (Anita 2026-11-28: 200-500k tokens per agent context, a note at 400k).
 
 A record: task, kind (the budget row named in the brief's "Kind:" line; "unknown" for older briefs), model, tokens (the
 largest context an agent reached: input + cache + output of one call, the figure the 400k note watches), final
-(its last call's), calls, minutes (first to last entry), compacted, agent_id, session, name, at.
+(its last call's), calls, minutes (first to last entry), compacted, agent_id, session, name, at, changed (the source
+files it wrote with the file tools; run_history.py counts only runs that have some).
 reports.py's SubagentStop hook calls add_from_stop, so the file stays current without a sweep.
 --root <dir> reads and writes another copy of trainworld/ (for testing)."""
 import argparse
@@ -24,6 +25,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import claude2  # noqa: E402
 import reports  # noqa: E402
+import run_history  # noqa: E402
 
 USAGE = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 KIND = re.compile(r"^\s*Kind:\s*([^.\n]+)", re.M)
@@ -77,6 +79,20 @@ def measure(path):
             "minutes": minutes, "compacted": drops > 0, "start": stamps[0], "at": stamps[-1]}, es
 
 
+def written_paths(es):
+    """Paths of the file-tool writes that went through."""
+    calls, failed = {}, set()
+    for e in es:
+        content = (e.get("message") or {}).get("content")
+        for b in content if isinstance(content, list) else []:
+            if b.get("type") == "tool_use" and b.get("name") in ("Edit", "MultiEdit", "Write", "NotebookEdit"):
+                inp = b.get("input") or {}
+                calls[b.get("id")] = inp.get("file_path") or inp.get("notebook_path")
+            elif b.get("type") == "tool_result" and b.get("is_error"):
+                failed.add(b.get("tool_use_id"))
+    return [p for i, p in calls.items() if p and i not in failed]
+
+
 def task_line(root, tid):
     """The {L:slug} of a task, from TASKS.md or the archive; '' if not found."""
     for name in ("TASKS.md", "ARCHIVE.md"):
@@ -113,7 +129,8 @@ def make(root, path, session=None):
             "model": meta.get("model") or m["model"], "tokens": m["tokens"], "final": m["final"], "calls": m["calls"],
             "minutes": m["minutes"], "compacted": m["compacted"], "agent_id": agent_id, "session": session,
             "name": (name.group(1) if name else None) or box.board_name(task) or desc[:40], "start": m["start"],
-            "at": m["at"], "size": os.path.getsize(path)}
+            "at": m["at"], "size": os.path.getsize(path),
+            "changed": run_history.edited_sources(root, written_paths(es))}
 
 
 def load(root):
@@ -168,7 +185,7 @@ def sync(root, everything=False):
             aid = os.path.basename(path)[6:-6]
             if not everything and time.time() - os.path.getmtime(path) < IDLE_MINUTES * 60:
                 continue
-            if aid in recs and recs[aid].get("size") == os.path.getsize(path):
+            if aid in recs and recs[aid].get("size") == os.path.getsize(path) and "changed" in recs[aid]:
                 continue
             rec = make(root, path, sid)
             if rec and recs.get(aid) != rec:

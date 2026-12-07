@@ -69,6 +69,7 @@ sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
+import run_history  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 
@@ -458,8 +459,10 @@ def run(a):
     tree = TREES / a.tree
     t0 = time.time()
     sess, wrap, text, status = None, None, "", "failed"
+    before, started = None, False
     try:
         brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
+        before, started = run_history.tree_snapshot(tree), True
         settings_path = run_dir / "settings.json"
         save_json(settings_path, settings(a.tree))
         agy_session.ensure_agent(AGENT, "Code agent for trainworld/tools/gemini_agent.py (files, search, commands)",
@@ -529,6 +532,7 @@ def run(a):
             if s:
                 s.close()
         close_game(tree, state.get("game"), say)
+        state["changed"] = run_history.changed_since(tree, before) if started else []
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
                                                                  summary(sess, tree, minutes), run_dir / "agy.log")

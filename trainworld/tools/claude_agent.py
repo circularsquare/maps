@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE))
 import claude_audit  # noqa: E402
 import gemini_agent  # noqa: E402
 import reports  # noqa: E402
+import run_history  # noqa: E402
 import win_pin  # noqa: E402
 import worker_allowlist  # noqa: E402
 
@@ -451,9 +452,11 @@ def run(a):
     text, status = "", "failed"
     session_id, cost_usd, num_turns = "", None, None
     log_path = run_dir / "claude.json"
+    before, started = None, False
 
     try:
         brief, game_text = gemini_agent.prepare_run(a, tree, run_dir, state, state_path, say)
+        before, started = run_history.tree_snapshot(tree), True
         prompt = PROMPT.format(
             name=a.name,
             tree=tree,
@@ -508,6 +511,7 @@ def run(a):
         text = text or ("Failed before finishing: %s" % ex)
     finally:
         gemini_agent.close_game(tree, state.get("game"), say)
+        state["changed"] = run_history.changed_since(tree, before) if started else []
         minutes = round((time.time() - t0) / 60)
         foot = "(Claude agent %s, %s, tree %s: %s. Log: %s)" % (
             a.name,
