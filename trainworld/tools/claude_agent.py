@@ -24,7 +24,8 @@ session (started with its own --session-id) is ended and resumed with Read, Edit
 for its notes and report.
 resume continues the session of the latest run of <name> once the orchestrator has cleared what stopped it: the same
 tree, model, account, game and run folder, with worker settings built afresh so a new allow rule applies. It stays one run
-record (state.json "continued"), so run_history.py counts no new try. Stdlib only.
+record (state.json "continued"), so run_history.py counts no new try. It refuses while any process still has the session id
+in its command line. stop ends the runner's whole process tree. Stdlib only.
 """
 import argparse
 import json
@@ -39,6 +40,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import claude_audit  # noqa: E402
 import gemini_agent  # noqa: E402
+import handoff  # noqa: E402
 import reports  # noqa: E402
 import run_history  # noqa: E402
 import win_pin  # noqa: E402
@@ -342,7 +344,7 @@ def run_until(cmd, prompt, tree, env, run_dir, until):
             except subprocess.TimeoutExpired:
                 why = gemini_agent.stop_reason(run_dir, until)
                 if why:
-                    gemini_agent.sh(["taskkill", "/F", "/T", "/PID", str(proc.pid)], timeout=60)   # this run's claude only
+                    gemini_agent.end_tree(proc.pid)
                     proc.wait(timeout=60)
                     return None, why
 
@@ -634,6 +636,19 @@ def _run_args(a, run_dir):
     return args
 
 
+def session_held(session_id):
+    """Why the session can't be taken over, or None. A claude that outlived its runner still works in it."""
+    procs = handoff.process_lines()
+    if procs is None:
+        return "the process list can't be read, so its session may still be held; try again"
+    pids = [pid for flag in ("--session-id", "--resume")
+            for pid in handoff.pids_running(procs, "%s %s" % (flag, session_id.lower()))]
+    if pids:
+        return "its session %s is still held by process %s; end that first" % (
+            session_id, ", ".join(map(str, sorted(pids))))
+    return None
+
+
 def resume(a):
     mine = [r for r in runs() if r.get("name") == a.name]
     if not mine:
@@ -642,7 +657,8 @@ def resume(a):
     r = max(mine, key=lambda r: run_history.latest_start(r) or 0)
     why = ("it is still running" if r.get("status") == "running" and gemini_agent.alive(r["pid"]) else
            "it has no session id" if not r.get("session_id") else
-           "its tree %s is gone" % r["tree"] if not (TREES / r["tree"] / ".git").exists() else None)
+           "its tree %s is gone" % r["tree"] if not (TREES / r["tree"] / ".git").exists() else
+           session_held(r["session_id"]))
     if why:
         print("can't resume %s: %s (run folder %s)" % (a.name, why, r["dir"]))
         return 1

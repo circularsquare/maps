@@ -26,7 +26,7 @@ A game (T-4261, --game): agy and everything a tool call starts sit in a job obje
 agent can't keep a Vite or a play.mjs game alive between calls. With --game the runner (outside that job) starts the tree's
 Vite (checks/dev-nowatch.mjs, a free port in 6100-6199) and `play.mjs start <game> --port P --cores 1 --idle <timeout>` before
 the session, tells the agent in its prompt (port; use play.mjs do|sim|edits|reload only), and in its finally (a failure or
-timeout too; `stop` does it after killing the runner) runs `play.mjs stop --port P` and `taskkill /F /T /PID <vite pid>`, the
+timeout too; `stop` does it after killing the runner) runs `play.mjs stop --port P` and ends the Vite's process tree, the
 pids and port recorded in state.json, nothing broader. If the game can't be opened the agent is told and works without.
 The runner dying hard leaves the game to its --idle stop. Quoted arguments pass the command rules (agy_session.ARG: "..."
 without $ or backtick, '...'): git grep -e "a" -e "b", git grep -E "a|b", play.mjs do '<js>'; an unquoted | ; & ( ) { } is
@@ -178,6 +178,12 @@ def sh(cmd, cwd=MAPS, timeout=600):
     r = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, **hidden())
     return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def end_tree(pid):
+    """End pid and every process descended from it (by parent pid, never by name). Killing a runner alone leaves its
+    agent working (T-5694)."""
+    return sh(["taskkill", "/F", "/T", "/PID", str(pid)], timeout=60)
 
 
 def load_json(path, default):
@@ -345,7 +351,7 @@ def close_game(tree, game, say):
     except Exception as ex:
         say("play.mjs stop failed: %s" % ex)
     try:
-        code, out = sh(["taskkill", "/F", "/T", "/PID", str(game["vite_pid"])], timeout=60)
+        code, out = end_tree(game["vite_pid"])
         say("vite stop: exit %d" % code)
     except Exception as ex:
         say("vite stop failed: %s" % ex)
@@ -661,7 +667,7 @@ def stop_runs(runs_dir, name, kind, log_name, label, session=None):
         return 1
     for r in live:
         if alive(r["pid"]):
-            sh(["taskkill", "/F", "/PID", str(r["pid"])], timeout=60)
+            end_tree(r["pid"])
         close_game(TREES / r["tree"], r.get("game"), lambda m: print(m))
         text = "Stopped by the orchestrator before it reported. Log: %s" % (Path(r["dir"]) / log_name)
         extra = {"session": session} if session else {}

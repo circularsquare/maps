@@ -93,6 +93,17 @@ class BoardSelfHealTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(r.board()["agents"], [])
 
+    def test_stop_runs_ends_the_runners_whole_tree(self):
+        runs_dir = self.maps / "artifacts" / "trainworld" / "gemini" / "agents"
+        self._write_state("gemini", "alpha", "running", pid=4708)
+        with mock.patch.object(gemini_agent, "TW", self.root), \
+                mock.patch.object(gemini_agent, "alive", return_value=True), \
+                mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as sh, \
+                mock.patch.object(gemini_agent, "close_game"), \
+                redirect_stdout(io.StringIO()):
+            gemini_agent.stop_runs(runs_dir, "alpha", "gemini", "agy.log", "Gemini")
+        self.assertEqual(sh.call_args.args[0], ["taskkill", "/F", "/T", "/PID", "4708"])
+
     def test_filter_live_agents_drops_finished_and_dead_keeps_live_and_subagents(self):
         self._write_state("gemini", "done-w", "done", pid=os.getpid())
         self._write_state("claude", "dead-w", "running", pid=99999999)

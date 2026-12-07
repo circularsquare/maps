@@ -32,7 +32,8 @@ import tasks  # noqa: E402
 
 def run(cmd, cwd=None, timeout=8):
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return p.stdout.rstrip() if p.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None

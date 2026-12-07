@@ -218,11 +218,14 @@ class ResumeTests(unittest.TestCase):
     def save(self, state):
         (self.dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
 
-    def resume(self, **kw):
+    def resume(self, procs=(), **kw):
         a = argparse.Namespace(name="fix-a", note=None, timeout=None)
         a.__dict__.update(kw)
+        self.out = io.StringIO()
+        listed = None if procs is None else list(procs)
         with mock.patch.object(gemini_agent, "spawn_detached") as spawn, \
-                mock.patch.object(claude_agent.win_pin, "pin_self"), redirect_stdout(io.StringIO()):
+                mock.patch.object(claude_agent.handoff, "process_lines", return_value=listed), \
+                mock.patch.object(claude_agent.win_pin, "pin_self"), redirect_stdout(self.out):
             return claude_agent.resume(a), spawn
 
     def test_resume_spawns_the_same_run(self):
@@ -239,6 +242,17 @@ class ResumeTests(unittest.TestCase):
     def test_resume_needs_a_session(self):
         self.save({**self.state, "session_id": None})
         rc, spawn = self.resume()
+        self.assertEqual(rc, 1)
+        spawn.assert_not_called()
+
+    def test_resume_refuses_a_session_a_process_still_holds(self):
+        self.save(self.state)
+        for flag in ("--session-id", "--resume"):
+            rc, spawn = self.resume(procs=["32236 claude.exe -p %s sid-1 --settings x" % flag])
+            self.assertEqual(rc, 1)
+            spawn.assert_not_called()
+            self.assertIn("held by process 32236", self.out.getvalue())
+        rc, spawn = self.resume(procs=None)
         self.assertEqual(rc, 1)
         spawn.assert_not_called()
 
