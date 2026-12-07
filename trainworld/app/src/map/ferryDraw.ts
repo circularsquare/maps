@@ -33,7 +33,7 @@ import { t } from "../i18n";
 import { signal } from "@preact/signals";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
-import { PICK_KEEP_PX } from "./toolParts";
+import { doubleClick, PICK_KEEP_PX } from "./toolParts";
 import { distance, moneyShort } from "../game/format";
 import { describeIssues } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
@@ -614,7 +614,7 @@ export class FerryDraw {
     const way = h < 0 && this.wayAt(x, y) !== null;
     const finishes = (i: number) => this.ports.length >= 2 && (this.isSeam(i) || (!this.looped() && i === this.endIndex()));
     const at = { lng: e.lngLat.lng, lat: e.lngLat.lat };
-    if (e.originalEvent.detail >= 2) {
+    if (doubleClick(e.originalEvent)) {
       // a double click acts on empty ground (T-3149); where its first click took a port or waypoint out or put a
       // waypoint, the second does nothing
       const skip = this.firstEdited;

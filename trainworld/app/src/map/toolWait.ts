@@ -16,7 +16,7 @@ import type { MapMouseEvent } from "maplibre-gl";
 import { setSwitchGate, tool } from "../game/ui";
 import { editsOut, outDrop, setOutListener } from "../game/pending";
 import { clicksMoved, setClicksBusy } from "../game/world";
-import { type LngLatish, WAIT_MS } from "./toolParts";
+import { doubleClick, type LngLatish, WAIT_MS } from "./toolParts";
 import { evAt, touchConfirm } from "./toolTouch";
 import { showTag } from "./toolMarks";
 import { namesPending } from "./stationTool";
@@ -70,7 +70,8 @@ function mapBehind(tk: Tools, at: LngLatish | null): boolean {
 export function waitClick(tk: Tools, how: WaitingClick["how"], e: MapMouseEvent | null): boolean {
   const q = tk.waitingClicks, o = e?.originalEvent, t = tool.peek();
   // T-445: a double click's second click ends the run with its first click's segment, waiting or not
-  if (how === "click" && t === "track" && o && o.detail >= 2) {
+  const double = doubleClick(o);
+  if (how === "click" && t === "track" && double) {
     if (!q.length) return false;
     if (q[q.length - 1].how !== "switch") {
       q[q.length - 1].double = true;
@@ -80,7 +81,7 @@ export function waitClick(tk: Tools, how: WaitingClick["how"], e: MapMouseEvent 
   const at = e ? { lng: e.lngLat.lng, lat: e.lngLat.lat } : tk.touchAt;
   if (!q.length && !mapBehind(tk, at)) return false;
   const now = performance.now();
-  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: o?.detail ?? 1, made: now, first: now, double: false });
+  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: double ? 2 : 1, made: now, first: now, double: false });
   if (q.length === 1) armWait(tk);
   return true;
 }

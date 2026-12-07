@@ -52,6 +52,7 @@ import { routeMeets } from "../game/busLinks";
 import { CurveLabelPool, type CurveLabel } from "./trackTagRows";
 import { busRoadColour } from "./basemap";
 import { buswaysOf } from "./buswayLines";
+import { doubleClick } from "./toolParts";
 
 /** the sim's `bus::MIN_ROUTE_M` */
 const MIN_ROUTE_M = 100;
@@ -933,7 +934,7 @@ export class BusDraw {
     if (this.busy || this.dragEnded) return;
     // a double click: its first click placed the last point
     const i = this.handleAt(e.point.x, e.point.y);
-    if (e.originalEvent.detail >= 2) {
+    if (doubleClick(e.originalEvent)) {
       // a double click acts on empty ground (T-3149); where its first click took a point out, the second does nothing
       const skip = this.firstEdited;
       this.firstEdited = false;

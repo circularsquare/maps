@@ -88,6 +88,20 @@ export interface Placed {
 export const MAX_PIECE_KM = 500;
 /** a click or ghost waiting this long on the worker shows the spinner in the tag, ms (T-1039) */
 export const WAIT_MS = 300;
+/** the second click of a double click lands within this of the first, CSS px */
+const DOUBLE_CLICK_PX = 6;
+const doubles = new WeakSet<object>();
+const lastClick = { x: NaN, y: NaN };
+// A click's `detail` counts clicks by time, and whether moving the pointer between them starts the count again differs by
+// browser and system: in Firefox a run ended after every segment. So a double is decided here, from where both clicks were.
+addEventListener("click", (e) => {
+  if (e.detail >= 2 && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) <= DOUBLE_CLICK_PX) doubles.add(e);
+  [lastClick.x, lastClick.y] = [e.clientX, e.clientY];
+}, true);
+/** Whether a click is a double click's second. A click a tool carries out later (map/toolWait.ts) is a plain object
+ * whose `detail` was decided by this when it was made. */
+export const doubleClick = (o?: { detail: number }) => (o instanceof Event ? doubles.has(o) : (o?.detail ?? 1) >= 2);
+
 export const tooFarText = () => tr(mobileDevice() ? "tools.tooFarTouch" : "tools.tooFar", { max: distance(MAX_PIECE_KM * 1000) });
 
 /** An x, y, z polyline less the shares `fromA` and `fromB` of its length at its two ends. */

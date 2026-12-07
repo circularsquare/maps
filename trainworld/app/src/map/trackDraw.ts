@@ -23,14 +23,14 @@ import { type RealClick, type RealRoute } from "./realSnap";
 import { type StreetClick, type StreetRoute } from "./streetSnap";
 import { touchInput } from "./touch";
 import { playBuild } from "./buildSound";
-import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
+import { HELD_NEAR_PX, HELD_START_PX, MAX_PIECE_KM, WAIT_MS, doubleClick, placedAt, standInPts, tooFarText, type LngLatish, type Placed, type Snap } from "./toolParts";
 import { clickWaiting, tryClicks } from "./toolWait";
 import type { Tools } from "./tools";
 import { besideFor, onStart } from "./trackSnap";
 
 export function trackClick(tk: Tools, e: MapMouseEvent) {
   // T-445: a double click ends a run; its first click placed the last segment
-  if (e.originalEvent.detail >= 2 && (tk.placing || tk.chain.length)) {
+  if (doubleClick(e.originalEvent) && (tk.placing || tk.chain.length)) {
     if (tk.placing) tk.endRun = true;
     else tk.reset();
     return;
