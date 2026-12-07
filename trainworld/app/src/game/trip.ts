@@ -15,7 +15,7 @@ import { fareWeight } from "./income";
 import { stationNameNear } from "./places";
 import type { Flows } from "./demand";
 import { PERIODS } from "./periods";
-import { EVERYDAY_KEYS, FILTER_PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
+import { EVERYDAY_KEYS, FILTER_PURPOSES, LONG_LEGS, shownKey, type PurposeFilter, type PurposeKey } from "./purposes";
 import type { CommutersOneWay, Selection } from "./types";
 import { MARKET_TRIP_LAYOUT, TRIP_LAYOUT } from "../workers/demandProtocol";
 import { stationNames, stationsById, world } from "./world";
@@ -359,16 +359,15 @@ export function readMarketPeriod(v: Float64Array, at: RouteNodes): MarketPeriod 
   };
 }
 
-/** The three kinds of trips between two ends over a day's periods, legs a day: the longer trips
- * (`ways` 2 counts them both ways, as between two whole places; 1 as a selection's one way), the
- * commutes and the everyday outings (both already both ways), with their rail and walking parts. The
+/** The three kinds of trips between two ends over a day's periods, legs a day: the longer trips (`LONG_LEGS`),
+ * the commutes and the everyday outings (already legs), with their rail and walking parts. The
  * trip explorer's total and the zone hover's are this one sum (T-4606). */
-export function marketKinds(periods: readonly (MarketPeriod | null)[], ways: number) {
+export function marketKinds(periods: readonly (MarketPeriod | null)[]) {
   const sum = (f: (p: MarketPeriod) => number) => periods.reduce((s, p) => s + (p ? f(p) : 0), 0);
-  const long = ways * sum((p) => p.trips), everyday = sum((p) => p.everyday.legs), commute = sum((p) => p.commute.legs);
+  const long = LONG_LEGS * sum((p) => p.trips), everyday = sum((p) => p.everyday.legs), commute = sum((p) => p.commute.legs);
   return {
     long, commute, everyday, total: long + commute + everyday,
-    rail: ways * sum((p) => p.rail) + sum((p) => p.everyday.rail) + sum((p) => p.commute.rail),
+    rail: LONG_LEGS * sum((p) => p.rail) + sum((p) => p.everyday.rail) + sum((p) => p.commute.rail),
     walk: sum((p) => p.everyday.walk),
   };
 }

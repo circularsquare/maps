@@ -15,6 +15,7 @@ import { fareScale } from "../../game/income";
 import { moneyState } from "../../game/money";
 import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
+import { LONG_LEGS } from "../../game/purposes";
 import { intercityPlaceName } from "../../game/demand";
 import { baseFareOf, marketKinds, peopleOf, plannedFirstWait, routeTerms, tripPeriod, wholePeople, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
 import { shownDayPhrase } from "../../game/ui";
@@ -326,9 +327,9 @@ function OtherRoutes({ t, shown, riders }: { t: MarketPeriod; shown: number[]; r
 }
 
 /** The train's share of a period's trips, in whole trips. */
-function trainShare(x: MarketPeriod, ways: number): number {
+function trainShare(x: MarketPeriod): number {
   const r0 = x.trips > 0 ? x.rail / x.trips : 0;
-  return roundTo([r0, 1 - r0], Math.round(ways * x.trips) || null)[0];
+  return roundTo([r0, 1 - r0], Math.round(LONG_LEGS * x.trips) || null)[0];
 }
 
 /** T-3632: why a period has no train between the two ends, in words. */
@@ -346,13 +347,9 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const t = t0 && { ...t0, routes: t0.routes.map(plannedFirstWait) };
   const day = shownDayPhrase.value;
   const period = PERIODS[q].name;
-  // T-1148: between two places both ways, as the city view's corridors count them; from a selection
-  // one way, as its bubbles count them (the model's figures are each way)
-  const ways = m.near ? 2 : 1;
-  const sum = (k: "trips" | "rail" | "air" | "car") => ways * m.periods.reduce((s, p) => s + (p?.[k] ?? 0), 0);
+  const sum = (k: "trips" | "rail" | "air" | "car") => LONG_LEGS * m.periods.reduce((s, p) => s + (p?.[k] ?? 0), 0);
   const all = sum("trips");
-  // T-1229: the everyday outings across a zone line are legs a day both ways already
-  const kinds0 = marketKinds(m.periods, ways);
+  const kinds0 = marketKinds(m.periods);
   const sumE = (k: "legs" | "rail" | "walk") => m.periods.reduce((s, p) => s + (p?.everyday[k] ?? 0), 0);
   const [eLegs, eRail, eWalk] = [kinds0.everyday, sumE("rail"), sumE("walk")];
   // T-880: the commutes between the zones too, legs a day both ways, so the total is the bubble's
@@ -386,7 +383,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
     kind: noKind, place: intercityPlaceName(bare[0]), count: bare.length - 1,
   });
   // the period's train riders in whole trips, for the route shares (none: the model's)
-  const riders = Math.round(ways * t.rail) || null;
+  const riders = Math.round(LONG_LEGS * t.rail) || null;
   const top = t.routes.slice(0, 5).map((r) => r.share);
   // the routes too small to list take a leftover rider last
   const routeShares = roundTo([...top, Math.max(0, 1 - top.reduce((s, x) => s + x, 0))], riders, top.length);
@@ -442,7 +439,7 @@ export function MarketTrip({ m }: { m: MarketShown }) {
       {!closed && cLegs >= 0.5 && <CommuteModes legs={cLegs} rail={cRail} day={day} who={commuters} />}
       {!closed && eLegs >= 0.5 && <EverydayModes legs={eLegs} rail={eRail} walk={eWalk} day={day} />}
       {!closed && others && all >= 0.5 && (
-        <div class="h">{tr("marketTrip.interCity")}<span class="right muted small" data-tip={longerTip}>{tr("marketTrip.tripsCount", { amount: count(all) })}</span></div>
+        <div class="h">{tr("marketTrip.interCity")}<span class="right muted small" data-tip={longerTip}>{tr("marketTrip.legsCount", { amount: count(all) })}</span></div>
       )}
       {shares.length > 0 && (!others || all >= 0.5) && (
         <div class="trip-modes">
@@ -516,8 +513,8 @@ export function MarketTrip({ m }: { m: MarketShown }) {
       )}
       {!closed && inPlay && all >= 0.5 && (
         <PeriodRows
-          train={(i) => (m.periods[i] ? trainShare(m.periods[i]!, ways) : null)}
-          tip={(i) => { const x = m.periods[i]; return x ? tr("marketTrip.periodTip", { period: PERIODS[i].name, amount: exact(ways * x.trips), share: pctShare(trainShare(x, ways)) }) : PERIODS[i].name; }} />
+          train={(i) => (m.periods[i] ? trainShare(m.periods[i]!) : null)}
+          tip={(i) => { const x = m.periods[i]; return x ? tr("marketTrip.periodTip", { period: PERIODS[i].name, amount: exact(LONG_LEGS * x.trips), share: pctShare(trainShare(x)) }) : PERIODS[i].name; }} />
       )}
     </>
   );

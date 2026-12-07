@@ -23,7 +23,7 @@ import { NET_INK } from "../game/palette";
 import { shadeColours } from "../game/shades";
 import { periodAt } from "../game/periods";
 import type { PurposeFilter, PurposeKey } from "../game/purposes";
-import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsTrain, mergeMarketPeriods, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
+import { askMarketTrip, askTrip, averageTrips, workedOut, busiestPeriod, countsTrain, mergeMarketPeriods, marketKinds, type MarketEnd, kindsOf, openRoute, routeLabel, stationName, stationPoint, tripKey, tripMix, tripOpenedFrom, tripPeriod, tripView, type MarketPeriod, type Trip, type TripLeg, type TripPeriod, type TripPlaces, type TripRoute, type TripShown } from "../game/trip";
 import { purposeFilter, selection, shownDay } from "../game/ui";
 import { metresBetween } from "../game/walks";
 import { stationNames, stopsById, world } from "../game/world";
@@ -504,7 +504,7 @@ async function exploreMarket(end: "home" | "work", cells: Uint32Array, fars: Mar
   const periods = all.length === 1 ? all[0] : all[0].map((_, q) => mergeMarketPeriods(all.map((a) => a[q]), routeLabel(names))); // i18n-ignore
   let busiest: number | null = null;
   // T-880: every kind of trip between the two ends counts
-  const n = (p: MarketPeriod) => p.trips + p.commute.legs + p.everyday.legs;
+  const n = (p: MarketPeriod) => marketKinds([p]).total;
   periods.forEach((p, q) => { if (p && n(p) > 0 && (busiest === null || n(p) > n(periods[busiest]!))) busiest = q; });
   return { trip: null, mix: null, purpose: "longer", busiest, market: { far: fars[0], periods, end, ...(fars.length > 1 ? { fars } : {}), ...(near ? { near } : {}), ...(noRail ? { unbuilt: bare } : {}), ...(fromRows ? { fromRows } : {}) } };
 }

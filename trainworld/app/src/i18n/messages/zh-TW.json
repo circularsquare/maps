@@ -1619,7 +1619,6 @@
   "marketTrip.to": "到{station}",
   "marketTrip.totalTip": "{where}{day}共{amount}旅次：{parts}",
   "marketTrip.trainOthersTip": "{period}兩端之間各類的大眾運輸旅次{picked, select, true {} other {；這是旅次最多的時段}}",
-  "marketTrip.tripsCount": "{amount}旅次",
   "marketTrip.untilFlight": "等班機",
   "marketTrip.untilFlightTip": "班機每隔幾小時才有一班，所以旅次會比想出發的時間早一點或晚一點出發",
   "marketTrip.whereAveraged": "取兩端各6 km地區的平均，依旅次加權",

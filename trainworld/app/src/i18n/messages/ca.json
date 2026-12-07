@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Cap a l’estació {station}",
   "marketTrip.totalTip": "{amount} desplaçaments {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Desplaçaments en transport públic de tota mena entre els dos extrems (període: {period}){picked, select, true {} other {; és el període amb més desplaçaments}}",
-  "marketTrip.tripsCount": "{amount} desplaçaments",
   "marketTrip.untilFlight": "Fins al vol",
   "marketTrip.untilFlightTip": "Els vols surten cada poques hores, així que el desplaçament comença una mica abans o després de l’hora que volia",
   "marketTrip.whereAveraged": "Mitjana de les àrees de 6 km dels dos extrems, ponderada pels seus desplaçaments",

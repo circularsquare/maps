@@ -1707,7 +1707,6 @@
   "marketTrip.to": "A {station}",
   "marketTrip.totalTip": "{amount} spostamenti {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Spostamenti con il trasporto pubblico nella fascia {period}, di ogni tipo, tra le due estremità{picked, select, true {} other {; la fascia con più spostamenti}}",
-  "marketTrip.tripsCount": "{amount} spostamenti",
   "marketTrip.untilFlight": "Attesa del volo",
   "marketTrip.untilFlightTip": "I voli partono ogni poche ore, quindi uno spostamento parte un po' prima o dopo l'orario desiderato",
   "marketTrip.whereAveraged": "Media sulle aree di 6 km alle due estremità, pesata per i loro spostamenti",

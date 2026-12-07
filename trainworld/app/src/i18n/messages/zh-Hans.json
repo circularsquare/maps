@@ -1619,7 +1619,6 @@
   "marketTrip.to": "前往{station}",
   "marketTrip.totalTip": "{day}{where}的出行{amount}人次：{parts}",
   "marketTrip.trainOthersTip": "{period}两端之间各类公共交通出行{picked, select, true {} other {；这是出行最多的时段}}",
-  "marketTrip.tripsCount": "出行{amount}人次",
   "marketTrip.untilFlight": "等航班",
   "marketTrip.untilFlightTip": "航班几小时才一班，所以出行的出发时间会比想要的早一点或晚一点",
   "marketTrip.whereAveraged": "按两端各6 km片区的出行量平均",

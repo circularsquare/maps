@@ -1240,10 +1240,11 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   each pair's choice worked out as the solve does (every pair rail can serve, sampled or not),
   added up by its trips; and the commutes between zones and everyday outings between them, so the
   total is the inter-city bubble's count [T-880]. The panel: the trips a day and the distance
-  (between two places both ways, as the city view's corridors count them; from a selection one
-  way, as its bubbles count them [T-1148]; with commutes or everyday outings the count is all
-  three added up, the hover giving each, and the inter-city trips get their own **Other long
-  trips** head with their count, "Other" since commutes are long trips too [T-5569]), a Train / Plane / Car bar and rows (no Train when no period
+  (every kind in legs, there and back, between two places or from a selection: a long trip, which the
+  market holds one way, counts twice, `LONG_LEGS` in `game/purposes.ts` [T-5594]; with commutes or
+  everyday outings the count is all three added up, the hover giving each, and the inter-city trips get
+  their own **Other long trips** head with their legs, "Other" since commutes are long trips too
+  [T-5569]), a Train / Plane / Car bar and rows (no Train when no period
   offers rail); then, where the two ends have commutes between zones [T-880], **Commutes** with
   its legs a day and a Train / Car bar and rows (`CPair`'s choice in the solve; from a selection
   the commuters living there, or working there, between two places both ways); then,

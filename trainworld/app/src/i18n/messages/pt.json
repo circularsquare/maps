@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Para {station}",
   "marketTrip.totalTip": "{amount} deslocamentos {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Deslocamentos por transporte público de todo tipo entre as duas pontas, {period}{picked, select, true {} other {; o período com mais deslocamentos}}",
-  "marketTrip.tripsCount": "{amount} deslocamentos",
   "marketTrip.untilFlight": "Até o voo",
   "marketTrip.untilFlightTip": "Os voos saem a cada poucas horas, então o deslocamento parte um pouco antes ou depois do horário desejado",
   "marketTrip.whereAveraged": "Média das áreas de 6 km nas duas pontas, ponderada por seus deslocamentos",

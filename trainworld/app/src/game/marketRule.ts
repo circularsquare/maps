@@ -14,6 +14,7 @@ import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
+import { LONG_LEGS } from "./purposes";
 import type { marketKinds, MarketEnd, MarketPeriod } from "./trip";
 import { patientFetch } from "../workers/patientFetch";
 import { gunzip, isGzip } from "../workers/packZip";
@@ -640,9 +641,9 @@ export function rowsAnswer(from: MarketEnd, to: MarketEnd, day: number, kinds?: 
   const car = carBetween(from.place, to.place);
   const wholeDay = PERIODS.reduce((s, _, q) => s + longerShare(day, q), 0);
   return PERIODS.map((_, q) => {
-    // `kinds` are the day's, both ways; a period's longer trips are one way
+    // `kinds` are the day's legs; a period's longer trips are one way
     const part = longerShare(day, q) / wholeDay;
-    const n = kinds ? (kinds.long / 2) * part : trips * longerShare(day, q);
+    const n = kinds ? (kinds.long / LONG_LEGS) * part : trips * longerShare(day, q);
     return {
       round: 0, trips: n, rail: 0, air: n * c.air, car: n * c.carShare,
       railPerceived: NaN, otherPerceived: NaN, carPerceived: car ? car.total : NaN, refPerceived: c.refMin, driveMin: car ? car.driveMin : NaN, roadKm: car ? car.roadKm : NaN,

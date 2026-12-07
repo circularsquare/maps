@@ -1775,7 +1775,6 @@
   "marketTrip.to": "To {station}",
   "marketTrip.totalTip": "{amount} trips {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Trips by transit in the {period}, of every kind, between the two ends{picked, select, true {} other {; the period with most trips}}",
-  "marketTrip.tripsCount": "{amount} trips",
   "marketTrip.untilFlight": "Until the flight",
   "marketTrip.untilFlightTip": "Flights go every few hours, so a trip leaves a bit before or after the time it wanted",
   "marketTrip.whereAveraged": "Averaged over the 6 km areas at the two ends, by their trips",

@@ -1619,7 +1619,6 @@
   "marketTrip.to": "A {station}",
   "marketTrip.totalTip": "{amount} desplazamientos {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Desplazamientos en transporte público en la franja de {period}, de todo tipo, entre los dos extremos{picked, select, true {} other {; la franja con más desplazamientos}}",
-  "marketTrip.tripsCount": "{amount} desplazamientos",
   "marketTrip.untilFlight": "Hasta el vuelo",
   "marketTrip.untilFlightTip": "Los vuelos salen cada pocas horas, así que el desplazamiento empieza algo antes o después de la hora deseada",
   "marketTrip.whereAveraged": "Promedio de las áreas de 6 km de los dos extremos, según sus desplazamientos",

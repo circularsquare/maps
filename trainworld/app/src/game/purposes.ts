@@ -12,6 +12,10 @@ export type PurposeFilter = PurposeKey | "all";
 /** The purposes a bubble is coloured by under the Purpose scheme (T-2886): work and school, errands and leisure, and the rest. */
 export const PURPOSE_CLASS: Partial<Record<PurposeFilter, "work" | "errands">> = { work: "work", school: "work", university: "work", shopping: "errands", social: "errands" };
 
+/** The market holds a longer trip one way. Everywhere a pair's or a selection's trips are counted it is two legs, there
+ * and back, as a commute or an everyday outing is, so the kinds add up. (A station's riders are boardings, not this.) */
+export const LONG_LEGS = 2;
+
 /** `EverydayApi`'s purpose kinds in its own order (sim/src/demand/everyday.rs `RATE`). */
 export const EVERYDAY_KEYS: PurposeKey[] = ["shopping", "social", "school", "university", "airport", "medical", "attractions"];
 /** The same as the selection inspector names them (demand.worker.ts `EVERYDAY_PURPOSES`); the

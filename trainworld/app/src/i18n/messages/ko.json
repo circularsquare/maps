@@ -1619,7 +1619,6 @@
   "marketTrip.to": "{station}까지",
   "marketTrip.totalTip": "{day} {where} 이동 {amount}회: {parts}",
   "marketTrip.trainOthersTip": "{period} 양 끝 사이의 모든 종류의 대중교통 이동{picked, select, true {} other { (이동이 가장 많은 시간대)}}",
-  "marketTrip.tripsCount": "이동 {amount}회",
   "marketTrip.untilFlight": "비행기 출발까지",
   "marketTrip.untilFlightTip": "항공편은 몇 시간마다 있어서, 원하는 시간보다 조금 일찍 또는 늦게 이동을 시작해요",
   "marketTrip.whereAveraged": "양 끝의 6km 지역을 이동량 기준으로 평균",

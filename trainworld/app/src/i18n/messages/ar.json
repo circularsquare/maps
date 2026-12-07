@@ -1775,7 +1775,6 @@
   "marketTrip.to": "إلى {station}",
   "marketTrip.totalTip": "{amount} تنقل {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "التنقلات عبر النقل العام في {period}، من كل نوع، بين الطرفين{picked, select, true {} other {؛ الفترة الأكثر تنقلاً}}",
-  "marketTrip.tripsCount": "{amount} تنقل",
   "marketTrip.untilFlight": "حتى الرحلة الجوية",
   "marketTrip.untilFlightTip": "تنطلق الرحلات الجوية كل بضع ساعات، لذا يغادر التنقل قبل أو بعد الوقت المرغوب قليلاً",
   "marketTrip.whereAveraged": "بالمتوسط عبر مناطق 6 km عند الطرفين، حسب تنقلاتها",

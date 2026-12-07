@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Giriş: {station}",
   "marketTrip.totalTip": "{day} {where} {amount} yolculuk: {parts}",
   "marketTrip.trainOthersTip": "İki uç arasında her türden toplu taşıma yolculuğu, dönem: {period}{picked, select, true {} other {; en çok yolculuğun olduğu dönem}}",
-  "marketTrip.tripsCount": "{amount} yolculuk",
   "marketTrip.untilFlight": "Uçuşa kadar",
   "marketTrip.untilFlightTip": "Uçuşlar birkaç saatte bir kalkar, bu yüzden yolculuk istenen saatin biraz öncesinde ya da sonrasında yola çıkar",
   "marketTrip.whereAveraged": "İki uçtaki 6 km'lik alanlar üzerinden, yolculuk sayısına göre ortalama",

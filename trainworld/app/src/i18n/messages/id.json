@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Ke {station}",
   "marketTrip.totalTip": "{amount} perjalanan {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Perjalanan dengan angkutan umum pada {period}, semua jenis, antara kedua ujung{picked, select, true {} other {; periode dengan perjalanan terbanyak}}",
-  "marketTrip.tripsCount": "{amount} perjalanan",
   "marketTrip.untilFlight": "Sampai terbang",
   "marketTrip.untilFlightTip": "Penerbangan ada tiap beberapa jam, jadi perjalanan berangkat sedikit lebih awal atau lebih lambat dari waktu yang diinginkan",
   "marketTrip.whereAveraged": "Rata-rata dari area 6 km di kedua ujung, dibobot menurut jumlah perjalanan",

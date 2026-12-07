@@ -307,7 +307,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
     mine.got.set(key, "asking");
     void askMarketTrip("home", new Uint32Array(0), b, -1, { place: a, gid: -1 }).then((ps) => {
       const done = workedOut(ps);
-      mine.got.set(key, done ? marketKinds(done, 2) : null);
+      mine.got.set(key, done ? marketKinds(done) : null);
       if (pairKinds === mine) refreshHover();
     });
     return "asking" as const;

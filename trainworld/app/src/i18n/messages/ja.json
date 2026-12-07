@@ -1619,7 +1619,6 @@
   "marketTrip.to": "{station}まで",
   "marketTrip.totalTip": "{where}移動は{day}{amount}回：{parts}",
   "marketTrip.trainOthersTip": "{period}に両端の間を公共交通で行く、すべての種類の移動{picked, select, true {} other {（移動がいちばん多い時間帯）}}",
-  "marketTrip.tripsCount": "移動{amount}回",
   "marketTrip.untilFlight": "便待ち",
   "marketTrip.untilFlightTip": "便は数時間おきなので、移動は希望した時刻より少し前か後に出発します",
   "marketTrip.whereAveraged": "両端の6 km地区の平均（移動数で重み付け）",

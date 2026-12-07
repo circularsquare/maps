@@ -1709,7 +1709,6 @@
   "marketTrip.to": "Do {station}",
   "marketTrip.totalTip": "{amount} podróży {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Podróże transportem publicznym ({period}), każdego rodzaju, między dwoma końcami{picked, select, true {} other {; pora o największej liczbie podróży}}",
-  "marketTrip.tripsCount": "{amount} podróży",
   "marketTrip.untilFlight": "Do odlotu",
   "marketTrip.untilFlightTip": "Loty odbywają się co kilka godzin, więc podróż zaczyna się nieco wcześniej lub później niż planowano",
   "marketTrip.whereAveraged": "Uśrednione po obszarach 6 km na obu końcach, wg ich podróży",

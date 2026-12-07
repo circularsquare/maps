@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Nach {station}",
   "marketTrip.totalTip": "{amount} Reisen {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Reisen mit dem ÖPNV ({period}), jeder Art, zwischen den beiden Enden{picked, select, true {} other {; die Tageszeit mit den meisten Reisen}}",
-  "marketTrip.tripsCount": "{amount} Reisen",
   "marketTrip.untilFlight": "Bis zum Flug",
   "marketTrip.untilFlightTip": "Flüge gehen alle paar Stunden, darum startet eine Reise etwas vor oder nach der gewünschten Zeit",
   "marketTrip.whereAveraged": "Gemittelt über die 6-km-Gebiete an den beiden Enden, nach ihren Reisen",

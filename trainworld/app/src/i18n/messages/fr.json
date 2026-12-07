@@ -1619,7 +1619,6 @@
   "marketTrip.to": "Vers {station}",
   "marketTrip.totalTip": "{amount} déplacements {day} {where} : {parts}",
   "marketTrip.trainOthersTip": "Déplacements en transports en commun, de tout type, entre les deux bouts, période : {period}{picked, select, true {} other { ; la période qui en compte le plus}}",
-  "marketTrip.tripsCount": "{amount} déplacements",
   "marketTrip.untilFlight": "Avant le vol",
   "marketTrip.untilFlightTip": "Les vols partent toutes les quelques heures, donc un déplacement part un peu avant ou après l’heure voulue",
   "marketTrip.whereAveraged": "Moyenne sur les secteurs de 6 km aux deux bouts, selon leurs déplacements",

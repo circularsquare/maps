@@ -401,7 +401,8 @@ inspector lists no commuters or inter-city riders [T-1812].
 - On the map a bubble selection's are always drawn (no setting), except under a local purpose
   filter, which draws only that purpose's outings across a zone line [T-1229] (none under Work,
   Airport and Attractions): the far end of its own end (Homes: where the trips go; Destinations:
-  where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). The focused zone's own far 6 km zones
+  where they come from; Total: both summed by place and zone, hover "to and from" [T-1903]). Every kind
+  is counted in legs, there and back, a long trip twice (`selectionFlows`, `LONG_LEGS`) [T-5594]. The focused zone's own far 6 km zones
   are drawn only from 50 km of the selection's busiest cell (`OWN_FAR_M`), past where its local everyday outings
   end, so they don't sit among its local far end (T-139); zoomed out, the focused zone is never one of the
   labelled bubbles [T-4140].

@@ -4,7 +4,7 @@
 // of their inputs, so the figures are the same wherever they run.
 
 import { makeFrame, type FrameSpec } from "../game/frame";
-import { EVERYDAY_KEYS, membersOf, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
+import { EVERYDAY_KEYS, LONG_LEGS, membersOf, PURPOSES, shownKey, type PurposeFilter, type PurposeKey } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
 import { splitOf } from "../game/types";
@@ -151,24 +151,24 @@ export function selectionFlows(v: Float64Array, ctx: SumsCtx): Omit<IntercitySel
     for (let p = 0; p < P; p++) {
       const o = 1 + 8 * p + 4 * dir;
       const ca = longer ? v[tail + 4 * p + 2 * dir] ?? 0 : 0, cr = longer ? v[tail + 4 * p + 2 * dir + 1] ?? 0 : 0;
-      const lo = longer ? v[o] : 0, lr = longer ? v[o + 1] : 0;
+      const lo = longer ? LONG_LEGS * v[o] : 0, lr = longer ? LONG_LEGS * v[o + 1] : 0;
       const x = cp.get(p);
       const a = lo + ca + (x?.[0] ?? 0), r = lr + cr + (x?.[1] ?? 0), w = x?.[2] ?? 0;
       const [pa, pc] = split(p, lo - lr);
       const c = pc + ca - cr + Math.max(0, (x?.[0] ?? 0) - (x?.[1] ?? 0) - w);
       all += a; rail += r; air += pa; car += c; walk += w;
       if (a > 0) {
-        const at = lo > 0 ? marketXY(v[o + 2] / lo, v[o + 3] / lo) : x ? marketXY(x[3] / x[0], x[4] / x[0]) : centre(p) ?? marketXY(0, 0);
+        const at = lo > 0 ? marketXY(v[o + 2] / v[o], v[o + 3] / v[o]) : x ? marketXY(x[3] / x[0], x[4] / x[0]) : centre(p) ?? marketXY(0, 0);
         places.push({ place: p, all: a, rail: r, air: pa, car: c, ...(w > 0 ? { walk: w } : {}), ...at });
       }
     }
     for (let z = 0; z < nz; z++) {
       const r = r0 + w * z, l = r + 4 + 2 * dir, c = r + 8 + 2 * dir;
       const e = cz.get(z);
-      const a = (longer ? v[l] + v[c] : 0) + (e?.[0] ?? 0);
-      if (a > 0) zones.push({ ...marketXY(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? v[l + 1] + v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
+      const a = (longer ? LONG_LEGS * v[l] + v[c] : 0) + (e?.[0] ?? 0);
+      if (a > 0) zones.push({ ...marketXY(v[r + 1], v[r + 2]), place: v[r + 3], gid: v[r], all: a, rail: (longer ? LONG_LEGS * v[l + 1] + v[c + 1] : 0) + (e?.[1] ?? 0), ...(e && e[2] > 0 ? { walk: e[2] } : {}) });
     }
-    return { all, rail, air, car, ...(walk > 0 ? { walk } : {}), elsewhere: longer ? v[h - 2 + dir] ?? 0 : 0, places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
+    return { all, rail, air, car, ...(walk > 0 ? { walk } : {}), elsewhere: longer ? LONG_LEGS * (v[h - 2 + dir] ?? 0) : 0, places: places.sort((a, b) => b.all - a.all), zones: zones.sort((a, b) => b.all - a.all) };
   };
   const every = CROSS_KINDS.map((_, i) => i);
   // the filter's far end for each shown purpose: its kinds' outings alone (school counts university)

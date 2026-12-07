@@ -1626,7 +1626,6 @@
   "marketTrip.to": "First row of an inter-city train route. station: the first station's name (clickable).",
   "marketTrip.totalTip": "Hover of the summary line when commutes or everyday trips are counted too. amount: 12,400. day: on weekdays. where: 'between the two ends, both ways'. parts: '9k inter-city trips, 3k commute legs'.",
   "marketTrip.trainOthersTip": "Hover of the caption at the right of the transit heading. period: morning peak. picked: true when the player picked the period.",
-  "marketTrip.tripsCount": "Caption at the right of a heading: how many trips. amount: 312k.",
   "marketTrip.untilFlight": "Row label in the plane section: minutes waiting for a flight.",
   "marketTrip.untilFlightTip": "Hover of the plane trip's wait row.",
   "marketTrip.whereAveraged": "Last line of the car's effective time hover: what the figure is averaged over.",

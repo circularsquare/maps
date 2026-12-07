@@ -1619,7 +1619,6 @@
   "marketTrip.to": "До станции {station}",
   "marketTrip.totalTip": "{amount} поездок {day} {where}: {parts}",
   "marketTrip.trainOthersTip": "Поездки на общественном транспорте всех видов между двумя концами, период: {period}{picked, select, true {} other {; период, в который их больше всего}}",
-  "marketTrip.tripsCount": "{amount} поездок",
   "marketTrip.untilFlight": "До рейса",
   "marketTrip.untilFlightTip": "Рейсы вылетают раз в несколько часов, так что поездка начинается чуть раньше или позже желаемого времени",
   "marketTrip.whereAveraged": "В среднем по районам 6 km на двух концах, по числу их поездок",
