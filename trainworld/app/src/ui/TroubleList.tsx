@@ -160,7 +160,7 @@ function Trouble({ w }: { w: WorldView }) {
   // four times a second
   useEffect(() => {
     let live = true;
-    void queryClock({ what: "today" }).then((d) => { if (live && d) setDay(readToday(d)); });
+    void queryClock({ what: "today" }, false, () => live).then((d) => { if (live && d) setDay(readToday(d)); });
     return () => { live = false; };
   }, [hour, acct]);
   const items = useMemo(() => itemsOf(w, level, day), [w, level, day, display.value.placeLineOrder]);

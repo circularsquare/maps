@@ -1,6 +1,9 @@
 // The inspector shows whatever is selected, and is blank when nothing is (SPEC 8).
 
+import { Component, type ComponentChildren } from "preact";
+import { notePageError } from "../../game/diagnostics";
 import { selection } from "../../game/ui";
+import { t } from "../../i18n";
 import { AchievementsView } from "./AchievementsView";
 import { CountryView } from "./CountryView";
 import { AllCitiesView } from "./AllCitiesView";
@@ -33,5 +36,30 @@ export function Inspector() {
   else if (s.kind === "country") body = <CountryView key={s.country} cc={s.country} />;
   else if (s.kind === "achievements") body = <AchievementsView />;
   else body = <TripInspector />;
-  return <section id="inspector">{body}</section>;
+  return <section id="inspector"><PanelGuard sel={s}>{body}</PanelGuard></section>;
+}
+
+interface GuardState { failed: boolean; sel: unknown }
+/** A panel that throws shows a message until the selection changes (back to the same one included) or Try again;
+ * nothing else on the page is lost. A caught error reaches no window handler, so it is logged and noted for a
+ * feedback report here. */
+class PanelGuard extends Component<{ sel: unknown; children: ComponentChildren }, GuardState> {
+  state: GuardState = { failed: false, sel: this.props.sel };
+  static getDerivedStateFromProps(props: { sel: unknown }, state: GuardState): Partial<GuardState> | null {
+    return props.sel === state.sel ? null : { failed: false, sel: props.sel };
+  }
+  componentDidCatch(err: unknown) {
+    console.error(err);
+    notePageError(err);
+    this.setState({ failed: true });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <p class="muted">
+        {t("inspector.panelError")}{" "}
+        <button class="btn" onClick={() => this.setState({ failed: false })}>{t("loadingScreen.tryAgain")}</button>
+      </p>
+    );
+  }
 }

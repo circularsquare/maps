@@ -89,6 +89,23 @@ const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
 const STOP_READS = new Set(["stopTiers", "linePlatforms", "linePlatformUsers", "platformReach", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
+/** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
+ * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
+ * reads never wait behind a closed one's. */
+interface Asker { res: (d: Float64Array) => void; live: () => boolean; soon: boolean }
+interface Waiting { q: ClockQ; askers: Asker[] }
+const always = () => true;
+const wanted = (h: Waiting) => h.askers.some((a) => a.live());
+const wantedSoon = (h: Waiting) => h.askers.some((a) => a.soon && a.live());
+function addAsker(waits: Map<string, Waiting>, key: string, q: ClockQ, a: Asker) {
+  const h = waits.get(key);
+  if (h) h.askers.push(a);
+  else waits.set(key, { q, askers: [a] });
+}
+/** each live asker its own copy */
+function answer(h: Waiting, d: Float64Array) {
+  h.askers.filter((a) => a.live()).forEach((a, k) => a.res(k ? d.slice() : d));
+}
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page
  * instead, one in the worker at a time, and after each answer the next waits POLL_REST times the worker's own time
@@ -242,9 +259,9 @@ export function markLegacyAsked() {
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
   current?.post({ kind: "achieve", got });
 }
-/** Ask the clock worker an inspector question (T-031); null before the worker is there. */
-export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = false): Promise<Float64Array | null> {
-  return current ? current.query(q, soon) : Promise.resolve(null);
+/** Ask the clock worker an inspector question (T-031); null before the worker is there. `live`: `ClockClient.query`. */
+export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = false, live?: () => boolean): Promise<Float64Array | null> {
+  return current ? current.query(q, soon, live) : Promise.resolve(null);
 }
 
 /** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"). */
@@ -1348,7 +1365,7 @@ export class ClockClient {
    * previews stop for `PANEL_HOLD_MS`, the same ones asked once: each takes 15-50 ms in the clock
    * worker on a big network, and a preview behind it waits that long */
   private lastPreviewAt = -Infinity;
-  private heldReads = new Map<string, { q: Extract<ToClock, { kind: "query" }>["q"]; res: ((d: Float64Array) => void)[]; soon: boolean }>();
+  private heldReads = new Map<string, Waiting>();
   private heldTimer = 0;
   /** T-2766: stop clicks sent and not yet answered, and when the last was sent */
   private stopsOut = 0;
@@ -1371,18 +1388,16 @@ export class ClockClient {
       this.heldTimer = setTimeout(() => this.releaseHeld(), wait) as unknown as number;
       return;
     }
-    const held = [...this.heldReads.values()];
+    const held = [...this.heldReads.values()].filter(wanted);
     this.heldReads.clear();
-    for (const h of held) void this.query(h.q, h.soon).then((d) => h.res.forEach((r, k) => r(k ? d.slice() : d)));
+    for (const h of held) void this.query(h.q, wantedSoon(h), () => wanted(h)).then((d) => answer(h, d));
   }
-  /** `soon`: a poll read past its rest (still behind the queued ones), for a count the player just changed */
-  query(q: ClockQ, soon = false): Promise<Float64Array> {
+  /** `soon`: a poll read past its rest (still behind the queued ones), for a count the player just changed. `live`: see
+   * `Asker` (a read that waits is then never answered once it turns false) */
+  query(q: ClockQ, soon = false, live = always): Promise<Float64Array> {
     if (this.holdsRead(q.what)) {
-      const key = JSON.stringify(q);
       return new Promise((res) => {
-        const h = this.heldReads.get(key);
-        if (h) { h.res.push(res); h.soon ||= soon; }
-        else this.heldReads.set(key, { q, res: [res], soon });
+        addAsker(this.heldReads, JSON.stringify(q), q, { res, live, soon });
         if (!this.heldTimer) this.releaseHeld();
       });
     }
@@ -1391,11 +1406,10 @@ export class ClockClient {
     const poll = POLL_READS.has(q.what), key = poll || PANEL_READS.has(q.what) ? JSON.stringify(q) : "";
     const same = key ? this.readsOut.get(key) : undefined;
     if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
+    if (poll) this.dropUnwanted();
     if (poll && (this.pollWait.has(key) || !this.pollGoes(key, soon, GROUND_POLLS.has(q.what)))) {
       return new Promise((res) => {
-        const h = this.pollWait.get(key);
-        if (h) { h.res.push(res); h.soon ||= soon; }
-        else this.pollWait.set(key, { q, res: [res], soon });
+        addAsker(this.pollWait, key, q, { res, live, soon });
         this.pumpPolls();
       });
     }
@@ -1417,7 +1431,10 @@ export class ClockClient {
   }
 
   /** T-3801: poll reads waiting on the page (`POLL_READS`), by question, in the order first asked */
-  private pollWait = new Map<string, { q: ClockQ; res: ((d: Float64Array) => void)[]; soon: boolean }>();
+  private pollWait = new Map<string, Waiting>();
+  private dropUnwanted() {
+    for (const [key, h] of this.pollWait) if (!wanted(h)) this.pollWait.delete(key);
+  }
   /** poll reads sent and not answered, by seq: when each was sent, and its question */
   private pollsOut = new Map<number, { at: number; key: string; ground: boolean }>();
   /** questions answered before: a question new to the page (a panel just opened) skips the rest */
@@ -1437,17 +1454,18 @@ export class ClockClient {
   private pumpPolls() {
     clearTimeout(this.pollTimer);
     this.pollTimer = 0;
+    this.dropUnwanted();
     const waiting = [...this.pollWait];
-    const first = waiting.find(([, h]) => h.soon) ?? waiting[0];
+    const first = waiting.find(([, h]) => wantedSoon(h)) ?? waiting[0];
     if (!first) return;
-    const [key, h] = first;
-    if (this.pollGoes(key, h.soon, GROUND_POLLS.has(h.q.what))) {
+    const [key, h] = first, soon = wantedSoon(h);
+    if (this.pollGoes(key, soon, GROUND_POLLS.has(h.q.what))) {
       this.pollWait.delete(key);
-      void this.sendQuery(h.q, key, true).then((d) => h.res.forEach((r, k) => r(k ? d.slice() : d)));
+      void this.sendQuery(h.q, key, true).then((d) => answer(h, d));
       return;
     }
     const now = performance.now();
-    let at = h.soon ? now : Math.max(now, this.pollRestUntil);
+    let at = soon ? now : Math.max(now, this.pollRestUntil);
     for (const r of this.pollsOut.values()) if (GROUND_POLLS.has(h.q.what) || !r.ground) at = Math.max(at, r.at + POLL_LOST_MS);
     this.pollTimer = setTimeout(() => this.pumpPolls(), Math.max(1, at - now)) as unknown as number;
   }

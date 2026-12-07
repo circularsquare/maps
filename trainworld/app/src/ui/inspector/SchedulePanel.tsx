@@ -59,12 +59,12 @@ export interface Departure { run: number; k: number; t: number }
 
 /** T-3346: the one read of a station's departures (`TrackApi.station_departures`: each trip's
  * leaving time there from its own timetable, in the sim, all shares included, T-3335). */
-export async function stationDepartures(l: LineInput, _st: LineStats, station: string, t0: number, t1: number): Promise<Departure[] | null> {
+export async function stationDepartures(l: LineInput, _st: LineStats, station: string, t0: number, t1: number, live?: () => boolean): Promise<Departure[] | null> {
   const w = world.value;
   if (!w) return null;
   const node = stopsById(w).get(station)?.num;
   if (node === undefined) return [];
-  const d = await queryClock({ what: "stationDeps", line: l.num, node, t0, t1 });
+  const d = await queryClock({ what: "stationDeps", line: l.num, node, t0, t1 }, false, live);
   if (!d) return null;
   const out: Departure[] = [];
   for (let i = 0; i + 2 < d.length; i += 3) out.push({ run: d[i], k: d[i + 1], t: d[i + 2] });
@@ -115,12 +115,12 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const now = clock.minute.value * 60;
   const other = dayViewStart(l, st);
   const t0 = other ?? Math.floor((now + shift) / HOUR) * HOUR - shift;
-  const deps = useLatestAnswer(() => stationDepartures(l, st, at, t0, t0 + DAY).then((d) => (d ? { at, d } : null)), [l.num, at, w.version, t0]);
+  const deps = useLatestAnswer((live) => stationDepartures(l, st, at, t0, t0 + DAY, live).then((d) => (d ? { at, d } : null)), [l.num, at, w.version, t0]);
   const shown = deps && deps.at === at ? deps.d : null;
   // T-4515: the wait there where lines share the stretch it leaves on, in the period the line is in now (rail only)
   const q = periodAt(lineSeconds(st)), node = st.bus ? undefined : stopsById(w).get(at)?.num;
   const gap = useLatestAnswer(
-    () => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
+    (live) => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }, false, live).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
     [l.num, at, w.version, q],
   );
   const n = l.stops.length;

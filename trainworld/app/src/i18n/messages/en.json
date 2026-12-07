@@ -1182,6 +1182,7 @@
   "inspector.demand": "{demand, select, high {high} medium {medium} other {low}}",
   "inspector.min": "{n} min",
   "inspector.noRoadEnds": "No road joins their two ends",
+  "inspector.panelError": "This panel couldn't be shown because of an error.",
   "inspector.perDay": "{value}/day",
   "inspector.stations": "{count, plural, one {# station} other {# stations}}",
   "intercityView.within": "{count} trips {when} within {name}",

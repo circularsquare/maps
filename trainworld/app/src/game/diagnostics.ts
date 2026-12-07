@@ -12,7 +12,7 @@ export function setClockDiagnosis(f: () => string) { clockLine = f; }
 /** T-4725: the page's last uncaught error or rejection and when. One thrown in a click (the start menu's pick) stops
  * what it was starting with nothing on screen and nothing else recording it, so a report has to carry it. */
 let pageError = "", pageErrorAt = 0;
-function notePageError(err: unknown, message?: string) {
+export function notePageError(err: unknown, message?: string) {
   const e = err instanceof Error ? err : null;
   const where = e?.stack?.split("\n").find((l) => /:\d+:\d+\)?$/.test(l.trim()))?.trim() ?? "";
   pageError = (e ? `${e.name}: ${e.message}` : String(message || err || "no message")) + (where ? ` (${where})` : ""); // i18n-ignore: for a report

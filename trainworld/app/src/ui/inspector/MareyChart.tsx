@@ -176,7 +176,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   useEffect(() => {
     if (!otherNums.length) { setOtherAnswer(null); return; }
     let on = true;
-    void Promise.all(otherNums.map((o) => queryClock({ what: "lineTrips", line: o, t0: win.t0, t1: win.t1 }))).then((ds) => {
+    void Promise.all(otherNums.map((o) => queryClock({ what: "lineTrips", line: o, t0: win.t0, t1: win.t1 }, false, () => on))).then((ds) => {
       if (!on) return;
       const byLine = new Map<number, Trip[]>();
       ds.forEach((d, i) => { if (d) byLine.set(otherNums[i], tripsOf(d)); });

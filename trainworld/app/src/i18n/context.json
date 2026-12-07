@@ -1180,6 +1180,7 @@
   "inspector.demand": "The demand level the game is set to, as a lower-case adjective in a sentence such as \"at high demand\". demand: high, medium or low.",
   "inspector.min": "A duration in minutes in the panels and hovers (walks, rides, headways). n: minutes, whole or to a tenth, \"6\" or \"5.5\".",
   "inspector.noRoadEnds": "Second line of the hover on the No route part of a trip bar: why those trips have no route (two land parts no road joins).",
+  "inspector.panelError": "Shown in place of a side panel (a line, station, train...) that failed to draw, followed by a Try again button.",
   "inspector.perDay": "A rate per day in the inspector panels. value: a formatted figure, \"12k\" or \"$1.2M\".",
   "inspector.stations": "A count of stations. count: 1, 5.",
   "intercityView.within": "Hover tag over a city bubble in the inter-city view, a row for the city's own trips. count: \"12k\"; when: a day phrase, \"on a weekday\"; name: the city, \"Boston\".",

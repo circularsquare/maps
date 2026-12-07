@@ -14,7 +14,7 @@ export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse:
     if (!req) return;
     let on = true;
     if (reset) set(null);
-    void queryClock(req).then((d) => { if (on && d) set(parse(d)); });
+    void queryClock(req, false, () => on).then((d) => { if (on && d) set(parse(d)); });
     return () => { on = false; };
   }, deps);
   return value;

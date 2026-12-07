@@ -229,7 +229,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
     const have = answer && answer.day0 === day0 && answer.version === version ? answer.trips : null;
     const need = srcs.filter((s) => !have?.has(s.line.num));
     if (!need.length) return;
-    void Promise.all(need.map((s) => queryClock({ what: "lineTrips", line: s.line.num, t0: win.t0, t1: win.t1 }))).then((trips) => {
+    void Promise.all(need.map((s) => queryClock({ what: "lineTrips", line: s.line.num, t0: win.t0, t1: win.t1 }, false, () => on))).then((trips) => {
       // the line's own must all answer; a related line that doesn't is left out
       if (!on || trips.some((d, i) => !d && need[i].rank === 0)) return;
       setAnswer((was) => {
