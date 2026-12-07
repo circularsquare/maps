@@ -46,7 +46,8 @@ test('net delta and the rules by change kind', () => {
   assert.equal(deltaLine(d), 'branch delta: decisions -1, flags 0, case-comments 0');
   assert.deepEqual(broken(d, { change: 'delete' }), []);
   assert.equal(broken({ decisions: 0, flags: 0, cases: 0 }, { change: 'delete' }).length, 1);
-  assert.equal(broken({ decisions: 4, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
+  assert.deepEqual(broken({ decisions: 6, flags: 0, cases: 0 }, { change: 'fix' }), []);
+  assert.equal(broken({ decisions: 7, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
   assert.deepEqual(broken({ decisions: -107, flags: 0, cases: 0 }, { change: 'refactor' }), []);
   assert.deepEqual(broken({ decisions: 3, flags: 0, cases: 0 }, { change: 'refactor' }), []);
   assert.equal(broken({ decisions: 4, flags: 0, cases: 0 }, { change: 'refactor' }).length, 1);

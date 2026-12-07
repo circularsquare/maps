@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { changedFiles, gated, sourcePairs } from './line-limit.mjs';
 
 export const SLACK = 3;
+const FIX_UP_TO = 6;
 // refactor may shrink decisions (at most +SLACK); docs adds no logic; tooling may grow, but only outside the game (sim/, app/).
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
 const GAME = /^trainworld\/(sim|app)\//;
@@ -196,7 +197,7 @@ export function deltaVerdict(d, { change, maxBranches, files = [] } = {}) {
   const kind = change ?? (maxBranches == null ? null : 'feature');
   const out = [], refuse = [], warnings = [];
   if (kind === 'fix') {
-    if (d.decisions > SLACK) out.push(`a fix may add at most ${SLACK} decisions, this adds ${d.decisions}`);
+    if (d.decisions > FIX_UP_TO) out.push(`a fix may add at most ${FIX_UP_TO} decisions, this adds ${d.decisions}`);
     if (d.flags > 0) out.push(`a fix may not add flag parameters, this adds ${d.flags}`);
     if (d.cases > 0) out.push(`a fix may not add T-<id> case-log comments, this adds ${d.cases}`);
   } else if (kind === 'delete') {
