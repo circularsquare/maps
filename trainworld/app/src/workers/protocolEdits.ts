@@ -480,11 +480,11 @@ export type ToClock =
    * a full state */
   | { kind: "anchor"; lng: number; lat: number; version: number }
   /** the game clock (main thread, game/clock.ts) whenever it is set, paused, resumed or changes
-   * speed: game seconds `t` at wall time `at` (performance.timeOrigin + performance.now(), the
+   * speed, and when the worker asks ("clockAsk"): game seconds `t` at wall time `at` (performance.timeOrigin + performance.now(), the
    * clock game/clock.ts runs on, never Date.now(): T-488), moving `rate` game s per wall s (0
-   * when stopped). The worker settles money by the game hour from it (T-028). `game`: the last
-   * "loaded" message's `game` the main thread had seen; the worker drops a clock from before
-   * its latest load (T-715) where it drops a stop edit's (T-3734). */
+   * when stopped). The worker settles money up to `t` and no further (T-028, T-5630). `game`: the
+   * last "loaded" message's `game` the main thread had seen; the worker drops a clock from before
+   * its latest load (T-715). */
   | { kind: "clock"; t: number; rate: number; at: number; game: number }
   | DemandFeed
   /** T-2124: achievement steps met (game/achievements.ts keys), each kept from the first time at the

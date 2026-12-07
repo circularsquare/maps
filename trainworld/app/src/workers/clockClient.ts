@@ -567,6 +567,7 @@ export class ClockClient {
     if (tripsOff.peek()) this.post({ kind: "moneyFrozen" }); // T-3851
     const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), () => gameStamp.peek());
     const fed = attachDemandFeed((msg) => this.post(msg), gameStamp);
+    this.sendClock = feeds.sendClock;
     this.forgetSent = () => { feeds.forgetSent(); fed.forget(); };
     this.resendFigures = () => { feeds.resendFigures(); fed.resend(); };
     this.onWorked = fed.onWorked;
@@ -603,6 +604,7 @@ export class ClockClient {
   private patchLog: { order: number; p: MapPatch | null }[] = [];
   /** `?new=1`: no autosave until a copy is saved (T-320) */
   private testPage = false;
+  private sendClock = () => {};
   private forgetSent = () => {};
   private resendFigures = () => {};
   private onWorked = (_msg: WorkedFigures) => {};
@@ -655,7 +657,8 @@ export class ClockClient {
   private readsOut = new Map<string, { posts: number; p: Promise<Float64Array> }>();
   post(msg: ToClock, transfer: Transferable[] = []) {
     if (tracing() && msg.kind === "edit") trace("clock-post", { seq: msg.seq, edit: editTrace(msg.op) });
-    this.posts++;
+    // (a clock report, several a second, changes nothing a question in flight reads)
+    if (msg.kind !== "clock") this.posts++;
     if (this.worker && this.booted) this.worker.postMessage(msg, transfer);
     else this.waiting.push([msg, transfer]);
   }
@@ -885,6 +888,8 @@ export class ClockClient {
     return this.orders.get(m) ?? this.arrived;
   }
   private arrive(msg: FromClock) {
+    // answered at once, even while states wait their turn, and no message in their order
+    if (msg.kind === "clockAsk") return this.sendClock();
     const order = ++this.arrived;
     this.orders.set(msg, order);
     if (msg.kind === "state") this.orders.set(msg.state, order);

@@ -12,10 +12,10 @@ import type { ToClock } from "../workers/protocol";
 export function attachClockFeeds(
   post: (msg: ToClock, transfer?: Transferable[]) => void,
   getGameStamp: () => number,
-): { forgetSent: () => void; resendFigures: () => void } {
+): { sendClock: () => void; forgetSent: () => void; resendFigures: () => void } {
   setDemandCostsSink((costs) => post({ kind: "demandCosts", costs }));
-  // The worker settles money from the clock (T-028, T-284): tell it each time the
-  // clock is set, paused, resumed or sped up.
+  // The worker settles money up to the time reported here (T-028, T-284): told each time the clock is set, paused,
+  // resumed or sped up, and when it asks ("clockAsk").
   const sendClock = () => post({ kind: "clock", t: clock.now(), rate: clock.ticking ? clock.rate() : 0, at: performance.timeOrigin + performance.now(), game: getGameStamp() });
   clock.onChange(sendClock);
   sendClock();
@@ -71,5 +71,5 @@ export function attachClockFeeds(
     if (demandView.value) askTransfers();
   });
   const resendFigures = () => { xferAsked = null; resend.value++; };
-  return { forgetSent, resendFigures };
+  return { sendClock, forgetSent, resendFigures };
 }

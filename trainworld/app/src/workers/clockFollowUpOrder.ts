@@ -45,10 +45,10 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   outlines: "preQueue",
   moneyFrozen: "preQueue",
   previewStale: "preQueue",
+  clock: "preQueue",
 
   // Pass: neither reads what a waiting follow-up sends
   chargeShares: "pass",
-  clock: "pass",
 
   // Preview: read the model and change nothing
   preview: "preview",

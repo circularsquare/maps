@@ -37,7 +37,7 @@ import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, 
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, groundState, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { edgeDrawn, forget, forgetDrawn, game, mainState, previewMarkRows, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, SHIFTS_EXACT } from "./clockMain";
-import { bookTrains, gameNow, regionEntries, sendCash, sendMoney, serviceLeadS, settle, todayState } from "./clockMoney";
+import { bookTrains, canSettle, gameNow, regionEntries, sendCash, sendMoney,serviceLeadS, settle, todayState } from "./clockMoney";
 import { afterLoadPanic, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, newModel, openFailReason, panicLater, panicNow, panicState, panicWhy, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
@@ -181,6 +181,15 @@ onmessage = (e: MessageEvent<ToClock>) => {
     latestOutlines = msg.packed;
     outlinesIn(msg.packed);
     if (outlinesInitialized) applyWorkerOutlines(msg.packed);
+    return;
+  }
+  // T-5630: the page's clock as it reports it, and the money up to there (`settle`), without waiting behind the queue's
+  // edits, downloads and saves
+  if (msg.kind === "clock") {
+    clockAsked = false;
+    if (msg.game !== game) return; // T-715
+    cs.clk = { t: msg.t, rate: msg.rate, at: msg.at };
+    lapped("money", liveMoney);
     return;
   }
   // T-3707: at once, so a game loading now is marked too; the queue below marks the game in hand
@@ -384,7 +393,7 @@ async function processMessage(msg: ToClock) {
     void ready.then(() => { saves.initDone = true; if (import.meta.env.DEV && msg.loadPanic === "late") panicState.panicOnLoad = true; void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
-    setInterval(() => lapped("money", liveMoney), LIVE_MONEY_MS);
+    setInterval(() => { if (cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);
     return;
   }
   await ready;
@@ -418,9 +427,9 @@ async function processMessage(msg: ToClock) {
     else failAnswer(msg, []);
     return;
   }
-  // T-3734: a message made in a game no longer in hand (T-715's clock, a queued stop edit) is dropped here; an edit is
+  // T-3734: a message made in a game no longer in hand (a queued stop edit) is dropped here; an edit is
   // answered as refused with nothing to say, so nothing waits on it
-  if ((msg.kind === "clock" || msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
+  if ((msg.kind === "edit" || msg.kind === "demandFeed") && msg.game !== undefined && msg.game !== game) {
     if (msg.kind === "edit") send({ kind: "edited", seq: msg.seq, ok: false, issues: [], charge: 0 });
     return;
   }
@@ -480,11 +489,13 @@ function tick() {
   noteUnsaved();
 }
 
-/** T-284: how often the cash is settled and sent while the clock runs, wall ms: 15 game seconds at
- * normal speed, 4 game minutes at the fastest. */
+/** T-284: how often the page is asked its clock while it runs, for the cash to be settled and sent, wall ms: 15 game
+ * seconds at normal speed, 4 game minutes at the fastest. */
 const LIVE_MONEY_MS = 250;
+/** a "clockAsk" is unanswered: a page too busy to answer is not asked again meanwhile */
+let clockAsked = false;
 function liveMoney() {
-  if (!cs.api || panicState.modelDown || saves.rebuilding || !(cs.clk.rate > 0)) return;
+  if (!canSettle() || panicState.modelDown) return;
   if (settle()) sendMoney();
   else sendCash();
 }
@@ -922,9 +933,6 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     markEdited();
     namePatchSoon();
     later({ net: false, name: true, service: false, trips: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
-  },
-  clock: (msg) => {
-    cs.clk = { t: msg.t, rate: msg.rate, at: msg.at };
   },
   demandFeed: takeFeed,
   achieve: (msg) => {

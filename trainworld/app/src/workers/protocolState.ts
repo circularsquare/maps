@@ -843,6 +843,8 @@ export type FromClock =
   /** T-284: the cash and today's ledger as fares land and running costs drain, several times a wall
    * second while the clock runs; the rest of MoneyState comes with "money" when an hour turns */
   | { kind: "cash"; cash: number; today: MoneyState["ledger"][number]; hour: HourLedger; regions: RegionNow }
+  /** T-5630: answered with a "clock" message, up to which the money is then settled */
+  | { kind: "clockAsk" }
   /** T-4272: trains bought for a click's services once they were worked out, after its answer: what they cost, US$M, and
    * what they were ("train" when of several kinds), for the page's notice */
   | { kind: "trainsBought"; cost: number; vehicle: Vehicle }

@@ -418,14 +418,18 @@ function localGroups(): { shift: number; costs: CostPart[]; parts: CountryPart[]
   });
 }
 
-/** Fares in and running costs out up to now (T-284: to the game second, not the whole hour). An
+/** A whole game is in the model: not one still opening or being rebuilt. */
+export const canSettle = () => !!cs.api && saves.initDone && !cs.midLoad && !saves.rebuilding;
+
+/** Fares in and running costs out up to the page's clock as last reported (T-284: to the game second, not the whole
+ * hour). Never `gameNow()`, which runs on at the old speed while a pause or slow-down waits to be read: money paid past
+ * the page's clock stands still until the clock gets there (T-5630). An
  * hour's fare (`fareHour`: the period's income shaped as the riders arrive, landing as rides end)
  * is paid as its trains pick up riders (`hourShape`), its running cost (`costHour`) evenly; by the
  * hour's end both are paid in full. Returns whether an hour ended. */
 export function settle(): boolean {
-  const a = cs.api;
-  if (!a) return false;
-  const now = gameNow();
+  if (!canSettle()) return false;
+  const a = cs.api!, now = cs.clk.t;
   if (now - cs.settledT > 86400 * 366) { // a year at most in one go
     cs.settledT = Math.floor((now - 86400 * 366) / 3600) * 3600;
     cs.partHour = cs.settledT / 3600;

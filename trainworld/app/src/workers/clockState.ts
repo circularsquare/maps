@@ -183,10 +183,10 @@ export function gameNow(): number {
   return cs.clk.t + Math.max(0, (wallNow() - cs.clk.at) / 1000) * cs.clk.rate;
 }
 
-/** Money's now: the clock, or the time settled up to if the clock has been set back behind it, so
- * a charge or the day shown never lands on a day already closed (T-488). */
+/** Money's now: the clock as the page last reported it (`settle`), or the time settled up to if the clock has been set
+ * back behind it, so a charge or the day shown never lands on a day already closed (T-488). */
 export function moneyNow(): number {
-  return Math.max(gameNow(), cs.settledT);
+  return Math.max(cs.clk.t, cs.settledT);
 }
 
 /** T-4281: this worker's tasks of the last few seconds, each [name, wall start, wall end], so an edit's answer can say what
