@@ -1,14 +1,186 @@
 {
-  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Monaco stays inside Nice (no Monaco row). Pending web fetch (notes/T-4053.md): STATEC/IGSS BE->LU and DE->LU, BFS GGS Swiss cantons, DSEC CN->MO.",
+  "note": "Published cross-border worker counts placed as a fixed border-commuter slice in sim/src/bin/joint_gravity.rs (docs/demand-worldwide.md). Each row names hub pack ids, from_country (ISO-2), to_country (ISO-2, checked against every loaded hub pack), workers (one-way daily cross-border commuters), year, source, url, definition, and optional max_km (defaults to joint_gravity's cut_km, 150 km). Feeder zones in from_country within max_km send at most max_feeder_share (0.5) of their workers cumulatively across all rows, water-filling when the cap binds. Monaco stays inside Nice (no Monaco row). Swiss rows are BFS cantons summed to packs; pairs under 1,000 workers and countries with no pack are left out (notes/T-4053.md, Part B Step 3).",
   "max_feeder_share": 0.5,
   "rows": [
     {
       "hubs": ["lum"],
       "from_country": "FR",
       "to_country": "LU",
-      "workers": 108016,
-      "year": 2022,
-      "source": "INSEE MOBPRO 2022 (data/raw/tier0/france/insee_2022_jobs_by_commune_of_work.csv, sum of all 98 LU work-commune rows; notes/T-4053.md)"
+      "workers": 125800,
+      "year": 2025,
+      "source": "STATEC Lustat table B3107 (DF_B3107), author IGSS: frontier workers employed in Luxembourg by residence, France 125.8 thousand",
+      "url": "https://lustat.statec.lu/rest/data/LU1,DF_B3107,/all",
+      "definition": "Frontier workers employed in Luxembourg living in France, situation as of 30 September 2025 (IGSS social security data), published in thousands to one decimal; the table does not split employees from self-employed"
+    },
+    {
+      "hubs": ["lum"],
+      "from_country": "BE",
+      "to_country": "LU",
+      "workers": 51100,
+      "year": 2025,
+      "source": "STATEC Lustat table B3107 (DF_B3107), author IGSS: frontier workers employed in Luxembourg by residence, Belgium 51.1 thousand",
+      "url": "https://lustat.statec.lu/rest/data/LU1,DF_B3107,/all",
+      "definition": "Frontier workers employed in Luxembourg living in Belgium, situation as of 30 September 2025 (IGSS social security data), published in thousands to one decimal; the table does not split employees from self-employed"
+    },
+    {
+      "hubs": ["lum"],
+      "from_country": "DE",
+      "to_country": "LU",
+      "workers": 51900,
+      "year": 2025,
+      "source": "STATEC Lustat table B3107 (DF_B3107), author IGSS: frontier workers employed in Luxembourg by residence, Germany 51.9 thousand",
+      "url": "https://lustat.statec.lu/rest/data/LU1,DF_B3107,/all",
+      "definition": "Frontier workers employed in Luxembourg living in Germany, situation as of 30 September 2025 (IGSS social security data), published in thousands to one decimal; the table does not split employees from self-employed"
+    },
+    {
+      "hubs": ["gee"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 115689,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Geneve",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["vux"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 64754,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Vaud + Fribourg + Neuchatel",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["aag"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 37642,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Aargau + Basel-Landschaft + Basel-Stadt",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["brx"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 17382,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Bern + Solothurn + Jura",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["vai"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 2869,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Valais",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["zur"],
+      "from_country": "FR",
+      "to_country": "CH",
+      "workers": 2101,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Zuerich + Zug + Schwyz",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in France, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["aag"],
+      "from_country": "DE",
+      "to_country": "CH",
+      "workers": 39791,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Aargau + Basel-Landschaft + Basel-Stadt",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Germany, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["tgu"],
+      "from_country": "DE",
+      "to_country": "CH",
+      "workers": 11801,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Thurgau + Schaffhausen",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Germany, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["zur"],
+      "from_country": "DE",
+      "to_country": "CH",
+      "workers": 10685,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Zuerich + Zug + Schwyz",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Germany, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["stg"],
+      "from_country": "DE",
+      "to_country": "CH",
+      "workers": 2743,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): St. Gallen + Graubuenden + Appenzell AR + Glarus + Appenzell AI",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Germany, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["brx"],
+      "from_country": "DE",
+      "to_country": "CH",
+      "workers": 1779,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Bern + Solothurn + Jura",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Germany, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["tci"],
+      "from_country": "IT",
+      "to_country": "CH",
+      "workers": 79076,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Ticino",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Italy, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["stg"],
+      "from_country": "IT",
+      "to_country": "CH",
+      "workers": 9124,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): St. Gallen + Graubuenden + Appenzell AR + Glarus + Appenzell AI",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Italy, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["vai"],
+      "from_country": "IT",
+      "to_country": "CH",
+      "workers": 2952,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): Valais",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Italy, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
+    },
+    {
+      "hubs": ["stg"],
+      "from_country": "AT",
+      "to_country": "CH",
+      "workers": 7985,
+      "year": 2026,
+      "source": "BFS Grenzgaengerstatistik (GGS), stats.swiss DF_GGS_3, 2026-Q3 (provisional): St. Gallen + Graubuenden + Appenzell AR + Glarus + Appenzell AI",
+      "url": "https://disseminate.stats.swiss/rest/data/CH1.GGS,DF_GGS_3,/all",
+      "definition": "Foreign-national cross-border commuters (permit G) in paid work in Switzerland, living in Austria, by canton of work, stock on the last working day of 2026-Q3; BFS synthesis of ZEMIS and AHV registers, recent quarters estimated by BFS and marked provisional; fractional values summed then rounded"
     },
     {
       "hubs": ["hon"],
@@ -16,7 +188,19 @@
       "to_country": "HK",
       "workers": 25300,
       "year": 2017,
-      "source": "Hong Kong Planning Department Cross-boundary Travel Survey 2017 (Northbound Southbound 2017, data.gov.hk: 25,300 mainland residents working in HK, 24,900 in Shenzhen; notes/T-3484.md)"
+      "source": "Hong Kong Planning Department Cross-boundary Travel Survey 2017 (Northbound Southbound 2017, data.gov.hk: 25,300 mainland residents working in HK, 24,900 in Shenzhen; notes/T-3484.md)",
+      "url": "https://data.gov.hk/en-data/dataset/hk-pland-pland1-cross-boundary-travel-survey-2017",
+      "definition": "Cross-boundary workers living in the mainland, average day of the 2017 survey"
+    },
+    {
+      "hubs": ["mcu"],
+      "from_country": "CN",
+      "to_country": "MO",
+      "workers": 112000,
+      "year": 2026,
+      "source": "DSEC Employment survey for May - July 2026 (released 2026-08-28): 'an average of about 112,000 Macao SAR residents and non-resident workers worked in the Macao SAR but lived outside the territory'",
+      "url": "https://www.gov.mo/en/news/407350/",
+      "definition": "Macao residents and non-resident workers who worked in Macao but lived outside it, May-July 2026 average, DSEC preliminary estimate from border movement records, published rounded ('about'); live-in domestic workers live in Macao so are not in it; the release does not say where outside Macao they live, all taken as mainland (Macao's only land neighbour)"
     }
   ]
 }
