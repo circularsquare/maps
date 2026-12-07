@@ -2,7 +2,7 @@
 // the pick too, and the selection bar at the top of the map holds every control (ui/Blueprint.tsx).
 
 import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
-import { selection } from "../../game/ui";
+import { selection, tool } from "../../game/ui";
 import { t, tList, tSeries } from "../../i18n";
 import { world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
@@ -36,7 +36,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   const tracks = pickedTracks(bpPicked.value);
   const one = tracks?.find((o) => o.edge === e.id);
   if (tracks && one) return <OneTrackPanel e={e} slot={one.slot} tracks={tracks} />;
-  const lines = w.save.lines.filter((l) => whole.some((x) => x.lines.includes(l.id)));
+  const lines = linesOn(w.save.lines, whole);
   const lv = e.levelMin === e.levelMax ? t("trackInspector.level", { level: levelLabel(e.levelMin) }) : t("trackInspector.levels", { from: levelLabel(e.levelMin), to: levelLabel(e.levelMax) });
   const cost = whole.reduce((s, x) => s + x.cost, 0);
   const m = moneyState.value;
@@ -71,13 +71,27 @@ export function TrackInspector({ edge }: { edge: number }) {
   );
 }
 
-/** The lines on the track a panel shows, each opening its line; with none, a new line from the stations on `e`. */
-function LinesHere({ e, lines }: { e: TrackEdge; lines: readonly LineInput[] }) {
+/** The lines on any of the pieces `rows`, whole. */
+function linesOn(lines: readonly LineInput[], rows: readonly TrackEdge[]): LineInput[] {
+  return lines.filter((l) => rows.some((x) => x.lines.includes(l.id)));
+}
+
+/** T-5693: a pick of several pieces while plain selecting selects nothing (the selection bar holds its controls), so
+ * this panel shows what a piece's would that the bar does not: the lines on any of them. */
+export function PickedTracksInspector() {
+  const w = world.value, p = bpPicked.value;
+  if (!w || tool.value !== "select" || p.stations.length || !p.edges.length) return null;
+  return <LinesHere lines={linesOn(w.save.lines, w.edges.filter((x) => p.edges.includes(x.id)))} />;
+}
+
+/** The lines on the track a panel shows, each opening its line; with none and one piece `e`, a new line from the
+ * stations on it. */
+function LinesHere({ e, lines }: { e?: TrackEdge; lines: readonly LineInput[] }) {
   return (
     <>
       <div class="h">
         {t("trackInspector.linesHere")}
-        {lines.length === 0 && (
+        {e && lines.length === 0 && (
           <span class="right">
             <button class="btn icon" data-tip={t("trackInspector.newLineTip")} aria-label={t("trackInspector.newLine")} onClick={() => void createLine(e)}><Icon.plus /></button>
           </span>

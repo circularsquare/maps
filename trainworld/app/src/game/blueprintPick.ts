@@ -774,8 +774,8 @@ export function pickPlace(p: BpPicked): number[] | null {
 }
 
 /** T-3746: the panel's selection for the pick while plain selecting: one piece of track opens its track panel
- * (information only), as do 4 tracks picked whole (T-3950), anything more none, so the selection bar is the one
- * place to act on it. Call after the pick changes. */
+ * (information only), as do 4 tracks picked whole (T-3950); anything more selects nothing (the inspector then lists
+ * the lines on its pieces, T-5693), so the selection bar is the one place to act on it. Call after the pick changes. */
 export function selectPicked() {
   const p = bpPicked.peek(), sel = selection.peek();
   // T-3957: a traced track opens the panel of the track it is, as one track does
@@ -792,7 +792,7 @@ export function dropPicked() {
 // T-2283, T-3746: one pick for the Select tool and plain selecting. A plain click on track makes that piece the
 // pick, so the selection bar shows for it; Shift+click adds to it (main.ts). Switching between the Select tool
 // and plain selecting keeps the pick; a building tool, or anything else selected, clears it. With no selection,
-// a pick of more than the one piece the panel showed stays (Shift+click closed the panel).
+// a pick of more than the one piece the panel showed stays (Shift+click deselected the piece).
 let lastTool = tool.peek();
 effect(() => {
   const tl = tool.value, sel = selection.value;

@@ -1196,12 +1196,13 @@ is the pan and Shift+drag is MapLibre's zoom box, so a box needs a mode.
 - **Shift+click while plain selecting** [T-3746; `selectAt` in `main.ts`, `BlueprintBox.shiftClick`]: with anything
   picked, Shift+click adds to the pick by the Select tool's own rule (the track between, a station, a picked piece
   taken out; [below](#the-select-tool) "Runs"), a line on the track or not; a Shift+click on nothing pickable keeps
-  the pick. Down to one track piece its inspector opens again; more than one has no inspector and the bar alone
-  holds it. A Shift press on track or a station then is a click, so MapLibre's Shift+drag zoom starts only off them.
+  the pick. Down to one track piece its inspector opens again; more than one selects nothing and the bar alone
+  holds it, the inspector listing only the lines on any of its pieces under "Lines here", each opening its line, no
+  **+** [T-5693; `PickedTracksInspector`]. A Shift press on track or a station then is a click, so MapLibre's Shift+drag zoom starts only off them.
   A plain click on anything drops the pick (track clicked becomes the new one); Esc and the bar's Clear drop it and
   close the panel; Delete removes a pick of more than one as the bar's Remove does (one piece goes as before). The
   pick carries over when the Select tool is picked or left, either way (one track piece then opens its inspector, more
-  none); any building tool clears it. A finger has no Shift: a tap selects one piece as before.
+  their lines); any building tool clears it. A finger has no Shift: a tap selects one piece as before.
 - **The junction inspector** [T-031, T-080] draws the junction as a small diagram with its moves,
   says in plain words that it is flat, and offers "Construct a flyover" (built junction) or "Add a flyover" (blueprint), a button under its header, with its price and the waiting
   it saves ([track-and-service.md](track-and-service.md) 6.2), where

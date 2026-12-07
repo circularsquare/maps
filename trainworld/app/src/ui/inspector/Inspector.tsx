@@ -12,13 +12,13 @@ import { BusStopInspector } from "./BusStopInspector";
 import { TripInspector } from "./TripInspector";
 import { JunctionInspector } from "./JunctionInspector";
 import { BuildingInspector, StationInspector } from "./StationInspector";
-import { TrackInspector } from "./TrackInspector";
+import { PickedTracksInspector, TrackInspector } from "./TrackInspector";
 import { TrainInspector } from "./TrainInspector";
 
 export function Inspector() {
   const s = selection.value;
   let body = null;
-  if (!s) body = null; // nothing selected: the area stays, empty
+  if (!s) body = <PickedTracksInspector />; // nothing selected: the area stays, empty but for a pick of several pieces
   else if (s.kind === "line") body = <LineInspector key={s.line} id={s.line} />;
   else if (s.kind === "group") body = <GroupInspector key={s.group} group={s.group} />;
   else if (s.kind === "busStop") body = <BusStopInspector stop={s.stop} at={s.at} />;

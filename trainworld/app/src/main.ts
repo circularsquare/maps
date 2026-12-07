@@ -698,7 +698,7 @@ function selectAt(x: number, y: number, add: boolean, ctrl = false) {
   // linking a station into a complex (T-197): the station clicked is the other end
   if (linking.peek() !== null) void linkPicked(pick(overlay, x, y, false, selection.peek()));
   // T-3746: Shift with track picked adds to the pick by the Select tool's rule (the track between, a line on it
-  // or not); one piece left opens its panel, more none. A Shift+click that misses keeps the pick, as in the tool.
+  // or not); one piece left opens its panel, more only their lines'. A Shift+click that misses keeps the pick, as in the tool.
   else if (add && hasPick()) {
     if (blueprintBox.shiftClick(x, y, ctrl)) selectPicked();
   }
@@ -913,7 +913,7 @@ window.addEventListener("keydown", (e) => {
       void removeThing(s.kind === "track" ? { kind: "track", edge: s.edge } : { kind: "station", node: Number(s.station) });
       return;
     }
-    // T-3746: a pick of more than one piece (no panel) goes as by the selection bar's Remove
+    // T-3746: a pick of more than one piece (nothing selected) goes as by the selection bar's Remove
     if (!s && hasPick()) {
       e.preventDefault();
       void removePicked();
