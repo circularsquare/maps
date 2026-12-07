@@ -1453,6 +1453,7 @@
   "lineProfile.heading": "纵断面",
   "lineProfile.track": "{dir, select, up {轨道层级{level}，高出地面{height}} down {轨道层级{level}，低于地面{height}} over {轨道层级{level}，高出水面{height}} under {轨道层级{level}，低于水面{height}} other {轨道在地面}}",
   "lineProfile.water": "{sea, select, true {水面与海平面齐平} other {水面海拔{height}}}",
+  "lineProfile.waterDeep": "{sea, select, true {水面与海平面齐平，水深{depth}} other {水面海拔{height}，水深{depth}}}",
   "lineRunning.idle": "未运行",
   "lineTitle.edit": "编辑名称、颜色或符号",
   "lineTitle.shape": "形状",

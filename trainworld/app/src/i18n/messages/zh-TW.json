@@ -1453,6 +1453,7 @@
   "lineProfile.heading": "縱斷面",
   "lineProfile.track": "{dir, select, up {軌道高度{level}，高出地面{height}} down {軌道高度{level}，低於地面{height}} over {軌道高度{level}，高出水面{height}} under {軌道高度{level}，低於水面{height}} other {軌道在地面}}",
   "lineProfile.water": "{sea, select, true {水面與海平面齊平} other {水面海拔{height}}}",
+  "lineProfile.waterDeep": "{sea, select, true {水面與海平面齊平，水深{depth}} other {水面海拔{height}，水深{depth}}}",
   "lineRunning.idle": "沒有行駛",
   "lineTitle.edit": "編輯名稱、顏色或符號",
   "lineTitle.shape": "形狀",

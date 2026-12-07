@@ -1453,6 +1453,7 @@
   "lineProfile.heading": "縦断面",
   "lineProfile.track": "{dir, select, up {線路は高さ{level}、地上{height}} down {線路は高さ{level}、地下{height}} over {線路は高さ{level}、水面から{height}上} under {線路は高さ{level}、水面から{height}下} other {線路は地上}}",
   "lineProfile.water": "{sea, select, true {水面は海面と同じ高さ} other {水面の標高{height}}}",
+  "lineProfile.waterDeep": "{sea, select, true {水面は海面と同じ高さ、水深{depth}} other {水面の標高{height}、水深{depth}}}",
   "lineRunning.idle": "運行なし",
   "lineTitle.edit": "名前・色・記号を編集",
   "lineTitle.shape": "形",

@@ -1453,6 +1453,7 @@
   "lineProfile.heading": "단면도",
   "lineProfile.track": "{dir, select, up {레벨 {level} 선로, 지상 {height}} down {레벨 {level} 선로, 지하 {height}} over {레벨 {level} 선로, 수면 위 {height}} under {레벨 {level} 선로, 수면 아래 {height}} other {지상 레벨 선로}}",
   "lineProfile.water": "{sea, select, true {수면: 해수면 높이} other {수면: 해발 {height}}}",
+  "lineProfile.waterDeep": "{sea, select, true {수면: 해수면 높이, 수심 {depth}} other {수면: 해발 {height}, 수심 {depth}}}",
   "lineRunning.idle": "운행 안 함",
   "lineTitle.edit": "이름, 색, 기호 편집",
   "lineTitle.shape": "모양",

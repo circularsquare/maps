@@ -617,11 +617,18 @@ Last in a rail line's view, under Line improvements, the heading "Cross section"
 tall and as wide as the panel: the line from its first stop (left) to its last along its length, on the
 ground's real height above sea level (the hillshade's Terrain Tiles, read at the zoom whose pixel is about
 the line's length / 600). The ground is a faint filled area. Water is the map's water colour, from its
-surface down a nominal 4 m to the ground drawn under it (`WATER_M`; at least 1.5 px on the strip): where the
-zones' water masks (read every 20 m along the line by the clock worker) say water, its surface the tiles'
-height there, or where no mask covers the place and the tiles go below 0 m, the sea at 0 m. The track is
-a 2 px line coloured by its level (`LEVEL_COLOURS`), level n drawn n x 5 m from the ground or the water's
-surface (the sim's 8 m a level scaled to 5, so ramps keep their shape; `PROFILE_LEVEL_M`). Heights are
+surface down to its bed (at least 1.5 px on the strip): where the zones' water masks (read every 20 m along
+the line by the clock worker) say water, its surface the tiles' lowest height along the stretch, or where
+no mask covers the place and the tiles go below 0 m, the sea at 0 m. The bed is the zone pack's depth where
+the pack has one (header `water_depth`, array `water_depth`: u8 m under the surface on a coarse grid in the
+pack's frame, row 0 south, 0 unknown; fetched apart from the mask, for the cross section only), else the
+tiles' height where it reads more than 4 m under the surface (they hold a sea floor in some seas, the Danish
+straits for one, and read water as its surface elsewhere, Tokyo Bay, the Bosphorus and New York's rivers
+at 0 to -3 m), else a nominal 4 m (`WATER_M`). The track is
+a 2 px line coloured by its level (`LEVEL_COLOURS`), level n drawn n x 5 m from the ground (the sim's 8 m a
+level scaled to 5, so ramps keep their shape; `PROFILE_LEVEL_M`); over water a level above 0 counts from the
+surface and one below from the bed, so a tunnel under water runs under its bed (a ramp between the two
+blended). Heights are
 stretched to fill the strip (a range of at least 40 m), with no figure for the stretch; sea level is a faint
 dashed rule with "0 m" at its left, where it falls inside the strip (the close-up's too). Stops are white dots ringed in map ink on the track; other rail lines'
 track crossing the line's (edges of their paths off its path, an intersection more than 3 m from the
@@ -636,8 +643,9 @@ centred on the track at the pointer, with a dashed centre rule; the 2 km is shad
 crossing within 4 px of the pointer on the strip takes the centre. The close-up draws the ground, track
 (3 px), water, crossing dots (4 px) and stops with their names, then lines: "2.4 km from Ash" (from the
 first stop), "Ground 23 m above sea level" ("Water at sea level" or "Water 12 m above sea level" over water,
-"Ground height not loaded" without a tile), "Track at −1, 5 m below ground" ("... above the water", "...
-under the water" over water, "Track at ground level" at 0), and one line for each crossing within 250 m, at
+", 13 m deep" after it where the bed is the pack's or the tiles', "Ground height not loaded" without a
+tile), "Track at −1, 5 m below ground" ("... above the water", "... below surface" over water, from the
+surface, "Track at ground level" at 0), and one line for each crossing within 250 m, at
 most 3 ("[5] crosses 10 m above", "[A] [C] cross at grade", relative to this line's track, within 2.5 m
 being at grade). Asked again (`lineProfile`, the clock worker) when the line or network changes.
 

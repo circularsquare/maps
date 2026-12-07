@@ -12,6 +12,7 @@ import { sendStateOutside, stale } from "./clockFollowUp";
 import { patchOutside } from "./clockPatch";
 import { cs, send, syncFrame } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import type { WaterDepth } from "./lineProfile";
 
 // ---------------------------------------------------------------- water masks on demand (T-302)
 //
@@ -102,6 +103,32 @@ export function fetchWater(id: string): Promise<WaterRaster | null> {
       send({ kind: "error", message: `water mask for ${id} not loaded: ${err}` }); // i18n-ignore
     });
   }
+  return p;
+}
+
+/** zones' water depth (header `water_depth`, array `water_depth`), for the cross section only, so fetched apart from
+ * the mask and only when a pack has it; null for a pack without one */
+const depthFetches = new Map<string, Promise<WaterDepth | null>>();
+const DEPTH_KEPT = 16;
+export function fetchWaterDepth(id: string): Promise<WaterDepth | null> {
+  let p = depthFetches.get(id);
+  if (p) {
+    depthFetches.delete(id);
+    depthFetches.set(id, p);
+    return p;
+  }
+  const url = new URL(id, groundState.packBase).href;
+  p = (async (): Promise<WaterDepth | null> => {
+    const head = await packHeader(url, GROUND_TIMEOUT_MS);
+    const d = head?.water_depth, a = head?.arrays.find((x: any) => x.name === "water_depth");
+    if (!d || !a) return null;
+    const buf = await fetchRange(url + ".bin", a.offset, a.offset + a.count, GROUND_TIMEOUT_MS);
+    return { cell: d.cell_m, x0: d.origin_m[0], y0: d.origin_m[1], w: d.size[0], h: d.size[1], m: new Uint8Array(buf) };
+  })();
+  depthFetches.set(id, p);
+  const mine = p;
+  p.catch(() => depthFetches.get(id) === mine && depthFetches.delete(id));
+  while (depthFetches.size > DEPTH_KEPT) depthFetches.delete(depthFetches.keys().next().value!);
   return p;
 }
 

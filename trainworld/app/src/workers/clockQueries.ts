@@ -1,11 +1,11 @@
 // Inspector query dispatch extracted from workers/clock.worker.ts (T-5109).
 import type { TrackApi } from "../wasm/track/sim";
 import { packStationUpgradeCost, packUpgradeCosts } from "../game/upgrades";
-import { lineProfile } from "./lineProfile";
+import { lineProfile, type WaterDepth } from "./lineProfile";
 import type { ToClock } from "./protocol";
 import { busQuoteLL, complexOfNodes } from "./clockDemand";
 import { addTrackAnswer, buildingQuoteAnswer, partsAtAnswer, rebuildQuoteAnswer, removalSpansAnswer } from "./clockEdits";
-import { fetchWater, WaterRaster, zonesOfPoints } from "./clockGround";
+import { fetchWater, fetchWaterDepth, WaterRaster, zonesOfPoints } from "./clockGround";
 import { linesPeriods, today } from "./clockMoney";
 import { cs, packLngLat, send } from "./clockState";
 
@@ -91,7 +91,10 @@ export function handleQuery(msg: QueryMsg) {
   if (q.what === "lineProfile") {
     // T-2734: worked between the other messages, and answered when done
     const seq = msg.seq;
-    const masksUnder = async (xy: number[]) => (await Promise.all(zonesOfPoints(xy).map((id) => fetchWater(id).catch(() => null)))).filter((m): m is WaterRaster => !!m);
+    const masksUnder = async (xy: number[]) => (await Promise.all(zonesOfPoints(xy).map(async (id) => {
+      const [m, depth] = await Promise.all([fetchWater(id).catch(() => null), fetchWaterDepth(id).catch(() => null)]);
+      return m && { ...m, depth: depth ?? undefined };
+    }))).filter((m): m is WaterRaster & { depth: WaterDepth | undefined } => !!m);
     void lineProfile(a, q.line, packLngLat, () => cs.api === a, masksUnder).catch(() => new Float64Array(0))
       .then((data) => send({ kind: "answer", seq, data }, [data.buffer]));
     return;

@@ -12,6 +12,7 @@ import { display, shade } from "../../game/ui";
 import { linesByNum, stationsByNum, world } from "../../game/world";
 import { groundAt, groundVersion, GROUND_MAX_Z, loadUnder, zoomFor } from "../../game/groundHeights";
 import { fifths, LEVEL_CAP, type Level, type LineInput } from "../../game/types";
+import { WATER_STEP_M } from "../../workers/lineProfile";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 
@@ -32,8 +33,8 @@ const MERGE_M = 60;
 const MERGE_SAME_M = 400;
 /** the close-up's words name the crossings this near its middle, m */
 const NEAR_M = 250;
-/** water is drawn this deep: the tiles give its surface, never its bed, and the track's levels are from
- * the surface, so a tunnel at -1 reads as under the water */
+/** water is drawn this deep where nothing measured it: the land models in the tiles hold water as its surface,
+ * give or take a few metres, so only a tile reading deeper than this is taken for the bed */
 const WATER_M = 4;
 const WATER_BLUE = "#2f6fb8";
 /** the overview's water band at least this thick, px */
@@ -45,14 +46,16 @@ interface Profile {
   crosses: { s: number; h: number; lines: number[] }[];
   /** stretches the water masks call water (1) or do not cover (-1), by distance along */
   wet: { a: number; b: number; kind: number }[];
+  /** the packs' water depth, m under the surface, by distance along (rising) */
+  deepS: Float64Array; deepM: Float64Array;
 }
 
 function parse(d: Float64Array): Profile | null {
-  if (d.length < 4) return null;
-  const nP = d[0], nS = d[1], nC = d[2], nW = d[3];
+  if (d.length < 5) return null;
+  const nP = d[0], nS = d[1], nC = d[2], nW = d[3], nD = d[4];
   if (nP < 2) return null;
   const s = new Float64Array(nP), lng = new Float64Array(nP), lat = new Float64Array(nP), h = new Float64Array(nP);
-  let k = 4;
+  let k = 5;
   for (let i = 0; i < nP; i++) s[i] = d[k++], lng[i] = d[k++], lat[i] = d[k++], h[i] = d[k++];
   const stops = [];
   for (let i = 0; i < nS; i++, k += 2) stops.push({ s: d[k], node: d[k + 1] });
@@ -64,6 +67,8 @@ function parse(d: Float64Array): Profile | null {
   }
   const wet = [];
   for (let i = 0; i < nW; i++, k += 3) wet.push({ a: d[k], b: d[k + 1], kind: d[k + 2] });
+  const deepS = new Float64Array(nD), deepM = new Float64Array(nD);
+  for (let i = 0; i < nD; i++, k += 2) deepS[i] = d[k], deepM[i] = d[k + 1];
   // a line's several tracks crossing at one place (each its own edge) are one crossing
   crosses.sort((a, b) => a.s - b.s);
   const merged: typeof crosses = [];
@@ -82,9 +87,28 @@ function parse(d: Float64Array): Profile | null {
       stops: stops.map((x) => ({ s: len - x.s, node: x.node })).reverse(),
       crosses: merged.map((c) => ({ ...c, s: len - c.s })).reverse(),
       wet: wet.map((x) => ({ a: len - x.b, b: len - x.a, kind: x.kind })).reverse(),
+      deepS: r(deepS).map((v) => len - v), deepM: r(deepM),
     };
   }
-  return { s, lng, lat, h, len, stops, crosses: merged, wet };
+  return { s, lng, lat, h, len, stops, crosses: merged, wet, deepS, deepM };
+}
+
+/** The packs' depth at `at` m along: between two readings a step apart, else the reading within half a
+ * step, else undefined. */
+function packDepth(p: Profile, at: number): number | undefined {
+  const s = p.deepS, n = s.length;
+  if (!n) return undefined;
+  let lo = 0, hi = n;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (s[m] <= at) lo = m + 1;
+    else hi = m;
+  }
+  const a = lo - 1, b = lo;
+  if (a >= 0 && b < n && s[b] - s[a] <= WATER_STEP_M * 1.5) return p.deepM[a] + ((at - s[a]) / (s[b] - s[a] || 1)) * (p.deepM[b] - p.deepM[a]);
+  if (a >= 0 && at - s[a] <= WATER_STEP_M / 2) return p.deepM[a];
+  if (b < n && s[b] - at <= WATER_STEP_M / 2) return p.deepM[b];
+  return undefined;
 }
 
 /** The line at `at` m along: lng, lat, track height over the ground (sim m). */
@@ -111,9 +135,17 @@ function heightText(m: number): string {
   return display.value.usUnits ? `${tNumber(Math.round(m * 3.28084))} ft` : `${tNumber(Math.round(m))} m`;
 }
 
-/** One place along the line: `top` the ground or the water's surface (the track's levels are from it),
- * `bed` the ground drawn under water (else `top`), undefined while no tile has it. */
-interface Sample { s: number; top: number | undefined; bed: number | undefined; water: boolean; simH: number }
+/** One place along the line: `top` the ground or the water's surface, `bed` the ground drawn under water
+ * (else `top`), undefined while no tile has it; `measured` when the bed is a source's, not the nominal depth. */
+interface Sample { s: number; top: number | undefined; bed: number | undefined; water: boolean; measured: boolean; simH: number }
+
+/** The drawn height of track `simH` m over the ground at a sample: a level above ground counts from the ground
+ * or the water's surface, one below from the ground or the water's bed (a tunnel under water runs under its
+ * bed), a ramp between the two blended. */
+function trackM(q: Sample, simH: number): number {
+  const top = q.top ?? 0, bed = q.water ? q.bed ?? top : top;
+  return top + (bed - top) * Math.min(1, Math.max(0, -simH / SIM_LEVEL_M)) + drawnH(simH);
+}
 
 /** `n` samples from `a` to `b` m along, the ground at zoom `z`, else at `zBack` while z's tile comes. */
 function samples(p: Profile, a: number, b: number, n: number, z: number, zBack = z): Sample[] {
@@ -134,11 +166,15 @@ function sampleAt(p: Profile, s: number, z: number, zBack = z): Sample {
   const mask = k < 0 ? 0 : p.wet[k].kind;
   // the sea's tiles are its floor: below 0 with no mask to say is sea; a mask's water has its surface
   const water = mask === 1 || (mask === -1 && raw !== undefined && raw < 0);
-  if (raw === undefined) return { s, top: undefined, bed: undefined, water, simH: h };
-  if (!water) return { s, top: raw, bed: raw, water, simH: h };
+  if (raw === undefined) return { s, top: undefined, bed: undefined, water, measured: false, simH: h };
+  if (!water) return { s, top: raw, bed: raw, water, measured: false, simH: h };
   // a mask's water is flat: its lowest height along the stretch, since the cells at its banks read the land
   const top = mask === 1 ? stretchSurface(p, k, z, ground) ?? Math.max(0, raw) : 0;
-  return { s, top, bed: top - WATER_M, water, simH: h };
+  // the bed: the pack's depth, else the tiles where they hold a sea floor, else nominal
+  const d = mask === 1 ? packDepth(p, s) : undefined;
+  if (d !== undefined) return { s, top, bed: top - d, water, measured: true, simH: h };
+  if (raw < top - WATER_M) return { s, top, bed: raw, water, measured: true, simH: h };
+  return { s, top, bed: top - WATER_M, water, measured: false, simH: h };
 }
 
 /** samples a stretch of water takes for its surface */
@@ -168,7 +204,7 @@ function trackRuns(ss: Sample[], x: (s: number) => number, y: (m: number) => num
   const runs: [Level, string][] = [];
   let cur: Level | null = null, pts: string[] = [], last = "";
   for (const q of ss) {
-    const lv = levelOf(q.simH), pt = `${x(q.s).toFixed(1)},${y((q.top ?? 0) + drawnH(q.simH)).toFixed(1)}`;
+    const lv = levelOf(q.simH), pt = `${x(q.s).toFixed(1)},${y(trackM(q, q.simH)).toFixed(1)}`;
     if (lv !== cur) {
       if (cur !== null) runs.push([cur, pts.join(" ")]);
       cur = lv;
@@ -298,7 +334,7 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
 
   let lo = Infinity, hi = -Infinity;
   for (const q of ov) {
-    const g = q.bed ?? 0, t = q.top ?? 0, tr2 = t + drawnH(q.simH);
+    const g = q.bed ?? 0, t = q.top ?? 0, tr2 = trackM(q, q.simH);
     lo = Math.min(lo, g, tr2), hi = Math.max(hi, t, tr2);
   }
   if (!(hi - lo >= MIN_RANGE_M)) {
@@ -310,8 +346,11 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
   const xOv = (s: number) => (s / p.len) * W;
   const yOv = (m: number) => PAD + (hi - m) / mPerPxV;
   const [ovFill, ovEdge, ovWater, ovSurface] = groundShape(ov, xOv, yOv, STRIP_H, WATER_MIN_PX);
-  const ownAt = (s: number) => pointAt(p, s)[2];
-  const topOv = (s: number) => sampleAt(p, s, zOv).top ?? 0;
+  /** the drawn height of track `simH` m over the ground at `s` m along, this line's own by default */
+  const trackOv = (s: number, simH?: number) => {
+    const q = sampleAt(p, s, zOv);
+    return trackM(q, simH ?? q.simH);
+  };
 
   const lineOf = linesByNum(world.value!);
   const stationOf = stationsByNum(world.value!);
@@ -340,27 +379,31 @@ export function LineProfile({ l, version }: { l: LineInput; version: number }) {
       <SeaLevel y0={yOv(0)} w={W} h={STRIP_H} ink="var(--text)" />
       {at && <rect x={xOv(at.s - LENS_SPAN_M / 2)} y={0} width={Math.max(1, (LENS_SPAN_M / p.len) * W)} height={STRIP_H} fill="var(--accent)" fill-opacity={0.15} />}
       {trackRuns(ov, xOv, yOv).map(([lv, pts]) => <polyline points={pts} fill="none" stroke={levelColour(lv)} stroke-width={2} stroke-linejoin="round" />)}
-      {p.crosses.map((c) => <circle cx={xOv(c.s)} cy={yOv(topOv(c.s) + drawnH(c.h))} r={2.5} fill={lineOf.get(c.lines[0])?.colour ?? "var(--text)"} />)}
-      {p.stops.map((st) => <circle cx={xOv(st.s)} cy={yOv(topOv(st.s) + drawnH(ownAt(st.s)))} r={3} fill="#fff" stroke="var(--map-ink)" stroke-width={1.5} />)}
+      {p.crosses.map((c) => <circle cx={xOv(c.s)} cy={yOv(trackOv(c.s, c.h))} r={2.5} fill={lineOf.get(c.lines[0])?.colour ?? "var(--text)"} />)}
+      {p.stops.map((st) => <circle cx={xOv(st.s)} cy={yOv(trackOv(st.s))} r={3} fill="#fff" stroke="var(--map-ink)" stroke-width={1.5} />)}
     </svg>
     <div ref={lens} popover="manual" class="tool-tag ui-tag" style={{ maxWidth: "none", background: "var(--map-land)" }}>
-      {at && <Lens p={p} s={at.s} ownAt={ownAt} lineOf={lineOf} stopName={stopName} zBack={zOv} waterFill={waterFill} waterEdge={waterEdge} />}
+      {at && <Lens p={p} s={at.s} lineOf={lineOf} stopName={stopName} zBack={zOv} waterFill={waterFill} waterEdge={waterEdge} />}
     </div>
   </>, true);
 }
 
-function Lens({ p, s, ownAt, lineOf, stopName, zBack, waterFill, waterEdge }: { p: Profile; zBack: number; waterFill: string; waterEdge: string; s: number; ownAt: (s: number) => number; lineOf: ReadonlyMap<number, LineInput>; stopName: (n: number) => string }) {
+function Lens({ p, s, lineOf, stopName, zBack, waterFill, waterEdge }: { p: Profile; zBack: number; waterFill: string; waterEdge: string; s: number; lineOf: ReadonlyMap<number, LineInput>; stopName: (n: number) => string }) {
   const a = s - LENS_SPAN_M / 2, b = s + LENS_SPAN_M / 2;
   const ss = samples(p, a, b, LENS_W + 1, GROUND_MAX_Z, zBack);
   const mid = sampleAt(p, s, GROUND_MAX_Z, zBack);
-  const centre = (mid.top ?? 0) + drawnH(mid.simH);
+  const centre = trackM(mid, mid.simH);
   const x = (v: number) => ((v - a) / LENS_SPAN_M) * LENS_W;
   const y = (m: number) => LENS_H / 2 + (centre - m) / LENS_M_PX;
   const [fill, edge, water, surface] = groundShape(ss, x, y, LENS_H, 0);
-  const topOf = (v: number) => sampleAt(p, v, GROUND_MAX_Z, zBack).top ?? 0;
+  /** the drawn height of track `simH` m over the ground at `v` m along, this line's own by default */
+  const trackAt = (v: number, simH?: number) => {
+    const q = sampleAt(p, v, GROUND_MAX_Z, zBack);
+    return trackM(q, simH ?? q.simH);
+  };
   const stops = p.stops.filter((st) => st.s >= a && st.s <= b);
   const crosses = p.crosses.filter((c) => c.s >= a && c.s <= b);
-  const lv = levelOf(mid.simH), above = drawnH(mid.simH);
+  const lv = levelOf(mid.simH), above = centre - (mid.top ?? 0);
   const from = p.stops.length ? stopName(p.stops[0].node) : "";
   const trackDir = lv > 0 ? (mid.water ? "over" : "up") : lv < 0 ? (mid.water ? "under" : "down") : "level";
   return (
@@ -375,9 +418,9 @@ function Lens({ p, s, ownAt, lineOf, stopName, zBack, waterFill, waterEdge }: { 
           <SeaLevel y0={y(0)} w={LENS_W} h={LENS_H} ink="currentColor" />
           <line x1={LENS_W / 2} x2={LENS_W / 2} y1={0} y2={LENS_H} stroke="currentColor" stroke-opacity={0.25} stroke-dasharray="2 2" />
           {trackRuns(ss, x, y).map(([l, pts]) => <polyline points={pts} fill="none" stroke={levelColour(l)} stroke-width={3} stroke-linejoin="round" />)}
-          {crosses.map((c) => <circle cx={x(c.s)} cy={y(topOf(c.s) + drawnH(c.h))} r={4} fill={lineOf.get(c.lines[0])?.colour ?? "currentColor"} stroke="var(--map-land)" stroke-width={1} />)}
+          {crosses.map((c) => <circle cx={x(c.s)} cy={y(trackAt(c.s, c.h))} r={4} fill={lineOf.get(c.lines[0])?.colour ?? "currentColor"} stroke="var(--map-land)" stroke-width={1} />)}
           {stops.map((st) => {
-            const sx = x(st.s), sy = y(topOf(st.s) + drawnH(ownAt(st.s)));
+            const sx = x(st.s), sy = y(trackAt(st.s));
             return <>
               <circle cx={sx} cy={sy} r={4.5} fill="#fff" stroke="var(--map-ink)" stroke-width={2} />
               <text x={Math.max(4, Math.min(LENS_W - 4, sx))} y={Math.max(12, sy - 9)} text-anchor={sx < 40 ? "start" : sx > LENS_W - 40 ? "end" : "middle"} font-size="11" fill="currentColor">{stopName(st.node)}</text>
@@ -387,12 +430,13 @@ function Lens({ p, s, ownAt, lineOf, stopName, zBack, waterFill, waterEdge }: { 
       </svg>
       {from && <div>{tr("lineProfile.along", { distance: distance(s), stop: from })}</div>}
       <div>{mid.top === undefined ? tr("lineProfile.groundUnknown")
+        : mid.water && mid.measured ? tr("lineProfile.waterDeep", { sea: mid.top < 0.5, height: heightText(mid.top), depth: heightText(mid.top - (mid.bed ?? mid.top)) })
         : mid.water ? tr("lineProfile.water", { sea: mid.top < 0.5, height: heightText(mid.top) })
         : tr("lineProfile.ground", { height: heightText(mid.top) })}</div>
       <div>{tr("lineProfile.track", { dir: trackDir, level: levelLabel(lv), height: heightText(Math.abs(above)) })}</div>
       {crosses.filter((c) => Math.abs(c.s - s) <= NEAR_M).slice(0, 3).map((c) => {
         const ls = c.lines.map((n) => lineOf.get(n)).filter((q): q is LineInput => !!q);
-        const dz = drawnH(c.h - ownAt(c.s));
+        const dz = trackAt(c.s, c.h) - trackAt(c.s);
         const chips = <span class="lp-chips">{ls.slice(0, 4).map((q) => <Chip line={q} size="sm" plain />)}</span>;
         return <div>{tRich("lineProfile.crosses", { dir: crossDir(dz), count: ls.length, lines: chips, height: heightText(Math.abs(dz)) })}</div>;
       })}
