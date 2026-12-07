@@ -2501,7 +2501,6 @@
     "built": "2026-12-07T11:46:47",
     "shipped": "2026-12-07T14:31:48",
     "rebuilt_from": "parked",
-    "claim": "20261207-111241",
     "steps": {
      "build": 885.5,
      "stations": 1.4,
@@ -2559,7 +2558,6 @@
     "built": "2026-12-07T11:52:28",
     "shipped": "2026-12-07T14:31:49",
     "rebuilt_from": "parked",
-    "claim": "20261207-111241",
     "steps": {
      "build": 181.1,
      "stations": 1.4,
