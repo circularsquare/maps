@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-07 (T-5666): A loop line's crossovers are judged lap by lap, each by the lap that lays it; the lie: a crossover gaining under 20 s per lap but more over both laps is not laid. A joint two-lap choice was ruled out as not worth a design round (notes/T-5658-design.md).
 - 2026-12-06 (Anita, T-5544, T-5490): No R3 exception for changing track count (`rebuild` 1/2/4): keep existing rails stationary at their `TrackRec::off` (add new rails beside/outside them and drop removed ones in place) rather than re-centering the bundle.
 - 2026-12-06 (Anita): Use Gemini Neon for all Track-core coding, backed by Claude Opus ("Fable") planning beforehand and Opus adversarial review before landing. Batch small Track fixes, keep warm trees across multi-stage migrations, parallelize disjoint work, and hold `/trainsworld/beta/` until core simplification is done.
 - 2026-12-06 (Anita, T-5522): Consolidate the 5 track-split/join reference remap sites into one shared remap helper after T-5484 (Option B, ~1 stage, zero save-format change) instead of adding permanent rail IDs; revisit only if split bugs still bite post-T-5484 (`notes/T-5522-design.md`).

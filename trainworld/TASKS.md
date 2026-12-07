@@ -60,6 +60,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: owner_cells ridge loop, window filters, and per-worker boundary cache landed byte-identical on Kanto and UK box trials. Left: cold full-world run for time and hash once packs lock is free.
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
+- T-5705 [P1] {L:world-tooling} One country mid-rebuild blocks every freeze
+  - Context: No freeze has passed since 11-30: the freeze and run commit compare the registry with HEAD, so ids out of the registry mid-rebuild (PH, AU, Iraq, Uzbekistan, ang, cas) refuse every country's freeze, Spain included. Analysis: report of 12-07 13:23 in notes/handoff-log.md. About 90 minutes.
+  - Goal: A country that gates can freeze and ship while another is mid-rebuild, with no zone lost from the freeze
+- T-5708 [P1] {L:world-tooling} Every failure point that stalled Spain, fixed for good (taking, 2026-12-07, agent stall-fixes)
+  - Context: Your 12-07: Madrid and Barcelona sat stuck about two weeks: a compile clash, disk, queue order, the browser check missing files twice, drive tables over 1 h, no freeze since 11-30. List every failure point in world runs and the rebuild queue since 11-25, whether each fix is general, and fix what could stall a future run. About 90 minutes.
+  - Goal: No known failure point can quietly stall a country rebuild again
+- T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
+  - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
+  - Goal: A zone being rebuilt stays playable until its rebuild ships
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -126,8 +135,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-5641 [P2] {L:loading} China players report files did not finish downloading
-  - Context: Reports 1796473655, 1796471843 (12-05) and 1796308689 (12-03): from China, the files did not finish downloading and the script did not arrive after 120 s. Likely the CDN being slow there.
 - T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
@@ -174,9 +181,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-5691 [P2] {L:small-fixes} Load by hour chart blank in the afternoon (taking, 2026-12-07, agent load-by-hour)
+- T-5691 [P2] {L:small-fixes} Load by hour chart blank in the afternoon
   - Context: Her 12-07 pad (artifacts/trainworld/board/20261207-095759-2b06.png): a line's High hover shows the Load by hour chart empty for most of the afternoon, while its text gives 10:00-16:00 load 109% and 16:00-20:00 load 46%. The chart and the text disagree.
   - Goal: The chart's hours match the load figures beside it.
+- T-5707 [P3] {L:small-fixes} Closed panel reads delay a reopened panel
+  - Context: From T-5631: in clockClient.ts pollWait, a closed panel's queued reads still run ahead of a reopened panel's, so its figures can lag several seconds; and the inspector has no error boundary, so a panel that throws shows blank until the selection changes.
+  - Goal: A panel's figures never wait behind reads for a closed panel; a panel error shows a message
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -207,6 +217,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5504 [P2] {L:solve-speed} {after:the rebuild queue, for its benches} Fix Belgrade split-pool thread skew in demand workers
   - Context: Landed station-based share estimate, Auto working-memory budget, and Option (b) conservative first-load cap; left: run 1 pinned 4c perf_bench verify once rebuildq clears.
   - Goal: Balance Belgrade's 9-zone split-pool work across the 3 demand workers so total solve wall time drops back under 970 s on 4c bench_hold.
+- T-5698 [P1] {L:solve-speed} Trips from a clicked bubble take over a minute
+  - Context: Your 12-07: clicking a demand bubble takes more than 60 s to load its trips; it used to be much faster (T-2762 measured a bubble's longer-trips answer at about 37 ms on NYC, 12-06). On 8800 = ebf061b7d.
+  - Goal: A bubble's trips show within a second or two again
 - T-1633 [P3] {L:solve-consistency} {after:the rebuild queue} Tiny figure drift on China load
   - Context: No cause found in code (walk cache, skims, sum order ruled out); the measurement predates T-1354. After T-1634, run 26 all-China loads: all match, close; else compare the odd run. notes/T-1633.md
   - Goal: After T-1634, 26 all-China loads: all signatures equal closes it; else compare the odd run's opens.
@@ -242,7 +255,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Found in T-5630's reviews (artifacts/trainworld/gemini/t5630/, notes/T-5630.md Left): a panic rebuild resets the money position to the rebuilt clock, skipping fares and costs for that stretch (predates T-5630); since T-5630 a driving-side flip also skips up to 250 ms (about 25 game minutes at 100x). A fix keeps fares and costs together.
   - Goal: Money for a rebuild's stretch is paid once, fares and costs alike.
 - T-4686 [P3] {L:region-redraws} {after:the rebuild queue} Australia and Philippines regroupings, shapes fixed, queued
-  - Context: Her yes 11-29: ten jobs are in the rebuild queue, Philippines first, then Australia; Canada's replan now waits for the Philippines replan. Two clashes need a call: t3033-ph-plan can make the PH retire refuse, and t2106-ph names 22 rows the regrouping retires (notes/T-4686.md). Then look at Canberra and Iligan.
+  - Context: Successor writing landed 12-07. Left: queue jobs t4686-ph-succ, t4686-au-succ, then (after t4659-es) again t4686-ph-build and t4686-au-build; Mapun route crash (no road network to snap to); bgc zmb dil tcb cct gate_relax at top_zone_jobs_share 0.20-0.23 (my call 12-07).
   - Goal: Both regroupings built and shipped; Canberra, Iligan one piece each
   - Other: notes/T-2094.md
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
@@ -503,7 +516,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5464 [P1] {L:map-look} {after:core cleanup, her 12-05 hold} Fix thin split lines around bare single tram track
   - Context: Held until after core cleanup (Anita 12-05, a-2026-12-05-2). Cause found: lineBands gives the loop's 2 lines outer slots of a 3-line ribbon and swaps order at joint 46->48.
   - Goal: Fix lineBands line order and fit/snap for a single-track loop off a shared ribbon, so a track's own lines sit side by side with no bare track between.
-- T-5624 [P2] {L:map-look} Combined homes-and-destinations view may count trips twice (taking, 2026-12-07, agent combined-view-count)
+- T-5624 [P2] {L:map-look} Combined homes-and-destinations view may count trips twice
   - Context: T-5594 report: with long trips counted both ways, selecting all of a city's homes shows the two cities' whole long-trip total, but the combined homes-and-destinations view shows twice that. Her 12-07: "i dont understand why the behavior only shows on large selections". Check whether that view counts a trip from both ends at any selection size; fix it if so.
   - Goal: The combined view counts each trip once at every selection size.
 
@@ -539,6 +552,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
+- T-5702 [P2] {L:buses} Bus headway below 1 min; minus never turns buses off
+  - Context: Your 12-07: typing a bus headway under 1.0 min is refused though the bus count allows it; and minus at 1 min sets the headway to None, which turns buses off. Minus should refuse or halve instead.
+  - Goal: Any headway the bus count allows can be typed, and minus lowers the headway without switching service off
 - T-3377 [P3] {L:open-source} {after:her OK on the design} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -620,18 +636,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5600 [P1] {L:track-rework} Station direction prep, mirror helper, old save fixture (taking, 2026-12-07, agent station-compass)
-  - Context: Stage 1 of 4 (artifacts/trainworld/review/T-5600-fable-review.md): the port-side fix (T-5592), the split mirror moved into one helper, and an old-version save fixture written by today's build. No behaviour change. About 40 min. Stages 2-4: T-5654, T-5655, T-5656.
+- T-5600 [P1] {L:track-rework} Station direction prep, mirror helper, old save fixture
+  - Context: Stage 1 landed 12-07 (port side fix, Turned split mirror helper, node_station scene, old-save fixture). Left: stage 2 T-5654 (compass rule + save level bump), then stages 3-4 per artifacts/trainworld/review/T-5600-fable-review.md.
   - Goal: Prep that lets stage 2 change the rule safely; master unchanged in behaviour.
-- T-5655 [P1] {L:track-rework} {after:T-5654} Edit-time mirror keeps node stations facing the same way
+- T-5655 [P1] {L:track-rework} Edit-time mirror keeps node stations facing the same way (taking, 2026-12-07, agent station-mirror)
   - Context: T-5600 stage 3 (Fable review F2): one step after any forward edit swaps stored platform and stop positions if a station's direction came out reversed. About 80 min.
 - T-5656 [P2] {L:track-rework} {after:T-5655} Same mirror for platform edges and old one-way stations
   - Context: T-5600 stage 4: the edit-time step covers platform edges and old one-way stations, closing a north-south gap master has today. About 60 min.
-- T-5654 [P1] {L:track-rework} {after:T-5600} Station direction from the compass, load fix, save level
-  - Context: T-5600 stage 2 (artifacts/trainworld/review/T-5600-fable-review.md): direction from all a station's track ends pointing east, split mirror call removed, one-time load correction, save version bump; NYC and Asia checks. About 90 min.
-- T-5658 [P1] {L:track-rework} Design round for closed stop lists
-  - Context: Read-only note answering five open questions on loop lines: when a reversing lap counts as a circle, two-way balloons as two laps, loop_kind and cycle_cost, the writer retry, and what replaces back_watch. Nothing lands. About 25 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-0
-  - Goal: A note the loop stages build from
 - T-5659 [P1] {L:track-rework} {after:T-5655} One function writes a routed loop
   - Context: The five copies of route the loop, settle Auto stops, set run 0 and build the stored return become one writer. No line is routed differently. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-2
   - Goal: One writer for routed loops, about -30 lines
@@ -644,7 +655,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5662 [P1] {L:track-rework} {after:T-5619} Saves get every line its return on load
   - Context: A fill pass after migrate_runs gives each two-way rail line without a return one. Only adds returns. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4a
   - Goal: Every loaded line has a stored return
-- T-5663 [P1] {L:track-rework} {after:T-5662} Rule check requires the stored return
+- T-5663 [P1] {L:track-rework} {after:T-5668} Rule check requires the stored return
   - Context: The track rule check I1 now requires a stored return on running two-way lines; test helper fixed once. About 60 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4b
   - Goal: I1 checks the stored return
 - T-5664 [P1] {L:track-rework} {after:T-5663} One check judges both runs
@@ -653,14 +664,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5665 [P1] {L:track-rework} {after:T-5664} Built and asymmetric read the stored return
   - Context: The 14 callers of exact_asymmetric and the built test read the stored runs; sync_back_vias goes. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6b
   - Goal: Built and asymmetric read from the store, about -50 lines
-- T-5666 [P1] {L:track-rework} {after:T-5658} Balloon loops in the full-loop router
-  - Context: The router routes a line out along a stem, around a loop and back, by the 72-0 rule. New rule E9 and a teardrop test scene. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-1
-  - Goal: Balloon loops routed by the router
-- T-5667 [P1] {L:track-rework} {after:T-5666} Loop lines go through the writer
+- T-5666 [P1] {L:track-rework} Loop laps in the full-loop router
+  - Context: Stage 72-1a of notes/T-5658-design.md: circle and balloon laps in the router and cycle_cost, lap 1 barred by directed node pair, balloon mode off for live callers until T-5667. No rule row yet. About 70 minutes.
+  - Goal: The router can route both laps of a loop, switched off for live callers
+- T-5667 [P1] {L:track-rework} {after:T-5695 and T-5661} Loop lines go through the writer
   - Context: The writer no longer skips closed stop lists; it tries two ways around, then one lap. Needs the balloon landing. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3c
   - Goal: Loop lines written by the one writer, about -50 lines
-- T-5668 [P1] {L:track-rework} {after:T-5667} Runs once is read from the stored return
-  - Context: A line runs once if set one-way or a loop whose stored run 1 is empty (new rule E10). About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6a
+- T-5668 [P1] {L:track-rework} {after:T-5662} Runs once is read from the stored return
+  - Context: A line runs once if set one-way or a loop whose stored run 1 is empty (rule E10, row E9 lands here too). Plus the one-time crossover mend for old balloons behind a new save level (notes/T-5658-design.md). About 70 minutes.
   - Goal: Runs once read from the store
 - T-5669 [P1] {L:track-rework} {after:T-5668} The return is read only from the store
   - Context: back_run returns the stored return and nothing else; part-built lines slice it. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-7a
@@ -692,10 +703,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5678 [P1] {L:track-rework} {after:T-5677} Saves stop writing the copies
   - Context: New saves write neither LOS1, LPF2 nor per-stop picks; byte round trip must hold. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-4b
   - Goal: Saves without the copies, about -40 lines
-- T-5679 [P1] {L:track-rework} Tests read the runs (taking, 2026-12-07, agent tests-read-runs)
-  - Context: The 15 test files move to two shared helpers. Test-only. About 55 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-5a
-  - Goal: Tests independent of the stored copies
-- T-5680 [P1] {L:track-rework} {after:T-5679} Delete the stored stop copies
+- T-5680 [P1] {L:track-rework} Delete the stored stop copies
   - Context: The fields ones, picks, plats and their sync go. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-5b
   - Goal: Stored copies gone, about -450 lines
 - T-5681 [P1] {L:track-rework} {after:T-5680} Design round after the stop list lands
@@ -722,6 +730,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5693 [P3] {L:track-rework} Lines listed for a multi-piece track selection
   - Context: From T-5690: selecting several pieces at once (Shift+click, double-click on a stretch) opens only the bar above the map, so no lines are listed. A panel listing the lines on the whole selection would match the single-track panel.
   - Goal: A multi-piece selection shows the lines that run on it.
+- T-5695 [P1] {L:track-rework} {after:T-5666} Balloon kind and run-end readers
+  - Context: loop_kind reads the lap by rule L2; service, capacity and turn counts count a balloon's run end once; run_ins gives a balloon lap its own last entry. About 65 minutes. notes/T-5658-design.md
+  - Goal: A balloon turning on track behind its first stop stands one turnaround
+- T-5706 [P3] {L:track-rework} Pasting an old clip skips the station turn
+  - Context: From T-5654's review: TrackApi::paste decodes a clip without the load step, so a clip copied before save level 76 skips turn_old_axes and its stations may face the old way (same pattern as ends_known and spreads_known).
+  - Goal: A pasted old clip faces its stations as a loaded old save does
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -738,12 +752,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5612 [P2] {L:track-simplify} Scene where Construct joins a piece with a flat crossing
   - Context: T-5603 r3 priced edits before the platform join, which fixes a flat crossing on a joined piece being charged twice, but its test (t5603_construct_joining_a_piece_with_a_flat_crossing_charges_nothing_for_it, move_plan_tests.rs) couldn't build a layout where Construct's join takes in the crossed piece; it is ignored naming this task. Add the library scene, then switch the test on.
   - Goal: The flat-crossing charge after a join is tested on a library scene.
-- T-5619 [P1] {L:track-simplify} {after:T-5661} Lines wrap onto their next run with no stored move
+- T-5619 [P1] {L:track-simplify} {after:T-5667} Lines wrap onto their next run with no stored move
   - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
   - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
-- T-5620 [P2] {L:track-simplify} Rail moves left in tests that check a retrack (taking, 2026-12-07, agent spread-check)
-  - Context: T-5490 groups A2 and C: 11 tests now ignored (derived t4032, spread t4941, anchor t4517 x2, capacity fuzz, offset x5, rebuild t5009). t5418_split_join_never_moves_rails moves a rail 136.7 cm and spread t4941 300 cm through add-track: possible real bugs.
-  - Goal: Per test: allow the break if it is on purpose, else fix the rail move (t5418 and t4941 first).
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -787,7 +798,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Check landed; 8 zone moves specced and dry-run in notes/T-5571/ (Shijiazhuang dropped); queue their rebuild jobs.
   - Goal: Every airport over 1M passengers sits in the zone of the city it serves; the check stops new cases.
 - T-4405 [P3] {L:world-rebuild} {after:the rebuild queue} Japan's small inhabited islands and the Kurils
-  - Context: You, 11-27: add the Izu islands and any other Japanese islands with people, and the Kurils (Japanese players build to them). You, 12-07: near the top of the build queue. Plan rows and a rebuild-queue job prepared by a worker; the orchestrator queues it.
+  - Context: Code landed 12-07: Izu whole and Ogasawara clipped to the inhabited Bonins go into tyo (no new zones, her 12-07). Left: the queued tyo rebuild (job t4405-tyo, delete the old tyo caches listed in notes/T-4405.md first), then one look at japan.py outline tyo.
   - Goal: At the next country adds, every Japanese island with people in the 2020 census mesh (Izu, Ogasawara) and the inhabited Kurils are in packs.
 Tasks that land only when a pack or country is rebuilt, grouped by that rebuild, so whoever runs it knows what rides along (2026-10-26). The two replan groups are also in notes/T-1189.md "What rides along".
 
@@ -877,7 +888,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Anita 12-02 (low prio): combine Georgia, Armenia, and Azerbaijan into one Caucasus region/realm, and merge East Timor (Timor-Leste) into Java.
   - Goal: Georgia, Armenia, and Azerbaijan share one Caucasus realm and Timor-Leste is merged into Java.
 - T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone
-  - Context: Her 12-07: add just these, no general rule; small populations fold into existing zones. Kuril districts (Yuzhno-Kurilsky 11,483, Iturup 6,874, Paramushir 2,374; Russian 2021 census on disk) join the Sakhalin row through the plan-edit kit, then a queue job.
+  - Context: Plan-edit spec landed 12-07 (notes/T-5657/plan_edit_RUS_kurils.json: Kurils folded into khd, no new zones). Left: rebuild-queue jobs t5657-kurils-plan then t5657-kurils-khd.
   - Goal: The Kurils are in the Sakhalin zone with a ready rebuild-queue job.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 

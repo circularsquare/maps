@@ -109,6 +109,7 @@ new standing process.
   lines), and the task is archived. Then grep TASKS.md for
   the id, close a parent whose last stage this was, and name any other open task your work also did. New work found
   on the way is a new task.
+- **A new rule pays its way** (her 12-07): before adding a rule, procedure or check, look for an existing one to fold it into, or a tool that enforces it so nobody has to remember it; weigh its burden on every future session against the harm it prevents, and say in your report what you folded or removed.
 - **Shared files**: re-read right before editing, small edits, never rewrite TASKS, DECISIONS or ARCHIVE wholesale.
   Never edit docs with PowerShell 5.1 Get-Content/Set-Content (it garbles non-ASCII): use Edit.
 - **notes/** is the agents': move, merge, delete. Check outputs and screenshots go in `../artifacts/trainworld/`. A
@@ -131,6 +132,7 @@ new standing process.
   same calls through `checks/lib/play.mjs`, which uses the real toolbar, pointer and panels. Build fixtures by the
   player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
 - **The real save** is `T-007-real-nyc.save`. `?new=1` never writes a slot.
+- **Before you report**, run the landing's source gates: `node trainworld/checks/gates.mjs --change <fix|feature|delete|refactor|docs|tooling>` (your brief names the kind when known).
 - **Typecheck** with `npm run check --prefix app`. No full builds, no commits: landing is the orchestrator's commit
   (a brief that touches shonei-server may say to commit there; pushing and deploying stay the orchestrator's).
 - **Rust**: keep the crate compiling between edits. After a sim/ change, `python trainworld/tools/agent_cargo.py

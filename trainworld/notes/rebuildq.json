@@ -1,6 +1,54 @@
 {
   "jobs": [
     {
+      "id": "t4686-ph-succ",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
+      "task": "T-4686",
+      "what": "successors for PH's retired zone ids (zone_successors.py --spec), so saves naming them load",
+      "kind": "rebuild",
+      "when": "any",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py",
+        "--spec",
+        "trainworld/notes/T-4686/PH.json"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "after": [],
+      "est_min": 1
+    },
+    {
+      "id": "t4686-au-succ",
+      "task": "T-4686",
+      "what": "successors for AU's retired zone ids (zone_successors.py --spec), so saves naming them load",
+      "kind": "rebuild",
+      "when": "any",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/pipeline/zone_successors.py",
+        "--spec",
+        "trainworld/notes/T-4686/AU.json"
+      ],
+      "cores": 1,
+      "writes": [
+        "successors"
+      ],
+      "after": [],
+      "est_min": 1
+    },
+    {
       "id": "t3532-drives",
       "task": "T-3532",
       "what": "the routed drives table built again with Natural Earth's open sea as water (Buenos Aires to Montevideo 341 -> 424 min, 323 -> 591 km), every place re-searched",
@@ -21,6 +69,152 @@
       "when": "any",
       "est_min": 120,
       "note": "first in the queue on purpose: the new recipe (v10) makes a join's market_drives step re-search every place (5,027) inside its own time limit, so no join should run before this does; replaces data/packs/market-drives.bin; measured tables: about 75 pairs change in the Plata tile, 17 in the New York tile (Norfolk +2.3% minutes at most); notes/T-3532.md"
+    },
+    {
+      "id": "t5657-kurils-plan",
+      "asked": {
+        "on": "2026-12-07",
+        "words": "yeah mostly just want to add these specifically, not a general rule. also since their populations are so small we can fold them into existing regions. kurils with sakhalin, izu with tokyo."
+      },
+      "task": "T-5657",
+      "what": "the inhabited Kurils folded into the Sakhalin zone (khd) in the plan, alias Kuril Islands",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "-X",
+        "utf8",
+        "trainworld/notes/T-3688/kit/plan_edit.py",
+        "trainworld/notes/T-5657/plan_edit_RUS_kurils.json",
+        "--go"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 5,
+      "note": "dry run 12-07: khd 304,911 -> 317,671, 1 -> 4 pieces, origin/tz unchanged; notes/T-5657.md"
+    },
+    {
+      "id": "t5657-kurils-khd",
+      "asked": {
+        "on": "2026-12-07",
+        "words": "yeah mostly just want to add these specifically, not a general rule. also since their populations are so small we can fold them into existing regions. kurils with sakhalin, izu with tokyo."
+      },
+      "task": "T-5657",
+      "what": "the Sakhalin zone (khd) built again with the Kurils, gated and joined",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "khd",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 2,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t5657-kurils-plan"
+      ],
+      "need_gb": 2,
+      "est_min": 150,
+      "note": "khd is planned after the plan job, so a plain run builds it; Neon 12-07: a plain run makes no pre-T5657 backup, so there is no automatic undo; the water mask steps to 50 m (~1.5-2 GB); notes/T-5657.md"
+    },
+    {
+      "id": "t4405-tyo",
+      "asked": {
+        "on": "2026-12-07",
+        "words": "also we should add those minor islands near japan. that should be near top of build queue i think"
+      },
+      "task": "T-4405",
+      "what": "Greater Tokyo built again with Tokyo's Izu Islands and the Bonins, then stations, places, routes, merge, everyday rates, gate, the JP join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/tools/chain.py",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/build_city.py",
+        "tyo",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "pack_gate",
+        "stations",
+        "tyo",
+        "--extracts",
+        "asia/japan/kanto",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "places",
+        "tyo",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/routes.py",
+        "tyo",
+        "--extracts",
+        "asia/japan/kanto",
+        "--workers",
+        "{cores}",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "step",
+        "merge_cells",
+        "tyo",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/everyday_rates.py",
+        "tyo",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/checks/pack_gate.py",
+        "tyo",
+        "--then",
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--reseam",
+        "--ids",
+        "tyo",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "night",
+      "need_gb": 4,
+      "est_min": 240,
+      "note": "hand-pack chain as t1933-us; old tyo caches deleted 12-07 11:35 by maps-7f; the build fetches N03_13 and the island census meshes itself; tyo water mask stays 25 m (Neon: ~2.5-3.5 GB peak); afterwards japan.py outline tyo shows Izu to Aogashima and the Bonins, nothing south of 26.4 N"
     },
     {
       "id": "t4710-ferries",
@@ -443,6 +637,10 @@
     },
     {
       "id": "t5056-ph-edit",
+      "asked": {
+        "on": "2026-11-30",
+        "words": "also lets merge gingoog and tagoloan. also lubang should not be its own region its too small. same for floridablanca that should be part of agneles"
+      },
       "task": "T-5056",
       "kind": "rebuild",
       "when": "any",
@@ -467,62 +665,7 @@
       "note": "sets the 20 rows it touches planned (dil, ipl, ang and mli among them; ang and mli shipped today) and drops tgn, lbn, fld, cbw, cve, pbm, cyr, sjv, none of them built; t4686-ph-build's --rows already match (66 rows). Hold lifted 11-30 after Anita's approval. notes/T-5056.md"
     },
     {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-ph-build",
-      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,ang,mli",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-ph-retire",
-        "t5056-ph-edit"
-      ],
-      "est_min": 720,
-      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs, Angeles's and Malita's packs included); exit 3 names the restore.py undo. --rows is PH.json's 72 rows less the eight t5056-ph-edit retires, plus ang and mli"
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-ph-succ",
-      "what": "successors for PH's retired zone ids (zone_successors.py), so saves naming them load",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "after": [
-        "t4686-ph-build"
-      ],
-      "est_min": 1
-    },
-    {
-      "id": "t4659-es",
+      "id": "t4659-es", "asked": {"on": "2026-11-28", "words": "Madrid and Barcelona rebuilt with the new airport staff numbers (her ask of 11-28; her exact words weren't logged)"},
       "task": "T-4659",
       "what": "Madrid and Barcelona built again on today's code, then one join for Spain and a freeze",
       "kind": "rebuild",
@@ -552,6 +695,75 @@
       ],
       "est_min": 100,
       "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB. --rebuild dropped 12-07: the 12-06 09:55 run left mad and bar built (its gate Vite failed, fixed by T-5534), which --rebuild refuses; a plain run takes them at the gate. Its ES backup: data/work/pre-T4659/20261206-095528"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-build",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
+      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,ang,mli",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-ph-retire",
+        "t5056-ph-edit"
+      ],
+      "est_min": 720,
+      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs, Angeles's and Malita's packs included); exit 3 names the restore.py undo. --rows is PH.json's 72 rows less the eight t5056-ph-edit retires, plus ang and mli; bgc zmb dil tcb cct pass by gate_relax at top_zone_jobs_share 0.20-0.23 (orchestrator call 12-07, in the plan rows via notes/T-4686/PH-relax.json); mpn and ang still park"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-au-build",
+      "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "dbb,grs,gte,ppi,rop,tov,unn,why,wox",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-au-retire"
+      ],
+      "est_min": 100,
+      "note": "backup is the retire job's; exit 3 names the restore.py undo. unn gives units to dbb and grs but has no pack on disk, so one run in any order is safe"
     },
     {
       "id": "t4647-uz-plan",
@@ -1084,6 +1296,10 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-keep",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
       "what": "Kapatagan (kpa) marked as drawn, units and status unchanged, so the Philippines replan keeps it and Iligan forms from the east side of Panguil Bay",
       "cmd": [
         "{py}",
@@ -1104,6 +1320,10 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-replan",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
       "what": "PH zones replanned on ground distances (world_plan zones --replan; kpa and other drawn rows kept)",
       "cmd": [
         "{py}",
@@ -1129,6 +1349,10 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-retire",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
       "what": "PH's replan checked against its dry run, then its 69 old rows retired (unregistered, files to data/work/pre-T4686/retired/) and zone-names.json set",
       "cmd": [
         "{py}",
@@ -1181,6 +1405,10 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-au-shape",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "unincorporated ACT looks like two halves, shepparton is so long and skinny, and alexandrina feels like a wrap-arroundy zone"
+      },
       "what": "Canberra's north-west block (Hilltops, Weddin) moved to Dubbo, (Bland, Temora, Cootamundra-Gundagai) to Shepparton (plan edit)",
       "cmd": [
         "{py}",
@@ -1227,60 +1455,6 @@
       ],
       "est_min": 3,
       "note": "exits 1, retiring nothing, when the replan's planned rows differ from the dry run's; the old zones are holes in the registry until the build job after it gates, so keep the two adjacent"
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-au-build",
-      "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "dbb,grs,gte,ppi,rop,tov,unn,why,wox",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-au-retire"
-      ],
-      "est_min": 100,
-      "note": "backup is the retire job's; exit 3 names the restore.py undo. unn gives units to dbb and grs but has no pack on disk, so one run in any order is safe"
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-au-succ",
-      "what": "successors for AU's retired zone ids (zone_successors.py), so saves naming them load",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "after": [
-        "t4686-au-build"
-      ],
-      "est_min": 1
     },
     {
       "id": "t3033-sa-plan",
@@ -2184,7 +2358,8 @@
       "cores": 1,
       "writes": [
         "packs",
-        "registry"
+        "registry",
+        "successors"
       ],
       "locks": "packs",
       "backup": true,
@@ -2229,30 +2404,6 @@
       ],
       "est_min": 30,
       "note": "rebuilds Cumilla with Feni Sadar's land; backup is t3033-bd-w1's; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-bd-succ",
-      "task": "T-3033",
-      "what": "successor for retired Feni Sadar (fed -> com, zone_successors.py), so saves naming fed load",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py",
-        "--set",
-        "fed=com"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "when": "any",
-      "after": [
-        "t3033-bd-w2"
-      ],
-      "est_min": 1
     },
     {
       "id": "t3033-ru-k2-w1",
@@ -2867,7 +3018,7 @@
       ],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them",
-      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-succ (22 of its 28 rows retire in T-4686); notes/T-4686.md"
+      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-build (22 of its 28 rows retire in T-4686); notes/T-4686.md"
     },
     {
       "id": "t2106-ph",
@@ -2902,7 +3053,7 @@
       ],
       "est_min": 140,
       "note": "21.38M -> 18.73M people over the 28 rows; kpa, ctn have pop_vs_plan relaxes; exit 3 names the restore.py undo",
-      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-succ (22 of its 28 rows retire in T-4686); notes/T-4686.md"
+      "hold": "orchestrator: redo on the Philippines' new row ids after t4686-ph-build (22 of its 28 rows retire in T-4686); notes/T-4686.md"
     },
     {
       "id": "t1193-stale",
@@ -2923,7 +3074,7 @@
         "t3434-id",
         "t3033-bd-w2",
         "t3033-ph-w2",
-        "t4686-ph-succ"
+        "t4686-ph-build"
       ],
       "est_min": 2,
       "note": "its STALE lines are what t1193-in and t1193-rest still need: cut their --ids to those packs before lifting their holds"
@@ -5524,7 +5675,8 @@
       "cores": 1,
       "writes": [
         "packs",
-        "registry"
+        "registry",
+        "successors"
       ],
       "locks": "packs",
       "backup": true,
@@ -5570,30 +5722,6 @@
       "note": "retired row gives nothing; exit 3 names the restore.py undo"
     },
     {
-      "id": "t5571-cn-hfe-succ",
-      "task": "T-5571",
-      "what": "successor for retired fii (fii -> hef), so saves naming fii load",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py",
-        "--set",
-        "fii=hef"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "when": "any",
-      "after": [
-        "t5571-cn-hfe-build"
-      ],
-      "est_min": 1
-    },
-    {
       "id": "t5571-kh-plan",
       "task": "T-5571",
       "what": "Plan edit: knd retired into phn (Kandal Stueng (Techo airport))",
@@ -5630,7 +5758,8 @@
       "cores": 1,
       "writes": [
         "packs",
-        "registry"
+        "registry",
+        "successors"
       ],
       "locks": "packs",
       "backup": true,
@@ -5674,30 +5803,6 @@
       ],
       "est_min": 30,
       "note": "retired row gives nothing; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t5571-kh-succ",
-      "task": "T-5571",
-      "what": "successor for retired knd (knd -> phn), so saves naming knd load",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "-X",
-        "utf8",
-        "trainworld/pipeline/zone_successors.py",
-        "--set",
-        "knd=phn"
-      ],
-      "cores": 1,
-      "writes": [
-        "successors"
-      ],
-      "when": "any",
-      "after": [
-        "t5571-kh-build"
-      ],
-      "est_min": 1
     },
     {
       "id": "t5548-jp-dry",
