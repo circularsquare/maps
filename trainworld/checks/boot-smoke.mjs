@@ -2,7 +2,9 @@
 // NetworkRenderer shader program link, initial frames rendered, and 0 console/page errors.
 //   node trainworld/checks/boot-smoke.mjs [url | --port <port>] [--city nyc] [--timeout 45] [--json]
 // Without a URL or --port, starts its own dev-nowatch.mjs on a free port in 6100-6199 and stops it on exit.
+// Exit 1: the app failed to boot. Exit MACHINE_EXIT: no cores, browser or dev server, or a timeout with no app error.
 import { createServer } from 'node:net';
+import { MACHINE_EXIT } from './cores.mjs';
 import { collectErrors, launchChrome, startVite } from './lib.mjs';
 import { STATE } from './lib/reads.mjs';
 
@@ -135,7 +137,8 @@ try {
   const msg = String(e?.message ?? e).split('\n')[0];
   if (opt.json) console.log(JSON.stringify({ ok: false, city: opt.city, elapsedS, error: msg, errors }));
   else console.log(`FAIL boot-smoke (${elapsedS} s): ${msg}${errors.length ? ` | errors: ${errors.slice(0, 3).join(' | ')}` : ''}`);
-  process.exitCode = 1;
+  const machine = !errors.length && (!chrome || e?.name === 'TimeoutError' || /net::ERR_CONNECTION/.test(msg));
+  process.exitCode = machine ? MACHINE_EXIT : 1;
 } finally {
   if (chrome) await chrome.close().catch(() => {});
   if (vite?.child) try { vite.child.kill(); } catch {}

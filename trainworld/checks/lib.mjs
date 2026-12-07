@@ -186,7 +186,10 @@ export async function startVite(port) {
   child.stderr.on('data', (d) => { out += d; });
   const deadline = Date.now() + 60000;
   while (!/localhost:/.test(out)) {
-    if (child.exitCode !== null || Date.now() > deadline) throw new Error('Vite did not start: ' + out.slice(-500));
+    if (child.exitCode !== null || Date.now() > deadline) {
+      child.kill();   // a hung server's pipes would keep the caller alive
+      throw new Error('Vite did not start: ' + out.slice(-500));
+    }
     await new Promise((r) => setTimeout(r, 200));
   }
   return { child, url: `http://localhost:${port}/` };

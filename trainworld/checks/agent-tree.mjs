@@ -23,7 +23,7 @@
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
-// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; TW_NO_BOOT_SMOKE=1 skips), ruff for pipeline/ and tools/ .py
+// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; TW_NO_BOOT_SMOKE=1 skips; it waits for cores and runs once more after a machine error), ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
@@ -39,9 +39,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { pinSelf } from './cores.mjs';
+import { MACHINE_EXIT, pinSelf } from './cores.mjs';
 import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
-import { CHANGES, branchDeltaIn, deltaFailures, deltaLine, grossBetween } from './branch-delta.mjs';
+import { CHANGES, branchDeltaIn, deltaLine, deltaVerdict, grossBetween } from './branch-delta.mjs';
 import { appendLedger, dayLine, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { deletesIn } from './deletes.mjs';
@@ -589,16 +589,16 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-// T-5471: the branch-delta summary (always) and its rule for --change / --max-branches, which --branches-why overrides into
-// notes/branch-overrides.jsonl; then the ## Deletes block of --deletes (required by --change delete). gate: finish's options, or null.
+// T-5471: the branch-delta summary (always) and its rule for --change / --max-branches: warnings go on the summary line, and
+// --branches-why overrides a refusal into notes/branch-overrides.jsonl; then the ## Deletes block of --deletes (required by --change delete). gate: finish's options, or null.
 function simplificationGates(dir, tw, into, gate) {
   const delta = branchDeltaIn(dir, tw, into);
-  const bad = deltaFailures(delta, { ...gate, files: tw });
-  if (bad.length && gate?.why) {
+  const { refuse, warnings } = deltaVerdict(delta, { ...gate, files: tw });
+  if (refuse.length && gate?.why) {
     // kept on gate (overwritten per retry), written to the main root by finishRound once the landing succeeded
     gate.override = { t: new Date().toISOString(), tree: path.basename(dir), task: gate.task ?? '', delta, why: gate.why };
-  } else if (bad.length) {
-    throw new Error(`the branch-delta gate failed, so nothing was landed or changed:\n${deltaLine(delta)}\n${bad.join('\n')}\nSimplify the change, or land with --branches-why "<reason>" (logged in notes/branch-overrides.jsonl).`);
+  } else if (refuse.length) {
+    throw new Error(`the branch-delta gate failed, so nothing was landed or changed:\n${deltaLine(delta)}\n${[...refuse, ...warnings].join('\n')}\nSimplify the change, or land with --branches-why "<reason>" (logged in notes/branch-overrides.jsonl).`);
   }
   if (gate?.change === 'delete' && !gate.deletes) throw new Error('--change delete needs --deletes <notes-or-brief file> with a "## Deletes" block');
   if (gate?.deletes) {
@@ -607,7 +607,12 @@ function simplificationGates(dir, tw, into, gate) {
     const dbad = deletesIn(dir, tw, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `${deltaLine(delta)}${bad.length ? ' (overridden: --branches-why)' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+  return `${deltaLine(delta)}${refuse.length ? ' (overridden: --branches-why)' : ''}${warnings.length ? ` (WARNING: ${warnings.join('; ')})` : ''}${gate?.deletes ? ', deletes ok' : ''}`;
+}
+// A check that exits MACHINE_EXIT says nothing about the tree, so it gets one more run.
+export function retryMachine(attempt) {
+  const first = attempt();
+  return first.status === MACHINE_EXIT ? attempt() : first;
 }
 function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
   const { tw } = changes(dir, into);
@@ -647,21 +652,22 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
       continue;
     }
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
-    if (label === 'boot-smoke') {
-      env.TW_CORES_WANT ??= '1';
-      env.TW_CORES_MIN ??= '1';
-      env.TW_CORES_TIMEOUT ??= '120';
-    }
-    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+    let tries = 0;
+    const attempt = () => {
+      tries++;
+      const res = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
+      if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s, exit ${res.status})\n${res.stdout ?? ''}${res.stderr ?? ''}`);
+      return res;
+    };
+    const r = label === 'boot-smoke' ? retryMachine(attempt) : attempt();
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
     if (r.error || r.status !== 0) {
       let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
       if (label === 'cargo') all = [...all.filter((l) => /\berror\b/.test(l)).slice(0, 37), ...all.slice(-3)];   // the short format lists warnings too
       const out = all.slice(-40).join('\n');
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
-    done.push(`${label} ok ${secs} s`);
+    done.push(`${label} ok ${secs} s${tries > 1 ? ' (second try, after a machine error)' : ''}`);
   }
   if (!bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) done.push('boot-smoke (runs on land)');
   return `quick checks: ${done.join(', ')}`;

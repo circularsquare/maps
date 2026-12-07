@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deltaFailures, deltaLine, deltaOf, grossBetween, grossOf, metrics, strip, totalsAt } from './branch-delta.mjs';
+import { deltaLine, deltaOf, deltaVerdict, grossBetween, grossOf, metrics, strip, totalsAt } from './branch-delta.mjs';
+
+const broken = (d, opts) => { const v = deltaVerdict(d, opts); return [...v.refuse, ...v.warnings]; };
 
 test('comments and strings are not counted', () => {
   const rs = 'fn f() { let s = "if a && b"; // if x || y T-12\n let c = \'a\'; /* while T-3 */ let r = r#"if "# ; }';
@@ -42,19 +44,29 @@ test('net delta and the rules by change kind', () => {
   const d = deltaOf([{ file: 'a.rs', before: 'fn f() { if a {} if b {} }', after: 'fn f() { if a {} }' }, { file: 'b.rs', before: '', after: 'fn g() {}' }]);
   assert.deepEqual(d, { decisions: -1, flags: 0, cases: 0 });
   assert.equal(deltaLine(d), 'branch delta: decisions -1, flags 0, case-comments 0');
-  assert.deepEqual(deltaFailures(d, { change: 'delete' }), []);
-  assert.equal(deltaFailures({ decisions: 0, flags: 0, cases: 0 }, { change: 'delete' }).length, 1);
-  assert.equal(deltaFailures({ decisions: 4, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
-  assert.deepEqual(deltaFailures({ decisions: -107, flags: 0, cases: 0 }, { change: 'refactor' }), []);
-  assert.deepEqual(deltaFailures({ decisions: 3, flags: 0, cases: 0 }, { change: 'refactor' }), []);
-  assert.equal(deltaFailures({ decisions: 4, flags: 0, cases: 0 }, { change: 'refactor' }).length, 1);
-  assert.deepEqual(deltaFailures({ decisions: -9, flags: 0, cases: 4 }, { change: 'docs' }), []);
-  assert.equal(deltaFailures({ decisions: 4, flags: 1, cases: 0 }, { change: 'docs' }).length, 2);
-  assert.deepEqual(deltaFailures({ decisions: 40, flags: 2, cases: 2 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/docs/x.md'] }), []);
-  assert.match(deltaFailures({ decisions: 0, flags: 0, cases: 0 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/sim/src/b.rs'] })[0], /sim\/src\/b\.rs/);
-  assert.deepEqual(deltaFailures({ decisions: 8, flags: 9, cases: 9 }, { maxBranches: 5 }), []);
-  assert.equal(deltaFailures({ decisions: 9, flags: 0, cases: 0 }, { maxBranches: 5 }).length, 1);
-  assert.deepEqual(deltaFailures({ decisions: 99, flags: 9, cases: 9 }, {}), []);
+  assert.deepEqual(broken(d, { change: 'delete' }), []);
+  assert.equal(broken({ decisions: 0, flags: 0, cases: 0 }, { change: 'delete' }).length, 1);
+  assert.equal(broken({ decisions: 4, flags: 1, cases: 1 }, { change: 'fix' }).length, 3);
+  assert.deepEqual(broken({ decisions: -107, flags: 0, cases: 0 }, { change: 'refactor' }), []);
+  assert.deepEqual(broken({ decisions: 3, flags: 0, cases: 0 }, { change: 'refactor' }), []);
+  assert.equal(broken({ decisions: 4, flags: 0, cases: 0 }, { change: 'refactor' }).length, 1);
+  assert.deepEqual(broken({ decisions: -9, flags: 0, cases: 4 }, { change: 'docs' }), []);
+  assert.equal(broken({ decisions: 4, flags: 1, cases: 0 }, { change: 'docs' }).length, 2);
+  assert.deepEqual(broken({ decisions: 40, flags: 2, cases: 2 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/docs/x.md'] }), []);
+  assert.deepEqual(broken({ decisions: 8, flags: 9, cases: 9 }, { maxBranches: 5 }), []);
+  assert.equal(broken({ decisions: 9, flags: 0, cases: 0 }, { maxBranches: 5 }).length, 1);
+  assert.deepEqual(broken({ decisions: 99, flags: 9, cases: 9 }, {}), []);
+});
+
+test('a broken count rule warns up to +10 decisions and refuses past it', () => {
+  const at = (decisions, opts) => { const v = deltaVerdict({ decisions, flags: 0, cases: 0 }, opts); return [v.refuse.length, v.warnings.length]; };
+  for (const opts of [{ change: 'fix' }, { change: 'refactor' }, { change: 'docs' }, { change: 'delete' }, { change: 'feature', maxBranches: 1 }, { change: 'feature' }]) {
+    assert.deepEqual(at(10, opts), [0, 1]);
+    assert.deepEqual(at(11, opts), [1, 0]);
+  }
+  assert.deepEqual(at(40, { change: 'feature', maxBranches: 40 }), [0, 0]);
+  const game = deltaVerdict({ decisions: 0, flags: 0, cases: 0 }, { change: 'tooling', files: ['trainworld/tools/a.py', 'trainworld/sim/src/b.rs'] });
+  assert.match(game.refuse[0], /sim\/src\/b\.rs/);
 });
 
 test('gross decisions count each file by its own net', () => {

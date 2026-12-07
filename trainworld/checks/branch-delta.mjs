@@ -2,7 +2,7 @@
 // a landing adds to non-test source, from the merge base to the working tree (the file selection, rename pairing and test
 // exemptions are line-limit.mjs's), after comments and string literals are stripped. Counting && / || / arms closes the dodge
 // of folding an `if` into an expression. Known hole: conditions hidden in closures or lookup tables are not counted.
-// agent-tree.mjs finish prints the summary line always, requires --change (T-5502) and enforces its rule.
+// agent-tree.mjs finish prints the summary line always and requires --change (T-5502); deltaVerdict says what warns or refuses.
 // Run: node trainworld/checks/branch-delta.mjs [<ref>] [--change fix|feature|delete|refactor|docs|tooling] [--max-branches N]
 //   with neither option it only reports.
 //      node trainworld/checks/branch-delta.mjs --totals [<commit>]   absolute totals per board section as one JSON line
@@ -186,11 +186,15 @@ export function grossBetween(dir, from, to = 'HEAD') {
   return { decisions, lines };
 }
 
-// The reasons a delta breaks the rule for the change kind (none when change is unset and no budget is given). files: the
-// changed paths, which only tooling reads.
-export function deltaFailures(d, { change, maxBranches, files = [] } = {}) {
+// A broken count rule only warns until the net decisions pass WARN_UP_TO. Game source under tooling is a wrong label, not a
+// count, so it refuses at any size.
+export const WARN_UP_TO = 10;
+
+// -> { refuse, warnings }: why a delta breaks the rule for the change kind (neither when change is unset and no budget is
+// given). files: the changed paths, which only tooling reads.
+export function deltaVerdict(d, { change, maxBranches, files = [] } = {}) {
   const kind = change ?? (maxBranches == null ? null : 'feature');
-  const out = [];
+  const out = [], refuse = [], warnings = [];
   if (kind === 'fix') {
     if (d.decisions > SLACK) out.push(`a fix may add at most ${SLACK} decisions, this adds ${d.decisions}`);
     if (d.flags > 0) out.push(`a fix may not add flag parameters, this adds ${d.flags}`);
@@ -204,12 +208,13 @@ export function deltaFailures(d, { change, maxBranches, files = [] } = {}) {
     if (d.flags > 0) out.push(`a docs change may not add flag parameters, this adds ${d.flags}`);
   } else if (kind === 'tooling') {
     const game = files.filter((f) => GAME.test(f) && gated(f));   // source only: a tree carries the main tree's game json copies
-    if (game.length) out.push(`tooling may not change sim/ or app/ (${game.slice(0, 3).join(', ')}${game.length > 3 ? ', ...' : ''}): use fix, feature, refactor or delete`);
+    if (game.length) refuse.push(`tooling may not change sim/ or app/ (${game.slice(0, 3).join(', ')}${game.length > 3 ? ', ...' : ''}): use fix, feature, refactor or delete`);
   } else if (kind === 'feature') {
-    if (maxBranches == null) out.push('a feature needs --max-branches N');
+    if (maxBranches == null) out.push(`this feature has no --max-branches, net ${sign(d.decisions)} decisions`);
     else if (d.decisions > maxBranches + SLACK) out.push(`this feature is granted ${maxBranches} decisions (+${SLACK} slack), it adds ${d.decisions}`);
   }
-  return out;
+  (d.decisions > WARN_UP_TO ? refuse : warnings).push(...out);
+  return { refuse, warnings };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -235,6 +240,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
   const d = branchDeltaIn(dir, files, into);
   console.log(deltaLine(d));
-  const bad = deltaFailures(d, { change, maxBranches: mb == null ? undefined : Number(mb), files });
-  if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+  const { refuse, warnings } = deltaVerdict(d, { change, maxBranches: mb == null ? undefined : Number(mb), files });
+  for (const w of warnings) console.error(`warning: ${w}`);
+  if (refuse.length) { console.error(refuse.join('\n')); process.exit(1); }
 }

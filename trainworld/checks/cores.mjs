@@ -33,6 +33,8 @@ const pythonExe = () => {
   return existsSync(venv) ? venv : 'python';
 };
 let PLAN = null;
+/** a check's exit code when the machine, not the code under test, stopped it; a landing runs such a check once more */
+export const MACHINE_EXIT = 2;
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const readRegistry = () => { try { return JSON.parse(readFileSync(registryPath(), 'utf8')); } catch { return {}; } };
@@ -143,7 +145,7 @@ export function corePlan({ lazy = false } = {}) {
     const min = Math.min(want, Number(process.env.TW_CORES_MIN ?? 2));
     const r = spawnSync('python', [TREE + 'cores.py', 'claim', String(want), name, '--pid', String(process.pid), '--min', String(min), '--timeout', String(process.env.TW_CORES_TIMEOUT ?? 1800), 'Playwright check'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
     n = Number(r.stdout?.trim().split('\n').at(-1));
-    if (r.status !== 0 || !(n >= 1)) { console.error('no cores from the ledger (see above); not running'); process.exit(2); }
+    if (r.status !== 0 || !(n >= 1)) { console.error('no cores from the ledger (see above); not running'); process.exit(MACHINE_EXIT); }
     claimed = name;
   }
   const reg = readRegistry();

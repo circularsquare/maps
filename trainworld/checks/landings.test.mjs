@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { retryMachine } from './agent-tree.mjs';
+import { MACHINE_EXIT } from './cores.mjs';
 import { appendLedger, dayLine, readLedger } from './landings.mjs';
 
 test('dayLine sums only the given day, by kind, gross and net', () => {
@@ -27,6 +29,14 @@ test('agent-tree.mjs finish refuses, before anything changes, without a known --
     assert.equal(r.status, 2, r.stderr);
     assert.match(r.stderr, /--change fix\|feature\|delete\|refactor\|docs\|tooling is required/);
   }
+});
+
+test('a check stopped by the machine runs once more, a failed or passed one does not', () => {
+  const runs = (...codes) => { let n = 0; const r = retryMachine(() => ({ status: codes[n++] })); return [r.status, n]; };
+  assert.deepEqual(runs(0), [0, 1]);
+  assert.deepEqual(runs(1), [1, 1]);
+  assert.deepEqual(runs(MACHINE_EXIT, 0), [0, 2]);
+  assert.deepEqual(runs(MACHINE_EXIT, MACHINE_EXIT), [MACHINE_EXIT, 2]);
 });
 
 test('the ledger appends rows and skips a torn line', () => {
