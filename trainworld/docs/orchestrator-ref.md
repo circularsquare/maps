@@ -10,7 +10,7 @@ Anita + Fable 12-05:
 1. **One ID = one landing on master that something else can wait for.** Sequential stages done by one agent chain or landing together share an ID, with the plan in `notes/T-x-plan.md`.
 2. **Open a new ID only when** it can run in another lane concurrently, lands separately with another task waiting on it, or needs its own decision from Anita or its own save review.
 3. **Progress on a staged ID goes in its `Context`** (`"Stage k of n done, -N lines; next: ..."`). `Goal` holds the end target.
-4. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with stages.
+4. **`{after:}` only names a task that lands on master by itself.** Max 1 hop of waiting for P1 tasks; a longer chain is one task with stages. Exception (12-07): the stages of a split plan are their own tasks chained by `{after:}`, since tries are counted per task and each stage is one landing.
 5. **Never file half a layer.** An export goes with its first consumer (and done test).
 6. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves. Use `--left` only for remaining stages of that same bounded plan (not unrelated new waves, which get their own ID).
 7. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
