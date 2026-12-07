@@ -8,6 +8,7 @@ use super::*;
 #[test]
 fn track_click_queries_on_stale_runs_do_not_panic() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.allow_invariant_breaks();
     a.set_cash(1e9);
     let ends = |p: f64, q: f64| vec![0.0, 0.0, p, 0.0, 0.0, 0.0, 0.0, q, 0.0, 0.0];
     assert_eq!(a.add_route(&ends(0.0, 6000.0), &[], 4, false), 0, "{}", a.issues());
@@ -68,4 +69,6 @@ fn track_click_queries_on_stale_runs_do_not_panic() {
     t("line_stretch_speeds", &mut |a| drop(a.line_stretch_speeds(l)));
     t("rebuild_parts_quote", &mut |a| drop(a.rebuild_parts_quote(&[p], &[], &[], 99.0, 0, 0)));
     assert!(bad.is_empty(), "{bad:?}");
+    // (the queries above note breaks on this thread, and the next test reads that thread's notes)
+    let _ = crate::track::invariants::take_noted();
 }

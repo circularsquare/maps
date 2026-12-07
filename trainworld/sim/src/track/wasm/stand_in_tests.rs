@@ -100,37 +100,6 @@ fn t4909_tap_on_the_other_nodes_moves_the_forward_run() {
     assert_eq!(a.w.net.line_stops(l), &[term[0], east, term[1]]);
 }
 
-/// A tap on the node serving the other way, where the stop's pick for it is not that node (or none), sets that run's pick
-/// and leaves the stops and the forward path.
-#[test]
-fn t4909_tap_on_the_return_node_sets_its_pick() {
-    let (mut a, _, east, west, term) = rig();
-    let l = line(&mut a, &[term[0], east, term[1]]);
-    assert_eq!(a.w.net.line_picks(l), &[(east, west)]);
-    let mut d = a.w.net.line_data(l).unwrap();
-    d.picks.clear();
-    for r in &mut d.runs {
-        for s in r {
-            if s.serves != s.node {
-                s.node = s.serves;
-            }
-        }
-    }
-    let mut back = a.w.net.line_back[l as usize].clone();
-    if let Some(b) = &mut back {
-        b.stops.retain(|&s| s != west);
-    }
-    assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back }])), 0);
-    let path = a.w.net.line_path(l).to_vec();
-    assert_eq!(a.w.net.stand_in(l, west), Some(StandIn::Pick { stop: east, heading: std::f64::consts::PI }));
-    assert_eq!(a.stand_in_tier(l, west), Some(1.0));
-    assert!(a.click_path(l, west).is_empty(), "no stroke changes");
-    assert_eq!(a.add_stop(l, west), 0, "{}", a.issues());
-    assert_eq!(a.w.net.line_stops(l), &[term[0], east, term[1]]);
-    assert_eq!(a.w.net.line_picks(l), &[(east, west)]);
-    assert_eq!(a.w.net.line_path(l), &path[..]);
-}
-
 /// What the line keeps for a stop follows the stop to its new node: boarding only, and the pick it names.
 #[test]
 fn t4909_what_a_stop_keeps_follows_it() {

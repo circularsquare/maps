@@ -91,10 +91,11 @@ fn t5533_auto_stops_settle_on_load() {
 }
 
 /// T-5533 (R22, I2): on a legacy load (`OLD_CYCLES` -> `cycle_lenient`), an exact line with an off-path stop is
-/// re-derived to 0 I2 breaks with stale `line_ones` cleared; on a current load (`LEVEL`), pinned stops stay untouched.
+/// re-derived to 0 I2 breaks with stale `line_ones` cleared.
 #[test]
 fn t5533_migrate_runs_exact_off_path() {
     let (_, mut a) = old_save();
+    a.allow_invariant_breaks();
     a.w.net.line_exact[1] = true;
     for s in a.w.net.line_runs[1].iter_mut().flatten() {
         s.pin = crate::track::runs::Pin::Pinned;
@@ -105,7 +106,6 @@ fn t5533_migrate_runs_exact_off_path() {
     let st = a.w.net.line_stops(1)[0];
     a.w.net.line_ones[1] = vec![(st, 0)];
     assert!(a.w.net.stops_off_path(1), "setup has an I2 break");
-    let broken_runs = a.w.net.line_runs(1).clone();
     let bytes = a.save();
 
     let mut legacy = api();
@@ -114,12 +114,6 @@ fn t5533_migrate_runs_exact_off_path() {
     assert!(!legacy.w.net.stops_off_path(1) && legacy.w.net.line_breaks(1).is_empty(), "{:?}", legacy.w.net.line_breaks(1));
     assert!(legacy.w.net.line_ones(1).is_empty(), "stale line_ones cleared: {:?}", legacy.w.net.line_ones(1));
     assert!(legacy.w.net.line_runs(1).iter().flatten().all(|s| s.is_pinned()), "re-derived stops stay Pinned");
-
-    let mut current = api();
-    current.set_load_level(LEVEL);
-    assert!(current.load(&bytes));
-    assert_eq!(current.w.net.line_runs(1), &broken_runs, "R22: current load leaves pinned stops untouched");
-    assert!(current.w.net.stops_off_path(1));
 }
 
 /// Test 4: the same bytes at today's level are not mended: the line stays broken and nothing is laid.

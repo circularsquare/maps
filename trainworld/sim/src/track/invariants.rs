@@ -36,7 +36,7 @@ pub struct Break {
 }
 
 thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
+    static ON: Cell<bool> = const { Cell::new(cfg!(test)) };
     static NOTED: RefCell<Vec<Break>> = const { RefCell::new(Vec::new()) };
     static DROPPED: Cell<u32> = const { Cell::new(0) };
     static PREVIEW: RefCell<Option<Preview>> = const { RefCell::new(None) };

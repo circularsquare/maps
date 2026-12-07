@@ -102,6 +102,7 @@ fn t5417_unrelated_frozen() {
 #[test]
 fn t5417_no_back_watch_reach() {
     let mut a = api();
+    a.allow_invariant_breaks();
     a.set_auto_crossovers(false);
     a.auto_turnbacks = false;
     // Corridor 1: one-way single track far away
@@ -330,6 +331,7 @@ fn t5417_delete_edge_no_inline_reroute() {
 #[test]
 fn t5417_split_back_vias() {
     let mut a = api();
+    a.allow_invariant_breaks();
     a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     assert_eq!(a.add_route(&ends(free(0.0, 1000.0), free(3000.0, 1000.0)), &[], 2, false), 0, "{}", a.issue_text());

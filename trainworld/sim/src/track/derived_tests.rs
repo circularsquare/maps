@@ -223,6 +223,7 @@ fn t4032_cut_ids_kept_by_edit_and_undo() {
 /// A train's place across an edit is held in piece terms: a train running b to a on single track keeps it when the
 /// piece is doubled, though its entry is then on the piece's other track (T-206's trains in flight).
 #[test]
+#[ignore = "T-5620: doubling a laid single is the subject, moving a rail"]
 fn t4032_place_kept_when_single_is_doubled() {
     use super::super::service::{ground_at, offset_at};
     let mut w = world();

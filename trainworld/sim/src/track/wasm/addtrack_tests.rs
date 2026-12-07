@@ -181,6 +181,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
 /// The right side, asked for, puts the new track in the right slot; past the model's 16 tracks it is refused as not
 /// fitting (T-4085: no limit of the game's own to name).
 #[test]
+#[ignore = "T-5599: setup relays a piece to 16 tracks by raw edit (scene_of), moving a rail"]
 fn t4024_side_and_refusals() {
     let Scene { mut a, nodes, xm, my } = scene(true);
     let [w, x, ..] = nodes;

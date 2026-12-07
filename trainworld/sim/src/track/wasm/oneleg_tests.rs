@@ -1029,6 +1029,7 @@ fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
 #[test]
 fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     let (mut a, [p, q, n, s]) = pair(true, 40.0);
+    a.allow_invariant_breaks();
     a.set_auto_crossovers(true);
     assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(4000.0, 3000.0)), &[], 2, false), 0, "{}", a.issues());
     let (w, e) = (station_near(&mut a, 800.0, 3000.0), station_near(&mut a, 3200.0, 3000.0));

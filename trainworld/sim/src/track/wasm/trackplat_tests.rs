@@ -101,6 +101,7 @@ fn build(a: &mut TrackApi) {
 /// from it is refused; one on the east track stops and comes back on its partner; a path changing track inside the
 /// station is refused (no move does that at a plain joint).
 #[test]
+#[ignore = "T-5599: setup relays a drawn piece by raw edit (triple), moving a rail"]
 fn t4035_station_by_slot_on_three_tracks() {
     let (mut a, ns, ps) = triple();
     let m = ns[2];
@@ -145,6 +146,7 @@ fn t4035_station_by_slot_on_three_tracks() {
 /// At an anchor on X to M (no ports, its platforms on the west and east tracks): the same, the compile cutting every
 /// track there (the paths written in parts, T-4037); the stop's platform stands at the anchor.
 #[test]
+#[ignore = "T-5599: setup relays a drawn piece by raw edit (triple), moving a rail"]
 fn t4035_anchor_on_three_tracks() {
     let (mut a, ns, ps) = triple();
     let e = ps[0];

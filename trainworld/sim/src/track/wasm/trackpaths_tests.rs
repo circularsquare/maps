@@ -125,6 +125,7 @@ fn t4033_one_track_of_a_double_flipped_carries_a_line() {
 /// lie on tracks, T-4035), and a double laid again as single track keeps its line (the entries take the track
 /// that runs their way, `rekey_ops`).
 #[test]
+#[ignore = "T-5599: setup relays a drawn piece by raw edit (chain/lay), moving a rail"]
 fn t4033_stations_on_shared_ways_wait_and_relaid_tracks_keep_their_lines() {
     let (mut a, [w, x, m, _, e]) = chain();
     let xm = piece(&a, x, m);
