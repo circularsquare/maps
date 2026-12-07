@@ -728,7 +728,7 @@ let queries: DemandQueries | null = null;
 export function setDemandQueries(q: DemandQueries) {
   queries = q;
 }
-/** A view's question (`flows`, `intercitySelection`): when its answer is empty only because the workers had moved
+/** A view's question (`flows`, `intercitySelection`, `cellModes`): when its answer is empty only because the workers had moved
  * past the result asked about, `retry` moves at the first `demandAskTurn` since the ask (at once if it moved while the
  * answer was on its way), if the answer is still `wanted`. An answer with nothing to give is not asked again. */
 export function retryStale<T>(p: Promise<T>, retry: Signal<number>, wanted: () => boolean): Promise<T> {

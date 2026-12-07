@@ -360,10 +360,15 @@ export class DemandQueries {
    * asked about answers nothing; the question then goes to the newer round.
    */
   private viaRound<T>(key: string, run: (t: Target) => Promise<T | null>, tries = 2): Promise<T | null> {
+    return this.tracked((late) => this.roundAnswer(key, run, tries, late));
+  }
+  /** A view's question, its asks counting their out-of-date replies in `late`: the one rule for every view (`viaRound`'s
+   * and the travel modes') of when an empty answer is asked again (`askedStale`). A cached answer is cached as
+   * this promise, so each caller sharing it sees the same rule. */
+  private tracked<T>(run: (late: Late) => Promise<T | null>): Promise<T | null> {
     const late: Late = { n: 0 };
     this.flying++;
-    const out: Promise<T | null> = this.roundAnswer(key, run, tries, late).then((v) => {
-      this.flying--;
+    const out: Promise<T | null> = run(late).finally(() => this.flying--).then((v) => {
       if (!v && late.n) {
         this.staleEmpty = true;
         this.stalePs.add(out);
@@ -375,7 +380,7 @@ export class DemandQueries {
   /** an answer came back empty out of date since the last solve was done */
   private staleEmpty = false;
   private stalePs = new WeakSet<Promise<unknown>>();
-  /** `p` (a `viaRound` answer) came back empty out of date, not for having nothing to give */
+  /** `p` (a `tracked` answer) came back empty out of date, not for having nothing to give */
   askedStale(p: Promise<unknown>): boolean { return this.stalePs.has(p); }
   private flying = 0;
   /** Every solving worker is done with the solve: the views whose answer came back out of date ask again. A question
@@ -483,14 +488,14 @@ export class DemandQueries {
     const round = demandView.peek()?.round ?? 0;
     const day = shownDay.peek();
     const src = this.h.cityVersion.get(other ?? activeCity.peek()); // T-392, as in cellModes
-    const at = src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
+    const shown = src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const city = other ?? activeCity.peek(), bare = this.h.packs.isBare(city);
     const key = `${version}:${round}:${day}:${purpose}:${src ?? ''}:${bare ? "b" : ""}${terminals ? "t" : ""}`;
     const cached = other === undefined ? this.purposeP.get(key) : undefined;
     if (cached) return cached;
-    const p = (async (): Promise<CellModes | null> => {
-      if (purpose === "work") return this.cellModes(false, other);
+    const p = purpose === "work" ? this.cellModes(false, other) : this.tracked(async (late): Promise<CellModes | null> => {
+      const at: Target = { ...shown, late };
       const cells = await this.cityCells(other);
       if (!cells) return null;
       // a shown purpose may count more than one of the model's (school and university, T-192)
@@ -532,7 +537,7 @@ export class DemandQueries {
       else if (local) await this.airportAcross(modes, local, cells, city, at.version, other, tg, undefined, flip);
       if (!stillShown(other, city, version, day)) return null;
       return cellModesOf(version, day, modes);
-    })();
+    });
     if (other !== undefined) return p;
     // one solve's purposes at a time; a failed answer is not kept
     for (const k of this.purposeP.keys()) if (!k.startsWith(`${version}:${round}:`)) this.purposeP.delete(k);
@@ -779,7 +784,7 @@ export class DemandQueries {
    * of the next round instead, which each worker answers on reaching it (T-327). */
   private liveAt(at: Target): Target {
     const t = this.target();
-    return t?.wait && t.version === at.version && t.round > at.round ? t : at;
+    return t?.wait && t.version === at.version && t.round > at.round ? { ...t, late: at.late } : at;
   }
 
   /** Zone `id`'s trips with other places come from the last answer (`lastReg`, `lastAir`; none for a zone not asked
@@ -803,7 +808,7 @@ export class DemandQueries {
     const round = f ? f.round : demandView.peek()?.round ?? 0;
     // T-392: a zone shown from a cluster solved ahead of its solve's final is asked about there
     const src = f ? f.s.version : this.h.cityVersion.get(other ?? activeCity.peek());
-    const at = f ? shownTarget(f.s.version, f.round, version) : src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
+    const shown = f ? shownTarget(f.s.version, f.round, version) : src !== undefined ? shownTarget(src, ROUNDS, version) : shownTarget(version, round);
     // (T-4501: and by whether the zone's bare copy answers, which can open while the first ask waits on a busy worker)
     const bare = this.h.packs.isBare(other ?? activeCity.peek());
     if (everydayToo && other === undefined && this.modesP?.version === version && this.modesP.round === round && this.modesP.day === day && this.modesP.src === src && this.modesP.bare === bare) return this.modesP.p;
@@ -812,7 +817,8 @@ export class DemandQueries {
     if (version === CACHE_VERSION && everydayToo && other === undefined && day === (kept?.day ?? 0) && kept?.city === activeCity.peek()) {
       return Promise.resolve(cellModesOf(version, day, kept.data, true));
     }
-    const p = (async (): Promise<CellModes | null> => {
+    const p = this.tracked(async (late): Promise<CellModes | null> => {
+      const at: Target = { ...shown, late };
       const city = other ?? activeCity.peek();
       const tg = other === undefined ? this.liveAt(at) : at;
       if (bare) return this.bareModes(city, everydayToo, version, round, day, other, at.version, tg);
@@ -863,7 +869,7 @@ export class DemandQueries {
       await this.withRegional(r.modes, city, at.version, other, tg, everydayToo);
       if (!stillShown(other, city, version, day)) return null;
       return cellModesOf(version, day, r.modes);
-    })();
+    });
     if (!everydayToo || other !== undefined) return p; // cached by purposeModes, or a nearby zone's
     this.modesP = { version, round, day, src, bare, p };
     p.then((v) => {

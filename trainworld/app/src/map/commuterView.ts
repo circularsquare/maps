@@ -1224,7 +1224,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     };
     const answer = lastFlows?.sel === sel && lastFlows.dv === dv ? Promise.resolve({ f: lastFlows.f, parts: lastFlows.parts })
       : sel.end === "both" ? both(Uint32Array.from(sel.cells)) : one(sel.end, Uint32Array.from(sel.cells)).then((f) => (f ? { f, parts: undefined } : null));
-    const asked = sel.end === "both" ? cellModes(purpose) : null;
+    const asked = sel.end === "both" ? retryStale(cellModes(purpose), flowRetry, () => ask === flowAsk) : null;
     void Promise.all([answer, asked]).then(async ([got, bothLegs]) => {
       if (ask !== flowAsk || selection.peek() !== sel || !worker) return;
       // null: the workers moved on, or (T-2523) hold no solve of the result shown yet (a cached result's, until

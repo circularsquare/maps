@@ -173,9 +173,10 @@ export function query(msg: Query) {
   // T-285: when the question was taken up (epoch ms) and how long it took, for ?debug=1's timings
   const qStart = performance.timeOrigin + performance.now();
   // `stale`: this worker holds no state of the version and round asked about (it moved on, or a job was dropped), so
-  // an empty answer is out of date, not "nothing to give"
+  // an empty answer is out of date, not "nothing to give". The aux worker holds no rounds: it answers from what it is
+  // sent, so its answers are never out of date
   const sendMessage = (reply: WithoutCity<FromDemand>, transfer: Transferable[] = []) => {
-    const stale = !(live || netLive || marketLive || sameNet);
+    const stale = !state.aux && !(live || netLive || marketLive || sameNet);
     postMessage({ ...reply, city: msg.city, stale, qStart, qMs: performance.timeOrigin + performance.now() - qStart, ...(split ? { pops: popsOf(reply), ...(reply.kind === "transfers" ? { of: [...covers.of], popMasks: Object.fromEntries(covers.masks) } : {}) } : {}) }, { transfer });
   };
   // T-3373 B: about a split solve, the populations the answer covers (demandProtocol `MARKET_POP`): the zone asked
