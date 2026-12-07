@@ -335,7 +335,7 @@
   .tool-bar .build-toggles { gap: 4px; }
   .tool-bar .tb-level { order: 0; }
   .tool-bar .tb-type, .tool-bar .tb-count { order: 1; }
-  .tool-bar .tb-ramp { order: 2; }
+  .tool-bar .tb-ramp, .tool-bar .tb-keep { order: 2; }
   .tool-bar .build-toggles { order: 3; }
   .tool-bar .tb-speed-btn { order: 4; }
   .station-bar { gap: 8px; padding-left: 10px; }

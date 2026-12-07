@@ -112,7 +112,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   picked (`Tools.freeLevel`). Then the **ramp switch** (track humping over a line seen side on; hover
   "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by
   default) [T-1615, T-3092, [track-and-service.md](track-and-service.md) 6.1 "Ramping over track",
-  "Flyovers"], then the price: the picked
+  "Flyovers"], then the **keep placing** switch (shown with every type, Busway too), then the price: the picked
   level's price per km and multiplier, "$99M per km (1.1x cost)" (with High speed picked,
   high-speed track's: 1.5x, so 0.75x at ground), the multiplier on the track tool's tag colours:
   light yellow at 1x [T-2271], yellow growing above it, light green growing below it to 0.5 strong
@@ -127,7 +127,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   (0.6x of the type's price); More can be high speed [T-3126]; picking single clears More. More of tram is off-street tram track, so
   picking it turns Snap to streets off, and turning that on picks Double again. A browser remembers the
   count picked and More's count (`build.tracks`, `build.more`). The selection bar has Single and Double, and **Add a track** in place of More (T-4024).
-  Then the **keep placing** switch, the **snap switch** ("Snap to real world network") [T-727]:
+  Then the **snap switch** ("Snap to real world network") [T-727]:
   while it is on and the track tool is in hand, the real network is drawn at full strength
   ([ui-map.md](ui-map.md) "Real network"); what it does to drawing is [below](#snapping-to-the-real-network);
   with Tram picked it is tram track's own switch, off by default, and excludes Snap to streets [T-3069];
@@ -187,7 +187,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
 - **On a phone** (at most 600 px wide and at least 560 px tall) the bar is one row of 36 px buttons on
   the map's bottom edge, 10 px in, that fits 390 px (scrolling sideways when narrower): the chosen
   level as one button in its colour, the track type as a button showing "Regular" or "High speed",
-  the ramp switch, the three switches, and the target speed as a button showing "160"; a tap on the
+  the ramp and keep placing switches, the snaps, and the target speed as a button showing "160"; a tap on the
   level, type or speed button opens its choices above the bar (the selection bar's pattern, T-1263),
   and a pick closes them. The price is not shown there. The tool notes sit right above the bar and
   give way while a choice is open.
@@ -304,7 +304,7 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
 - **Clicks**: the first click is the start, the second places a segment ending at it at once (one
   undo step), the track passing through the click, at the level selected. A click with Shift held
   places the segment and starts the next one at its end; without Shift the tool is ready for a new
-  start. The **keep placing** button (an icon beside the Regular and High speed choice) does the
+  start. The **keep placing** button (an icon right of the ramp switch) does the
   same for every click until it is switched off; it is on by default, and each press of Caps Lock
   (outside an input, textarea, select, or editable field) or click on the button flips it, whatever
   the lock's own light shows, announcing the new state via `say()`. While the track tool is active

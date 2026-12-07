@@ -121,7 +121,7 @@ function AdvancedSettings() {
   );
 }
 
-/** Two rows: the level, the ramp switch and the price; the track type, the three placing switches and
+/** Two rows: the level, the ramp and keep placing switches and the price; the track type, the snaps and
  * the Advanced expander, which adds a third, the two target speeds (T-3169). On a phone one row, the
  * level, type and speeds as one button each that opens its choices above the bar. */
 function TrackBar() {
@@ -148,6 +148,9 @@ function TrackBar() {
           {!busway && <button class={"btn icon tb-ramp" + (autoRamp.value ? " on" : "")} aria-label={t("toolBar.ramp")} aria-pressed={autoRamp.value}
             data-tip={t("toolBar.rampTip")}
             onClick={() => (autoRamp.value = !autoRamp.peek())}><Icon.autoRamp /></button>}
+          <button class={"btn icon tb-keep" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
+            data-tip={t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip")}
+            onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
           <p class="muted small price tb-wide" data-tip={t(busway ? "toolBar.priceTipBusway" : tram ? "toolBar.priceTipTram" : "toolBar.priceTip", { level: levelName(lv), hsr: tt === "hsr", street: tram && snapStreets.value }) + (upkeep ? "\n" + upkeep : "")}>
             {tRich("toolBar.price", { price: millions(unitPrice(lv, tt, n)), unit: distUnit(), cost: <span class={costBackground(mult) ? "cost-mult tinted" : "cost-mult"} style={{ background: costBackground(mult) }}>{t("toolBar.cost", { mult: multText(lv, tt, n) })}</span> })}
           </p>
@@ -157,9 +160,6 @@ function TrackBar() {
           <button class="btn tb-narrow tb-type" aria-label={t("toolBar.trackType")} aria-expanded={open === "type"} onClick={() => toggle("type")}>{typeLabel(tt)}</button>
           {!busway && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
           <span class="build-toggles">
-            <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
-              data-tip={t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip")}
-              onClick={toggleKeepPlacing}><Icon.keepPlacing /></button>
             {busway ? null : tram ? (
               <>
                 {/* T-3069: tram track's own real network snap (tram and light rail), beside Snap to streets; the two exclude each other */}
