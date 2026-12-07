@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strip } from './branch-delta.mjs';
-import { countLines, sourcePairs } from './line-limit.mjs';
+import { changedFiles, countLines, sourcePairs } from './line-limit.mjs';
 
 const DODGE = /^(?:old|legacy|compat)_|_(?:old|new|v2)$/i;
 const HIT_FILE = /\.(rs|ts|tsx|py|mjs|js|css)$/;
@@ -80,10 +80,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!specFile) { console.error('usage: deletes.mjs <notes-or-brief file> [<ref>]'); process.exit(2); }
   const into = args[0] ?? 'master';
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true }).split('\n').filter(Boolean);
-  const base = git('merge-base', into, 'HEAD')[0];
-  const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
-  const bad = deletesIn(dir, files, into, fs.readFileSync(path.resolve(specFile), 'utf8'));
+  const bad = deletesIn(dir, changedFiles(dir, into), into,fs.readFileSync(path.resolve(specFile), 'utf8'));
   if (bad.length) { console.error(`the deletes check failed:\n${bad.map((b) => `  ${b}`).join('\n')}`); process.exit(1); }
   console.log('deletes ok');
 }

@@ -9,10 +9,10 @@
 //      node trainworld/checks/branch-delta.mjs --gross <from> [<to>]   gross decisions and lines added/removed between two commits
 //   (board/linecounts.py stores both for the twboard plots).
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gated, sourcePairs } from './line-limit.mjs';
+import { changedFiles, gated, sourcePairs } from './line-limit.mjs';
 
 export const SLACK = 3;
 // refactor may shrink decisions (at most +SLACK); docs adds no logic; tooling may grow, but only outside the game (sim/, app/).
@@ -235,9 +235,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const into = args[0] ?? 'master';
   if (change && !CHANGES.includes(change)) { console.error(`--change must be one of ${CHANGES.join('|')}`); process.exit(2); }
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true }).split('\n').filter(Boolean);
-  const base = git('merge-base', into, 'HEAD')[0];
-  const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
+  const files = changedFiles(dir, into);
   const d = branchDeltaIn(dir, files, into);
   console.log(deltaLine(d));
   const { refuse, warnings } = deltaVerdict(d, { change, maxBranches: mb == null ? undefined : Number(mb), files });

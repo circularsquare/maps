@@ -28,7 +28,7 @@ Anita + Fable 12-05:
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
 - **Model**: "Current settings". Agents don't call the advisor unless the brief says so; log each of your advisor calls in notes/handoff-log.md (what was asked, whether it changed anything).
-- **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids> [--decisions "..."] [--todo "<text>"] [--out <file>]` (pass a TODO.md short-term item verbatim via `--todo`). TaskStop leftover background work once a report is in.
+- **Briefs**: generate with `venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids> [--decisions "..."] [--todo "<text>"] [--change <c>] [--max-branches <n>] [--out <file>]` (pass a TODO.md short-term item verbatim via `--todo`). TaskStop leftover background work once a report is in.
 - **Before "go"** (worker-supervision review 12-06), only when the task touches `sim/` track code or shared test helpers,
   needs a fixture that doesn't exist, switches an assertion on across many tests, runs a script it creates, or crosses into
   a binary or pipeline code: answer six questions in the brief through `--decisions`. (1) Done command: what proves it,

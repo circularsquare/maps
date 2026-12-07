@@ -1,6 +1,7 @@
 """The orchestrator's brief for a code agent, about 15 lines, from where the facts already live (T-4421). Run from the maps root:
   venv\Scripts\python.exe trainworld/tools/brief.py <task id> --kind <row> --model <m> --tree <name> --port <n> --ids <ids>
-      [--decisions "..."] [--todo "<text in the TODO.md short-term item>"] [--out <file>]
+      [--decisions "..."] [--todo "<text in the TODO.md short-term item>"] [--change <c>] [--max-branches <n>] [--out <file>]
+--change, --max-branches: what you will land with, for the brief's gates line (--kind tooling implies --change tooling).
 --kind: a row of the measuring budget table in trainworld/CLAUDE.md (ui, logic, edit, sim, loading, or any part of the row's
 name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions may
 repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
@@ -18,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from reports import REPORT_LINES  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
+CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/branch-delta.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 
 
@@ -166,21 +168,38 @@ def task_block(live, tid):
     return "\n".join(lines[i:j])
 
 
-def over_limit_warning(root, sources):
-    """One line per file named in `sources` (the task entry, its note, --decisions, --todo) that is already over the
+def line_limit_warning(root, sources):
+    """One line per file named in `sources` (the task entry, its note, --decisions, --todo) that is over or near the
     landing gate's line limit (T-5552). The gate's rules and limit stay in checks/line-limit.mjs, which does the matching."""
     names = sorted({m.group(0) for s in sources for m in PATH.finditer(s)})
     script = os.path.join(root, "checks", "line-limit.mjs")
     if not names or not os.path.exists(script):
         return []
     try:
-        r = subprocess.run(["node", script, "--over", *names], capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run(["node", script, "--near", *names], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=30)
         hits = json.loads(r.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
         return []
-    return [f"{h['file'].removeprefix('trainworld/')} is {h['lines']:,} lines, over the 2,000-line limit: a landing can't add net "
-            f"lines to it; simplify in the same file if you must add." for h in hits]
+    out = []
+    for h in hits:
+        name, n, limit = h["file"].removeprefix("trainworld/"), h["lines"], h["limit"]
+        if n > limit:
+            out.append(f"{name} is {n:,} lines, over the {limit:,}-line limit: a landing can't add net lines to it; "
+                       "simplify in the same file if you must add.")
+        else:
+            out.append(f"{name} is {n:,} lines, {limit - n} short of the {limit:,}-line limit: a landing fails if it ends over.")
+    return out
+
+
+def gate_line(a, kind):
+    """The landing's source gates as the worker's own command, with the --change the orchestrator will land with when known."""
+    change = a.change or ("tooling" if kind == "Tooling" else None)
+    cmd = f"node trainworld/checks/gates.mjs --change {change or '<kind>'}"
+    if a.max_branches is not None:
+        cmd += f" --max-branches {a.max_branches}"
+    which = "" if change else f" <kind> is what the work is: {', '.join(CHANGES[:-1])} or {CHANGES[-1]}."
+    return f"Before you report, run the landing's source gates and fix what they refuse: {cmd}{which}"
 
 
 def build(a, root):
@@ -203,8 +222,9 @@ def build(a, root):
     if a.todo:
         L.append("From TODO.md, verbatim:\n" + todo_item(live, a.todo))
     notes_file = notes.split(" ")[0]
-    L += over_limit_warning(root, [task_block(live, a.task), text(os.path.join(live, notes_file)), *(a.decisions or []),
+    L += line_limit_warning(root, [task_block(live, a.task), text(os.path.join(live, notes_file)), *(a.decisions or []),
                                    todo_item(live, a.todo) if a.todo else ""])
+    L.append(gate_line(a, kind))
     L.append(f"Work only in the worktree {tree_path} (run everything from it).")
     o = others(live, a.tree)
     L.append("Other agents are working at the same time; leave their trees and files alone: " + ("; ".join(o) if o else "none") + ".")
@@ -232,6 +252,8 @@ def main():
     ap.add_argument("--decisions", action="append")
     ap.add_argument("--invariant", action="store_true")
     ap.add_argument("--todo")
+    ap.add_argument("--change", choices=CHANGES)
+    ap.add_argument("--max-branches", type=int)
     ap.add_argument("--out")
     ap.add_argument("--root", default=os.path.dirname(HERE))
     a = ap.parse_args()

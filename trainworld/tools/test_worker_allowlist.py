@@ -407,7 +407,7 @@ class BriefCommands(unittest.TestCase):
             os.makedirs(os.path.join(root, "notes"))
             Path(root, "TASKS.md").write_text("- T-1 [ ] Do a thing\n", encoding="utf-8")
             a = argparse.Namespace(task="T-1", kind="tooling", model="opus", tree="t1", port=6123, ids=ids,
-                                   decisions=None, invariant=False, todo=None)
+                                   decisions=None, invariant=False, todo=None, change=None, max_branches=None)
             return brief.build(a, root)
 
     def test_every_command_the_brief_gives_is_allowed(self):
@@ -420,6 +420,10 @@ class BriefCommands(unittest.TestCase):
             self.assertNotIn("tasks.py", text.replace("Don't run tasks.py", ""))
             self.assertIn("If a command you need to finish is refused by the allowlist, stop immediately and report the "
                           "exact command.", text)
+
+    def test_the_gates_run_with_every_option(self):
+        cmd = "node trainworld/checks/gates.mjs --change delete --max-branches 4 --deletes trainworld/notes/T-1.md"
+        self.assertEqual(wl.verdict(cmd, "t1"), {"gemini": True, "claude": True})
 
     def test_gemini_prompt_python_lines_are_allowed(self):
         lines = wl.prompt_lines()

@@ -1,6 +1,6 @@
 // T-5411: the 2,000-line gate. A landing may not leave a non-test source file over 2,000 lines bigger than it found it:
 // growing one past the limit, or adding net lines to one already past it, fails; shrinking one already past it passes.
-// agent-tree.mjs runs it with its quick checks (finish/land; --skip-checks skips it).
+// gates.mjs runs it, for a landing's quick checks (finish/land; --skip-checks skips it) and for a worker before its report.
 // Run: node trainworld/checks/line-limit.mjs [<ref>]   this tree's changes against its merge base with <ref> (default master)
 
 import { execFileSync } from 'node:child_process';
@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LIMIT = 2000;
+// brief.py warns this far short of the limit, where one task's additions can cross it
+const NEAR = 100;
 const SOURCE = /\.(rs|ts|tsx|py|mjs|js|css)$/;
 // tests (incl. the #[cfg(test)]-only demand/t720.rs and intercity/t<N>.rs), checks/t<N>* task checks, scratch in
 // notes/, vendored or minified scripts, and generated WASM bindings
@@ -30,6 +32,13 @@ export function lineLimitMessage(bad) {
     + `or ${LIMIT} lines (--skip-checks lands anyway, for a check already failing on master).`;
 }
 
+// What the tree changes against its merge base with `into`: committed, uncommitted and untracked.
+export function changedFiles(dir, into = 'master') {
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\n').filter(Boolean);
+  const base = git('merge-base', into, 'HEAD')[0];
+  return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
+}
+
 // Counts in the tree as it stands (working copy) against the merge base with `into`. A renamed or moved file (git mv) is
 // measured against its old path, since the diff names only the new one and a move alone must not count as growth.
 export function lineLimitIn(dir, files, into = 'master') {
@@ -49,9 +58,9 @@ export function sourcePairs(dir, files, into = 'master') {
   return files.filter(gated).map((file) => ({ file, before: at(from.get(file) ?? file), after: now(file) }));
 }
 
-// Of the mentioned paths (as written in a task: full, or ending in a tracked path), the gated tracked files already over the
-// limit, as [{ file, lines }]. A name matching several tracked files is skipped. brief.py warns agents with it.
-export function overLimitMentioned(dir, mentioned) {
+// Of the mentioned paths (as written in a task: full, or ending in a tracked path), the gated tracked files over the limit
+// or within NEAR lines of it, as [{ file, lines, limit }]. A name matching several tracked files is skipped. brief.py warns agents with it.
+export function nearLimitMentioned(dir, mentioned) {
   const tracked = execFileSync('git', ['-C', dir, 'ls-files'], { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }).split('\n').filter(gated);
   const out = new Map();
   for (const m of mentioned) {
@@ -60,21 +69,19 @@ export function overLimitMentioned(dir, mentioned) {
     if (hit.length !== 1) continue;
     let n = 0;
     try { n = countLines(fs.readFileSync(path.join(dir, hit[0]), 'utf8')); } catch { continue; }
-    if (n > LIMIT) out.set(hit[0], n);
+    if (n >= LIMIT - NEAR) out.set(hit[0], n);
   }
-  return [...out].map(([file, lines]) => ({ file, lines }));
+  return [...out].map(([file, lines]) => ({ file, lines, limit: LIMIT }));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--over') {
-  // node trainworld/checks/line-limit.mjs --over <path>...   JSON of the named files already over the limit (for brief.py)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === '--near') {
+  // node trainworld/checks/line-limit.mjs --near <path>...   JSON of the named files over or near the limit (for brief.py)
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  console.log(JSON.stringify(overLimitMentioned(dir, process.argv.slice(3))));
+  console.log(JSON.stringify(nearLimitMentioned(dir, process.argv.slice(3))));
 } else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const into = process.argv[2] ?? 'master';
   const dir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', windowsHide: true }).split('\n').filter(Boolean);
-  const base = git('merge-base', into, 'HEAD')[0];
-  const files = [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
+  const files = changedFiles(dir, into);
   const bad = lineLimitIn(dir, files, into);
   if (bad.length) { console.error(lineLimitMessage(bad)); process.exit(1); }
   console.log(`line limit ok: no non-test source file grew past ${LIMIT} lines (${files.filter(gated).length} checked)`);

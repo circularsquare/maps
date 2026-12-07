@@ -40,11 +40,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { MACHINE_EXIT, pinSelf } from './cores.mjs';
-import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
-import { CHANGES, branchDeltaIn, deltaLine, deltaVerdict, grossBetween } from './branch-delta.mjs';
+import { changedFiles } from './line-limit.mjs';
+import { grossBetween } from './branch-delta.mjs';
 import { appendLedger, dayLine, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
-import { deletesIn } from './deletes.mjs';
+import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
@@ -288,13 +288,9 @@ function unlinkJunctions(dir) {
 
 // Changed paths in the tree against master, split into trainworld/ and the rest.
 function changes(dir, into = 'master') {
-  const base = git(dir, 'merge-base', into, 'HEAD');
-  const files = new Set([
-    ...git(dir, 'diff', '--name-only', base).split('\n'),
-    ...git(dir, 'ls-files', '--others', '--exclude-standard').split('\n'),
-  ].filter(Boolean));
-  const tw = [...files].filter((f) => f.startsWith('trainworld/'));
-  return { tw, other: [...files].filter((f) => !f.startsWith('trainworld/')) };
+  const files = changedFiles(dir, into);
+  const tw = files.filter((f) => f.startsWith('trainworld/'));
+  return { tw, other: files.filter((f) => !f.startsWith('trainworld/')) };
 }
 
 // T-2631: the tree's data/ is the main tree's, and it is built from master's app/src/game/*.json (registry,
@@ -559,7 +555,7 @@ function removeTree(dir, branch) {
 
 // T-4648: the quick checks for the folders a landing touches, run in the tree on the rebased work before master moves. Typecheck when app/
 // changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
-// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output. First, always, the 2,000-line gate (line-limit.mjs, T-5411).
+// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output. First, always, the source gates (gates.mjs).
 // Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
 // have at the merge base (so an old tree is not stopped by errors master fixed since).
 function ruffOwn(dir, tw, ruff, into) {
@@ -589,26 +585,6 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-// T-5471: the branch-delta summary (always) and its rule for --change / --max-branches: warnings go on the summary line, and
-// --branches-why overrides a refusal into notes/branch-overrides.jsonl; then the ## Deletes block of --deletes (required by --change delete). gate: finish's options, or null.
-function simplificationGates(dir, tw, into, gate) {
-  const delta = branchDeltaIn(dir, tw, into);
-  const { refuse, warnings } = deltaVerdict(delta, { ...gate, files: tw });
-  if (refuse.length && gate?.why) {
-    // kept on gate (overwritten per retry), written to the main root by finishRound once the landing succeeded
-    gate.override = { t: new Date().toISOString(), tree: path.basename(dir), task: gate.task ?? '', delta, why: gate.why };
-  } else if (refuse.length) {
-    throw new Error(`the branch-delta gate failed, so nothing was landed or changed:\n${deltaLine(delta)}\n${[...refuse, ...warnings].join('\n')}\nSimplify the change, or land with --branches-why "<reason>" (logged in notes/branch-overrides.jsonl).`);
-  }
-  if (gate?.change === 'delete' && !gate.deletes) throw new Error('--change delete needs --deletes <notes-or-brief file> with a "## Deletes" block');
-  if (gate?.deletes) {
-    const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
-    if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);
-    const dbad = deletesIn(dir, tw, into, fs.readFileSync(file, 'utf8'));
-    if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
-  }
-  return `${deltaLine(delta)}${refuse.length ? ' (overridden: --branches-why)' : ''}${warnings.length ? ` (WARNING: ${warnings.join('; ')})` : ''}${gate?.deletes ? ', deletes ok' : ''}`;
-}
 // A check that exits MACHINE_EXIT says nothing about the tree, so it gets one more run.
 export function retryMachine(attempt) {
   const first = attempt();
@@ -616,9 +592,7 @@ export function retryMachine(attempt) {
 }
 function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {}) {
   const { tw } = changes(dir, into);
-  const long = lineLimitIn(dir, tw, into);
-  if (long.length) throw new Error(lineLimitMessage(long));
-  let simple = simplificationGates(dir, tw, into, gate);
+  let simple = sourceGates(dir, tw, into, gate);
   // T-5492: report-only, never blocks a landing. `--enforce` (and a gate here) switch on after T-5484 lands.
   if (tw.some((f) => f.startsWith('trainworld/sim/src/track/') || f === 'trainworld/docs/track-rules.md')) {
     simple += `, ${trackRulesLine(path.join(dir, 'trainworld'))}`;
@@ -639,8 +613,8 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
   }
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
-  if (!steps.length) return `quick checks: line limit ok, ${simple}, nothing else to run for the folders changed`;
-  const done = ['line limit ok', simple];
+  if (!steps.length) return `quick checks: ${simple}, nothing else to run for the folders changed`;
+  const done = [simple];
   for (const [label, cmd, args, cwd] of steps) {
     const t0 = Date.now();
     if (label === 'ruff') {
@@ -1347,17 +1321,14 @@ function parseFinish(args) {
     else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
-    } else if (['--change', '--max-branches', '--deletes', '--branches-why'].includes(a)) {
+    } else if (GATE_FLAGS[a] || a === '--branches-why') {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
-      gate[{ '--change': 'change', '--max-branches': 'maxBranches', '--deletes': 'deletes', '--branches-why': 'why' }[a]] = rest[++i];
+      gate[GATE_FLAGS[a] ?? 'why'] = rest[++i];
     } else if (a.startsWith('--')) bad(`unknown option ${a}`);
     else o.words.push(a);
   }
-  if (!CHANGES.includes(gate.change)) bad(`finish ${name}: --change ${CHANGES.join('|')} is required${gate.change ? ` (got "${gate.change}")` : ''}; it picks the branch-delta rule the landing must meet`);
-  if (gate.maxBranches !== undefined) {
-    if (!/^\d+$/.test(gate.maxBranches)) bad(`finish ${name}: --max-branches needs a whole number`);
-    gate.maxBranches = Number(gate.maxBranches);
-  }
+  const problem = gateProblem(gate);
+  if (problem) bad(`finish ${name}: ${problem}`);
   treeOf(name);
   o.message = o.words.join(' ').trim();
   o.tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
