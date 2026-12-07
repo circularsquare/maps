@@ -246,6 +246,9 @@ export function FerryFareRow({ mul, boat = MEDIUM }: { mul: number; boat?: Boat 
     </li>
   );
 }
+/** T-5565: Articulated buses owned or needed, which show their own fleet rows. */
+const artHeld = (m: MoneyState) => m.fleetBusArt > 0 || m.busesNeededArt > 0;
+const artBusTip = (m: MoneyState) => t("moneyTab.artBusTip", { price: money(m.artBusPrice * 1e6), rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) });
 /** T-3892: the boat sizes with boats owned or needed, Small to Large. */
 const boatSizesHeld = (m: MoneyState): Boat[] => ([0, 1, 2] as const).filter((b) => { const k = boatStock(m, b); return k.owned > 0 || k.needed > 0; });
 const SIZE_NAMES = ["small", "medium", "large"] as const;
@@ -364,7 +367,7 @@ export function MoneyTab() {
           <TodayCell zone={zone} v={(d) => d.fares} />
         </tr>
         <tr>
-          <td data-tip={runCostLine(m) + (runScale(country) !== 1 ? "\n" + runCostHere(tCountry(country), runScale(country)) : "") + (m.fleetBus > 0 || m.busesNeeded > 0 ? "\n" + t("moneyTab.busesCost", { rule: busRunRule(m) }) : "") + boatsCostLines(m)}>{t("moneyTab.runningTrains")}</td>
+          <td data-tip={runCostLine(m) + (runScale(country) !== 1 ? "\n" + runCostHere(tCountry(country), runScale(country)) : "") + (m.fleetBus > 0 || m.busesNeeded > 0 ? "\n" + t("moneyTab.busesCost", { rule: busRunRule(m) }) : "") + (artHeld(m) ? "\n" + t("moneyTab.artBusesCost", { rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) }) : "") + boatsCostLines(m)}>{t("moneyTab.runningTrains")}</td>
           {cell(prev, (d) => -d.running)}
           <TodayCell zone={zone} v={(d) => -d.running} />
         </tr>
@@ -444,9 +447,9 @@ export function MoneyTab() {
             </Row>
           </>
         )}
-        {(m.fleetBus > 0 || m.busesNeeded > 0) && (
+        {(m.fleetBus > 0 || m.busesNeeded > 0 || artHeld(m)) && (
           <>
-            <Row label={<span data-tip={t("moneyTab.busTip", { price: money(m.busPrice * 1e6), rule: busRunRule(m), route: busRouteRule(m) })}>{t("moneyTab.busesOwned")}</span>}>
+            <Row label={<span data-tip={t("moneyTab.busTip", { price: money(m.busPrice * 1e6), rule: busRunRule(m), route: busRouteRule(m) }) + (artHeld(m) ? "\n" + artBusTip(m) : "")}>{t("moneyTab.busesOwned")}</span>}>
               <span data-tip={t("moneyTab.busesBought", { buses: busesText(m.fleetBus), price: money(m.busPrice * 1e6), total: money(m.fleetBus * m.busPrice * 1e6) })}>{m.fleetBus}</span>
             </Row>
             <Row label={t("moneyTab.busesNeeded")}>
@@ -454,6 +457,19 @@ export function MoneyTab() {
             </Row>
             <Row label={t("moneyTab.busesSpare")}>
               {Math.max(0, m.fleetBus - m.busesNeeded)}
+            </Row>
+          </>
+        )}
+        {artHeld(m) && (
+          <>
+            <Row label={<span data-tip={artBusTip(m)}>{t("moneyTab.artBusesOwned")}</span>}>
+              <span data-tip={t("moneyTab.busesBought", { buses: busesText(m.fleetBusArt), price: money(m.artBusPrice * 1e6), total: money(m.fleetBusArt * m.artBusPrice * 1e6) })}>{m.fleetBusArt}</span>
+            </Row>
+            <Row label={t("moneyTab.artBusesNeeded")}>
+              {m.busesNeededArt}
+            </Row>
+            <Row label={t("moneyTab.artBusesSpare")}>
+              {Math.max(0, m.fleetBusArt - m.busesNeededArt)}
             </Row>
           </>
         )}

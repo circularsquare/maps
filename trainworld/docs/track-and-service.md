@@ -2999,7 +2999,10 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (`CAR_TRUNK_KMH`), however dense the place and however short the hop, but lifts the bus to no more than 1.4
   times the line's own street speed there (`BUS_TRUNK_MAX_X`, Anita 11-21: "25 35 35 49"; `streets::bus_fast_kmh`):
   35 km/h for a plain bus in a dense centre, 49 for a BRT one, 52 on open country's streets; never under the same
-  road without the trunk (open country's main roads keep 75). A line on automatic stops counts
+  road without the trunk (open country's main roads keep 75), and never under 93.5 km/h (the bus's open-highway
+  speed) times the place's openness, (car street speed - 16.5) / (44 - 16.5), 0 in a dense centre to 1 in open country
+  (`streets::bus_open_road_kmh`, Anita 12-06, T-5565): 73 where the car's streets run 38, so a coach out of town runs
+  near the car while a city bus keeps the cap. A line on automatic stops counts
   its whole road as local streets, with one stop cost every 400 m: a line spaced at 400 m runs the same.
   The street speeds come from the packs (below); a route in a zone with none runs as open country. The
   line's dwell stands at train stations on top of the hop's time, the line's turnaround at the ends (120 s
@@ -3009,7 +3012,12 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
 - **Trunk roads**: the route tool marks each stretch of route that lies on an OpenMapTiles `trunk` or `motorway` road (`RoadGraph.fastEdge`)
   (`K_TRUNK` in the point's kind, saved with it); a route from before T-2904 has no marks until it is redrawn.
 - **Riders**: a third of a train car (T-2919; Anita, 2026-11-09): 53 at the rated load, 80 at crush,
-  15 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`); the
+  15 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Bus sizes**
+  (T-5565, Anita 12-06, `bus::BusSize`): each bus line has one, chosen on its panel (the Bus row, Standard or
+  Articulated, as a ferry's Boat row), any bus line, BRT included; a new line starts Standard. An Articulated bus is
+  18 m, half a train car: 80 at the rated load, 120 at crush; same speed and stops. Choosing a size is one undoable
+  edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. Demand tells a bus line
+  by its vehicle holding less than a tram section (`Network::bus_line`), so every bus size stays under one; the
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
   waiting each way, a BRT station 667 (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a
@@ -3025,7 +3033,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   holding the range alone (`workers/rangeFetch.ts`; Chrome's cache gives the last while the pack
   downloads whole for demand).
 - **Money**: US$0.1M a road-km (`BUS_ROUTE_COST_PER_KM`, a token since T-3856, was US$1M), paid on Construct with US$0.6M a bus, a fleet of its own with spares
-  shared between bus lines; running US$6 a bus-km and upkeep US$30 a road-km a day (real figures,
+  shared between bus lines (Articulated: US$0.9M a bus, US$8 a bus-km, `ART_BUS_PRICE`, `ART_RUN_COST_BUS_KM`, the
+  eighth fleet, `fleet_bus_art`, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day (real figures,
   `ECONOMY` times in the game). BRT is paid and upkept only over its road **in town** (`streets::brt_in_town`: where a plain
   bus moves under BRT's floor, the car's local streets under about 41 km/h; trunk roads there too; `bus::Pace::town_m`
   at the pace's 100 m steps, none where no street grid reaches); out of town a BRT route costs what a plain one does
@@ -3078,7 +3087,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   runs on one: a 100 m pace step whose middle lies within 8 m of a constructed busway and runs within 30 degrees of
   it, either way (`BUSWAY_MATCH_M`, `BUSWAY_MATCH_DEG`, `bus::busway::Busways`, cached on `Network::busways` with
   `busway_key`), so deleting a busway takes its speed away. There any bus, plain or BRT (Anita 11-21: "off road every
-  bus uses the busway"), runs 60 km/h (`BUSWAY_KMH`), each stop costing 7 s more (`BUSWAY_STOP_EXTRA_S`: the run has
+  bus uses the busway"), runs 60 km/h (`BUSWAY_KMH`), out of town at least a trunk road's 93.5 times openness
+  (`streets::busway_kmh`, T-5565), each stop costing 7 s more (`BUSWAY_STOP_EXTRA_S`: the run has
   no acceleration), and a BRT line needs no lane there: no lane price, upkeep or lane marks. Its buses there still
   count toward lane room (`Room` takes a BRT line's busway steps as lane steps); a plain line's do not. An edit that
   adds, changes or removes a busway re-times every bus line (`Touch::busways`). On the map a built busway (`F_BUSWAY`,
@@ -3115,7 +3125,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   (T-3907, save level 34) lists the bus lines on BRT; without it none is. A trailing `LBT1` block (T-3378, save
   level 35) lists the BRT stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
   level 36) lists the constructed lines whose BRT lanes are in the blueprint; without it a constructed line on BRT
-  has its lanes built.
+  has its lanes built. A trailing `LBZ1` block (T-5565) lists the bus lines whose buses are other than Standard (line
+  index, `BusSize::code`: 1 Articulated); without it every bus line's are Standard.
 
 ### 6.8 Ferry routes
 

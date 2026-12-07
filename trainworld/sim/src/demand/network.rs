@@ -10,6 +10,9 @@ pub const PERIODS: usize = crate::track::params::PERIOD_HOURS.len();
 /// 53 at the rated load, crowding counted as on a train (T-2919; the snapshot's `BUS_DEMAND_CARS`,
 /// app/src/workers/clock.worker.ts).
 pub const BUS_CARS: f32 = 1.0 / 3.0;
+/// T-5565: a bus's cars by its size (`track::bus::BusSize` code): Standard `BUS_CARS`, Articulated half a car (the
+/// app's `BUSES`).
+pub const BUS_SIZE_CARS: [f32; 2] = [BUS_CARS, 0.5];
 /// Where riders start to mind a crowded bus, as a share of its rated load (T-2922; 45 aboard). A
 /// train's is `Params::crowd_start`, 0.7. A bus's is higher so that making it a third of a car
 /// (T-2919) moves its riders little (weekday bus riders -8.9%, not -14%): players tuned their bus
@@ -157,12 +160,12 @@ impl Network {
     pub fn back_stop(&self, k: usize) -> u32 {
         self.back_stops.get(k).copied().unwrap_or(self.line_stops[k])
     }
-    /// Whether line `l` is a bus line (T-1577): the snapshot gives a bus the cars of `BUS_CARS`, so its
-    /// crush load is a bus's, whatever its stops are (a short bus between two train stations has no
-    /// bus-only stop), or it has a bus-only stop.
+    /// Whether line `l` is a bus line (T-1577): its vehicle holds less than a tram section, the smallest rail vehicle
+    /// (every bus size does, T-5565: a Standard bus `BUS_CARS`, an Articulated one half a car), whatever its stops are (a
+    /// short bus between two train stations has no bus-only stop), or it has a bus-only stop.
     #[inline]
     pub fn bus_line(&self, l: usize) -> bool {
-        self.line_crush.get(l).is_some_and(|&c| c == BUS_CARS * super::api::CRUSH_PER_CAR)
+        self.line_crush.get(l).is_some_and(|&c| c > 0.0 && c < TRAM_CARS * super::api::CRUSH_PER_CAR)
             || self.line_stops[self.line_off[l] as usize..self.line_off[l + 1] as usize].iter().any(|&st| self.bus_only(st as usize))
     }
     /// T-3888: whether line `l`'s trips can pay the stairs: a train or a tram, not a bus or a ferry

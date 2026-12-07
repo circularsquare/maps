@@ -99,6 +99,7 @@ export const TRAITS: Record<OpName, Traits> = {
   busSpacing: {},
   busHand: {},
   busBrt: { snapshot: true },
+  busSize: { snapshot: true },
   busHandStop: {},
   addFerryLine: {},
   ferryRoute: {},

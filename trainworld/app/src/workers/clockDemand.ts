@@ -5,6 +5,7 @@ import { mercK } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { headwaysFor, headwaysIn } from "../game/newLine";
 import { BOATS, MEDIUM, type Boat } from "../game/boats";
+import { BUSES, type BusSize } from "../game/buses";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
 import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
 import { baysKept } from "./clockBays";
@@ -572,7 +573,7 @@ export function buildSnapshot(): NetworkSnapshot {
       // T-3758: what fare zones read, only while the fares have areas
       ...(cs.fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
       ...passFaresObj,
-      turnaroundS: li[i + 20], cars: bus ? BUS_DEMAND_CARS : ferry ? BOATS[boat].cars : li[i + 21],
+      turnaroundS: li[i + 20], cars: bus ? BUSES[a.bus_size(id) as BusSize].cars : ferry ? BOATS[boat].cars : li[i + 21],
       ...(bus ? { catches: bus } : {}),
       // T-798: a circle's riders ride on round through its first stop, standing the dwell there
       ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + 19]) } : {}),
@@ -701,7 +702,7 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   // T-3944: the lanes' runs with their points as longitude, latitude
   const marks = a.bus_lane_marks(id), lanes: number[] = [];
   for (let k = 0; k + 1 < marks.length; k += 2 + 2 * marks[k + 1]) lanes.push(marks[k], marks[k + 1], ...ll(Array.from(marks.subarray(k + 2, k + 2 + 2 * marks[k + 1]))));
-  return { built: r[0] === 1, route, kinds, roadM: a.bus_road_m(id), stops, street, spacing: a.bus_spacing(id), hand, firstOff: a.bus_first_off(id), brt: a.bus_brt(id), brtBp: a.bus_brt_bp(id), lanes, townM: townM ?? 0, newM: newM ?? 0, laneM: laneM ?? 0, reach, routeLL, streetLL: ll(street) };
+  return { built: r[0] === 1, route, kinds, roadM: a.bus_road_m(id), stops, street, spacing: a.bus_spacing(id), hand, firstOff: a.bus_first_off(id), brt: a.bus_brt(id), brtBp: a.bus_brt_bp(id), lanes, townM: townM ?? 0, newM: newM ?? 0, laneM: laneM ?? 0, reach, routeLL, streetLL: ll(street), ...(a.bus_size(id) === 1 ? { size: 1 as const } : {}) };
 }
 /** a bus route's longitude, latitude pairs by line, until the route changes */
 const busRouteLL = new Map<number, { route: number[]; ll: number[] }>();
@@ -808,10 +809,6 @@ export function busQuoteLL(a: TrackApi, line: number, route: number[]): Float64A
   for (; k < q.length; k++) out.push(q[k]);
   return Float64Array.from(out);
 }
-
-/** T-2919: a bus as demand's cars: a third of a car, 53 at the rated load and 80 at crush (`BUS_CARS`
- * in sim/src/demand/network.rs, which knows a bus line by this figure). */
-const BUS_DEMAND_CARS = 1 / 3;
 
 /** T-1464: a running bus line's stops that are no station, added to the snapshot's stations once
  * (two lines' stops at one crossing are two stations, merged by demand), and each stop's stretch of

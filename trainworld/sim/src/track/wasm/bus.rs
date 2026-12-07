@@ -20,6 +20,12 @@ pub fn bus_road_speeds() -> Vec<f64> {
     bus::road_speeds().to_vec()
 }
 
+/// A busway's speed, km/h, in the densest town and in open country (`streets::busway_range_kmh`), for the track view.
+#[wasm_bindgen]
+pub fn busway_speeds() -> Vec<f64> {
+    crate::track::streets::busway_range_kmh().to_vec()
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// Add a planned bus line over a route (x, y, kind per point in the network frame), its buses
@@ -48,13 +54,13 @@ impl TrackApi {
         if !bus::route_ok(&self.w.net, &pts, &kinds) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        let (built, spacing, brt, brt_bp, hand, kept, exact, only) = (r.built, r.spacing, r.brt, r.brt_bp, r.hand.take(), std::mem::take(&mut r.hand_kept), std::mem::take(&mut r.exact), std::mem::take(&mut r.only));
+        let (built, spacing, brt, brt_bp, size, hand, kept, exact, only) = (r.built, r.spacing, r.brt, r.brt_bp, r.size, r.hand.take(), std::mem::take(&mut r.hand_kept), std::mem::take(&mut r.exact), std::mem::take(&mut r.only));
         // T-4380: a start taken out stays out while the route still starts where it did
         let first_off = r.first_off && r.points.first() == pts.first();
         *r = BusRoute::new(pts, kinds, built);
         r.first_off = first_off;
         r.spacing = spacing;
-        (r.brt, r.brt_bp) = (brt, brt_bp);
+        (r.brt, r.brt_bp, r.size) = (brt, brt_bp, size);
         // T-2891: stops the new route still passes go onto it; the rest are gone with the old road
         let net = &self.w.net;
         let poly = bus::Poly::new(net, &r.points, &r.kinds);
@@ -104,6 +110,21 @@ impl TrackApi {
             r.brt = false;
             self.run_free(Op::Line { id, data: Some(d) }, false)
         }
+    }
+    /// T-5565: a bus line's bus size (`bus::BusSize`: 0 Standard, 1 Articulated), one undoable edit. Buses it needs
+    /// beyond the spare ones of that size are bought; its old buses stay as spares.
+    pub fn set_bus_size(&mut self, id: u32, size: u8) -> u32 {
+        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let (Some(r), Some(s)) = (d.bus.as_mut(), bus::BusSize::from_code(size as u64)) else { return self.refuse(Issue::LineSchedule { line: id }) };
+        if r.size == s {
+            return 0;
+        }
+        r.size = s;
+        self.run(Op::Line { id, data: Some(d) })
+    }
+    /// T-5565: a bus line's bus size (`bus::BusSize` code); 0 (Standard) for any other line.
+    pub fn bus_size(&self, line: u32) -> u8 {
+        self.w.net.line_bus.get(line as usize).and_then(|b| b.as_ref()).filter(|_| self.w.net.line_ok(line)).map_or(bus::BusSize::Standard, |r| r.size).code()
     }
     /// T-3944: whether a constructed bus line's BRT lanes are in the blueprint, not yet built.
     pub fn bus_brt_bp(&self, line: u32) -> bool {

@@ -160,6 +160,8 @@ pub struct LineSvc {
     pub ferry: bool,
     /// T-3892: a ferry line's boat (Medium for any other line).
     pub boat: super::ferry::Boat,
+    /// T-5565: a bus line's bus size (Standard for any other line).
+    pub bus_size: super::bus::BusSize,
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
@@ -236,7 +238,7 @@ impl LineSvc {
     }
     /// Riders a train, bus or boat takes at crush.
     pub fn crush(&self) -> f64 {
-        if self.ferry { super::boarding::CRUSH_PER_CAR * self.boat.cars() as f64 } else if self.is_bus() { BUS_CRUSH } else { super::boarding::CRUSH_PER_CAR * self.cars.max(1) as f64 }
+        if self.ferry { super::boarding::CRUSH_PER_CAR * self.boat.cars() as f64 } else if self.is_bus() { self.bus_size.crush() } else { super::boarding::CRUSH_PER_CAR * self.cars.max(1) as f64 }
     }
     /// Riders a train, bus or boat takes at its rated load (100%, T-2186): two thirds of its crush
     /// for all three (T-2919).

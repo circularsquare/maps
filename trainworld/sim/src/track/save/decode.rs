@@ -1263,6 +1263,15 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LBZ1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let (i, s) = (r.ux()?, crate::track::bus::BusSize::from_code(r.u()?));
+            if let (Some(route), Some(s)) = (net.line_bus.get_mut(i).and_then(|b| b.as_mut()), s) {
+                route.size = s;
+            }
+        }
+    }
     if !ltw_counts.is_empty() || !ltw_parent.is_empty() {
         // T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.
         let mut rescaled = false;

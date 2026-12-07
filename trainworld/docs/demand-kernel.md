@@ -210,7 +210,7 @@ levels:
    like one whose trains an hour did (T-124), and the cache key (T-328) includes it. The wait
    inside service stays half the period's headway.
    **Boarding a bus** costs what boarding a train does (T-3856; from T-1576 to then a bus boarding cost 6, later 4,
-   perceived minutes). A bus line (`Network::bus_line`: the snapshot's bus cars, or a bus-only stop, a BRT line too)
+   perceived minutes). A bus line (`Network::bus_line`: a vehicle under a tram section, as every bus size is, T-5565, or a bus-only stop, a BRT line too)
    differs in its crowding (`BUS_CROWD_START`), in counting each minute aboard `BUS_RIDE_WEIGHT` (1.1) times, and in
    a headway of at least twice `BUS_MIN_WAIT_MIN` (2 minutes) in `build_graph`, so its wait is at least 2 minutes and
    its share of a stop's boardings is worked from that headway (T-4224); its real minutes and room are unchanged.

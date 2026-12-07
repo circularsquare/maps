@@ -732,7 +732,9 @@ schedule and counts block are the line panel's own parts (`LineTitle.tsx`, `sche
 buses: buses or a headway per demand level with the same hovers, the crowding dots, beside the heading the
 schedule panel button of a running line (its weekends, new bus lines' headways, departures board, timetable and chart,
 [ui-panels.md](ui-panels.md#schedule-panel), T-3703, T-4245; no chart toggle), the waiting
-spinner on a level with buses while demand loads, the BRT row (T-3907, T-3944): an upgrade button as a station's
+spinner on a level with buses while demand loads, a Bus row picking the bus size, Standard or Articulated (T-5565,
+track-and-service.md 6.7), each option's hover its riders and, on a running line, what switching buys (the Boat row's
+rule), the BRT row (T-3907, T-3944): an upgrade button as a station's
 (outlined when off, dashed while its lanes are in the blueprint, filled once built; a click puts them in the blueprint,
 takes them out, or takes built ones away with nothing refunded) and "BRT", with "Construct for $X" beside it while a
 constructed line's lanes are in the blueprint; its hover the name, the floor, the price a km in town with the route's km
@@ -742,10 +744,11 @@ train stations met, the stops between folded into one row each ("8 street stops"
 west end on top) with its stop times (the time from the stop on top after each name, "12m30s").
 The counts block, headingless as the line panel's: riders by purpose, Changing to trains (riders a day changing between this bus and any rail
 line at the stations it meets; hidden while the riders are worked out again, as the purposes), the one-figure profit,
-average load (against 53 a bus, its rated load) and Buses leaving full; no riders left at
+average load (against its rated load, 53 a Standard bus, 80 an Articulated one) and Buses leaving full; no riders left at
 platform, since a stop that is no station keeps no crowd. Under the stops the line panel's round trip block: running,
 dwell at stops (the line's dwell at each train station between the ends and 20 s at each other stop, both ways)
-and turning at the ends. No train kind, length, stop editor or related lines. The Money tab shows buses owned, needed and spare once there are any;
+and turning at the ends. No train kind, length, stop editor or related lines. The Money tab shows buses owned, needed and spare once there are any, and the same three rows for articulated buses
+once there are any of those (the Buses owned hover then adds an articulated bus's price and running cost);
 the Build tab's quote has rows for bus routes and new buses.
 
 **A ferry line's panel** (T-2194) is the same panel in boats: Edit route opens the ferry tool on its

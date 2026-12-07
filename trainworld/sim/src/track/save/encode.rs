@@ -1231,6 +1231,17 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
+    // T-5565: after LRS1, only where some bus line's buses are other than Standard: count, then line index and
+    // `bus::BusSize::code`
+    let sizes: Vec<(usize, u8)> = lines.iter().enumerate().filter_map(|(i, &l)| net.line_bus[l as usize].as_ref().filter(|r| r.size != crate::track::bus::BusSize::Standard).map(|r| (i, r.size.code()))).collect();
+    if !sizes.is_empty() {
+        w.0.extend_from_slice(b"LBZ1");
+        w.u(sizes.len() as u64);
+        for (i, s) in sizes {
+            w.u(i as u64);
+            w.u(s as u64);
+        }
+    }
     w.0
 }
 

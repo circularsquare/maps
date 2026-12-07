@@ -18,9 +18,9 @@ pub mod keep;
 pub mod lanes;
 
 use super::net::Network;
-use super::params::{BUSWAY_KMH, BUSWAY_STOP_EXTRA_S};
+use super::params::BUSWAY_STOP_EXTRA_S;
 use super::profile::{Phase, Profile};
-use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_S, CAR_END_M, CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
+use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, busway_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_S, CAR_END_M, CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
 
 /// Road metres of a route that share one speed (`Pace`).
 const PACE_STEP_M: f64 = 100.0;
@@ -62,6 +62,38 @@ pub const HAND_GAP_M: f64 = 50.0;
 pub const ONLY_MATCH_M: f64 = HAND_GAP_M * 0.5;
 /// A bus's length, m.
 pub const BUS_LEN_M: f64 = 12.0;
+
+/// T-5565: a bus line's bus size (Anita 12-06, notes/T-5565-design.md 4): same speed and stops, its own fleet, spares
+/// shared between bus lines. Demand tells a bus from a train by its riders (`demand::network::Network::bus_line`), so
+/// every size holds less than one tram section.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BusSize {
+    #[default]
+    Standard,
+    /// 18 m, half a train car: 80 riders at the rated load, 120 at crush
+    Articulated,
+}
+
+impl BusSize {
+    pub const ALL: [BusSize; 2] = [BusSize::Standard, BusSize::Articulated];
+    pub fn code(self) -> u8 {
+        self as u8
+    }
+    pub fn from_code(c: u64) -> Option<BusSize> {
+        BusSize::ALL.get(c as usize).copied()
+    }
+    /// Riders a bus takes at crush: a third of a train car's, or half (the app's `BUSES`).
+    pub fn crush(self) -> f64 {
+        match self { BusSize::Standard => super::params::BUS_CRUSH, BusSize::Articulated => 1.5 * super::params::BUS_CRUSH }
+    }
+    /// The fleet its buses come from (`wasm::FLEETS`): Standard's is the one older saves' buses are in.
+    pub fn fleet(self) -> usize {
+        match self { BusSize::Standard => 2, BusSize::Articulated => 7 }
+    }
+    pub fn len_m(self) -> f64 {
+        match self { BusSize::Standard => BUS_LEN_M, BusSize::Articulated => 18.0 }
+    }
+}
 /// The shortest route, ground m.
 pub const MIN_ROUTE_M: f64 = 100.0;
 /// The most points a route may have (a road-following route has many).
@@ -138,13 +170,15 @@ pub struct BusRoute {
     /// stop's route point `[x, y]` so they survive stop-list shifts (station edits, BRT toggles, route redraws,
     /// line copies). Station stops live in `LineData::only` by node id.
     pub only: Vec<([f64; 2], u8)>,
+    /// T-5565: its buses' size. Saved, in its own block.
+    pub size: BusSize,
 }
 
 impl BusRoute {
     /// A route with `kinds` cut or padded (with plain corners) to its points.
     pub fn new(points: Vec<[f64; 2]>, mut kinds: Vec<u8>, built: bool) -> BusRoute {
         kinds.resize(points.len(), K_CORNER);
-        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], exact: vec![], first_off: false, brt: false, brt_bp: false, only: vec![] }
+        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], exact: vec![], first_off: false, brt: false, brt_bp: false, only: vec![], size: BusSize::Standard }
     }
     /// T-3944: BRT asked for, built or in the blueprint: the lanes `Network::brt_order(false)` counts.
     pub fn brt_any(&self) -> bool {
@@ -952,7 +986,7 @@ impl Pace {
         for (i, &c) in self.car.iter().enumerate() {
             let on = self.on_busway(i);
             let trunk = !on && self.trunk.get(i).copied().unwrap_or(false);
-            let kmh = if on { BUSWAY_KMH } else { street_bus_kmh_at(c, trunk, self.floor()).round() };
+            let kmh = if on { busway_kmh(c).round() } else { street_bus_kmh_at(c, trunk, self.floor()).round() };
             let (a, b) = (i as f64 * self.step, (i + 1) as f64 * self.step);
             match out.last_mut() {
                 Some(l) if l.2 == kmh && l.3 == trunk => l.1 = b,
@@ -979,7 +1013,7 @@ impl Pace {
         }
         let last = self.car.len() - 1;
         // T-3378: any bus runs a constructed busway at its speed
-        let at = |i: usize| if self.on_busway(i) { 3.6 / BUSWAY_KMH } else { 3.6 / kmh(self.car[i], self.trunk.get(i).copied().unwrap_or(false)) };
+        let at = |i: usize| if self.on_busway(i) { 3.6 / busway_kmh(self.car[i]) } else { 3.6 / kmh(self.car[i], self.trunk.get(i).copied().unwrap_or(false)) };
         let (i0, i1) = (((a / self.step).floor().max(0.0) as usize).min(last), ((b / self.step).floor().max(0.0) as usize).min(last));
         if i0 == i1 {
             return d * at(i0);
@@ -1010,9 +1044,11 @@ impl Pace {
 /// T-4257: what the drawing tool weighs roads by before any street grid is known: a plain bus's moving speed, km/h,
 /// on local streets, on a trunk road or motorway, and on a constructed busway, where the car's local streets run at
 /// `CAR_TOWN_KMH` (what `Pace::speed_runs` takes with no grid). The same functions as `Pace`, so the tool's idea of a
-/// quick road is the sim's.
+/// quick road is the sim's, but as in town: T-5565's rise out of town (`streets::bus_open_road_kmh`) left out, since
+/// one weight serves every place and in town a motorway lifts a bus at most `BUS_TRUNK_MAX_X`.
 pub fn road_speeds() -> [f64; 3] {
-    [street_bus_kmh_at(CAR_TOWN_KMH, false, BUS_LANE_KMH), street_bus_kmh_at(CAR_TOWN_KMH, true, BUS_LANE_KMH), BUSWAY_KMH]
+    let street = bus_kmh_at(CAR_TOWN_KMH, BUS_LANE_KMH);
+    [street, super::streets::bus_fast_kmh(CAR_TOWN_KMH, CAR_TOWN_KMH, BUS_LANE_KMH, super::streets::BUS_TRUNK_MAX_X), super::params::BUSWAY_KMH]
 }
 
 /// A bus's moving speed on local streets where the car's run at `car`, on a line whose floor is `lane`.

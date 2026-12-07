@@ -10,6 +10,7 @@ import { withShown } from "../../game/pieceAhead";
 import { TRACK_SPECS } from "../../game/trackKinds";
 import type { TrackEdge } from "../../game/types";
 import { Row } from "../widgets";
+import { buswaySpeeds } from "../../map/busSpeeds";
 
 import { LIMIT_MIN as MIN, nextLimit } from "../../game/pieceLimit";
 
@@ -62,13 +63,16 @@ export function usePieceLimit(edges: readonly TrackEdge[]) {
 /** The track panel's top speed and the piece's limit, if any; T-3746: set in the selection bar. */
 export function PieceLimit({ e: edge }: { e: TrackEdge }) {
   const e = withShown([edge])[0];
+  // a busway's top speed rises out of town (the sim's `busway_kmh`), so it shows the range
+  const [busway, setBusway] = useState<[number, number] | null>(null);
+  useEffect(() => { if (e.kind === 4) void buswaySpeeds().then(setBusway); }, [e.kind]);
   // the hover says what the kind of track allows; with a limit on, the row below says otherwise
   const tip = e.kind || e.limit ? undefined : t(e.hsr ? "trackInspector.speedHsr" : "trackInspector.speedNormal");
   return (
     <>
       <li data-tip={tip}>
         <span class="grow">{t("trackInspector.topSpeed")}</span>
-        <span class="val">{speed(kindTop(e))}</span>
+        <span class="val">{e.kind === 4 && busway && busway[1] > busway[0] ? t("trackInspector.topSpeedBusway", { town: speed(busway[0]), open: speed(busway[1]) }) : speed(kindTop(e))}</span>
       </li>
       {!!e.limit && <Row label={t("trackInspector.speedLimit")}>{speed(e.limit)}</Row>}
     </>

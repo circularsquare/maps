@@ -20,7 +20,7 @@ fn line_and_blueprint() -> (TrackApi, u32) {
     (a, blue)
 }
 
-type Seen = (Vec<f64>, Vec<f64>, Vec<f64>, u64, [u32; 7], Vec<(bool, Vec<u32>)>, Vec<Vec<crate::track::service::Era>>, Vec<Vec<(u8, f64, f64)>>);
+type Seen = (Vec<f64>, Vec<f64>, Vec<f64>, u64, [u32; super::super::FLEETS], Vec<(bool, Vec<u32>)>, Vec<Vec<crate::track::service::Era>>, Vec<Vec<(u8, f64, f64)>>);
 
 /// Everything a state reads of the model, the money, and where the trains running through an edit are drawn from.
 fn seen(a: &TrackApi) -> Seen {

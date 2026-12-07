@@ -18,7 +18,7 @@
 use serde_json::{json, Value};
 use trainworld_sim::demand::api::DemandApi;
 use trainworld_sim::demand::everyday::EverydayApi;
-use trainworld_sim::demand::network::{BUS_CARS, PERIODS};
+use trainworld_sim::demand::network::{BUS_SIZE_CARS, PERIODS};
 use trainworld_sim::track::params::{ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::TrackApi;
 
@@ -277,7 +277,7 @@ fn snapshot(a: &TrackApi, id: u32) -> Snap {
     let tram = !bus && a.line_tram(id);
     let fast = !bus && a.line_fast(id);
     let grade = stops.iter().map(|&s| (level[s as usize] == 0.0) as u8).collect();
-    let cars = if bus { BUS_CARS } else { row[21] as f32 };
+    let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { row[21] as f32 };
     if catch_n.len() != n && bus {
         panic!("bus catches: {} for {n} stops", catch_n.len());
     }

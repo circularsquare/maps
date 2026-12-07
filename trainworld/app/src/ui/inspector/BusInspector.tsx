@@ -15,6 +15,7 @@ import { periodAt } from "../../game/periods";
 import { count, distance, distUnit, duration, exact, metresFromShown, metresToShown, millions, money, perDistance, shortDistance, speed } from "../../game/format";
 import { moneyState } from "../../game/money";
 import { BOATS, boatOf, boatStock, type Boat } from "../../game/boats";
+import { BUSES, busSizeOf, busStock, type BusSize } from "../../game/buses";
 import { t } from "../../i18n";
 import { useToday } from "../../game/today";
 import { DEMAND_INDEX, type LineInput, type LineStats } from "../../game/types";
@@ -36,7 +37,7 @@ import { SplitStopDot } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
-import { AverageSpeed, boatsBought, PastDay, Schedule, useLinePeriods } from "./schedule";
+import { AverageSpeed, PastDay, Schedule, sizeBought, useLinePeriods } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { afterCopy } from "../../game/lineGroups";
 
@@ -313,7 +314,7 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
     const need = fleetOf(st);
     if (m && b !== now && st.status === "running" && need > 0) {
       const k = boatStock(m, b);
-      s += "\n" + boatsBought({ price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
+      s += "\n" + sizeBought("boat", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
     }
     return s;
   };
@@ -325,6 +326,32 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
         options={sizes.map(([b, name]) => [b, <span data-tip={tip(b)}>{name}</span>])}
         value={now}
         onChange={(boat) => { if (boat !== now) void edit({ op: "ferryBoat", line: l.num, boat }); }}
+      />
+    </li>
+  );
+}
+
+/** T-5565: a bus line's bus size, as a ferry line's boat size: each hover its riders, and on a running line what the
+ * switch buys beyond that size's spare buses (the old ones stay in the depot). */
+function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }) {
+  const m = moneyState.value, now = shown("line:" + l.num, "size", busSizeOf(bus));
+  const tip = (b: BusSize) => {
+    let s = t("busInspector.busSizeTip", { riders: exact(BUSES[b].riders) });
+    const need = fleetOf(st);
+    if (m && b !== now && st.status === "running" && need > 0) {
+      const k = busStock(m, b);
+      s += "\n" + sizeBought("bus", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
+    }
+    return s;
+  };
+  const sizes: [BusSize, string][] = [[0, t("busInspector.busStandard")], [1, t("busInspector.busArticulated")]];
+  return (
+    <li>
+      <span class="grow">{t("busInspector.busSize")}</span>
+      <Segmented<BusSize>
+        options={sizes.map(([b, name]) => [b, <span data-tip={tip(b)}>{name}</span>])}
+        value={now}
+        onChange={(size) => { if (size !== now) void edit({ op: "busSize", line: l.num, size }); }}
       />
     </li>
   );
@@ -483,6 +510,7 @@ export function BusInspector({ id }: { id: string }) {
       <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} copy={<ScheduleButtons l={l} st={st} />} />
       <ul class="rows">
         {ferry && <BoatSize l={l} st={st} bus={bus} />}
+        {!ferry && <BusSizeRow l={l} st={st} bus={bus} />}
         {!ferry && <BrtRow l={l} bus={bus} />}
         <AverageSpeed st={st} lev={lev} />
       </ul>

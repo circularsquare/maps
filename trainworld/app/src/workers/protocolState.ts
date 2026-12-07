@@ -81,6 +81,12 @@ export interface MoneyState {
   runCostBusKm: number;
   upkeepBusKm: number;
   busRouteKm: number;
+  /** T-5565: the above are Standard buses'; Articulated buses owned and needed, a bus's price US$M and its running
+   * cost a bus-km (real US$) */
+  fleetBusArt: number;
+  busesNeededArt: number;
+  artBusPrice: number;
+  runCostArtBusKm: number;
   /** T-2193: boats owned and needed; a boat's price US$M, its running cost a boat-km (real US$), a
    * port's upkeep a day (real US$) and its price US$M */
   fleetFerry: number;
@@ -458,6 +464,8 @@ export interface ClockBus {
   /** `route` and `street` as longitude, latitude pairs, flat */
   routeLL: number[];
   streetLL: number[];
+  /** T-5565: its bus size (game/buses.ts); absent for Standard */
+  size?: 1;
   /** T-2194: a ferry line, which has a bus line's row so that everything treating a bus as no rail
    * treats a ferry so too: `kinds` are then `ferry::K_*` (0 route, 1 a port's berth, 2 a waypoint),
    * `roadM` its route's ground metres, `stops` its ports and `street` empty */

@@ -287,6 +287,9 @@ pub const BRT_STATION_STOP_S: f64 = 18.0;
 pub const STREET_TRAM_UPKEEP: f64 = 0.6;
 /// A bus's riders at crush: a third of a train car (T-2919; demand's `BUS_CARS`), 53 at the rated load.
 pub const BUS_CRUSH: f64 = 80.0;
+/// T-5565: an Articulated bus's price, US$M, and running cost per bus-km, real US$ (Anita 12-06; `bus::BusSize`).
+pub const ART_BUS_PRICE: f64 = 0.9;
+pub const ART_RUN_COST_BUS_KM: f64 = 8.0;
 
 // ---- ferries (T-2193, notes/T-2177.md 3.1, 3.4, 3.5) ----
 

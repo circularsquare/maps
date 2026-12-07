@@ -1,6 +1,6 @@
 // T-4147: a bus or ferry line's route drawn at its click: the route the edit sends, as longitude and latitude, in the bus
 // layer (map/busLayer.ts `setAhead`) until the rows that hold it arrive (game/pending.ts, a part of the entry that clears
-// with the rows). The stops, which the sim places, are left out until then. Spacing, Manual, BRT and a ferry's boat show in
+// with the rows). The stops, which the sim places, are left out until then. Spacing, Manual, BRT, a bus size and a ferry's boat show in
 // their panel (BusInspector.tsx) through `fields`.
 
 import type { EditOp, FerryPortIn } from "../workers/protocol";
@@ -61,6 +61,7 @@ export function busGuess(op: EditOp): Show | null {
     case "busHand": return { fields: new Map([[record(op.line), { hand: true, spacing: 0 }]]) };
     case "busBrt": return { fields: new Map([[record(op.line), { brt: op.on }]]) };
     case "ferryBoat": return { fields: new Map([[record(op.line), { boat: op.boat }]]) };
+    case "busSize": return { fields: new Map([[record(op.line), { size: op.size }]]) };
     default: return null;
   }
 }

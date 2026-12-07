@@ -294,6 +294,8 @@ export function pricesOf(p: ArrayLike<number>) {
     brtRouteKm: p[28], upkeepBrtKm: p[29], brtKmh: p[30],
     // T-3922: upkeep a game day of what is bought on a station over its price
     upkeepUpgradeShare: p[31],
+    // T-5565: an Articulated bus's price and running cost a bus-km
+    artBusPrice: p[32], runCostArtBusKm: p[33],
   };
 }
 

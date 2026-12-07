@@ -56,10 +56,21 @@ pub fn car_street_kmh(dens: f64) -> f64 {
     CAR_CITY_KMH + (CAR_TOWN_KMH - CAR_CITY_KMH) * f
 }
 
+/// How open a place is where the car's local streets run at `street_kmh`: 0 in a dense centre, 1 in open country.
+pub fn openness(street_kmh: f64) -> f64 {
+    ((street_kmh - CAR_CITY_KMH) / (CAR_TOWN_KMH - CAR_CITY_KMH)).clamp(0.0, 1.0)
+}
+
 /// The car's speed on main roads at a place where its local streets run at `street_kmh`.
 pub fn car_main_kmh(street_kmh: f64) -> f64 {
-    let f = (street_kmh - CAR_CITY_KMH) / (CAR_TOWN_KMH - CAR_CITY_KMH);
-    CAR_CITY_KMH + (CAR_FAR_KMH - CAR_CITY_KMH) * f
+    CAR_CITY_KMH + (CAR_FAR_KMH - CAR_CITY_KMH) * openness(street_kmh)
+}
+
+/// T-5565: the least a bus runs on a trunk road, motorway or busway where the car's local streets run at
+/// `street_kmh`, km/h: its open-highway speed times the place's `openness`, so a coach speeds up as the place
+/// empties with no step at any line, and never passes the open-highway speed a long hop's middle already has.
+pub fn bus_open_road_kmh(street_kmh: f64) -> f64 {
+    BUS_SHARE * CAR_OPEN_KMH * openness(street_kmh)
 }
 
 /// A bus's moving speed where the car runs at `car_kmh`.
@@ -77,9 +88,20 @@ pub fn bus_kmh_at(car_kmh: f64, lane: f64) -> f64 {
 /// it to like 150%"; then "ok sure we can do 25 35 35 49": plain and BRT on the street, then on a trunk road).
 pub const BUS_TRUNK_MAX_X: f64 = 1.4;
 
-/// A bus's moving speed on a trunk road on a line whose floor is `lane`: `bus_fast_kmh` at `BUS_TRUNK_MAX_X`.
+/// A bus's moving speed on a trunk road on a line whose floor is `lane`: `bus_fast_kmh` at `BUS_TRUNK_MAX_X`, and
+/// never under `bus_open_road_kmh` (Anita 12-06: in town the cap holds, out of town a coach runs near the car).
 pub fn bus_trunk_kmh(road_kmh: f64, street_kmh: f64, lane: f64) -> f64 {
-    bus_fast_kmh(road_kmh, street_kmh, lane, BUS_TRUNK_MAX_X)
+    bus_fast_kmh(road_kmh, street_kmh, lane, BUS_TRUNK_MAX_X).max(bus_open_road_kmh(street_kmh))
+}
+
+/// Any bus's moving speed on a constructed busway where the car's local streets run at `street_kmh`, km/h.
+pub fn busway_kmh(street_kmh: f64) -> f64 {
+    super::params::BUSWAY_KMH.max(bus_open_road_kmh(street_kmh))
+}
+
+/// A busway's speed range, km/h: in the densest town and in open country (`busway_kmh` at the car's slowest and fastest local streets), for the track view.
+pub fn busway_range_kmh() -> [f64; 2] {
+    [busway_kmh(CAR_CITY_KMH), busway_kmh(CAR_TOWN_KMH)]
 }
 
 /// A bus's moving speed on a trunk road where the road's car runs at `road_kmh` and the car's local streets at

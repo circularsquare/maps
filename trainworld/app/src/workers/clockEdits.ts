@@ -328,6 +328,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_bus_spacing(op.line, op.spacing) };
     case "busBrt":
       return { r: a.set_bus_brt(op.line, op.on) };
+    case "busSize":
+      return { r: a.set_bus_size(op.line, op.size) };
     case "busHand":
       return { r: a.set_bus_hand(op.line) };
     case "busHandStop":

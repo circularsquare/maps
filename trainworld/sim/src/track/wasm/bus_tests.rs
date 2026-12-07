@@ -1176,11 +1176,12 @@ fn a_busway_costs_runs_buses_at_its_speed_and_saves() {
     let road = 3000.0;
     let before = time(&a, plain);
     assert!((before - Pace::default().auto_time(0.0, road)).abs() < 1e-6, "{before}");
-    // Construct pays US$25M a km; the buses then run 60 with 35 s a stop every 400 m of road
+    // Construct pays US$25M a km; the buses then run the busway's speed (T-5565: with no street grid, open country's
+    // 93.5) with 35 s a stop every 400 m of road
     let cash = a.cash();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!((cash - a.cash() - len / 1000.0 * 25.0).abs() < 1e-6, "{}", cash - a.cash());
-    let want = road * 3.6 / BUSWAY_KMH + (28.0 + BUSWAY_STOP_EXTRA_S) * road / 400.0;
+    let want = road * 3.6 / crate::track::streets::busway_kmh(crate::track::streets::CAR_TOWN_KMH) + (28.0 + BUSWAY_STOP_EXTRA_S) * road / 400.0;
     for l in [brt, plain] {
         assert!((time(&a, l) - want).abs() < 1e-6, "{l}: {} {want}", time(&a, l));
     }
@@ -1478,4 +1479,49 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(only_of(&a, lb, copies[0]), k2);
     assert_eq!(only_of(&a, lb, copies[1]), k2);
     assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only.len(), 1);
+}
+
+/// T-5565: an Articulated line holds 120 at crush (80 rated) and runs as fast; it buys its own fleet at its own price and
+/// runs at its own cost a bus-km, the Standard buses staying as spares; undo puts the size back, a redraw keeps it, and
+/// it saves in `LBZ1` (none written while every line is Standard) and round trips.
+#[test]
+fn articulated_buses_carry_buy_run_save_and_undo() {
+    use crate::track::bus::{BusSize, K_CORNER, K_ROAD};
+    let mut a = api();
+    let k = (K_CORNER | K_ROAD) as f64;
+    let pts = [0.0, 50.0, k, 3000.0, 50.0, k];
+    let l = a.new_line_id();
+    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 30.0, 120.0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    let plain = a.save();
+    assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
+    let (standard, run) = (a.buses_needed(), a.stop_times(l, 0, 0).to_vec());
+    assert!(standard > 0 && a.fleet_bus() == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
+    let (cash, running) = (a.cash(), a.running_cost(0));
+    assert!(running > 0.0);
+    assert_eq!(a.set_bus_size(l, BusSize::Articulated.code()), 0, "{}", a.issues());
+    let ls = &a.w.svc.lines[l as usize];
+    assert_eq!((ls.crush(), ls.rated(), ls.train_len), (120.0, 80.0, 18.0));
+    assert_eq!(a.stop_times(l, 0, 0), run, "the same speed and stops");
+    let art = a.buses_needed_art();
+    assert!(art == standard && a.buses_needed() == 0 && a.fleet_bus() == standard && a.fleet_bus_art() == art);
+    assert!((cash - a.cash() - art as f64 * ART_BUS_PRICE).abs() < 1e-6, "{}", cash - a.cash());
+    let want = running * ART_RUN_COST_BUS_KM / RUN_COST_BUS_KM;
+    assert!((a.running_cost(0) - want).abs() < 1e-12, "{} {want}", a.running_cost(0));
+    // undone: Standard again, the articulated buses kept as spares; redone
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!((a.bus_size(l), a.buses_needed_art(), a.fleet_bus_art()), (BusSize::Standard.code(), 0, art));
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(a.bus_size(l), BusSize::Articulated.code());
+    // a size past Articulated is refused; a redraw (final on a constructed line) keeps the size
+    assert_ne!(a.set_bus_size(l, 2), 0);
+    assert_eq!(a.set_bus_route(l, &[0.0, 50.0, k, 1500.0, 50.0, k, 3000.0, 50.0, k]), 0, "{}", a.issues());
+    assert_eq!(a.bus_size(l), BusSize::Articulated.code());
+    let saved = a.save();
+    assert!(saved.windows(4).any(|w| w == b"LBZ1"));
+    assert_eq!(TrackApi::save_unread(&saved), 0);
+    let mut b = api();
+    assert!(b.load(&saved));
+    assert_eq!((b.bus_size(l), b.w.svc.lines[l as usize].crush()), (BusSize::Articulated.code(), 120.0));
+    assert_eq!(b.save(), saved, "a save with bus sizes round trips to the bit");
 }

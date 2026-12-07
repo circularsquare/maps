@@ -14,6 +14,7 @@ import { computed, signal } from "@preact/signals";
 import { awayNear, DAY_KINDS, kindMade, PLAIN_KIND, rushRun } from "./days";
 import { mainDemandByDay, type DemandView } from "./demand";
 import { boatFleet } from "./boats";
+import { busFleet } from "./buses";
 import { setCarBuyCheck, setTrainBuyCheck, world } from "./world";
 import { zonesLoaded } from "./zones";
 import type { LineId, LineStats, WorldView } from "./types";
@@ -52,7 +53,7 @@ export function trainShortfall(id: LineId, trains: readonly number[]): { need: n
 export function carShortfall(id: LineId, more: number): { need: number; have: number } | null {
   const m = moneyState.peek(), st = world.peek()?.lineStats[id];
   if (!m || !st || st.status !== "running" || m.mode === "sandbox" || !(more > 0)) return null;
-  const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? [m.fleetBus, m.busesNeeded, m.busPrice]
+  const [owned, needed, price] = st.bus?.ferry ? boatFleet(m, st) : st.bus ? busFleet(m, st)
     : st.tram ? [m.fleetTram, m.tramsNeeded, m.tramPrice] : st.fast ? [m.fleetFast, m.carsNeededFast, m.hsCarPrice] : [m.fleet, m.carsNeeded, m.carPrice];
   const need = Math.max(0, needed + more - owned) * price, have = liveMoney.peek().cash;
   return need > 1e-9 && need > have + 1e-6 ? { need, have } : null;
@@ -92,10 +93,10 @@ function sameShape(a: WorldView, b: WorldView): boolean {
   return true;
 }
 /** T-1464: a bus line's stops in the same places, built or not, the same road length; T-3892: a ferry line's boat
- * size too (its fare multiple); T-3907: on BRT or not (its upkeep). */
+ * size too (its fare multiple); T-3907: on BRT or not (its upkeep); T-5565: its bus size (its running cost). */
 function sameBus(a: LineStats["bus"], b: LineStats["bus"]): boolean {
   if (!a || !b) return a === b;
-  if (a.built !== b.built || a.roadM !== b.roadM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
+  if (a.built !== b.built || a.roadM !== b.roadM || a.stops.length !== b.stops.length || a.ferry?.boat !== b.ferry?.boat || a.size !== b.size || a.brt !== b.brt || a.townM !== b.townM || a.laneM !== b.laneM || a.newM !== b.newM) return false;
   return a.stops.every((s, i) => s.id === b.stops[i].id && s.lng === b.stops[i].lng && s.lat === b.stops[i].lat);
 }
 let shaped: WorldView | null = null;

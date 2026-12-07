@@ -6,6 +6,7 @@ import { DAY_KINDS } from "./days";
 import type { DayDemand, DemandView, LineDemand } from "./demand";
 import { freshNow, perLineOf, type PerLine } from "./worldDiff";
 import { boatOf, boatRunKm } from "./boats";
+import { busRunKm, busSizeOf } from "./buses";
 import { lineGeo, type Income, type LineMoney } from "./moneyRules";
 import { PERIODS } from "./periods";
 import type { Shares } from "./regionRules";
@@ -145,8 +146,8 @@ function regsOf(loc: NonNullable<PointsLine["local"]>, pbs: number[]): Map<strin
   });
   return regs;
 }
-export type RunPrices = Pick<MoneyState, "runCostTrainKm" | "runCostCarKm" | "hsRunCostTrainKm" | "hsRunCostCarKm" | "runCostBusKm" | "runCostBoatKm" | "runCostSmallBoatKm" | "runCostLargeBoatKm" | "economy">;
-export const runPricesOf = (m: RunPrices): RunPrices => ({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy });
+export type RunPrices = Pick<MoneyState, "runCostTrainKm" | "runCostCarKm" | "hsRunCostTrainKm" | "hsRunCostCarKm" | "runCostBusKm" | "runCostArtBusKm" | "runCostBoatKm" | "runCostSmallBoatKm" | "runCostLargeBoatKm" | "economy">;
+export const runPricesOf = (m: RunPrices): RunPrices => ({ runCostTrainKm: m.runCostTrainKm, runCostCarKm: m.runCostCarKm, hsRunCostTrainKm: m.hsRunCostTrainKm, hsRunCostCarKm: m.hsRunCostCarKm, runCostBusKm: m.runCostBusKm, runCostArtBusKm: m.runCostArtBusKm, runCostBoatKm: m.runCostBoatKm, runCostSmallBoatKm: m.runCostSmallBoatKm, runCostLargeBoatKm: m.runCostLargeBoatKm, economy: m.economy });
 /** T-3657: each running line's cover, by line number: its fare income on the forecast weekday over its running cost
  * that day, at the trains and cars its riders were solved with (the running cost the line's money chart counts, no
  * upkeep), at most 1; 1 with no running cost. A line run on parallel tracks and its shares share one,
@@ -180,7 +181,7 @@ function coverLine(l: LineInput, st: LineStats, money: LineMoney | undefined, dm
   money?.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
   const tph = dm?.tph ?? l.tphP, cars = dm?.cars ?? st.cars;
   const [train, car] = st.fast ? [r.hsRunCostTrainKm, r.hsRunCostCarKm] : [r.runCostTrainKm, r.runCostCarKm];
-  const perKm = st.bus?.ferry ? boatRunKm(r, boatOf(st.bus)) : st.bus ? r.runCostBusKm : train + cars * car;
+  const perKm = st.bus?.ferry ? boatRunKm(r, boatOf(st.bus)) : st.bus ? busRunKm(r, busSizeOf(st.bus)) : train + cars * car;
   let run = 0;
   PERIODS.forEach((_, i) => { run += tph[i] * (st.oneWay ? 1 : 2) * st.km * perKm * r.economy * PERIOD_HOURS[i]; });
   run *= runFactorOf(runShares, zoneCountry); // T-2669, as `lineRunFactor`

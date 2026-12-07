@@ -8,9 +8,10 @@ import type { StrokeKind, StrokeMode, StrokePiece } from "./strokePost";
 
 export { levelAtStart, levelCode } from "./levelCode";
 
-/** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m (a bus is 12 m),
- * narrower than a train's (rendererShaders.ts); below 1, so it tells a bus from a train. */
-export const BUS_CAR = 0.6;
+/** A bus line's `lineCars` (T-1464): one car of this share of a train car's 20 m, narrower than a train's
+ * (rendererShaders.ts); below 1, so it tells a bus from a train. T-5565: per bus size, Standard 12 m, Articulated 18 m
+ * (`bus::BusSize::len_m`); the shader tells the size by it. */
+export const BUS_CAR = [0.6, 0.9] as const;
 /** T-2194: a ferry line's: below 0, a boat of this many train cars' 20 m, drawn as one pointed hull; T-3892: per
  * boat size, Small 25 m, Medium 35 m, Large 90 m (`ferry::Boat::len_m`). The shader tells the size by it. */
 export const BOAT_CAR = [-1.25, -1.75, -4.5] as const;

@@ -46,6 +46,17 @@ impl TrackApi {
     pub fn buses_needed(&self) -> u32 {
         cars_needed(&self.w)[2]
     }
+    /// Articulated buses owned (T-5565; `fleet_bus` is Standard's).
+    pub fn fleet_bus_art(&self) -> u32 {
+        self.fleet[7]
+    }
+    pub fn set_fleet_bus_art(&mut self, buses: u32) {
+        self.fleet[7] = buses;
+    }
+    /// Articulated buses the running bus lines need now (T-5565).
+    pub fn buses_needed_art(&self) -> u32 {
+        cars_needed(&self.w)[7]
+    }
     /// Boats owned (T-2193).
     pub fn fleet_ferry(&self) -> u32 {
         self.fleet[3]
@@ -113,7 +124,7 @@ impl TrackApi {
         cars_needed(&self.w)[0]
     }
     /// T-4291: what the running lines need now of every fleet at once (`cars_needed`, `cars_needed_fast`, `buses_needed`,
-    /// `boats_needed`, `trams_needed`, `boats_needed_small`, `boats_needed_large`, in that order): one working out of
+    /// `boats_needed`, `trams_needed`, `boats_needed_small`, `boats_needed_large`, `buses_needed_art`, in that order): one working out of
     /// every line's weekends (a pass over the whole network's track limits) where each of those makes its own.
     pub fn fleet_needed(&mut self) -> Vec<u32> {
         self.kept_now();
@@ -153,6 +164,9 @@ impl TrackApi {
             BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true),
             // T-3922: the upkeep a game day of what is bought on a station over its price
             crate::track::upgrades::UPKEEP_SHARE,
+            // T-5565: an Articulated bus's price US$M and running cost per bus-km US$ (indices 11 and 12 are a
+            // Standard one's)
+            ART_BUS_PRICE, ART_RUN_COST_BUS_KM,
         ]
     }
     /// Running cost of the running lines per hour at a demand level, US$M: trains an hour in each
@@ -348,7 +362,7 @@ pub(super) fn running_cost_with(world: &TrackWorld, run_factor: &[f64], row: usi
         }
         let ordinary = train_km[0] * RUN_COST_TRAIN_KM + car_km[0] * RUN_COST_CAR_KM;
         let fast = train_km[1] * HS_RUN_COST_TRAIN_KM + car_km[1] * HS_RUN_COST_CAR_KM;
-        let bus = train_km[2] * RUN_COST_BUS_KM;
+        let bus = train_km[2] * RUN_COST_BUS_KM + train_km[7] * ART_RUN_COST_BUS_KM;
         let boats = train_km[3] * RUN_COST_BOAT_KM + train_km[5] * SMALL_RUN_COST_BOAT_KM + train_km[6] * LARGE_RUN_COST_BOAT_KM;
         let tram = &TrackKind::Tram.spec().car;
         let trams = train_km[4] * tram.run_train_km + car_km[4] * tram.run_car_km;
@@ -559,9 +573,10 @@ impl TrackApi {
         if cost > 0.0 {
             rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
         }
-        // T-1464: buses, kind 11
-        if buy[2] > 0 {
-            rows.extend([11.0, 0.0, 0.0, 0.0, 0.0, buy[2] as f64, buy[2] as f64 * CAR_PRICES[2]]);
+        // T-1464: buses, kind 11, of every size (T-5565)
+        let buses: u32 = BUS_FLEETS.iter().map(|&k| buy[k]).sum();
+        if buses > 0 {
+            rows.extend([11.0, 0.0, 0.0, 0.0, 0.0, buses as f64, BUS_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
         }
         // T-2926: tram sections, kind 15 (14 is the ferry routes' metres, net.rs)
         if buy[4] > 0 {
@@ -609,20 +624,22 @@ pub(super) fn cars_needed_with(w: &TrackWorld, most: &mut lines::Limits) -> [u32
     out
 }
 
-/// The fleets: ordinary cars, high-speed cars, buses, Medium boats, trams, Small boats, Large boats
-/// (T-3892, `ferry::Boat::fleet`).
-pub(super) const FLEETS: usize = 7;
+/// The fleets: ordinary cars, high-speed cars, Standard buses, Medium boats, trams, Small boats, Large boats
+/// (T-3892, `ferry::Boat::fleet`), Articulated buses (T-5565, `bus::BusSize::fleet`).
+pub(super) const FLEETS: usize = 8;
 /// The boat fleets, Small, Medium and Large.
 pub(super) const BOAT_FLEETS: [usize; 3] = [5, 3, 6];
+/// The bus fleets, Standard and Articulated.
+pub(super) const BUS_FLEETS: [usize; 2] = [2, 7];
 
-/// Which fleet a line's trains come from: 0 ordinary cars, 1 high-speed cars, 2 buses, 3 Medium boats,
-/// 4 trams, 5 Small boats, 6 Large boats.
+/// Which fleet a line's trains come from: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
+/// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses.
 pub(super) fn fleet_kind(n: &Network, l: usize) -> usize {
-    if n.line_bus[l].is_some() { 2 } else if let Some(r) = n.line_ferry[l].as_ref() { r.boat.fleet() } else if n.line_tram(l as u32) { 4 } else { n.line_fast[l] as usize }
+    if let Some(r) = n.line_bus[l].as_ref() { r.size.fleet() } else if let Some(r) = n.line_ferry[l].as_ref() { r.boat.fleet() } else if n.line_tram(l as u32) { 4 } else { n.line_fast[l] as usize }
 }
 
 /// Price of a car of each kind (a bus or a boat counting as one), US$M.
-pub(super) const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRICE, TRAM_CAR_PRICE, SMALL_BOAT_PRICE, LARGE_BOAT_PRICE];
+pub(super) const CAR_PRICES: [f64; FLEETS] = [CAR_PRICE, HS_CAR_PRICE, BUS_PRICE, BOAT_PRICE, TRAM_CAR_PRICE, SMALL_BOAT_PRICE, LARGE_BOAT_PRICE, ART_BUS_PRICE];
 
 /// What buying the cars the running lines need beyond `fleet` costs, US$M.
 pub(super) fn trains_to_buy(w: &TrackWorld, fleet: [u32; FLEETS]) -> f64 {

@@ -2,6 +2,7 @@
 // builders. Extracted from `network.ts`.
 
 import { boatOf } from "../game/boats";
+import { busSizeOf } from "../game/buses";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState } from "../workers/protocol";
 import { KNOT, bandKnots, profileInto, type BandProfile } from "./bandConstants";
@@ -952,7 +953,7 @@ export function buildLines(
   const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
-  for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
+  for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR[busSizeOf(l.bus)] : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
   const lineTail = new Float32Array(r.lineTable.length / 4 * TAIL_ROW * 2);
   const lineParts: LineEntry[] = [];
   let lineCount = 0;

@@ -192,6 +192,8 @@ export type EditOp =
   | { op: "busHand"; line: number }
   /** T-3907: a bus line on BRT or off it; switching on a constructed line is paid at once */
   | { op: "busBrt"; line: number; on: boolean }
+  /** T-5565: a bus line's bus size (0 Standard, 1 Articulated) */
+  | { op: "busSize"; line: number; size: 0 | 1 }
   /** T-2891: a stop on a by-hand bus line put where the route is nearest (x, y), or (`on` false) the stop there taken out */
   | { op: "busHandStop"; line: number; x: number; y: number; on: boolean; exact?: boolean }
   /** T-2194: a planned ferry line over its ports in route order (a port's node, or a new one added

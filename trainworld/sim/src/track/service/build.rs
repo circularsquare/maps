@@ -437,7 +437,8 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     }
     ls.runs = [make(fwd_s, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
     ls.cars = 1;
-    ls.train_len = crate::track::bus::BUS_LEN_M;
+    ls.train_len = r.size.len_m();
+    ls.bus_size = r.size;
     ls.ok = true;
     ls.running = r.built;
     ls.shift = net.line_shift(l);

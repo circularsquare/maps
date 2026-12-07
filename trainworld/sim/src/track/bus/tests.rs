@@ -327,11 +327,16 @@ fn a_trunk_road_is_capped_at_its_share_over_the_street_speed_and_brt_keeps_its_f
     let moving = |p: &Pace| 2000.0 / p.seconds(0.0, 2000.0, street_bus_kmh_at) * 3.6;
     let (dense, open) = (trunk(16.5), trunk(44.0));
     assert!((moving(&dense) - BUS_TRUNK_MAX_X * BUS_LANE_KMH).abs() < 1e-9, "{}", moving(&dense));
-    assert!((moving(&open) - BUS_TRUNK_MAX_X * bus_kmh(44.0)).abs() < 1e-9 && moving(&open) < 88.0 * BUS_SHARE, "{}", moving(&open));
+    // T-5565: never under the open highway's share times the place's openness: open country's trunk road runs 93.5,
+    // and a place between (car streets at 38, New Jersey) its share, over the 1.4x cap there
+    let top = BUS_SHARE * super::super::streets::CAR_OPEN_KMH;
+    assert!((moving(&open) - top).abs() < 1e-9 && top > BUS_TRUNK_MAX_X * bus_kmh(44.0), "{}", moving(&open));
+    let between = top * (38.0 - 16.5) / (44.0 - 16.5);
+    assert!((moving(&trunk(38.0)) - between).abs() < 1e-9 && between > BUS_TRUNK_MAX_X * bus_kmh(38.0), "{}", moving(&trunk(38.0)));
     // a long hop on a dense trunk road: its main roads are capped too, so the whole 20 km runs at the cap
     assert!((20_000.0 / (dense.hop_time(0.0, 20_000.0) - 28.0) * 3.6 - BUS_TRUNK_MAX_X * BUS_LANE_KMH).abs() < 1e-9);
-    // open country's main roads are no slower for the trunk: 2 km of streets each end at 52, 16 km at the share of 88
-    let want = 20_000.0 / (4000.0 / (BUS_TRUNK_MAX_X * bus_kmh(44.0) / 3.6) + 16_000.0 / (88.0 * BUS_SHARE / 3.6) + 28.0) * 3.6;
+    // in open country a 20 km hop's streets and main roads on the trunk all run the top
+    let want = 20_000.0 / (20_000.0 / (top / 3.6) + 28.0) * 3.6;
     assert!((hop_kmh(&open, 20_000.0) - want).abs() < 1e-9 && hop_kmh(&open, 20_000.0) > hop_kmh(&flat(44.0, 30.0), 20_000.0), "{want}");
     // off the trunk road nothing changes
     assert!((moving(&flat(16.5, 30.0)) - BUS_LANE_KMH).abs() < 1e-9);

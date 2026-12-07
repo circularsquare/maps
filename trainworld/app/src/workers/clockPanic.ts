@@ -37,13 +37,13 @@ export const SAVE_PANIC: MessageKey = "clockWorker.savePanic";
 const MAX_PANICS_PER_MINUTE = 3;
 const MAX_PANICS = 8;
 
-type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
+type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number; fleetBusArt: number; fleetFerry: number; fleetFerrySmall: number; fleetFerryLarge: number; fleetTram: number };
 /** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
 type Kept = Counts & { net: Uint8Array; lineIds: Map<string, string> | null };
 export let kept: Kept | null = null;
 bindCashSync((cash) => { if (kept) kept.cash = cash; });
 function countsNow(a: TrackApi): Counts {
-  return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
+  return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetBusArt: a.fleet_bus_art(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
 }
 /** T-4713: the id each live line has after a load: a save numbers lines densely (sim save.rs), so a line deleted
  * earlier moves every later line down by one. null when the model cannot answer, so ids stay as they are. */
@@ -271,6 +271,7 @@ function reopened(k: Kept, made: number) {
   a.set_fleet(k.fleet);
   a.set_fleet_fast(k.fleetFast);
   a.set_fleet_bus(k.fleetBus);
+  a.set_fleet_bus_art(k.fleetBusArt);
   a.set_fleet_ferry(k.fleetFerry);
   a.set_fleet_ferry_small(k.fleetFerrySmall);
   a.set_fleet_ferry_large(k.fleetFerryLarge);
