@@ -514,3 +514,59 @@ the two own-track bridges' track, newly owned; the borrowed km count once, for �
 (183.0 of 183.8), 수인선 now against the 거리표's 51.6 with the shared section (51.2), 인천
 1호선 against KRIC 1294's 37.0 with the 검단 extension (37.1); 경강선 and 서해선 sum their
 pieces as before (0.99, and 2.70 from the intercity piece the figure leaves out).
+
+## Line ends and junctions (N-020, 2026-12-07)
+
+From a user report (Puffinman, 12-07: connecting lines missing, lines drawn disconnected).
+Korea's lines stopped short for reasons of their own: kr_register has no extend_ends or
+bridging of its own; a station listed for another line was never placed on a line by
+proximity (서해선 at 홍성, 중앙선 at 경주); 영동선's ends were past MATCH_M of any station; and
+SRT lost 평택분기 because a section needed a station at both ends. Audit:
+artifacts/noritetsu/gemini/user-reports-cnkr-audit.md. The fix is `line_ends` (Korea only,
+`load_osm is _KR_LOAD_OSM`), on `pieces.track_ends`, the helper cn_register shares:
+
+- **Where a line's own named track ends on another line's track** (a dead end of all its
+  track, sidings included; over unnamed non-freight track up to CONNECT_KM, 2 km), the end
+  is nothing when a station of the line is within 1500 m. Otherwise the line runs on to a
+  station of the line it meets when one is within 600 m (the station throat), or within
+  2000 m and on the line's own published list, or within 1500 m and called at by an OSM
+  route over the line. Otherwise the end is a **junction**, named after the nearest station
+  ("평택 부근", English "near Pyeongtaek"), ends of one line within 600 m being one junction.
+- **Connecting lines** (연결선, 삼각선, 직결선, 연결선로; not 기지, 화물, 시험 or a port line)
+  are built from their own track as lines with a junction at each end.
+- **Evidence**: a section to a junction is made only where half or more of it is high-speed
+  track or lies between nodes an OSM passenger route uses (`on_evidence`), and is listed in
+  `served_sections`, so build_model.drop_unridden_sections keeps it. Making the section and
+  dropping it later would leave the ways beside it owned by the line (부산신항선 took 22 km
+  that way in a trial). 15 left out: 강릉삼각선, 경주삼각선, 구로삼각선, 광주선 극락강 end,
+  대구선 금강 end and other triangles with no route in OSM.
+- An end the line's own sections already run past (within 30 m) is no end, and an end off a
+  fork of the line is dropped (`pieces.end_forks`: 경부선's two sections to the 대구선 spur
+  near 동대구). A junction that joins no other line (no second line has it, its own line
+  does not run on through it, no other line's section passes within 60 m) is dropped with
+  its sections (`pieces.drop_dangling`): the page changes line only within 80 m of another
+  line's section, so such a section could never be ridden past. None in Korea.
+- `km_official` leaves the junction sections out of the test that the published list covers
+  every section, and adds their km after.
+
+**Result** (trial 2026-12-07, 13 lines change, no station gone, 12 new junctions):
+동해선 + 삼척 - 근덕 16.4; 서해선 + 홍성 - 합덕 24.9 (now 서해선 (Hongseong – Seohwaseong));
+수서평택고속선 + 평택지제 - 동탄 20.7 and + 평택 부근 - 평택지제 7.5; 중앙선 + 경주 부근 - 아화
+11.4; 태백선 + 문곡 - 솔안 부근 5.6; 영동선 + 정동진 - 강릉 부근 12.5; 경부고속선 + 석수 부근 -
+광명 2.8; a new 수도권광역급행철도에이선 piece 수서 - 가천대 부근 4.5 (its own track out of 수서
+to where it joins SRT's); new lines 건천연결선 3.0, 대구북연결선 3.3, 평택직결선 1.5, 시흥연결선
+1.4. STATION_ALIAS gains 지제 -> 평택지제. Owned km 9,398.8 -> 9,583.5 (+184.7), almost all
+from track no line owned or OSM-only lines; register lines lose 장항선 1.8 and 경강선 0.8 (the
+ways at 홍성 and 강릉 named for the line now reaching them). check_model: 수서평택고속선 0.53 ->
+0.99, 태백선 0.94 -> 1.00, 경부고속선 0.99 -> 1.00, 중앙선 0.94 -> 0.97, 영동선 0.86 -> 0.92.
+Islands (stations joined by sections) 6 -> 6: 영동선 east (180 km) and 서해선 (64 km) join the
+main network; the two new curves count as their own, joined to it only at junctions. Every
+listed line can still be ridden to 100% (line_100_probe, 90 of 90). Traced on the page:
+수서 to 부산 (SRT, then 경부고속선 through 평택 부근), 청량리 to 경주 (중앙선, 동해선 through
+경주 부근), 홍성 to 서화성 (서해선).
+
+**Still off**: 영주 to 강릉 does not trace: 영주 sits in a gap inside 영동선, at an unnamed
+station throat (not a line end). 서울 to 광명 picks Line 1 or a KTX relation, since both call at
+the two stations; the trace only takes a junction when no line calls at both clicked stations
+(her call 12-07: a trip changes line only at a station the rider clicks). Seoul to Busan is
+not defaulted to the KTX: both kr KTX relations run partly on the conventional line.

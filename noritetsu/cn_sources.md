@@ -254,6 +254,97 @@ both tracks, so it passes 145.4). The country's owned total (build_regions.owned
 (borrowed 145.4 among them); lines in pieces 7 -> 1 (青荣城际线, kept whole). check_model is
 unchanged: its only affected row, 成昆线, sums the two pieces (0.91).
 
+## Line ends and junctions (N-020, 2026-12-07)
+
+From two user reports (Puffinman, 12-07: connecting lines missing, lines drawn disconnected;
+Vulpes1agopus: Yantai disconnected, journeys across lines can't be traced). China had no
+junctions, so the page's junctionRoute never worked here, and many lines stopped a few km short
+of the line they run on to: no G train south of 北京西 traced, 43 islands. Diagnosis:
+artifacts/noritetsu/user-reports-2026-12-07/china-korea.md; audit:
+artifacts/noritetsu/gemini/user-reports-cnkr-audit.md. extend_ends stays capped (the audit's
+call); the fix is `end_anchors`, on `pieces.track_ends` (shared with kr_register):
+
+- **Where a line's own named track ends on another line's track** (a dead end of all its
+  track; over unnamed non-freight track up to CONNECT_KM, 2 km), nothing happens when a station
+  of the line is within 1500 m. Otherwise the line runs on to a passenger station of the line it
+  meets within 1500 m (a high-speed line only to a station on a high-speed line): a **station
+  end**. Otherwise the end is a **junction**, named after the nearest station a built line calls
+  at ("娄底南附近", English "near Loudinan"; never a 12306 name no line has, such as the
+  closed 烟台南). The line met is anchored at the junction too, so a line whose sections stop
+  short of it (青荣城际线 at 桃村北) runs on to it.
+- **Evidence.** A section to a junction is kept only where half or more of it is tagged
+  highspeed=yes or railway:traffic_mode=passenger and under half freight-only (mixed counts as
+  neither), and is then listed in served_sections. A station end needs no tag (the 12306
+  station is the evidence) unless OSM tags it mostly freight-only: 新长线 江阴 - 长兴南 (133 km,
+  99% freight) is left out. An end whose section fails is dropped and the line traced again
+  without it, so where a junction split a section the section between the two stations comes
+  back.
+- **Connecting lines**: line names with under two 12306 stations, a connecting-line name (联络,
+  连络, 疏解, 直通线, 联线, 绕行线; not 动车, 走行, 渡线, 立折, 折返, 货, 机务, 存车, 段, 预留, 试验,
+  专用), 0.3-40 km, and the same passenger evidence, are built as lines with a junction at each
+  end.
+- **Guards**: an end on track the line's own sections already use (30 m) is no end; an end off
+  a fork of the line goes (`pieces.end_forks`); an end extend_ends carries on to a station keeps
+  that station (京港高速线 into 合肥, 渝贵线 into 贵阳), since a junction there would replace a
+  station riders click and rides logged to it; and `pieces.drop_dangling` drops a section to a
+  junction no rider could ride past (no line with stations has the junction or passes within
+  60 m; the page's snap is 80 m), and a connecting line that is not one simple run between two
+  such ends (a Y like 温岭北联络线, or a V entered at its middle like 长东联络线).
+
+**Result** (trial 2026-12-07, 168 lines change, no station gone): register lines 424 -> 505,
+123,025 -> 126,351 km. 81 new lines, 49 of them connecting lines with no station of their own
+(261 km); 198 new junctions. Kept: 270 sections to a junction (1,937 km) and 34 station ends
+(1,933 km: 渝怀线 怀化 - 铜仁, 鹰厦线 资溪 - 鹰潭, 集二线 白音察干 - 集宁南, 合新高速线 into 合肥西,
+崇礼线 下花园北 - 太子城, ...); 青荣城际线 runs on from 桃村北 to the junction where 青烟直通线
+leaves it for 烟台. Left out: 177 sections to a junction without the tags (6,361 km), 86 off a
+fork, 79 that no rider could ride past. Owned km 202,628.9 -> 207,038.2 (+4,409): the new km
+is track no line owned, and the ways that move between register lines go to the line whose
+name they carry (包兰线 gives 78 km to 包银高速线, 胶济线 51 km to 胶济客专线, 沪苏湖高速线
+54 km to 沪昆线), except 6.1 km
+成贵客专线 -> 贵阳环线 and 4.1 km 济郑高速线 -> 京沪高铁 where a section now runs on the
+other track of a pair. Six station-to-station sections are now split by a junction where a
+connecting line leaves (西成客专线 西安西 - 西安北, 益湛线 双峰北 - 娄底, 济郑高速线 长清 - 济南西,
+...): same stations, km within 1. Islands the page can trace across (stations joined by a
+section, junctions joined to lines within 80 m) 43 -> 31. check_model unchanged but for 银西
+高速线 (1.00). Every listed line can still be ridden to 100% but the same five border tails as
+before. Traced on the page: 北京西 to 石家庄 and to 广州南 (京广高速京西联络线, then 京广高速线
+through a junction), 青岛北 to 烟台 (青荣城际线, then 青烟直通线; 烟台南 still absent), 合肥 to
+蚌埠南 (合蚌客专线), 石家庄 to 太原南 (石太客专线 offered first). tools/ride_check.py: no ride
+lost.
+
+**Not certain**: 神朔线 朔州 - 府谷 (169 km, a station end): OSM does not tag it freight and
+both are 12306 stations, but no 12306 station lies between them, so passenger service over the
+whole stretch is not shown. 沪昆线 上海西 - 嘉善 (87 km, a station end) runs past 上海南 and
+松江, which OSM puts on other names.
+
+**Station ends left out** (`NO_STATION_END`, review of the 34 on 2026-12-07; write-up
+artifacts/noritetsu/user-reports-2026-12-07/extension-review.md). A station end takes the 12306
+station at the far end as its evidence, which says nothing about the track before it. Four
+ran over freight-only track past the station where the line's passenger trains turn:
+
+- 神朔线 府谷 - 朔州 (169 km): a coal line; none of its 15 stations between is a 12306 station,
+  and 府谷's only trains (K8203/K8204 to 西安) leave west through 神木北.
+- 阳涉线 左权 - 悬钟 (61 km): passenger trains run 太原 - 左权 (K586-K588) and turn at 左权;
+  阳泉's 2024 works added passenger facilities only 河坡 - 左权. 悬钟 is on 邯长线 by 涉县.
+- 陶舒线 榆树 - 舒兰 (60 km): 榆树's trains (K5010, T5301-T5306) all run to 长春 by 陶赖昭 and
+  end at 榆树.
+- 大郑线 新立屯 - 大虎山 (57 km): 新立屯's trains (通辽 - 沈阳, through 彰武 and 泡子) take 高新线;
+  黑山, the county town between, is no 12306 station.
+
+Kept after the same check: 叶赤线 天义 - 叶柏寿 (the line's stations 宁城, 平庄 can only be
+left by 叶柏寿 on this side; not certain), 花广联络线 广州北 - 江高 (tagged high-speed), 凤上线
+凤凰城 - 灌水 (4317/4318 通化 - 丹东 take about 6.5 h, which fits only 通灌线 and this line), 峰福线
+横峰 - 武夷山 (K29/K30 run 武夷山 - 南昌 through 横峰), and the rest. A tag test for long station ends
+would also have dropped 峰福线, 鹰厦线, 渝怀线 and 凤上线, whose untagged track is right.
+Rebuilt 2026-12-07: only those four lines change, back to their pre-N-020 km; 30 station ends
+remain (1,586 km); build_regions' cn total 138,326 -> 137,979 km.
+
+**Still off**: 177 sections to a junction (6,361 km) are left out for want of tags, nearly all
+conventional track OSM leaves untagged: 青藏线 into 西宁 (西宁 to 拉萨 still does not trace),
+京九线 into 北京大兴, 沪昆线 at 株洲 and 昆明. A per-line rule or GTFS-like evidence would be
+needed. 北京北 to 太子城 needs 下花园北 clicked (崇礼线 now runs to it as a station end): her
+12-07 call is that a trace changes line only at a station the rider clicks.
+
 ## Station snapping, 2026-12-02 rebuild
 
 The Badaling ground funicular, downhill (八达岭地面缆车（下行）, r17213432), goes without an alias,

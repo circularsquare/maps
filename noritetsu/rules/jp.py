@@ -1,4 +1,27 @@
 """Japan's rules for build_model.py (build_model.country_rules lists what it reads)."""
+import re
+
+# 山手貨物線, 東海道貨物線, 東北貨物線, 信越本線貨物支線 (after norm_line_name: 信越線貨物支線).
+FREIGHT_NAME = re.compile(r"^(.+?)(?:本?線)?貨物支?線$")
+
+
+def way_name_aliases(names):
+    """Extra register-line names a way's own name tags give it, beside the names themselves.
+
+    JR's freight lines are part of the register line they are named for: the 山手貨物線, the
+    Yamanote freight tracks the Saikyo and Shonan-Shinjuku trains use, is legally 山手線. Through
+    Shinjuku N02 draws 中央線 2-14 m from those tracks and 山手線 24-40 m off, so by distance the
+    Chuo Line owned them and a Saikyo ride left the Yamanote Line's Shin-Okubo - Shinjuku at 48%
+    (user report 2026-12-07, jp_sources.md). With X線 added, the way's name settles it among the
+    register lines its geometry already allows (register_way_lines, ownership.run step 1); it
+    never widens the distance test. Added, not replacing: X貨物線 still matches itself.
+    `names` are already through norm_line_name."""
+    out = set()
+    for n in names:
+        m = FREIGHT_NAME.match(n)
+        if m:
+            out.add(m.group(1) + "線")
+    return out
 
 
 def looks_like_service(tags, name, name_en):

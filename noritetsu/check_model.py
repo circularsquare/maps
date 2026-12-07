@@ -185,7 +185,8 @@ REGISTER = {
                                 "so expect about 1.7 if OSM includes it"),
         ("서해선", "", 38.5, "대곡-원시, YB23 영업거리; OSM also names the 2024 "
                               "홍성-서화성 intercity line 서해선, which is not in the figure "
-                              "(built as two lines, one operator, so summed: expect ~2.7)"),
+                              "(built as two lines, one operator, so summed: expect ~3.4 "
+                              "since 2026-12-07, when the intercity piece reached 홍성)"),
         ("분당선", "", 52.9, "왕십리-수원, YB23 영업거리"),
         ("수인선", "", 51.6, "수원-인천 거리표, with the 한대앞-오이도 section shared with "
                               "안산선 (since 2026-10-04 a borrowed section, crediting 안산선); "
@@ -203,7 +204,8 @@ REGISTER = {
                                 "footnote); KRIC 18 33.5"),
         ("수도권광역급행철도에이선", "", 64.7,
          "운정중앙-서울역 32.3 (KRIC 1294) + 수서-동탄 32.4 (SR 거리표); the 서울역-수서 "
-         "middle (opened 2026) is not in it"),
+         "middle (opened 2026) is not in it; since 2026-12-07 a 4.5 km piece from 수서 "
+         "to where its track meets 수서평택고속선, which its trains run on to 동탄"),
         ("서울 지하철 1호선", "", 7.8, "서울역-청량리, YB23 영업거리"),
         ("서울 지하철 2호선", "", 48.8, "the loop, KRIC 18; YB23 60.2 includes both 지선"),
         ("성수지선", "", 5.4, "성수-신설동, KRIC 18"),

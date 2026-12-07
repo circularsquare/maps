@@ -1049,6 +1049,87 @@ Skytrain's fake 0.03 km link, Bucharest tram 24 and the Badaling downhill funicu
 pairs. Other countries get the bridges at their next build. A ride the page can't place is kept
 (local, account, export) and counts again once a later build places it.
 
+## 2026-12-07: track only named trains run over, and Shinjuku's freight tracks (N-019)
+
+Two reports from a Japanese user: a Nozomi ride Hakata - Tokyo left the Tokaido Shinkansen's
+Odawara - Atami unridden (82.8%), and a Saikyo ride Shinjuku - Omiya left the Yamanote Line's
+Shin-Okubo - Shinjuku unridden (48%) while crediting the Chuo Line 0.6 km it never ran on.
+Findings `artifacts/noritetsu/user-reports-2026-12-07/japan.md`, Neon audit
+`artifacts/noritetsu/gemini/user-reports-japan-audit.md`, Japan's choices in `jp_sources.md`.
+
+- **Ways only named trains run over** had no owner (named trains own nothing), and in long
+  Shinkansen tunnels N02 lies 50-106 m from OSM's bores, outside the 40 m register test. Now
+  `ownership.py` step 2 gives such a way to the register line it lies along, more strictly than
+  for operating patterns: every named train on it mostly on register track (PATTERN_REG_SHARE,
+  so a railway flagged a train is not pulled onto the line beside it), high-speed flag agreeing,
+  share measured along the whole line, and only onto a line the way's name names or that owns a
+  way touching it (in rounds, from the portals in); a way named for a register line that is not
+  a candidate is left alone. Japan: 107 ways, 97.8 km placed (118 -> 23 km unowned).
+- **Freight-line names** (`rules/jp.py` `way_name_aliases`, through `build_model.way_line_names`):
+  a way named X貨物線 also names X線, so 山手貨物線 settles for 山手線 over the nearer 中央線 at
+  Shinjuku; within 65 m too when the operator tag agrees (`ownership.py` step 1b, Japan only).
+  Tried for every way's own name, 1b moved 228 km in Japan (Tohoku Shinkansen station tracks to
+  the Tohoku Line among them), so it is kept to the freight names.
+- **Trial** (`tools/ab.py jp tw fr de gb`; kr failed on another session's half-done
+  kr_register.py): lines.json and stations.json unchanged except de/fr tram bridges from the
+  12-03 split-tram fix. Way owners moved: jp 120 ways (Shinkansen tunnels to their lines, 19
+  Yamanote freight ways from the Chuo Line to the Yamanote Line, conventional tunnels under
+  limited expresses to their lines), tw 8 (5.6 km, named lines), de 10 (2.0 km, curves and
+  station tracks), gb 5 (2.2 km, High Speed 1; 0.9 km of it Le Shuttle's terminal tracks beside
+  it, doubtful), fr 218 (86 km, mostly TGV chords and station tracks to the line beside them).
+  Page check on the trial: Nozomi Hakata - Tokyo leaves both Shinkansen lines 100%; Saikyo
+  Shinjuku - Omiya leaves the Yamanote Line whole from Ikebukuro to Shinjuku and the Chuo Line
+  0.07 km; one ride per section of all 503 jp OSM lines leaves 36 register sections with a hole
+  (41.7 km) against 44 (69.9 km), none on a Shinkansen. ride_check: 0 pairs lost.
+- **Rebuilt** jp and tw (model and tiles), compare_lines: 0 register lines differ;
+  build_regions: jp 26,871.2 -> 26,871.6 km, tw 1,792.0 -> 1,792.4. fr, de and gb not rebuilt:
+  they get it at their next build.
+
+## 2026-12-07: China and Korea, line ends and junctions (N-020)
+
+Two user reports: connecting lines missing and lines drawn disconnected in China and Korea
+(Puffinman); Yantai disconnected and journeys across Chinese lines that can't be traced
+(Vulpes1agopus). Neither country had junctions, so the page's junctionRoute never worked there,
+and many lines stopped a few km short of the line they run on to. Findings
+`artifacts/noritetsu/user-reports-2026-12-07/china-korea.md`, Neon audit
+`artifacts/noritetsu/gemini/user-reports-cnkr-audit.md`; the rules and numbers per country are in
+`cn_sources.md` and `kr_sources.md` ("Line ends and junctions").
+
+- **`pieces.track_ends`** finds where a line's own named track ends on another line's track
+  (gb_register and tr_register's junction_ends as one helper; gb and tr still use their own).
+  Each such end runs on to a passenger station of the line met when one is close, else becomes
+  a junction ("X附近", "X 부근", English "near X").
+- **Evidence**: a section to a junction is built only on passenger evidence (cn: track tagged
+  highspeed=yes or traffic_mode=passenger; kr: high-speed or under an OSM passenger route) and
+  then listed in served_sections. Building it and letting drop_unridden_sections drop it later
+  left the ways beside it owned (부산신항선 took 22 km so in a trial). Connecting lines (联络线,
+  연결선 and the like) are built from their own track with a junction at each end.
+- **`pieces.end_forks`** drops an end off a fork of the line; **`pieces.drop_dangling`** drops a
+  section to a junction no rider could ride past, and a connecting line that is not one simple
+  run (the page's strip diagram cannot ride a Y or a V whole).
+- Not done, her 12-07 call: a trace that changes line at a station by itself. Dropped: making
+  Seoul - Busan default to the KTX (both kr KTX relations run partly on the conventional line).
+- **Trial** (`tools/ab.py cn kr`): cn 168 lines change, register lines 424 -> 505, 123,025 ->
+  126,351 km, 198 junctions, no station gone, islands a trace can cross 43 -> 31; kr 13 lines,
+  85 -> 90, 4,957 -> 5,072 km, 12 junctions, islands 6 -> 4. Every new line can be ridden to
+  100%; ride_check: no ride lost. Traced: 北京西 - 广州南, 青岛北 - 烟台, 수서 - 부산, 청량리 - 경주.
+  Left: China's untagged conventional junction ends (177 sections, 6,361 km, 青藏线 into 西宁
+  among them) and Korea's 영주, in a gap inside 영동선.
+- **Rebuilt** cn and kr (model and tiles; the build is the trial's, lines.json byte-identical),
+  compare_lines: cn 424 -> 505 register lines (167 differ), kr 85 -> 90 (13); build_regions:
+  cn 135,062 -> 138,326 km, kr 4,946 -> 5,059. The working tree's uncommitted ownership.py and
+  build_model.py changes from N-019 were in both the trial and the rebuild.
+- **Review of the extensions, same day** (artifacts/noritetsu/user-reports-2026-12-07/
+  extension-review.md): kr and all but four of cn's 34 station ends are right. Four ran over
+  freight-only track past the station where the line's passenger trains turn, and are now
+  left out by `cn_register.NO_STATION_END` (reasons in cn_sources.md): 神朔线 府谷 - 朔州,
+  阳涉线 左权 - 悬钟, 陶舒线 榆树 - 舒兰, 大郑线 新立屯 - 大虎山. Trial (`tools/ab.py cn`): only
+  those four lines change, back to their pre-N-020 km (62.7, 132.3, 55.6, 243.4); no station
+  or line gone; ride_check: 0 of 148,824 pairs lost. Rebuilt cn (model and tiles; lines.json
+  byte-identical to the trial), compare_lines: 505 -> 505 register lines, those 4 differ;
+  build_regions: cn 138,326 -> 137,979 km (-347). ride_check on the rebuild, cn and kr: 0 of
+  188,966 pairs lost.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

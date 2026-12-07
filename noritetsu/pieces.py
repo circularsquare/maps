@@ -721,3 +721,270 @@ def split_pieces(lines, stations, geoms, reg_ways, state, log, rules, line_piece
     for name, kms in whole:
         log(f"    kept whole in pieces (Rules.keep_whole): {name} " + " + ".join(
             f"{k:.1f}" for k in kms))
+
+
+# ---------------------------------------------------------------- where a line's track ends
+
+def end_forks(sections, ends, prefix):
+    """The sections to drop at a line's end anchors ([(station or junction, node)], ids written
+    prefix + id in `sections`' keys): those of an anchor with sections to two or more of the
+    line's other stations. Such an end lies off a fork no station marks, and both ways to it
+    run beside the line's own section between the fork's two sides (경부선 beside the 대구선
+    spur at 고산 came out twice). A section between two end anchors (the line running on from
+    one junction to another) counts for neither, so a connecting line keeps its own."""
+    end_ids = {f"{prefix}{s}" for s, _v in ends}
+    if not end_ids:
+        return []
+    cnt = Counter(x for k in sections for x in k if x in end_ids
+                  and not all(y in end_ids for y in k))
+    return [k for k in sections if any(cnt[x] >= 2 for x in k if x in end_ids)]
+
+
+def track_ends(ways, coords, own, track, free, connect_km):
+    """Where a line's own track ends on another line's track: ([(line, end node, hit node,
+    connector way ids, connector km)], {node: lines whose track has it}).
+
+    gb_register.junction_ends and tr_register.junction_ends as one function for the registers
+    that build their own lines (cn_register, kr_register; user reports 2026-12-07, N-020). A
+    line's END is a node of `own[line]` (way ids) that only one way end of them reaches: a
+    dead end of the line's track. It HITS another line where that node is on `track[other]`,
+    or where `free` ways (track no line has: unnamed station throats, connecting curves OSM
+    leaves unnamed) reach such a node within `connect_km`; the connector's ways are returned
+    so the caller can make them the line's track, which puts the hit node on the line. An end
+    must be a dead end of all of `track[line]` too (sidings and yard roads included): where
+    another way of the line goes on, the line goes on, and an anchor there would cut it. Ends
+    on the line's own other track, and ends that reach nothing, are not returned."""
+    import heapq
+
+    def degrees(sets):
+        deg = defaultdict(Counter)               # line -> node -> way ends (2 for an interior)
+        for ln, wids in sets.items():
+            c = deg[ln]
+            for w in wids:
+                nl = np.asarray(ways[w][1]).tolist()
+                if len(nl) < 2:
+                    continue
+                c[nl[0]] += 1
+                c[nl[-1]] += 1
+                for n in nl[1:-1]:
+                    c[n] += 2
+        return deg
+    deg = degrees(own)
+    deg_all = degrees({ln: track.get(ln, ()) for ln in own})
+    on = defaultdict(set)                        # node -> lines whose track has it
+    for ln, wids in track.items():
+        for w in wids:
+            for n in np.asarray(ways[w][1]).tolist():
+                on[n].add(ln)
+    # the free track as a graph, edges carrying their way
+    adj = defaultdict(list)
+    for w in free:
+        nodes = np.asarray(ways[w][1], dtype=np.int64)
+        pos, ok = coords.many(nodes)
+        prev = None
+        for n, p, good in zip(nodes.tolist(), pos.tolist(), ok.tolist()):
+            if not good:
+                prev = None
+                continue
+            xy = (coords.x[p] / 1e7, coords.y[p] / 1e7)
+            if prev is not None and prev[0] != n:
+                dx = (xy[0] - prev[1][0]) * math.cos(math.radians(xy[1])) * 111.32
+                d = math.hypot(dx, (xy[1] - prev[1][1]) * 110.57)
+                adj[prev[0]].append((n, d, w))
+                adj[n].append((prev[0], d, w))
+            prev = (n, xy)
+    out = []
+    for ln, c in deg.items():
+        for n, k in c.items():
+            if k != 1 or deg_all[ln][n] > 1:
+                continue
+            if on.get(n, set()) - {ln}:
+                out.append((ln, n, n, [], 0.0))
+                continue
+            if n not in adj:
+                continue
+            dist, prev, heap, hit = {n: 0.0}, {}, [(0.0, n)], None
+            while heap:
+                d, u = heapq.heappop(heap)
+                if d > connect_km:
+                    break
+                if d > dist.get(u, float("inf")):
+                    continue
+                if u != n and ln in on.get(u, ()):
+                    continue                     # back onto the line's own track
+                if u != n and on.get(u, set()) - {ln}:
+                    hit = u
+                    break
+                for v, wd, w in adj.get(u, ()):
+                    nd = d + wd
+                    if nd < dist.get(v, float("inf")):
+                        dist[v] = nd
+                        prev[v] = (u, w)
+                        heapq.heappush(heap, (nd, v))
+            if hit is None:
+                continue
+            ws, u = [], hit
+            while u in prev:
+                u, w = prev[u]
+                if w not in ws:
+                    ws.append(w)
+            out.append((ln, n, hit, ws, dist[hit]))
+    return out, on
+
+
+def drop_dangling(lines, stations, geoms, is_junction, snap_m, log=None):
+    """Sections to a junction a rider could never ride past, dropped (cn_register,
+    kr_register; N-020). The page changes line only at a junction within `snap_m`-ish of
+    another line's drawn section (index.html junctionRoute, JUNCTION_SNAP_KM), and a ride's
+    ends are stations, so:
+
+    - a line's END at a junction (one section of it there) must meet another line: one with
+      stations that has the junction too or whose drawn section passes within `snap_m`, or a
+      connecting line that ends there as well. The track a line ended on can belong to a line
+      whose sections run on the other track of the pair, or to one dropped since (兰张高速线's
+      end at 中川机场东), or to the middle of a connecting line (上饶西南联络线 off 上饶东南
+      联络线); a junction between two of the line's own sections is no end;
+    - a line with no station of its own (a connecting line) must be one simple run between
+      two such ends, with no other line at a junction between them: a Y or a V entered at
+      its middle (长东联络线 from 成贵客专线 at 贵阳东, 温岭北联络线 from 杭深线) cannot be
+      ridden whole from the strip diagram (tools/line_100_probe.js), and goes whole;
+    - a part of a line with stations that reaches none of them, only junctions, goes: it would
+      become a piece of its own with no stop.
+
+    Repeated until nothing changes, since a line dropped may strand the next. Lines left with
+    no section go. Edits lines, stations and geoms in place; returns [(line name, a, b, km)]
+    dropped."""
+    def xy_m(lon, lat, lat0):
+        return lon * math.cos(math.radians(lat0)) * 111320.0, lat * 110570.0
+
+    out = []
+    while True:
+        uses = defaultdict(set)
+        deg = defaultdict(Counter)                  # line id -> junction -> its sections there
+        staffed = set()                             # lines with a station of their own
+        for l in lines:
+            for a, b, *_r in l["sections"]:
+                for x in (a, b):
+                    if is_junction(x):
+                        uses[x].add(l["id"])
+                        deg[l["id"]][x] += 1
+                    else:
+                        staffed.add(l["id"])
+        if not uses:
+            break
+        cell = 0.01                     # degrees; snap_m is far under a cell
+        grid = defaultdict(list)
+        for l in lines:
+            if l["id"] not in staffed:
+                continue
+            for key, pts in geoms.get(l["id"], {}).items():
+                for p, q in zip(pts[:-1], pts[1:]):
+                    x0, x1 = sorted((p[0], q[0]))
+                    y0, y1 = sorted((p[1], q[1]))
+                    for gx in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+                        for gy in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+                            grid[(gx, gy)].append((l["id"], p, q))
+
+        def joins(lid, j):
+            # another line has it: one with stations, or a connecting line that ends there
+            # (a chain of them: 시흥연결선 between 경부선 and 경부고속선's end at 석수)
+            if any(o != lid and (o in staffed or deg[o][j] == 1) for o in uses[j]):
+                return True
+            return near_other(lid, j)
+
+        def near_other(lid, j):
+            """A line with stations, not lid, has a drawn section within snap_m of j."""
+            s = stations[j]
+            gx, gy = int(math.floor(s["lon"] / cell)), int(math.floor(s["lat"] / cell))
+            px, py = xy_m(s["lon"], s["lat"], s["lat"])
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for o, p, q in grid.get((gx + dx, gy + dy), ()):
+                        if o == lid:
+                            continue
+                        ax, ay = xy_m(p[0], p[1], s["lat"])
+                        bx, by = xy_m(q[0], q[1], s["lat"])
+                        vx, vy = bx - ax, by - ay
+                        l2 = vx * vx + vy * vy
+                        u = 0.0 if not l2 else max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+                        if math.hypot(px - ax - u * vx, py - ay - u * vy) <= snap_m:
+                            return True
+            return False
+
+        bad = {}                                    # line id -> junctions whose sections go
+        for l in lines:
+            d = deg.get(l["id"])
+            if not d:
+                continue
+            if l["id"] not in staffed:
+                nodes = Counter(x for s in l["sections"] for x in s[:2])
+                ends = [x for x, n in nodes.items() if n == 1]
+                if len(ends) != 2 or max(nodes.values()) > 2 or any(
+                        len(uses[x]) > 1 or near_other(l["id"], x)
+                        for x, n in nodes.items() if n == 2):
+                    bad[l["id"]] = set(nodes)       # the whole line
+                    continue
+            else:
+                # a part of a line with stations that reaches none of them (沪渝蓉高速线's 5 km
+                # between two junctions at 南通西, 280 km from its stations): build_model
+                # would make it a piece of its own with no stop
+                par = {}
+
+                def root(x):
+                    while par.setdefault(x, x) != x:
+                        par[x] = par[par[x]]
+                        x = par[x]
+                    return x
+                for s in l["sections"]:
+                    par[root(s[0])] = root(s[1])
+                staffed_roots = {root(x) for s in l["sections"] for x in s[:2]
+                                 if not is_junction(x)}
+                stray = {x for s in l["sections"] for x in s[:2] if root(x) not in staffed_roots}
+                if stray:
+                    bad[l["id"]] = stray
+                    continue
+            b = {j for j, n in d.items() if n == 1 and not joins(l["id"], j)}
+            if b:
+                bad[l["id"]] = b
+        if not bad:
+            break
+        keep = []
+        for l in lines:
+            b = bad.get(l["id"])
+            if not b:
+                keep.append(l)
+                continue
+            gone = [s for s in l["sections"] if s[0] in b or s[1] in b]
+            g = geoms.get(l["id"], {})
+            for a, c, km, *_r in gone:
+                out.append((l["name"], a, c, km))
+                for k in (f"{a}|{c}", f"{c}|{a}"):
+                    l["highspeed_sections"].pop(k, None)
+                    g.pop(k, None)
+                if l.get("km_official") is not None:
+                    l["km_official"] = round(l["km_official"] - km, 3)
+            l["sections"] = [s for s in l["sections"] if s[0] not in b and s[1] not in b]
+            if l.get("served_sections"):
+                l["served_sections"] = [k for k in l["served_sections"]
+                                        if not set(k.split("|")) & b]
+                if not l["served_sections"]:
+                    del l["served_sections"]
+            on = {x for s in l["sections"] for x in s[:2]}
+            l["display"] = [x for x in l["display"] if x in on]
+            l["km"] = round(sum(s[2] for s in l["sections"]), 3)
+            for x in {x for s in gone for x in s[:2]} - on:
+                if x in stations and isinstance(stations[x].get("lines"), set):
+                    stations[x]["lines"].discard(l["id"])
+            if l["sections"]:
+                keep.append(l)
+            else:
+                geoms.pop(l["id"], None)
+        lines[:] = keep
+        for x in [x for x, s in stations.items()
+                  if isinstance(s.get("lines"), set) and not s["lines"]]:
+            del stations[x]
+    if log and out:
+        log(f"  {len(out)} sections to a junction a rider could not ride past dropped (no line "
+            f"with stations has it or passes within {snap_m} m, or a connecting line not one "
+            f"simple run): " + "; ".join(f"{n} {a}-{b} {km:.1f}" for n, a, b, km in out))
+    return out

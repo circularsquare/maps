@@ -33,7 +33,10 @@ SECTIONS come from kr_register's absorbing search (footprints, neighbours, betwe
   - separate pieces of one line are joined over any track (`join_pieces`, `Net`) where they
     are close: 京港高速线 through 合肥, the unnamed yards at 株洲, 沈阳, 怀化;
   - a line whose named track stops just short of a passenger station is carried on to it
-    (`extend_ends`): 滨洲线 into 哈尔滨, 贵广客专线 to 广州南.
+    (`extend_ends`): 滨洲线 into 哈尔滨, 贵广客专线 to 广州南;
+  - a line whose own track ends on another line's ends at the passenger station there, or at a
+    junction, and short passenger 联络线 between two lines become lines between junctions
+    (`end_anchors`, 2026-12-07): 石太客专线 into 石家庄, 京广高速京西联络线 onto 京广高速线.
 Every one of these is logged by name. FREIGHT: a line is a passenger line when two 12306
 stations are placed on it, whatever OSM's railway:traffic_mode says (胶济线 is 65% tagged
 freight and has 济南, 淄博, 潍坊 on it); freight-only lines drop out by having no such
@@ -564,6 +567,13 @@ def is_freight(tags, wid, traffic):
             or tags.get("usage") == "freight")
 
 
+def is_pax(tags, wid, traffic):
+    """Track OSM says passenger trains use: highspeed=yes, or railway:traffic_mode=passenger.
+    Not `mixed`, which OSM China also puts on freight curves (the Neon audit, 2026-12-07)."""
+    return (tags.get("highspeed") == "yes"
+            or (tags.get("railway:traffic_mode") or traffic.get(wid)) == "passenger")
+
+
 def relation_info(infra):
     """Per line name, what its biggest infrastructure relation of that name says: the national
     line code, English name, Wikidata item, operator."""
@@ -609,13 +619,15 @@ BYPASS_KM = 2.0            # ... within this ratio of its length, plus this
 
 def graph_of(wids, named, ways, coords, traffic):
     """kr_register.line_graph (densified to a vertex every STEP_M), and also which edges are
-    on freight-only track and which vertices are on the line's NAMED ways."""
+    on freight-only track, which on track tagged highspeed=yes or railway:traffic_mode=passenger
+    (`pax`: the evidence a junction-ended section needs, CN_PAX_SHARE), and which vertices are
+    on the line's NAMED ways."""
     adj = defaultdict(list)
     xy = {}
     fresh = [0]
-    fast, slow, named_v = set(), set(), set()
+    fast, slow, named_v, pax = set(), set(), set(), set()
 
-    def link(a, b, high, fr, nm):
+    def link(a, b, high, fr, nm, ps):
         (x1, y1), (x2, y2) = xy[a], xy[b]
         pts = [a]
         k = int(dist_m(x1, y1, x2, y2) // STEP_M)
@@ -636,6 +648,8 @@ def graph_of(wids, named, ways, coords, traffic):
                 fast.add(e)
             if fr:
                 slow.add(e)
+            if ps:
+                pax.add(e)
 
     for wid in wids:
         tags = ways[wid][0]
@@ -643,6 +657,7 @@ def graph_of(wids, named, ways, coords, traffic):
         high = tags.get("highspeed") == "yes"
         fr = is_freight(tags, wid, traffic)
         nm = wid in named
+        ps = is_pax(tags, wid, traffic)
         pos, ok = coords.many(nodes)
         prev = None
         for n, p, good in zip(nodes.tolist(), pos.tolist(), ok.tolist()):
@@ -651,9 +666,9 @@ def graph_of(wids, named, ways, coords, traffic):
                 continue
             xy[n] = (coords.x[p] / 1e7, coords.y[p] / 1e7)
             if prev is not None and prev != n:
-                link(prev, n, high, fr, nm)
+                link(prev, n, high, fr, nm, ps)
             prev = n
-    return adj, xy, fast, slow, named_v
+    return adj, xy, fast, slow, named_v, pax
 
 
 GAP_CROW_KM = 80           # two pieces of one line this close (crow-fly, station to station)
@@ -828,7 +843,7 @@ def extend_ends(adj, xy, named_v, centre, st, st_tree, st_ids, net, net_tree, ne
             continue
         spot = (st[sid]["lon"], st[sid]["lat"])
         out[(last, sid)] = {"km": km, "geom": [centre[last]] + [net.xy[n] for n in nodes] + [spot],
-                            "fast": fast >= 0.5 * km if km else False, "end": True}
+                            "fast": fast >= 0.5 * km if km else False, "end": True, "tip": d}
     return out
 
 
@@ -992,6 +1007,196 @@ def border_pieces(lines, stations, geoms, net, net_tree, net_ids, log):
             f"({fast:.1f} high-speed), on {tgt['name']} ({tgt['id']})")
 
 
+# LINE ENDS ON OTHER LINES' TRACK (N-020, user reports 2026-12-07; the Neon audit's plan, after
+# gb_register.junction_ends and tr_register.junction_ends, through pieces.track_ends). A line
+# here is cut only at its passenger stations, so where its named track runs on past its last
+# station to meet another line, the stretch belonged to no line, and a line with no station of
+# its own (a 联络线) was no line at all: no G train south of 北京西 could be traced, 石太客专线
+# never reached 石家庄, 青烟直通线 never met 青荣城际线. Where a line's own track ends on another
+# line's track (or reaches it over at most CONNECT_KM of unnamed track, which then becomes the
+# line's), that end is:
+#   - nothing new, when one of the line's own stations is within STATION_END_M (it ends there);
+#   - the nearest station within STATION_END_M of the line met there (pass 1; 烟台南, closed
+#     for rebuilding since 2025-10-28 and on no line, is never one), for a mostly high-speed
+#     line one on a mostly high-speed line: 石太客专线 into 石家庄;
+#   - else a junction ("cj<node>"), where the page's trace and line diagrams change line.
+# A line name with under two stations, at most CURVE_MAX_KM of named track and at least
+# CN_PAX_SHARE of it tagged highspeed=yes or traffic_mode=passenger, becomes a connecting line
+# between its junctions. A section to a junction is kept only when CN_PAX_SHARE of its own track
+# is tagged so (not `mixed`: OSM China puts that on freight curves too), and is then listed in
+# `served_sections`, since OSM China has almost no routes for drop_unridden_sections to go by.
+CONNECT_KM = 2.0
+STATION_END_M = 1500
+CURVE_MAX_KM = 40.0
+CURVE_MIN_KM = 0.3
+# A connecting line is named as one (联络线, 疏解线 the flyover pairs at hubs, 直通线, 绕行线), and
+# is not a depot or EMU running line (动车走行线, 至动车段), a crossover or turnback (渡线, 立折,
+# 折返), freight (货车), or a stray piece of a whole line's name (兰张客专线 0.6 km), which a
+# 0-stop line under that name would only confuse.
+CURVE_NAME = re.compile(r"联络|连络|疏解|直通线|联线|绕行线")
+NOT_CURVE_NAME = re.compile(r"动车|走行|渡线|立折|折返|货|机务|存车|段|预留|试验|专用")
+CN_PAX_SHARE = 0.5
+JUNCTION_MERGE_M = 600     # one line's ends this close together are one junction (double track)
+JUNCTION_SNAP_M = 60       # a junction joins another line whose section passes this close (page: 80 m)
+END_FOOT_M = 20            # an end anchor's footprint (FOOT_M for a station's own)
+END_RUN_M = 30             # an end this close to the line's own sections' track is no end
+# Station ends never made (line, station of the line met): the line's passenger trains turn at
+# its last station, and its track on to the next main line is freight-only. The 12306 station
+# at the far end says nothing about the track before it. Neither end becomes a junction either.
+# cn_sources.md, "Line ends and junctions" (review 2026-12-07).
+NO_STATION_END = {
+    ("神朔线", "朔州"),    # coal line; 府谷's only trains leave west, through 神木北
+    ("阳涉线", "悬钟"),    # passenger trains run 太原 - 左权 and turn at 左权
+    ("陶舒线", "舒兰"),    # 榆树's trains all run to 长春 by 陶赖昭 and end at 榆树
+    ("大郑线", "大虎山"),  # 新立屯's trains use 高新线; 黑山 between is no passenger station
+}
+
+
+def end_anchors(keep_lines, placed, on_lines, fshare, by_line, named_ways, ways, coords, traffic,
+                st, end_extra, log):
+    """Fills end_extra ({line: [(station, node)]}, a junction being -node with a record in st)
+    and returns the connecting lines' names (the comment above)."""
+    import pieces
+    km_of, hs_of, pax_of = {}, {}, {}
+    for name in placed:
+        k = h = p = 0.0
+        for w in named_ways.get(name, ()):
+            t = ways[w][0]
+            if t.get("service") not in (None, "crossover"):
+                continue
+            wk = way_km(ways[w][1], coords)
+            k += wk
+            h += wk if t.get("highspeed") == "yes" else 0.0
+            p += wk if is_pax(t, w, traffic) else 0.0
+        km_of[name], hs_of[name], pax_of[name] = k, (h / k if k else 0.0), (p / k if k else 0.0)
+    kept = set(keep_lines)
+    curves = sorted(n for n in placed if n not in kept and len(placed[n]) < 2
+                    and CURVE_NAME.search(n) and not NOT_CURVE_NAME.search(n)
+                    and n not in FREIGHT_LINES and CURVE_MIN_KM <= km_of[n] <= CURVE_MAX_KM
+                    and pax_of[n] >= CN_PAX_SHARE and fshare.get(n, 0.0) < FREIGHT_SHARE)
+    ok = kept | set(curves)
+    own = {n: {w for w in named_ways.get(n, ()) if ways[w][0].get("service") in (None, "crossover")}
+           for n in ok}
+    track = {n: set(by_line[n]) for n in ok}
+    on_some = set().union(*by_line.values()) if by_line else set()
+    free = {w for w, (t, _n) in ways.items()
+            if w not in on_some and t.get("railway") in HEAVY
+            and t.get("usage") not in ("industrial", "military", "test")
+            and not is_freight(t, w, traffic)}
+    ends, on = pieces.track_ends(ways, coords, own, track, free, CONNECT_KM)
+    hs_line = {n for n in kept if hs_of.get(n, 0.0) >= 0.5}
+    n_home = n_conn = 0
+    no_end = []
+    to_station, to_junction = defaultdict(list), defaultdict(list)
+    for ln, _end, hit, ws, ckm in ends:
+        p = coords.get(hit)
+        if p is None:
+            continue
+        if any(dist_m(st[s]["lon"], st[s]["lat"], *p) <= STATION_END_M for s in placed[ln]):
+            n_home += 1
+            continue
+        if ws:
+            by_line[ln].update(ws)
+            n_conn += 1
+        if ln in kept:
+            # a station of the line met here (pass 1), for a high-speed line one on a
+            # high-speed line
+            met = {s for o in on.get(hit, ()) if o != ln and o in kept for s in placed[o]}
+            near = sorted((dist_m(st[s]["lon"], st[s]["lat"], *p), s) for s in met)
+            near = [s for d, s in near if d <= STATION_END_M
+                    and (ln not in hs_line or on_lines[s] & hs_line)]
+            if near:
+                if (ln, st[near[0]]["name"]) in NO_STATION_END:
+                    no_end.append(f"{ln} {st[near[0]]['name']}")
+                    continue
+                to_station[ln].append((near[0], hit))
+                continue
+        to_junction[ln].append(hit)
+    n_j = n_met = 0
+    for ln, hits in to_junction.items():
+        groups = []
+        for h in hits:
+            ph = coords.get(h)
+            for g in groups:
+                if dist_m(*coords.get(g[0]), *ph) <= JUNCTION_MERGE_M:
+                    g.append(h)
+                    break
+            else:
+                groups.append([h])
+        for g in groups:
+            rep = min(g)
+            if -rep not in st:
+                pts = [coords.get(h) for h in g]
+                st[-rep] = {"name": f"cj{rep}", "name_en": "", "key": None, "junction": True,
+                            "lon": float(np.mean([q[0] for q in pts])),
+                            "lat": float(np.mean([q[1] for q in pts]))}
+            for h in g:
+                end_extra.setdefault(ln, []).append((-rep, h))
+                # The line met is anchored there too. Where its sections already run past the
+                # spot, pass 2 drops the anchor (END_RUN_M); where they stop short, its track
+                # runs on to the junction with no station on it (青荣城际线 past 桃村北, to
+                # where 青烟直通线 leaves it for 烟台), and that stretch becomes its section.
+                for o in on.get(h, ()):
+                    if o != ln and o in ok and (-rep, h) not in end_extra.get(o, ()):
+                        end_extra.setdefault(o, []).append((-rep, h))
+                        n_met += 1
+            n_j += 1
+    for ln, pairs in to_station.items():
+        end_extra.setdefault(ln, []).extend(pairs)
+    log(f"CN: {len(ends)} line ends on another line's track ({n_conn} over unnamed track, at most "
+        f"{CONNECT_KM} km); {n_home} within {STATION_END_M} m of the line's own station; "
+        f"{sum(len(v) for v in to_station.values())} end at a passenger station: " + "; ".join(
+            f"{ln} {st[s]['name']}" for ln, ps in sorted(to_station.items())
+            for s in sorted({s for s, _h in ps})))
+    log(f"CN: {len(no_end)} station ends left out (NO_STATION_END): " + "; ".join(sorted(no_end)))
+    log(f"CN: {n_j} junctions on {len(to_junction)} lines, anchored {n_met} times on the line "
+        f"met too; {len(curves)} connecting lines "
+        f"(under two stations, at most {CURVE_MAX_KM} km, {CN_PAX_SHARE} of it for passenger "
+        f"trains): " + " ".join(f"{c} ({km_of[c]:.1f})" for c in curves))
+    return curves
+
+
+def name_junctions(lines, stations, geoms, st, st_ids, st_tree):
+    """Junction ids c-<node> -> cj<node>, named after the nearest station a built line calls
+    at (not any 12306 name: 烟台南, closed, is still listed there)."""
+    from scipy.spatial import cKDTree
+    ren = {}
+    real = [s for sid, s in stations.items() if not sid.startswith("c-")]
+    if not real:
+        return
+    tree = cKDTree(np.array([(s["lon"] * math.cos(math.radians(s["lat"])), s["lat"])
+                             for s in real]))
+    for sid, s in stations.items():
+        if sid.startswith("c-"):
+            nid = "cj" + sid[2:]
+            k = math.cos(math.radians(s["lat"]))
+            _d, j = tree.query((s["lon"] * k, s["lat"]))
+            near = real[int(j)]
+            s["id"] = nid
+            s["junction"] = True
+            s["name"] = f"{near['name']}附近"
+            s["name_en"] = f"near {near['name_en']}" if near.get("name_en") else ""
+            ren[sid] = nid
+    if not ren:
+        return
+    for sid, nid in ren.items():
+        stations[nid] = stations.pop(sid)
+
+    def r(x):
+        return ren.get(x, x)
+
+    def rk(k):
+        return "|".join(r(x) for x in k.split("|"))
+    for l in lines:
+        l["sections"] = [[r(a), r(b), *rest] for a, b, *rest in l["sections"]]
+        l["display"] = [r(x) for x in l["display"]]
+        l["highspeed_sections"] = {rk(k): v for k, v in l["highspeed_sections"].items()}
+        if l.get("served_sections"):
+            l["served_sections"] = [rk(k) for k in l["served_sections"]]
+        if l["id"] in geoms:
+            geoms[l["id"]] = {rk(k): v for k, v in geoms[l["id"]].items()}
+
+
 def build(path, log):
     from kr_register import Near, between, line_graph, neighbours
     from n02 import walk_order
@@ -1027,14 +1232,15 @@ def build(path, log):
     dropped, freight = [], []
     cut_freight, cut_bypass = [], []
     n_by_stop = n_by_node = 0
+    end_extra = {}                    # line -> [(station or -junction, node)], end_anchors
 
     def place(name):
         """The line's track graph and the passenger stations on it. Stations are found against
         the line's NAMED track only: the unnamed yard roads bridge_ways adds reach into other
         lines' stations (徐兰高速线 picked up the conventional 咸阳 through Xi'an's yards)."""
         nonlocal n_by_stop, n_by_node
-        adj, xy, fast, slow, named_v = graph_of(sorted(by_line[name]), named_ways[name],
-                                                ways, coords, traffic)
+        adj, xy, fast, slow, named_v, pax = graph_of(sorted(by_line[name]), named_ways[name],
+                                                     ways, coords, traffic)
         if len(named_v) < 2:
             return None
         near = Near(xy)
@@ -1078,7 +1284,7 @@ def build(path, log):
                     anchors[s] |= anchors.pop(t)
                     if t in far and s not in far:
                         far[s] = far[t]
-        return adj, xy, fast, slow, near, anchors, far, named_v
+        return adj, xy, fast, slow, near, anchors, far, named_v, pax
 
     # --- pass 1: which stations each line has, and how much of it is freight-only track.
     # A station on no other line's track is the line's OWN; a line that has none only joins
@@ -1119,6 +1325,11 @@ def build(path, log):
             no_own.append(name)
         keep_lines.append(name)
 
+    # --- where a line's track ends on another line's (N-020): the station it ends at, a
+    # junction, and the connecting lines between two lines' track (end_anchors)
+    curves = end_anchors(keep_lines, placed, on_lines, fshare, by_line, named_ways, ways, coords,
+                         traffic, st, end_extra, log) if not only else []
+
     # --- pass 2: sections
     t0 = time.time()
     net = Net(ways, coords, traffic)
@@ -1132,66 +1343,168 @@ def build(path, log):
     gap_log, end_log = [], []
     t0 = time.time()
     n_by_stop = n_by_node = 0
-    for li, name in enumerate(keep_lines):
+    import pieces
+    junc_log, junc_drop, fork_log, st_end_log, st_end_drop = [], [], [], [], []
+    for li, name in enumerate(keep_lines + curves):
         if li and li % 100 == 0:
-            log(f"  CN: {li}/{len(keep_lines)} lines, {time.time() - t0:.0f} s")
+            log(f"  CN: {li}/{len(keep_lines) + len(curves)} lines, {time.time() - t0:.0f} s")
         wids = sorted(by_line[name])
-        adj, xy, fast, slow, near, anchors, far, named_v = place(name)
-
-        # --- footprints, neighbours, sections: kr_register's
-        foot, foot_d = {}, {}
-        for sid, ans in anchors.items():
-            disks = [(*xy[a], FOOT_M) for a in ans]
-            if sid in far:
-                lon, lat, d = far[sid]
-                disks.append((lon, lat, min(d + FOOT_M, FAR_FOOT_M)))
-            for x, y, r in disks:
-                ids, ds = near.within(x, y, r)
-                for v, d in zip(ids, ds):
-                    if d < foot_d.get(v, INF):
-                        foot[v], foot_d[v] = sid, d
-            for a in ans:
-                foot[a], foot_d[a] = sid, 0.0
-        pairs = neighbours(adj, foot)
-        if only:
-            log(f"  DEBUG {name}: anchors " + " ".join(
-                f"{st[s]['name']}({len(a)}{'F' if s in far else ''})" for s, a in anchors.items()))
-            log(f"  DEBUG {name}: pairs " + " ".join(
-                f"{st[a]['name']}-{st[b]['name']}" for a, b in sorted(pairs)))
-        if not pairs:
+        adj, xy, fast, slow, near, anchors, far, named_v, pax = place(name)
+        ends_here = [(sid, v) for sid, v in end_extra.get(name, ()) if v in xy]
+        anchors_base = set(anchors)
+        if len(anchors) + len({s for s, _v in ends_here}) < 2:
             dropped.append((name, len(anchors)))
             continue
-        foot_of = defaultdict(set)
-        for v, s in foot.items():
-            foot_of[s].add(v)
-        centre = {s: tuple(np.mean([xy[a] for a in ans], axis=0)) for s, ans in anchors.items()}
 
-        def offsets(s):
-            c = centre[s]
-            return {v: dist_m(*xy[v], *c) / 1000 for v in foot_of[s]}
+        def trace(anchors, ends_here):
+            """kr_register's footprints, neighbours and sections between these anchors: the
+            sections, every track vertex they use, the sections to a junction with whether
+            each has its passenger evidence, and those over freight-only track."""
+            end_v = {v for _s, v in ends_here}
+            # a station of another line this line's track ends at (end_anchors' station ends)
+            st_end = {s for s, _v in ends_here if s >= 0} - set(anchors_base)
+            foot, foot_d = {}, {}
+            for sid, ans in anchors.items():
+                # an end anchor (end_anchors) claims only its own spot: the line's through
+                # track often passes within FOOT_M of where a branch of it ends on another line
+                disks = [(*xy[a], END_FOOT_M if a in end_v else FOOT_M) for a in ans]
+                if sid in far:
+                    lon, lat, d = far[sid]
+                    disks.append((lon, lat, min(d + FOOT_M, FAR_FOOT_M)))
+                for x, y, r in disks:
+                    ids, ds = near.within(x, y, r)
+                    for v, d in zip(ids, ds):
+                        if d < foot_d.get(v, INF):
+                            foot[v], foot_d[v] = sid, d
+                for a in ans:
+                    foot[a], foot_d[a] = sid, 0.0
+            pairs = neighbours(adj, foot)
+            if only:
+                log(f"  DEBUG {name}: anchors " + " ".join(
+                    f"{st[s]['name']}({len(a)}{'F' if s in far else ''})"
+                    for s, a in anchors.items()))
+                log(f"  DEBUG {name}: pairs " + " ".join(
+                    f"{st[a]['name']}-{st[b]['name']}" for a, b in sorted(pairs)))
+            foot_of = defaultdict(set)
+            for v, s in foot.items():
+                foot_of[s].add(v)
+            centre = {s: tuple(np.mean([xy[a] for a in ans], axis=0))
+                      for s, ans in anchors.items()}
 
-        sections = {}
-        for a, b in sorted(pairs):
-            blocked = {v for v, s in foot.items() if s != a and s != b}
-            got = between(adj, offsets(a), offsets(b), blocked)
-            if got is None:
+            def offsets(s):
+                c = centre[s]
+                return {v: dist_m(*xy[v], *c) / 1000 for v in foot_of[s]}
+
+            sections, used, pax_share, fr = {}, set(), {}, []
+            for a, b in sorted(pairs):
+                blocked = {v for v, s in foot.items() if s != a and s != b}
+                got = between(adj, offsets(a), offsets(b), blocked)
+                if got is None:
+                    continue
+                nodes, km = got
+                used.update(nodes)
+                keep = [n for i, n in enumerate(nodes) if n > 0 or i == 0 or i == len(nodes) - 1]
+                steps = list(zip(nodes[:-1], nodes[1:]))
+                on_fast = sum(dist_m(*xy[u], *xy[v]) for u, v in steps
+                              if ((u, v) if u < v else (v, u)) in fast)
+                on_slow = sum(dist_m(*xy[u], *xy[v]) for u, v in steps
+                              if ((u, v) if u < v else (v, u)) in slow)
+                if a < 0 or b < 0:
+                    # To a junction (end_anchors): kept only on track OSM says passenger trains
+                    # use, and then served whatever OSM's few routes cover (served_sections).
+                    on_pax = sum(dist_m(*xy[u], *xy[v]) for u, v in steps
+                                 if ((u, v) if u < v else (v, u)) in pax)
+                    ok = bool(km) and on_pax / 1000 >= CN_PAX_SHARE * km \
+                        and on_slow / 1000 < FREIGHT_SHARE * km
+                    pax_share[(f"c{a}", f"c{b}")] = (ok, round(on_pax / 1000 / km, 2)
+                                                     if km else 0.0)
+                elif a in st_end or b in st_end:
+                    # On to a station of another line: the passenger station is the evidence,
+                    # unless OSM tags the track mostly freight-only (新长线 江阴 - 长兴南).
+                    ok = not km or on_slow / 1000 < FREIGHT_SHARE * km
+                    pax_share[(f"c{a}", f"c{b}")] = (ok, round(on_slow / 1000 / km, 2)
+                                                     if km else 0.0)
+                elif km and on_slow / 1000 >= FREIGHT_SHARE * km:
+                    # Between two passenger stations over track OSM tags freight-only. Kept: two
+                    # stations 12306 sells tickets to outweigh the tag (胶济线 is 65% freight-
+                    # tagged and has 济南, 淄博, 潍坊, 高密 on it). A freight avoiding line beside
+                    # the passenger route goes as a bypass instead (below). Logged.
+                    fr.append((name, st[a]["name"], st[b]["name"], round(km, 1)))
+                sections[(f"c{a}", f"c{b}")] = {
+                    "km": km, "geom": [centre[a]] + [xy[n] for n in keep] + [centre[b]],
+                    "fast": on_fast / 1000 >= 0.5 * km if km else False}
+            return sections, used, pax_share, fr
+
+        sections, used, pax_share, fr = (trace(anchors, ()) if len(anchors) >= 2
+                                         else ({}, set(), {}, []))
+        # An end the line's own sections already run through (or beside, within END_RUN_M) is
+        # no end (kr_register's 태백선 at 제천); the rest are anchored and the line traced again,
+        # leaving out any end off a fork of the line (pieces.end_forks).
+        ends_here = [(sid, v) for sid, v in ends_here
+                     if not used.intersection(near.within(*xy[v], END_RUN_M)[0])]
+        # An end extend_ends carries on to the passenger station the line stops short of (京港
+        # 高速线 into 合肥, 渝贵线 into 贵阳) keeps that station: a junction there would replace a
+        # station riders click, and rides logged to it. The junction is at most CONNECT_KM on.
+        if ends_here and sections:
+            on0 = {int(s[1:]) for k in sections for s in k}
+            c0 = {s: tuple(np.mean([xy[a] for a in anchors[s]], axis=0))
+                  for s in on0 if s in anchors}
+            tips = [v["tip"] for v in extend_ends(adj, xy, named_v, c0, st, st_tree, st_ids,
+                                                  net, net_tree, net_ids).values()]
+            ends_here = [(sid, v) for sid, v in ends_here
+                         if not any(dist_m(*xy[v], *xy[t]) <= CONNECT_KM * 1000 + 50
+                                    for t in tips)]
+        for _try in range(8):
+            with_ends = defaultdict(set, {s: set(a) for s, a in anchors.items()})
+            for sid, v in ends_here:
+                with_ends[sid].add(v)
+            if not ends_here or len(with_ends) < 2:
+                break
+            got = trace(with_ends, ends_here)
+            forked = pieces.end_forks(got[0], ends_here, "c")
+            if not forked:
+                # An end whose section lacks its evidence goes, and the line is traced again
+                # without it: where the end split a section (怀衡线's junction on 渝怀线's
+                # track between 铜仁 and 怀化), the section between the two stations comes back.
+                failed = [k for k, (ok, _s) in got[2].items() if not ok and k in got[0]]
+                if not failed:
+                    sections, used, pax_share, fr = got
+                    anchors = with_ends
+                    break
+                ends_ids = {f"c{s}" for s, _v in ends_here}
+                for k in failed:
+                    row = (name, st[int(k[0][1:])]["name"], st[int(k[1][1:])]["name"],
+                           round(got[0][k]["km"], 1), got[2][k][1])
+                    (junc_drop if k[0].startswith("c-") or k[1].startswith("c-")
+                     else st_end_drop).append(row)
+                # the junction of a failed section to one, else its station end (渝怀线's
+                # station end 怀化 stays when the junction beside it goes)
+                bad = {x for k in failed
+                       for x in (k if not any(y.startswith("c-") for y in k)
+                                 else [y for y in k if y.startswith("c-")])
+                       if x in ends_ids}
+                ends_here = [(s, v) for s, v in ends_here if f"c{s}" not in bad]
                 continue
-            nodes, km = got
-            keep = [n for i, n in enumerate(nodes) if n > 0 or i == 0 or i == len(nodes) - 1]
-            steps = list(zip(nodes[:-1], nodes[1:]))
-            on_fast = sum(dist_m(*xy[u], *xy[v]) for u, v in steps
-                          if ((u, v) if u < v else (v, u)) in fast)
-            on_slow = sum(dist_m(*xy[u], *xy[v]) for u, v in steps
-                          if ((u, v) if u < v else (v, u)) in slow)
-            if km and on_slow / 1000 >= FREIGHT_SHARE * km:
-                # Between two passenger stations over track OSM tags freight-only. Kept: two
-                # stations 12306 sells tickets to outweigh the tag (胶济线 is 65% freight-tagged
-                # and has 济南, 淄博, 潍坊, 高密 on it). A freight avoiding line beside the
-                # passenger route goes as a bypass instead (below). Logged.
-                cut_freight.append((name, st[a]["name"], st[b]["name"], round(km, 1)))
-            sections[(f"c{a}", f"c{b}")] = {
-                "km": km, "geom": [centre[a]] + [xy[n] for n in keep] + [centre[b]],
-                "fast": on_fast / 1000 >= 0.5 * km if km else False}
+            for k in forked:
+                fork_log.append((name, st[int(k[0][1:])]["name"], st[int(k[1][1:])]["name"],
+                                 round(got[0][k]["km"], 1)))
+            bad = {x for k in forked for x in k}
+            ends_here = [(s, v) for s, v in ends_here if f"c{s}" not in bad]
+        cut_freight.extend(fr)
+        centre = {s: tuple(np.mean([xy[a] for a in ans], axis=0)) for s, ans in anchors.items()}
+        if not sections:
+            dropped.append((name, len(anchors)))
+            continue
+        for k, (ok, share) in pax_share.items():
+            if k in sections:
+                row = (name, st[int(k[0][1:])]["name"], st[int(k[1][1:])]["name"],
+                       round(sections[k]["km"], 1), share)
+                if k[0].startswith("c-") or k[1].startswith("c-"):
+                    (junc_log if ok else junc_drop).append(row)
+                else:
+                    (st_end_log if ok else st_end_drop).append(row)
+                if not ok:
+                    del sections[k]
         for k, ratio in bypasses(sections):
             v = sections.pop(k)
             cut_bypass.append((name, st[int(k[0][1:])]["name"], st[int(k[1][1:])]["name"],
@@ -1205,10 +1518,12 @@ def build(path, log):
         ext = extend_ends(adj, xy, named_v, {s: centre[s] for s in on_line if s in centre},
                           st, st_tree, st_ids, net, net_tree, net_ids)
         for (a, b), v in ext.items():
+            v.pop("tip", None)
             if (f"c{b}", f"c{a}") not in sections:
                 sections[(f"c{a}", f"c{b}")] = v
                 end_log.append((name, st[a]["name"], st[b]["name"], round(v["km"], 1)))
-        if not sections:
+        if not sections or not any(int(s[1:]) >= 0 for k in sections for s in k) \
+                and name not in curves:
             dropped.append((name, len(anchors)))
             continue
 
@@ -1240,9 +1555,15 @@ def build(path, log):
             "display": walk_order(sections.keys()),
             "sections": [[a, b, round(v["km"], 3)] for (a, b), v in sections.items()],
         })
+        served = [f"{a}|{b}" for a, b in sections if int(a[1:]) < 0 or int(b[1:]) < 0]
+        if served:
+            lines[-1]["served_sections"] = served
         geoms[lid] = {f"{a}|{b}": [[round(x, 5), round(y, 5)] for x, y in v["geom"]]
                       for (a, b), v in sections.items()}
 
+    pieces.drop_dangling(lines, stations, geoms, lambda x: x.startswith("c-"), JUNCTION_SNAP_M,
+                         lambda m: log("CN:" + m))
+    name_junctions(lines, stations, geoms, st, st_ids, st_tree)
     if not only:
         border_pieces(lines, stations, geoms, net, net_tree, net_ids, log)
 
@@ -1279,6 +1600,22 @@ def build(path, log):
     log(f"CN: {len(end_log)} sections carry a line on from where its named track stops to the "
         f"passenger station it stops short of ({sum(g[3] for g in end_log):,.0f} km): "
         + "; ".join(f"{l} {a}-{b} {k}" for l, a, b, k in end_log))
+    log(f"CN: {len(junc_log)} sections to a junction where a line's track ends on another "
+        f"line's, on track tagged for passenger trains (served_sections; "
+        f"{sum(g[3] for g in junc_log):,.0f} km): " + "; ".join(
+            f"{l} {a}-{b} {k} ({p})" for l, a, b, k, p in junc_log))
+    log(f"CN: {len(junc_drop)} sections to a junction left out, under {CN_PAX_SHARE} of them on "
+        f"track tagged for passenger trains, or mostly freight-only "
+        f"({sum(g[3] for g in junc_drop):,.0f} km): " + "; ".join(
+            f"{l} {a}-{b} {k} ({p})" for l, a, b, k, p in junc_drop))
+    log(f"CN: {len(st_end_log)} sections carry a line on to another line's passenger station "
+        f"where its track ends on that line ({sum(g[3] for g in st_end_log):,.0f} km): "
+        + "; ".join(f"{l} {a}-{b} {k}" for l, a, b, k, _p in st_end_log))
+    log(f"CN: {len(st_end_drop)} such sections left out, OSM tagging half or more of them "
+        f"freight-only ({sum(g[3] for g in st_end_drop):,.0f} km): " + "; ".join(
+            f"{l} {a}-{b} {k} ({p})" for l, a, b, k, p in st_end_drop))
+    log(f"CN: {len(fork_log)} sections to a line end left out, the end being off a fork of the "
+        f"line (pieces.end_forks): " + "; ".join(f"{l} {a}-{b} {k}" for l, a, b, k in fork_log))
     big = sorted((d for d in dropped if d[1] < 2), key=lambda d: d[0])
     log(f"CN: {len(dropped)} line names built no line (under two passenger stations, or none "
         f"joined): {' '.join(n for n, _k in big[:300])}")
@@ -1306,9 +1643,10 @@ UNROUTED_COST = 1.0
 OWN_COST = 0.5
 SLOW_COST = 4.0
 KEEP_WHOLE = {
-    # OSM's track breaks at 烟台南 (121.38 E): the named track stops 0.8 km either side of the
-    # station and its unnamed station roads join neither side, so the nearest track joining
-    # 桃村北 and 牟平 is 284 km round by 桃威线 and 蓝烟线
+    # The track breaks at 烟台南 (121.38 E): the station closed on 2025-10-28 to be rebuilt
+    # (opening planned 2027-06-30), and OSM has had its whole track layout as railway=abandoned
+    # since 2025-11-28, so the nearest track joining 桃村北 and 牟平 is 284 km round by 桃威线
+    # and 蓝烟线. Whole, so the pieces join again under one id when the new station is mapped.
     "青荣城际线",
 }
 # Never bridged, split instead. 成昆线's two pieces are what is left of the old line (成都 -

@@ -23,7 +23,10 @@ WHO OWNS A DRAWN WAY (the ways build_tiles draws), in this order:
      had gone to Keikyu and the Shinkansen, whose N02 lines were drawn nearer than JR's own.
   2. Station throats: a way no register line passed for, used only by operating patterns
      (OSM lines whose route ways are mostly register track), lying mostly within THROAT_M of a
-     register line of its kind, goes to the nearest such line.
+     register line of its kind, goes to the nearest such line. Likewise a way only named
+     trains run over (a Shinkansen tunnel N02 draws 65-106 m off), when they run mostly over
+     register track, and only onto a line whose high-speed flag agrees, measured along the
+     whole line, that the way's own name names or that owns a way touching it (2026-12-07).
   3. The register line an OSM twin was merged into, where that twin's relation used the way.
   4. One OSM line, not a named train, whose route relation uses the way, by the fixed rule.
   5. Nobody: only named trains run there, nothing does, or the way lies abroad: the
@@ -87,6 +90,7 @@ TIE_M = 8.0               # register lines this close to a way are "on its rails
 SAME_RAILS_M = 8.0
 OWN_TRAMLIKE = {"tram", "light_rail", "subway"}
 THROAT_M, THROAT_SHARE, PATTERN_REG_SHARE = 150.0, 0.6, 0.6
+NAMED_NEAR_M = 65.0       # a way named for a register line of its operator goes to it within this (jp)
 ABROAD_M = 150.0
 WATER_REACH_DEG = 0.3     # a way over water goes with the nearest land within this (abroad_mask)
 # A line's two directions (directional_pairs): the other direction's track lies within PAIR_M
@@ -212,7 +216,7 @@ class Sec:
 
 def run(region, lines, geoms, route_users, stations, log, state=None, built_regions=None,
         variants=None):
-    from build_model import kind_family, norm_line_name, WAY_MIN_FRAC
+    from build_model import kind_family, norm_line_name, way_line_names, WAY_MIN_FRAC
     import time
     t_start = time.time()
 
@@ -351,15 +355,14 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
     off = np.concatenate([[0], np.cumsum(np.bincount(seg_w, minlength=nW))]).astype(np.int64)
     W_nodes = [alln[start[j]:start[j] + cnt[j]] for j in range(nW)]
     W_kind = state["wkind"]
-    W_hs, W_names, W_tracks, W_op, W_layer = [], [], [], [], []
+    W_hs, W_names, W_alias, W_tracks, W_op, W_layer = [], [], [], [], [], []
     for wid in wids:
         tags = ways[wid][0]
         W_layer.append(str(tags.get("layer") or "0").strip())
         W_hs.append(tags.get("highspeed") == "yes")
         W_op.append(op_key(tags.get("operator")))
-        name = tags.get("name")
-        W_names.append({norm_line_name(p, tags.get("operator", ""))
-                        for p in re.split(r"[・;/]", name) if p.strip()} if name else set())
+        W_names.append(way_line_names(region, tags))
+        W_alias.append(way_line_names(region, tags, only_aliases=True))
         try:
             W_tracks.append(min(4, max(1, int(str(tags.get("tracks", "1")).split(";")[0]))))
         except ValueError:
@@ -526,6 +529,57 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
         f"fixed rule (register lines drawn on the same rails); {n_own_op} given to their "
         f"tagged operator's line over another operator's nearer one")
 
+    # -------------------------------------------------- 1b. a freight line's name, a little wider
+    # Japan only (OPERATOR_TAG_REGIONS: the operator tag is trusted there). A way named for a
+    # register line's freight tracks (rules/jp.py way_name_aliases: 山手貨物線 names 山手線), of
+    # the operator its tag names, of its kind and not disagreeing on high speed, lying along
+    # that line (WAY_MIN_FRAC within NAMED_NEAR_M), goes to it even where step 1 found it
+    # beyond 40 m or gave it to a nearer line. South of 新宿 the 山手貨物線 lies 40-60 m from
+    # N02's 山手線 and 11-46 m from its 中央線, so a Saikyo ride credited the Chuo Line (user
+    # report 2026-12-07). Only for the freight names: tried for every way's own name on the
+    # ab.py trial, it moved 228 km in Japan, the Tohoku Shinkansen's station tracks to the
+    # Tohoku Line among them, as OSM's name tags are loose at junctions and stations.
+    n_named_near, km_named_near = 0, 0.0
+    if region in OPERATOR_TAG_REGIONS:
+        lines_of_key = defaultdict(list)
+        for li, l in enumerate(lines):
+            if l.get("src", "osm") != "osm":
+                lines_of_key[norm_line_name(l["name"], l.get("operator", ""))].append(li)
+        for j in range(nW):
+            if status[j] not in (0, 1) or not W_alias[j] or not W_op[j]:
+                continue
+            cur = int(owner[j])
+            if cur >= 0 and norm_line_name(lines[cur]["name"],
+                                           lines[cur].get("operator", "")) in W_names[j]:
+                continue
+            sc = W_sc[j]
+            best = None
+            for li in {x for n in W_alias[j] for x in lines_of_key.get(n, ()) if x != cur}:
+                l = lines[li]
+                if op_key(l.get("operator")) != W_op[j]:
+                    continue
+                if kind_family(l["kind"]) != kind_family(W_kind[j]):
+                    continue
+                gs = [secs[g].geom for g in by_line.get(li, ())
+                      if sec_hs.get(g) is None or bool(sec_hs[g]) == W_hs[j]]
+                gs = [g for g in gs if g.distance(W_geo[j]) <= NAMED_NEAR_M * sc]
+                if not gs:
+                    continue
+                area = shapely.union_all([g.buffer(NAMED_NEAR_M * sc, quad_segs=2) for g in gs])
+                share = W_geo[j].intersection(area).length / max(W_geo[j].length, 1e-9)
+                if share < WAY_MIN_FRAC:
+                    continue
+                mid = W_geo[j].interpolate(0.5, normalized=True)
+                dd = min(g.distance(mid) for g in gs)
+                if best is None or dd < best[0]:
+                    best = (dd, li)
+            if best:
+                owner[j], status[j] = best[1], 1
+                n_named_near += 1
+                km_named_near += W_len[j] / 1000
+        say(f"{n_named_near} ways ({km_named_near:.1f} km) given to the register line their own "
+            f"name and operator tag name, within {NAMED_NEAR_M:.0f} m")
+
     # -------------------------------------------------- route users
     users = {}
     line_ways = defaultdict(list)
@@ -584,18 +638,72 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
         tot = sum(W_len[j] for j in js)
         regk = sum(W_len[j] for j in js if status[j] == 1)
         reg_share[lid] = regk / tot if tot else 0.0
+    def names_of(l):
+        """The names a way's name tag may give register line l: its own, and the same after
+        its operator (北陸鉄道浅野川線 for 北陸鉄道's 浅野川線, where the way has no operator
+        tag for norm_line_name to take off)."""
+        k = norm_line_name(l["name"], l.get("operator", ""))
+        op = (l.get("operator") or "").strip()
+        return {k, op + k} if op else {k}
+    reg_keys = set().union(*(names_of(l) for l in reg_lines)) if reg_lines else set()
+
+    def named_throat(j, buf, sc):
+        """The register lines a way only named trains run over lies along, as
+        [(not named by the way, metres, line index)], or None where the way's own name names
+        a register line not among them (OSM's Lyon - Marseille via Grenoble beside the
+        Paris - Marseille line: leave it). As the throat rule and stricter, since a named
+        train is evidence of nothing but itself: the high-speed flag must not disagree, and
+        the share within THROAT_M is of the line (its sections' buffers together, as step 1
+        sums them, so a long way through a station counts whole)."""
+        by = defaultdict(list)
+        for i in rtree.query(buf):
+            s = secs[rsec[i]]
+            if kind_family(lines[s.li]["kind"]) != kind_family(W_kind[j]):
+                continue
+            hs = sec_hs.get(s.gid)
+            if hs is not None and bool(hs) != W_hs[j]:
+                continue
+            by[s.li].append(s.geom)
+        ok = []
+        for li, gs in by.items():
+            area = shapely.union_all([g.buffer(THROAT_M * sc, quad_segs=2) for g in gs])
+            share = W_geo[j].intersection(area).length / max(W_geo[j].length, 1e-9)
+            if share >= THROAT_SHARE:
+                dd = min(g.distance(wmid[j]) for g in gs)
+                l = lines[li]
+                ok.append((not (names_of(l) & W_names[j]), dd, li))
+        if not ok or (W_names[j] & reg_keys and all(n for n, _d, _l in ok)):
+            return None
+        return ok
+
     n_throat, km_throat = 0, 0.0
+    n_named, km_named = 0, 0.0
+    pending = {}                       # named-train-only way -> its candidates (named_throat)
     if rtree is not None:
         for j in range(nW):
             if owner[j] >= 0 or status[j] == 6:
                 continue
             us = [k for k in users.get(j, ()) if not byid[k].get("service")]
+            # TRACK ONLY NAMED TRAINS RUN OVER (user report 2026-12-07): the Nozomi through
+            # the tunnel north of Atami, 3.2 km a bore, which N02 draws 65-106 m off, outside
+            # step 1's 40 m; owned by nobody, so a Nozomi ride left Odawara - Atami at 83%. Such
+            # a way goes to the register line it lies along when every named train on it runs
+            # mostly over register track (PATTERN_REG_SHARE, as for patterns), so a railway
+            # flagged a train (嵯峨野観光鉄道) is never pulled onto the JR line beside it.
+            named_only = not us
+            if named_only:
+                us = list(users.get(j, ()))
             if not us or any(byid[k].get("src", "osm") != "osm" for k in us):
                 continue
             if min(reg_share.get(k, 0.0) for k in us) < PATTERN_REG_SHARE:
                 continue
             sc = W_sc[j]
             buf = W_geo[j].buffer(THROAT_M * sc, quad_segs=2)
+            if named_only:
+                got = named_throat(j, buf, sc)
+                if got:
+                    pending[j] = got
+                continue
             best = None
             for i in rtree.query(buf):
                 s = secs[rsec[i]]
@@ -615,8 +723,53 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
                 owner[j], status[j] = best[1], 2
                 n_throat += 1
                 km_throat += W_len[j] / 1000
+    # The named-train-only ways, last, and only onto a line the way joins: one its own name
+    # names, or one owning a way that touches it. In rounds, so a tunnel cut into several ways
+    # is taken from its portals inwards. Without the touch, track a named train runs on beside
+    # a register line it never joins went to that line: Le Shuttle's terminal at Folkestone
+    # beside High Speed 1 (gb's register has no high-speed flag to keep them apart), 0.9 km
+    # of which the touch kept back (tools/ab.py jp de fr gb tw, 2026-12-07).
+    if pending:
+        nodes_sorted = np.argsort(alln, kind="stable")
+        alln_sorted = alln[nodes_sorted]
+
+        def touching(j):
+            """Way indices sharing a node with way j's two ends."""
+            out = set()
+            for n in (W_nodes[j][0], W_nodes[j][-1]):
+                a = np.searchsorted(alln_sorted, n, side="left")
+                b = np.searchsorted(alln_sorted, n, side="right")
+                out.update(int(x) for x in way_of[nodes_sorted[a:b]])
+            out.discard(j)
+            return out
+        while True:
+            took = {}
+            for j, ok in pending.items():
+                if owner[j] >= 0:
+                    continue
+                # Better a line owning the track the same trains run on next, then any line
+                # owning a way it touches: south of 新宿 the Nikko trains' unnamed ways touch
+                # both the 山手貨物線 (山手線) they come from and the 中央線's.
+                mine = users.get(j, set())
+                tk = [k for k in touching(j) if status[k] in (1, 2, 3)]
+                fit = []
+                for tch in ({int(owner[k]) for k in tk if users.get(k, set()) & mine},
+                            {int(owner[k]) for k in tk}):
+                    fit = [c for c in ok if not c[0] or c[2] in tch]
+                    if fit:
+                        break
+                if fit:
+                    took[j] = min(fit)[2]
+            for j, li in took.items():
+                owner[j], status[j] = li, 2
+                n_named += 1
+                km_named += W_len[j] / 1000
+            if not took:
+                break
     say(f"station throats: {n_throat} ways ({km_throat:.1f} km) used only by operating "
-        f"patterns, within {THROAT_M:.0f} m of a register line, given to it")
+        f"patterns, within {THROAT_M:.0f} m of a register line, given to it; {n_named} ways "
+        f"({km_named:.1f} km) only named trains run over, given to the register line they "
+        f"lie along")
 
     # -------------------------------------------------- 3, 4. twins, then OSM lines
     n_twin = 0

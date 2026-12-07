@@ -1152,6 +1152,11 @@ def country_rules(region):
             keeps a one-way loop's two arms apart (Paris Métro 10 at Auteuil, Dublin's Luas
             at O'Connell Street). Default: on, everywhere since 2026-12-02 (fr only before);
             False snaps every station within STOP_SNAP_M.
+      way_name_aliases(names) -> set
+            More register-line names for a drawn way, from its own (norm_line_name'd) name
+            tags, added to them in way_line_names: Japan's 山手貨物線 also names 山手線.
+            Only decides among the register lines the way's geometry already allows.
+            Default: none.
 
     Returns the module, or None where the country has no file.
     """
@@ -1508,6 +1513,22 @@ def norm_line_name(name, operator=""):
     # sides, so it can only add a match; on jp, ch, kr and tw it added none.
     s = re.sub(r"\s*[-–]\s*", " ", s)
     return s
+
+
+def way_line_names(region, tags, only_aliases=False):
+    """The register-line names a drawn way's own name tag gives it (norm_line_name form), for
+    register_way_lines and ownership.run, where a way's name settles which register line among
+    those its geometry allows owns it. A name tag can list several lines: 海峡線・北海道新幹線.
+    A country's rules may add names (way_name_aliases): Japan's X貨物線 also names X線.
+    With only_aliases, just the names the rules added."""
+    name = tags.get("name")
+    if not name:
+        return set()
+    out = {norm_line_name(p, tags.get("operator", "")) for p in re.split(r"[・;/]", name)
+           if p.strip()}
+    alias = getattr(country_rules(region), "way_name_aliases", None)
+    more = (alias(out) - out) if alias else set()
+    return more if only_aliases else out | more
 
 
 # The register and OSM do not call the same company the same thing, and neither string
@@ -3004,9 +3025,7 @@ def register_way_lines(region, lines, geoms, log):
         wkind.append(kind)
         wgeo.append(g)
         whigh.append(tags.get("highspeed") == "yes")
-        # A way's own name tag, which can list several lines: 海峡線・北海道新幹線.
-        wnames.append({norm_line_name(p, tags.get("operator", ""))
-                       for p in re.split(r"[・;/]", tags.get("name") or "") if p.strip()})
+        wnames.append(way_line_names(region, tags))
     tree = STRtree(wgeo)
 
     family = kind_family
