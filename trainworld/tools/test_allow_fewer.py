@@ -66,6 +66,8 @@ class AllowFewer(unittest.TestCase):
         self.assertFalse(tasks.wants_start(tgt - 1, 3, allowed=True))
         self.assertFalse(tasks.wants_start(lo, 20, allowed=True))   # a standing reason quiets the spare-cores ask
         self.assertFalse(tasks.wants_start(tgt - 1, sp + 1, allowed=True))
+        self.assertFalse(tasks.wants_start(tgt, sp + 1, allowed=True))   # above target: spare cores quieted too
+        self.assertFalse(tasks.wants_start(mx - 1, 20, allowed=True))
         self.assertTrue(tasks.wants_start(0, 20, allowed=True))
         self.assertFalse(tasks.wants_start(tgt, None))
         self.assertEqual(tasks.wants_start(tgt, sp + 1), tgt < mx)  # spare cores start more only below the max
@@ -87,9 +89,11 @@ class AllowFewer(unittest.TestCase):
     def test_rejects_outside_range(self):
         self.set_agents(agent_names(tasks.MIN_AGENTS - 1))
         self.assertEqual(self.allow(), 1)
-        self.set_agents(agent_names(tasks.TARGET_AGENTS))
+        self.set_agents(agent_names(tasks.MAX_AGENTS))
         self.assertEqual(self.allow(), 1)
         self.assertNotIn("allow_fewer", self.r.board())
+        self.set_agents(agent_names(tasks.TARGET_AGENTS))
+        self.assertEqual(self.allow(), 0)                           # above target is in range
 
     def test_agent_set_change_invalidates(self):
         self.allow()
@@ -119,11 +123,11 @@ class AllowFewer(unittest.TestCase):
         self.assertNotIn("allow_fewer", self.r.board())
         self.assertIsNone(tasks.active_allow_fewer(r=self.r))
 
-    def test_reaching_target_clears(self):
+    def test_reaching_max_clears(self):
         self.set_agents(agent_names(tasks.MIN_AGENTS))
         self.allow()
         stored = self.r.board()["allow_fewer"]
-        target_agents = agent_names(tasks.TARGET_AGENTS)
+        target_agents = agent_names(tasks.MAX_AGENTS)
         self.set_agents(target_agents, {"allow_fewer": dict(stored, agents=target_agents)})
         self.assertIsNone(tasks.active_allow_fewer(r=self.r))
         self.r.save_board(self.r.board())

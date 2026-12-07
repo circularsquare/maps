@@ -25,9 +25,9 @@ review run) skips that gate and is never counted. Runs before a task's or tree's
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
-allow-fewer "<reason>": with MIN_AGENTS..TARGET_AGENTS-1 agents on the board, lets the Stop hook end the turn below the
-target; stored as board-live.json "allow_fewer" with the agent set, and cleared by launch, release, any change to the
-agent set, or reaching TARGET_AGENTS. Refuses a reason under 5 characters.
+allow-fewer "<reason>": with MIN_AGENTS..MAX_AGENTS-1 agents on the board, lets the Stop hook end the turn without starting
+another (below the target, and when spare cores are free); stored as board-live.json "allow_fewer" with the agent set,
+and cleared by launch, release or any other change to the agent set. Refuses a reason under 5 characters.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
@@ -253,8 +253,8 @@ def free_cores(maps_root):
 
 def wants_start(n, free, allowed=False):
     """Should another agent start: n board agents, free cores (None when unknown), allowed when an allow-fewer
-    reason stands (active_allow_fewer); it never lowers the hard floor MIN_AGENTS. A standing reason also quiets the
-    spare-cores ask: with 1-2 agents most cores are free, so that ask would otherwise always override it."""
+    reason stands (active_allow_fewer); it never lowers the hard floor MIN_AGENTS. A standing reason quiets both the
+    below-target ask and the spare-cores ask."""
     return (n < MIN_AGENTS or (not allowed and (n < TARGET_AGENTS
             or (n < MAX_AGENTS and free is not None and free > SPARE_CORES))))
 
@@ -265,10 +265,10 @@ def board_agent_names(live):
 
 def allow_fewer_stale(live):
     """True when board dict live's allow_fewer no longer holds: the agent set changed since it was given, or the
-    count is outside [MIN_AGENTS, TARGET_AGENTS)."""
+    count is outside [MIN_AGENTS, MAX_AGENTS)."""
     af = live.get("allow_fewer") or {}
     names = board_agent_names(live)
-    return af.get("agents") != names or not (MIN_AGENTS <= len(names) < TARGET_AGENTS)
+    return af.get("agents") != names or not (MIN_AGENTS <= len(names) < MAX_AGENTS)
 
 
 def active_allow_fewer(live=None, r=None):
@@ -300,14 +300,14 @@ def cmd_allow_fewer(r, a):
         return 2
     b = r.board()
     names = board_agent_names(b)
-    if not (MIN_AGENTS <= len(names) < TARGET_AGENTS):
-        print(f"allow-fewer: {len(names)} agents run; it only applies from {MIN_AGENTS} to {TARGET_AGENTS - 1} "
+    if not (MIN_AGENTS <= len(names) < MAX_AGENTS):
+        print(f"allow-fewer: {len(names)} agents run; it only applies from {MIN_AGENTS} to {MAX_AGENTS - 1} "
               f"(the floor {MIN_AGENTS} has no bypass)")
         return 1
     b["allow_fewer"] = {"reason": reason, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                         "agents": names}
     r.save_board(b)
-    print(f"allow-fewer ({len(names)}/{TARGET_AGENTS}): {reason} (clears on launch, release or {TARGET_AGENTS} agents)")
+    print(f"allow-fewer ({len(names)}/{TARGET_AGENTS}): {reason} (clears on launch or release)")
     return 0
 
 
@@ -1278,7 +1278,7 @@ def main():
     sub.add_parser("check").add_argument("--all", action="store_true",
                                          help=f"also list DECISIONS.md entries dated before {DECISIONS_LEGACY_BEFORE} over {DECISION_WORDS} words")
     af = sub.add_parser("allow-fewer")
-    af.add_argument("reason", help="why fewer than TARGET_AGENTS agents is right for now")
+    af.add_argument("reason", help="why starting no more agents is right for now")
     a = ap.parse_args()
     r = Root(a.root or main_root())
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
