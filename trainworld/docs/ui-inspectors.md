@@ -486,8 +486,8 @@ The stops (above Schedule while being edited [T-670]),
   side padding, right half for one direction and left for the other following the driving side (`rightHand`); clicking
   a half cycles that direction through both (semicircle) -> boarding only (arrow pointing in toward the line) ->
   disembarking only (arrow pointing out from the line) -> both. Manual-stop buses list every stop on the same bar
-  like trains with the same split control (on hover and while editing); auto/spaced buses show it on hover (or when set) on their
-  listed stops. The schedule panel's timetable, departures board, and station timetable mark each stop per direction; **the track chip**
+  like trains with the same split control; auto/spaced buses have it on their listed stops. In every list the circle
+  splits only on hover or where a restriction is set (`stopMarkClass`); bus lists keep the control while stops are edited. The schedule panel's timetable, departures board, and station timetable mark each stop per direction; **the track chip**
   (T-3962, `StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): on a stop between the ends
   whose two ways stop at different stations (a split's two legs, a one-track station and the platform beside it) or
   where a way could stop at another station, a small picture right after the name, 14 px tall, a stroke per

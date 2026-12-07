@@ -444,7 +444,7 @@ tag over a point states what these do there. Loops are described under each tool
 | Shift click, water | Ferry: place a waypoint (below) | none | none |
 | Shift click, track | none | Rail line: put a waypoint on that track (below) | none |
 | Left click, a waypoint's dot | none | Take the waypoint out | none |
-| Left click, a middle or the first point or stop | Delete it | Remove it | Remove it |
+| Left click, a middle or the first point or stop | Delete it (a bus Edit route not yet extending: the first point extends, below) | Remove it | Remove it |
 | Left click, the last point | Save the route (the tag says so) | Remove it | none |
 | Left click, a lone point | Nothing | Remove it | none |
 | Right click, the last point | Delete it | Nothing | Nothing |
@@ -537,7 +537,8 @@ lighter; at most 16 of each.
   joins the active end back to it by road and makes the line or saves the route ("Right click to loop back here"):
   the bus runs out, around the loop one way and back the way it came. The route is sent as a loop whose last legs are
   its first ones run backward (`bus::loop_back_at`, track-and-service.md 6.7); Edit route folds it back to the way
-  out and the loop, its last point a copy of the one it joins. The joining point acts as a closed route's first
+  out and the loop, its last point a copy of the one it joins. Extending from the first point, the way out starts at
+  the old last point instead, so the loop and the way back still run each leg as before. The joining point acts as a closed route's first
   point: a click finishes, a drag moves both copies, and deleting it or Backspace takes the closing leg off. A right
   click on any point of it stops it looping back ("Right click to stop looping back", T-3118): the closing leg goes.
   Taking out a point that leaves the loop under three legs opens it too.
@@ -554,9 +555,9 @@ lighter; at most 16 of each.
   the road stretches between them as they were (a straight one from an older save is searched again,
   red if it still finds no road). It opens in plain editing: no leg follows the pointer and a click on empty
   ground adds nothing, but points and the path drag, a click on a point deletes it, and the other gestures
-  below work. A click on the route's end (its last point; the tag says "Click to extend the route", the cursor is
-  a pointer) enters the **extend mode**, which is how a new line always starts: the leg from that end follows the
-  pointer, clicks add points, and a click on the end again finishes. **Escape** in the extend mode goes back to plain
+  below work. A click on either end of the route (the tag says "Click to extend the route", the cursor is a
+  pointer) enters the **extend mode**, which is how a new line always starts: that end becomes the active end, the leg
+  from it follows the pointer, clicks add points there, and a click on it again finishes. **Escape** in the extend mode goes back to plain
   editing (T-3366 follow-up, Anita 2026-11-13); the same button, now **Save
   route**, saves it. Finishing an edit that changed nothing closes it untouched; otherwise it redraws
   the route (final for a constructed route, which pays any longer road). A new bus line is planned
@@ -568,7 +569,7 @@ lighter; at most 16 of each.
   (none for a constructed route). Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) in the tool step the draft's
   points back and forward and leave the game's own undo alone.
 - **By touch**: a tap previews, a second tap or the check places it; a tap on the active end with
-  nothing waiting finishes, on the other end makes it active (or closes the loop, with three points).
+  nothing waiting finishes, and a tap on any other point does what a click there does.
 - **Stop spacing** (T-2885, T-2937; `StopsHead` in `ui/inspector/BusInspector.tsx`): the bus panel's Stops heading
   carries two buttons, Auto and Manual, as the schedule's Buses and Headway pair does; not on a ferry. Under Auto
   (planned or constructed line) a Stop spacing row follows with a stepper from 400 m to 100 km. Its first step,
@@ -654,8 +655,7 @@ them the route is found over the basemap's water (track-and-service.md 6.8), nev
   other end of an open route (not a loop, two ports or more) makes it the active end, so new ports go before the
   first and the pointer leg starts there; a shift click on the last port switches back, and Backspace takes back
   whichever end is active. The other end's tag adds "Shift click to extend the route from here". Waypoints waiting
-  after the last port are dropped by the switch. Mouse only; a finger has no Shift. The bus tool has the same
-  unused `head` switch and is unchanged.
+  after the last port are dropped by the switch. Mouse only; a finger has no Shift.
 - **Waypoints** (T-3809, T-3845, T-3837): a shift click on water puts a point the route passes through without stopping, so a
   player steers it through an archipelago, around a peninsula the search's box misses, or splits a leg over the 400
   km limit. On touch (no Shift key), once a port is placed, tapping open water (outside shore reach) or holding a

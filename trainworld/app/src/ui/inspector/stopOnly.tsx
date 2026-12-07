@@ -34,6 +34,10 @@ function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly })
   );
 }
 
+/** The classes of a stops-list row for its mark (style-inspector.css), the same in every list: the plain dot, split
+ * only for a stop that is set one way, or under the pointer where a click can set it. */
+export const stopMarkClass = (packed: number, editable: boolean): string => (editable ? " has-split" : "") + (packed ? " is-split" : "");
+
 /** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
  * In right-hand driving, going up the list is on the right and going down is on the left; left-hand flips them. */
 export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, shared, onSet }: {
@@ -47,6 +51,7 @@ export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, shared
   onSet: (packed: number, run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
   const rh = rightHand.value;
+  if (!editable && !packed) return null;
   const downRun: 0 | 1 = flip ? 1 : 0;
   const upRun: 0 | 1 = (1 - downRun) as 0 | 1;
   const leftRun: 0 | 1 = rh ? downRun : upRun;

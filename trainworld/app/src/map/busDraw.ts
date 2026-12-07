@@ -11,7 +11,7 @@
 // (`begin(line, ...)`) finishing redraws it (`busRoute`), else it makes the line (`addBusLine`).
 //
 // The clicked points are handles (docs/ui-building.md "Drawing a bus line"): new points go on at the
-// active end (either end; a click on the other one switches), a drag moves a point and re-searches
+// active end (in an edit, whichever end was clicked to extend from), a drag moves a point and re-searches
 // the legs either side, a click on one deletes it (T-3109; a finger: drag, tap to delete). A click on the active
 // end, a double click on empty ground, Enter, Escape or the Save/Make button finishes a new route; Escape drops an edit as a whole.
 // A right click (a finger: hold, T-1517) loops (T-3109): on the other end, with three points or more, it closes the
@@ -138,7 +138,7 @@ export class BusDraw {
   /** new points go before the first (true) or after the last */
   private head = false;
   /** the extend mode: a leg follows the pointer and a click adds a point. A new line is always in it; an edit
-   * starts without and enters it by a click on the route's end (Escape leaves it). */
+   * starts without and enters it by a click on either end of the route (Escape leaves it). */
   private extend = true;
   readonly roads: BusRoads;
   /** changes whenever the corners or their legs do */
@@ -947,13 +947,13 @@ export class BusDraw {
     void this.add({ lng: e.lngLat.lng, lat: e.lngLat.lat });
   }
 
-  /** In an edit that is not extending, the route's end: a click there starts extending. */
+  /** In an edit that is not extending, either end of the route: a click there starts extending from it. */
   private opensExtend(i: number): boolean {
-    return !this.extend && !this.looped() && this.pts.length >= 2 && i === this.endIndex();
+    return !this.extend && !this.looped() && this.pts.length >= 2 && (i === 0 || i === this.pts.length - 1);
   }
 
   /** A click on a point (T-3109): the active end, or where a loop closes, finishes; any other point is deleted.
-   * Not extending, a click on the end starts extending instead. */
+   * Not extending, a click on either end starts extending there instead. */
   private handleClick(i: number) {
     const n = this.pts.length;
     if (n < 2) return;
@@ -962,6 +962,7 @@ export class BusDraw {
       return this.rightClick(i);
     }
     if (this.opensExtend(i)) {
+      this.head = i === 0;
       this.extend = true;
       this.touchAt = null;
       return this.changed();
@@ -1012,15 +1013,9 @@ export class BusDraw {
    * back. Refused with the reason when the roads do not reach. */
   private async loopBack(i: number) {
     if (this.busy) return;
-    if (this.head) {
-      // the route turned round, so the active end is its last point
-      this.pts.reverse();
-      this.legs = this.legs.reverse().map(reversedLeg);
-      i = this.pts.length - 1 - i;
-      this.head = false;
-      this.rev++;
-    }
-    const a = this.pts[this.pts.length - 1], b = this.pts[i];
+    const head = this.head, end = this.endPt()!, join = this.pts[i];
+    // the new leg runs the way the route does: into the first point, or out of the last
+    const [a, b] = head ? [join, end] : [end, join];
     let leg = this.roads.leg(a, b);
     if (!leg.ready) {
       this.busy = true;
@@ -1029,12 +1024,20 @@ export class BusDraw {
       } finally {
         this.busy = false;
       }
-      if (tool.peek() !== "bus" || this.pts[this.pts.length - 1] !== a || this.pts[i] !== b) return;
+      if (tool.peek() !== "bus" || this.endPt() !== end || this.pts[i] !== join) return;
     }
     if (!leg.ready) return void say(notLoaded(), true);
     if (leg.refused) return void say(refusalSay(leg.refused), true);
-    this.pts.push(b);
-    this.legs.push(leg);
+    if (head) {
+      // a looped route is kept as way out, then loop: here the way out starts at the old last point, so the loop
+      // and the way back still run each leg as before (a stop's boarding only is by direction)
+      this.pts = [...this.pts.slice(i).reverse(), ...this.pts.slice(0, i + 1)];
+      this.legs = [...this.legs.slice(i).reverse().map(reversedLeg), leg, ...this.legs.slice(0, i)];
+      this.head = false;
+    } else {
+      this.pts.push(join);
+      this.legs.push(leg);
+    }
     playBuild("snap");
     this.rev++;
     this.changed(true);

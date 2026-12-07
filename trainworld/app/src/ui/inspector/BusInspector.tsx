@@ -33,7 +33,7 @@ import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
-import { SplitStopDot } from "./stopOnly";
+import { SplitStopDot, stopMarkClass } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
@@ -521,11 +521,11 @@ export function BusInspector({ id }: { id: string }) {
           {loopOnce && <li class="loop-end top" aria-hidden="true" />}
           {handShown.map((i) => {
             const s = bus.stops[i], sid = String(s.id), isStation = s.station >= 0;
-            const only = st.stopOnly?.[sid] ?? 0, split = editingStops || only !== 0;
+            const only = st.stopOnly?.[sid] ?? 0;
             const canRemove = editingStops && bus.stops.length >= 3 && i !== bus.stops.length - 1 && !(st.loop && i === 0);
             const nm = labelOf(i);
             return (
-              <li key={i} class={(isStation ? "xfer" : "") + " has-split" + (split ? " is-split" : "")}>
+              <li key={i} class={(isStation ? "xfer" : "") + stopMarkClass(only, true)}>
                 <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
                   onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />
                 <span class="grow">
@@ -557,7 +557,7 @@ export function BusInspector({ id }: { id: string }) {
           const dot = <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
             onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />;
           return r.kind === "named" ? (
-            <li class={"named has-split" + (only ? " is-split" : "")}>
+            <li class={"named" + stopMarkClass(only, true)}>
               <i class="bs-mk" />
               {dot}
               <span class="grow">
@@ -566,7 +566,7 @@ export function BusInspector({ id }: { id: string }) {
               </span>
             </li>
           ) : (
-            <li class={r.kind + " has-split" + (only ? " is-split" : "")}>
+            <li class={r.kind + stopMarkClass(only, true)}>
               <i class={"bs-mk " + r.kind} />
               {dot}
               <span class="grow">
