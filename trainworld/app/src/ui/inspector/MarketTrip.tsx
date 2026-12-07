@@ -15,8 +15,7 @@ import { fareScale } from "../../game/income";
 import { moneyState } from "../../game/money";
 import { modeColours } from "../../game/palette";
 import { PERIODS } from "../../game/periods";
-import { intercityDemand, intercityPlaceName } from "../../game/demand";
-import { pairFigures as pairOf, type PairTrips } from "../../game/corridorFigures";
+import { intercityPlaceName } from "../../game/demand";
 import { baseFareOf, marketKinds, peopleOf, plannedFirstWait, routeTerms, tripPeriod, wholePeople, type MarketEnd, type MarketPeriod, type MarketShown, type TripRoute } from "../../game/trip";
 import { shownDayPhrase } from "../../game/ui";
 import { linesById, stationNames, world } from "../../game/world";
@@ -168,13 +167,6 @@ function PlaneRows({ f: f0, km, w }: { f: FlightCost; km: number; w: number }) {
   );
 }
 
-/** Two places' longer trips a day both ways as the solve split them (game/corridorFigures.ts); null
- * with none, and while their rows are asked (T-2136: shown as they land). */
-function pairFigures(a: number, b: number): PairTrips | null {
-  const c = intercityDemand.value?.corridors;
-  return c ? pairOf(c, a, b) ?? null : null;
-}
-
 /** The bar and rows of a market panel's modes: `parts` are mode, share and colour. `of` finishes each hover. */
 function ModeRows({ parts, of }: { parts: [ModeId, number, string][]; of: string }) {
   const modeOf = (m: ModeId, v: number) => tr("tripText.modeOf", { mode: modeName(m), share: pctShare(v), of });
@@ -191,22 +183,6 @@ function ModeRows({ parts, of }: { parts: [ModeId, number, string][]; of: string
         ))}
       </ul>
     </div>
-  );
-}
-
-/** T-1148: the two places' trips by mode, under the selection's own. */
-function PairModes({ pair, near, far, day }: { pair: { trips: number; rail: number; air: number; car: number }; near: number; far: number; day: string }) {
-  const n = peopleOf(pair.trips);
-  const model = [pair.rail / pair.trips, pair.air / pair.trips, pair.car / pair.trips];
-  const whole = wholePeople(model, n).map((p) => p / n);
-  const ends = { a: intercityPlaceName(near), b: intercityPlaceName(far), day };
-  const c = modeColours();
-  const parts = ([["train", whole[0], c.train], ["plane", whole[1], c.other], ["car", whole[2], c.drive]] as [ModeId, number, string][]).filter(([m, v]) => m === "train" || v > 0);
-  return (
-    <>
-      <div class="h">{tr("marketTrip.betweenPlaces")}<span class="right muted small" data-tip={tr("marketTrip.pairTip", { amount: exact(pair.trips), ...ends })}>{tr("marketTrip.tripsCount", { amount: count(pair.trips) })}</span></div>
-      <ModeRows parts={parts} of={tr("marketTrip.pairOf", { amount: count(pair.trips), ...ends })} />
-    </>
   );
 }
 
@@ -403,8 +379,6 @@ export function MarketTrip({ m }: { m: MarketShown }) {
   const cross = marketRowsReady.value ? crossingSet(ends) : null;
   const startCountry = marketRow(m.end === "work" && one >= 0 ? one : ends.near)?.country;
   const carParts = cross && Number.isFinite(t.carPerceived) ? carPartsOf(t.km, t.carPerceived, cross.crossings, cross.drive, travelWeight(startCountry), pairCarUsd(marketRow(ends.near), one >= 0 ? marketRow(one) : null), t.driveMin, t.roadKm) : null;
-  // T-1148: from a selection or a 6 km area, the whole places' trips as the solve split them, beside it
-  const pair = one >= 0 && !(m.near && m.near.gid < 0) ? pairFigures(ends.near, one) : null;
   const bare = m.unbuilt ?? [];
   // i18n-ignore: select option names
   const noKind = bare.length === 1 ? "one" : bare.length === 2 && one >= 0 ? "either" : "many";
@@ -465,6 +439,8 @@ export function MarketTrip({ m }: { m: MarketShown }) {
           {known ? tr("tripText.apartAfter", { head: tripsDay, distance: roughDistance(1000 * t.km) }) : tripsDay}
         </p>
       )}
+      {!closed && cLegs >= 0.5 && <CommuteModes legs={cLegs} rail={cRail} day={day} who={commuters} />}
+      {!closed && eLegs >= 0.5 && <EverydayModes legs={eLegs} rail={eRail} walk={eWalk} day={day} />}
       {!closed && others && all >= 0.5 && (
         <div class="h">{tr("marketTrip.interCity")}<span class="right muted small" data-tip={longerTip}>{tr("marketTrip.tripsCount", { amount: count(all) })}</span></div>
       )}
@@ -482,9 +458,6 @@ export function MarketTrip({ m }: { m: MarketShown }) {
           </ul>
         </div>
       )}
-      {pair && <PairModes pair={pair} near={ends.near} far={one} day={day} />}
-      {!closed && cLegs >= 0.5 && <CommuteModes legs={cLegs} rail={cRail} day={day} who={commuters} />}
-      {!closed && eLegs >= 0.5 && <EverydayModes legs={eLegs} rail={eRail} walk={eWalk} day={day} />}
       <div class="h">{tr("tripText.byTrain")}<span class="right muted small" data-tip={pooled ? tr("marketTrip.trainOthersTip", { period: periodLow, picked: tripPeriod.value !== null }) : repTip}>{pooled ? period : tr("marketTrip.interCityPeriod", { period: periodLow })}</span></div>
       {t.why || !main || !tm ? <p class="muted">{noStation || noRailText(t.why)}</p> : (
         <>

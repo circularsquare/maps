@@ -126,21 +126,6 @@ export function placeFigures(c: Corridors, place: number): [number, PlaceTrips][
   return [...byPlace].filter(([, p]) => p.all > 0).sort((a, b) => b[1].all - a[1].all);
 }
 
-export interface PairTrips { trips: number; rail: number; air: number; car: number; none: number }
-/** Two places' longer trips a day both ways as the solve split them (the corridor's, commutes
- * between the zones left out); null with none, undefined while the rows are asked. */
-export function pairFigures(c: Corridors, a: number, b: number): PairTrips | null | undefined {
-  if (a === b) return null;
-  const r = rowsOf(c, a);
-  if (!r) return undefined;
-  let out: PairTrips | null = null;
-  eachCorridor(c, r, (x, y) => (x === a && y === b) || (x === b && y === a), (_, __, f) => {
-    const trips = f.trips - f.commutes, rail = f.rail - f.commuteRail;
-    if (trips > 0) out = { trips, rail, air: f.air, car: Math.max(0, f.car - (f.commutes - f.commuteRail - f.commuteNone)), none: f.none - f.commuteNone };
-  });
-  return out;
-}
-
 /** T-378: the shares of the longer trips not by rail that fly and that drive on each corridor with
  * place `own`, 2 per place (`SumsCtx.modes`): NaN where the table has no row (a corridor with no
  * trips, whose bubbles carry none either, T-2122) or the shares are NaN (near places on two
