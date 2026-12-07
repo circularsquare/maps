@@ -1,6 +1,6 @@
 // The line inspector (SPEC 6.3, 8).
 
-import { ConstructButton } from "./ConstructButton";
+import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { applyRowGuesses } from "../../game/stopRowGuess";
@@ -1030,20 +1030,10 @@ function RailLineInspector({ id }: { id: string }) {
   return (
     <>
       <LineTitle l={l} t={title} />
-      <div class="sub muted flush">
-        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(quote?.planM || st.km * 1000) })}
-      </div>
-      {st.status === "planned" && nStops >= 2 && (
-        <div class="callout">
-          <ConstructButton num={l.num} build={build} kind={st.tram ? "tram" : "line"} />
-        </div>
-      )}
       {/* T-3474: a line running the built part of its plan still builds the rest from here */}
-      {st.status === "running" && partly && (
-        <div class="callout">
-          <ConstructButton num={l.num} build={build} kind={st.tram ? "tram" : "line"} />
-        </div>
-      )}
+      <LineSub flush construct={(st.status === "planned" && nStops >= 2) || (st.status === "running" && partly) ? { num: l.num, build, kind: st.tram ? "tram" : "line" } : null}>
+        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(quote?.planM || st.km * 1000) })}
+      </LineSub>
       {st.status === "broken" && (
         <ul class="alerts"><Alert>{tr(BROKEN_TEXT[brokenReason(w, st.path, st.issue)])}</Alert></ul>
       )}

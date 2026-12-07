@@ -94,7 +94,7 @@ try {
   // colour row it opened folds away before the click (a press outside it folds it under the pointer)
   await page.keyboard.press('Enter');
   await page.waitForTimeout(500);
-  const btn = page.locator('.callout button:has-text("Construct for")').first();
+  const btn = page.locator('button.line-construct:has-text("$")').first();
   await btn.waitFor({ timeout: 20000 });
   const quote = await btn.textContent();
   await btn.click();

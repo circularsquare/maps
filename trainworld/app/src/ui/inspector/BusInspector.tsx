@@ -6,7 +6,7 @@
 // the stop times, the north-up order and the round trip are the rail panel's (schedule.tsx,
 // LineTitle.tsx, LineInspector.tsx; T-2373, T-2919).
 
-import { ConstructButton } from "./ConstructButton";
+import { LineSub } from "./ConstructButton";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { shown } from "../../game/pending";
@@ -489,16 +489,9 @@ export function BusInspector({ id }: { id: string }) {
   return (
     <>
       <LineTitle l={l} t={title} />
-      <div class="sub muted">
+      <LineSub construct={st.status === "planned" ? { num: l.num, build, kind: ferry ? "boat" : "bus" } : null}>
         {t("busInspector.sub", { count: stopCount(bus, !!st.loop), ferry, distance: distance(bus.roadM) })}
-      </div>
-      {st.status === "planned" && (
-        <div class="callout">
-          {ferry
-            ? <ConstructButton num={l.num} build={build} kind="boat" />
-            : <ConstructButton num={l.num} build={build} kind="bus" />}
-        </div>
-      )}
+      </LineSub>
 
       <div class="line-stop-actions">
         <button class={"btn text" + (drawing ? " on" : "")} data-tip={drawing ? t("busInspector.saveTip") : bus.built && !ferry ? t("busInspector.changeTipBuilt") : t("busInspector.changeTip")} onClick={() => (ferry ? editFerryRoute(l) : editBusRoute(l))}><Icon.pencil />{drawing ? t("busInspector.save") : t("busInspector.edit")}</button>

@@ -336,8 +336,13 @@ purpose filter the purpose drawn is ringed in the bar.
   ellipsis); a bus line's panel has the same row, and so does a group's view for a group in
   another (T-3423). There is no Leave group button: a line leaves by dragging it out in the Lines
   tab (T-3810). The row
-  starts 6 px below the title, which covers that much of whatever follows it.
-- **Actions** at the top, under the title and the planned or broken notice: Edit stops (hover; while stops are being edited it reads "Stop editing" and shows pressed, the button as wide in both states so the row never wraps differently, T-2525, T-2601), Copy line (duplicates route and settings with the service of a new line of its kind in every period, none where no default is set, T-1161, T-3834;
+  starts 6 px below the title, which covers that much of whatever follows it (3 px on a line panel).
+- **Construct** (T-5697) is a small button, a wrench and the price, at the right end of that muted line, under the
+  title's icons, on every line panel with something to construct. The line keeps the button's height without it, so
+  nothing below moves when it comes or goes. Its hover leads with "Construct required track for $X" on a train or tram
+  line that owes track, "Construct required crossovers for $X" where crossovers are all it owes, else "Construct for
+  $X", then the cost of each part.
+- **Actions** at the top, under the title and the muted line: Edit stops (hover; while stops are being edited it reads "Stop editing" and shows pressed, the button as wide in both states so the row never wraps differently, T-2525, T-2601), Copy line (duplicates route and settings with the service of a new line of its kind in every period, none where no default is set, T-1161, T-3834;
   the copy joins its source's group, making one of the
   two when the source had none, T-1791, and the copy's own panel opens with its stops being edited, T-1894; its name and symbol are the next
   letter after a trailing number ("Line 1" and symbol 1 give "Line 1a" and 1a, then 1b), else
@@ -727,7 +732,7 @@ line panel's own remove button works as before.
 
 A bus line's panel (T-1464, ui/inspector/BusInspector.tsx) is the line panel cut down: Edit route
 in place of Edit stops (Save route while the route is open, which saves it; T-1514), Copy line (a planned copy) and Delete line (a constructed route refunds
-nothing, so it is asked about; a planned line goes at once); while planned, its Construct price with the route and the buses in the hover. Its title,
+nothing, so it is asked about; a planned line goes at once); while planned, the line panel's Construct button, the route and the buses in the hover. Its title,
 schedule and counts block are the line panel's own parts (`LineTitle.tsx`, `schedule.tsx`, T-2373), in
 buses: buses or a headway per demand level with the same hovers, the crowding dots, beside the heading the
 schedule panel button of a running line (its weekends, new bus lines' headways, departures board, timetable and chart,

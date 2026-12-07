@@ -124,7 +124,7 @@ try {
   // the new line's name box is open: keep the name
   await page.keyboard.press('Enter');
   await page.waitForTimeout(500);
-  const btn = page.locator('.callout button:has-text("Construct for")').first();
+  const btn = page.locator('button.line-construct:has-text("$")').first();
   await btn.waitFor({ timeout: 20000 });
   await btn.click();
   await page.waitForFunction((n) => { const w = window.tw.world.value, l = w.save.lines.find((x) => x.num === n); return l && w.lineStats[l.id].bus?.built; }, num, { timeout: 30000 });
@@ -235,7 +235,7 @@ try {
   console.log('ferry loop', JSON.stringify({ km: fs?.km, round: fs?.round, stops: fs?.stops.length }));
   await page.keyboard.press('Enter');
   await page.waitForTimeout(500);
-  const fbtn = page.locator('.callout button:has-text("Construct for")').first();
+  const fbtn = page.locator('button.line-construct:has-text("$")').first();
   await fbtn.waitFor({ timeout: 20000 });
   const quote = await fbtn.textContent();
   const money0 = await page.evaluate(() => window.tw.world.value.save.cash);
