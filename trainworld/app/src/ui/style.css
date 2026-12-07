@@ -125,6 +125,13 @@ p { margin: 0; }
 /* ---------- buttons ---------- */
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* iOS Safari zooms the page on focusing a field whose text is under 16px. Divided by --ui so it is still 16px inside
+   a panel zoomed down; !important because the boxes' own rules are more specific. A wide stepper's box grows with it,
+   to hold a six-digit fare (VND, IDR). */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(16px, 16px / var(--ui, 1)) !important; }
+  .stepper.wide input.v { width: 64px; }
+}
 /* T-1292: a dropdown's list is drawn on the option's own background, white unless set */
 select, option, optgroup { background-color: var(--bg); color: var(--text); }
 .btn {
