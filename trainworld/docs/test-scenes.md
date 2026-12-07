@@ -1,0 +1,39 @@
+# Track test scenes
+
+Ready-made track scenes for sim tests, in `sim/src/track/wasm/tests/scenes.rs` (`crate::track::wasm::test_util::scenes`).
+A track test names the scene it starts from and varies it only by player edits after it is built, instead of building
+its own setup.
+
+## Rules every scene keeps
+
+- **Laid only with the player's tools**: the route tool at the final track count, the station tool (`add_station_as`
+  with a template), lines, construct, upgrades bought as the player buys them. No raw `Op` edits, no retracking a laid
+  piece.
+- **Rule checks as it is built**: every edit runs with I3 (placed rails never move) and I4 (preview equals edit) noted,
+  and at the end each scene line must run (not broken) and pass I1 (its cycle closes) and I2 (its stops are where its
+  trains stand), with nothing noted (I0, I3, I4). The rules: `track/invariants.rs`. A scene the tools refuse, or that
+  breaks a rule, fails naming the step.
+- **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on.
+- **Named handles**: each scene returns a struct with the api (`a`) and its stations, lines, joint nodes and pieces.
+  Piece handles are looked up after building (a Terminal's scissors split the piece it lays on); a test that edits
+  the scene looks pieces up again (`piece_near`, `station_named`, `node_near`).
+- Coordinates are the sim plane, metres, along y = 0 unless named.
+
+## Scenes
+
+| Builder | Shape | Handles | For |
+|---|---|---|---|
+| `double_line()` | Double track 0..3000. West (300) and East (2700), 120 m, Terminals bought after the line so their scissors are laid; Mid (1500), 60 m (`PLATFORM_MIN`). Line L: West, Mid, East | `west`, `mid`, `east`, `line`, `main` (piece under Mid), `west_end`, `east_end` (open track ends) | The basic setup: a running two-way line with Terminals; minimum platform length |
+| `single_loop()` | Single track 0..6000. West (300) and East (5700), one 60 m platform south of the track, trains reversing there; Loop (3000), two 60 m platforms on the passing loop the station tool lays. Line L: West, Loop, East | `west`, `loop_station`, `east`, `line`, `loop_piece` (the loop's double) | Single-track working: passing loops, turn-back at one-platform ends |
+| `eased_joint()` | Double drawn at 12 m spacing 0..1500 meets a double at 4 m 1500..3000 (T-5418's 12 m meets 4 m joint); a single leaves the 4 m double's end into a 150 m curve to (3500, 400). Wide (600) and Narrow (2400), 120 m. Line L: Wide, Narrow | `wide`, `narrow`, `line`, `taper`, `single_joint` (inline nodes), `wide_piece`, `narrow_piece`, `single` | Lateral eases and stored offsets across joints, single meeting double, tight curves |
+| `y_junction()` | Double trunk 0..5000; a double branch leaves it at 2500 for (4500, 2000). Trunk (600), Main (4400), Branch (4150, 1650), 120 m. Line M: Trunk, Main; line B: Trunk, Branch | `trunk`, `main`, `branch`, `main_line`, `branch_line`, `junction`, `trunk_piece`, `main_piece`, `branch_piece` | Junctions, two lines sharing a trunk, branch routing |
+| `four_track()` | Four tracks 0..4000, one piece. A (500), B (2000), C (3500), 120 m, two island platforms across all four tracks. Line Local: A, B, C; line Express: A, C | `st_a`, `st_b`, `st_c`, `local`, `express`, `main` (piece under B) | Multi-track pieces, island platforms, two lines on one corridor |
+
+Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
+handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
+
+## Not here yet
+
+A 16-track piece (the route tool refuses 16 tracks, so it needs a raw edit, kept apart from these scenes), and
+per-track directions and loose ends laid by the player's path. Existing tests still build their own setups; moving
+them onto these scenes is later work.

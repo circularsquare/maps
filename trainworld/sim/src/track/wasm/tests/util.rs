@@ -2,6 +2,9 @@
 
 use super::TrackApi;
 
+#[path = "scenes.rs"]
+pub(crate) mod scenes;
+
 /// The api at the tests' place, with a new game's money.
 pub(crate) fn api_bare() -> TrackApi {
     TrackApi::new(-73.985, 40.758, true)
