@@ -59,7 +59,7 @@ something already answers on that port (T-1079, T-1986). Unless `TW_SIM_DIR` is 
 `tools/rebuildq.py` job) freezes `sim/` into a temp copy with `data` and `app` junctions at its start, waiting out any
 `landing.lock` merge first, so landings mid-run neither recompile nor break steps in flight (T-5050; removed when the run
 ends). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` to point at a specific copy instead (`docs/adding-a-city-by-hand.md` 4);
-the run prints, and reports as a problem, every file where an external copy is not HEAD's `sim/`, saying which match the
+the run prints, and reports as a note, every file where an external copy is not HEAD's `sim/`, saying which match the
 tree (a change not yet committed). Run it in the background and wait once for the process.
 
 **Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
@@ -67,8 +67,8 @@ nothing). It refuses the whole call if any row is gated, held, claimed by a live
 from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
 the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
-serves until the new one gates; the run joins and freezes as any run does. It exits 3 when a row ends unshipped,
-printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
+serves until the new one gates; the run joins and freezes as any run does. It exits 3 (not 1, "Done means shipped" below) when
+a row ends unshipped, printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
 (`{id: [lon, lat]}`, as `checks/zone_new_origins.py --out` writes) gives rows a new origin in that same plan write, the
 old one kept as `source.origin_was` (T-1765). A queue job
 for it (`tools/rebuildq.py`) takes `"locks": "own"` and `"backup": false`.
@@ -149,7 +149,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Country inputs** (T-1979): at the run's start `pipeline/netget.py <ISO2>...` caches the national
   figures every planned row's build reads (World Bank employment and age shares, tertiary
   enrolment, vulnerable employment; nocar's GDP and income groups), seconds when cached; a failure
-  only goes in the report's problems. Every network request a build makes (those, GHSL tiles,
+  only goes in the report's notes. Every network request a build makes (those, GHSL tiles,
   `build_city.fetch`, ArcGIS layers, Wikidata) goes through `netget.request`: a reset connection, a
   timeout, a 429 or a 5xx waits 5, 20, 60, 120 and 240 s and asks again, so a server's bad minute
   costs seconds, not the row.
@@ -270,7 +270,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   join). Batch small fixes in a big country with its next rebuild.
 - **Seamless pairs** (T-2112): every join runs `seams.py` first, so a solve reads the seamless list (zone lines
   through one continuous city, `borders.json`) that the registered packs make now. A failed `seams.py` only warns.
-  A pair whose factor moved with neither pack in a unit the join solved is named in the report's problems: its
+  A pair whose factor moved with neither pack in a unit the join solved is named in the report's notes: its
   packs' solves are stale. `join --reseam` runs `seams.py` and solves again every unit holding a registered pack
   of a moved pair or a pack whose record is stale (T-4692, below), with the market step and freeze after (`--ids a,b` names the packs instead: a solve that failed,
   or the ids a join listed; `--dry` prints the moved pairs and the units, writing nothing). A unit that fails is
@@ -287,7 +287,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   --trips` line (the last one in the newest `<batch>/join.market.log`; `--from-log <that file>` picks another,
   `--ids a,b` names them; ids no longer registered are left out), under the `packs` lock after waiting for gates,
   then the freeze the failed join skipped. Outlines, realms and aliases are not rerun (they ran in the failed
-  join, or `world_run.py step zone_outlines` etc.). It exits 2 on a failed step. Don't write the list by hand
+  join, or `world_run.py step zone_outlines` etc.). It exits 1 on a failed step (2 on a run fault). Don't write the list by hand
   from the rows: it also holds the fixed neighbours the join rewrote (T-2702's first retry missed tug).
 - **Start tiers** (T-3619): the join does not rescore starts, and a start missing from `app/src/game/start-difficulty.json`
   shows as hard. After a join, `venv\Scripts\python.exe trainworld\pipeline\start_difficulty.py --fresh --jobs N`
@@ -377,7 +377,7 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   unshipped row out of the registry. The run ends by printing `status`.
 - **Run faults** stop the run and park nothing for them (T-764, T-773, T-5050): a `TW_SIM_DIR` (or frozen) copy whose
   `data/packs` or `app/src/game/registry.json` beside it is not this tree's (a missing `data` or
-  `app` junction is made again to this tree's and noted in the report's problems, T-779; checked
+  `app` junction is made again to this tree's and named in the report's notes, T-779; checked
   at the start, before and after each gate, and before each joint solve), a Cargo/rustc compile error in any step
   (`build_everyday`, a row build, `register`, a joint solve or the market step; T-5050), a gate or re-gate
   that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
@@ -385,6 +385,18 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   for a joint solve / market fault), the region's downloads stay on disk and a joint group is
   restored; fix the fault and run again. The
   runner exits with code 2 and the report's `fault` says what happened.
+- **Done means shipped** (T-5736): `run`, `join`, `join --market-only` and `join --reseam` exit 0 only when they did what
+  they were asked, so a queue job (`tools/rebuildq.py`) or a script that runs them is never told done when it isn't.
+  Otherwise, after `status`, they print `not done: ...` and exit 1, or 3 when a `--rebuild` row ended unshipped (with
+  its undo): a row asked for (every `--rows` row, a skipped or claimed one too; else the rows the run selected and,
+  with `--countries`, those another live run claims; for `join`, every gated row, claimed or not) ended short of shipped
+  (`gated` with `--no-join`, `built` with `--build-only`), or the report has a problem: a step the run was asked to run
+  that did not do its part (the market step, routed drives, the corridor file, the commit, the freeze, a solve again
+  restored, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
+  leave the asked work undone is a note (`note:` lines: a sim copy unlike HEAD, a junction made again, country inputs
+  not fetched, `seams.py` failing in a join, seamless pairs outside its solves, and a freeze refused only for zones
+  elsewhere being rebuilt, parked or planned; `freeze.py` names those on a RESULT line). `checks/pack_gate.py <ids>`
+  likewise exits 1 when a pack parks.
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this
   tree's, `sim/` a copy, a registry, the world plan, `borders.json`, the plan
   extents and the shared inputs: data/built's `world_field.*`, data/work's `outside.json`, `tiger_counties_simple.json`)

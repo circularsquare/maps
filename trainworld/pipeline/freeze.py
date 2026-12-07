@@ -341,6 +341,8 @@ def _freeze(root, label, force):
     got = classify(have, root, base)
     problem = shipped_message(got, "not frozen: registry.json", base)
     if problem and not force:
+        if got and not got[1] and not missing:  # world_run: refused only for zones whose gates are to come (T-5736)
+            print("RESULT " + json.dumps({"pending": got[0]}), flush=True)
         sys.exit(problem + "; --force freezes anyway")
     if problem:
         print(f"forced: {problem}", flush=True)

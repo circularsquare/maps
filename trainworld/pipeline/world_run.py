@@ -66,7 +66,8 @@ the path; with --root, that tree's). The city under way finishes its steps first
 wait for the next run, which takes up rows where they were. A run fault (the TW_SIM_DIR copy without
 its `data`/`app` junctions, a gate or re-gate that leaves no result) stops the run without parking
 anything for it. A step whose log has not grown for QUIET_S dumps its stack into its log. The run
-ends by printing `status`.
+ends by printing `status`, then exits 0 only if it did what it was asked (Run.end, T-5736): 2 a run fault, 1 a row asked
+for not shipped or a report problem (3 with --rebuild).
 
 Each step runs in its own process (`world_run.py step ...`, `python -I`), with OMP_NUM_THREADS and
 CARGO_BUILD_JOBS from --jobs; TW_SIM_DIR and TW_CARGO_TARGET_DIR pass through, for a copy of sim/
@@ -513,7 +514,28 @@ class Run:
         if stale:
             ok, _, tail = self.step("market_zones", stale, self.logs / "market-heal.log")
             if not ok:
-                self.report.setdefault("problems", []).append(f"market packs naming gone places not rewritten ({' '.join(stale)[:200]}): {str(tail)[-300:]}")
+                self.problem(f"market packs naming gone places not rewritten ({' '.join(stale)[:200]}): {str(tail)[-300:]}")
+
+    def problem(self, msg, note=False):
+        """A part of what the run was asked to do that it did not do, so the run ends not done (end); with note, only
+        worth knowing (report.txt's note lines)."""
+        self.report.setdefault("notes" if note else "problems", []).append(msg)
+
+    def end(self, asked=(), want="shipped", undo=None):
+        """T-5736: the exit code says whether the run did what it was asked, so a queue job is done only when its output
+        shipped: 2 a run fault; else 3 (--rebuild, printing its undo) or 1 when a row asked for ended short of `want`
+        (built < gated < shipped) or the report has a problem; else 0."""
+        if "fault" in self.report:
+            sys.exit(2)
+        now, steps, n = {r["id"]: r["status"] for r in self.rows()}, ("built", "gated", "shipped"), len(self.report.get("problems", []))
+        left = [f"{i} {now.get(i)}" for i in asked if now.get(i) not in steps[steps.index(want):]]
+        why = [f"not {want}: {', '.join(left)}"] * bool(left) + [f"{n} problems (above)"] * bool(n)
+        if undo:
+            print(f"--rebuild: to undo the whole batch (nothing else may have written since): {undo}" if left else
+                  f"--rebuild: every row shipped; the backup goes once checked clean ({undo.split(' --go')[0]} lists it)", flush=True)
+        if why:
+            print(f"not done: {'; '.join(why)}", flush=True)
+            sys.exit(3 if undo and left else 1)
 
     def stop_asked(self):
         return self.stopping or self.stop_file.exists()
@@ -598,7 +620,7 @@ class Run:
 
     def select(self):
         rows = sorted(self.rows(), key=lambda r: r["order"])
-        busy = {r["id"]: self.claimed(r) for r in rows if self.claimed(r)}
+        busy, self.left_out = {r["id"]: self.claimed(r) for r in rows if self.claimed(r)}, []
         if self.o.get("origins") and not self.o.get("rebuild"):
             raise SystemExit("--origins goes with --rebuild only")
         if self.o.get("rebuild"):
@@ -617,6 +639,7 @@ class Run:
             if self.o.get("countries"):
                 cs = set(self.o["countries"].split(","))
                 pick = [r for r in pick if r.get("iso2") in cs]
+        self.left_out = [r["id"] for r in pick if r["id"] in busy] if self.o.get("countries") else []
         if busy:
             taken = [f"{r['id']} ({busy[r['id']]})" for r in pick if r["id"] in busy]
             if taken:
@@ -812,39 +835,34 @@ class Run:
         return self.held(f"batch-{self.batch}", "the run")
 
     def go(self):
+        # asked: every --rows row (a skipped or claimed one too), else the rows selected and --countries' claimed ones
+        asked = self.o["rows"].split(",") if self.o.get("rows") else []
+        want, undo = "built" if self.o.get("build_only") else "gated" if self.o.get("no_join") else "shipped", None
         if not self.select():
             print("nothing to build")
-            return
+            return self.end(asked or self.left_out, want)
         if self.browser:
             self.check_port()
         self.may_start()
-        undo = None
         with self.start():
             rows = self.select()
+            asked = asked or [r["id"] for r in rows] + self.left_out
             if self.o.get("rebuild"):
                 undo = self.rebuild_backup([r["id"] for r in rows])
             rows = self.claim(rows)
-            if not rows:
-                print("nothing to build: every row is claimed by another live run")
-                return
-            try:
-                self.run_rows(rows)
-            finally:
-                self.unclaim()
+            if rows:
+                try:
+                    self.run_rows(rows)
+                finally:
+                    self.unclaim()
+        if not rows:
+            print("nothing to build: every row is claimed by another live run")
+            return self.end(asked, want)
         print()
         status(self.root)
-        if "fault" in self.report:
-            sys.exit(2)
-        if undo:
-            now = {r["id"]: r["status"] for r in self.rows()}
-            left = [f"{r['id']} {now.get(r['id'])}" for r in rows if now.get(r["id"]) != "shipped"]
-            if left:
-                print(f"--rebuild: not shipped: {', '.join(left)}; to undo the whole batch (nothing else may have written "
-                      f"since): {undo}", flush=True)
-                sys.exit(3)
-            print(f"--rebuild: every row shipped; the backup goes once checked clean ({undo.split(' --go')[0]} lists it)", flush=True)
-        if not self.o.get("keep_downloads") and not self.scratch:
+        if "fault" not in self.report and not self.o.get("keep_downloads") and not self.scratch:
             osm_sweep.run(self.rows(), REAL, OSM, go=True)
+        self.end(asked, want, undo)
 
     def run_rows(self, rows):
         signal.signal(signal.SIGINT, self.on_ctrl_c)
@@ -889,13 +907,8 @@ class Run:
             self.stopping = True
             print(f"\nRUN FAULT, the run stops (no row parked for it): {x}", flush=True)
         finally:
-            if self.everyday:
-                self.everyday.unlink(missing_ok=True)
             self.drop_frozen_sim()
-        self.report["seconds"] = round(time.time() - t0)
-        self.report["stopped"] = self.stop_asked()
-        self.commit_outputs()
-        self.write_report()
+        self.write_report(t0, stopped=self.stop_asked())
 
     def join_only(self):
         """T-786: the joint solve for every gated row (of --countries), once, after the parallel
@@ -913,9 +926,12 @@ class Run:
             print("nothing gated to join")
             return
         self.may_start()
+        asked = [r["id"] for r in rows]  # a row another live run claims is asked too: this join does not ship it
         with self.start():
-            rows = self.claim(rows)
-            ids = [r["id"] for r in rows]
+            ids = [r["id"] for r in self.claim(rows)]
+            if not ids:
+                print("nothing to join: every gated row is claimed by another live run")
+                return self.end(asked)
             t0 = time.time()
             print(f"batch {self.batch}: the joint solve for {len(ids)} gated rows ({' '.join(ids)}); jobs {self.jobs}; logs {self.logs}",
                   flush=True)
@@ -939,18 +955,12 @@ class Run:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the join stops (no row parked for it): {x}", flush=True)
             finally:
-                if self.everyday:
-                    self.everyday.unlink(missing_ok=True)
                 self.drop_frozen_sim()
                 self.unclaim()
-            self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
-            self.report["stopped"] = False
-            self.commit_outputs()
-            self.write_report()
+            self.write_report(t0, join=True)
             print()
             status(self.root)
-        if "fault" in self.report:
-            sys.exit(2)
+        self.end(asked)
 
     def sim_vs_head(self):
         """T-775: the TW_SIM_DIR copy against HEAD's sim/ (pipeline scripts run from this tree, the
@@ -964,7 +974,7 @@ class Run:
         sim = Path(sim)
         out = subprocess.run(["git", "-C", str(REAL), "ls-tree", "-r", "HEAD", "sim"], capture_output=True, text=True)
         if out.returncode != 0:
-            self.report.setdefault("problems", []).append(f"sim copy not checked: git ls-tree failed: {out.stderr.strip()[:200]}")
+            self.problem(f"sim copy not checked: git ls-tree failed: {out.stderr.strip()[:200]}", note=True)
             return
 
         def blob(data):
@@ -998,7 +1008,7 @@ class Run:
             notes.append(f"{rel} {what}{' (as in the tree: not committed yet)' if same else ''}")
         msg = f"sim copy {sim} is not HEAD's sim/ in {len(diff)} files: " + "; ".join(notes[:10])
         print("  " + msg, flush=True)
-        self.report.setdefault("problems", []).append(msg)
+        self.problem(msg, note=True)
 
     def sim_dir(self):
         """The sim/ copy this run builds from (caller's TW_SIM_DIR, else our frozen_sim), or None."""
@@ -1020,8 +1030,11 @@ class Run:
             print(f"  sim/ is frozen at {sim}", flush=True)
 
     def drop_frozen_sim(self):
-        top, self.frozen_sim = self.frozen_sim, None
+        """At a batch's end: the frozen sim/ and the gate's rates test built on it."""
+        top, self.frozen_sim, test, self.everyday = self.frozen_sim, None, self.everyday, None
         simbin_mod().drop_frozen_sim(top)
+        if test:
+            test.unlink(missing_ok=True)
 
     def check_sim(self):
         """The TW_SIM_DIR (or frozen) copy's `data` and `app` junctions beside it, which the gate's rates test and
@@ -1040,7 +1053,7 @@ class Run:
                 # put the same junction back and say so rather than stop a long run
                 subprocess.run(["cmd", "/c", "mklink", "/J", str(top), str(target)], capture_output=True)
                 print(f"  sim copy: junction {top} was missing, made again to {target}", flush=True)
-                self.report.setdefault("problems", []).append(f"junction {top} made again at {datetime.datetime.now().isoformat(timespec='seconds')}")
+                self.problem(f"junction {top} made again at {datetime.datetime.now().isoformat(timespec='seconds')}", note=True)
             if not p.exists():
                 bad.append(f"{p} missing")
             elif not os.path.samefile(p, want):
@@ -1097,7 +1110,7 @@ class Run:
         ok, secs, tail = self.step("netget", isos, self.logs / "country-inputs.log", threads=1, quiet=True)
         print(f"  country inputs for {' '.join(isos)}: {'ok' if ok else 'not all fetched, the builds ask again'} {secs:.0f} s", flush=True)
         if not ok:
-            self.report.setdefault("problems", []).append(f"country inputs not all fetched: {str(tail)[-300:]}")
+            self.problem(f"country inputs not all fetched: {str(tail)[-300:]}", note=True)
 
     def on_ctrl_c(self, *_):
         if not self.stopping:
@@ -1437,7 +1450,7 @@ class Run:
         if n >= self.STREAK and not self.stopping:
             self.stopping = True
             msg = f"{n} rows in a row parked on one reason, so the run stops (T-775): {reason[:300]}"
-            self.report.setdefault("problems", []).append(msg)
+            self.problem(msg)
             print(f"  {msg}", flush=True)
 
     # ---------------------------------------------------------------- gate
@@ -1631,7 +1644,7 @@ class Run:
         if ok and isinstance(res, dict):
             return [tuple(p) for p in res["changed"]]
         msg = f"seamless pairs not rebuilt, the solve used the list as it was (again: world_run.py step seams): {str(res)[-300:]}"
-        self.report.setdefault("problems", []).append(msg)
+        self.problem(msg, note=True)
         print(f"  warning: {msg}", flush=True)
         return None
 
@@ -1642,13 +1655,16 @@ class Run:
 
     def reseam_ids(self, want, moved):
         """T-4692: the packs `join --reseam` solves: --ids, else the packs of a moved pair plus the packs whose
-        last solve read another seamless factor than borders.json's now (seam_record.py)."""
+        last solve read another seamless factor than borders.json's now (seam_record.py). An --ids id not registered is a
+        problem (T-5736), as in pack_gate."""
+        order = [c["id"] for c in self.registry()["cities"]]
         if want:
-            return want
+            if set(want) - set(order):
+                self.problem(f"--ids not registered, not solved: {' '.join(i for i in want if i not in order)}")
+            return [i for i in want if i in order]
         shared()
         import seam_record
         old = seam_record.stale_ids(seam_record.check(self.packs, self.root / "pipeline/borders.json"))
-        order = [c["id"] for c in self.registry()["cities"]]
         return sorted(set(self.pair_ids(moved or [])) | (set(old) & set(order)), key=order.index)
 
     def join(self, shipped, L):
@@ -1692,9 +1708,8 @@ class Run:
         stale = [p for p in (moved or []) if not set(p) & solved]
         ids_stale = self.pair_ids(stale)
         if ids_stale:
-            self.report.setdefault("problems", []).append(
-                f"seamless factors moved for {', '.join('-'.join(p) for p in stale)}, outside this join's solves; "
-                f"their solves are stale (world_run.py join --reseam --ids {','.join(ids_stale)})")
+            self.problem(f"seamless factors moved for {', '.join('-'.join(p) for p in stale)}, outside this join's solves; "
+                         f"their solves are stale (world_run.py join --reseam --ids {','.join(ids_stale)})", note=True)
         self.seam_stale()
         order = [c["id"] for c in self.registry()["cities"]]
         ids = sorted((i for i in changed if i in order), key=order.index)  # a unit that parked later took its packs out
@@ -1709,30 +1724,17 @@ class Run:
             self.rec(i, result="shipped")
             self.drop_handoffs(i)
             print(f"  {i}: SHIPPED", flush=True)
-        try:  # T-800: the coarse outline of every registered zone; a failure only leaves the file as it was
-            ok, _, tail = self.step("zone_outlines", ["--jobs", str(self.jobs)], f"{L}.outlines.log")
+        # the coarse zone outlines (T-800), realms (T-975), search aliases (T-836) and the far-town name index (T-4004):
+        # a failure only leaves the old file and warns
+        for name, args, tag, what in (("zone_outlines", ["--jobs", str(self.jobs)], "outlines", "coarse zone outlines"),
+                                      ("realms", [], "realms", "realms"), ("zone_aliases", [], "aliases", "zone search aliases"),
+                                      ("place_index", [], "placeindex", "place name index")):
+            try:
+                ok, _, tail = self.step(name, args, f"{L}.{tag}.log")
+            except Exception as e:
+                ok, tail = False, e
             if not ok:
-                print(f"  warning: coarse zone outlines not rebuilt: {str(tail)[-200:]}", flush=True)
-        except Exception as e:
-            print(f"  warning: coarse zone outlines not rebuilt: {e}", flush=True)
-        try:  # T-975: each zone's realm and the realms' land; a failure only leaves both as they were
-            ok, _, tail = self.step("realms", [], f"{L}.realms.log")
-            if not ok:
-                print(f"  warning: realms not rebuilt: {str(tail)[-200:]}", flush=True)
-        except Exception as e:
-            print(f"  warning: realms not rebuilt: {e}", flush=True)
-        try:  # T-836: search aliases for the new zones; a failure only leaves zone-aliases.json as it was
-            ok, _, tail = self.step("zone_aliases", [], f"{L}.aliases.log")
-            if not ok:
-                print(f"  warning: zone search aliases not rebuilt: {str(tail)[-200:]}", flush=True)
-        except Exception as e:
-            print(f"  warning: zone search aliases not rebuilt: {e}", flush=True)
-        try:  # T-4004: the world name index search finds far towns with; a failure only leaves it as it was
-            ok, _, tail = self.step("place_index", [], f"{L}.placeindex.log")
-            if not ok:
-                print(f"  warning: place name index not rebuilt: {str(tail)[-200:]}", flush=True)
-        except Exception as e:
-            print(f"  warning: place name index not rebuilt: {e}", flush=True)
+                print(f"  warning: {what} not rebuilt: {str(tail)[-200:]}", flush=True)
 
     def resolve(self, ids, L):
         """T-2112: every solve unit holding `ids` solved again with no new member (shipped packs whose seamless
@@ -1783,7 +1785,7 @@ class Run:
             if err:
                 raise RunFault(f"market step: sim/ did not compile ({err}; see {mlog})")
             # the packs are registered and gated; a market failure leaves them so and says it
-            self.report.setdefault("problems", []).append(f"market step failed: {str(tail)[-300:]}")
+            self.problem(f"market step failed: {str(tail)[-300:]}")
             return ok
         self.drives(L)
         return ok
@@ -1795,7 +1797,7 @@ class Run:
         nothing and does not stop the freeze."""
         ok, _, tail = self.step("market_drives", ["build", "--jobs", str(self.jobs)], f"{L}.drives.log", threads=1, limit=DRIVES_S)
         if not ok:
-            self.report.setdefault("problems", []).append(
+            self.problem(
                 f"routed drives not rebuilt, so the new zones take the drive rule (again: world_run.py step market_drives build): {str(tail)[-300:]}")
         # T-4199: the market's corridor file for the rows and drives now (a stale one only makes loads slower). It loads the
         # tree's demand WASM: a rebuild under way is waited for here, outside the step's time limit.
@@ -1803,7 +1805,7 @@ class Run:
             shared().wait_app(REAL)
         ok, _, tail = self.step("@corridors", [], f"{L}.corridors.log", threads=1, limit=600)
         if not ok:
-            self.report.setdefault("problems", []).append(
+            self.problem(
                 f"MARKET CORRIDOR FILE NOT MADE (a stale fareBits.json, no drives or a script failure): browsers would refuse it, so loads work the corridors out at the old speed; "
                 f"fix it before a publish (again: world_run.py step @corridors): {str(tail)[-300:]}")
             print("PROBLEM: market corridor file not made; see the report's problems", flush=True)
@@ -1836,7 +1838,7 @@ class Run:
                     for i in ids:
                         missing = [x for x in VITE_FILES if not (self.packs / f"{i}{x}").exists()]
                         if missing:
-                            self.report.setdefault("problems", []).append(f"{i}: files a production build copies are missing: {', '.join(missing)}")
+                            self.problem(f"{i}: files a production build copies are missing: {', '.join(missing)}")
                     if ok:
                         self.freeze()
             except RunFault as x:
@@ -1844,14 +1846,10 @@ class Run:
                 print(f"\nRUN FAULT, the market step stops: {x}", flush=True)
             finally:
                 self.drop_frozen_sim()
-            self.report["seconds"] = round(time.time() - t0)
-            self.report["stopped"] = False
-            self.commit_outputs()
-            self.write_report()
+            self.write_report(t0)
             print(f"market step {'ok' if not self.report.get('problems') else 'with problems: ' + '; '.join(self.report['problems'])}"
                   f"; {self.report['seconds']} s", flush=True)
-        if "fault" in self.report or self.report.get("problems"):
-            sys.exit(2)
+        self.end()
 
     def reseam_only(self):
         """T-2112: `join --reseam`. seams.py, then the solve units holding a registered pack whose seamless
@@ -1895,15 +1893,9 @@ class Run:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the solves stop: {x}", flush=True)
             finally:
-                if self.everyday:
-                    self.everyday.unlink(missing_ok=True)
                 self.drop_frozen_sim()
-            self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
-            self.report["stopped"] = False
-            self.commit_outputs()
-            self.write_report()
-        if "fault" in self.report or self.report.get("problems"):
-            sys.exit(2)
+            self.write_report(t0, join=True)
+        self.end()
 
     def join_ids(self, log=None):
         """The id list of a join's market step: the last register header in its log. The newest
@@ -1933,8 +1925,8 @@ class Run:
         if self.scratch:
             return
         _, problem = run_commit().commit(self.root, self.batch, ignore={f"batch-{self.batch}"})
-        if problem and problem not in self.report.setdefault("problems", []):
-            self.report["problems"].append(problem)
+        if problem and problem not in self.report.get("problems", []):
+            self.problem(problem)
             print(f"PROBLEM: {problem}", flush=True)
 
     def freeze(self):
@@ -1949,9 +1941,12 @@ class Run:
         if why:
             print(f"  not frozen for publishing: {why}", flush=True)
             return
-        ok, _, tail = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
-        if not ok:
-            self.report.setdefault("problems", []).append(f"freeze failed: {str(tail)[-300:]}")
+        ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
+        pending = set(res["pending"]) if not ok and isinstance(res, dict) else None
+        if not ok:  # refused only for zones whose gates are to come: a note unless one is this run's own (T-5736)
+            self.problem(f"freeze failed: {str(res)[-300:]}" if pending is None else
+                         f"not frozen: zones being rebuilt, parked or planned: {' '.join(sorted(pending))[:300]}",
+                         note=pending is not None and not pending & (set(self.report["rows"]) | set((self.o.get("ids") or "").split(","))))
 
     def live_unit(self, u):
         """T-997: the unit with its fixed list cut to the packs registered now. The lists are made
@@ -2042,7 +2037,7 @@ class Run:
             return [], []
         self.restore(g, bak)
         if not new:  # a solve of shipped packs again (resolve): nothing to park, so say it
-            self.report.setdefault("problems", []).append(
+            self.problem(
                 f"joint group {name} ({' '.join(g)}) solved again and restored: {fail[:300]} "
                 f"(again: world_run.py join --reseam --ids {','.join(g)})")
             return [], []
@@ -2109,7 +2104,12 @@ class Run:
             print(f"  deleted {', '.join(gone)}", flush=True)
         return gone
 
-    def write_report(self):
+    def write_report(self, t0, join=False, stopped=False):
+        """The batch's end: its time since t0 (a join's all join time), the run commit, then report.txt and report.json."""
+        self.report.update(seconds=round(time.time() - t0), stopped=stopped)
+        if join:
+            self.report["join_seconds"] = self.report["seconds"]
+        self.commit_outputs()
         rows = {r["id"]: r for r in self.rows()}
         lines = [f"world_run batch {self.batch}: {self.report['seconds'] / 60:.0f} minutes, jobs {self.jobs}"
                  f"{', STOPPED early' if self.report['stopped'] else ''}"]
@@ -2138,8 +2138,8 @@ class Run:
         if self.report.get("seamless_stale", {}).get("packs"):
             lines.append(f"seamless factor: packs solved at an old one (join --reseam --ids): {','.join(self.report['seamless_stale']['packs'])}")
         lines += [f"skipped, unchanged since parked (--retry-unchanged \"<why>\" builds it): {i}; {w[:200]}" for i, w in self.report.get("skipped", {}).items()]
-        for p in self.report.get("problems", []):
-            lines.append("problem: " + p)
+        lines += ["note: " + p for p in self.report.get("notes", [])]
+        lines += ["problem: " + p for p in self.report.get("problems", [])]
         text = "\n".join(lines)
         print("\n" + text, flush=True)
         self.logs.mkdir(parents=True, exist_ok=True)

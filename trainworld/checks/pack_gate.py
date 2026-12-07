@@ -14,7 +14,8 @@ by numeric thresholds, so a city is built with no agent judgement.
 
 From the maps root, with ..\\venv's Python. Each check prints PASS, WARN, FAIL or SKIP and its figure; a
 pack ships when nothing FAILs and parks otherwise. One summary line a pack, and the result as JSON
-in <out>/<id>.json (default ../artifacts/trainworld/pack_gate/), which the runner (T-540) reads.
+in <out>/<id>.json (default ../artifacts/trainworld/pack_gate/), which the runner (T-540) reads. It exits 1
+when a pack asked for parks or is not in the registry (T-5736).
 `--browser` runs checks/city-browser.mjs on a row made here (BASE: the Vite to use, default
 http://localhost:6125); with several ids, the packs' rows split over BROWSER_SESSIONS (3) browser
 sessions at once (T-928, T-965), after all the figures; a zone over 20M people alone, a stuck session
@@ -1411,10 +1412,13 @@ def main(argv):
     opts = {"browser": "--browser" in argv, "since": opt("--since"), "out": out, "work": opt("--work"), "joint": joint,
             "before": read_json(opt("--rates-before")) if opt("--rates-before") and os.path.exists(opt("--rates-before")) else {}}
     lines = []
-    for city in [i for i in ids if i not in reg]:
+    short = [i for i in ids if i not in reg]
+    for city in short:
         print(f"{city}: not in the registry", flush=True)
     ids = [i for i in ids if i in reg]
     for city, r in (run_many(ids, reg, logs, rates, opts) if opts["browser"] else ((c, run(c, reg[c], logs, rates, opts)) for c in ids)):
+        if r["verdict"] != "ship":
+            short.append(city)
         for c in r["checks"]:
             v = c.get("value")
             vs = f"{v:.4g}" if isinstance(v, (int, float)) else ""
@@ -1425,6 +1429,11 @@ def main(argv):
         print(lines[-1], flush=True)
     if len(lines) > 1:
         print("\n".join(["", "summary:"] + lines))
+    # T-5736: a gate asked for packs passes only when each ships, so a chain or queue job stops at a PARK; world_run
+    # reads each verdict from its file instead
+    if short:
+        print(f"not shipped: {' '.join(short)}", flush=True)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
