@@ -108,7 +108,7 @@ def compute(region, lines, geoms, foot, log, d_m=ALONG_M, sec_hs=None):
                     w[tl["id"]] += abs(e[4] - e[3])
             reg_owner[g] = frozenset(k for k, v in w.items() if v >= OWNER_SHARE)
 
-    gids, geos, fams, hss, lens, owns = [], [], [], [], [], []
+    gids, geos, fams, hss, lens, owns, keys = [], [], [], [], [], [], []
     fam_code = {}
     for l in lines:
         g = geoms.get(l["id"], {})
@@ -128,65 +128,133 @@ def compute(region, lines, geoms, foot, log, d_m=ALONG_M, sec_hs=None):
             gids.append(gid); geos.append(ls); fams.append(fam)
             hss.append(-1 if h is None else int(h)); lens.append(ls.length)
             owns.append(reg_owner.get(gid, frozenset()))
+            keys.append(xy.tobytes())
     if not geos:
         return {}
     fams, hss, lens = np.array(fams), np.array(hss), np.array(lens)
-    geos_a = shapely.simplify(np.array(geos, dtype=object), 2.0)
+    nsec = len(geos)
 
-    # Every section as its segments, in one tree.
+    # ONE PIECE OF TRACK, MEASURED ONCE. Many sections lie on exactly the same points (every
+    # line's own section over one stretch of a register line: ru, 65,000 sections on 25,000
+    # pieces). Sections with byte-identical coordinates share one geometry here, which is
+    # sampled, simplified and measured once; what a section pair gets depends only on the two
+    # geometries, so the pairs are expanded back per section at the end, with the kind,
+    # high-speed and register-owner tests applied per section pair as before.
+    first, sec_u, uidx = [], np.empty(nsec, dtype=np.int64), {}
+    for i, kb in enumerate(keys):
+        u = uidx.setdefault(kb, len(first))
+        if u == len(first):
+            first.append(i)
+        sec_u[i] = u
+    del keys, uidx
+    nu = len(first)
+    members = [[] for _ in range(nu)]                  # section indices, ascending
+    for i in range(nsec):
+        members[sec_u[i]].append(i)
+    first = np.array(first, dtype=np.int64)
+    ulens = lens[first]
+    ugeos = np.array([geos[i] for i in first], dtype=object)
+    # A piece pair is measured only where some section pair on it could pass the kind and
+    # high-speed tests (a superset; the exact tests run per section pair below).
+    fmask = np.zeros(nu, dtype=np.int64)
+    hmask = np.zeros(nu, dtype=np.int64)
+    for i in range(nsec):
+        fmask[sec_u[i]] |= np.int64(1) << np.int64(min(int(fams[i]), 62))
+        hmask[sec_u[i]] |= np.int64(1) << np.int64(int(hss[i]) + 1)
+    multi = np.array([len(m) > 1 for m in members], dtype=bool)
+
+    geos_a = shapely.simplify(ugeos, 2.0)
+
+    # Every piece as its segments, in one tree.
     coords, gi = shapely.get_coordinates(geos_a, return_index=True)
     same = gi[1:] == gi[:-1]
-    seg_owner = gi[:-1][same]
+    seg_owner = gi[:-1][same].astype(np.int64)
     segs = shapely.linestrings(np.stack([coords[:-1][same], coords[1:][same]], axis=1))
     tree = STRtree(segs)
+    del coords, gi, same, geos_a
 
-    # Samples along every section: every STEP_M, at most MAX_SAMPLES.
-    ns = np.clip((lens / STEP_M + 1).astype(int), 3, MAX_SAMPLES)
-    owner = np.repeat(np.arange(len(geos)), ns)
-    fr = np.concatenate([np.linspace(0.0, 1.0, n) for n in ns])
-    pts = shapely.line_interpolate_point(np.array(geos, dtype=object)[owner], fr, normalized=True)
-    log(f"along: {len(geos)} sections, {len(segs)} segments, {len(pts)} samples")
+    # Samples along every piece: every STEP_M, at most MAX_SAMPLES. Made and measured a chunk
+    # of whole pieces at a time, so every (U, V) group is complete inside its chunk; nothing
+    # is kept from chunk to chunk but the stretches (ru held 24M sample points and every
+    # sample-section pair to the end: 16-17 GB).
+    ns = np.clip((ulens / STEP_M + 1).astype(int), 3, MAX_SAMPLES).astype(np.int64)
+    log(f"along: {nsec} sections on {nu} distinct pieces, {len(segs)} segments, "
+        f"{int(ns.sum())} samples")
 
-    out = defaultdict(list)
-    n_pairs = 0
+    got = [None] * nsec                    # section i -> [(j, [[a, b], ...]), ...]
+    n_pairs = n_reg = 0
     CH = 200000
-    pairs_all = []
-    for c0 in range(0, len(pts), CH):
-        pi, si = tree.query(pts[c0:c0 + CH], predicate="dwithin", distance=d_m)
-        pi = pi + c0
-        S, T = owner[pi], seg_owner[si]
-        ok = (S != T) & (fams[S] == fams[T]) & ~((hss[S] >= 0) & (hss[T] >= 0) & (hss[S] != hss[T]))
-        pairs_all.append(np.unique(np.stack([pi[ok], T[ok]], axis=1), axis=0))
-    P = np.concatenate(pairs_all) if pairs_all else np.zeros((0, 2), dtype=np.int64)
-    if not len(P):
+    u0 = 0
+    while u0 < nu:
+        # Pieces u0..u1-1: at least one, at most CH samples unless one piece alone is more.
+        u1 = u0 + max(1, int(np.searchsorted(np.cumsum(ns[u0:]), CH, side="right")))
+        nc = ns[u0:u1]
+        start = np.concatenate([[0], np.cumsum(nc)[:-1]]).astype(np.int64)
+        owner = np.repeat(np.arange(u0, u1, dtype=np.int64), nc)
+        fr = np.concatenate([np.linspace(0.0, 1.0, n) for n in nc])
+        pts = shapely.line_interpolate_point(ugeos[owner], fr, normalized=True)
+        pi, si = tree.query(pts, predicate="dwithin", distance=d_m)
+        del pts
+        U, V = owner[pi], seg_owner[si]
+        hu, hv = hmask[U], hmask[V]
+        ok = (((fmask[U] & fmask[V]) != 0) & ~(((hu == 2) & (hv == 4)) | ((hu == 4) & (hv == 2)))
+              & ((U != V) | multi[U]))
+        U, V, pi = U[ok], V[ok], pi[ok].astype(np.int64)
+        # One int64 key per (U, V, sample): sorts as (U, V, fr), since fr rises with the
+        # sample's place in its piece, and dedupes the sample's many segments of one V.
+        k = pi - start[U - u0]
+        key = np.unique(((U - u0) * np.int64(nu) + V) * np.int64(MAX_SAMPLES) + k)
+        del U, V, pi, si, owner, k, ok, hu, hv
+        k = key % MAX_SAMPLES
+        rest = key // MAX_SAMPLES
+        V = rest % nu
+        U = rest // nu + u0
+        F = fr[start[U - u0] + k]
+        del key, rest, k, fr
+        brk = np.flatnonzero((U[1:] != U[:-1]) | (V[1:] != V[:-1])) + 1
+        starts = np.concatenate([[0], brk]).astype(np.int64)
+        stops = np.concatenate([brk, [len(U)]]).astype(np.int64)
+        for g0, g1 in zip(starts.tolist(), stops.tolist()):
+            u, v = int(U[g0]), int(V[g0])
+            stretch = None
+            for i in members[u]:
+                for j in members[v]:
+                    if i == j or fams[i] != fams[j] or (hss[i] >= 0 and hss[j] >= 0
+                                                        and hss[i] != hss[j]):
+                        continue
+                    if owns[i] and owns[j] and not (owns[i] & owns[j]):
+                        n_reg += 1
+                        continue
+                    if stretch is None:
+                        stretch = []
+                        f = F[g0:g1]
+                        step = 1.0 / (ns[u] - 1)
+                        gap = max(GAP_M / ulens[u], 1.5 * step)
+                        cut = np.flatnonzero(np.diff(f) > gap) + 1
+                        for a_i, b_i in zip(np.concatenate([[0], cut]),
+                                            np.concatenate([cut, [len(f)]])):
+                            a, b = f[a_i], f[b_i - 1]
+                            share = b - a
+                            if share < MIN_SHARE and share * ulens[u] < MIN_M:
+                                continue
+                            stretch.append((int(round(a * SCALE)), int(round(b * SCALE))))
+                    if stretch:
+                        if got[i] is None:
+                            got[i] = []
+                        got[i].append((j, stretch))
+                        n_pairs += len(stretch)
+        u0 = u1
+    # In the order the section-by-section measure gave: section, then other section, then
+    # along the section.
+    out = defaultdict(list)
+    for i in range(nsec):
+        if got[i]:
+            got[i].sort(key=lambda r: r[0])
+            o = out[gids[i]]
+            for j, stretch in got[i]:
+                o.extend([gids[j], a, b] for a, b in stretch)
+    if not out:
         return {}
-    P = np.unique(P, axis=0)
-    S = owner[P[:, 0]]
-    order = np.lexsort((fr[P[:, 0]], P[:, 1], S))
-    P, S = P[order], S[order]
-    F = fr[P[:, 0]]
-    T = P[:, 1]
-    # group boundaries by (S, T)
-    brk = np.flatnonzero((S[1:] != S[:-1]) | (T[1:] != T[:-1])) + 1
-    starts = np.concatenate([[0], brk])
-    stops = np.concatenate([brk, [len(S)]])
-    n_reg = 0
-    for g0, g1 in zip(starts, stops):
-        i, j = int(S[g0]), int(T[g0])
-        if owns[i] and owns[j] and not (owns[i] & owns[j]):
-            n_reg += 1
-            continue
-        f = F[g0:g1]
-        step = 1.0 / (ns[i] - 1)
-        gap = max(GAP_M / lens[i], 1.5 * step)
-        cut = np.flatnonzero(np.diff(f) > gap) + 1
-        for a_i, b_i in zip(np.concatenate([[0], cut]), np.concatenate([cut, [len(f)]])):
-            a, b = f[a_i], f[b_i - 1]
-            share = b - a
-            if share < MIN_SHARE and share * lens[i] < MIN_M:
-                continue
-            out[gids[i]].append([gids[j], int(round(a * SCALE)), int(round(b * SCALE))])
-            n_pairs += 1
     log(f"along: {len(out)} of {len(geos)} sections have track within {d_m:.0f} m of another "
         f"section of the same kind ({n_pairs} stretches; {n_reg} pairs on two different register "
         f"lines left apart), {time.time() - t0:.0f} s")

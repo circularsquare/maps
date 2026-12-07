@@ -154,3 +154,14 @@ its own sub-articles; the build has 516) and 600 ("395 / 187").
 - 104 sections are kept although their length disagrees with RINF's (`length off` in the
   log), because the trace runs on the line's own OSM relation or two traces agree; RINF's
   points are often far from the track, so one piece reads short and the next long.
+
+## Station snapping, 2026-12-02 trial
+
+Bucharest tram 24 (m2208755) goes without an alias. OSM's relation covers 0.2 km of the route,
+by the Bucureștii Noi depot; it shipped as a 0.136 km stub, Depoul Bucureștii Noi - Pajurei,
+snapped 213-262 m from the stop to the path's vertex (B11). `_short_snaps` drops it, the line is
+left with one station, and no line shares a station pair with it. Pajurei and Piața Obor (in
+tram 36's display with no section) are carried to their neighbours. The loss is accepted
+(2026-12-02): an alias to any other line would credit a ride on a line nobody rode, and the
+stub was 0.136 km of a junk section. When OSM's relation is mended, tram 24 comes back under
+its own id. HISTORY.md, 2026-12-02.

@@ -13,8 +13,9 @@ country (rinf:data/raw/rinf/<cc>).
 PARALLEL. A build uses one or two cores (numpy capped by OMP_NUM_THREADS, which is set to 2
 here if unset), so three countries at once stays within the ~6 cores Anita lets builds take.
 Countries are started longest first so the slow ones (cn, ru, fr, jp, pl) do not trail at the
-end. Each country's model and tiles still run in order. Memory: ru peaks near 3 GB, cn and fr
-near 2 GB, so three at once is fine on this machine.
+end. Each country's model and tiles still run in order. Memory (build_model, measured
+2026-12-03 after along.py stopped holding every sample to the end): ru peaks near 4.3 GB (it was
+16-17 GB before), de 3.5 GB, us 3.1 GB, pl 1.5 GB, so three at once is fine on this machine.
 """
 import os
 import subprocess

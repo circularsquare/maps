@@ -911,33 +911,71 @@ station id moved. Rebuilt with tiles. The rest of the worklist is parked at her 
 
 ## 2026-12-02: station snapping everywhere, line ids carried (review items B4, B11, O11)
 
-In the working tree, not yet trialled or rebuilt (Anita paused heavy compute; the trial waits
-for her go). All in build_model.py unless named.
+All in build_model.py unless named.
 
 - **SNAP_ALONGSIDE is the default in every country** (fr only before; rules/fr.py no longer
   sets it). Dublin's Luas Green Line shipped in two pieces through O'Connell Street because
-  each direction took the other arm's stops (ie_sources.md "The Luas"). A first trial by the
-  managing session: ie the Green Line a loop; us 52 lines differ, au 10, cn 4. Not yet judged.
+  each direction took the other arm's stops (ie_sources.md "The Luas").
 - **A name with a stop word after it** ("Fortunestown Tram Stop") folds into the bare name
   within 50 m (`merge_duplicate_stations`' third pass): the Luas Red Line's Saggart branch.
 - **B11, stops snapped onto the wrong point of a path** (579 shipped sections under half the
   straight distance between their stops, 517 on trams; Toronto 504 King 26 m between stops
-  616 m apart). Three changes in `place_stations`:
-  1. a stop is snapped from its stop nodes, not the station record. Toronto's "Dufferin
-     Street" record is the 501's stop on Queen Street, 378 m from the 504's stops on King,
-     merged by name within 500 m; the 504B snapped the record onto its path;
+  616 m apart). Changes in `place_stations`:
+  1. a stop is snapped from its record as before, or from a stop node where one lies
+     `NODE_NEARER_M` (100 m) nearer the path. Toronto's "Dufferin Street" record is the 501's
+     stop on Queen Street, 378 m from the 504's stops on King, merged by name within 500 m;
+     the 504B snapped the record onto its path. Nodes always first was tried and was worse:
+     TER 32 lists a node of Auray out of reach, and at Orio a node picked the other of the
+     Kagoshima Main Line's two runs (+5 km);
   2. a platform node on no track is treated as lying on the nearest variant's track within
-     `BESIDE_M` (30 m, a guess to check in the trial log), so the alongside test keeps a
-     branch's platforms off the trunk as it already kept stop nodes on track;
+     `BESIDE_M` (30 m), so the alongside test keeps a branch's platforms off the trunk as it
+     already kept stop nodes on track;
   3. `_short_snaps`: a snap that leaves a section under half the straight distance between
      its stops (stops over 200 m apart) is dropped.
-  No smaller snap distance for trams yet: the build now logs, per line kind, how far snaps
-  reach (within 30 m, to 100 m, beyond), so the trial can decide it. Measured before the
-  change, OSM half only (`build()`), with SNAP_ALONGSIDE already on: near-zero sections ru 38,
-  cz 32, ca 26, it 19, pl 13, ro 13, au 6, us 5, ua 5, de 4, at 3, fr, cn, pt 2, jp, gb, ch 1,
-  hk, ie, hu 0 (shipped, with it off: 579 over all countries). Synthetic checks pass: a
-  branch platform stays off the trunk, an express on track 30 m away still takes the local
-  stops, a far snap next to its neighbour is dropped, an honest one kept.
+  No smaller snap distance for trams: of Poland's 4,647 tram snaps 33 reach past 100 m, and
+  the rules above catch the wrong ones.
+- **What the alongside test got wrong, found in the trial** (four rules added):
+  - **a variant's own stops are never refused** (its relation lists them);
+  - **window points past the end of this path are left out** (`_alongside`): JR's Bantan
+    Line lost Ikuno - Teramae (58.1 -> 44.2 km) because the Wadayama trains' path starts at
+    Teramae, 7 m from the station, and the Himeji trains' track south of it read as running
+    away;
+  - **a branch leaving just past a station** (MARC's Frederick trains at Point of Rocks, 200 m
+    off on the wye; Foxboro trains at Walpole; Toruń - Poznań at Toruń Kluczyki): refused, the
+    branch's section ran from the stop before over the same rails as the line's own, 11 km
+    twice at Point of Rocks (MARC 139.5 -> 151.0 km). `_junction_share`: a refused station
+    is snapped all the same where this path shares rails (OSM nodes) with the station's own
+    track for `JUNCTION_SHARE_M` (1 km) back to this path's previous stop, and a stop of this
+    path lies beyond it. A previous stop short of the junction (or within 100 m of the path)
+    counts: TER 04's Mandelieu trains had taken Le Bosquet, on the Grasse branch, because
+    Cannes-la-Bocca lies before the rails join. One-way loops' arms share no rails (each direction has its own
+    track), so Métro 10 and the Luas keep their loops. A station so snapped on one variant
+    is snapped on all (a first pass in build()), or the two directions part the line at two
+    stations (Metra UP-NW came out at 126 km). RER A comes out at 105.8 km, RATP's figure is
+    108.5; it had shipped at 115.0 since the Métro 10 fix (fr_sources.md). Rails of the path's
+    own laid beside the station's track (within `BESIDE_M`, 30 m, in all between the station
+    and the stop before it either way) count as shared too (`_beside_m`): ICE 10's Köln Hbf
+    trains run 9-30 m from the Flughafen trains' track all 36 km from Düsseldorf and part only
+    3 km short of Messe/Deutz, so refusing Deutz counted Düsseldorf - Köln twice (+39 km). The
+    same catches two tracks of one street or viaduct parting just before a stop: Phoenix's A
+    Line east of 24th Street (2.7 km twice), Sacramento's Green Line north of County Center,
+    CTA Orange south of the Loop, MAX Red at Gateway, RER C at Les Saules;
+  - **a station where the path ends** (`_terminus`): a refused station snapped within 100 m
+    (along) of the first or last vertex of a path whose own stops are all over 400 m from that
+    end is the train's terminus, its relation not listing it (within 100 m of the station in
+    the trial, within 400 m since the rebuild, below). Swiss line 312's Grindelwald - Kleine
+    Scheidegg trains (Wengernalpbahn) lost Alpiglen - Kleine Scheidegg, 4.0 km: the Kleine
+    Scheidegg stop lies on the Jungfraubahn's track, which only touches theirs there;
+  - **a section beside two of the line's own** (`_redundant_chords`): a section A-C is
+    dropped where the line has A-B and B-C adding up to it within 15%, B a refused station
+    within 100 m of A-C's track. Łódź's trams 3, 7, 11, 19 at Piotrkowska Centrum (77 m off
+    one direction's track) had grown 3-5 km each.
+- **Station ids no longer placed** (`carry_aliases`): a station no line places any more, with
+  nothing within reach, maps to its nearest neighbour along the last build's lines. Poznań's
+  Politechnika, 300 m off tram 5's track, had shipped 20 m from Kórnicka. A line's display
+  order counts as well as its sections (Bucharest's Piața Obor was in tram 36's display with
+  no section), and this pass runs after every other carry, so a neighbour itself carried
+  counts.
 - **B4, line ids carried between builds** (`carry_line_aliases`, after `carry_aliases`): every
   line id in the previous lines.json or aliases.json `lines` that this build neither ships nor
   aliases maps through its old alias if that still lives, else to the line sharing most of its
@@ -951,9 +989,65 @@ for her go). All in build_model.py unless named.
 - `tools/ab.py` builds a country with no register (qa, mu, do, pr) from OSM alone, as
   rebuild.py does; `--all` crashed on them.
 
+**Trial** (`tools/ab.py`, 14 countries: ie us au ca ch de at pl cz jp gb fr ua ro, against the
+shipped build): sections under half the straight distance between their stops 411 -> 117; no
+register line changes; no station id is lost (every gone id aliased). Lines that move the
+wrong way, left as they are:
+- jp: JR鶴見線 (OSM) now lists beside the register's 鶴見線. Its Ōkawa trains no longer take
+  Musashi-Shiraishi, where they do not stop and share 0.2-0.4 km of rails (under
+  JUNCTION_SHARE_M, as the Luas at Belgard), so it measures 9.85 km against the register's 9.27,
+  6.3% and past TWIN_KM (6%). Shipped already lists 29 OSM lines in jp beside a register line
+  sharing 85% or more of their stations (信越本線, 水島本線); left for a look at the twin test.
+- jp: 東武スカイツリーライン -0.97 km: Oshiage's branch platforms lie beside and under the
+  Asakusa trains' viaduct 180 m from Tokyo Skytree, which reads as an express passing a
+  station on a parallel track. 神戸高速鉄道 -0.95 km: the Hankyu and Hanshin tunnels run 60-90 m
+  apart under one street, and the shipped line already joined them (Hanakuma - Nishi-Motomachi).
+- pl: the Tricity SKM +3.0 km: the southbound path passes Gdynia Cisowa Elektrowozownia 297 m
+  off, on tracks of its own past the depot, counted as both arms of a one-way pair.
+- ro: Bucharest tram 24 (m2208755) is gone without an alias. OSM's relation covers 0.2 km of
+  the route by its depot; it shipped as a 0.136 km stub, Depoul Bucureștii Noi - Pajurei, a
+  B11 section, and no line shares a station pair with it. Its two stations are carried; the
+  line id's loss is accepted (ro_sources.md).
+
+**Rebuild** (every country, 2026-12-03, model and tiles, then build_regions; not deployed): sections
+under half the straight distance 579 -> 189; register lines unchanged but for the Jerusalem
+Light Rail Red Line, 19.95 -> 19.94 km (a station record switch). Two more changes came out of
+it, and fr and lk were built again with them (fr from its shipped files, so its aliases run
+from the deployed build):
+- `_terminus` reaches a station anywhere within STOP_SNAP_M, as every snap did before
+  SNAP_ALONGSIDE: Sri Lanka's Kelani Valley Line had lost Baseline Road - Maradana, its
+  relation's way stopping 366 m short of Maradana. No other line lost an end station.
+- `carry_aliases` first tries a live station on one of the gone one's own lines within
+  CARRY_ANY_M: Métro 7's old terminus record "La Courneuve - 8 mai 1945" had been carried to
+  the T1 tram stop 9 m away rather than to line 7's own La Courneuve, 26 m away. No other gone
+  id was carried off its lines.
+Gone without an alias: Bucharest tram 24 and the Badaling ground funicular's downhill line
+(r17213432, a 14 m stub between stations 630 m apart, with its two station ids; cn_sources.md).
+Seen in countries the trial had not covered: Russian suburban lines through Kazan, Lyangasovo,
+Smolensk, Oktyabrsk and Liski gain 1.7-5.7 km each where the two directions take separate
+alignments through a yard, counted as two arms; Turin's M1 loses Re Umberto, which had shipped
+snapped 40 m from Porta Nuova (`_short_snaps`; the id is carried).
+
 Seen on the way, not changed: same-named tram stops on different streets merge into one
 station record (DUP_RADIUS_M, 500 m), so a stop can be drawn on the wrong street (Toronto's
-Dufferin Street). Splitting them would move station ids; left for a decision.
+Dufferin Street). Splitting them would move station ids; left for a decision. Two records of
+one station kept apart do the opposite (Imeni Tarasa Shevchenka / Im. T. H. Shevchenka on
+Ukraine's 121-122, the two County Center platforms in Sacramento): a near-zero section joins
+them.
+
+**Ride check and split tram lines** (2026-12-03, maps-cd): before deploying the rebuild, every
+pair of stations joined on a live line (3.77M, each a ride someone may have saved) was placed
+against the new data the way the page does (now `tools/ride_check.py`). 781 could not be: four
+tram lines had come apart (SEPTA T3, Rome 3 and 8, St Petersburg 3), mostly where two stops sit
+on the same point of a variant's path so no section joined them, once (SEPTA) where the new
+alongside rule refused a stop. `build_model.py` now joins such stops with a straight section
+(`_bridge_touching`) and gives back refused stops that rejoin a split line (`_rejoin`,
+`place_all`); us, it and ru were rebuilt with it (39 lines gained only bridges; no station ids
+moved; register lines unchanged). Left unplaceable, accepted: Smolensk tram 4 and Le Grand Large
+(a stop that had been snapped onto the wrong line), Turin M1 Re Umberto (bad snap), the Changi
+Skytrain's fake 0.03 km link, Bucharest tram 24 and the Badaling downhill funicular (stubs): 71
+pairs. Other countries get the bridges at their next build. A ride the page can't place is kept
+(local, account, export) and counts again once a later build places it.
 
 ## The reader contract's notes, as of 2026-10-01
 

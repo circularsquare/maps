@@ -232,6 +232,17 @@ covers a platform node beside another variant's track (`BESIDE_M`), snaps from t
 rather than the station record, and drops a snap that leaves a section under half the straight
 distance between its stops (HISTORY.md, 2026-12-02).
 
+**RER A, reversed on 2026-12-02.** The table above called RER A's 104.9 -> 115.0 km "right".
+By length it was not: RATP gives 108.5 km, and the three dropped stations each sit where a
+branch leaves the shared rails, so each branch's section ran from the stop before over rails
+the line already counted. build_model now snaps a refused station all the same where the
+branch shares a km or more of rails with its track back to the previous stop
+(`_junction_share`): Fontenay-sous-Bois on the Marne-la-Vallée trains, Achères Grand Cormier
+on the Cergy trains. Nanterre-Université stays off. The trial gives RER A 105.8 km (115.0
+shipped). The diagram shows those two stations on the branches that pass them; a km twice
+counted is the worse fault. The same rule gives TER 04's Grasse trains Cannes-la-Bocca -
+Le Bosquet (0.36 km) for Cannes - Le Bosquet (3.3 km over the main line's rails).
+
 **Trial** (patched build against the shipped one): 22 OSM lines change, no register line, no
 station id. Line 10 becomes the loop, 14.73 km (both arms counted, as both are track a rider
 covers going round): Javel - Église d'Auteuil 0.78 - Michel-Ange-Auteuil 0.37 - Porte d'Auteuil

@@ -181,6 +181,7 @@
   "index.tripsOver": "经过{from} → {to}的行程（{n}）",
   "index.undoAddedTrip": "{n, plural, other {已添加到{stop}的行程（#条乘车记录）}}",
   "index.undoImported": "{n, plural, other {已导入#条乘车记录}}",
+  "index.undoImportedStars": "{n, plural, other {已导入#项标星}}",
   "index.unknownOperator": "运营商未知",
   "index.zoomToLine": "显示全线",
   "account.askEmptyAccount": "{n, plural, other {这个账号还没有乘车记录。要把这个浏览器里的#条乘车记录加进去吗？}}",

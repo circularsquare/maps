@@ -227,8 +227,12 @@ in build_model.py (shared, every country), neither in this reader:
   of the "Tram Stop" record goes (aliased). 20.11 -> 21.18 km, 32 -> 31 sections.
 
 From the managing session's trial of both (ie only, against dist): 2 lines move, both OSM; no
-register line; one station id gone (the folded record, aliased). Not rebuilt yet: waits for
-Anita with the other countries.
+register line; one station id gone (the folded record, aliased). Rebuilt with every country on
+2026-12-03 (not deployed until Anita says so). The shipped files then: the Green Line is one
+piece, 23.70 km, 35 sections, one loop, its arms meeting at Dominick and Dawson (Dominick -
+O'Connell Upper - O'Connell GPO - Westmoreland - Dawson one way, Dawson - Trinity -
+Marlborough - Parnell - Dominick the other); the Red Line is one piece, 21.18 km, with one
+Fortunestown and the Saggart branch leaving at Belgard (Belgard - Fettercairn 1.49 km).
 
 ## Northern Ireland
 

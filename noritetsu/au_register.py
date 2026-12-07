@@ -812,6 +812,7 @@ def place_stations(lines, idx, stations, served, rw, wgeo, log):
     goods lines) would otherwise take the station too, and be built as a passenger line.
     Nearness is the median distance from the route's points near the stop to the line."""
     placed = defaultdict(list)
+    route_pts = U.RoutePoints(wgeo)
     n_on = n_off = n_beside = 0
     for nid, rids in served.items():
         s = stations[nid]
@@ -826,18 +827,10 @@ def place_stations(lines, idx, stations, served, rw, wgeo, log):
             li = int(idx.line_of[j])
             if li not in cand or d < cand[li][2]:
                 cand[li] = (j, t, d)
-        pts = []
-        for rid in rids:
-            for w in rw.get(rid, ()):
-                a = wgeo.get(w)
-                if a is None:
-                    continue
-                m = ((np.abs(a[:, 0] - lon) * math.cos(math.radians(lat)) * 111320 <= U.ALONG_R_M)
-                     & (np.abs(a[:, 1] - lat) * 110570 <= U.ALONG_R_M))
-                if m.any():
-                    pts.append(a[m])
-        if not pts:
+        got = route_pts.near(lon, lat, {w for rid in rids for w in rw.get(rid, ())}, U.ALONG_R_M)
+        if not len(got):
             continue
+        pts = [got]
         P = np.unique(np.round(np.vstack(pts), 6), axis=0)
         near = idx.within(P, U.NEAR_M)
         best = defaultdict(dict)                 # line -> point -> metres

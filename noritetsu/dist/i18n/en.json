@@ -181,6 +181,7 @@
   "index.tripsOver": "Trips over {from} → {to} ({n})",
   "index.undoAddedTrip": "{n, plural, one {Added trip to {stop} (# ride)} other {Added trip to {stop} (# rides)}}",
   "index.undoImported": "{n, plural, one {Imported # ride} other {Imported # rides}}",
+  "index.undoImportedStars": "{n, plural, one {Imported # star} other {Imported # stars}}",
   "index.unknownOperator": "unknown operator",
   "index.zoomToLine": "zoom to line",
   "account.askEmptyAccount": "{n, plural, one {This account has no rides yet. Add the # ride in this browser?} other {This account has no rides yet. Add the # rides in this browser?}}",

@@ -15,6 +15,14 @@
    with the save, so a merge elsewhere does not bring it back; a ride that comes back through
    undo is stamped `edited` after that, so it outlives the deletion everywhere.
 
+   STARS AND LIST ORDERS merge the same way (code review B18): each star key and each list
+   carries the time it last changed, added or removed, in `changed` ({stars: {key: time},
+   orders: {list: time}}), and the later change wins, so a removed star or a reset order stays
+   gone. `data.stars` and `data.orders` keep their old shape and `changed` sits beside them,
+   so an older page reads a new save as before. A key with no time (a save from before
+   `changed`, or one an older page wrote) is older than any timed change; between two
+   untimed sides stars are joined and this browser's order wins, as before.
+
    A SHORT LINK (?p=<id>) shows someone's rides view-only, the way share.js shows a #s= link:
    saves off, the reader's own rides untouched. The server leaves out dates, notes and when
    rides were logged. When the reader has rides of their own, a Compare tab draws theirs and
@@ -27,7 +35,7 @@
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const API = LOCAL ? 'http://127.0.0.1:8083/noritetsu/' : 'https://market.anita.garden/noritetsu/';
   const AUTH_KEY = 'noritetsu.auth.v1';     // {token, account}
-  const SYNC_KEY = 'noritetsu.sync.v1';     // {acct, rev, deleted: [{id, at}], owner, dirty}
+  const SYNC_KEY = 'noritetsu.sync.v1';     // {acct, rev, deleted: [{id, at}], changed, owner, dirty}
   const PUSH_DELAY_MS = 5000;
   const DELETED_KEEP_MS = 365 * 24 * 3600 * 1000;
   const DELETED_MAX = 20000;
@@ -52,6 +60,7 @@
     const s = lsGet(SYNC_KEY);
     const out = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
     if (!Array.isArray(out.deleted)) out.deleted = [];
+    out.changed = cleanChanged(out.changed);
     // Saved before `owner` existed: the account it was syncing with is the owner.
     if (out.owner === undefined && out.acct) out.owner = out.acct;
     return out;
@@ -183,10 +192,44 @@
     saveSync();
   }
 
+  /* When each star and each list order last changed, added or removed: {stars: {key: ISO
+     time}, orders: {list: ISO time}}. Whether it is on now is whether STARS / ORDERS hold it;
+     a time for a key they do not hold is a removal, kept a year like a deleted ride. */
+  function cleanChanged(v) {
+    const out = { stars: {}, orders: {} };
+    if (!v || typeof v !== 'object') return out;
+    for (const part of ['stars', 'orders']) {
+      const m = v[part];
+      if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+      for (const k of Object.keys(m).sort()) {
+        if (k === '__proto__' || k.length > 300 || typeof m[k] !== 'string' || !Date.parse(m[k])) continue;
+        out[part][k] = m[k];
+      }
+    }
+    return out;
+  }
+  const ordSig = o => new Map(Object.entries(o).map(([k, v]) => [k, JSON.stringify(v)]));
+  let SNAP_STARS = new Set(STARS), SNAP_ORDERS = ordSig(ORDERS);
+  // The stars and orders that differ from the last save get the time now (saveStars and
+  // saveOrders are wrapped: toggling, dragging, a sort button, an import and its undo).
+  function noteStarChanges() {
+    const now = new Date().toISOString();
+    const cs = SYNC.changed.stars, co = SYNC.changed.orders;
+    const on = new Set(STARS);
+    for (const k of on) if (!SNAP_STARS.has(k)) cs[k] = now;
+    for (const k of SNAP_STARS) if (!on.has(k)) cs[k] = now;
+    const ord = ordSig(ORDERS);
+    for (const [k, s] of ord) if (SNAP_ORDERS.get(k) !== s) co[k] = now;
+    for (const k of SNAP_ORDERS.keys()) if (!ord.has(k)) co[k] = now;
+    SNAP_STARS = on;
+    SNAP_ORDERS = ord;
+    saveSync();
+  }
+
   const clean = rides => JSON.parse(JSON.stringify(rides, dropCache));
   function localSet() {
     return { v: 1, rides: clean(RIDES), stars: [...STARS], orders: { ...ORDERS },
-             deleted: SYNC.deleted.slice() };
+             deleted: SYNC.deleted.slice(), changed: cleanChanged(SYNC.changed) };
   }
 
   // ------------------------------------------------------------------ merging
@@ -222,18 +265,53 @@
     }
     const deleted = [...del].map(([id, at]) => (at === Infinity ? id : { id, at: new Date(at).toISOString() }))
       .slice(-DELETED_MAX);
-    const stars = cleanStars([...L.stars, ...cleanStars(S.stars)]);
-    const orders = { ...cleanOrders(S.orders), ...L.orders };
-    return { v: 1, rides, stars, orders, deleted };
+    const { stars, orders, changed } = mergeMarks(L, S, cutoff);
+    return { v: 1, rides, stars, orders, deleted, changed };
+  }
+  /* Stars and list orders: per key, the side that changed it later wins, whether that change
+     added it or removed it. No time on either side (saves from before `changed`): stars are
+     joined, and a list takes this browser's order where it has one, as before B18. */
+  function mergeMarks(L, S, cutoff) {
+    const Lc = cleanChanged(L.changed), Sc = cleanChanged(S.changed);
+    const t = (m, k) => (Object.prototype.hasOwnProperty.call(m, k) && Date.parse(m[k])) || 0;
+    const later = (a, b) => (a >= b ? a : b);
+    const changed = { stars: {}, orders: {} };
+    const keep = (part, k, time, on) => {
+      if (time && (on || time >= cutoff)) changed[part][k] = new Date(time).toISOString();
+    };
+
+    const Ls = cleanStars(L.stars), Ss = cleanStars(S.stars);
+    const onL = new Set(Ls), onS = new Set(Ss);
+    const starOn = new Map();
+    for (const k of new Set([...Ls, ...Ss, ...Object.keys(Lc.stars), ...Object.keys(Sc.stars)])) {
+      const tL = t(Lc.stars, k), tS = t(Sc.stars, k);
+      const on = tL > tS ? onL.has(k) : tS > tL ? onS.has(k) : onL.has(k) || onS.has(k);
+      starOn.set(k, on);
+      keep('stars', k, later(tL, tS), on);
+    }
+    const stars = [...Ls, ...Ss].filter(k => starOn.get(k)).filter((k, i, a) => a.indexOf(k) === i);
+
+    const Lo = cleanOrders(L.orders), So = cleanOrders(S.orders);
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const orders = {};
+    for (const k of new Set([...Object.keys(Lo), ...Object.keys(So),
+                             ...Object.keys(Lc.orders), ...Object.keys(Sc.orders)])) {
+      const tL = t(Lc.orders, k), tS = t(Sc.orders, k);
+      const side = tL > tS ? Lo : tS > tL ? So : has(Lo, k) ? Lo : So;
+      if (has(side, k)) orders[k] = side[k];
+      keep('orders', k, later(tL, tS), has(side, k));
+    }
+    return { stars, orders, changed: cleanChanged(changed) };
   }
   const canon = d => JSON.stringify(d ? { r: d.rides || [], s: d.stars || [], o: d.orders || {},
-                                          d: d.deleted || [] } : null, dropCache);
+                                          d: d.deleted || [], c: cleanChanged(d.changed) } : null, dropCache);
 
   // The merge (or the account's copy) becomes this browser's. Rides from elsewhere are
   // migrated as importRides migrates a file's.
   function applyLocal(D) {
     const before = canon(localSet());
     SYNC.deleted = (D.deleted || []).slice();
+    SYNC.changed = cleanChanged(D.changed);
     saveSync();
     if (canon(D) === before) return;
     RIDES = cleanRides(clean(D.rides || []));
@@ -252,6 +330,8 @@
     baseSaveStars();
     baseSaveOrders();
     SNAP = new Map(RIDES.map(r => [r.id, sigOf(r)]));
+    SNAP_STARS = new Set(STARS);
+    SNAP_ORDERS = ordSig(ORDERS);
     afterChange();
   }
 
@@ -373,17 +453,29 @@
           if (choice === 'signout') { tokenGone(); closeBox(); return; }
           if (choice === 'replace') {
             // Only offered when the account has rides: an empty copy never replaces these.
-            SYNC = { acct: id, rev: s.rev, deleted: [], owner: id, dirty: false };
+            SYNC = { acct: id, rev: s.rev, deleted: [], changed: cleanChanged(null), owner: id, dirty: false };
             applyLocal({ v: 1, rides: theirs, stars: server.stars, orders: server.orders,
-                         deleted: Array.isArray(server.deleted) ? server.deleted : [] });
+                         deleted: Array.isArray(server.deleted) ? server.deleted : [],
+                         changed: server.changed });
             SYNC.dirty = false;
             saveSync();
             setStatus('saved');
             return;
           }
         }
-        // Another account's deleted rides mean nothing to this one.
-        if (SYNC.owner) SYNC.deleted = [];
+      }
+      /* Not yet synced with this account, and the sync goes ahead: the deleted rides and the
+         times of stars and orders recorded here belong to another account, or to none, and
+         mean nothing to this one. The stars and orders here join the account's as untimed
+         ones, so they never take away what the account has (review of B18: a browser with
+         stars but no rides carried one account's removals into the next). */
+      if (SYNC.owner !== id) {
+        SYNC.deleted = [];
+        SYNC.changed = cleanChanged(null);
+        // An undo from before (an import made signed out) would find none of its times left
+        // and quietly do nothing, so the steps go with them.
+        UNDO.length = 0;
+        if (typeof showUndo === 'function') showUndo();
       }
       const n = EDITS;
       const merged = merge(localSet(), server);
@@ -776,8 +868,9 @@
     }
     AUTH = null;
     lsSet(AUTH_KEY, null);
-    SYNC = keep ? { acct: null, rev: 0, deleted: SYNC.deleted, owner: SYNC.owner, dirty: !!SYNC.dirty }
-      : { acct: null, rev: 0, deleted: [], owner: null, dirty: false };
+    SYNC = keep ? { acct: null, rev: 0, deleted: SYNC.deleted, changed: SYNC.changed, owner: SYNC.owner,
+                    dirty: !!SYNC.dirty }
+      : { acct: null, rev: 0, deleted: [], changed: cleanChanged(null), owner: null, dirty: false };
     saveSync();
     STATUS = '';
     if (!keep) {
@@ -790,6 +883,8 @@
       baseSaveStars();
       baseSaveOrders();
       SNAP = new Map();
+      SNAP_STARS = new Set();
+      SNAP_ORDERS = new Map();
       afterChange();
     }
     closeBox();
@@ -799,6 +894,24 @@
   const NT = window.NT = {
     open: openAccount,
     close: closeBox,
+    /* For an import's undo (index.html): the times the import gave its stars and lists, and
+       taking them back. The undo's removal is dated just after the import, not now, so it
+       cancels the import but loses to a change another device made since. */
+    marks(stars, lists) {
+      const cs = SYNC.changed.stars, co = SYNC.changed.orders;
+      const pick = (m, ks) => Object.fromEntries(ks.filter(k => Object.prototype.hasOwnProperty.call(m, k)).map(k => [k, m[k]]));
+      return { stars: pick(cs, stars || []), orders: pick(co, lists || []) };
+    },
+    unmark(saved) {
+      if (!saved) return;
+      for (const part of ['stars', 'orders']) {
+        for (const [k, at] of Object.entries(saved[part] || {})) {
+          const t = Date.parse(at);
+          if (t && k !== '__proto__') SYNC.changed[part][k] = new Date(t + 1).toISOString();
+        }
+      }
+      saveSync();
+    },
     answer,
     form(f) { FORM = f; MSG = ''; drawBox(); },
     devSignIn() { const s = val('nt-dev'); if (s) signIn('signin', { provider: 'dev', sub: s }); },
@@ -1023,8 +1136,11 @@
                         light: { theirs: '#d9480f', mine: '#1f6fd1' } };
   const cmpColour = who => (CMP_COLOURS[THEME_NAME] || CMP_COLOURS.dark)[who];
   // Side by side where both rode: each set a little to one side of the track.
-  const OFFSET_THEIRS = ['interpolate', ['linear'], ['zoom'], 1, -0.7, 8, -1.3, 11, -1.7, 14, -2.3, 17, -3.3];
-  const OFFSET_MINE = ['interpolate', ['linear'], ['zoom'], 1, 0.7, 8, 1.3, 11, 1.7, 14, 2.3, 17, 3.3];
+  const OFFSET_STOPS = [[1, 0.7], [8, 1.3], [11, 1.7], [14, 2.3], [17, 3.3]];
+  const offsetOf = sign => ['interpolate', ['linear'], ['zoom'],
+    ...OFFSET_STOPS.flatMap(([z, v]) => [z, ['*', ['get', 'o'], sign * v]])];
+  const OFFSET_THEIRS = offsetOf(-1);
+  const OFFSET_MINE = offsetOf(1);
 
   function cmpLayers() {
     if (!mapReady || !map.getLayer('ridden')) return false;
@@ -1044,8 +1160,49 @@
     return true;
   }
 
+  /* line-offset is to the right of a feature's drawing direction, and a section's shape is stored in
+     whatever direction it came in, so two colours offset along a line swapped sides section by
+     section (zoomed out, hops between the tracks). Every piece is drawn the line's own way:
+     each station ranked by distance from the line's first one, a section running from the lower
+     rank to the higher. The same for theirs and yours, so the colours keep their sides. */
+  function nodeRanks(line) {
+    if (line._cmpRank && line._cmpRank.n === line.sections.length) return line._cmpRank.r;
+    const adj = new Map();
+    for (const [a, b, km] of line.sections) {
+      if (!adj.has(a)) adj.set(a, []);
+      if (!adj.has(b)) adj.set(b, []);
+      adj.get(a).push([b, km || 0]);
+      adj.get(b).push([a, km || 0]);
+    }
+    const rank = new Map();
+    const run = src => {
+      const dist = new Map([[src, 0]]), done = new Set();
+      for (;;) {
+        let u = null, best = Infinity;
+        for (const [k, d] of dist) if (!done.has(k) && d < best) { best = d; u = k; }
+        if (u === null) break;
+        done.add(u);
+        rank.set(u, best);
+        for (const [v, k] of adj.get(u)) if (!done.has(v) && best + k < (dist.has(v) ? dist.get(v) : Infinity)) dist.set(v, best + k);
+      }
+    };
+    // Starting from the first station of the display order; pieces it does not reach from the next one.
+    for (const id of [...(line.display || []), ...adj.keys()]) if (adj.has(id) && !rank.has(id)) run(id);
+    line._cmpRank = { n: line.sections.length, r: rank };
+    return rank;
+  }
+  // The points of section a-b running from a to b (the stored shape may run either way).
+  function fromA(pts, a, b) {
+    const sa = STATIONS[a], sb = STATIONS[b];
+    if (!sa || !sb || sa.x == null || sb.x == null) return pts;
+    const d = (p, s) => Math.hypot(p[0] - s.x, p[1] - s.y);
+    const p0 = pts[0], p1 = pts[pts.length - 1];
+    return d(p0, sa) + d(p1, sb) <= d(p0, sb) + d(p1, sa) ? pts : pts.slice().reverse();
+  }
+
   // The ridden overlay's features for a set of rides, all in one colour (paintRidden's way).
-  async function riddenFeatures(rides, colour, gen) {
+  // line id -> section gid -> merged spans ridden, for a set of rides.
+  function wantedOf(rides) {
     const wanted = new Map();
     for (const ride of rides) {
       if (!LOADED.has(rideRegion(ride))) continue;
@@ -1059,6 +1216,31 @@
         m.get(gid).push([lo, hi]);
       }
     }
+    for (const m of wanted.values()) for (const [gid, sp] of m) m.set(gid, mergeSpans(sp, 0));
+    return wanted;
+  }
+  // The parts of two sorted, merged span lists that overlap, and the parts of the first that do not.
+  function splitSpans(mine, other) {
+    const both = [], only = [];
+    for (const [lo, hi] of mine) {
+      let at = lo;
+      for (const [a, b] of other) {
+        if (b <= at || a >= hi) continue;
+        if (a > at) only.push([at, a]);
+        both.push([Math.max(a, lo), Math.min(b, hi)]);
+        at = Math.min(b, hi);
+      }
+      if (at < hi) only.push([at, hi]);
+    }
+    return { both, only };
+  }
+
+  /* The ridden overlay's features for a set of rides, all in one colour (paintRidden's way).
+     `o` is 1 on the parts the other set rode too (same line and section), which get the side
+     offset; the rest are centred on the track. `other` is the other set of rides in "both"
+     view, null otherwise (everything centred). */
+  async function riddenFeatures(rides, colour, gen, other) {
+    const wanted = wantedOf(rides), theirs = other ? wantedOf(other) : null;
     // Every line's geometry asked for at once, as paintRidden does: one after another, a long
     // record waited a round trip per line.
     const ids = [...wanted.keys()];
@@ -1069,14 +1251,21 @@
       const gids = wanted.get(lineId);
       const line = LINE_BY_ID.get(lineId);
       const g = got[i];
+      const ranks = nodeRanks(line);
       for (const [a, b, km, gid] of line.sections) {
         if (!gids.has(gid)) continue;
         const pts = g[`${a}|${b}`];
         if (!pts || pts.length < 2) continue;
-        for (const [lo, hi] of mergeSpans(gids.get(gid), 0)) {
-          const piece = hi > lo && sliceLine(pts, lo, hi);
-          if (piece) features.push({ type: 'Feature', properties: { c: colour, l: lineId },
-                                     geometry: { type: 'LineString', coordinates: piece } });
+        const flip = ((ranks.get(a) || 0) > (ranks.get(b) || 0)) !== (fromA(pts, a, b) !== pts);
+        const spans = gids.get(gid);
+        const sp = theirs ? splitSpans(spans, (theirs.get(lineId) || new Map()).get(gid) || []) : { both: [], only: spans };
+        for (const [o, list] of [[1, sp.both], [0, sp.only]]) {
+          for (const [lo, hi] of list) {
+            let piece = hi > lo && sliceLine(pts, lo, hi);
+            if (piece && flip) piece = piece.slice().reverse();
+            if (piece) features.push({ type: 'Feature', properties: { c: colour, l: lineId, o },
+                                       geometry: { type: 'LineString', coordinates: piece } });
+          }
         }
       }
     }
@@ -1086,9 +1275,9 @@
   async function paintCompare() {
     if (!cmpLayers()) return;
     const gen = ++CMP_GEN, show = CMP.show;
-    const a = show !== 'mine' ? await riddenFeatures(CMP.theirs, cmpColour('theirs'), gen) : [];
+    const a = show !== 'mine' ? await riddenFeatures(CMP.theirs, cmpColour('theirs'), gen, show === 'both' ? CMP.mine : null) : [];
     if (!a) return;
-    const b = show !== 'theirs' ? await riddenFeatures(CMP.mine, cmpColour('mine'), gen) : [];
+    const b = show !== 'theirs' ? await riddenFeatures(CMP.mine, cmpColour('mine'), gen, show === 'both' ? CMP.theirs : null) : [];
     if (!b || gen !== CMP_GEN) return;
     map.getSource('ridden').setData({ type: 'FeatureCollection', features: a });
     map.getSource('cmp-mine').setData({ type: 'FeatureCollection', features: b });
@@ -1259,8 +1448,8 @@
 
   if (!viewOnly()) {
     saveRides = function (o) { noteChanges(!!(o && o.migrated)); markDirty(); baseSaveRides(); changed(); };
-    saveStars = function () { markDirty(); baseSaveStars(); changed(); };
-    saveOrders = function () { markDirty(); baseSaveOrders(); changed(); };
+    saveStars = function () { noteStarChanges(); markDirty(); baseSaveStars(); changed(); };
+    saveOrders = function () { noteStarChanges(); markDirty(); baseSaveOrders(); changed(); };
   }
 
   /* Another tab wrote (code review B3). index.html has already taken its rides, stars and
@@ -1270,6 +1459,8 @@
     if (viewOnly() || (e.storageArea && e.storageArea !== localStorage)) return;
     const all = e.key === null;
     if (all || e.key === STORE_KEY) SNAP = new Map(RIDES.map(r => [r.id, sigOf(r)]));
+    if (all || e.key === STAR_KEY) SNAP_STARS = new Set(STARS);
+    if (all || e.key === ORDERS_KEY) SNAP_ORDERS = ordSig(ORDERS);
     if (all || e.key === SYNC_KEY) SYNC = readSync();
     if (all || e.key === AUTH_KEY) {
       const was = AUTH && AUTH.token;

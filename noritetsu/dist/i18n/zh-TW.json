@@ -181,6 +181,7 @@
   "index.tripsOver": "經過{from} → {to}的行程（{n}）",
   "index.undoAddedTrip": "{n, plural, other {已新增到{stop}的行程（#筆搭乘紀錄）}}",
   "index.undoImported": "{n, plural, other {已匯入#筆搭乘紀錄}}",
+  "index.undoImportedStars": "{n, plural, other {已匯入#個星號}}",
   "index.unknownOperator": "業者不明",
   "index.zoomToLine": "顯示整條路線",
   "account.askEmptyAccount": "{n, plural, other {這個帳號還沒有搭乘紀錄。要加入這個瀏覽器裡的#筆嗎？}}",

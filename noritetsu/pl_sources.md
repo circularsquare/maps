@@ -155,3 +155,11 @@ The other Polish ids prune_dead_track deleted are track with no passenger train:
   log), because the trace runs on the line's own OSM relation or two independent traces agree.
   The largest main-line one: line 24, Piotrków Trybunalski - Rogowiec, 32.2 km in RINF and
   37.5 km traced.
+
+## Station snapping, 2026-12-02 trial
+
+The Tricity SKM line (m8367856) grows by 3.0 km: Gdynia Cisowa - Rumia Janowo beside Gdynia
+Cisowa - Gdynia Cisowa Elektrowozownia SKM - Rumia Janowo. Only the northbound relation lists
+the depot halt, and the southbound path passes 297 m from it on tracks of its own, so the two
+are counted as the arms of a one-way pair, as the rules count Paris Métro 10. Left as it is.
+HISTORY.md, 2026-12-02.

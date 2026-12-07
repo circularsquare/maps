@@ -181,6 +181,7 @@
   "index.tripsOver": "{from} → {to}を通る旅程（{n}）",
   "index.undoAddedTrip": "{n, plural, other {{stop}までの旅程を追加しました（乗車記録#件）}}",
   "index.undoImported": "{n, plural, other {#件の乗車記録を読み込みました}}",
+  "index.undoImportedStars": "{n, plural, other {ポスターに載せる項目を#件読み込みました}}",
   "index.unknownOperator": "事業者不明",
   "index.zoomToLine": "路線全体を表示",
   "account.askEmptyAccount": "{n, plural, other {このアカウントにはまだ乗車記録がありません。このブラウザにある#件を追加しますか？}}",

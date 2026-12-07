@@ -473,8 +473,8 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
     def mean_dist(j, lid):
         w = W_geo[j]
         n = max(2, min(60, int(w.length / W_sc[j] / 10)))
-        pts = shapely.points(np.asarray([w.interpolate(i / (n - 1), normalized=True).coords[0]
-                                         for i in range(n)]))
+        pts = shapely.points(shapely.get_coordinates(shapely.line_interpolate_point(
+            w, np.arange(n) / (n - 1), normalized=True)))
         env = w.buffer(60 * W_sc[j]).envelope
         gs = [g for g in reg_secs_of[lid] if g.intersects(env)] or reg_secs_of[lid]
         D = shapely.distance(pts[:, None], np.array(gs, dtype=object)[None, :])
@@ -554,8 +554,9 @@ def run(region, lines, geoms, route_users, stations, log, state=None, built_regi
             lat_mid = (reg_json["bbox"][1] + reg_json["bbox"][3]) / 2
             outline = shapely.union_all(polys).buffer(ABROAD_M * scale_at(lat_mid))
             shapely.prepare(outline)
-    wmid = shapely.points(np.array([W_geo[j].interpolate(0.5, normalized=True).coords[0]
-                                    for j in range(nW)])) if nW else np.array([])
+    wmid = shapely.points(shapely.get_coordinates(shapely.line_interpolate_point(
+        np.array([W_geo[j] for j in range(nW)], dtype=object), 0.5,
+        normalized=True))) if nW else np.array([])
     n_home_water = 0
     if outline is not None:
         free = np.flatnonzero(owner < 0)

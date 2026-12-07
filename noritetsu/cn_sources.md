@@ -221,7 +221,7 @@ over all heavy rail in data/proc/cn):
 | 甬广高速线 | 362.4 + 230.2 | 厦门北 - 汕头 (193 km crow-fly) | the 漳州 - 汕头 section is being built; the track between is 杭深线, 200 km of another line, which is a different railway, not this line over a shared stretch | split |
 | 川藏铁路 | 139.8 + 44.5 | 雅安 - 林芝 (837 km) | two railways under one name: 成都 - 雅安 and a stretch of the Lhasa - Nyingchi line | split |
 | 龙龙高速线 | 98.4 + 63.4 | 武平 - 梅州西 (84 km crow-fly) | no track: the 武平 - 梅州 section is not built (the nearest track is 487 km round) | split |
-| 青荣城际线 | 150.6 + 91.0 | 桃村北 - 牟平, at 烟台南 | OSM's track breaks at 烟台南 (121.38 E): the named track stops 0.8 km either side of the station and its unnamed station roads join neither side, so the nearest track joining the pieces is 284 km round by 桃威线 and 蓝烟线. Trains run through | left whole in pieces (`KEEP_WHOLE`): a split piece's id would vanish again once OSM joins the track |
+| 青荣城际线 | 150.6 + 91.0 | 桃村北 - 牟平, at 烟台南 | OSM's track breaks at 烟台南 (121.38 E): the named track stops 0.8 km either side of the station and its unnamed station roads join neither side, so the nearest track joining the pieces is 284 km round by 桃威线 and 蓝烟线. Corrected 2026-12-07: not a mapping gap. 烟台南 closed 2025-10-28 for a rebuild (planned to reopen 2027-06-30) and OSM has tagged its layout railway=abandoned since 2025-11-28 (live OSM checked 12-07, same as the extract); a refresh will not join it before OSM restores the track | left whole in pieces (`KEEP_WHOLE`): a split piece's id would vanish again once OSM joins the track |
 
 China's settings beside the UK's (`cn_register.rules()`): OSM China has almost no train route
 relations (134), so a bridge needs none under it and none is preferred (`ROUTE_SHARE` 0,
@@ -253,3 +253,13 @@ both tracks, so it passes 145.4). The country's owned total (build_regions.owned
 **Before -> after** (trial 2026-10-04): register lines 418 -> 423, 122,863.6 -> 123,009.0 km
 (borrowed 145.4 among them); lines in pieces 7 -> 1 (青荣城际线, kept whole). check_model is
 unchanged: its only affected row, 成昆线, sums the two pieces (0.91).
+
+## Station snapping, 2026-12-02 rebuild
+
+The Badaling ground funicular, downhill (八达岭地面缆车（下行）, r17213432), goes without an alias,
+as Bucharest tram 24 does (ro_sources.md). It shipped as a 14 m section between its two
+stations (八达岭南线地面缆车下站 and 上站), which lie about 630 m apart: a wrong snap of the B11
+kind, which `_short_snaps` now drops, leaving the line no section. Its two station ids go too:
+no live station lies within 200 m, and their only neighbour on the old lines was each other.
+An alias to the Badaling railway station (about 470 m off) would credit a ride on a line
+nobody rode. It comes back under its own id when the relation is mended. HISTORY.md, 2026-12-02.

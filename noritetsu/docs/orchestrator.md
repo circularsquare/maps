@@ -41,4 +41,5 @@ the page. Then Anita reviews and pushes the website repo. Needs her yes each tim
 
 `dist/i18n/` (spec.md "Languages"). A new or changed English message leaves the translations behind; before a
 deploy that changed English, have one Opus agent translate the changed keys into each language and a fresh one
-review them. `node tools/i18n_check.js` must pass.
+review them. Don't ask her first: untranslated text you know of gets translated (her 12-03: "if you're aware of
+untranslated text, just translate it"). `node tools/i18n_check.js` must pass.

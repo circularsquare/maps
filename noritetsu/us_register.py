@@ -1357,6 +1357,58 @@ class SegIndex:
                 self.geo[j].distance(p) / merc_scale(lat))
 
 
+class RoutePoints:
+    """Every way's densified points in one array, sorted by a lon/lat grid cell, for
+    place_stations' look at a station's own routes' track near it: the points of the given
+    ways passing the same box test, from the cells around the station only. The test ran
+    over every point of every way of every route at every station (most of us's 188 s of
+    stations); the points it keeps are the same, and the caller dedupes them (np.unique)."""
+    CELL = 0.05                                    # degrees
+    BIG = 1 << 32
+
+    def __init__(self, wgeo):
+        ws = [w for w, a in wgeo.items() if a is not None and len(a)]
+        self.wpos = {w: i for i, w in enumerate(ws)}
+        if not ws:
+            self.P = np.zeros((0, 2))
+            self.W = self.key = np.zeros(0, dtype=np.int64)
+            return
+        P = np.concatenate([np.asarray(wgeo[w])[:, :2] for w in ws])
+        W = np.repeat(np.arange(len(ws), dtype=np.int64), [len(wgeo[w]) for w in ws])
+        key = self._cell(P[:, 0]) * self.BIG + self._cell(P[:, 1])
+        order = np.argsort(key, kind="stable")
+        self.P, self.W, self.key = P[order], W[order], key[order]
+
+    def _cell(self, v):
+        return np.floor(np.asarray(v, dtype=np.float64) / self.CELL).astype(np.int64) + (1 << 20)
+
+    def near(self, lon, lat, ways, r_m):
+        """The points of `ways` that place_stations' box test keeps, as one array."""
+        wp = [self.wpos[w] for w in ways if w in self.wpos]
+        if not wp or not len(self.key):
+            return np.zeros((0, 2))
+        c = math.cos(math.radians(lat))
+        # Wider than the test by a margin; the test itself decides below.
+        rx = r_m / (max(c, 1e-6) * 111320) * 1.01 + 1e-6
+        ry = r_m / 110570 * 1.01 + 1e-6
+        x0, x1 = self._cell([lon - rx, lon + rx])
+        y0, y1 = self._cell([lat - ry, lat + ry])
+        idx = []
+        for cx in range(int(x0), int(x1) + 1):
+            lo = np.searchsorted(self.key, cx * self.BIG + int(y0), side="left")
+            hi = np.searchsorted(self.key, cx * self.BIG + int(y1), side="right")
+            if hi > lo:
+                idx.append(np.arange(lo, hi))
+        if not idx:
+            return np.zeros((0, 2))
+        idx = np.concatenate(idx)
+        a = self.P[idx]
+        m = ((np.abs(a[:, 0] - lon) * math.cos(math.radians(lat)) * 111320 <= r_m)
+             & (np.abs(a[:, 1] - lat) * 110570 <= r_m))
+        m &= np.isin(self.W[idx], np.array(wp, dtype=np.int64))
+        return a[m]
+
+
 def place_stations(lines, idx, stations, served, rw, wgeo, log, not_on=None):
     """Which register lines each served station goes on, and where on each.
 
@@ -1364,6 +1416,7 @@ def place_stations(lines, idx, stations, served, rw, wgeo, log, not_on=None):
     lon/lat array}; not_on: resolve_not_on's {nid: {(owner, key)} or {"*"}}. Returns {line
     index: [(seg index, t, station nid, n routes)]}."""
     placed = defaultdict(list)
+    route_pts = RoutePoints(wgeo)
     n_on = n_off = 0
     off_examples = []
     not_on = not_on or {}
@@ -1385,19 +1438,12 @@ def place_stations(lines, idx, stations, served, rw, wgeo, log, not_on=None):
             li = int(idx.line_of[j])
             if li not in cand or d < cand[li][2]:
                 cand[li] = (j, t, d)
-        # The station's own routes' track near it.
-        pts = []
-        for rid in rids:
-            for w in rw.get(rid, ()):
-                a = wgeo.get(w)
-                if a is None:
-                    continue
-                m = ((np.abs(a[:, 0] - lon) * math.cos(math.radians(lat)) * 111320 <= ALONG_R_M)
-                     & (np.abs(a[:, 1] - lat) * 110570 <= ALONG_R_M))
-                if m.any():
-                    pts.append(a[m])
-        if not pts:
+        # The station's own routes' track near it (RoutePoints: the same box test, on the
+        # points of the cells around the station only).
+        got = route_pts.near(lon, lat, {w for rid in rids for w in rw.get(rid, ())}, ALONG_R_M)
+        if not len(got):
             continue
+        pts = [got]
         P = np.unique(np.round(np.vstack(pts), 6), axis=0)
         near = idx.within(P, NEAR_M)
         along = defaultdict(set)

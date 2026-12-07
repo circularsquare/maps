@@ -234,3 +234,12 @@ every one within 5%, worst 0.96:
   the strip shows fewer stops.
 - **Names**: DB's short names, with some stubs left ("Biesdorfer Kr Nord", "Hamburg Hbf SB",
   "Rbf Einf"), and connecting numbers named by switches.
+
+## Station snapping, 2026-12-02 trial
+
+ICE 10 had grown by 38.8 km in the trial: its Köln Hbf trains do not list Köln Messe/Deutz
+(tief), whose track, the Flughafen trains', runs 9-30 m beside theirs all 36 km from
+Düsseldorf and parts at Mülheim, 3 km short. `_junction_share` now counts rails laid beside
+the station's track as well as shared ones (`_beside_m`), and ICE 10 is back to 791.6 km. RE19
+(Wesel-Feldmark on the Bocholt trains) and S-Bahn S2 return to their shipped sections the same
+way. HISTORY.md, 2026-12-02.

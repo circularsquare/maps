@@ -181,6 +181,7 @@
   "index.tripsOver": "Line panel, heading above your trips over the picked stretch. {from}, {to}: station names; {n}: how many.",
   "index.undoAddedTrip": "Undo bar, after saving a traced trip. {stop}: the last station; {n}: the rides it was saved as, e.g. 2.",
   "index.undoImported": "Undo bar, after an import. {n}: rides added, e.g. 12.",
+  "index.undoImportedStars": "Undo bar label after importing a file that added no rides, only stars (the items starred for the poster: countries, operators, lines, trips). {n}: how many stars it added, e.g. 3.",
   "index.unknownOperator": "Line panel, in place of the operator's name when the data has none.",
   "index.zoomToLine": "Button at the top of a line panel: move the map to show the whole line.",
   "account.askEmptyAccount":"Question in the account box when someone signs in to an account with no rides while this browser holds some. {n}: the rides in this browser, e.g. 12. Buttons: account.askEmptyAdd, account.askEmptySignOut.",

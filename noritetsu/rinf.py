@@ -609,24 +609,38 @@ class Track:
         self.ax, self.ay = ax[:, 0] * self.kx, ax[:, 1] * self.ky
         self.bx, self.by = bx[:, 0] * self.kx, bx[:, 1] * self.ky
         self.elen = np.hypot(self.bx - self.ax, self.by - self.ay)
-        self.slow = np.array([self.way_tags[w].get("service") in SLOW_SERVICE
-                              or self.way_tags[w].get("usage") in ("industrial", "military")
-                              for w in ew], dtype=bool)
-        self.fast = np.array([self.way_tags[w].get("highspeed") == "yes" for w in ew],
-                             dtype=bool)
-        self.lr = np.array([self.way_tags[w].get("railway") == "light_rail" for w in ew],
-                           dtype=bool)
+        # The three flags per way, then per edge (2.8M edges in ru, ~20 per way).
+        uw, inv = np.unique(np.asarray(self.ew, dtype=np.int64), return_inverse=True)
+        tg = [self.way_tags[w] for w in uw.tolist()]
+        inv = np.asarray(inv, dtype=np.int64).reshape(-1)
+        self.slow = np.array([t.get("service") in SLOW_SERVICE
+                              or t.get("usage") in ("industrial", "military") for t in tg],
+                             dtype=bool)[inv]
+        self.fast = np.array([t.get("highspeed") == "yes" for t in tg], dtype=bool)[inv]
+        self.lr = np.array([t.get("railway") == "light_rail" for t in tg], dtype=bool)[inv]
         for e, (u, v) in enumerate(zip(eu, ev)):
             self.adj[u].append((v, e))
             self.adj[v].append((u, e))
-        self.grid = defaultdict(list)
-        for e in range(len(eu)):
-            x0, x1 = sorted((self.ax[e], self.bx[e]))
-            y0, y1 = sorted((self.ay[e], self.by[e]))
-            for i in range(int(x0 // GRID_M), int(x1 // GRID_M) + 1):
-                for j in range(int(y0 // GRID_M), int(y1 // GRID_M) + 1):
-                    self.grid[(i, j)].append(e)
-        self.grid = {k: np.array(v, dtype=np.int64) for k, v in self.grid.items()}
+        # Each edge in every GRID_M cell its bounding box touches, in edge order within a cell
+        # (near() dedupes and sorts what it reads, so only the sets matter).
+        self.grid = {}
+        if len(eu):
+            i0 = (np.minimum(self.ax, self.bx) // GRID_M).astype(np.int64)
+            i1 = (np.maximum(self.ax, self.bx) // GRID_M).astype(np.int64)
+            j0 = (np.minimum(self.ay, self.by) // GRID_M).astype(np.int64)
+            j1 = (np.maximum(self.ay, self.by) // GRID_M).astype(np.int64)
+            nj = j1 - j0 + 1
+            cnt = (i1 - i0 + 1) * nj
+            E = np.repeat(np.arange(len(eu), dtype=np.int64), cnt)
+            off = np.arange(int(cnt.sum()), dtype=np.int64) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+            njr = np.repeat(nj, cnt)
+            I = np.repeat(i0, cnt) + off // njr
+            J = np.repeat(j0, cnt) + off % njr
+            order = np.lexsort((E, J, I))
+            E, I, J = E[order], I[order], J[order]
+            brk = np.flatnonzero((I[1:] != I[:-1]) | (J[1:] != J[:-1])) + 1
+            for a, b in zip([0] + brk.tolist(), brk.tolist() + [len(E)]):
+                self.grid[(int(I[a]), int(J[a]))] = E[a:b]
         log(f"RINF: OSM track graph {len(self.xy):,} nodes, {len(eu):,} edges "
             f"over {len(self.way_tags):,} ways")
 
@@ -1329,9 +1343,15 @@ def build(path, log, ref_date=None):
         return snaps[op]
 
     # --- pass 1: trace every section unbiased (docstring, 4)
-    def trace_all(own_of):
+    def trace_all(own_of, same=None):
+        """`same`: an earlier pass's results, reused for every section whose line has no
+        own track in `own_of` (None there, not an empty set: an empty set would cost every
+        edge as off the line), since its trace would repeat that pass's exactly."""
         out = {}
         for s in secs:
+            if same is not None and own_of.get(s["line"]) is None:
+                out[s["sol"]] = same[s["sol"]]
+                continue
             sa, sb = snap_of(s["a"]), snap_of(s["b"])
             if sa is None or sb is None:
                 out[s["sol"]] = ("unplaced", None)
@@ -1419,9 +1439,32 @@ def build(path, log, ref_date=None):
                     on[r] += m
         return {r: v / total for r, v in on.items()} if total else {}
 
+    # rel_scores measures each sample against relation track only (the edges of ways some
+    # relation lists), all of a line's samples at once, with Track.near's own formula on the
+    # candidates an STRtree gives within REL_NEAR_M plus a centimetre. One Track.near per 100 m
+    # of every line took ru 65 s, de 53 s.
+    import shapely
+    from shapely import STRtree
+    rel_e = (np.flatnonzero(np.isin(track.ew, np.fromiter(way_rels.keys(), dtype=np.int64,
+                                                           count=len(way_rels))))
+             if way_rels else np.zeros(0, dtype=np.int64))
+    rel_tree = None
+    if len(rel_e):
+        rel_tree = STRtree(shapely.linestrings(np.stack(
+            [np.column_stack([track.ax[rel_e], track.ay[rel_e]]),
+             np.column_stack([track.bx[rel_e], track.by[rel_e]])], axis=1)))
+        rel_ids = sorted({r for rs in way_rels.values() for r in rs})
+        rel_pos = {r: i for i, r in enumerate(rel_ids)}
+        rel_ways_e = np.unique(track.ew[rel_e])
+        e_way = np.searchsorted(rel_ways_e, track.ew[rel_e])      # tree index -> way position
+        cnt = [len(way_rels[int(w)]) for w in rel_ways_e.tolist()]
+        w_ptr = np.concatenate([[0], np.cumsum(cnt)]).astype(np.int64)
+        w_rel = np.array([rel_pos[r] for w in rel_ways_e.tolist() for r in sorted(way_rels[int(w)])],
+                         dtype=np.int64)
+
     def rel_scores(lid):
         """Share of the line's traced length that lies within REL_NEAR_M of each relation."""
-        hits, n = Counter(), 0
+        X1, Y1, X2, Y2, K = [], [], [], [], []
         for s in by_line[lid]:
             st, got = tr1[s["sol"]]
             if st != "ok":
@@ -1429,17 +1472,34 @@ def build(path, log, ref_date=None):
             pts = got[0]
             for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
                 seg = dist_m(x1, y1, x2, y2)
-                k = max(1, int(seg // 100))
-                for j in range(k):
-                    f = (j + 0.5) / k
-                    e, _t, _d = track.near(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, REL_NEAR_M)
-                    rs = set()
-                    for w in track.ew[e].tolist():
-                        rs |= way_rels.get(w, set())
-                    n += 1
-                    for r in rs:
-                        hits[r] += 1
-        return {r: c / n for r, c in hits.items()} if n else {}
+                X1.append(x1); Y1.append(y1); X2.append(x2); Y2.append(y2)
+                K.append(max(1, int(seg // 100)))
+        n = sum(K)
+        if not n or rel_tree is None:
+            return {}
+        K = np.array(K, dtype=np.int64)
+        j = np.arange(n, dtype=np.int64) - np.repeat(np.cumsum(K) - K, K)
+        f = (j + 0.5) / np.repeat(K, K)
+        x1, y1 = np.repeat(np.array(X1, dtype=np.float64), K), np.repeat(np.array(Y1, dtype=np.float64), K)
+        x2, y2 = np.repeat(np.array(X2, dtype=np.float64), K), np.repeat(np.array(Y2, dtype=np.float64), K)
+        x = (x1 + (x2 - x1) * f) * track.kx
+        y = (y1 + (y2 - y1) * f) * track.ky
+        qs, qe = rel_tree.query(shapely.points(x, y), predicate="dwithin",
+                                distance=REL_NEAR_M + 0.01)
+        e = rel_e[qe]
+        xs, ys = x[qs], y[qs]
+        dx, dy = track.bx[e] - track.ax[e], track.by[e] - track.ay[e]
+        L2 = np.maximum(dx * dx + dy * dy, 1e-9)
+        t = np.clip(((xs - track.ax[e]) * dx + (ys - track.ay[e]) * dy) / L2, 0, 1)
+        d = np.hypot(track.ax[e] + t * dx - xs, track.ay[e] + t * dy - ys)
+        keep = d <= REL_NEAR_M
+        qs, wp = qs[keep].astype(np.int64), e_way[qe[keep]]
+        c = w_ptr[wp + 1] - w_ptr[wp]
+        rs = w_rel[np.repeat(w_ptr[wp], c) + (np.arange(int(c.sum()), dtype=np.int64)
+                                              - np.repeat(np.cumsum(c) - c, c))]
+        key = np.unique(np.repeat(qs, c) * np.int64(len(rel_ids)) + rs)
+        hits = np.bincount(key % len(rel_ids), minlength=len(rel_ids))
+        return {rel_ids[r]: int(hits[r]) / n for r in np.flatnonzero(hits).tolist()}
 
     # The country's rule is trusted where the traced line lies on a relation of that number,
     # or where it lies on no numbered relation at all. Where it lies on others instead, the
@@ -1448,7 +1508,9 @@ def build(path, log, ref_date=None):
     # another only when nothing else fits, and then the two are one line: that keeps 36N
     # (0366) off line 36 on a shared four-track corridor, yet puts 0582 on line 58 beside 0580.
     ref_of, rel_of, how = {}, {}, Counter()
-    scores = {lid: rel_scores(lid) for lid in by_line}
+    # A no_ref line's scores are emptied below whatever they are: not measured.
+    no_ref_ = conf.get("no_ref") or (lambda _lid: False)
+    scores = {lid: {} if no_ref_(base_of[lid]) else rel_scores(lid) for lid in by_line}
     # `no_ref` keeps ids off every line number and relation name. Czech siding leads (SŽ's
     # -90..-99 ids and the 0xx private-siding ids) lie within REL_NEAR_M of their line's
     # relation; joined to it, each siding junction became a branch point and build_model cut
@@ -1545,7 +1607,7 @@ def build(path, log, ref_date=None):
         log(f"RINF: way_line: {sum(len(v) for v in named_ways.values())} track ways name "
             f"{len(named_ways)} lines; {n_named} line ids prefer them")
     t0 = time.time()
-    tr = trace_all(own_of)
+    tr = trace_all(own_of, tr1)
     log(f"RINF: pass 2 traced in {time.time() - t0:.0f} s: {Counter(v[0] for v in tr.values())}")
     # A retrace that fails where pass 1 succeeded keeps pass 1's.
     n_back = 0

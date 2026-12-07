@@ -103,9 +103,11 @@ STATION_RANK = {"station": 0, "halt": 2, "tram_stop": 3}
 RAIL_MODES = ("train", "subway", "light_rail", "monorail", "tram", "funicular")
 
 # How far a stop node may sit off the route's own path before we stop believing the match
-# (measured from the station's stop nodes, the record where it has none: a record merged by
-# name can lie hundreds of metres from the stop a route lists, Toronto's "Dufferin Street").
+# (from the station record, or from a stop node NODE_NEARER_M nearer the path: a record
+# merged by name can lie hundreds of metres from the stop a route lists, Toronto's "Dufferin
+# Street", and snapped from there it lands on the wrong point of the path).
 STOP_SNAP_M = 400
+NODE_NEARER_M = 100
 # ... unless the stop node lies on another variant's track, or beside one (within BESIDE_M,
 # a platform node): then only where that track runs alongside this path (place_stations,
 # _alongside). Every country since 2026-12-02 (rules/<cc>.py SNAP_ALONGSIDE = False turns it
@@ -535,11 +537,11 @@ def track_at(allruns, station_nodes, node_xy=None):
                 continue
             c = _along_m(xy)
             for k in hit.tolist():
-                out[int(ids[k])].append((xy, c, k))
+                out[int(ids[k])].append((xy, c, k, ids))
     if not node_xy:
         return out
-    flat = [xy for runs in allruns.values() for _ids, xy in runs if len(xy) >= 2]
-    box = [(xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max()) for xy in flat]
+    flat = [(ids, xy) for runs in allruns.values() for ids, xy in runs if len(xy) >= 2]
+    box = [(xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max()) for _i, xy in flat]
     for n in want.tolist():
         p = node_xy.get(n)
         if n in out or p is None:
@@ -547,7 +549,7 @@ def track_at(allruns, station_nodes, node_xy=None):
         kx = math.cos(math.radians(p[1])) * 111320
         mx, my = BESIDE_M / kx, BESIDE_M / 110570
         best = None
-        for xy, (x0, x1, y0, y1) in zip(flat, box):
+        for (ids, xy), (x0, x1, y0, y1) in zip(flat, box):
             if p[0] < x0 - mx or p[0] > x1 + mx or p[1] < y0 - my or p[1] > y1 + my:
                 continue
             A = np.column_stack([(xy[:-1, 0] - p[0]) * kx, (xy[:-1, 1] - p[1]) * 110570])
@@ -556,12 +558,106 @@ def track_at(allruns, station_nodes, node_xy=None):
             d = np.hypot(*(A + AB * t[:, None]).T)
             i = int(np.argmin(d))
             if d[i] <= BESIDE_M and (best is None or d[i] < best[0]):
-                best = (float(d[i]), xy, i, float(t[i]))
+                best = (float(d[i]), ids, xy, i, float(t[i]))
         if best is not None:
-            _d, xy, i, t = best
+            _d, ids, xy, i, t = best
             xy2 = np.insert(xy, i + 1, xy[i] + t * (xy[i + 1] - xy[i]), axis=0)
-            out[n].append((xy2, _along_m(xy2), i + 1))
+            out[n].append((xy2, _along_m(xy2), i + 1, np.insert(ids, i + 1, -1)))
     return out
+
+
+# A station refused by the alongside test is snapped all the same where this path shares
+# rails with the station's own track for at least this far back to its previous stop: a
+# branch leaving the line just past a station (MARC's Frederick trains at Point of Rocks,
+# 200 m off on the wye; Foxboro trains at Walpole). Refused, the branch's section would run
+# from the previous stop over the same rails as the line's own: 11 km twice at Point of Rocks.
+# A junction station with the branch's first stop right there (the Luas at Belgard) shares
+# too little; a one-way loop's arms share no rails (each direction its own track). RER A
+# comes out at 105.8 km with it, against RATP's 108.5 (115.0 shipped since the Métro 10 fix,
+# its branches' shared rails counted twice at Nanterre, Achères and Vincennes).
+JUNCTION_SHARE_M = 1000
+
+
+def _junction_share(runs, r, j, on, stops_at):
+    """Metres of this path's run r that lie on the stop node's own track (`on`'s ids) from
+    the junction nearest vertex j back to the previous stop on this run (stops_at: vertex
+    indices of this path's own stops on run r): what refusing the snap would count twice.
+    0 where no stop lies that way, or none beyond j. Short of JUNCTION_SHARE_M, the metres
+    of the path beside that track instead (_beside_m), if more."""
+    ids, _xy = runs[r]
+    c = None
+    best = 0.0
+    for _x, _c, _k, tids in on:
+        shared = np.isin(ids, tids[tids >= 0])
+        if not shared.any():
+            continue
+        hit = np.flatnonzero(shared)
+        J = int(hit[np.argmin(np.abs(hit - j))])
+        step = -1 if J <= j else 1
+        # The stop before j on the junction's side: none, or one short of the junction
+        # (TER 04's Cannes-la-Bocca, where the Grasse branch's rails join only past the
+        # station), and refusing counts nothing twice. Nor without a stop beyond j (two
+        # records of one terminus, San José Diridon's, 165 m apart).
+        before = [s for s in stops_at if (s - j) * step > 0]
+        if not before or not any((s - j) * step < 0 for s in stops_at):
+            continue
+        a = max(before) if step < 0 else min(before)
+        if (a - J) * step <= 0:
+            continue
+        lo = J
+        while lo != a and 0 <= lo + step < len(ids) and shared[lo + step]:
+            lo += step
+        if c is None:
+            c = _along_m(runs[r][1])
+        best = max(best, abs(c[J] - c[lo]))
+    if best >= JUNCTION_SHARE_M:
+        return best
+    # Rails of their own laid beside the station's track count as shared too: the path within
+    # BESIDE_M of it, in all, between j and the stop before it either way. ICE 10's Köln Hbf
+    # trains run 9-30 m from the Köln/Bonn Flughafen trains' track all the 36 km from
+    # Düsseldorf, on the other pair of a four-track line, and part from it only at Mülheim, 3 km
+    # short of Messe/Deutz; refusing Deutz counted Düsseldorf - Köln twice (+39 km, 2026-12-02
+    # trial).
+    before = [s for s in stops_at if s < j]
+    after = [s for s in stops_at if s > j]
+    if before and after:
+        if c is None:
+            c = _along_m(runs[r][1])
+        xy = runs[r][1]
+        for txy, _c, _k, _i in on:
+            for lo, hi in ((max(before), j), (j, min(after))):
+                best = max(best, _beside_m(xy, c, lo, hi, txy))
+    return best
+
+
+def _beside_m(xy, c, lo, hi, txy):
+    """Metres of the path xy (along-distances c) between vertices lo and hi whose vertices both
+    lie within BESIDE_M of the polyline txy."""
+    if hi - lo < 1 or len(txy) < 2:
+        return 0.0
+    seg = xy[lo:hi + 1]
+    lat = float(seg[0, 1])
+    kx = math.cos(math.radians(lat)) * 111320
+    px, py = BESIDE_M * 2 / kx, BESIDE_M * 2 / 110570
+    x0, x1 = seg[:, 0].min() - px, seg[:, 0].max() + px
+    y0, y1 = seg[:, 1].min() - py, seg[:, 1].max() + py
+    inb = (txy[:, 0] >= x0) & (txy[:, 0] <= x1) & (txy[:, 1] >= y0) & (txy[:, 1] <= y1)
+    keep = inb[:-1] | inb[1:]
+    if not keep.any():
+        return 0.0
+    A0, B0 = txy[:-1][keep], txy[1:][keep]
+    ABx, ABy = (B0[:, 0] - A0[:, 0]) * kx, (B0[:, 1] - A0[:, 1]) * 110570
+    L2 = np.maximum(ABx ** 2 + ABy ** 2, 1e-9)
+    near = np.zeros(len(seg), dtype=bool)
+    for s in range(0, len(seg), 256):
+        P = seg[s:s + 256]
+        Ax = (P[:, None, 0] - A0[None, :, 0]) * kx
+        Ay = (P[:, None, 1] - A0[None, :, 1]) * 110570
+        t = np.clip((Ax * ABx + Ay * ABy) / L2, 0, 1)
+        d = np.hypot(Ax - t * ABx, Ay - t * ABy).min(axis=1)
+        near[s:s + 256] = d <= BESIDE_M
+    both = near[:-1] & near[1:]
+    return float(np.diff(c[lo:hi + 1])[both].sum())
 
 
 def _alongside(xy, c, k, runs):
@@ -576,6 +672,10 @@ def _alongside(xy, c, k, runs):
     p0 = np.array([xy[k, 0] * kx, xy[k, 1] * 110570])
     reach = ALONGSIDE_M + ALONGSIDE_SPREAD_M + ALONGSIDE_WIN_M
     best = np.full(len(P), np.inf)
+    # A window point nearest an END of this path lies past where the path begins or stops:
+    # it says nothing about running alongside (JR's Bantan Line: the Wadayama trains' path
+    # starts at Teramae, 7 m from the station on the Himeji trains' track).
+    past = np.zeros(len(P), dtype=bool)
     best0 = np.inf
     for _ids, rxy in runs:
         R = np.column_stack([rxy[:, 0] * kx, rxy[:, 1] * 110570])
@@ -583,20 +683,55 @@ def _alongside(xy, c, k, runs):
         near = (np.minimum(A, B) <= p0 + reach).all(1) & (np.maximum(A, B) >= p0 - reach).all(1)
         if not near.any():
             continue
+        seg = np.flatnonzero(near)
         A, B = A[near], B[near]
         AB = B - A
         L2 = np.maximum((AB ** 2).sum(1), 1e-9)
         for i, q in enumerate(np.vstack([P, p0])):
             t = np.clip(((q - A) * AB).sum(1) / L2, 0, 1)
-            d = float(np.hypot(*(A + AB * t[:, None] - q).T).min())
+            dd = np.hypot(*(A + AB * t[:, None] - q).T)
+            m = int(np.argmin(dd))
+            d = float(dd[m])
             if i == len(P):
                 best0 = min(best0, d)
-            else:
-                best[i] = min(best[i], d)
-    return best0 <= ALONGSIDE_M and float(best.max()) <= best0 + ALONGSIDE_SPREAD_M
+            elif d < best[i]:
+                best[i] = d
+                past[i] = ((seg[m] == 0 and t[m] == 0) or (seg[m] == len(R) - 2 and t[m] == 1))
+    keep = ~past
+    return best0 <= ALONGSIDE_M and (not keep.any()
+                                     or float(best[keep].max()) <= best0 + ALONGSIDE_SPREAD_M)
 
 
-def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
+def _terminus(runs, r, j, off, own_at):
+    """Is vertex j of run r where this path starts or ends (within ALONGSIDE_M along it), and
+    none of the path's own stops within STOP_SNAP_M of that end? Then the train ends at the
+    station (`off` metres away, within STOP_SNAP_M as every candidate is) though its relation
+    does not list it, and refusing it cuts the line short of its terminus: the
+    Wengernalpbahn's Grindelwald - Kleine Scheidegg trains (Swiss line 312), whose Kleine
+    Scheidegg stop lies on the Jungfraubahn's track, which only touches theirs at its end,
+    lost Alpiglen - Kleine Scheidegg (4.0 km) in the 2026-12-02 trial; Sri Lanka's Kelani
+    Valley Line, whose relation's way stops 366 m short of Maradana, lost Baseline Road -
+    Maradana in the rebuild after. Every station within STOP_SNAP_M was snapped before
+    SNAP_ALONGSIDE, so this keeps the old behaviour at a path's end. The own-stop test keeps
+    a terminus listed beside another line's station from taking that one too (a section of a
+    few metres)."""
+    if off > STOP_SNAP_M:
+        return False
+    c = _along_m(runs[r][1])
+    if r == 0 and c[j] <= ALONGSIDE_M:
+        end = 0.0
+    elif r == len(runs) - 1 and c[-1] - c[j] <= ALONGSIDE_M:
+        end = float(c[-1])
+    else:
+        return False
+    return not any(abs(float(c[s]) - end) <= STOP_SNAP_M for s in own_at)
+
+
+def place_stations(runs, station_nodes, stations, track=None, node_xy=None, allow=()):
+    # `allow`: stations snapped whatever the track test says: this variant's own stops (its
+    # relation lists them; JR's Bantan Line lost Ikuno - Teramae, the Wadayama trains'
+    # relation listing Teramae with its way starting past it) and stations snapped at a
+    # junction on another variant (build()).
     """EVERY station of the line, in the order this variant's path passes it.
 
     NOT just the stations this variant stops at, and that distinction is the whole reason
@@ -612,8 +747,8 @@ def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
     variants is then a partition of the line's track rather than a pile of overlaps.
 
     A station whose stop node is not a vertex of this path is snapped by distance, from its
-    stop nodes (`node_xy`; the station record where it has none), to the nearest vertex
-    within STOP_SNAP_M. With `track` (track_at's index; build() passes it unless the
+    record or from a stop node (`node_xy`) NODE_NEARER_M nearer the path, to the nearest
+    vertex within STOP_SNAP_M. With `track` (track_at's index; build() passes it unless the
     country's rules set SNAP_ALONGSIDE = False), a station whose stop node lies on another
     variant's track, or beside one within BESIDE_M, is snapped onto this path only where that
     track runs alongside it (_alongside). Paris Métro 10's one-way loop at Auteuil: each
@@ -621,8 +756,11 @@ def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
     arms were threaded into one chain of 0.06-0.2 km sections (Mirabeau - Église d'Auteuil,
     Michel-Ange-Molitor - Porte d'Auteuil) and the loop was lost; Dublin's Luas Green Line at
     O'Connell Street the same. A branch's tram platform beside its own track is kept off the
-    trunk the same way (Toronto's 504 at Dufferin). Last, _short_snaps drops a snap that
-    leaves a section under half the straight distance between its stops.
+    trunk the same way (Toronto's 504 at Dufferin). But a station a branch leaves the line
+    just past is snapped onto the branch where refusing it would count shared rails twice
+    (_junction_share, JUNCTION_SHARE_M), and so is one where the path ends with no stop of
+    its own near (_terminus). Last, _short_snaps drops a snap that leaves a
+    section under half the straight distance between its stops.
     """
     node2st = {n: st for st, nodes in station_nodes.items() for n in nodes}
     if not node2st:
@@ -637,31 +775,67 @@ def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
 
     # A station whose stop node is not a vertex of this path -- mapped beside the track
     # rather than on it -- is snapped by distance instead, once, to its nearest vertex.
-    snapped = {}                          # station -> (metres off, lon, lat it was snapped from)
+    cand = []
     for st in station_nodes:
         if st in placed:
             continue
         s = stations.get(st)
         if s is None:
             continue
-        pts = [node_xy[n] for n in station_nodes[st] if node_xy and node_xy.get(n)] \
-            or [(s["lon"], s["lat"])]
-        best = None
-        for px, py in pts:
+        # From the record, as always, unless a stop node lies NODE_NEARER_M nearer the path:
+        # a record merged by name can stand on another street (Toronto). The record stays
+        # first: a route can list a node of the station far from its path (TER 32's Auray),
+        # and where a path has two runs past a station, a node can pick the other run
+        # (Kagoshima Main Line's Orio, 2026-12-02 trial).
+        def nearest(px, py):
+            got = None
             for r, (ids, xy) in enumerate(runs):
-                dx = (xy[:, 0] - px) * math.cos(math.radians(py)) * 111320
-                dy = (xy[:, 1] - py) * 110570
-                dd = np.hypot(dx, dy)
+                dd = np.hypot((xy[:, 0] - px) * math.cos(math.radians(py)) * 111320,
+                              (xy[:, 1] - py) * 110570)
                 j = int(np.argmin(dd))
-                if best is None or dd[j] < best[2]:
-                    best = (r, j, float(dd[j]), px, py)
-        if not best or best[2] > STOP_SNAP_M:
-            continue
+                if got is None or dd[j] < got[2]:
+                    got = (r, j, float(dd[j]), px, py)
+            return got
+        best = nearest(s["lon"], s["lat"])
+        for n in station_nodes[st]:
+            p = node_xy.get(n) if node_xy else None
+            if p is not None:
+                b = nearest(*p)
+                if b is not None and (best is None or b[2] < best[2] - NODE_NEARER_M):
+                    best = b
+        if best and best[2] <= STOP_SNAP_M:
+            cand.append((st, best))
+    # This path's own stops, for _junction_share: those on it, and those beside it (TER 04's
+    # Cannes-la-Bocca, 54 m off, where the Grasse branch leaves).
+    node_at = defaultdict(list)
+    for r, j, _st in out:
+        node_at[r].append(j)
+    for _st, best in cand:
+        if best[2] <= ALONGSIDE_M:
+            node_at[best[0]].append(best[1])
+    # ... and those it lists or has on it, for _terminus.
+    own_at = defaultdict(list)
+    for r, j, _st in out:
+        own_at[r].append(j)
+    for st, best in cand:
+        if st in allow:
+            own_at[best[0]].append(best[1])
+    snapped = {}                     # station -> (metres off, lon, lat it was snapped from)
+    for st, best in cand:
         if track is not None:
             on = [t for n in station_nodes[st] for t in track.get(n, ())]
-            if on and not any(_alongside(xy, c, k, runs) for xy, c, k in on):
-                place_stations.refused += 1
-                continue
+            if st not in allow and on and not any(_alongside(xy, c, k, runs)
+                                                  for xy, c, k, _i in on):
+                if _terminus(runs, best[0], best[1], best[2], own_at.get(best[0], ())):
+                    place_stations.terminus += 1
+                elif _junction_share(runs, best[0], best[1], on,
+                                     node_at.get(best[0], ())) < JUNCTION_SHARE_M:
+                    place_stations.refused += 1
+                    place_stations.refused_st.add(st)
+                    continue
+                else:
+                    place_stations.junction += 1
+                    place_stations.junction_st.add(st)
         out.append((best[0], best[1], st))
         snapped[st] = best[2:]
         place_stations.snaps.append(best[2])
@@ -676,8 +850,142 @@ def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
 
 
 place_stations.refused = 0
+place_stations.junction = 0
+place_stations.terminus = 0
 place_stations.short = 0
 place_stations.snaps = []
+place_stations.refused_st = set()       # the stations refused, for _redundant_chords
+place_stations.junction_st = set()      # ... and snapped at a junction (build's first pass)
+
+
+# A refused snap can leave a section A-C beside the line's own A-B and B-C over the same
+# corridor: counted twice. Within this share of A-C's length, with B this near A-C's track.
+REDUNDANT_FRAC = 0.15
+
+
+# How many trial placements of one line may be spent rejoining its pieces (build()), and how
+# far apart two stops must be for a joining section much shorter than that to count as fake.
+REJOIN_TRIES = 60
+REJOIN_SHORT_M = 30
+
+
+def _pieces(sections):
+    """How many pieces the sections ({(a, b): ...}) make: connected groups of stations."""
+    par = {}
+
+    def find(x):
+        while par.setdefault(x, x) != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for a, b in sections:
+        par[find(a)] = find(b)
+    return len({find(x) for x in list(par)})
+
+
+def _rejoin(place, sections, refused, straight_m):
+    """The refused stops to take back so that a line in pieces comes together (build()):
+    `place(extra)` places the line again with `extra` taken past the track test and returns
+    (its sections, {(a, b): {"km": ...}}, and the stops it refused); `sections` and `refused`
+    are the first placement's; `straight_m(a, b)` the metres between two stations' records.
+    Tries the refused stops one at a time in a fixed order and keeps each that leaves fewer
+    pieces, unless it brings a section under half the straight distance between its two
+    stops (over REJOIN_SHORT_M apart): a join of nothing, a stop snapped beside its neighbour,
+    the kind of section _short_snaps drops only past SHORT_SNAP_M. One that joined nothing is
+    tried again after a later one joins. At most REJOIN_TRIES placements. A stop that joins
+    nothing stays refused."""
+    def fake(k, v):
+        s = straight_m(*k)
+        return s > REJOIN_SHORT_M and v["km"] * 1000 < 0.5 * s
+    back, tried, best = set(), set(), sections
+    pieces = _pieces(sections)
+    for _ in range(REJOIN_TRIES):
+        todo = sorted(refused - back - tried, key=str)
+        if not todo or pieces <= 1:
+            break
+        cand = todo[0]
+        tried.add(cand)
+        secs, more = place(back | {cand})
+        refused = refused | set(more)
+        if _pieces(secs) < pieces and not any(fake(k, v) for k, v in secs.items() if k not in best):
+            back.add(cand)
+            best, pieces = secs, _pieces(secs)
+            tried = set()
+    return back
+
+
+def _bridge_touching(sections, touch, stations):
+    """Join pieces of a line where two of its stops were placed on one point of a variant's
+    path (`touch`, pairs of stations, build()). Such a pair has no track between them on that
+    path, so no section was made, and where no other variant joins them the line came apart
+    there: Rome's trams 3 and 8 at Colosseo - Colosseo/Salvi N. (one stop's node mapped beside
+    the other's), St Petersburg's tram 3 at Sadovaya - Fontanka, and every ride across the
+    break was lost (2026-12-03 ride check). A pair whose stations are already in one piece is
+    left alone; one in two pieces gets a straight section between the two stations' records,
+    as a relation's gap does (`straight`), and the pieces become one. Returns how many."""
+    par = {}
+
+    def find(x):
+        while par.setdefault(x, x) != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for a, b in sections:
+        par[find(a)] = find(b)
+    n = 0
+    for a, b in touch:
+        if a not in par or b not in par or find(a) == find(b):
+            continue
+        pa, pb = stations.get(a), stations.get(b)
+        if not pa or not pb:
+            continue
+        geom = np.array([[pa["lon"], pa["lat"]], [pb["lon"], pb["lat"]]])
+        sections[(a, b) if a <= b else (b, a)] = {"km": path_length_m(geom) / 1000, "geom": geom,
+                                                 "straight": True, "digest": None, "ids": None}
+        par[find(a)] = find(b)
+        n += 1
+    return n
+
+
+def _redundant_chords(sections, refused, pts_of):
+    """Drop a section A-C where the line also has A-B and B-C, B being a station some
+    variant's snap was refused (place_stations), their km adding up to A-C's within
+    REDUNDANT_FRAC, and B's stop within ALONGSIDE_M of A-C's track: the variant ran past B on
+    track the alongside test did not count as alongside, and A-C is the same corridor as A-B
+    and B-C. Łódź's trams 3, 7, 11 and 19 at Piotrkowska Centrum (77 m off one direction's
+    track, 2026-12-02 trial) grew a 3-5 km chord each. A one-way loop's other arm is further
+    off than ALONGSIDE_M and has no such pair. Longest first, one at a time."""
+    adj = defaultdict(dict)
+    for (a, b), v in sections.items():
+        adj[a][b] = adj[b][a] = v["km"]
+    n = 0
+    for (a, c) in sorted(sections, key=lambda k: -sections[k]["km"]):
+        km = sections[(a, c)]["km"]
+        for b in refused & adj[a].keys() & adj[c].keys():
+            if b in (a, c) or abs(adj[a][b] + adj[b][c] - km) > REDUNDANT_FRAC * km:
+                continue
+            if _off_m(pts_of(b), sections[(a, c)]["geom"]) > ALONGSIDE_M:
+                continue
+            del sections[(a, c)]
+            del adj[a][c], adj[c][a]
+            n += 1
+            break
+    return n
+
+
+def _off_m(pts, geom):
+    """The least distance in metres from any of pts (lon, lat) to the polyline geom."""
+    g = np.asarray(geom, dtype=np.float64)
+    best = math.inf
+    for px, py in pts:
+        kx = math.cos(math.radians(py)) * 111320
+        A = np.column_stack([(g[:-1, 0] - px) * kx, (g[:-1, 1] - py) * 110570])
+        AB = np.column_stack([np.diff(g[:, 0]) * kx, np.diff(g[:, 1]) * 110570])
+        if not len(A):
+            continue
+        t = np.clip(-(A * AB).sum(1) / np.maximum((AB ** 2).sum(1), 1e-9), 0, 1)
+        best = min(best, float(np.hypot(*(A + AB * t[:, None]).T).min()))
+    return best
 
 
 def _short_snaps(placed, runs, snapped):
@@ -708,6 +1016,7 @@ def _short_snaps(placed, runs, snapped):
         if bad is None:
             return placed
         place_stations.short += 1
+        place_stations.refused_st.add(bad)
         keep = []
         for e in placed:
             if e[2] != bad and not (keep and keep[-1][2] == e[2]):
@@ -929,19 +1238,41 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
     does exactly that. So every id in the previous stations.json or aliases.json that this
     build neither ships nor aliases is mapped on: through its old alias if that target
     still exists, else to a station of the same name within CARRY_SAME_NAME_M, else to the
-    nearest within CARRY_ANY_M. Chains are resolved to a live id.
+    nearest within CARRY_ANY_M, else to the live station it was nearest along the track on
+    the last build's lines (2026-12-02). Chains are resolved to a live id.
 
     `abroad` ({id: the neighbour's id}, split_at_borders) are stations now left to a built
     neighbour: their targets count as live though this build does not ship them, so an older
     alias chain through one ends at the neighbour's station rather than being dropped."""
-    prev_st, prev_al = {}, {}
+    prev_st, prev_al, prev_lines = {}, {}, []
     try:
         with open(out / "stations.json", encoding="utf-8") as f:
             prev_st = json.load(f)["stations"]
         with open(out / "aliases.json", encoding="utf-8") as f:
             prev_al = json.load(f)["stations"]
+        with open(out / "lines.json", encoding="utf-8") as f:
+            prev_lines = json.load(f)["lines"]
     except (OSError, ValueError, KeyError):
         pass
+    # Each old station's neighbours on the old build's lines, nearest along the track first:
+    # the last resort for a stop no line places any more (a stop node far off its line's
+    # path, once snapped beside a neighbour, place_stations' _short_snaps): Poznań's
+    # Politechnika, 300 m off tram 5's track, shipped 20 m from Kórnicka. A ride from it
+    # meant the neighbour's place on that line.
+    # A line's display order counts too, the km then straight: Bucharest's Piața Obor was in
+    # tram 36's display with no section of its own (2026-12-02 trial).
+    nbr = defaultdict(list)
+    for l in prev_lines:
+        for s in l["sections"]:
+            nbr[s[0]].append((s[2], s[1]))
+            nbr[s[1]].append((s[2], s[0]))
+        d = l.get("display") or []
+        for a, b in zip(d, d[1:]):
+            A, B = prev_st.get(a), prev_st.get(b)
+            if A and B and a != b:
+                km = dist_m(A["x"], A["y"], B["x"], B["y"]) / 1000
+                nbr[a].append((km, b))
+                nbr[b].append((km, a))
     abroad = {k: v for k, v in (abroad or {}).items() if k not in st}
     alias = {**station_alias, **abroad}
     ext = set(abroad.values())
@@ -963,7 +1294,7 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
             t = alias[t]
         return t if t in st or t in ext else None
 
-    carried, lost = 0, []
+    carried, along_line, lost = 0, 0, []
     for old in set(prev_st) | set(prev_al):
         if old in st or live(old):
             continue
@@ -974,13 +1305,23 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
                 lost.append(old)
                 continue
             x, y = rec["x"], rec["y"]
+            dd = np.hypot((pos[:, 0] - x) * math.cos(math.radians(y)) * 111320,
+                          (pos[:, 1] - y) * 110570)
+            # First a live station on one of the old one's lines within CARRY_ANY_M: a ride
+            # names a line and two of its stations, and a station off the line orphans it.
+            # Métro 7's terminus record "La Courneuve - 8 mai 1945" went (the line now ends at
+            # its own platform's record, 25 m off) and was carried to the T1 tram stop 9 m away
+            # (2026-12-03 rebuild).
+            mine = set(rec.get("l") or ())
+            near = [(float(dd[k]), ids[k]) for k in np.flatnonzero(dd <= CARRY_ANY_M)
+                    if mine & set(st[ids[k]].get("l") or ())] if mine else []
             cands = [(dist_m(x, y, st[c]["x"], st[c]["y"]), c) for c in by_name.get(rec["n"], ())]
             cands = [c for c in cands if c[0] <= CARRY_SAME_NAME_M]
-            if cands:
+            if near:
+                t = min(near)[1]
+            elif cands:
                 t = min(cands)[1]
             else:
-                dd = np.hypot((pos[:, 0] - x) * math.cos(math.radians(y)) * 111320,
-                              (pos[:, 1] - y) * 110570)
                 j = int(np.argmin(dd))
                 t = ids[j] if dd[j] <= CARRY_ANY_M else None
         if t is None:
@@ -988,6 +1329,27 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
         else:
             alias[old] = t
             carried += 1
+    # The neighbour along an old line last, once every other old id has its alias: the
+    # neighbour may itself be gone and carried (Bucharest tram 24's Pajurei, beside its depot
+    # stop, 2026-12-02 trial). Repeated while it gains ids, for a run of such stops.
+    while lost:
+        still = []
+        for old in lost:
+            t = None
+            for _km, n in sorted(nbr.get(old, ())):
+                t = n if n in st and not st[n].get("j") else live(n)
+                if t is not None and not st.get(t, {}).get("j"):
+                    break
+                t = None
+            if t is None:
+                still.append(old)
+            else:
+                alias[old] = t
+                carried += 1
+                along_line += 1
+        if len(still) == len(lost):
+            break
+        lost = still
     # Every alias points at a live id, so the app needs one lookup, not a walk.
     for k in list(alias):
         t = live(alias[k])
@@ -995,7 +1357,8 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
             del alias[k]
         else:
             alias[k] = t
-    log(f"{carried} station ids from the last build carried over as aliases, "
+    log(f"{carried} station ids from the last build carried over as aliases ({along_line} to "
+        f"their nearest neighbour along an old line, nothing being within reach), "
         f"{len(lost)} with nothing within reach{': ' + ', '.join(sorted(lost)[:10]) if lost else ''}")
     return alias
 
@@ -1866,10 +2229,14 @@ def build(region, log):
     # beside) runs alongside (place_stations). Every country since 2026-12-02; a country's
     # rules can still turn it off with SNAP_ALONGSIDE = False.
     snap_alongside = bool(getattr(rules, "SNAP_ALONGSIDE", True))
-    place_stations.refused = place_stations.short = 0
+    place_stations.refused = place_stations.short = place_stations.junction = 0
+    place_stations.terminus = 0
     place_stations.snaps = []
     snap_kind = defaultdict(list)             # line kind -> metres each snap came from
     snap_refused = []
+    n_redundant, redundant_lines = 0, []
+    n_rejoined, rejoined_lines = 0, []
+    n_touching, touching_lines = 0, []
 
     lines, geoms = [], {}
     way_lines = defaultdict(set)     # OSM way id -> the lines that run over it
@@ -1979,88 +2346,181 @@ def build(region, log):
         allruns = {rid: assemble(routes[rid][1], ways, coords) for rid in rids}
         node_xy = {n: coords.get(n) for ns in station_nodes.values() for n in ns}
         track = track_at(allruns, station_nodes, node_xy) if snap_alongside else None
-        refused0 = place_stations.refused + place_stations.short
-        snaps0 = len(place_stations.snaps)
+        vruns = {}
         for rid in rids:
-            tags, members = routes[rid]
             runs = allruns[rid]
             # A country's repair of a route relation whose ways are in no order (rules/<cc>.py
             # route_runs; the US's old both-ways NJ Transit relations, 2026-10-08): its runs
             # rebuilt from its own track and stops, or None to keep assemble's.
             if runs and rules is not None and hasattr(rules, "route_runs"):
-                runs = rules.route_runs(rid, runs, members, ways, coords, station_nodes,
+                runs = rules.route_runs(rid, runs, routes[rid][1], ways, coords, station_nodes,
                                         stations) or runs
-            if not runs:
-                continue
-            variant_dirs[lid].append(travel_dirs(members, ways, runs))
-            placed = place_stations(runs, station_nodes, stations, track, node_xy)
-            if not placed:
-                continue
-            for t in border_tails(placed, runs, members, resolved, bidx):
-                if t["bp"] is None:
-                    tail_miss.append((lid, t["st"]))
+            vruns[rid] = runs
+        # Each variant's own stops, which the track test never refuses (place_stations).
+        own = {rid: {resolved[ref] for ref in stop_members(routes[rid][1]) if ref in resolved}
+               | set(extra_stops.get(rid, {})) for rid in rids}
+        # A station snapped at a branch's junction on one variant is snapped on every variant
+        # that would otherwise refuse it, so both directions part the line at one station:
+        # the two directions' tracks share different lengths of rails with it (Metra UP-NW's
+        # McHenry branch at Crystal Lake took it inbound only, and both partitions shipped).
+        allow = set()
+        if track is not None:
+            keep = (place_stations.refused, place_stations.short, place_stations.junction,
+                    place_stations.terminus, len(place_stations.snaps))
+            place_stations.junction_st = set()
+            for rid in rids:
+                if vruns[rid]:
+                    place_stations(vruns[rid], station_nodes, stations, track, node_xy, own[rid])
+            allow = place_stations.junction_st
+            (place_stations.refused, place_stations.short, place_stations.junction,
+             place_stations.terminus, n_s) = keep
+            del place_stations.snaps[n_s:]
+        def place_all(extra):
+            """Every variant's stations placed and its sections built, `extra` stations taken
+            past the track test as well (rejoining a line, below). Touches no build totals:
+            (sections, tails, display, variants, travel dirs, tail misses, counts), the stations
+            refused on place_stations.refused_st."""
+            secs, tl, disp, nvar, dirs, miss, touch = {}, {}, [], 0, [], [], []
+            cnt = {"gap": 0, "own": 0, "net": 0, "touch": 0}
+            place_stations.refused_st = set()
+            for rid in rids:
+                tags, members = routes[rid]
+                runs = vruns[rid]
+                if not runs:
                     continue
-                tails.setdefault((t["st"], t["bp"]["id"]), t)
-            if len(placed) < 2:
-                continue
-            variants += 1
-            seq = [st for _r, _j, st in placed]
+                dirs.append(travel_dirs(members, ways, runs))
+                placed = place_stations(runs, station_nodes, stations, track, node_xy,
+                                        allow | own[rid] | extra)
+                if not placed:
+                    continue
+                for t in border_tails(placed, runs, members, resolved, bidx):
+                    if t["bp"] is None:
+                        miss.append((lid, t["st"]))
+                        continue
+                    tl.setdefault((t["st"], t["bp"]["id"]), t)
+                if len(placed) < 2:
+                    continue
+                nvar += 1
+                seq = [st for _r, _j, st in placed]
 
-            for i in range(len(placed) - 1):
-                ra, ja, a = placed[i]
-                rb, jb, b = placed[i + 1]
-                key = (a, b) if a <= b else (b, a)
-                if key in sections:
-                    continue
-                cut = slice_path(runs, (ra, ja), (rb, jb))
-                if cut is None:
-                    got = trace(int(runs[ra][0][ja]), int(runs[rb][0][jb]))
-                    if got is not None:
-                        xy, ids, how = got
-                        n_own += how == "own"
-                        n_net += how == "net"
-                        # The traced path can pass other stations of this line, because two
-                        # stations "consecutive" across a gap need not be neighbours. Cut it
-                        # at each one, so it adds only the sections it truly spans and never
-                        # one that overlaps sections the line already has.
-                        stops = [(0, a)]
-                        for k in range(1, len(ids) - 1):
-                            st = node2st.get(int(ids[k]))
-                            if st is not None and st != stops[-1][1] and st != b:
-                                stops.append((k, st))
-                        stops.append((len(ids) - 1, b))
-                        for (k1, s1), (k2, s2) in zip(stops[:-1], stops[1:]):
-                            kk = (s1, s2) if s1 <= s2 else (s2, s1)
-                            if s1 == s2 or kk in sections or k2 <= k1:
-                                continue
-                            g = xy[k1:k2 + 1]
-                            sections[kk] = {"km": path_length_m(g) / 1000, "geom": g,
+                for i in range(len(placed) - 1):
+                    ra, ja, a = placed[i]
+                    rb, jb, b = placed[i + 1]
+                    key = (a, b) if a <= b else (b, a)
+                    if key in secs:
+                        continue
+                    if (ra, ja) == (rb, jb):
+                        # Two stops placed on one point of the path: no section (_bridge_touching).
+                        touch.append((a, b))
+                        continue
+                    cut = slice_path(runs, (ra, ja), (rb, jb))
+                    if cut is None:
+                        got = trace(int(runs[ra][0][ja]), int(runs[rb][0][jb]))
+                        if got is not None:
+                            xy, ids, how = got
+                            cnt["own"] += how == "own"
+                            cnt["net"] += how == "net"
+                            # The traced path can pass other stations of this line, because two
+                            # stations "consecutive" across a gap need not be neighbours. Cut it
+                            # at each one, so it adds only the sections it truly spans and never
+                            # one that overlaps sections the line already has.
+                            stops = [(0, a)]
+                            for k in range(1, len(ids) - 1):
+                                st = node2st.get(int(ids[k]))
+                                if st is not None and st != stops[-1][1] and st != b:
+                                    stops.append((k, st))
+                            stops.append((len(ids) - 1, b))
+                            for (k1, s1), (k2, s2) in zip(stops[:-1], stops[1:]):
+                                kk = (s1, s2) if s1 <= s2 else (s2, s1)
+                                if s1 == s2 or kk in secs or k2 <= k1:
+                                    continue
+                                g = xy[k1:k2 + 1]
+                                secs[kk] = {"km": path_length_m(g) / 1000, "geom": g,
                                             "straight": False,
                                             "digest": track_key(ids[k1:k2 + 1]),
                                             "ids": ids[k1:k2 + 1]}
-                        continue
-                straight = cut is None
-                if straight:
-                    # Two stations consecutive in the order the path passes them, but not on
-                    # one continuous run: the relation has a gap. Bridge it in a straight
-                    # line and count it, rather than silently losing the track.
-                    n_gap += 1
-                    pa, pb = stations.get(a), stations.get(b)
-                    if not pa or not pb:
-                        continue
-                    geom = np.array([[pa["lon"], pa["lat"]], [pb["lon"], pb["lat"]]])
-                    digest = ids = None
-                else:
-                    geom, ids = cut
-                    digest = track_key(ids)
-                sections[key] = {"km": path_length_m(geom) / 1000, "geom": geom,
+                            continue
+                    straight = cut is None
+                    if straight:
+                        # Two stations consecutive in the order the path passes them, but not on
+                        # one continuous run: the relation has a gap. Bridge it in a straight
+                        # line and count it, rather than silently losing the track.
+                        cnt["gap"] += 1
+                        pa, pb = stations.get(a), stations.get(b)
+                        if not pa or not pb:
+                            continue
+                        geom = np.array([[pa["lon"], pa["lat"]], [pb["lon"], pb["lat"]]])
+                        digest = ids = None
+                    else:
+                        geom, ids = cut
+                        digest = track_key(ids)
+                    secs[key] = {"km": path_length_m(geom) / 1000, "geom": geom,
                                  "straight": straight, "digest": digest, "ids": ids}
-            if len(seq) > best_len:
-                display, best_len = seq, len(seq)
+                if len(seq) > len(disp):
+                    disp = seq
+            cnt["touch"] = _bridge_touching(secs, touch, stations)
+            return secs, tl, disp, nvar, dirs, miss, cnt
+
+        # REFUSED STOPS THAT REJOIN A LINE COME BACK (2026-12-03 ride check). The track test
+        # keeps a one-way loop's arms apart, but where one variant's stops are refused and
+        # another's taken, the line can come apart: SEPTA's T3 parted at Yeadon Loop (Darby
+        # trips off the rest, 14 m apart), Rome's trams 3 and 8 at Colosseo, St Petersburg's
+        # tram 3 short of its Repina loop, and every ride across the break was lost. So a
+        # line in more pieces than one, with stops refused, takes back each refused stop
+        # whose snap joins pieces (one at a time, until none does), and only those.
+        # _short_snaps still applies to them.
+        def counts():
+            return (place_stations.refused, place_stations.short, place_stations.junction,
+                    place_stations.terminus, len(place_stations.snaps),
+                    set(place_stations.refused_st))
+
+        def counts_back(c):
+            (place_stations.refused, place_stations.short, place_stations.junction,
+             place_stations.terminus, n_s, place_stations.refused_st) = c
+            del place_stations.snaps[n_s:]
+
+        counts0 = counts()
+        got = place_all(set())
+        if track is not None and place_stations.refused_st and _pieces(got[0]) > 1:
+            counts1 = counts()
+
+            def trial(extra):
+                return place_all(extra)[0], place_stations.refused_st
+            def straight_m(a, b):
+                pa, pb = stations.get(a), stations.get(b)
+                return dist_m(pa["lon"], pa["lat"], pb["lon"], pb["lat"]) if pa and pb else 0.0
+            back = _rejoin(trial, got[0], set(place_stations.refused_st), straight_m)
+            if back:
+                counts_back(counts0)
+                got = place_all(back)
+                n_rejoined += len(back)
+                rejoined_lines.append((lid, pick(mtags, "name") or pick(mtags, "ref"),
+                                       [stations[s]["name"] for s in sorted(back, key=str)
+                                        if s in stations]))
+            else:
+                counts_back(counts1)
+        sections, tails, display, variants, dirs, miss, cnt = got
+        if cnt["touch"]:
+            n_touching += cnt["touch"]
+            touching_lines.append((lid, pick(mtags, "name") or pick(mtags, "ref"), cnt["touch"]))
+        variant_dirs[lid].extend(dirs)
+        tail_miss.extend(miss)
+        n_gap += cnt["gap"]
+        n_own += cnt["own"]
+        n_net += cnt["net"]
+        refused0 = counts0[0] + counts0[1]
+        snaps0 = counts0[4]
         if place_stations.refused + place_stations.short > refused0:
             snap_refused.append((lid, pick(mtags, "name") or pick(mtags, "ref"),
                                  place_stations.refused + place_stations.short - refused0))
         snap_kind[pick(mtags, "route", "route_master")].extend(place_stations.snaps[snaps0:])
+        if place_stations.refused_st and sections:
+            pts_of = lambda st: ([node_xy[n] for n in station_nodes[st] if node_xy.get(n)]
+                                 or [(stations[st]["lon"], stations[st]["lat"])])
+            k = _redundant_chords(sections, place_stations.refused_st, pts_of)
+            if k:
+                n_redundant += k
+                redundant_lines.append((lid, pick(mtags, "name") or pick(mtags, "ref"), k))
 
         if not sections and not tails:
             n_nostop += 1
@@ -2120,10 +2580,24 @@ def build(region, log):
         f"ways, {n_net} over the wider network")
     log(f"  {place_stations.refused} times a station within {STOP_SNAP_M} m of a variant's "
         f"path was not snapped onto it: its stop node lies on or beside another variant's "
-        f"track, which does not run alongside; {place_stations.short} snaps dropped as "
+        f"track, which does not run alongside; {place_stations.junction} snapped all the same "
+        f"at a branch's junction (JUNCTION_SHARE_M), {place_stations.terminus} at the end of "
+        f"the path (_terminus); {place_stations.short} snaps dropped as "
         f"leaving a section under half the straight distance between its stops; "
         f"{len(snap_refused)} lines:")
     for lid, name, n in sorted(snap_refused, key=lambda t: -t[2]):
+        log(f"    {n:3d}  {lid} {name}")
+    log(f"  {n_redundant} sections dropped as the same corridor as two of the line's own "
+        f"through a station whose snap was refused (_redundant_chords); {len(redundant_lines)} lines:")
+    for lid, name, n in redundant_lines:
+        log(f"    {n:3d}  {lid} {name}")
+    log(f"  {n_rejoined} refused stops taken back as joining pieces of their line; "
+        f"{len(rejoined_lines)} lines:")
+    for lid, name, sts in rejoined_lines:
+        log(f"    {lid} {name}: {', '.join(sts)}")
+    log(f"  {n_touching} straight sections between two stops placed on one point of a path, "
+        f"joining pieces of their line (_bridge_touching); {len(touching_lines)} lines:")
+    for lid, name, n in touching_lines:
         log(f"    {n:3d}  {lid} {name}")
     # How far snaps reach, per kind: whether trams want a smaller STOP_SNAP_M (B11).
     for kind, ds in sorted(snap_kind.items()):
