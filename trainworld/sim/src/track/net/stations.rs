@@ -1400,6 +1400,16 @@ impl Network {
         std::iter::once((e, ((mid - out).max(0.0), (mid + out).min(len)))).chain(hops).collect()
     }
 
+    /// Whether a platform covering all of `cur_e`'s tracks continues across `end_node(cur_e, which)` onto a peer piece
+    /// (`anchor_continues_across`, R41/R42).
+    pub(crate) fn platform_continues_across(&self, cur_e: u32, which: u32) -> Option<u32> {
+        if !self.edge_ok(cur_e) {
+            return None;
+        }
+        let keys: Vec<u8> = self.edge_recs[cur_e as usize].recs().iter().map(|r| r.key).collect();
+        self.anchor_continues_across(cur_e, which, &keys).map(|(next_e, _, _)| next_e)
+    }
+
     /// Whether all of a platform's tracks (`cur_keys`) on `cur_e` continue 1-to-1 in line across `end_node(cur_e, which)`
     /// onto one peer piece of the same kind and building state, with no turnout, crossover or flat crossing on them.
     fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Option<(u32, u32, Vec<u8>)> {

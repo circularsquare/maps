@@ -338,3 +338,77 @@ fn a_plain_joint_under_a_platform_is_merged_and_the_crossing_still_answers() {
     let res = crossing_scan(-1, -1, &[1500.0], 1200.0, 1800.0, 5.0);
     assert!(res.iter().all(|(x, k)| !k.contains("TooLong") && !k.contains("Joint") && (k.is_empty() == ((x - 1500.0).abs() > 101.0))), "{res:?}");
 }
+
+#[test]
+fn t5789_platform_continues_matches_r41_and_r42() {
+    let mut a = api();
+    // Two blueprint pieces meeting at a plain joint at x = 1000
+    let mid = piece(&mut a, Err((0.0, 0.0, 0)), &[], (1000.0, 0.0, 0));
+    piece(&mut a, Ok(mid), &[], (2000.0, 0.0, 0));
+    let e0 = edge_under(&a, 500.0, 0.0);
+    let e1 = edge_under(&a, 1500.0, 0.0);
+    let cont = |api: &TrackApi| -> std::collections::HashMap<u32, [i32; 2]> {
+        api.platform_continues().chunks_exact(3).map(|c| (c[0] as u32, [c[1], c[2]])).collect()
+    };
+    let end_at = |api: &TrackApi, e: u32, x: f64| -> usize {
+        let na = api.w.net.edge_a[e as usize] as usize;
+        if (api.w.net.node_x[na] - x).abs() < 1.0 { 0 } else { 1 }
+    };
+    let (w0, w1) = (end_at(&a, e0, 1000.0), end_at(&a, e1, 1000.0));
+
+    // Joinable blueprint joint: continues both ways (R41)
+    let m = cont(&a);
+    assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
+    assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
+    assert_eq!(m.get(&e0).map(|v| v[1 - w0]), Some(-1), "dead end stops");
+
+    // Speed-limit change on e1: still continues both ways (R41, unlike old alikeAcross)
+    assert_eq!(a.set_edges_limit(&[e1], 80), 0, "{}", a.issues());
+    let m = cont(&a);
+    assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
+    assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
+
+    // Built | blueprint boundary: stops both ways (R42)
+    assert_eq!(a.construct(&[e0], &[]), 0, "{}", a.issues());
+    let m = cont(&a);
+    assert!(m.get(&e0).is_none() && m.get(&e1).is_none(), "built|blueprint stops both ways: {m:?}");
+
+    // Construct e1 too: both built -> continues again (R41)
+    assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues());
+    let m = cont(&a);
+    assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32));
+    assert_eq!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32));
+
+    // Station at the joint node: stops both ways
+    assert_eq!(a.add_station(1, mid, 1000.0, 0.0, 200, "Joint".into()), 0, "{}", a.issues());
+    let m = cont(&a);
+    assert!(m.get(&e0).is_none() && m.get(&e1).is_none(), "station at joint stops both ways: {m:?}");
+    assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
+
+    // 3-port node where e0's 2 tracks continue in line onto 3-track e1 (no turnout/crossing on them, R41),
+    // while e1's full 3 tracks do not continue onto 2-track e0:
+    // lay a loose 3rd track beside e1's existing 2 tracks, then branch a single track off it at mid.
+    let mut d = a.w.net.edge_data(e1).unwrap();
+    let mut recs = d.tracks.recs().to_vec();
+    recs.push(crate::track::tracks::TrackRec {
+        key: 2,
+        way: crate::track::compile::WAY_AB | crate::track::compile::WAY_BA,
+        partner: None,
+        join: [crate::track::tracks::Join::Loose; 2],
+        end: [0; 2],
+        planned: false,
+        held: false,
+        set: true,
+        off: None,
+    });
+    d.tracks = d.tracks.laid_beside(recs);
+    assert_eq!(a.run(Op::Edge { id: e1, data: Some(d) }), 0, "{}", a.issues());
+    let s_mid = if w1 == 0 { 0.0 } else { a.w.net.edge_len[e1 as usize] };
+    let (bx, by, _) = a.w.net.track_pos_at(e1, 2, s_mid);
+    a.set_route_join(&[bx, by, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&[1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 200.0, by.signum() * 500.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_ports[mid as usize].n, 3, "3-port node at mid");
+    let m = cont(&a);
+    assert_eq!(m.get(&e0).map(|v| v[w0]), Some(e1 as i32), "e0 continues straight across 3-port node onto e1: {m:?}");
+    assert_ne!(m.get(&e1).map(|v| v[w1]), Some(e0 as i32), "3-track e1 does not continue all tracks onto 2-track e0: {m:?}");
+}

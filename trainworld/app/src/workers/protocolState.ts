@@ -218,6 +218,8 @@ export interface ClockEdge {
   /** T-4775: on 3+ tracks, the slots whose way the player set (`TrackApi::set_way_tracks`), which take none from what they
    * connect to. Absent: none */
   setSlots?: number[];
+  /** T-5789: peer edge across ends [a, b] a platform continues onto (`TrackApi::platform_continues`, R41/R42); -1 stops. Absent: [-1, -1] */
+  platNext?: [number, number];
   levelMin: number;
   levelMax: number;
 }

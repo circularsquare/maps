@@ -12,7 +12,7 @@ import { metresBetween } from "../game/walks";
 import { stationChoice, stationKind, stationOnTram, stationTemplate, tool } from "../game/ui";
 import { modeShown } from "../game/modes";
 import { buswaysOf } from "./buswayLines";
-import { compass, trackDir } from "../game/oneTrack";
+import { compass } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
 import { newStationName, trackDirection } from "./stationNames";
 import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/world";
@@ -990,7 +990,6 @@ export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>)
   const inside=new Map<number, TrackNode[]>(), anchors=new Map<number, [number, number][]>();
   for (const n of w.nodes.values()) if (n.anchor!==undefined && n.platform>0) inside.set(n.anchor,[...(inside.get(n.anchor)??[]),n]);
   const lay=layoutOf(w.edges,w.nodes,{
-    dirOf:trackDir,
     anchorsOn:(e)=>{
       let out=anchors.get(e);
       if (!out) {

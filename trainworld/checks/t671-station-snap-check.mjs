@@ -6,7 +6,7 @@ import { loadApp } from './lib.mjs';
 const { orderOverlapping, firstAccepted, stationHere, onlyRoomIssues, fractionAlong, pointAlong, layoutIssues, layoutOf, likelyFirst, roomNear, rampSpans } = await loadApp('src/map/stationSnap.ts');
 
 // track A: 1 - 9 - 2 - 5 (junction), edges 10, 12, 11 of 100 m, 100 m, 1000 m; track B: 3 - 4, edge 20 of 1000 m
-const E = (id, a, b, lengthM, built = true) => ({ id, a, b, lengthM, built });
+const E = (id, a, b, lengthM, built = true, platNext) => ({ id, a, b, lengthM, built, ...(platNext ? { platNext } : {}) });
 const edges = [E(10, 1, 9, 100), E(12, 9, 2, 100), E(11, 2, 5, 1000), E(20, 3, 4, 1000), E(30, 5, 6, 500), E(31, 5, 7, 500), E(32, 5, 8, 500)];
 const plain = { platform: 0, ports: 2 };
 const nodes = new Map([[1, { platform: 0, ports: 1 }], [9, plain], [2, plain], [3, { platform: 0, ports: 1 }], [4, { platform: 0, ports: 1 }], [5, { platform: 0, ports: 3 }], [6, plain], [7, plain], [8, plain]]);
@@ -85,7 +85,7 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
 
 // T-695: the layout's guess. A dead end 41, a plain joint 42, a junction 44; 300 m pieces.
 {
-  const edges = [E(40, 41, 42, 300), E(43, 42, 44, 300), E(45, 44, 46, 500), E(47, 44, 48, 500)];
+  const edges = [E(40, 41, 42, 300, true, [-1, 43]), E(43, 42, 44, 300, true, [40, -1]), E(45, 44, 46, 500), E(47, 44, 48, 500)];
   const nodes = new Map([[41, { platform: 0, ports: 1 }], [42, plain], [44, { platform: 0, ports: 3 }], [46, { platform: 0, ports: 1 }], [48, { platform: 0, ports: 1 }]]);
   const on = (edge, frac) => ({ kind: 'edge', edge, frac });
   const node = (n) => ({ kind: 'node', node: n });
@@ -94,16 +94,16 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   const L = (c, platform) => layoutIssues(c, platform, layoutOf(edges, nodes, more));
   assert.deepEqual(L(on(40, 0.5), 200), [], '150 m either way: room for 100 m');
   assert.deepEqual(L(on(40, 0.2), 200), ['PlatformTooLong'], '60 m from the dead end');
-  assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is joined through');
+  assert.deepEqual(L(on(43, 0.1), 200), [], 'the plain joint 30 m away is crossed (sim platNext)');
   assert.deepEqual(L(on(43, 0.95), 200), ['PlatformJunction'], '15 m from the junction');
-  edges[0].built = false;
-  assert.deepEqual(L(on(43, 0.1), 200), ['PlatformJoint'], 'blueprint beyond built track is not joined');
-  edges[0].built = true;
+  edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
+  assert.deepEqual(L(on(43, 0.1), 200), ['PlatformJoint'], 'joint the sim does not cross (e.g. built|blueprint) stops');
+  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
   assert.deepEqual(L(node(41), 200), [], 'a terminal: the platform runs 200 m from the end');
-  assert.deepEqual(L(node(41), 300), [], 'T-860: a 300 m platform from the end joins through the joint');
-  edges[1].built = false;
-  assert.deepEqual(L(node(41), 300), ['PlatformJoint'], 'but not into blueprint beyond built track');
-  edges[1].built = true;
+  assert.deepEqual(L(node(41), 300), [], 'T-860: a 300 m platform from the end crosses the joint');
+  edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
+  assert.deepEqual(L(node(41), 300), ['PlatformJoint'], 'but stops where the sim does not cross');
+  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
   assert.deepEqual(L(node(44), 200), ['StationJunction'], 'never on a junction');
   assert.deepEqual(L(on(47, 0.5), 200), ['PlatformCrossing'], 'the crossing 50 m away is under the platform');
   assert.deepEqual(L(on(47, 0.7), 200), [], 'the crossing 150 m away is not');
@@ -128,14 +128,15 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   // 46's platform reaches 200 m back along 45 (500 m): a spot 250 m from 46 (50 m past its platform) moves to 302 m from it
   assert.ok(near(R(45, 0.5), 45, 500 - 302), '50 m past a station\'s platform: moved clear of it ' + JSON.stringify(R(45, 0.5)));
   assert.deepEqual(R(45, 0.7), [], 'on that station\'s platform: refused, not moved');
-  // a joint that is not joined (blueprint 40 beside built 43): 20 m from it, the joint itself first; 80 m from it, the moved spot first
-  edges[0].built = false;
+  // a joint that is not crossed (e.g. blueprint 40 beside built 43): 20 m from it, the joint itself first; 80 m from it, the moved spot first
+  edges[0].platNext = [-1, -1]; edges[1].platNext = [-1, -1];
   assert.deepEqual(R(43, 20 / 300)[0], { kind: 'node', node: 42 }, '20 m from the joint: on it');
   assert.ok(near(R(43, 80 / 300), 43, 102), '80 m from the joint: moved clear of it ' + JSON.stringify(R(43, 80 / 300)));
   assert.deepEqual(R(43, 80 / 300)[1], { kind: 'node', node: 42 }, 'and the joint after');
-  edges[0].built = true;
+  edges[0].platNext = [-1, 43]; edges[1].platNext = [40, -1];
   // moved on through a plain joint: a 50 m piece from a junction 50 to the joint 41, then edge 40
-  edges.push(E(49, 50, 41, 50));
+  edges.push(E(49, 50, 41, 50, true, [-1, 40]));
+  edges[0].platNext = [49, 43];
   nodes.set(41, plain);
   nodes.set(50, { platform: 0, ports: 3 });
   const lay2 = layoutOf(edges, nodes, more);

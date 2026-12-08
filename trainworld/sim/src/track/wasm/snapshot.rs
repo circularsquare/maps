@@ -440,6 +440,25 @@ impl TrackApi {
             .flatten()
             .collect()
     }
+    /// T-5789: per live edge where a platform covering all its tracks continues across at least one end
+    /// (`Network::platform_continues_across`, R41/R42), three numbers: edge id, peer edge across end a (-1 if none),
+    /// peer edge across end b (-1 if none).
+    pub fn platform_continues(&self) -> Vec<i32> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in 0..n.edge_count() as u32 {
+            if !n.edge_ok(e) {
+                continue;
+            }
+            let a = n.platform_continues_across(e, 0).map_or(-1, |p| p as i32);
+            let b = n.platform_continues_across(e, 1).map_or(-1, |p| p as i32);
+            if a >= 0 || b >= 0 {
+                out.extend([e as i32, a, b]);
+            }
+        }
+        out
+    }
+
     /// T-4085: the tracks still in the blueprint on constructed pieces (`TrackRec::planned`), as threes: edge, the
     /// track's index among its piece's tracks (`track_rows`' order), its slot (from the left looking a to b).
     pub fn planned_tracks(&self) -> Vec<u32> {

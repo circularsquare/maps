@@ -2,7 +2,7 @@
 // tracks, and the nearest spot with room when the platform would not fit the pointer's. Pure, so
 // checks/t671-station-snap-check.mjs runs it without a browser.
 
-export interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; off?: boolean; tracks?: number; hsr?: boolean; limit?: number; ramp?: number; kind?: number; oneWay?: 1 | 2; ways?: number[] }
+export interface SnapEdge { id: number; a: number; b: number; built: boolean; lengthM: number; platNext?: readonly [number, number] }
 interface SnapNode { platform: number; ports: number; bus?: true }
 /** a spot on a track: the edge, and how far along it from node `a` to node `b`, 0 to 1 */
 export interface Spot { edge: number; frac: number }
@@ -127,24 +127,20 @@ export interface Layout {
   /** T-5446: the stations inside the edge (anchors, no track end at them): [their middle, m from its node a, how far
    * their platform reaches either way] */
   anchorsOn?: (edge: number) => readonly (readonly [number, number])[];
-  /** T-5447: the way track `slot` of the edge runs (`trackDir`): 0 a to b, 1 b to a, null both ways */
-  dirOf?: (edge: SnapEdge, slot: number) => 0 | 1 | null;
 }
 
-export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn" | "rampsOn" | "anchorsOn" | "dirOf"> = {}): Layout {
+export function layoutOf(edges: readonly SnapEdge[], nodes: ReadonlyMap<number, SnapNode>, more: Pick<Layout, "crossingsOn" | "rampsOn" | "anchorsOn"> = {}): Layout {
   return { nodes, byNode: edgesByNode(edges), byId: new Map(edges.map((e) => [e.id, e])), ...more };
 }
 
 /** The refusals a station at `c` would meet, as far as the page can tell (T-695): an existing
  * station or junction at a node; the platform's room on each side up to the next station,
- * junction or track end (a drawn route's plain joints joined through as the track model joins
- * them, T-418); a flat crossing under the platform, on the joined pieces too, T-1875. Water, ramps, crossings that are not flat,
- * curves and cash are the worker's to find. Mirrors `check_station` and `unjoin_near` in
- * sim/src/track. */
+ * junction or track end (walking across joints the sim's `anchor_continues_across` allows, T-5789);
+ * a flat crossing under the platform, on the crossed pieces too, T-1875. Water, ramps, crossings that are not flat,
+ * curves and cash are the worker's to find. */
 export function layoutIssues(c: Candidate, platform: number, lay: Layout): string[] {
   const { nodes, byNode, byId } = lay;
   const out = new Set<string>();
-  const joint = (n: number) => { const o = nodes.get(n); return !!o && o.platform === 0 && o.ports === 2; };
   const crossed = (edge: number, from: number, to: number) => (lay.crossingsOn?.(edge) ?? []).some((s) => s >= from - 1 && s <= to + 1);
   if (c.kind === "node") {
     const n = nodes.get(c.node);
@@ -153,8 +149,8 @@ export function layoutIssues(c: Candidate, platform: number, lay: Layout): strin
     const reach = n.ports <= 1 ? platform : platform / 2;
     for (const id of byNode.get(c.node) ?? []) {
       const e = byId.get(id)!;
-      // at a loose end the joints within the platform are joined through first (T-860)
-      const ahead = joinThrough(e, e.a === c.node ? e.b : e.a, e.lengthM, n.ports <= 1 ? reach + 2 : 0, lay, joint);
+      // at a loose end the joints within the platform are crossed (T-860)
+      const ahead = joinThrough(e, e.a === c.node ? e.b : e.a, e.lengthM, n.ports <= 1 ? reach + 2 : 0, lay);
       if (reach + ahead.reach > ahead.gap - 1) out.add(ahead.issue);
       if (e.a === c.node ? crossed(id, 0, reach) : crossed(id, e.lengthM - reach, e.lengthM)) out.add("PlatformCrossing");
       else if (crossedVia(lay, ahead.via, e.lengthM, reach)) out.add("PlatformCrossing");
@@ -167,7 +163,7 @@ export function layoutIssues(c: Candidate, platform: number, lay: Layout): strin
   if (crossed(e0.id, s0 - mine, s0 + mine)) out.add("PlatformCrossing");
   if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) out.add("PlatformNotLevel");
   for (const [start, gap0] of [[e0.a, c.frac * e0.lengthM], [e0.b, (1 - c.frac) * e0.lengthM]] as const) {
-    const ahead = joinThrough(e0, start, gap0, mine + 2, lay, joint);
+    const ahead = joinThrough(e0, start, gap0, mine + 2, lay);
     if (mine + ahead.reach > ahead.gap - 1) out.add(ahead.issue);
     if (crossedVia(lay, ahead.via, gap0, mine)) out.add("PlatformCrossing");
   }
@@ -199,14 +195,13 @@ const ROOM_SPARE = 1;
  * when what it reaches is a loose end, that end's node (an end station, T-671). The caller asks the
  * layout and the worker which is taken. */
 export function roomNear(c: { edge: number; frac: number }, platform: number, lay: Layout): Candidate[] {
-  const { nodes, byNode, byId } = lay;
+  const { nodes, byId } = lay;
   const e0 = byId.get(c.edge);
   if (!e0) return [];
-  const joint = (n: number) => { const o = nodes.get(n); return !!o && o.platform === 0 && o.ports === 2; };
   const mine = platform / 2, s0 = c.frac * e0.lengthM;
   if (onRamp(lay, e0.id, s0 - mine, s0 + mine)) return levelNear(e0, s0, platform, lay);
   const sides = ([[e0.a, s0], [e0.b, e0.lengthM - s0]] as const).map(([start, gap0]) => {
-    const { node, gap, reach, issue } = joinThrough(e0, start, gap0, mine + 2, lay, joint);
+    const { node, gap, reach, issue } = joinThrough(e0, start, gap0, mine + 2, lay);
     return { node, gap, loose: issue === "PlatformTooLong" && nodes.has(node), joint: issue === "PlatformJoint", short: mine + reach + 1 + ROOM_SPARE - gap };
   });
   const [a, b] = sides;
@@ -219,14 +214,14 @@ export function roomNear(c: { edge: number; frac: number }, platform: number, la
   // a joint that is not joined takes a station itself, when nearer than the moved spot
   const onJoint: Candidate[] = from.joint ? [{ kind: "node", node: from.node }] : [];
   const moved = (): Candidate[] => {
-    // walk `from.short` metres towards the other side, on through joints
+    // walk `from.short` metres towards the other side, across joints the sim lets platforms cross
     let e = e0, s = s0 + (toB ? from.short : -from.short), node = toB ? e0.b : e0.a;
     const seen = new Set([e.id]);
     while (s < 0 || s > e.lengthM) {
       const over = s < 0 ? -s : s - e.lengthM;
-      if (!joint(node)) return [];
-      const next = (byNode.get(node) ?? []).map((id) => byId.get(id)!).find((o) => o.id !== e.id && !seen.has(o.id));
-      if (!next) return [];
+      const nextId = e.platNext?.[node === e.a ? 0 : 1];
+      const next = nextId !== undefined && nextId >= 0 ? byId.get(nextId) : undefined;
+      if (!next || seen.has(next.id)) return [];
       seen.add(next.id);
       e = next;
       [s, node] = e.a === node ? [over, e.b] : [e.lengthM - over, e.a];
@@ -282,34 +277,19 @@ function crossedVia(lay: Layout, via: readonly Walked[], start: number, reach: n
  * the way. */
 interface Ahead { node: number; gap: number; reach: number; issue: string; via: Walked[] }
 
-/** T-5447 (`alike_across` in sim/src/track/net/corridor.rs, as far as the page knows): whether pieces `e` and `o`, meeting
- * at `node`, are one track a join keeps: alike in state, count, kind, limit and ramp, and each track running the same way
- * through the joint (`dirOf`). */
-export function alikeAcross(e: SnapEdge, o: SnapEdge, node: number, dirOf?: Layout["dirOf"]): boolean {
-  const n = e.tracks ?? 1;
-  if (o.built !== e.built || !!o.off !== !!e.off || (o.tracks ?? 1) !== n || !!o.hsr !== !!e.hsr || (o.limit ?? 0) !== (e.limit ?? 0) || (o.ramp ?? 0) !== (e.ramp ?? 0) || (o.kind ?? 0) !== (e.kind ?? 0)) return false;
-  if (!dirOf) return true;
-  // where both a ends (or both b ends) meet, `o` runs the other way: its slots mirrored, its ways reversed
-  const flip = (e.a === node) === (o.a === node);
-  for (let s = 0; s < n; s++) {
-    const mine = dirOf(e, s), theirs = dirOf(o, flip ? n - 1 - s : s);
-    if (mine !== (flip && theirs !== null ? 1 - theirs : theirs)) return false;
-  }
-  return true;
-}
-
-/** From the spot `gap` metres from `node` along `e0`, towards `node` and on through plain joints while the gap is under
- * `reach`, as unjoin_near joins them, to the first station (inside a piece or at a node) or the node the walk ends at. */
-function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout, joint: (n: number) => boolean): Ahead {
+/** From the spot `gap` metres from `node` along `e0`, towards `node` and on across joints the sim's
+ * `anchor_continues_across` (`platNext`, R41/R42) lets a platform cross while the gap is under `reach`, to the first
+ * station (inside a piece or at a node) or the node the walk ends at. */
+function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay: Layout): Ahead {
   let cur = e0;
   const seen = new Set([cur.id]), via: Walked[] = [];
   const toB = node === e0.b;
   let hit = anchorAhead(lay, e0, toB ? e0.lengthM - gap : gap, toB);
   if (hit) return { node, gap: hit[0], reach: hit[1], issue: "PlatformStation", via };
-  while (gap < reach && joint(node)) {
-    const next = (lay.byNode.get(node) ?? []).find((id) => id !== cur.id);
-    const o = next === undefined ? undefined : lay.byId.get(next);
-    if (!o || seen.has(o.id) || !alikeAcross(cur, o, node, lay.dirOf)) break;
+  while (gap < reach) {
+    const next = cur.platNext?.[node === cur.a ? 0 : 1];
+    const o = next !== undefined && next >= 0 ? lay.byId.get(next) : undefined;
+    if (!o || seen.has(o.id)) break;
     seen.add(o.id);
     via.push([o.id, node]);
     hit = anchorAhead(lay, o, o.a === node ? 0 : o.lengthM, o.a === node);
