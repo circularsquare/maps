@@ -227,6 +227,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
   - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
   - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
+- T-5809 [P1] {L:checks} Board workers may run edit_bench and perf_bench
+  - Context: Her 12-08: timing runs go to a board worker with normal permissions, not the orchestrator's own session (a run's output was lost and the session's shell slid into a tree). worker_allowlist.py refuses bench_hold.ps1 and edit_bench/perf_bench for both Claude and Gemini workers today.
+  - Goal: A worker runs bench_hold.ps1 with edit_bench or perf_bench on its own tree and nothing wider.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -637,10 +640,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5672 [P1] {L:track-rework} One rule for where an Auto stop may stand (taking, 2026-12-08, agent t5672)
-  - Context: One stop test over one list of where an Auto stop may stand, read by the router, settle_auto, cycle_cost and lap_price. Plan: notes/T-5672-plan.md (about 80 min, one landing).
-  - Goal: Router and check agree on Auto stops
-- T-5673 [P1] {L:track-rework} {after:T-5672} One autofill, exact lines write serving platform
+- T-5673 [P1] {L:track-rework} One autofill, exact lines write serving platform
   - Context: autofill_with_path merges into autofill; exact lines write the platform that serves. No rule change. About 55 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2a
   - Goal: One autofill, about -20 lines
 - T-5674 [P1] {L:track-rework} {after:T-5673} Writers decide which run stops at a station
@@ -688,12 +688,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station
   - Context: Her pad 12-08 10:00 (artifacts/trainworld/board/20261208-100007-36e9.png, Marble Hill): a train waiting for another at the platform stops with its front half inside the station, drawn over the other train, and its back half outside. Line trains-drawn (done 12-01) covers trains never drawn through each other.
   - Goal: A train held for an occupied platform waits wholly before the station, never drawn over the train inside.
-- T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again (taking, 2026-12-08, agent t5803)
+- T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again
   - Context: Since T-5669 (bcd1678e1; T-5545 cleared by bisect: 729 ms): on NYC 'stops order changed' 19-21 s, drop an end stop 36-48 s. part_back step 1 (net/paths.rs:421) calls complex_of, a whole-world scan, per stored-return stop, once per stop pair in line_stretch on partly built lines. Plan: artifacts/trainworld/review/t5803-diagnosis-2026-12-08.md (do the stored-return match and complexes once per line_stretch).
   - Goal: Changing a line's stop order on NYC takes under a second again.
-- T-5807 [P1] {L:track-rework} {after:T-5672 and T-5803 and T-5543} Auto stops stand at a complex station serving their way
+- T-5807 [P1] {L:track-rework} {after:T-5803 and T-5543} Auto stops stand at a complex station serving their way
   - Context: Second landing of notes/T-5672-design-r2.md (stage 84-1b), its own task: complexes.rs (if members is missing), runs.rs, perdir.rs, net/cycle.rs; R23 reworded. Moves routes: NYC figure diff and one NYC edit_bench at landing. About 55 min.
   - Goal: An Auto stop stands at another station of its complex serving the arriving way where its own station does not.
+- T-5808 [P2] {L:track-rework} {after:T-5800} Simpler Turning hover, naming the through line when it applies
+  - Context: Her 12-08 on T-5800's hover: 'a bit overcomplicated'. Her text: 'Each train turning back here holds a platform for its turnaround.' plus, only when another line continues through this station (the 25 s crossing charge applies): 'Capacity is slightly lower because another line continues through this station.' Needs the Turning resource to say whether the charge applied.
+  - Goal: The Turning hover shows her two sentences, the second only where the crossing charge applies.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -701,11 +704,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
-  - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
-  - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
-- T-5806 [P2] {L:track-simplify} {after:T-5599} Move teardrop and quad test setups onto the scene library
-  - Context: Landing 2 of notes/T-5599-plan.md, split off as its own task (her 12-08: a multi-stage task means the orchestrator didn't split it): turn_tests teardrop onto teardrop_tail (6 calls), loop_way_tests' teardrop, plats quad_stations onto four_track plus set_tracks_way. Tests only. About 60-90 min, Opus.
+- T-5806 [P2] {L:track-simplify} Move teardrop and quad test setups onto the scene library (taking, 2026-12-08, agent t5806)
+  - Context: Landing 2 of the T-5599 plan, split off as its own task: turn_tests teardrop onto teardrop_tail (6 calls), loop_way_tests' teardrop, plats quad_stations onto four_track plus set_tracks_way. Tests only. About 60-90 min, Opus. Plan: notes/T-5599-plan.md (landing 2).
   - Goal: Every track test setup on the scene library except the listed keeps.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
