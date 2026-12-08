@@ -164,12 +164,31 @@ def idle_line():
     if n >= tasks.TARGET_AGENTS:
         return None
     cap, free = tasks.free_cores(str(twpaths.maps()))
-    start = (upnext + others)[:5]
     head = f"idle: running {n} agents (target {tasks.TARGET_AGENTS})"
     cores = f", {free} of {cap} cores free" if free is not None else ""
-    refill = f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}): unblock or refill it (tasks.py upnext add <ids>)" \
-        if len(upnext) < tasks.UPNEXT_MIN else ""
-    return f"{head}{cores}, startable: {', '.join(start) or 'none found'}{refill}"
+    return f"{head}{cores}; {next_launch(r, upnext)}{refill_line(r, upnext, others)}"
+
+
+def next_launch(r, upnext, tries=3):
+    """The launch line of the top Up next task whose planned files no other owner holds (checks/overlap.mjs)."""
+    for t in upnext[:tries]:
+        tree = "t" + t.split("-")[1]
+        files = tasks.planned_paths(r, t)
+        if not tasks.overlap_refusal(r, tree, files):
+            return f"start {t}: tasks.py launch {tree} --task {t} --tree {tree}" + (f" --files {','.join(files)}" if files else "")
+    return f"no free Up next task in the top {tries}: {', '.join(upnext[:tries])} meet running trees' files" if upnext else "Up next is empty"
+
+
+def refill_line(r, upnext, others):
+    """While Up next holds under UPNEXT_MIN, the next ready tasks in order: those with a fresh plan to add, the rest to plan."""
+    planned, unplanned = [], []
+    for t in others:
+        if len(upnext) + len(planned) + len(unplanned) >= tasks.UPNEXT_MIN:
+            break
+        (unplanned if tasks.plan_problem(r, t) else planned).append(t)
+    add = f"; add {', '.join(planned)} (tasks.py upnext add)" if planned else ""
+    need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
+    return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}" if len(upnext) < tasks.UPNEXT_MIN else ""
 
 
 def quiet_lines(told):

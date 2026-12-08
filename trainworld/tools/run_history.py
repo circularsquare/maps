@@ -260,7 +260,7 @@ def stale_runner_agents(root, agents, alive_fn=None):
     return stale
 
 
-def _landing_tasks(row):
+def landing_tasks(row):
     """Task ids from a landings.jsonl row (handles `tasks` list/string and `task` string/list)."""
     out = set()
     for key in ("tasks", "task"):
@@ -316,7 +316,7 @@ def history(root, tasks=(), tree=None, now=None, src=None):
     tree = (tree or "").lower()
 
     land = src["landings"]
-    task_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tasks & _landing_tasks(x)], default=-1)
+    task_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tasks & landing_tasks(x)], default=-1)
     tree_cut = max([iso_epoch(x.get("t") or x.get("at")) or 0 for x in land if tree and tree == str(x.get("tree") or "").lower()], default=-1)
 
     def hit(row, task_ids, names, at):

@@ -12,8 +12,11 @@ changing nothing, over the word limits, a title that breaks the rules, an id alr
 left: a landing left the task open. Rewrites the main tree's TASKS.md from anywhere (an agent's tree too): the Context, and the
 title and Goal when given, to what is left; priority, tags, taking mark and the other fields stay. Refuses over the word limits
 (title 10, Need 30, Context 60, Goal 30) or a task not open, changing nothing. agent-tree.mjs finish --left calls it.
-upnext add <ids> [--at N] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done and close drop
-their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived.
+upnext add <ids> [--at N] [--trivial "<why>"] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done
+and close drop their ids from it. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived,
+and (her 12-07, T-5763) one with no fresh plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>"
+in its block, committed (or, uncommitted, saved) after the last landing (notes/landings.jsonl) of the task or of any task its block
+names; done drops ids from {after:} tags, so the block's names are what is left of them. --trivial "<why>" passes a simple task.
 upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
@@ -74,7 +77,7 @@ PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commi
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent count (her 12-06, "1-7"): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
 # run. Up next keeps UPNEXT_MIN startable tasks. These are the only copy; docs/orchestrator.md "Current settings" names them.
-TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 3, 7, 2
+TARGET_AGENTS, MAX_AGENTS, UPNEXT_MIN = 3, 7, 4
 REASON_MIN_CHARS = 5
 # The retry circuit-breaker (T-5502, Anita 12-05): a launch for a task or tree that already had RETRY_RUNS runs needs
 # --diagnosis (the premise the failed runs assumed, the observation that tested it, what changed); it then tells the orchestrator to notify Anita, and is not held for her answer.
@@ -276,6 +279,78 @@ def start_candidates(r):
     return agents, upnext, others, titles
 
 
+PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
+PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
+PLANNED_PATH = re.compile(r"(?<![\w/.-])(?:trainworld/)?(?:app|sim|tools|checks|board|pipeline|docs|wiki|mcp|changelog)/[\w./-]*\w\.\w+")
+
+
+def task_block(r, tid):
+    """The head line and fields of open task tid, or ""."""
+    lines = read(r.tasks)[0].split("\n")
+    hits = find_head(lines, tid)
+    return "\n".join(lines[hits[0]:block_end(lines, hits[0])]) if len(hits) == 1 else ""
+
+
+def plan_files(r, tid, block):
+    """The files of tid's plan: notes/T-<id>-plan.md, -check.md, -design* (a folder gives its files), and each "Plan: <path>"
+    in its block (from trainworld/, else the maps folder)."""
+    maps = os.path.dirname(os.path.abspath(r.root))
+    found = [p for pat in PLAN_NAMES for p in glob.glob(os.path.join(r.root, "notes", pat.format(tid)))]
+    for m in PLAN_FIELD.finditer(block):
+        found += [p for p in (os.path.join(r.root, m.group(1)), os.path.join(maps, m.group(1))) if os.path.exists(p)][:1]
+    out = []
+    for p in found:
+        out += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs] if os.path.isdir(p) else [p]
+    return out
+
+
+def file_time(path):
+    """A file's last commit time, or its mtime when it is uncommitted, changed or outside git (git resets mtimes on checkout)."""
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args, "--", os.path.basename(path)], cwd=os.path.dirname(path), capture_output=True,
+                                  text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    if not git("status", "--porcelain", "--ignored"):
+        ct = git("log", "-1", "--format=%ct")
+        if ct.isdigit():
+            return int(ct)
+    return os.path.getmtime(path)
+
+
+def plan_problem(r, tid):
+    """Why tid has no fresh plan, or None: its newest plan file must postdate the last landing of tid or of any task its
+    block names."""
+    block = task_block(r, tid)
+    files = plan_files(r, tid, block)
+    if not files:
+        return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
+    newest = max(file_time(p) for p in files)
+    deps = set(re.findall(r"T-\d+", block)) | {tid}
+    landed = [(run_history.iso_epoch(x.get("t")) or 0, sorted(run_history.landing_tasks(x) & deps))
+              for x in run_history.jsonl(os.path.join(r.root, run_history.LANDINGS)) if run_history.landing_tasks(x) & deps]
+    if landed and max(landed)[0] >= newest:
+        at, ids = max(landed)
+        when = datetime.fromtimestamp(at, timezone.utc).strftime("%m-%d %H:%M")
+        return f"its plan is older than the landing of {', '.join(ids)} ({when} UTC): plan it again from that code"
+    return None
+
+
+def planned_paths(r, tid):
+    """The repo files tid's plan names, as trainworld/... paths: what the launch would declare with --files."""
+    out = {}
+    for p in plan_files(r, tid, task_block(r, tid)):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        for m in PLANNED_PATH.findall(text):
+            out.setdefault(m if m.startswith("trainworld/") else "trainworld/" + m, None)
+    return list(out)
+
+
 def active_upnext_short(r):
     """The standing reason Up next may hold under UPNEXT_MIN startable tasks, or None. It holds while every ready task
     now was already ready when the reason was given; a task that became startable since ends it."""
@@ -320,6 +395,10 @@ def cmd_upnext(r, a):
             ids.append(t)
     if a.action == "add":
         have = open_heads(r)
+        trivial = " ".join((getattr(a, "trivial", None) or "").split())
+        if trivial and len(trivial) < REASON_MIN_CHARS:
+            print(f"upnext add: give --trivial a real reason (at least {REASON_MIN_CHARS} characters)")
+            return 2
         new = []
         for t in ids:
             if t not in have:
@@ -328,6 +407,8 @@ def cmd_upnext(r, a):
                 print(f"{t}: already queued, skipped")
             elif blocker(have[t], set(have)):
                 print(f"{t}: {blocker(have[t], set(have))}, so not queued (Up next holds tasks that can start)")
+            elif not trivial and (why := plan_problem(r, t)):
+                print(f"{t}: {why}, so not queued (Up next holds planned tasks; a simple one: --trivial \"<why>\")")
             else:
                 new.append(t)
         if not new:
@@ -1232,6 +1313,7 @@ def main():
     u.add_argument("action", choices=["add", "remove", "list", "short"])
     u.add_argument("ids", nargs="*")
     u.add_argument("--at", type=int, help="1-based place in the queue (default: the end)")
+    u.add_argument("--trivial", help="add: why the task is simple enough to start without a plan")
     l = sub.add_parser("launch")
     l.add_argument("names", nargs="+")
     l.add_argument("--task", help="task ids to mark for the agent, comma-separated")
