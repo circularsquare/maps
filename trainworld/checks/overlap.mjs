@@ -25,7 +25,8 @@ export const MAIN = 'the main tree';
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
 // The main tree's uncommitted game json, copied into a new tree (agent-tree.mjs copyGameJson). The record lives in the tree's git
-// dir (never committed): the files copied and a hash of each copy, so a copy is told from the agent's own edit.
+// dir (never committed): the files copied and a hash of each copy, so a copy is told from the agent's own edit. agent-tree.mjs new
+// writes it last and nothing removes it, so it also says the tree is made.
 export const copiedFile = (dir) => path.join(git(dir, 'rev-parse', '--absolute-git-dir').trim(), 'tw-copied-game-json.json');
 export const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 export function copiedUnedited(dir) {
@@ -74,8 +75,9 @@ export function owners(root = twMaps()) {
   const dirTrees = path.join(root, '.tw-trees');
   for (const [name, declared] of boardTrees(root)) {
     const dir = path.join(dirTrees, name);
-    if (!fs.existsSync(path.join(dir, '.git'))) { if (declared.length) out.push({ name, changed: [], declared }); continue; }
-    out.push({ name, changed: treeFiles(dir), declared });
+    // a tree still being checked out reads as deleting most of master
+    const made = fs.existsSync(path.join(dir, '.git')) && fs.existsSync(copiedFile(dir));
+    out.push({ name, changed: made ? treeFiles(dir) : [], declared });
   }
   return out;
 }

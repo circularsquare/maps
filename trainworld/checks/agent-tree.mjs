@@ -338,7 +338,7 @@ function copyGameJson(dir) {
   if (dirty.length) console.log(`copied the main tree's uncommitted game json into the tree (land puts them back):\n  ${dirty.join('\n  ')}`);
   return dirty;
 }
-function restoreGameJson(dir) {
+export function restoreGameJson(dir) {
   let record = {};
   try { record = JSON.parse(fs.readFileSync(copiedFile(dir), 'utf8')); } catch { return; }
   for (const [rel, hash] of Object.entries(record)) {
@@ -347,7 +347,7 @@ function restoreGameJson(dir) {
     if (sha(mine) === hash) { gitLoud(dir, 'checkout', 'HEAD', '--', rel); say(`put back ${rel} (a copy from the main tree, not an edit)`); }
     else warn(`WARNING: ${rel} was edited in the tree after the copy, so it lands with the work`);
   }
-  fs.rmSync(copiedFile(dir), { force: true });
+  fs.writeFileSync(copiedFile(dir), '{}');   // emptied, not removed: overlap.mjs takes a tree without it as still being made
 }
 
 // A conflict settled without a person: ARCHIVE.md only grows, so both texts are kept (master's first). changelog/next.json is

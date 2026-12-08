@@ -20,6 +20,7 @@ import testroot  # noqa: E402
 import tasks  # noqa: E402
 
 OVERLAP = TOOLS.parent / "checks" / "overlap.mjs"
+AGENT_TREE = TOOLS.parent / "checks" / "agent-tree.mjs"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SAVE = "trainworld/sim/src/track/save.rs"
 
@@ -36,7 +37,8 @@ class Overlap(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "base")
         for name in ("a", "b"):
-            self.git("worktree", "add", "-q", "-b", f"tw/{name}", str(self.maps / ".tw-trees" / name), "master")
+            self.git("worktree", "add", "-q", "-b", f"tw/{name}", str(self.tree(name)), "master")
+            self.record(name).write_text("{}", encoding="utf-8")     # as agent-tree.mjs new leaves a made tree
         self.board([{"name": "a", "tree": "a"}, {"name": "b", "tree": "b", "files": ["docs/x.md"]}])
         # tree a: save.rs uncommitted and a note the main tree also has untracked; tree b: save.rs committed
         self.write(self.tree("a"), SAVE, "a\n")
@@ -52,6 +54,9 @@ class Overlap(unittest.TestCase):
     def tree(self, name):
         return self.maps / ".tw-trees" / name
 
+    def record(self, name):
+        return self.maps / ".git" / "worktrees" / name / "tw-copied-game-json.json"
+
     @staticmethod
     def write(base, rel, text):
         p = Path(base) / rel
@@ -60,6 +65,13 @@ class Overlap(unittest.TestCase):
 
     def board(self, agents):
         (self.root / "notes" / "board-live.json").write_text(json.dumps({"agents": agents, "upnext": []}), encoding="utf-8")
+
+    def script(self, module, body, *args):
+        code = f"import * as m from {json.dumps(module.as_uri())};{body}"
+        p = subprocess.run(["node", "--input-type=module", "-e", code, *args], capture_output=True, text=True,
+                           encoding="utf-8", creationflags=NO_WINDOW)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout
 
     def node(self, *args):
         return subprocess.run(["node", str(OVERLAP), *args, "--maps", str(self.maps)], capture_output=True, text=True,
@@ -98,13 +110,25 @@ class Overlap(unittest.TestCase):
         (row,) = [a for a in tasks.Root(str(self.root)).board()["agents"] if a["name"] == "c"]
         self.assertEqual(row["files"], ["tools/a.py"])
 
-    def test_main_tree_copies_block_the_landing(self):
-        script = ("import { mainBlockers } from " + json.dumps(OVERLAP.as_uri()) + ";"
-                  "console.log(JSON.stringify(mainBlockers(['trainworld/notes/T-1.md', '" + SAVE + "'], process.argv[1])));")
-        p = subprocess.run(["node", "--input-type=module", "-e", script, str(self.maps)], capture_output=True, text=True,
-                           encoding="utf-8", creationflags=NO_WINDOW)
+    def test_a_tree_still_being_made_clashes_with_nothing(self):
+        before = self.node("--json").stdout
+        # nothing checked out yet, so against master it reads as deleting every file
+        self.git("worktree", "add", "-q", "--no-checkout", "-b", "tw/h", str(self.tree("h")), "master")
+        self.board([{"name": n, "tree": n} for n in ("a", "b", "h")])
+        p = self.node("--json")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(json.loads(p.stdout), ["trainworld/notes/T-1.md"])
+        self.assertEqual(p.stdout, before)
+        code, out = self.launch("c", "docs/")
+        self.assertEqual(code, 0, out)
+
+    def test_a_tree_stays_made_after_a_landing_puts_its_copies_back(self):
+        self.script(AGENT_TREE, "m.restoreGameJson(process.argv[1]);", str(self.tree("a")))
+        self.assertTrue(self.record("a").is_file())
+
+    def test_main_tree_copies_block_the_landing(self):
+        out = self.script(OVERLAP, "console.log(JSON.stringify(m.mainBlockers(['trainworld/notes/T-1.md', '" + SAVE
+                          + "'], process.argv[1])));", str(self.maps))
+        self.assertEqual(json.loads(out), ["trainworld/notes/T-1.md"])
 
 
 if __name__ == "__main__":
