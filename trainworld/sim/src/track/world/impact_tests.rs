@@ -775,12 +775,16 @@ fn t5583_kept_line_off_path_routes_again() {
 /// so also without) routing again.
 #[test]
 fn t5583_kept_return_back_before_routing_again() {
-    let (mut a, l, st) = plats4(false);
-    a.allow_invariant_breaks();
-    move_off(&mut a, l, st[1]);
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(200.0, 0.0), free(800.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0).unwrap();
+    let (na, nb) = (node_at(&a, 200.0), node_at(&a, 800.0));
+    assert_eq!(a.add_station_as(1, na, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station_as(1, nb, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", a.issue_text());
+    let l = make_line(&mut a, &[na, nb], "L");
     a.w.net.line_back[l as usize] = None;
-    let keep = a.w.net.back_to_keep(l);
-    assert!(keep.is_some(), "setup: a return to keep");
+    let keep = a.w.net.runnable_back(l);
+    assert!(keep.is_some(), "setup: a runnable return to keep");
     let n = &a.w.net;
     let was = Frozen::capture(n, &op_info(n, &Op::Batch(vec![])), false);
     let (ops, _) = a.w.rederive_ops(&[(l, Why::Kept)], &was);
@@ -802,4 +806,64 @@ fn t5583_exact_line_off_path_stays() {
     touch(&mut a, st[1]);
     assert!(!a.line_broken(l));
     assert_eq!(route(&a.w, l), before);
+}
+
+/// T-5662: an open two-way rail line loaded with no stored return stores the worked-out return,
+/// and keeps a stored return across a left/right flip and a save round trip.
+#[test]
+fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(200.0, 0.0), free(800.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
+    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0).unwrap();
+    let (na, nb) = (node_at(&a, 200.0), node_at(&a, 800.0));
+    assert_eq!(a.add_station_as(1, na, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station_as(1, nb, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", a.issue_text());
+    let l = make_line(&mut a, &[na, nb], "L1");
+    a.w.net.line_back[l as usize] = None;
+    assert!(
+        a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), None, a.w.net.line_rules(l), a.w.net.line_picks(l)).is_ok(),
+        "setup: line runs with worked-out return"
+    );
+    let worked_out = a.w.net.back_run(l).map(|(stops, path)| RoutedBack { stops, path });
+    assert!(worked_out.is_some(), "setup: open line has a worked-out return");
+
+    let bytes = a.save();
+    let mut b = api();
+    assert!(b.load(&bytes), "load save with missing return");
+    assert!(!b.line_broken(l), "loaded line runs: {:?}", b.w.net.check_line(l));
+    assert_eq!(b.w.net.line_back[l as usize], worked_out, "load stores the worked-out return");
+
+    let (_, _, broken) = b.w.flip_right_hand();
+    assert!(broken.is_empty() && !b.line_broken(l), "flip leaves line running");
+    let flipped = b.w.net.line_back[l as usize].clone();
+    assert!(flipped.is_some(), "flip refills stored return");
+    let expected_flipped = b.w.net.back_run_with(b.w.net.line_stops(l), b.w.net.line_path(l), b.w.net.line_rules(l), b.w.net.line_picks(l)).map(|(stops, path)| RoutedBack { stops, path });
+    assert_eq!(flipped, expected_flipped, "flip stores the worked-out return");
+
+    let bytes2 = b.save();
+    let mut c = api();
+    assert!(c.load(&bytes2), "round-trip load after flip");
+    assert!(!c.line_broken(l));
+    assert_eq!(c.w.net.line_back[l as usize], flipped, "stored return survives round trip");
+}
+
+/// T-5662: an open line saved with no stored return whose worked-out return fails `check_route_with`
+/// (does not close a cycle) keeps `line_back == None` after load.
+#[test]
+fn t5662_unrunnable_worked_out_return_stays_none_on_load() {
+    let mut a = api();
+    a.allow_invariant_breaks();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let sa = add_st(&mut a, 200.0, 0.0, "A");
+    let sb = add_st(&mut a, 800.0, 0.0, "B");
+    let l = make_line(&mut a, &[sa, sb], "L1");
+    a.w.net.line_back[l as usize] = None;
+    assert!(a.w.net.back_run(l).is_some(), "setup: worked-out return exists");
+    assert!(a.w.net.check_line(l).is_err(), "setup: worked-out return fails runs_join");
+
+    let bytes = a.save();
+    let mut b = api();
+    assert!(b.load(&bytes), "load save");
+    assert!(b.w.net.line_back[l as usize].is_none(), "unrunnable worked-out return stays None on load");
+    assert!(b.line_broken(l));
 }

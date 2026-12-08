@@ -1094,46 +1094,6 @@ impl Network {
         None
     }
 
-    /// T-3954: what line `l`'s return run is to keep (`line_back`): its routed return where the partner lookup fails
-    /// and a route is found, else None (the lookup, which needs no keeping, or no way back, looked for again later).
-    pub fn back_to_keep(&self, l: u32) -> Option<RoutedBack> {
-        let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) {
-            return None;
-        }
-        if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && !self.line_runs[l as usize][1].is_empty() {
-            let ex1 = &self.line_runs[l as usize][1];
-            let back_nodes: Vec<u32> = ex1.iter().map(|s| s.node).collect();
-            let back_stops: Vec<u32> = if self.line_exact[l as usize] {
-                back_nodes.clone()
-            } else {
-                self.back_way_stops(stops, path, rules, self.line_picks(l))
-            };
-            let has_pin = crate::track::runs::any_pinned(&self.line_runs[l as usize]);
-            if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
-                if !has_pin && own == back_stops {
-                    return None;
-                }
-                if has_pin {
-                    let derived = self.derive_run_exact_stops(&own, &back, rules.for_run(1), crate::track::runs::Pin::Pinned, self.line_picks(l), path.last().copied());
-                    if derived.len() == ex1.len() && derived.iter().zip(ex1).all(|(a, b)| a.same_plat(b)) {
-                        return None;
-                    }
-                }
-            }
-            let tram = self.stops_tram(stops) || self.stops_tram(&back_nodes) || self.path_tram(path);
-            return if has_pin {
-                self.route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None)
-            } else {
-                self.route_hops_t(&back_nodes, rules.for_run(1), tram)
-            }
-            .ok()
-            .map(|p| RoutedBack { stops: back_stops, path: p });
-        }
-        let own = self.partner_back(stops, path, rules, self.line_picks(l)).err()?;
-        self.routed_back(stops, path, rules, own).map(|(stops, path)| RoutedBack { stops, path })
-    }
-
     /// T-3960: the lines a load found no stored picks for (`picks_due`: a save from before them) take the picks the
     /// rule of that time gives (`old_picks`), so they run as they did; with no undo, before their returns are kept.
     pub fn keep_old_picks(&mut self) {
@@ -1146,17 +1106,22 @@ impl Network {
         }
     }
 
-    /// T-3954: every rail line that keeps no return run — or whose old save carried a stale one that `check_route_with`
-    /// now refuses while the worked-out return still runs — routes its own where it needs one (`back_to_keep`), with no
-    /// undo: on a load, and where everything is derived again.
+    /// Rail line `l`'s worked-out return when `check_route_with` accepts it as stored: every open two-way line, plus a two-way loop whose partner lookup fails (partner loops stay on read until T-5668).
+    pub(crate) fn runnable_back(&self, l: u32) -> Option<RoutedBack> {
+        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) { return None; }
+        if crate::track::net::stops_closed(stops) && self.partner_back(stops, path, rules, picks).is_ok() { return None; }
+        let b = self.back_run(l).map(|(stops, path)| RoutedBack { stops, path })?;
+        self.check_route_with(l, stops, path, false, Some(&b), rules, picks).is_ok().then_some(b)
+    }
+
+    /// Drop a stored return that fails while the worked-out one passes, then store `runnable_back(l)` for open lines with none.
     pub fn keep_backs(&mut self) {
         for l in 0..self.line_count() as u32 {
-            let stale = self.line_back[l as usize].is_some()
-                && self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.line_back[l as usize].as_ref(), self.line_rules(l), self.line_picks(l)).is_err()
-                && self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), None, self.line_rules(l), self.line_picks(l)).is_ok();
-            if self.line_back[l as usize].is_none() || stale {
-                self.line_back[l as usize] = self.back_to_keep(l);
-            }
+            let i = l as usize;
+            let ok = |b| self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), b, self.line_rules(l), self.line_picks(l)).is_ok();
+            if self.line_back[i].is_some() && !ok(self.line_back[i].as_ref()) && ok(None) { self.line_back[i] = None; }
+            if self.line_back[i].is_none() { self.line_back[i] = self.runnable_back(l); }
         }
     }
 

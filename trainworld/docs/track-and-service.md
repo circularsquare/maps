@@ -384,14 +384,14 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   (`find_path_turn`, `loop_back`) and `check_line` skip an entry against the way (`Network::dir_ok`).
   An edit that changes a run's way moves each line it left running against it through its same stops
   (`route_hops`), in the same edit (`TrackWorld::way_reroutes`); one with no such way is left broken,
-  never refused. A line's return run is its path backward on each track's **partner** (a lookup, no
-  search: `Network::partner_back`; T-4024: only where each step on the partners is a move or turn their nodes hold, since an added track ends loose), so a line that goes both ways over a one-way piece takes **its own way
-  back**: where the lookup fails the stops are routed in reverse order (`back_run_of`), and the route found
-  is **kept with the line** (`Network::line_back`, saved, set by its own op so an undo puts it back) and
-  `build_run` builds the return run from it (a loop that runs one way has no return run and needs none). A
-  kept return is routed again only when an edit sets the line, touches a stop of it, or touches a piece
-  either run runs over (`TrackWorld::back_ops`, in the same edit); new track elsewhere never moves it, as
-  for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
+  never refused. Every two-way open rail line stores its return run once (`Network::line_back`, saved, set by `Op::Line`
+  so an undo puts it back) and `build_run` builds the return run from it (a loop that runs one way has no return run
+  and needs none). On load and reload (`Network::keep_backs`), any open two-way rail line saved without a return — or
+  with a stale one that fails the route check while the worked-out return passes — stores the return it runs now
+  (`back_run`: each track's **partner** lookup `Network::partner_back` where every step is a valid move or turn, else
+  the stops routed in reverse order via `back_run_of`), so loading moves no route. A stored return is judged as stored
+  by `check_line`; an edit that breaks it routes the line again in `rederive_ops`, while new track elsewhere never moves
+  it, as for forward paths. A line with no way back is broken (`check_line`) and is looked for again after every
   edit (`Network::back_watch`, which also names the lines keeping a return over the touched pieces, since
   `lines_on_edge` holds forward paths only). Setting the flag also moves the **forward** path of
   every line that ran against it, through its same stops (`route_hops_turn`), in the same edit (a Batch);

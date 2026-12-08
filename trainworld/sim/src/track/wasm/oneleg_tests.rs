@@ -1050,11 +1050,11 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     assert!(a.w.net.set_line(r, Some(d)).is_ok());
     let out_of_order = a.w.net.line_stops(r).to_vec();
     assert!(super::legs::straightened(&a.w.net, r).is_some(), "R is straightened on load, {out_of_order:?}");
-    // (U's first piece has no partner, so a load keeps it a routed return whatever the repair does; T-5417 leaves the
-    // return cleared above as it is through R's edits, where `back_watch` used to route it)
+    // T-5662 (docs/track-rules.md I1, R32): U's worked-out return does not close a cycle (`!runs_join`), so
+    // `keep_backs` leaves `line_back` None rather than storing an unrunnable return; R's load repair still leaves U as saved.
     a.w.net.keep_backs();
     let saved_u = (a.w.net.line_path(u).to_vec(), a.w.net.line_back[u as usize].clone());
-    assert!(saved_u.1.is_some());
+    assert!(saved_u.1.is_none());
     let mut b = api(true);
     assert!(b.load(&a.save()));
     assert_ne!(b.w.net.line_stops(r), &out_of_order[..], "R repaired");

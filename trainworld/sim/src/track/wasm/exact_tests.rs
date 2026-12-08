@@ -1642,7 +1642,7 @@ fn t5244_review_one_way_exact_loop_clears_return_run() {
     assert_eq!(a.set_line_one_way(l, true), 0, "{}", a.issues());
     assert!(a.w.net.line_runs(l)[1].is_empty(), "one-way exact loop clears exact_stops[1]");
     assert!(a.w.net.line_runs_once(l), "one-way exact loop runs once");
-    assert!(a.w.net.back_to_keep(l).is_none(), "one-way exact loop has no back_to_keep");
+    assert!(a.w.net.back_run(l).is_none(), "one-way exact loop has no back_run");
 
     // Even if stale exact_stops[1] remained on a one-way exact loop, back_run guards with runs_once.
     a.w.net.line_runs[l as usize][1] = ret_before;

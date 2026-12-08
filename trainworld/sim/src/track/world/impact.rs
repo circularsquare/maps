@@ -13,7 +13,7 @@ pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVia
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }
 
-/// `Kept`: a line that still runs, given only its routed return (`back_to_keep`) and its Auto stops afresh, never run 0.
+/// `Kept`: a line that still runs, given only its return (`line_back`, or `back_run` for an open line with none) and its Auto stops afresh, never run 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Why { Edited, Broken, Bridged, Kept }
 
@@ -272,7 +272,7 @@ impl TrackWorld {
                 if why == Why::Kept && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
                     d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                 }
-                let back = net.line_back[l as usize].clone().or_else(|| net.back_to_keep(l));
+                let back = net.line_back[l as usize].clone().or_else(|| net.runnable_back(l));
                 // (no kept return: it runs its partner run back on the path as it is now, not the one it ran before)
                 let bp = back.as_ref().map_or_else(|| net.back_path(l).unwrap_or_default(), |b| b.path.clone());
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], d.balloon);
