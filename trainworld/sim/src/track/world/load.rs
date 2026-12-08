@@ -51,6 +51,18 @@ impl TrackWorld {
         // T-5416: migrate pre-level-72 saves (without `LRS1`) into `line_runs` before `merge_old_stations`
         // (which emits `Op::Line` and calls `sync_views`).
         self.net.migrate_runs();
+        // T-5668 (E13): a both-ways ring with no stored lap 1 (not filled by `keep_backs`) takes the writer's laps.
+        let mut ring_ops = false;
+        for l in 0..self.net.line_count() as u32 {
+            if !self.net.ring_needs_lap1(l) { continue; }
+            let Some(mut d) = self.net.line_data(l) else { continue };
+            if d.runs[1].is_empty() { let hint = d.path.clone(); crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint); }
+            if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
+                && self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(l), &d.picks).is_ok()
+                && self.net.set_line(l, Some(d)).is_ok()
+            { ring_ops = true; }
+        }
+        if ring_ops { let t = self.net.take_touch(); self.net.derive(&t); }
         if merge {
             self.merge_old_stations();
         }

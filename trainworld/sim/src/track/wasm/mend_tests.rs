@@ -1,7 +1,7 @@
 //! T-5414 Option A: the one-time cycle mend of a save from before full cycles (notes/T-5414-option-a.md section 4).
 
 use super::*;
-use crate::track::save::{LEVEL, OLD_CYCLES};
+use crate::track::save::{LEVEL, LOOPS_LEVEL, OLD_CYCLES};
 use crate::track::wasm::test_util::{api_rich as api, free, node_near};
 
 fn edges(a: &TrackApi) -> usize {
@@ -141,6 +141,36 @@ fn t5414_cycle_invariants() {
     a.set_auto_crossovers(true);
     assert_eq!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());
+}
+
+/// T-5668: a save below `LOOPS_LEVEL` (79) with a loop whose lap does not close (I1) is mended free and off the undo
+/// history on load; at `LEVEL` (80) it is not mended.
+#[test]
+fn t5668_old_loops_mends_open_lap() {
+    let (w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
+    let mut a = api();
+    a.w = w;
+    a.set_auto_crossovers(false);
+    a.allow_invariant_breaks();
+    old_line(&mut a, 0, &[s, m, k, m, s]);
+    assert!(!a.line_broken(0) && !a.runs_join(0), "setup: balloon runs without closing its lap at S");
+    let bytes = a.save();
+
+    let mut b = api();
+    b.set_cash(0.0);
+    b.set_load_level(LOOPS_LEVEL - 1);
+    assert!(b.load(&bytes));
+    assert_eq!(b.cash(), 0.0, "free");
+    assert_eq!(b.load_mended(), vec![0]);
+    assert!(!b.line_broken(0) && b.runs_join(0), "lap now closes");
+    assert!(!b.w.can_undo(), "off the undo history");
+
+    let mut c = api();
+    c.set_load_level(LEVEL);
+    assert!(c.load(&bytes));
+    c.allow_invariant_breaks();
+    assert!(c.load_mended().is_empty(), "current level does not mend");
+    assert!(!c.runs_join(0), "left unmended at current level");
 }
 
 // ---- the real saves (notes/T-5414-option-a.md section 4.1-4.2) ----

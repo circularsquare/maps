@@ -1794,13 +1794,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   take another mode. A train line starts both ways, a new bus or ferry line one way (`set_bus_line`,
   `set_ferry_line`); the flag stays on an open line, which ignores it, so it carries over opening and
   closing. The direction is the one drawn: no reverse state (redrawing reverses it); arrows on the map
-  show it (T-2991, ui-map.md "Bus lines"). **One way by its track** (T-3835, `Network::runs_once`): a rail
-  loop set both ways runs one way all the same when its return run cannot go round the other way as run 0
-  goes round: the way back `back_run_of` finds turns back more often than run 0's path, or passes the first
-  stop more often (round twice), as one-way track in the way makes it. Before, such a run 1 turned back at
-  a station partway (a turn limiting the whole line, 15 an hour without a terminal) or went round again.
-  Derived on every build, never stored: the setting stays both ways, so the line runs both ways again once
-  the track lets it (and `back_watch` keeps such a line, since track built anywhere may give it a way back).
+  show it (T-2991, ui-map.md "Bus lines"). **One way by its track** (T-3835, T-5668, `Network::runs_once`, E9): a rail
+  loop runs once when it is set one way, is a balloon (E12), or has no stored lap 1 (`line_back` is None). When a
+  both-ways ring has no stored lap 1 (one-way track leaves the writer no return lap), its setting stays both ways and
+  the writer routes it on load and after any track edit (E13), so it regains lap 1 once the track lets it.
   The line panel's Both ways is greyed out, its hover "Part of this loop's track runs one way"
   (`TrackApi::line_one_way_by_track`). A loop whose return run has track of its own (one leg of a split
   double each way) still runs both ways. **Which way a stop is served** (T-3122, `TrackApi::line_stop_ways`,

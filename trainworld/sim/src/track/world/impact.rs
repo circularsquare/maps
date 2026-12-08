@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput, StopRules};
-use crate::track::runs::{any_pinned, autofill_with_path, settle_auto, split_stale, Runs};
+use crate::track::runs::{any_pinned, autofill_with_path, seed_empty_lap1, settle_auto, split_stale, Runs};
 
 /// Wire discriminant shared with `app/src/game/impact.ts`.
 #[repr(u8)]
@@ -14,8 +14,9 @@ pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVia
 pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }
 
 /// `Kept`: a line that still runs, given only its return (`line_back`, or `back_run` for an open line with none) and its Auto stops afresh, never run 0.
+/// `RingLap1`: a both-ways ring with no stored lap 1 after a track edit, routed by the writer to regain lap 1 when track allows (E13).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Why { Edited, Broken, Bridged, Kept }
+pub(super) enum Why { Edited, Broken, Bridged, Kept, RingLap1 }
 
 /// Pre-edit snapshot of live non-share rail lines (P is only known after pass 3).
 pub(super) struct Frozen {
@@ -177,21 +178,26 @@ fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
 /// Stop-to-stop fallback for `Why::Broken` when no closed physical cycle exists (e.g. `auto_crossovers = false`); None,
 /// so the stored data stays, where the line would not run on what it finds either.
 fn fallback_route(net: &Network, l: u32, d: &LineData) -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-    let (once, tram, pinned) = (net.line_runs_once(l), net.stops_tram(&d.stops), any_pinned(&d.runs));
+    let (closed, tram, pinned) = (super::net::stops_closed(&d.stops), net.stops_tram(&d.stops), any_pinned(&d.runs));
     if !net.pinned_open(l) {
         return None;
     }
     let try_rules = |rules: StopRules| -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
         let fwd_ok = !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.dir_ok(p))
-            && net.check_route_with(l, &d.stops, &d.path, once || net.runs_once(l, &d.stops, &d.path), None, net.line_rules(l), net.line_picks(l)).is_ok();
+            && net.check_route_with(l, &d.stops, &d.path, closed || net.set_once(l, &d.stops, &d.path), None, net.line_rules(l), net.line_picks(l)).is_ok();
         let path = if fwd_ok { d.path.clone() } else if pinned && !d.runs[0].is_empty() {
             net.route_exact_hops(&d.runs[0], rules, tram, super::net::Arrived::None).ok()?
         } else { net.route_hops_t(&d.stops, rules, tram).ok()? };
-        if path.is_empty() || net.check_route_with(l, &d.stops, &path, once || net.runs_once(l, &d.stops, &path), None, net.line_rules(l), net.line_picks(l)).is_err() { return None; }
-        let back = if once || net.runs_once(l, &d.stops, &path) { None } else if pinned && !d.runs[1].is_empty() {
-            Some(RoutedBack { stops: d.runs[1].iter().map(|s| s.node).collect(), path: net.route_exact_hops(&d.runs[1], rules.for_run(1), tram, super::net::Arrived::None).ok()? })
-        } else { let (stops, path) = net.back_run_with(&d.stops, &path, rules, &d.picks)?; Some(RoutedBack { stops, path }) };
-        let runs_once = once || net.runs_once(l, &d.stops, &path);
+        if path.is_empty() || net.check_route_with(l, &d.stops, &path, closed || net.set_once(l, &d.stops, &path), None, net.line_rules(l), net.line_picks(l)).is_err() { return None; }
+        let back = if net.set_once(l, &d.stops, &path) { None } else if pinned && !d.runs[1].is_empty() {
+            net.route_exact_hops(&d.runs[1], rules.for_run(1), tram, super::net::Arrived::None).ok()
+                .map(|path| RoutedBack { stops: d.runs[1].iter().map(|s| s.node).collect(), path })
+        } else {
+            net.back_run_with(&d.stops, &path, rules, &d.picks)
+                .filter(|_| !closed || net.back_laps(&d.stops, &path, rules, &d.picks))
+                .map(|(stops, path)| RoutedBack { stops, path })
+        };
+        let runs_once = net.runs_once_with(l, &d.stops, &path, back.is_some());
         net.check_route_with(l, &d.stops, &path, runs_once, back.as_ref(), rules, &d.picks).is_ok().then_some((path, back))
     };
     try_rules(d.rules(l)).or_else(|| (!pinned).then(|| try_rules(StopRules { plats: &[], ..d.rules(l) })).flatten())
@@ -206,11 +212,12 @@ impl TrackWorld {
         let (mut pool, has_dead) = (info.lines.clone(), edges.iter().any(|&e| !net.edge_ok(e)));
         for &e in edges.iter().filter(|&&e| net.edge_ok(e)) { pool.extend_from_slice(net.lines_on_edge(e)); }
         pool.extend(net.back_over(&edges));
-        if has_dead || !nodes.is_empty() || (allow_mend && info.adds_track) {
+        if has_dead || !nodes.is_empty() || info.track_or_station {
             for l in (0..net.line_count() as u32).filter(|&l| is_rail_parent(net, l)) {
                 let dead = has_dead && (net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()) || net.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok())));
                 let hit_n = !nodes.is_empty() && (net.line_stops(l).iter().any(|s| nodes.binary_search(s).is_ok()) || net.line_runs(l).iter().any(|r| r.iter().any(|s| nodes.binary_search(&s.node).is_ok())));
-                if dead || hit_n || (allow_mend && info.adds_track && was.broken.get(l as usize).copied().unwrap_or(false)) { pool.push(l); }
+                let mend = allow_mend && info.adds_track && was.broken.get(l as usize).copied().unwrap_or(false);
+                if dead || hit_n || mend || (info.track_or_station && net.ring_needs_lap1(l)) { pool.push(l); }
             }
         }
         pool.retain(|&l| is_rail_parent(net, l));
@@ -224,12 +231,16 @@ impl TrackWorld {
             } else if was_brk {
                 if allow_mend { affected.push((l, Why::Broken)); }
             } else {
-                let partner_brk = net.line_back[l as usize].is_none() && !net.line_runs_once(l) && !net.line_path(l).is_empty()
-                    && net.line_path(l).iter().any(|&p| net.partner_entry(p).map_or(true, |q| !net.dir_ok(q)));
                 let stale = !net.line_exact[l as usize] && !net.line_path(l).is_empty() && !net.exact_asymmetric(l)
                     && net.line_stops(l).iter().any(|&st| nodes.binary_search(&st).is_ok() && split_stale(net, net.line_runs(l), st));
                 let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
-                if net.check_line(l).is_err() { affected.push((l, Why::Broken)); } else if partner_brk || stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) { affected.push((l, Why::Kept)); }
+                if net.check_line(l).is_err() {
+                    affected.push((l, Why::Broken));
+                } else if stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
+                    affected.push((l, Why::Kept));
+                } else if info.track_or_station && net.ring_needs_lap1(l) {
+                    affected.push((l, Why::RingLap1));
+                }
             }
         }
         // `Bridged`: a valid line the edit's track may shorten, either a crossover the player draws joining two tracks it
@@ -296,6 +307,7 @@ impl TrackWorld {
                 let cy = net.route_cycle(&cr, None)?;
                 let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
                 if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
+                if why == Why::RingLap1 && cy.runs[1].is_empty() { return None; }
                 Some(cy)
             }) {
                 cy.runs
@@ -307,7 +319,11 @@ impl TrackWorld {
             if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
                 d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
             }
+            if d.runs[1].is_empty() && !runs[1].is_empty() {
+                seed_empty_lap1(net, &mut d, &runs[0]);
+            }
             d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+            if why == Why::RingLap1 && d.back.is_none() { continue; }
             ops.push(Op::Line { id: l, data: Some(d) });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }

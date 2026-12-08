@@ -218,3 +218,23 @@ fn a_line_ending_on_a_one_way_loop_runs_its_trains_round_it() {
     let (x1, y1) = a.w.svc.position(&a.w.net, l, 1, r1.stop_s[0]);
     assert!((x0 - x1).hypot(y0 - y1) < 1.0);
 }
+
+/// T-5668 (E9, E13): a both-ways ring reads runs-once from its stored return (`line_back`); flipping a piece
+/// one-way drops lap 1 so the service runs one lap, and flipping it back two-way regains lap 1 via the writer.
+#[test]
+fn t5668_one_way_drops_lap1_and_two_way_regains_it() {
+    let (mut a, n, e) = triangle();
+    let l = line(&mut a.w, &[n[0], n[1], n[2], n[0]], [8.0, 4.0, 2.0]);
+    let one_lap = |a: &TrackApi| {
+        let ls = &a.w.svc.lines[l as usize];
+        let lev = ROW_SLOT[0];
+        (ls.round_trip[lev] - (ls.runs[0].prof[lev].duration + a.w.net.line_dwell[l as usize] as f64)).abs() < 1e-6
+    };
+    assert!(!a.w.svc.lines[l as usize].one_way && !one_lap(&a), "starts running two laps");
+    assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_none() && a.w.svc.lines[l as usize].one_way && one_lap(&a) && a.line_one_way_by_track(l), "one-way track drops lap 1 and runs one lap");
+    assert_eq!(a.set_edge_oneway(e[0], 0), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_some() && !a.w.svc.lines[l as usize].one_way && !one_lap(&a), "two-way again regains lap 1 (E13)");
+    assert_eq!(back_nodes(&a, l), vec![n[0], n[2], n[1], n[0]]);
+}

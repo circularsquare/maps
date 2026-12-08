@@ -473,15 +473,15 @@ impl Network {
     }
 
     /// Whether line `l` run over `stops` and `path` (its plan or the stretch it runs) is a loop that
-    /// runs once round, one way: set so (T-2981), or set both ways where its return run cannot go
-    /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
-    /// at a station partway, which no player means by a loop.
+    /// runs once round, one way, reading `l`'s stored return (`line_back`).
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        stops_closed(stops)
-            && !path.is_empty()
-            && (self.line_one_way.get(l as usize).copied().unwrap_or(false)
-                || self.line_balloon(l)
-                || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
+        self.runs_once_with(l, stops, path, self.line_back.get(l as usize).is_some_and(Option::is_some))
+    }
+
+    /// Whether line `l` over `stops` and `path` with return presence `has_back` is a loop that runs once round,
+    /// one way: set one way, a balloon (E12), or with no lap 1 (`!has_back`, E9).
+    pub fn runs_once_with(&self, l: u32, stops: &[u32], path: &[PathEntry], has_back: bool) -> bool {
+        self.set_once(l, stops, path) || (stops_closed(stops) && !path.is_empty() && !has_back)
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
@@ -497,9 +497,20 @@ impl Network {
         self.path_reversals(&back).len() <= self.path_reversals(path).len() && passes(&back) <= passes(path)
     }
 
-    /// A loop set to run one way (T-2981), over `stops` and `path`, whatever its track allows.
-    pub(super) fn set_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        self.line_one_way.get(l as usize).copied().unwrap_or(false) && stops_closed(stops) && !path.is_empty()
+    /// A loop set to run once by its setting alone (one way or balloon), over `stops` and `path`.
+    pub(crate) fn set_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
+        stops_closed(stops)
+            && !path.is_empty()
+            && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || self.line_balloon(l))
+    }
+
+    /// Whether live rail line `l` is a both-ways ring with no stored lap 1 (E13).
+    pub(crate) fn ring_needs_lap1(&self, l: u32) -> bool {
+        self.line_ok(l)
+            && !self.is_bus(l)
+            && !self.is_ferry(l)
+            && self.line_runs_once(l)
+            && !self.set_once(l, self.line_stops(l), self.line_path(l))
     }
 
     /// The path of a line's return run (T-3094): its path run backward, or where that runs against a
@@ -530,10 +541,8 @@ impl Network {
     }
 
     /// T-3954: the rail lines an edit of the pieces `edges` (sorted) may change the return run of, beyond the lines
-    /// whose own path runs over them: those keeping a routed return over one of them (`line_back`); those whose
-    /// return has no partner somewhere and keeps none (no way back was found, or a loop run one way by its track:
-    /// track built anywhere may give them one, T-3835), looked for again after every edit; and those stopping beside
-    /// a one-way platform (`way_beside`).
+    /// whose own path runs over them: those keeping a routed return over one of them (`line_back`), and those stopping
+    /// beside a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
         let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
         let any_one_way = self.any_one_way();
@@ -542,11 +551,7 @@ impl Network {
                 self.line_ok(l)
                     && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
-                    && (over(l)
-                        || (any_one_way
-                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).is_none())) || self.way_beside(l))
-                            // (a loop set to run one way needs no return)
-                            && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))))
+                    && (over(l) || (any_one_way && self.way_beside(l)))
             })
             .collect()
     }
@@ -572,14 +577,6 @@ impl Network {
         match self.line_stretch(l) {
             Some(s) => self.runs_once(l, s.stops(self.line_stops(l)), s.path(self.line_path(l))),
             None => self.line_runs_once(l),
-        }
-    }
-
-    /// `stretch_runs_once` by the line's setting alone.
-    pub(super) fn stretch_set_once(&self, l: u32) -> bool {
-        match self.line_stretch(l) {
-            Some(s) => self.set_once(l, s.stops(self.line_stops(l)), s.path(self.line_path(l))),
-            None => self.set_once(l, self.line_stops(l), self.line_path(l)),
         }
     }
 

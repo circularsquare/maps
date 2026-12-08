@@ -268,6 +268,13 @@ pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool) -> Runs
     autofill_with_path(net, old, order, one_way, None)
 }
 
+/// Fill an empty run 1 on a two-way line before writing a non-empty return lap (simple: `autofill_with_path`,
+/// exact: reversed run 0 as Auto stops).
+pub(crate) fn seed_empty_lap1(net: &Network, d: &mut LineData, path_hint: &[PathEntry]) {
+    if !d.exact { d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(path_hint)); }
+    else { d.runs[1] = d.runs[0].iter().rev().map(|s| RunStop { side: EXACT_ONLY, place: None, pin: Pin::Auto, ..*s }).collect(); }
+}
+
 /// `autofill` using a pre-computed forward path `path_hint` (e.g. from `edited_stops` / `legs::ordered`) when
 /// available so one-way split-leg stations are assigned to their own run without turning back.
 pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>) -> Runs {
@@ -672,7 +679,8 @@ impl LineData {
         if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) {
             self.runs[1].iter().map(|s| s.node).collect()
         } else {
-            net.back_way_stops(&self.stops, &self.path, self.rules(id), &self.picks)
+            let b = net.back_way_stops(&self.stops, &self.path, self.rules(id), &self.picks);
+            if exact_closed(&self.runs[0]) && !self.runs[1].is_empty() && self.runs[1].len() < b.len() { self.runs[1].iter().map(|s| s.node).collect() } else { b }
         }
     }
 }

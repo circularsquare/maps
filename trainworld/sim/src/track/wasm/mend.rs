@@ -54,15 +54,18 @@ fn pins(d: &LineData) -> Vec<RunStop> {
 }
 
 impl TrackApi {
-    /// Close the load's lenient window, and mend each line that ran under it but closes no cycle now (Option A). The
-    /// window is closed whatever happens. `old_turns`: a save from before turnback crossovers, whose build laid them as
-    /// it loaded, so a line with no way back ran then too.
-    pub(super) fn mend_old_cycles(&mut self, old_turns: bool) {
+    /// Close the load's lenient window, and mend each line that ran under it but closes no cycle now (Option A),
+    /// plus (`mend_loops`) any loop whose lap does not close (I1). The window is closed whatever happens.
+    /// `old_turns`: a save from before turnback crossovers, whose build laid them as it loaded, so a line with no
+    /// way back ran then too.
+    pub(super) fn mend_old_cycles(&mut self, old_turns: bool, mend_loops: bool) {
         let net = &mut self.w.net;
-        net.cycle_lenient = false;
+        let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
         let ran = |l: u32| !net.line_broken[l as usize] || old_turns && matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
-        let m: Vec<u32> = self.rail_lines().filter(|&l| ran(l) && net.check_line(l).is_err()).collect();
+        let open_lap = |l: u32| mend_loops && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
+            && crate::track::net::stops_closed(net.line_stops(l)) && !self.runs_join(l);
+        let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l)).collect();
         if m.is_empty() {
             return;
         }
@@ -99,7 +102,7 @@ impl TrackApi {
             let back = net.line_back[x as usize].as_ref().map_or(&[][..], |b| &b.path[..]);
             net.line_path(x).iter().chain(back).any(|&p| laid.edges.contains(&path_edge(p)))
         };
-        let keep = !laid.sketched.is_empty() && net.check_line(l).is_ok() && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
+        let keep = !laid.sketched.is_empty() && net.check_line(l).is_ok() && self.runs_join(l) && (0..ok.len() as u32).filter(|&x| x != l && ok[x as usize] && on_new(x)).all(|x| net.check_line(x).is_ok());
         if keep {
             laid.sketched.clear();
             // R4: the sketches are kept as laid, so the ends an edit stores on what it lays (`end_ops`) are stored here

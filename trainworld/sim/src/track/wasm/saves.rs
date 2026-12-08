@@ -39,8 +39,7 @@ pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, boo
 }
 
 /// T-3122: every loop line of a loaded save (derived) stopping at every pass (`every_pass`); a save
-/// made before the rule can have a station a turned line stops at only one way. A one-way circle
-/// with one branch comes to end there as `set_line` makes it (T-3141). Adds the lines changed to `changed`.
+/// made before the rule can have a station a turned line stops at only one way. Adds the lines changed to `changed`.
 fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
@@ -48,7 +47,7 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let stops = every_pass(net, net.line_stops(l), net.line_path(l));
         let mut d = net.line_data(l).unwrap();
-        if stops.len() != d.stops.len() || net.branch_end(&d).is_some() {
+        if stops.len() != d.stops.len() {
             d.stops = stops;
             d.back = None;
             if net.set_line(l, Some(d)).is_ok() {
@@ -140,8 +139,8 @@ impl TrackApi {
                     self.w.reload_with(false, true);
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
-                if self.w.net.cycle_lenient {
-                    self.mend_old_cycles(level <= save::OLD_TURNBACKS);
+                if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL {
+                    self.mend_old_cycles(level <= save::OLD_TURNBACKS, level < save::LOOPS_LEVEL);
                 }
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];

@@ -103,6 +103,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | D3 | A ring set both ways runs two independent laps in one line, one each way around. | divergence | `net/cycle.rs` `route_cycle_in` | `net/cycle_tests.rs` |
 | E10 | A rerouted loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `wasm/turn_tests.rs` |
 | E12 | A balloon loop runs one way around its loop with run 0 only, until bidirectional balloons (T-5723). | exception to R18 | `net/cycle.rs` `CycleInput::of`, `apply_runs`; `net/edit.rs` `set_line`; `net/paths.rs` `runs_once` | `wasm/balloon_tests.rs` |
+| E9 | A loop runs once when it is set one way, is a balloon, or has no stored lap 1. | exception to D3 | `net/paths.rs` `runs_once` | `wasm/loop_way_tests.rs` |
 
 ### Turnbacks and auto-laid crossovers
 
@@ -127,6 +128,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R35 | Removing a stop, platform or station always succeeds, even if the line then stops running. | rule | `wasm/crossovers.rs` `run_line_turnbacks_core` | `wasm/stop_edit_tests.rs` |
 | R36 | A preview is a dry run of the real edit, so the preview and the edit always agree. | rule | `world/history.rs` `trial_impact`; `(target: T-5475)` | I4; `world/impact_tests.rs` `t5496_removal_report_parity` |
 | E6 | An edit that would put a train line on tram track is refused. | exception to R33 | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
+| E13 | A both-ways ring with no stored lap 1 is routed by the writer on load and after any track edit so it regains lap 1 when track allows. | exception to R32 | `world/load.rs` `reload_with`; `world/impact.rs` `affected_lines`, `rederive_ops` | `wasm/loop_way_tests.rs`, `world/impact_tests.rs` |
 
 ### Drawing and stand points
 

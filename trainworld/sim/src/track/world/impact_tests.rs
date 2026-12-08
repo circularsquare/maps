@@ -867,3 +867,107 @@ fn t5662_unrunnable_worked_out_return_stays_none_on_load() {
     assert!(b.w.net.line_back[l as usize].is_none(), "unrunnable worked-out return stays None on load");
     assert!(b.line_broken(l));
 }
+
+/// T-5668: a both-ways ring with a valid partner return loaded with `line_back == None` stores the partner return
+/// directly in `keep_backs` (moves nothing), and a balloon loaded with a stored lap 1 drops it.
+#[test]
+fn t5668_ring_with_partner_return_loaded_with_none() {
+    let (w, ns) = crate::track::tests::ring_of(crate::track::net::Tracks::new(2));
+    let mut a = api();
+    a.w = w;
+    let stops = [ns[0], ns[1], ns[2], ns[3], ns[0]];
+    let l = crate::track::tests::line(&mut a.w, &stops, [8.0, 4.0, 2.0]);
+    let lap0 = a.w.net.line_path(l).to_vec();
+    let partner = a.w.net.partner_back(a.w.net.line_stops(l), &lap0, a.w.net.line_rules(l), a.w.net.line_picks(l))
+        .map(|(stops, path)| RoutedBack { stops, path })
+        .expect("setup: partner return exists");
+    a.w.net.line_back[l as usize] = None;
+    let bytes = a.save();
+
+    let mut b = api();
+    assert!(b.load(&bytes), "load ring with None return");
+    assert!(!b.line_broken(l));
+    assert_eq!(b.w.net.line_path(l), lap0.as_slice(), "lap 0 moved nothing");
+    assert_eq!(b.w.net.line_back[l as usize], Some(partner), "partner return stored directly");
+    assert!(!b.w.svc.lines[l as usize].one_way && !b.line_one_way(l));
+
+    // Second save + load moves nothing.
+    let bytes2 = b.save();
+    let mut c = api();
+    assert!(c.load(&bytes2), "second load");
+    assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l), "second load keeps lap 0");
+    assert_eq!(c.w.net.line_back[l as usize], b.w.net.line_back[l as usize], "second load keeps lap 1");
+
+    // A balloon loaded with a stored lap 1 drops it on load and runs once (E12, E9).
+    let (bw, [s, m, _, k]) = crate::track::tests::balloon_fixture();
+    let mut ba = api();
+    ba.w = bw;
+    let bl = crate::track::tests::line(&mut ba.w, &[s, m, k, m, s], [8.0, 4.0, 2.0]);
+    ba.w.net.line_back[bl as usize] = Some(RoutedBack { stops: vec![s, m, k, m, s], path: ba.w.net.line_path(bl).to_vec() });
+    let bbytes = ba.save();
+    let mut bb = api();
+    assert!(bb.load(&bbytes), "load balloon with stored lap 1");
+    assert!(bb.w.net.line_back[bl as usize].is_none() && bb.w.svc.lines[bl as usize].one_way, "balloon drops lap 1 on load");
+}
+
+/// T-5668 (E9, E13): a both-ways ring with opposite one-way split legs (partner lookup fails) loaded with
+/// `line_back == None` regains lap 1 on load and stays byte-identical on a second load; a ring with a failing
+/// stored lap 1 and no way back drops lap 1 to None and runs once.
+#[test]
+fn t5668_ring_without_partner_return_loaded_with_none_and_stale_lap1_drops() {
+    let mut a = api();
+    let near = |a: &TrackApi, x: f64, y: f64| {
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+    };
+    let at = |a: &TrackApi, n: u32| [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let (j0, j1) = (near(&a, 2000.0, 0.0), near(&a, 4000.0, 0.0));
+    for y in [75.0, -75.0] {
+        assert_eq!(a.add_route(&ends(at(&a, j0), at(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    }
+    let (w0, e0) = (near(&a, 0.0, 0.0), near(&a, 6000.0, 0.0));
+    let round = [7500.0, 0.0, 0.0, 0.0, 7500.0, 3000.0, 0.0, 0.0, -1500.0, 3000.0, 0.0, 0.0, -1500.0, 0.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends(at(&a, e0), at(&a, w0)), &round, 2, false), 0, "{}", a.issue_text());
+    let legs: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
+    assert_eq!(legs.len(), 2);
+    let way = |net: &Network, e: u32, east: bool| if (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == east { 1u8 } else { 2 };
+    let (w_a, w_b) = (way(&a.w.net, legs[0], true), way(&a.w.net, legs[1], false));
+    assert_eq!(a.set_edge_oneway(legs[0], w_a), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edge_oneway(legs[1], w_b), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 1000.0, 0.0, "S0");
+    let s1 = add_st(&mut a, 5000.0, 0.0, "S1");
+    let s2 = add_st(&mut a, 3000.0, 3000.0, "S2");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[s0, s1, s2, s0], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "setup: partner lookup fails");
+    a.w.net.line_back[l as usize] = None;
+    a.w.net.line_runs[l as usize][1].clear();
+    let bytes = a.save();
+
+    let mut b = api();
+    assert!(b.load(&bytes));
+    assert!(!b.line_broken(l) && b.w.net.line_back[l as usize].is_some() && !b.w.svc.lines[l as usize].one_way, "regains lap 1 via bypass");
+    // Second save + load keeps paths identical.
+    let bytes2 = b.save();
+    let mut c = api();
+    assert!(c.load(&bytes2));
+    assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l));
+    assert_eq!(c.w.net.line_back[l as usize], b.w.net.line_back[l as usize]);
+
+    // Ring whose stored lap 1 fails (its edge was flipped one-way with no bypass): keep_backs drops lap 1 to None and it runs once.
+    let (w2, n2, e2) = crate::track::tests::single_triangle();
+    let mut d = api();
+    d.w = w2;
+    let l2 = crate::track::tests::line(&mut d.w, &[n2[0], n2[1], n2[2], n2[0]], [8.0, 4.0, 2.0]);
+    assert!(d.w.net.line_back[l2 as usize].is_some());
+    // Flip e2[0] directly in the network data without rerouting so the save holds a stale lap 1.
+    d.w.net.edge_recs[e2[0] as usize].set_way(1);
+    let stale_bytes = d.save();
+    let mut e = api();
+    assert!(e.load(&stale_bytes));
+    assert!(!e.line_broken(l2) && e.w.net.line_back[l2 as usize].is_none() && e.w.svc.lines[l2 as usize].one_way, "stale lap 1 dropped to None, runs once");
+}

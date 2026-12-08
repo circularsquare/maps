@@ -355,6 +355,9 @@ pub const OLD_STATION_WAYS: u32 = 18;
 /// now are mended once, free, as it loads (`wasm/mend.rs`), as old turnbacks were (`OLD_TURNBACKS`). A
 /// fixed literal (not `LEVEL - 1`), so later save-level bumps never run the mend again.
 pub const OLD_CYCLES: u32 = 73;
+/// T-5668: first save level where a loop's laps must close (I1) and runs-once is read from the stored return;
+/// saves below this level have any loop whose lap does not close mended once, free, on load (`wasm/mend.rs`).
+pub const LOOPS_LEVEL: u32 = 80;
 /// T-5049: the last level written before turns ran over real turnback crossovers. Such a save's build laid them as it
 /// loaded, so a line it holds with no way back ran then and is one the mend takes too.
 pub const OLD_TURNBACKS: u32 = 63;

@@ -1106,16 +1106,19 @@ impl Network {
         }
     }
 
-    /// Rail line `l`'s worked-out return when `check_route_with` accepts it as stored: every open two-way line, plus a two-way loop whose partner lookup fails (partner loops stay on read until T-5668).
+    /// Rail line `l`'s worked-out return when `check_route_with` accepts it as stored: every open two-way line and
+    /// every both-ways ring whose partner or worked-out return closes a lap (leaving rings with none to the writer).
     pub(crate) fn runnable_back(&self, l: u32) -> Option<RoutedBack> {
         let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
-        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) { return None; }
-        if crate::track::net::stops_closed(stops) && self.partner_back(stops, path, rules, picks).is_ok() { return None; }
-        let b = self.back_run(l).map(|(stops, path)| RoutedBack { stops, path })?;
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.set_once(l, stops, path) { return None; }
+        let closed = crate::track::net::stops_closed(stops);
+        if closed && !self.back_laps(stops, path, rules, picks) { return None; }
+        let b = self.worked_back(l).map(|(stops, path)| RoutedBack { stops, path })?;
+        if closed && self.cycle_gap(&[&b.path]).is_some() { return None; }
         self.check_route_with(l, stops, path, false, Some(&b), rules, picks).is_ok().then_some(b)
     }
 
-    /// Drop a stored return that fails while the worked-out one passes, then store `runnable_back(l)` for open lines with none.
+    /// Drop a stored return that fails while the worked-out one passes, then store `runnable_back(l)` for two-way lines with none.
     pub fn keep_backs(&mut self) {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
@@ -1124,14 +1127,19 @@ impl Network {
                 self.line_runs[i][1].clear();
                 continue;
             }
-            let ok = |b| self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), b, self.line_rules(l), self.line_picks(l)).is_ok();
-            if self.line_back[i].is_some() && !ok(self.line_back[i].as_ref()) && ok(None) { self.line_back[i] = None; }
+            let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+            let closed = crate::track::net::stops_closed(stops);
+            let once = self.set_once(l, stops, path);
+            let ok = |o, b| self.check_route_with(l, stops, path, o, b, rules, picks).is_ok();
+            if self.line_back[i].is_some() && !ok(once, self.line_back[i].as_ref()) && ok(once || closed, None) {
+                self.line_back[i] = None;
+            }
             if self.line_back[i].is_none() { self.line_back[i] = self.runnable_back(l); }
         }
     }
 
-    /// Line `l`'s return run: its stored return (`line_back`), else worked out (`back_run_of`).
-    /// None when the line runs once round (one-way loop, E4).
+    /// Line `l`'s return run: its stored return (`line_back`), else worked out (`worked_back`).
+    /// None when the line runs once round (one-way loop, balloon, or ring with no stored lap 1: E9).
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if self.line_runs_once(l) {
             return None;
@@ -1139,9 +1147,14 @@ impl Network {
         if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
             return Some((b.stops.clone(), b.path.clone()));
         }
+        self.worked_back(l)
+    }
+
+    /// Worked-out return run for line `l` ignoring `line_back` (for `back_run` fallback and `runnable_back` load fill).
+    fn worked_back(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && self.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {
             let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
-            if path.is_empty() || self.runs_once(l, stops, path) {
+            if path.is_empty() || self.set_once(l, stops, path) {
                 return None;
             }
             let ex1 = &self.line_runs[l as usize][1];

@@ -295,7 +295,7 @@ impl TrackApi {
                     None => true,
                     Some(ld) if ld.path.is_empty() => true,
                     Some(ld) => {
-                        let once = net.runs_once(l, &ld.stops, &ld.path);
+                        let once = net.runs_once_with(l, &ld.stops, &ld.path, ld.back.is_some());
                         net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(l), &ld.picks).is_err()
                     }
                 }
