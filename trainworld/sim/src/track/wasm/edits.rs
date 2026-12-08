@@ -375,6 +375,22 @@ impl TrackApi {
         }
         self.run(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::of_levels(level), flying }) })
     }
+    /// Succeed with no edit when the requested geometry already matches the current state.
+    pub(super) fn noop(&mut self) -> u32 {
+        self.crossover_offer = None;
+        self.issues.clear();
+        self.money_short = None;
+        self.last = None;
+        self.last_trains = 0.0;
+        self.impact.clear();
+        0
+    }
+
+    /// Whether the last edit was a no-op (nothing changed, no op ran).
+    pub fn last_noop(&self) -> bool {
+        self.last.is_none()
+    }
+
     /// Reshape a blueprint edge (T-064) or stage a built edge's reshape into `MovePlan` (T-4864):
     /// new PIs (x, y, radius 0 = auto, level each), same ends and tracks. One undoable edit.
     pub fn set_edge_pis(&mut self, id: u32, pis: &[f64]) -> u32 {
@@ -382,6 +398,7 @@ impl TrackApi {
             return self.set_edge_pis_plan(id, pis);
         }
         match self.reshaped(id, pis) {
+            Ok(Reshape { op: Op::Batch(v), .. }) if v.is_empty() => self.noop(),
             Ok(r) => self.run(r.op),
             Err(i) => self.refuse(i),
         }
@@ -494,14 +511,20 @@ impl TrackApi {
         if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
-        let old = std::mem::replace(&mut d.pis, pis_from(pis));
+        let next_pis = pis_from(pis);
+        let net = &self.w.net;
+        if d.pis.iter().copied().map(Pi::quantised).eq(next_pis.iter().copied()) {
+            let verts = vertices_of(net, &d, &[]);
+            return Ok(Reshape { op: Op::Batch(vec![]), verts, tracks: d.tracks.n(), kind: d.kind, before: vec![], after: vec![] });
+        }
+        let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
+        let old = std::mem::replace(&mut d.pis, next_pis);
         d.thru.clear();
         // T-2927: street tram track shaped by hand no longer follows the street
         if d.kind == TrackKind::StreetTram {
             d.kind = TrackKind::Tram;
         }
         let same_count = old.len() == d.pis.len();
-        let net = &self.w.net;
         let mut moved: Vec<(u32, f64, f64)> = vec![];
         let mut others: Vec<(u32, u32, EdgeData)> = vec![];
         if !old.is_empty() && !d.pis.is_empty() {
@@ -516,7 +539,18 @@ impl TrackApi {
             }
         }
         narrow_set_radii(net, &mut d, &moved, &|k, p| !(same_count && old[k].radius == p.radius));
-        let made: Vec<usize> = (0..d.pis.len()).filter(|&k| !old.iter().any(|o| (o.x, o.y) == (d.pis[k].x, d.pis[k].y))).collect();
+        let made: Vec<(usize, f64)> = (0..d.pis.len())
+            .filter(|&k| !old.iter().any(|o| (o.x, o.y) == (d.pis[k].x, d.pis[k].y)))
+            .map(|k| {
+                let floor = if same_count {
+                    let r = old_radii.get(k + 1).copied().unwrap_or(0.0);
+                    if r > 0.0 { r } else { f64::INFINITY }
+                } else {
+                    0.0
+                };
+                (k, floor)
+            })
+            .collect();
         let cap = edit_cap(self.route_cap, self.route_hsr, d.kind);
         design_corners(net, &mut d, &moved, &made, cap);
         let verts = vertices_of(net, &d, &moved);
@@ -669,6 +703,7 @@ impl TrackApi {
             return self.move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
         }
         match self.moved(node, x, y) {
+            Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
             Ok((op, _)) => self.run(op),
             Err(i) => self.refuse(i),
         }
@@ -734,6 +769,7 @@ impl TrackApi {
             return self.move_nodes_plan(nodes, dx, dy, None);
         }
         match self.moved_by(nodes, dx, dy) {
+            Ok((Op::Batch(v), _)) if v.is_empty() => self.noop(),
             Ok((op, _)) => self.run(op),
             Err(i) => self.refuse(i),
         }
@@ -873,6 +909,33 @@ impl TrackApi {
             moves.push((node, nd.x, nd.y));
             ops.push(Op::Node { id: node, data: Some(nd) });
         }
+        if quant(dx) == 0.0 && quant(dy) == 0.0 {
+            for &node in all {
+                if net.anchor_of(node).is_none() {
+                    continue;
+                }
+                if !built_ok && net.station_built(node) {
+                    return Err(Issue::NodeInUse { node });
+                }
+                if net.node_data(node).is_none() {
+                    return Err(Issue::NoSuchNode { node });
+                }
+            }
+            let mut shapes = vec![];
+            let mut done: Vec<u32> = vec![];
+            for &(node, _, _) in &moves {
+                for &c in net.node_ports[node as usize].ends() {
+                    let e = c >> 1;
+                    if done.contains(&e) {
+                        continue;
+                    }
+                    done.push(e);
+                    let Some(d) = self.editable(e) else { continue };
+                    shapes.push((vertices_of(net, &d, &[]), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
+                }
+            }
+            return Ok((Op::Batch(vec![]), shapes, vec![]));
+        }
         let moving = |n: u32| moves.iter().any(|m| m.0 == n);
         let mut shapes = vec![];
         let mut rigid = vec![];
@@ -906,20 +969,28 @@ impl TrackApi {
                 let fi = far as usize;
                 let (fx, fy) = (net.node_x[fi], net.node_y[fi]);
                 let far_keep = net.node_ports[fi].n >= 2;
+                let old_radii = net.fit(&vertices_of(net, &d, &[])).radius;
                 // PIs from the moved node outwards
                 let mut v = std::mem::take(&mut d.pis);
+                let mut old_r: Vec<f64> = (0..v.len())
+                    .map(|j| {
+                        let r = old_radii.get(j + 1).copied().unwrap_or(0.0);
+                        if r > 0.0 { r } else { f64::INFINITY }
+                    })
+                    .collect();
                 if which == 1 {
                     v.reverse();
+                    old_r.reverse();
                 }
                 let leave = if ports.side[k] == 1 { h } else { h + PI };
-                // which of `v` this edit placed or moved (T-1898)
-                let mut made = vec![false; v.len()];
+                // which of `v` this edit placed or moved, with its pre-edit radius (0 for new lead-ins)
+                let mut made: Vec<Option<f64>> = vec![None; v.len()];
                 let (scaled, cap) = (net.frame().scaled(), edit_cap(self.route_cap, self.route_hsr, d.kind));
                 if keep && (v.len() >= 2 || (v.len() == 1 && !far_keep)) {
                     // its first PI holds the heading: it moves with the node
                     v[0].x = quant(v[0].x + dx);
                     v[0].y = quant(v[0].y + dy);
-                    made[0] = true;
+                    made[0] = Some(old_r[0]);
                 } else {
                     // a far end keeping its heading gets a lead-in only where the edge has no PI
                     let fp = &net.node_ports[fi];
@@ -930,11 +1001,11 @@ impl TrackApi {
                     let (near, far) = end_leads(near_lead, far_lead, (x, y), (fx, fy), &v);
                     if let Some(p) = far {
                         v.push(p);
-                        made.push(true);
+                        made.push(Some(0.0));
                     }
                     if let Some(p) = near {
                         v.insert(0, p);
-                        made.insert(0, true);
+                        made.insert(0, Some(0.0));
                     }
                 }
                 if which == 1 {
@@ -943,7 +1014,7 @@ impl TrackApi {
                 }
                 d.pis = v;
                 d.thru.clear();
-                let made: Vec<usize> = (0..made.len()).filter(|&k| made[k]).collect();
+                let made: Vec<(usize, f64)> = made.into_iter().enumerate().filter_map(|(k, r)| r.map(|r| (k, r))).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
                 reshaped.push((e, shapes.len()));
                 shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));

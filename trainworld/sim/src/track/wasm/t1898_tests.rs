@@ -162,3 +162,138 @@ fn set_edges_kind_changes_double_blueprint_only() {
     assert_eq!(a.set_edges_kind(&ids[..1], 1), 0);
     assert!(!a.w.net.edge_kind[ids[0] as usize].is_hsr());
 }
+
+/// Helper: extract `[x, y, radius, level, ...]` suitable for `set_edge_pis` from `edge_pis(e)`.
+fn pis_args(a: &TrackApi, e: u32) -> Vec<f64> {
+    let raw = a.edge_pis(e);
+    raw[1..].chunks_exact(8).flat_map(|c| [c[0], c[1], c[2], c[3]]).collect()
+}
+
+/// T-5749: committing a reshape or node move whose quantised geometry equals the current state is
+/// a no-op — no undo entry, no cost, no `MovePlan` entry, no `thru` clear, no `StreetTram -> Tram`.
+#[test]
+fn t5749_unchanged_commit_changes_nothing() {
+    let mut s = crate::track::wasm::test_util::scenes::y_junction();
+    // Right after construct_all in y_junction, last_charge is non-zero; a no-op must clear it.
+    assert!(s.a.last_charge() > 0.0 && !s.a.last_noop());
+    let pis = pis_args(&s.a, s.branch_piece);
+    assert!(!pis.is_empty(), "y_junction branch_piece should have a lead-in PI");
+    assert_eq!(s.a.set_edge_pis(s.branch_piece, &pis), 0, "{}", s.a.issues());
+    assert!(s.a.last_noop());
+    assert_eq!(s.a.last_charge(), 0.0);
+    assert_eq!(s.a.last_train_charge(), 0.0);
+    assert!(s.a.w.net.move_plan.is_empty());
+
+    let mut a = api();
+    assert!(a.load(&s.a.save()), "{}", a.issues());
+    assert!(!a.can_undo());
+    let cash_before = a.cash();
+
+    // Built edge: unchanged set_edge_pis stages no move plan, pushes no undo, charges nothing,
+    // and clears previous edit results (`last_noop`, `last_charge`, `last_train_charge`).
+    a.set_design_speed(75.0);
+    assert_eq!(a.set_edge_pis(s.branch_piece, &pis), 0, "{}", a.issues());
+    assert!(a.last_noop());
+    assert_eq!(a.last_charge(), 0.0);
+    assert_eq!(a.last_train_charge(), 0.0);
+    assert!(a.w.net.move_plan.is_empty(), "unchanged set_edge_pis must not stage a move plan");
+    assert!(!a.can_undo());
+    assert_eq!(a.cash(), cash_before);
+
+    // Built node: unchanged move_node stages no move plan, pushes no undo, charges nothing.
+    let (jx, jy) = (a.w.net.node_x[s.junction as usize], a.w.net.node_y[s.junction as usize]);
+    assert_eq!(a.move_node(s.junction, jx, jy), 0, "{}", a.issues());
+    assert!(a.last_noop());
+    assert!(a.w.net.move_plan.is_empty(), "unchanged move_node must not stage a move plan");
+    assert!(!a.can_undo());
+    assert_eq!(a.cash(), cash_before);
+
+    // Blueprint edge with StreetTram + thru: unchanged set_edge_pis preserves kind and thru.
+    let mut b = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
+    assert_eq!(b.add_route(&ends, &[2000.0, 600.0, 0.0, 0.0], 2, false), 0, "{}", b.issues());
+    let e = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    let mut ed = b.w.net.edge_data(e).unwrap();
+    ed.kind = TrackKind::StreetTram;
+    ed.thru = ed.pis.clone();
+    assert_eq!(b.run(Op::Edge { id: e, data: Some(ed) }), 0);
+    let mut b2 = api();
+    assert!(b2.load(&b.save()), "{}", b2.issues());
+    assert!(!b2.can_undo());
+    let cash_b = b2.cash();
+    let b_pis = pis_args(&b2, e);
+    assert_eq!(b2.set_edge_pis(e, &b_pis), 0, "{}", b2.issues());
+    assert!(!b2.can_undo());
+    assert_eq!(b2.cash(), cash_b);
+    assert_eq!(b2.w.net.edge_kind[e as usize], TrackKind::StreetTram);
+    assert!(!b2.w.net.edge_data(e).unwrap().thru.is_empty());
+
+    // Blueprint node: unchanged move_node is a no-op.
+    let n = b2.w.net.end_node(e, 0);
+    let (nx, ny) = (b2.w.net.node_x[n as usize], b2.w.net.node_y[n as usize]);
+    assert_eq!(b2.move_node(n, nx, ny), 0, "{}", b2.issues());
+    assert!(!b2.can_undo());
+    assert_eq!(b2.cash(), cash_b);
+}
+
+/// T-5749: nudging an auto corner while the Build tab is at a lower design speed (75 km/h) never
+/// narrows the corner below the radius it had before the edit; a higher Build tab speed (320 km/h)
+/// still widens it.
+#[test]
+fn t5749_nudged_auto_corner_keeps_speed_at_lower_design_speed() {
+    // Reported case on built track from the y_junction library scene (auto corner at ~1,346 m).
+    let mut s = crate::track::wasm::test_util::scenes::y_junction();
+    let a = &mut s.a;
+    let mut auto_pis = pis_args(a, s.branch_piece);
+    assert!(auto_pis.len() >= 4, "branch_piece should have at least one PI");
+    auto_pis[2] = 0.0;
+    a.set_design_speed(160.0);
+    assert_eq!(a.set_edge_pis(s.branch_piece, &auto_pis), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let raw = a.edge_pis(s.branch_piece);
+    assert_eq!(raw[3], 0.0, "corner should be auto before the edit");
+    let r0 = raw[5];
+    let r75 = design_radius(75.0);
+    assert!(r0 > r75 + 200.0, "expected wide auto corner before edit, got {r0} vs 75 km/h {r75}");
+
+    a.set_design_speed(75.0);
+    let mut nudged = pis_args(a, s.branch_piece);
+    nudged[0] += 2.0;
+    nudged[1] -= 1.0;
+    assert_eq!(a.set_edge_pis(s.branch_piece, &nudged), 0, "{}", a.issues());
+    assert!(!a.w.net.move_plan.is_empty(), "nudged built edge should stage a move plan");
+    let after = a.edge_pis(s.branch_piece);
+    assert_eq!(after[3], 0.0, "nudged auto corner must stay auto, not lock to 75 km/h");
+    assert!(after[5] > r0 - 50.0, "nudged corner kept ~old radius: got {}, was {} (75 km/h = {})", after[5], r0, r75);
+
+    // Blueprint edge: nudging at 75 km/h keeps its old radius; widening at 320 km/h still widens.
+    let mut b = api();
+    b.set_route_tangent(true);
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
+    assert_eq!(b.add_route(&ends, &[], 2, false), 0, "{}", b.issues());
+    let e = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    b.set_design_speed(160.0);
+    assert_eq!(b.set_edge_pis(e, &[2000.0, 900.0, 0.0, 0.0]), 0, "{}", b.issues());
+    let bp_r0 = tightest(&b, e);
+    assert!(bp_r0 > r75 + 200.0, "expected wide auto corner, got {bp_r0}");
+
+    b.set_design_speed(75.0);
+    assert_eq!(b.set_edge_pis(e, &[2002.0, 901.0, 0.0, 0.0]), 0, "{}", b.issues());
+    assert_eq!(b.edge_pis(e)[3], 0.0);
+    assert!(tightest(&b, e) > bp_r0 - 50.0, "blueprint nudge at 75 km/h: got {}, was {}", tightest(&b, e), bp_r0);
+
+    b.set_design_speed(320.0);
+    assert_eq!(b.set_edge_pis(e, &[2000.0, 300.0, 0.0, 0.0]), 0, "{}", b.issues());
+    assert!(!b.last_noop());
+    assert!(tightest(&b, e) > 3.0 * R_CAP, "320 km/h still widens: got {}", tightest(&b, e));
+
+    // A moved PI that sat on a straight (old fitted radius == 0) must not be narrowed to 75 km/h.
+    let mut c = api();
+    assert_eq!(c.add_route(&ends, &[2000.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", c.issues());
+    let ce = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    assert_eq!(c.edge_pis(ce)[5], 0.0, "collinear PI should start straight");
+    c.set_design_speed(75.0);
+    assert_eq!(c.set_edge_pis(ce, &[2000.0, 50.0, 0.0, 0.0]), 0, "{}", c.issues());
+    assert_eq!(c.edge_pis(ce)[3], 0.0, "nudged straight PI must stay auto");
+    assert!(tightest(&c, ce) > r75 + 200.0, "nudged straight PI must not narrow to 75 km/h: got {}", tightest(&c, ce));
+}

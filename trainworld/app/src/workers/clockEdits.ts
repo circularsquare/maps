@@ -201,17 +201,23 @@ function applyInner(op: EditOp): Applied {
       const r = a.add_route(...routeArgs(a, op));
       return { r, node: r === 0 ? a.route_end() : undefined };
     }
-    case "edgePis":
+    case "edgePis": {
       reshapeFor(a, op);
-      return { r: a.set_edge_pis(op.edge, pisArr(op.pis)) };
-    case "moveNode":
+      const r = a.set_edge_pis(op.edge, pisArr(op.pis));
+      return { r, noop: r === 0 && a.last_noop() };
+    }
+    case "moveNode": {
       reshapeFor(a, op);
-      return { r: a.move_node(op.node, op.x, op.y) };
+      const r = a.move_node(op.node, op.x, op.y);
+      return { r, noop: r === 0 && a.last_noop() };
+    }
     case "addPoint":
       return { r: a.add_point_middle(op.edge) };
-    case "moveNodes":
+    case "moveNodes": {
       reshapeFor(a, op);
-      return { r: a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy) };
+      const r = a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy);
+      return { r, noop: r === 0 && a.last_noop() };
+    }
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };
     case "edgesLevel":

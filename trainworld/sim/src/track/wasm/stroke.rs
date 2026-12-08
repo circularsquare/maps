@@ -25,20 +25,28 @@ pub(crate) fn edit_cap(route_cap: f64, route_hsr: bool, kind: TrackKind) -> f64 
     if kind.spec().family != 0 || kind.is_hsr() == route_hsr { route_cap } else { design_radius(kind.spec().v_cap_kmh) }
 }
 
-/// T-1898: the auto corners of `d` at PI indices `made` (ones an edit placed or moved) laid out for
-/// the design radius `cap`, as drawing lays its own (`design_radii`): wider than `R_CAP` where they
-/// have room, set to it.
-pub(super) fn design_corners(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], made: &[usize], cap: f64) {
+/// T-1898: the auto corners of `d` at `(pi index, pre-edit radius)` in `made` (ones an edit placed
+/// or moved) laid out for the design radius `cap`, as drawing lays its own (`design_radii`): wider
+/// than `R_CAP` where they have room, set to it. A moved auto corner is never narrowed below its
+/// pre-edit radius when `cap < R_CAP`; it still widens when `cap` asks for more.
+pub(super) fn design_corners(net: &Network, d: &mut EdgeData, moved: &[(u32, f64, f64)], made: &[(usize, f64)], cap: f64) {
     // T-3121: under 160 too, never under the kind's smallest curve
     let cap = cap.max(d.kind.spec().min_radius);
     if cap == R_CAP || made.is_empty() {
         return;
     }
+    let at: Vec<usize> = made
+        .iter()
+        .filter(|&&(_, floor)| cap > R_CAP || floor <= cap + 1e-6)
+        .map(|&(k, _)| k + 1)
+        .collect();
+    if at.is_empty() {
+        return;
+    }
     let mut verts = vertices_of(net, d, moved);
-    let at: Vec<usize> = made.iter().map(|k| k + 1).collect();
     design_radii(&mut verts, &at, cap, net.frame().scaled());
-    for &k in made {
-        d.pis[k].radius = verts[k + 1].radius;
+    for &i in &at {
+        d.pis[i - 1].radius = verts[i].radius;
     }
 }
 

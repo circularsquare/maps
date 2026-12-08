@@ -143,10 +143,14 @@ impl TrackApi {
     /// Reshape a built or planned edge into `MovePlan`, validated against the planned view.
     pub(super) fn set_edge_pis_plan(&mut self, id: u32, pis: &[f64]) -> u32 {
         let built = self.try_with_planned_view(true, |this| {
-            this.reshaped_inner(id, pis, true).map(|r| this.merge_op_into_plan(&r.op, &[]))
+            this.reshaped_inner(id, pis, true).map(|r| match &r.op {
+                Op::Batch(v) if v.is_empty() => None,
+                op => Some(this.merge_op_into_plan(op, &[])),
+            })
         });
         let next = match built {
-            Ok(p) => p,
+            Ok(Some(p)) => p,
+            Ok(None) => return self.noop(),
             Err(i) => return self.refuse_all(i),
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
@@ -165,7 +169,10 @@ impl TrackApi {
         let _ramps = self.w.net.edge_ok(id).then(|| geom::ramps_scope(self.w.net.edge_ramps(id)));
         let built = self.try_with_planned_view(true, |this| {
             this.reshaped_inner(id, pis, true).map(|r| {
-                let next = this.merge_op_into_plan(&r.op, &[]);
+                let next = match &r.op {
+                    Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
+                    op => this.merge_op_into_plan(op, &[]),
+                };
                 (r, next)
             })
         });
@@ -222,11 +229,14 @@ impl TrackApi {
             } else {
                 (dx, dy)
             };
-            this.moved_by_inner(nodes, dx, dy, true)
-                .map(|(op, _, rigid)| this.merge_op_into_plan(&op, &rigid))
+            this.moved_by_inner(nodes, dx, dy, true).map(|(op, _, rigid)| match &op {
+                Op::Batch(v) if v.is_empty() => None,
+                op => Some(this.merge_op_into_plan(op, &rigid)),
+            })
         });
         let next = match built {
-            Ok(p) => p,
+            Ok(Some(p)) => p,
+            Ok(None) => return self.noop(),
             Err(i) => return self.refuse_all(i),
         };
         let trial_ops = self.w.net.move_plan_ops(&next, true);
@@ -254,7 +264,10 @@ impl TrackApi {
                 (dx, dy)
             };
             this.moved_by_inner(nodes, dx, dy, true).map(|(op, shapes, rigid)| {
-                let next = this.merge_op_into_plan(&op, &rigid);
+                let next = match &op {
+                    Op::Batch(v) if v.is_empty() => this.w.net.move_plan.clone(),
+                    op => this.merge_op_into_plan(op, &rigid),
+                };
                 (shapes, next)
             })
         });

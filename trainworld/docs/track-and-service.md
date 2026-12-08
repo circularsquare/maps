@@ -141,11 +141,15 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   **Drags keep the design speed** (T-1898): in any reshape or node drag a set radius stays set,
   the most its corner may take (above), so a 320 km/h curve bent a little keeps nearly 320 and
   slows only as far as its legs make it, and is wide again once they have room. A corner the edit
-  moves or adds (a dragged PI, the PI moving with a node, a new lead-in) with an
-  auto radius is laid out for the Build tab's target max speed, as a drawn corner is (`design_radii`;
-  each of these edits, and the drag's preview, carries `design` and `hsr`), when the Build tab lays that kind of rail track;
-  otherwise for the edited track's own top speed (T-4701, `edit_cap`: high-speed track edited with
-  ordinary track picked keeps its 320). At 160 nothing is set and corners stay auto.
+  adds (a new PI or lead-in) with an auto radius is laid out for the Build tab's target max speed,
+  as a drawn corner is (`design_radii`; each of these edits, and the drag's preview, carries
+  `design` and `hsr`), when the Build tab lays that kind of rail track; otherwise for the edited
+  track's own top speed (T-4701, `edit_cap`: high-speed track edited with ordinary track picked
+  keeps its 320). A moved auto corner (a dragged PI, or the PI moving with a node) is never laid
+  narrower than the radius it had before the edit, even when the Build tab speed is lower; it
+  still widens when the Build tab speed asks for more. At 160 nothing is set and corners stay auto.
+  Committing a reshape or node move whose quantised corners or nodes match the current ones is a
+  no-op (returns 0, runs no op, and stages no move plan).
   **Adding a point** (T-2951, `add_point`): a blueprint edge is split halfway along, as a
   station or a branch splits it (`split_plan`: the shape unchanged, a split inside a curve gives
   each half a PI at the curve's radius), leaving a plain node that drags by the rules above. It is
