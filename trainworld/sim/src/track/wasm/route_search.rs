@@ -16,6 +16,8 @@ pub(crate) struct HopMemo {
     candidate: u32,
     pub(super) tram: bool,
     searches: Option<StopSearches>,
+    /// T-5814: every station's complex, for the stops and candidates the memo's caller tries
+    pub(super) cx: crate::track::complexes::ComplexesOnce,
 }
 
 impl Default for HopMemo {
@@ -26,6 +28,7 @@ impl Default for HopMemo {
             candidate: u32::MAX,
             tram: false,
             searches: None,
+            cx: Default::default(),
         }
     }
 }
@@ -491,7 +494,7 @@ pub(super) fn best_slot(net: &Network, old: &[u32], station: u32, memo: &mut Hop
     }
     // T-3348: a station serving one way may go in as another of its group serving one way, which
     // ever runs best (the clicked one first, so it wins a tie); the return run finds its own
-    let stations: Vec<u32> = std::iter::once(station).chain(net.way_others(station).into_iter().filter(|s| !old.contains(s))).collect();
+    let stations: Vec<u32> = std::iter::once(station).chain(net.way_others(station, &memo.cx).into_iter().filter(|s| !old.contains(s))).collect();
     best_slot_among(net, old, &stations, memo, rules)
 }
 

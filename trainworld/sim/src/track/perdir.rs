@@ -9,6 +9,7 @@ use crate::track::net::PathEntry;
 use std::f64::consts::PI;
 
 use super::compile::{WAY_AB, WAY_BA};
+use super::complexes::ComplexesOnce;
 use super::net::{match_stops, path_dir, path_edge, Arrived, Network, RoutedBack, StopRules};
 use super::platgoal::HopEnds;
 
@@ -123,7 +124,7 @@ impl Network {
     /// the other stations of its complex, then any within `WAY_WALK_M`; of its family of track, no
     /// port. `legs`: one-way stations too (T-3960's picks at a click); without, the rule saves from before
     /// stored picks are read by (T-3605: none for a one-way station, nor is one in any group).
-    fn way_group(&self, s: u32, legs: bool) -> Vec<u32> {
+    fn way_group(&self, s: u32, legs: bool, cx: &ComplexesOnce) -> Vec<u32> {
         if !legs && self.leg_heading(s).is_some() {
             return vec![];
         }
@@ -132,7 +133,7 @@ impl Network {
         let dist = |m: u32| crate::track::frame::wrap_dx(self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
         let reach = WAY_WALK_M * self.k_at(self.node_y[i]);
         let ok = |m: u32| m != s && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && (legs || self.leg_heading(m).is_none());
-        let mut out: Vec<u32> = self.complex_of(s).into_iter().filter(|&m| ok(m)).collect();
+        let mut out: Vec<u32> = self.complexes_in(cx).members(s).filter(|&m| ok(m)).collect();
         out.sort_by(|&a, &b| dist(a).total_cmp(&dist(b)));
         let mut walk: Vec<u32> = (0..self.node_count() as u32).filter(|&m| ok(m) && !out.contains(&m) && dist(m) <= reach).collect();
         walk.sort_by(|&a, &b| dist(a).total_cmp(&dist(b)));
@@ -142,8 +143,8 @@ impl Network {
 
     /// The station of `s`'s group (`way_group`) where a run heading `th` (radians, world frame) at
     /// `s` stops: the nearest whose platform its trains pass on their own track, none of `skip`.
-    pub(crate) fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool) -> Option<u32> {
-        self.way_group(s, legs).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
+    pub(crate) fn way_station(&self, s: u32, th: f64, skip: &[u32], legs: bool, cx: &ComplexesOnce) -> Option<u32> {
+        self.way_group(s, legs, cx).into_iter().find(|&m| !skip.contains(&m) && self.serves_heading(m, th))
     }
 
     /// Heading (radians, world frame) opposite `kept`'s way: `kept.side`, else `leg_heading`, else built platforms.
@@ -160,7 +161,7 @@ impl Network {
 
     /// Station serving `s` heading `th`: `s` itself when it serves that way, else its group's nearest not in `skip`, else `s`.
     pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32]) -> u32 {
-        if self.serves_heading(s, th) { s } else { self.way_station(s, th, skip, true).unwrap_or(s) }
+        if self.serves_heading(s, th) { s } else { self.way_station(s, th, skip, true, &ComplexesOnce::new()).unwrap_or(s) }
     }
 
     /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.
@@ -172,11 +173,11 @@ impl Network {
     /// The stations a click adding station `s` to a line may add in its place (`best_slot`): where
     /// `s` serves one way only, the others of its group that do too, nearest first; so a line clicked
     /// onto the leg its trains do not run along stops on the one they do.
-    pub fn way_others(&self, s: u32) -> Vec<u32> {
+    pub fn way_others(&self, s: u32, cx: &ComplexesOnce) -> Vec<u32> {
         if !self.is_station(s) || !self.way_limited(s) {
             return vec![];
         }
-        self.way_group(s, false).into_iter().filter(|&m| self.way_limited(m)).collect()
+        self.way_group(s, false, cx).into_iter().filter(|&m| self.way_limited(m)).collect()
     }
 
     /// T-3565: the heading (radians, world frame) trains run through station `s` on one-way single
@@ -671,6 +672,7 @@ impl Network {
         let rev = self.path_turns(&sn, path);
         let legs = self.legs(stops, rules.ones);
         let last = sn.nodes.len() - 1;
+        let cx = ComplexesOnce::new();
         let mut out = vec![];
         for j in 1..stops.len().saturating_sub(1) {
             let (s, k) = (stops[j], at[j]);
@@ -687,7 +689,7 @@ impl Network {
             let taken: Vec<u32> = stops.iter().copied().chain(picks.iter().filter(|x| x.0 != s).map(|x| x.1)).collect();
             let choices = |h: f64| -> Vec<u32> {
                 let own = self.serves_heading(s, h).then_some(s);
-                own.into_iter().chain(self.way_group(s, true).into_iter().filter(|&m| !taken.contains(&m) && self.serves_heading(m, h))).collect()
+                own.into_iter().chain(self.way_group(s, true, &cx).into_iter().filter(|&m| !taken.contains(&m) && self.serves_heading(m, h))).collect()
             };
             let ran = |m: u32, h: f64| if self.serves_heading(m, h) { m } else { u32::MAX };
             let w = StopWay { index: j, heading: th, at: [ran(fwd[j], th), ran(back[j], th + PI)], choices: [choices(th), choices(th + PI)] };
@@ -718,7 +720,7 @@ impl Network {
     /// of the line's stops is at: the stand-in the stop's runs may use. T-4715: also where `m` is a staggered one-platform
     /// partner (not a one-way leg station, T-3605) of an interior one-track stop of the line, switching that direction's
     /// stored pick to `m`. None where it is neither (the tap adds a stop as ever) or serves neither way the stop's run 0 goes.
-    pub fn stand_in(&self, l: u32, m: u32) -> Option<StandIn> {
+    pub fn stand_in(&self, l: u32, m: u32, cx: &ComplexesOnce) -> Option<StandIn> {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || !self.node_ok(m) || !self.is_station(m) {
             return None;
         }
@@ -781,7 +783,7 @@ impl Network {
         let mi = m as usize;
         let dist = |s: u32| crate::track::frame::wrap_dx(self.node_x[s as usize] - self.node_x[mi]).hypot(self.node_y[s as usize] - self.node_y[mi]);
         (1..n - 1)
-            .filter(|&j| !self.leg_stop(stops[j]) && self.way_limited(stops[j]) && self.way_group(stops[j], false).contains(&m))
+            .filter(|&j| !self.leg_stop(stops[j]) && self.way_limited(stops[j]) && self.way_group(stops[j], false, cx).contains(&m))
             .filter_map(|j| pick_for_stop(j).map(|p| (dist(stops[j]), p)))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|x| x.1)
@@ -790,13 +792,13 @@ impl Network {
     /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per
     /// stop a run cannot stop at, the nearest station of its group (`way_group`, no one-way station) whose platform
     /// that run's trains pass on their own track, none a stop of the line.
-    pub fn old_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u32)> {
+    pub fn old_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, cx: &ComplexesOnce) -> Vec<(u32, u32)> {
         let mut out: Vec<(u32, u32)> = vec![];
         let _ = self.way_runs(stops, path, rules, &[], |s, th| {
             if self.leg_heading(s).is_some() {
                 return None;
             }
-            let m = self.way_station(s, th, stops, false)?;
+            let m = self.way_station(s, th, stops, false, cx)?;
             if !out.contains(&(s, m)) {
                 out.push((s, m));
             }
@@ -810,7 +812,7 @@ impl Network {
     /// platform: the nearest station of its group (`way_group`, one-way stations included, so the click on one leg of
     /// a split takes the other leg's station for the other way) whose platform that run's trains pass on their own
     /// track, none a stop of the line or another stop's pick; any other stop keeps none.
-    pub fn smart_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, held: &[(u32, u32)], fresh: impl Fn(u32) -> bool) -> Vec<(u32, u32)> {
+    pub fn smart_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, held: &[(u32, u32)], fresh: impl Fn(u32) -> bool, cx: &ComplexesOnce) -> Vec<(u32, u32)> {
         let mut out: Vec<(u32, u32)> = held.iter().copied().filter(|x| stops.contains(&x.0)).collect();
         let _ = self.way_runs(stops, path, rules, &[], |s, th| {
             if let Some(m) = self.pick_for(&out, s, th) {
@@ -820,7 +822,7 @@ impl Network {
                 return None;
             }
             let taken: Vec<u32> = stops.iter().copied().chain(out.iter().map(|x| x.1)).collect();
-            let m = self.way_station(s, th, &taken, true)?;
+            let m = self.way_station(s, th, &taken, true, cx)?;
             out.push((s, m));
             Some(m)
         });
@@ -925,11 +927,13 @@ impl Network {
     /// T-3960: the lines a load found no stored picks for (`picks_due`: a save from before them) take the picks the
     /// rule of that time gives (`old_picks`), so they run as they did; with no undo, before their returns are kept.
     pub fn keep_old_picks(&mut self) {
+        // (picks change no complex)
+        let cx = ComplexesOnce::new();
         for l in std::mem::take(&mut self.picks_due) {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            let picks = self.old_picks(self.line_stops(l), self.line_path(l), self.line_rules(l));
+            let picks = self.old_picks(self.line_stops(l), self.line_path(l), self.line_rules(l), &cx);
             self.line_picks[l as usize] = tidy_picks(&picks, self.line_stops(l), self.line_ones(l));
         }
     }

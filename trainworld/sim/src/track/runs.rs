@@ -395,7 +395,7 @@ pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hi
                 let was_one = had_r1 && (in_old_r0(st) != in_old_r1(st));
                 !was_in || (was_end && !net.leg_stop(st)) || (was_one && !old_ones.iter().any(|x| x.0 == st) && !net.leg_stop(st))
             };
-            let picks = net.smart_picks(order, path0, rules, &held_picks, fresh);
+            let picks = net.smart_picks(order, path0, rules, &held_picks, fresh, &Default::default());
             let picks = crate::track::perdir::tidy_picks(&picks, order, &old_ones);
             if let Some((fwd, back)) = net.way_stops(order, path0, rules, &picks) {
                 let sn = net.stop_nodes_for(path0, order);

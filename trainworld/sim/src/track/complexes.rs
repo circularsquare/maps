@@ -2,7 +2,8 @@
 //! platforms come within `PLATFORM_GAP_M`, that the player linked, or whose platforms touch one station building,
 //! directly or through others (single linkage); a pair the player separated (`Network::apart`, T-4048) is not joined by
 //! distance, only by a link or a building. Levels are ignored. The one rule: demand's snapshot reads the
-//! partition (`complexes`, `TrackApi::demand_stations`, T-3962) and `complex_of` walks the same pairs. The app's
+//! partition (`complexes`, `TrackApi::demand_stations`, T-3962), and `complex_of` reads one station's complex from it
+//! (T-5814: a caller asking of many stations works the partition out once and asks it). The app's
 //! game/complexes.ts keeps the rule for the map's complex views, which have no track model at hand.
 
 use super::building::{self, platform_line, seg_gap};
@@ -15,6 +16,10 @@ pub const PLATFORM_GAP_M: f64 = 50.0;
 /// Stations whose centres are this close are one complex, ground m: the demand kernel's 100 m merge, so a complex
 /// is always whole demand stations (game/complexes.ts `DEMAND_MERGE_M`).
 pub const MERGE_M: f64 = 100.0;
+
+/// Every station's complex, worked out the first time it is asked (`Network::complexes_in`): a pass over stations,
+/// stops or lines holds one and hands it down, so the pass scans every station once at most (T-5814).
+pub type ComplexesOnce = std::cell::OnceCell<Complexes>;
 
 /// The partition of some stations into complexes.
 pub struct Complexes {
@@ -207,74 +212,18 @@ impl Network {
         Complexes { stations, of }
     }
 
-    /// The stations of station `n`'s complex among every station (blueprints too), `n` first: the pairs
-    /// `complexes` joins, walked out from `n`.
+    /// Every station's complex, from `cx` once it holds them.
+    pub fn complexes_in<'a>(&self, cx: &'a ComplexesOnce) -> &'a Complexes {
+        cx.get_or_init(|| self.complexes(|_| true))
+    }
+
+    /// The stations of station `n`'s complex among every station (blueprints too), `n` first, then the rest in node
+    /// order: one scan of every station, so a caller asking of many stations holds a `ComplexesOnce` instead.
     pub fn complex_of(&self, n: u32) -> Vec<u32> {
-        #[cfg(test)]
-        COMPLEX_CALLS.with(|c| c.set(c.get() + 1));
         if !self.is_station(n) {
             return vec![];
         }
-        let stations: Vec<u32> = (0..self.node_count() as u32).filter(|&m| self.is_station(m)).collect();
-        let shapes: Vec<Shape> = stations.iter().map(|&m| self.complex_shape(m)).collect();
-        let at = |m: u32| stations.binary_search(&m).unwrap();
-        let halls: Vec<(&[P], [f64; 4])> = self
-            .buildings
-            .iter()
-            .flatten()
-            .filter(|b| b.corners.len() >= 3)
-            .map(|b| {
-                let c = &b.corners[..];
-                (c, c.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |r, p| [r[0].min(p[0]), r[1].min(p[1]), r[2].max(p[0]), r[3].max(p[1])]))
-            })
-            .collect();
-        let mut hall_members: Vec<Option<Vec<u32>>> = vec![None; halls.len()];
-        let links: Vec<[u32; 2]> = self.links_live().collect();
-        let mut out = vec![n];
-        let mut k = 0;
-        while k < out.len() {
-            let a = out[k];
-            k += 1;
-            let add = |m: u32, out: &mut Vec<u32>| {
-                if !out.contains(&m) {
-                    out.push(m);
-                }
-            };
-            if let Some(s) = self.station_of(a) {
-                for &m in self.station_nodes(s) {
-                    if self.is_station(m) {
-                        add(m, &mut out);
-                    }
-                }
-            }
-            for &[p, q] in &links {
-                if p == a {
-                    add(q, &mut out);
-                } else if q == a {
-                    add(p, &mut out);
-                }
-            }
-            let (x, y) = (self.node_x[a as usize], self.node_y[a as usize]);
-            let r = (self.platform_len(a) as f64 * 1.5 + building::TOUCH_M) * self.k_at(y);
-            for (h, &(c, b)) in halls.iter().enumerate() {
-                if x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r {
-                    continue;
-                }
-                let got = hall_members[h].get_or_insert_with(|| building::members(self, c));
-                if got.contains(&a) {
-                    for &m in got.iter() {
-                        add(m, &mut out);
-                    }
-                }
-            }
-            let sa = &shapes[at(a)];
-            for (j, &m) in stations.iter().enumerate() {
-                if !out.contains(&m) && !self.is_apart(a, m) && self.near_shapes(sa, &shapes[j]) {
-                    out.push(m);
-                }
-            }
-        }
-        out
+        std::iter::once(n).chain(self.complexes(|_| true).members(n).filter(|&m| m != n)).collect()
     }
 }
 
@@ -307,4 +256,5 @@ mod tests {
         assert_eq!(w.net.complexes(|_| true).members(a[0]).collect::<Vec<_>>(), vec![a[0]]);
         assert!(!w.net.complex_of(a[0]).contains(&b[0]) && !w.net.complex_of(b[0]).contains(&a[0]));
     }
+
 }

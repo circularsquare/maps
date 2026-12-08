@@ -224,7 +224,8 @@ fn a_line_runs_the_built_part_of_its_plan_and_keeps_the_rest_planned() {
     assert_eq!(ls.stops, vec![a, b, c, d]);
 }
 
-/// T-5803: a partly built line's `line_stretch` builds the complex partition at most once regardless of stop count.
+/// T-5803: a partly built line's `line_stretch` builds the complex partition at most once regardless of stop count;
+/// T-5814: and a service build, once whatever its count of partly built lines.
 #[test]
 fn partly_built_line_stretch_scans_complexes_once() {
     use super::complexes::{complex_calls, complex_calls_reset};
@@ -237,6 +238,8 @@ fn partly_built_line_stretch_scans_complexes_once() {
         station(&mut w, n, 200);
     }
     let l = line(&mut w, &ns, [8.0, 4.0, 2.0]);
+    let l2 = line(&mut w, &ns[1..], [8.0, 4.0, 2.0]);
+    assert!(!w.net.line_constructed(l2) && w.net.back_run(l2).is_some(), "premise: a second such line");
     assert!(!w.net.line_constructed(l), "premise: line is partly built");
     assert!(w.net.back_run(l).is_some(), "premise: line has a stored return");
     complex_calls_reset();
@@ -245,7 +248,7 @@ fn partly_built_line_stretch_scans_complexes_once() {
     assert_eq!(complex_calls(), 1, "one complex table per line_stretch, zero complex_of calls");
     complex_calls_reset();
     w.svc.update_all(&w.net);
-    assert_eq!(complex_calls(), 1, "one complex table per service build of a partly built line");
+    assert_eq!(complex_calls(), 1, "one complex table per service build of two partly built lines");
 }
 
 /// The invariant: a line running part of its plan runs it as a line planned over that part alone does

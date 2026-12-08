@@ -6,6 +6,7 @@ use crate::track::derived::DEntry;
 use crate::track::geom;
 use crate::track::net::{LoopKind, Network, PathEntry};
 use crate::track::compile::TrackId;
+use crate::track::complexes::ComplexesOnce;
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
 use crate::track::shunt::{shunt_leg, shunt_window};
@@ -311,7 +312,7 @@ fn stand_times(run: &Run, dwell: f64, turn: f64) -> Vec<f64> {
     (0..n).map(|i| if i == 0 || i + 1 == n || run.passes(i) { 0.0 } else if run.turn[i] { turn } else { dwell }).collect()
 }
 
-fn build_line(net: &Network, l: u32) -> LineSvc {
+fn build_line(net: &Network, l: u32, cx: &ComplexesOnce) -> LineSvc {
     if !net.line_ok(l) || net.line_broken[l as usize] {
         return LineSvc::default();
     }
@@ -323,7 +324,7 @@ fn build_line(net: &Network, l: u32) -> LineSvc {
     }
     // T-3474: a line not wholly constructed runs the stretch of its plan that is, and previews the
     // whole plan while none is; should that stretch not build, it previews as before
-    let stretch = net.line_stretch_with_back(l);
+    let stretch = net.line_stretch_with_back(l, cx);
     let running = stretch.is_some();
     if let Some((s, back)) = stretch.filter(|(s, _)| net.stretch_is_part(l, s)) {
         let ls = build_on(net, l, s.stops(net.line_stops(l)), s.path(net.line_path(l)), true, back);
@@ -536,7 +537,7 @@ fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
 /// T-4431: line `l`'s service `ls` is as a build of it now lays it, each worked slot's profile the one its holds give.
 #[cfg(test)]
 pub(crate) fn laid_afresh(net: &Network, l: u32, ls: &LineSvc) -> bool {
-    same_build(ls, &build_line(net, l)) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, &ls.runs[r], lev)))
+    same_build(ls, &build_line(net, l, &Default::default())) && (0..2).all(|r| net.slots().all(|lev| ls.runs[r].prof[lev] == profile_for(net, l, &ls.runs[r], lev)))
 }
 
 /// T-4431: two rail runs alike in all their profiles read (`profile_for`, beside their holds and the line's dwell and turnaround).
@@ -636,6 +637,7 @@ impl Service {
         }
         // the rebuilt lines that are `week`'s builds, ascending
         let mut taken: Vec<u32> = vec![];
+        let cx = ComplexesOnce::new();
         for &l in rebuilt {
             let (old_ok, old_run, old_kind, old_one_way) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].kind, self.lines[l as usize].one_way);
             let old_end_wait = self.lines[l as usize].end_wait;
@@ -650,12 +652,12 @@ impl Service {
             let built = week.and_then(|w| w.lines.get(l as usize)).cloned();
             #[cfg(test)]
             if let Some(b) = &built {
-                assert!(same_build(b, &build_line(net, l)), "line {l}: the weekdays' build is not this one's");
+                assert!(same_build(b, &build_line(net, l, &cx)), "line {l}: the weekdays' build is not this one's");
             }
             if built.is_some() {
                 taken.push(l);
             }
-            self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
+            self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l, &cx));
             let now = &mut self.lines[l as usize];
             // T-4442: keep a line's `own_ends` stand across a rebuild whose ends did not change
             // (so edits along a running line do not reset it to 0 and re-settle every line);

@@ -117,7 +117,7 @@ fn t4909_what_a_stop_keeps_follows_it() {
 fn t4909_a_node_of_no_stop_s_station_is_added_as_before() {
     let (mut a, _, east, west, term) = rig();
     let l = line(&mut a, &[term[0], term[1]]);
-    assert_eq!(a.w.net.stand_in(l, east), None);
+    assert_eq!(a.w.net.stand_in(l, east, &Default::default()), None);
     assert_eq!(a.stand_in_tier(l, east), None);
     assert!(!a.click_path(l, east).is_empty());
     assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
@@ -150,7 +150,7 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     let l = line(&mut a, &[term[1], both, term[0]]);
     let path = a.w.net.line_path(l).to_vec();
     assert!(stand_in_of(&a.w.net, l).is_empty());
-    assert_eq!(a.w.net.stand_in(l, east_only), Some(StandIn::Pick { stop: both, heading: 2.0 * std::f64::consts::PI }));
+    assert_eq!(a.w.net.stand_in(l, east_only, &Default::default()), Some(StandIn::Pick { stop: both, heading: 2.0 * std::f64::consts::PI }));
     assert_eq!(a.stand_in_tier(l, east_only), Some(1.0));
     assert!(a.click_path(l, east_only).is_empty(), "no forward stroke change");
     // Tap on `east_only` picks it for run 1
@@ -166,7 +166,7 @@ fn t4938_tap_on_sister_node_overrides_own_node_that_serves_too() {
     let chip = a.line_stop_picks(l);
     assert_eq!((chip[2], chip[3]), (both as f64, east_only as f64), "track chip shows both nodes");
     // Second tap on `east_only` (now in use) takes the stop out; undos restore
-    assert_eq!(a.w.net.stand_in(l, east_only), Some(StandIn::Out(both)));
+    assert_eq!(a.w.net.stand_in(l, east_only, &Default::default()), Some(StandIn::Out(both)));
     assert_eq!(a.stand_in_tier(l, east_only), Some(0.0));
     assert_eq!(a.add_stop(l, east_only), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &[term[1], term[0]]);

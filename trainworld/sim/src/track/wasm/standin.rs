@@ -9,7 +9,7 @@ impl TrackApi {
     /// The line tool's tap on `station`, no stop of line `id`, where it stands in for one of the stops: 0 done, otherwise
     /// refused. None where it is no stand-in (`add_stop` adds it).
     pub(super) fn stand_in_tap(&mut self, id: u32, station: u32) -> Option<u32> {
-        Some(match self.w.net.stand_in(id, station)? {
+        Some(match self.w.net.stand_in(id, station, &Default::default())? {
             StandIn::Out(s) => self.take_stop(id, s),
             StandIn::Pick { stop, heading } => match self.set_stop_pick(id, stop, heading, station) {
                 1 => {
@@ -38,7 +38,7 @@ impl TrackApi {
     /// twin): Some(empty) where a run's pick changes and the stops stay.
     pub(super) fn stand_in_path(&self, line: u32, station: u32) -> Option<Vec<f64>> {
         let net = &self.w.net;
-        Some(match net.stand_in(line, station)? {
+        Some(match net.stand_in(line, station, &Default::default())? {
             StandIn::Out(s) => self.take_path(line, s),
             StandIn::Pick { .. } => vec![],
             StandIn::Swap(s) => {
@@ -60,7 +60,7 @@ impl TrackApi {
 
     pub(super) fn stand_in_tier_with(&self, line: u32, n: u32, memo: &mut HopMemo) -> Option<f64> {
         let net = &self.w.net;
-        Some(match net.stand_in(line, n)? {
+        Some(match net.stand_in(line, n, &memo.cx)? {
             StandIn::Out(_) => 0.0,
             StandIn::Pick { .. } => 1.0,
             StandIn::Swap(s) => {
