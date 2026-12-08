@@ -394,6 +394,8 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     let mut ms = anchors(&a);
     ms.sort_by(|&p, &q| a.w.net.anchor_of(p).unwrap().1.total_cmp(&a.w.net.anchor_of(q).unwrap().1));
     let [sa, m1, m2, sb] = [ms[0], ms[1], ms[2], ms[3]];
+    // M2, 250 m on, is M1's partner: linked into one complex, the way M1 does not serve stands at it
+    assert_eq!(a.link_stations(m1, m2), 0, "{}", a.issues());
 
     let l1 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l1, &[sa, m1, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());

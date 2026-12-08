@@ -1535,21 +1535,23 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `unjoin_near`), in the same edit (T-1299). A line may pass a station without stopping, and may stop at a station
   twice, never twice in a row: stops that would repeat in a row count once (`distinct_stops` in
   `sim/src/track/wasm/lines.rs`), so taking out a loop's only middle stop leaves a one-stop line.
-- **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960 track rework stage 4a2, notes/T-3960.md;
-  `track/perdir.rs`, `settle_picks` in `track/wasm/lines.rs`): a line stops at a station, and each run stops at the
-  platform on its own track. One click makes a two-way stop: where a stop between the ends serves one way only (a
-  one-track station on double track, or a one-way station, below) the click picks, for the run going the other
-  way, the nearest station of the stop's complex, else within 300 m (the walk riders change on), whose platform its
-  trains pass on their own track running roughly its way (within 60 degrees), that is no stop of the line and no
-  other stop's pick (`smart_picks`). So a click on either leg of a split takes the other leg's station for the other
-  way. The pick is stored on the line (`LineData::picks`, saved per stop) and never worked out again: a stop new to
-  the line, an end that comes to lie between the ends, or a one-way stop the player set served both ways again
-  gets one; a stop already on the line keeps its own, so a station built beside later changes nothing until the
-  stop is clicked again. A pick that becomes a stop of the line is dropped (two stations listed are two stops,
-  T-3605), and one whose station goes or no longer serves that way is picked again in the same edit (`pick_ops`), the
-  run passing where none is left. The line still lists one stop; its return run goes round by the other station
-  (`back_run_with`); ends and stops where trains turn back keep their own. Run 0 takes another station only where
-  its path passes it. A tap on another stop node of the stop's own station (T-4909, `Network::stand_in`; a station beside it is a stop of
+- **Per-direction stops and smart allocation** (T-3348 stage 1, T-3960, T-5674; `runs::autofill`,
+  `perdir.rs` `serving_station`): a line stops at a station, and each run stops at the platform on its own track.
+  One click makes a two-way stop: where a stop between the ends serves one way only (a one-track station on double
+  track, or a one-way station, below) `autofill` lists, for the run going the other way, the nearest station of the
+  stop's complex whose platform its trains pass on their own track running roughly its way (within 60 degrees), that
+  is no stop of the line and no other stop's stand-in (`serving_station`). So a click on either leg of a split takes
+  the other leg's station in the complex for the other way; where no station of the complex serves that way, that run
+  passes the station. A run stops at its own station wherever that station serves its way. Otherwise it keeps its
+  stand-in while that station is still in the complex, still serves the way and is no other stop's stand-in, else it
+  takes the nearest one that is. A re-split takes effect only where the line then routes on existing track and its new
+  route splits it the same way; otherwise the line keeps its runs and route. Lines re-split on an edit touching their
+  stops or stand-ins, and on reload. A click asking a stop to serve both ways where nothing in its complex serves the
+  other way is refused. A stand-in that becomes a stop of the line is dropped (two stations listed are two stops,
+  T-3605), and one whose station goes or no longer serves that way is re-split in the same edit, the run passing where
+  none is left. The line still lists one stop; its return run goes round by the other station; ends and stops where
+  trains turn back keep their own. Run 0 takes another station only where its path passes it. A tap on another stop
+  node of the stop's own station (T-4909, `Network::stand_in`; a station beside it is a stop of
   its own) adds no stop: where
   it serves the way run 0 goes, it takes the stop's place in the line's stops and run 0's path is routed through it (the
   stop's picks and boarding-only following, its platform pick and one-way setting going; the old node becomes run 1's pick where it

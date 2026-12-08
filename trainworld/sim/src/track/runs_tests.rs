@@ -430,3 +430,228 @@ fn t5467_legacy_run_on_end_keeps_return_first_stop() {
     let r1 = net.derive_run_exact_stops(&own, &b, net.line_rules(l).for_run(1), Pin::Pinned, &[], came_in);
     assert_eq!(r1.first().map(|s| (s.node, s.side, s.place)), Some((end.node, end.side, end.place)), "{r1:?}");
 }
+
+/// Helper: `kerbside` scene (two parallel single-track legs between double-track ends) with N and S linked into one complex.
+fn kerbside_complex(right_hand: bool) -> (TrackApi, [u32; 4]) {
+    use crate::track::wasm::test_util::{api_rich_side, at_node, ends, free, node_near};
+    let mut a = api_rich_side(right_hand);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    a.set_auto_crossovers(true);
+    let (j0, j1) = (node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+    for y in [40.0, -40.0] {
+        assert_eq!(a.add_route(&ends(at_node(&a, j0), at_node(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    }
+    let end_station = |a: &mut TrackApi, x: f64, y: f64| -> u32 {
+        let n = node_near(a, x, y);
+        assert_eq!(a.add_station(1, n, x, y, 200, "T".into()), 0, "{}", a.issue_text());
+        n
+    };
+    let station_on = |a: &mut TrackApi, x: f64, y: f64| -> u32 {
+        let e = scenes::piece_near(a, x, y);
+        let n = &a.w.net;
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        assert_eq!(a.add_station(2, e, px, py, 120, "S".into()), 0, "{}", a.issue_text());
+        node_near(a, px, py)
+    };
+    let (p, q) = (end_station(&mut a, 0.0, 0.0), end_station(&mut a, 6000.0, 0.0));
+    let (n, s) = (station_on(&mut a, 3000.0, 40.0), station_on(&mut a, 3000.0, -40.0));
+    assert_eq!(a.link_stations(n, s), 0, "{}", a.issue_text());
+    let cx = ComplexesOnce::new();
+    let mut mem: Vec<u32> = a.w.net.complexes_in(&cx).members(n).collect();
+    mem.sort_unstable();
+    let mut want = vec![n, s];
+    want.sort_unstable();
+    assert_eq!(mem, want, "rh={right_hand}: premise members(N) == {{N, S}}");
+    (a, [p, q, n, s])
+}
+
+/// T-5674 (Round 2): on `kerbside` (both running hands, N and S in one complex), P-N-Q stands at S for the opposite
+/// run while N's leg is one-way, returns to N in both runs when flipped to two-way, regains S when flipped back, and
+/// passes N in the other run when the complex is separated; every line stays unbroken and `resplit` is None at every step.
+#[test]
+fn t5674_resplit_invariant_across_leg_flips() {
+    for right_hand in [true, false] {
+        let (mut a, [p, q, n, s]) = kerbside_complex(right_hand);
+        let mk = |a: &mut TrackApi, stops: &[u32]| {
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+            l
+        };
+        let l_pnq = mk(&mut a, &[p, n, q]);
+        let lines = [l_pnq, mk(&mut a, &[p, q]), mk(&mut a, &[p, n, s, q]), mk(&mut a, &[p, n]), mk(&mut a, &[s, q])];
+        let check_all = |a: &TrackApi, tag: &str| {
+            let cx = ComplexesOnce::new();
+            for &l in &lines {
+                let net = &a.w.net;
+                assert!(!net.line_broken[l as usize], "rh={right_hand} {tag} line {l} broken: {:?}", net.check_line(l));
+                let stale = resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), &cx);
+                assert!(stale.is_none(), "rh={right_hand} {tag} line {l} resplit not None: {stale:?}\nstored={:?}", net.line_runs(l));
+            }
+        };
+        let has_stand_in = |a: &TrackApi| {
+            let runs = a.w.net.line_runs(l_pnq);
+            let own = runs.iter().filter(|r| r.iter().any(|rs| rs.node == n && rs.serves == n)).count();
+            let alt = runs.iter().filter(|r| r.iter().any(|rs| rs.node == s && rs.serves == n)).count();
+            (own, alt)
+        };
+        check_all(&a, "initial");
+        assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: initial one-way leg uses S as stand-in");
+
+        let piece = scenes::piece_near(&a, 2500.0, 30.0);
+        let orig_way = a.w.net.edge_way(piece);
+        assert_eq!(a.set_edge_oneway(piece, 3), 0, "rh={right_hand}: {}", a.issue_text());
+        check_all(&a, "two-way");
+        assert_eq!(has_stand_in(&a), (2, 0), "rh={right_hand}: two-way leg returns both runs to N with no stand-in");
+
+        let before_back = a.w.net.line_runs(l_pnq).clone();
+        assert_eq!(a.set_edge_oneway(piece, orig_way), 0, "rh={right_hand}: {}", a.issue_text());
+        if right_hand {
+            // North leg runs westbound (run 1): the stored path still runs via a turnback at N, so re-split refuses and keeps the runs.
+            for &l in &lines {
+                assert!(!a.w.net.line_broken[l as usize], "rh={right_hand} back-to-one-way line {l} broken: {:?}", a.w.net.check_line(l));
+            }
+            assert_eq!(a.w.net.line_runs(l_pnq), &before_back, "rh={right_hand}: flipped back keeps runs when stored path still runs via turnback");
+        } else {
+            check_all(&a, "back-to-one-way");
+            assert_eq!(has_stand_in(&a), (1, 1), "rh={right_hand}: one-way leg restores stand-in S");
+        }
+
+        assert_eq!(a.separate(n, s, &[n, s]), 0, "rh={right_hand}: {}", a.issue_text());
+        check_all(&a, "separated");
+        assert_eq!(has_stand_in(&a), (1, 0), "rh={right_hand}: unlinked complex drops stand-in, other run passes N");
+    }
+}
+
+/// T-5674 / T-5807 (R23): an Auto stop whose own platform does not serve its run's way stands at the station of its
+/// complex that does, written by `autofill` via `serving_station`, routed on existing track with clean cost and I2;
+/// a Pinned stop on `E` is never moved to `W` by `autofill_in`.
+#[test]
+fn an_auto_stop_stands_at_the_complex_station_serving_its_way() {
+    use crate::track::net::CycleInput;
+    for right_hand in [true, false] {
+        let mut s = scenes::double_line();
+        if !right_hand {
+            let _ = s.a.flip_right_hand();
+        }
+        let (east_y, west_y) = if right_hand { (-10.0, 10.0) } else { (10.0, -10.0) };
+        let e_edge = scenes::piece_near(&s.a, 900.0, 0.0);
+        s.a.set_station_one(&[900.0, east_y]);
+        assert_eq!(s.a.add_station(2, e_edge, 900.0, 0.0, 60, "E".into()), 0, "{}", s.a.issue_text());
+        let e_st = scenes::station_named(&s.a, "E");
+        let w_edge = scenes::piece_near(&s.a, 1050.0, 0.0);
+        s.a.set_station_one(&[1050.0, west_y]);
+        assert_eq!(s.a.add_station(2, w_edge, 1050.0, 0.0, 60, "W".into()), 0, "{}", s.a.issue_text());
+        s.a.set_station_one(&[]);
+        let w_st = scenes::station_named(&s.a, "W");
+        assert_eq!(s.a.link_stations(e_st, w_st), 0, "{}", s.a.issue_text());
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+
+        // Premise assertions.
+        let net = &s.a.w.net;
+        assert!(net.way_limited(e_st), "rh={right_hand}: E is way-limited");
+        let cx = ComplexesOnce::new();
+        let mut members: Vec<u32> = net.complexes_in(&cx).members(e_st).collect();
+        members.sort_unstable();
+        let mut want = vec![e_st, w_st];
+        want.sort_unstable();
+        assert_eq!(members, want, "rh={right_hand}: complex is {{E, W}}");
+        assert!(net.serves_heading(w_st, PI) && !net.serves_heading(e_st, PI), "rh={right_hand}: westbound served at W, not E");
+
+        let l = s.a.new_line_id();
+        assert_eq!(s.a.set_line_with_trains(l, &[s.west, e_st, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "EW".into()), 0, "rh={right_hand}: {}", s.a.issue_text());
+        let net = &s.a.w.net;
+        let runs = net.line_runs(l);
+        assert!(runs[1].iter().any(|rs| rs.node == w_st && rs.serves == e_st), "rh={right_hand}: run 1 lists node W, serves E: {runs:?}");
+
+        let mut d = net.line_data(l).unwrap();
+        assert!(CycleInput::on_track(net, l, &mut d), "rh={right_hand}: routes on existing track");
+        let ci = CycleInput::of(net, l, &d, true).unwrap();
+        let cr = ci.runs();
+        let cy = net.route_cycle(&cr, None).expect("cycle");
+        let cost = net.cycle_cost(&cr, &cy.runs).expect("cycle_cost");
+        assert!((cost - cy.cost_s).abs() < 1e-6, "rh={right_hand}: cycle_cost {cost} != cost_s {}", cy.cost_s);
+        let violations = net.line_breaks(l);
+        assert!(violations.is_empty(), "rh={right_hand}: I2 clean, got {violations:?}");
+
+        // With E Pinned in run 1, `autofill_in` keeps node E so W does not come back.
+        let mut pinned_runs = d.runs.clone();
+        for rs in &mut pinned_runs[1] {
+            if rs.serves == e_st {
+                rs.node = e_st;
+                rs.pin = Pin::Pinned;
+            }
+        }
+        let refilled = autofill_in(net, &pinned_runs, &d.stops, d.one_way, Some(&cy.runs[0]), &cx);
+        assert!(refilled[1].iter().any(|rs| rs.node == e_st && rs.serves == e_st), "rh={right_hand}: Pinned E kept by autofill_in: {refilled:?}");
+        assert!(refilled[1].iter().all(|rs| rs.node != w_st), "rh={right_hand}: W does not come back: {refilled:?}");
+    }
+}
+
+/// T-5674 (Finding 1): a saved P-N-Q line whose runs predate the rule (N in both runs while its leg is one-way) is
+/// re-split and routed on reload, leaving it unbroken with `resplit` None.
+#[test]
+fn t5674_reload_resplits_and_routes_predating_line() {
+    for right_hand in [true, false] {
+        let (mut a, [p, q, n, s]) = kerbside_complex(right_hand);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[p, n, q], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+        // Simulate a predating save: N listed in both runs (no stand-in at S) while N's leg is one-way.
+        let saved_runs = a.w.net.line_runs[l as usize].clone();
+        a.w.net.line_runs[l as usize] = [
+            vec![RunStop::auto(p), RunStop::auto(n), RunStop::auto(q)],
+            vec![RunStop::auto(q), RunStop::auto(n), RunStop::auto(p)],
+        ];
+        let bytes = encode(&a.w.net);
+        a.w.net.line_runs[l as usize] = saved_runs;
+        let (net2, _) = decode_read(&bytes).expect("decode");
+        let w2 = crate::track::world::TrackWorld::loaded(net2, true);
+        assert!(!w2.net.line_broken[l as usize], "rh={right_hand}: reloaded line is not broken: {:?}", w2.net.check_line(l));
+        assert!(!w2.net.line_path(l).is_empty(), "rh={right_hand}: reloaded line is routed");
+        assert!(w2.net.line_runs(l).iter().flatten().any(|rs| rs.node == s && rs.serves == n), "rh={right_hand}: reloaded line stands at S: {:?}", w2.net.line_runs(l));
+        let cx = ComplexesOnce::new();
+        let stale = resplit(&w2.net, w2.net.line_runs(l), w2.net.line_exact[l as usize], w2.net.line_stops(l), w2.net.line_one_way[l as usize], Some(w2.net.line_path(l)), &cx);
+        assert!(stale.is_none(), "rh={right_hand}: resplit is None after reload: {stale:?}");
+    }
+}
+
+/// T-5674 (Finding 2): when a complex member serving the missing way sits on a separate unconnected track, an edit
+/// touching the stop proposes a stand-in whose route fails; `resplit_routed` refuses it, keeping the old runs and
+/// route without breaking the line.
+#[test]
+fn t5674_refused_resplit_keeps_old_runs_and_route() {
+    use crate::track::wasm::test_util::{ends, free};
+    let mut s = scenes::double_line();
+    let e_edge = scenes::piece_near(&s.a, 900.0, 0.0);
+    s.a.set_station_one(&[900.0, -10.0]);
+    assert_eq!(s.a.add_station(2, e_edge, 900.0, 0.0, 60, "E".into()), 0, "{}", s.a.issue_text());
+    s.a.set_station_one(&[]);
+    let e_st = scenes::station_named(&s.a, "E");
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+
+    let l = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(l, &[s.west, e_st, s.east], 4, 2, 0, 30.0, 180.0, 0, 0, "EW".into()), 0, "{}", s.a.issue_text());
+    let before_runs = s.a.w.net.line_runs(l).clone();
+    let before_path = s.a.w.net.line_path(l).to_vec();
+    let before_back = s.a.w.net.back_path(l);
+    assert!(!before_runs[1].iter().any(|rs| rs.serves == e_st), "run 1 initially passes E: {before_runs:?}");
+
+    // Build a separate, unconnected double track 200 m north with a westbound-serving station `Far`, then link it into E's complex.
+    assert_eq!(s.a.add_route(&ends(free(500.0, 200.0), free(1500.0, 200.0)), &[], 2, false), 0, "{}", s.a.issue_text());
+    let far_edge = scenes::piece_near(&s.a, 900.0, 200.0);
+    s.a.set_station_one(&[900.0, 210.0]);
+    assert_eq!(s.a.add_station(2, far_edge, 900.0, 200.0, 60, "Far".into()), 0, "{}", s.a.issue_text());
+    s.a.set_station_one(&[]);
+    let far = scenes::station_named(&s.a, "Far");
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issue_text());
+    assert!(s.a.w.net.serves_heading(far, PI), "premise: Far serves westbound");
+
+    // Linking E and Far via Op::Link touches E and proposes Far as a stand-in; routing fails, so old runs and route stay put.
+    s.a.w.apply(crate::track::world::Op::Link { pair: [e_st, far], on: true }).expect("link applies");
+    assert!(!s.a.w.net.line_broken[l as usize], "line stays unbroken: {:?}", s.a.w.net.check_line(l));
+    assert_eq!(s.a.w.net.line_runs(l), &before_runs, "old runs kept when stand-in is unreachable");
+    assert_eq!(s.a.w.net.line_path(l), before_path.as_slice(), "old forward path kept");
+    assert_eq!(s.a.w.net.back_path(l), before_back, "old return path kept");
+    let impact = s.a.w.take_impact();
+    assert!(impact.is_empty(), "no line impact emitted for refused re-split: {impact:?}");
+}

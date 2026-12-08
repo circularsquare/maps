@@ -213,7 +213,7 @@ fn t3565_far_legs_each_served_one_way() {
 /// stops, never a pair. One click adds the station clicked, served both ways with the other side picked for the
 /// other way (T-3960, her decision 3, 11-21); both clicked, each is served once;
 /// either taken out again (by a map click, `set_stops` less it, or the panel's `drop_stop`), the
-/// other is left a half dot served by its own run only, and no train stops at the one taken out.
+/// other is left as one click leaves it: served both ways, the one taken out standing in (T-5674, R23).
 #[test]
 fn t3605_side_by_side_stations_are_stops_of_their_own() {
     for right_hand in [true, false] {
@@ -242,11 +242,9 @@ fn t3605_side_by_side_stations_are_stops_of_their_own() {
                 }
                 assert_eq!(a.w.net.line_stops(l).len(), 3, "{what}: {:?}", a.w.net.line_stops(l));
                 assert_eq!((a.w.net.line_stops(l)[0], a.w.net.line_stops(l)[1]), (first, side[keep]), "{what}: the other side stays, the line's way round too");
-                assert_served_once(&a, l, &[side[keep]], &format!("{what}, one taken out"));
-                assert!(a.line_back_stops(l).is_empty(), "{what}: no way-back station stands in");
-                let ls = &a.w.svc.lines[l as usize];
-                assert!(ls.runs.iter().all(|r| r.stop_idx.iter().enumerate().all(|(j, &k)| r.passes(j) || r.nodes[k as usize] != side[out])), "{what}: no run stops at the one taken out");
-                assert!(a.station_departures(l, side[out], 0.0, 2.0 * 86400.0).is_empty(), "{what}: no departures there");
+                // T-5674 (R23): left as one click on the other leaves it, the one taken out standing in for its way
+                assert_eq!(stand_in_of(&a.w.net, l), &[(side[keep], side[out])], "{what}: one taken out stands in");
+                assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "{what}: one taken out, served both ways");
             }
         }
     }

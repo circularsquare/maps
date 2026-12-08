@@ -582,8 +582,8 @@ pub struct LineData {
     /// (`Network::legs`). Only stations among `stops`; saved in `LOS1`.
     pub ones: Vec<(u32, u8)>,
     /// T-3960 (track rework stage 4a2, smart allocation): per stop station, the station whose platform a run that
-    /// cannot stop at its own (a one-way station's, a one-track station's on the other track) stops at, picked at the
-    /// click (`Network::smart_picks`) and kept until it no longer serves that way (`TrackWorld::pick_ops`); at most
+    /// cannot stop at its own (a one-way station's, a one-track station's on the other track) stops at, written by
+    /// `runs::autofill` and kept while it serves that way; at most
     /// one each way. A stop with none is served at its own platform, a run its platform does not serve passing it.
     /// Only stations among `stops`, none naming a stop of the line; saved per stop in the line's stops.
     pub picks: Vec<(u32, u32)>,

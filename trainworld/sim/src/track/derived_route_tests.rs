@@ -506,6 +506,8 @@ fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32)
         assert_eq!(a.run_op(op), 0, "{}", a.issue_text());
         st.push(m);
     }
+    // the two legs' stations are one station, 150 m apart: linked, a stop at one may stand at the other
+    assert_eq!(a.link_stations(st[0], st[1]), 0, "{}", a.issue_text());
     (a, p, q, st[0], st[1])
 }
 

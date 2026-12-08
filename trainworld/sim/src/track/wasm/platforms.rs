@@ -681,8 +681,13 @@ impl TrackApi {
         // 1. Off: if either run has a stop matching `(station, side, place)`, remove it (and shared terminus twin).
         let mut runs_off = d.runs.clone();
         let mut removed_any = false;
+        let mut stood_for: Vec<u32> = vec![];
         for r in 0..2 {
             while let Some(idx) = runs_off[r].iter().position(|s| matches_plat(&self.w.net, s, station, side, place, first_place)) {
+                let s = runs_off[r][idx];
+                if s.serves != s.node {
+                    stood_for.push(s.serves);
+                }
                 remove_at(&mut runs_off, r, idx);
                 removed_any = true;
             }
@@ -692,14 +697,17 @@ impl TrackApi {
             for s in runs_off.iter_mut().flatten().filter(|s| s.serves == station && s.node != station) {
                 s.serves = s.node;
             }
-            // Taking one side's platform off a simple line leaves a one-way stop the player set: Pinned, so later
-            // edits keep it one way (notes/T-5416.md §1.2).
-            if !d.exact && self.w.net.can_one_stop(station) && !crate::track::runs::exact_closed(&runs_off[0]) {
-                let kept: Vec<(usize, usize)> = (0..2).filter_map(|r| runs_off[r].iter().position(|s| s.serves == station).map(|i| (r, i))).collect();
-                if let [(r, i)] = kept[..] {
-                    if i > 0 && i + 1 < runs_off[r].len() {
-                        let s = &mut runs_off[r][i];
-                        (s.pin, s.place) = (crate::track::runs::Pin::Pinned, None);
+            // Taking one side's platform off a simple line, or a stand-in's, leaves a one-way stop the player set:
+            // Pinned, so later edits (the writer would stand it in again) keep it one way (notes/T-5416.md §1.2).
+            let one_way_left: Vec<u32> = if self.w.net.can_one_stop(station) { vec![station] } else { stood_for };
+            if !d.exact && !crate::track::runs::exact_closed(&runs_off[0]) {
+                for st in one_way_left {
+                    let kept: Vec<(usize, usize)> = (0..2).filter_map(|r| runs_off[r].iter().position(|s| s.serves == st).map(|i| (r, i))).collect();
+                    if let [(r, i)] = kept[..] {
+                        if i > 0 && i + 1 < runs_off[r].len() {
+                            let s = &mut runs_off[r][i];
+                            (s.pin, s.place) = (crate::track::runs::Pin::Pinned, None);
+                        }
                     }
                 }
             }
@@ -781,12 +789,13 @@ impl TrackApi {
         if !d.exact && !on_line {
             // the line's stations, run-1-only ones included (`sync_views`)
             let order = &d.stops;
+            let cx = crate::track::complexes::ComplexesOnce::new();
             let bases: Vec<Runs> = (0..=order.len())
                 .filter(|&pos| !((pos > 0 && order[pos - 1] == station) || (pos < order.len() && order[pos] == station)))
                 .map(|pos| {
                     let mut next = order.clone();
                     next.insert(pos, station);
-                    autofill(&self.w.net, &d.runs, &next, d.one_way, None)
+                    crate::track::runs::autofill_in(&self.w.net, &d.runs, &next, d.one_way, None, &cx)
                 })
                 .collect();
             let pinned = |base: &Runs| -> Vec<Runs> {

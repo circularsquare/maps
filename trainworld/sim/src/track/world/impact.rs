@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::track::net::{path_key, with_part, CycleInput};
-use crate::track::runs::{autofill, seed_empty_lap1, settle_auto, split_stale, Runs};
+use crate::track::complexes::ComplexesOnce;
+use crate::track::runs::{autofill_in, resplit, resplit_routed, seed_empty_lap1, settle_auto, Runs};
 
 /// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
@@ -89,7 +90,7 @@ fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 /// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops (`outer_plat_ops` moving a stop to
 /// a passing platform), routed again as `Why::Kept` so the return follows the run's new places.
 #[derive(Clone)]
-pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32> }
+pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32>, pub(super) pairs: Vec<u32> }
 
 /// `op` as it is about to apply to `net`.
 pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
@@ -113,11 +114,12 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             Op::Station { node, .. } => { info.track_or_station = true; at.push(*node); }
             Op::Split { edge, new_edge, .. } => { info.track_or_station = true; info.new_edges.push(*new_edge); info.hosts.push(*edge); pieces.extend([*edge, *new_edge]); }
             Op::Conns { .. } => { info.track_or_station = true; info.adds_track = true; }
+            Op::Link { pair, .. } | Op::Apart { pair, .. } => info.pairs.extend_from_slice(pair),
             Op::Batch(v) => v.iter().for_each(|o| walk(net, o, info, pieces, at, sets)),
             _ => {}
         }
     }
-    let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![] };
+    let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![], pairs: vec![] };
     let (mut pieces, mut at, mut sets) = (vec![], vec![], vec![]);
     walk(net, op, &mut info, &mut pieces, &mut at, &mut sets);
     at.extend(net.anchors_covering(&pieces));
@@ -131,7 +133,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             _ => info.lines.push(l),
         }
     }
-    for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.unkept] { v.sort_unstable(); v.dedup(); }
+    for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.unkept, &mut info.pairs] { v.sort_unstable(); v.dedup(); }
     info
 }
 
@@ -177,9 +179,9 @@ fn corridor_slots(net: &Network, e: u32, slot: usize) -> Vec<(u32, u8)> {
 
 impl TrackWorld {
     /// T-5417 §1: collect candidate pool `P` and affected set `A` after pass 3.
-    pub(super) fn affected_lines(&self, info: &OpInfo, t: &super::net::Touch, der: &super::net::Derived, was: &Frozen, manual_xo: bool, allow_mend: bool) -> (Vec<(u32, Why)>, Vec<u32>) {
+    pub(super) fn affected_lines(&self, info: &OpInfo, t: &super::net::Touch, der: &super::net::Derived, was: &Frozen, manual_xo: bool, allow_mend: bool, cx: &ComplexesOnce) -> (Vec<(u32, Why)>, Vec<u32>) {
         let net = &self.net;
-        let (mut edges, mut nodes): (Vec<u32>, Vec<u32>) = (t.edges.iter().chain(&der.edges).chain(&der.ways).copied().collect(), t.stations.iter().chain(&der.nodes).copied().collect());
+        let (mut edges, mut nodes): (Vec<u32>, Vec<u32>) = (t.edges.iter().chain(&der.edges).chain(&der.ways).copied().collect(), t.stations.iter().chain(&der.nodes).chain(&info.pairs).copied().collect());
         for v in [&mut edges, &mut nodes] { v.sort_unstable(); v.dedup(); }
         let (mut pool, has_dead) = (info.lines.clone(), edges.iter().any(|&e| !net.edge_ok(e)));
         for &e in edges.iter().filter(|&&e| net.edge_ok(e)) { pool.extend_from_slice(net.lines_on_edge(e)); }
@@ -202,13 +204,15 @@ impl TrackWorld {
                 affected.push((l, if info.track_or_station && !net.line_path(l).is_empty() && net.check_line(l).is_err() { Why::Broken } else { Why::Edited }));
             } else if was_brk {
                 if allow_mend { affected.push((l, Why::Broken)); }
+            } else if net.check_line(l).is_err() {
+                affected.push((l, Why::Broken));
             } else {
-                let stale = !net.line_exact[l as usize] && !net.line_path(l).is_empty() && !net.exact_asymmetric(l)
-                    && net.line_stops(l).iter().any(|&st| nodes.binary_search(&st).is_ok() && split_stale(net, net.line_runs(l), st));
+                let touched_stop = net.line_stops(l).iter().any(|st| nodes.binary_search(st).is_ok())
+                    || net.line_runs(l).iter().flatten().any(|s| s.node != s.serves && nodes.binary_search(&s.node).is_ok());
+                let stale = touched_stop
+                    && resplit(net, net.line_runs(l), net.line_exact[l as usize], net.line_stops(l), net.line_one_way[l as usize], Some(net.line_path(l)), cx).is_some();
                 let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();
-                if net.check_line(l).is_err() {
-                    affected.push((l, Why::Broken));
-                } else if stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
+                if stale || unkept || reroutes_off_path(net, l, net.line_runs(l), [net.line_path(l), &net.back_path(l).unwrap_or_default()]) {
                     affected.push((l, Why::Kept));
                 } else if info.track_or_station && net.ring_needs_lap1(l) {
                     affected.push((l, Why::RingLap1));
@@ -242,7 +246,7 @@ impl TrackWorld {
     }
 
     /// T-5417 §2.1: re-derive only affected lines over existing edges and emit `Rerouted` / `Bridged` rows.
-    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, track_or_station: bool) -> (Vec<Op>, Vec<LineImpact>) {
+    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, track_or_station: bool, cx: &ComplexesOnce) -> (Vec<Op>, Vec<LineImpact>) {
         let (net, mut ops, mut rows) = (&self.net, vec![], vec![]);
         for &(l, why) in affected {
             if !is_rail_parent(net, l) { continue; }
@@ -255,11 +259,35 @@ impl TrackWorld {
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
             let mut lap1_only = why == Why::RingLap1;
+            let route_once = |ld: &LineData, lap1: bool| {
+                CycleInput::filled(net, l, ld).and_then(|oc| {
+                    let cr = oc.runs();
+                    let cy = net.route_cycle(&cr, None)?;
+                    let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[ld.path.clone(), old_back.clone()]));
+                    if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
+                    if lap1 && cy.runs[1].is_empty() { return None; }
+                    Some((cy.runs, ()))
+                })
+            };
+            if matches!(why, Why::Kept | Why::RingLap1) {
+                if let Some((cand, runs, ())) = resplit_routed(net, &d, Some(&d.path), cx, |ld| route_once(ld, lap1_only)) {
+                    let path_changed = runs[0] != d.path || runs[1] != old_back;
+                    d.runs = cand;
+                    if d.runs[1].is_empty() && !runs[1].is_empty() {
+                        seed_empty_lap1(net, &mut d, &runs[0], cx);
+                    }
+                    d.back = CycleInput::apply_runs(net, l, &mut d, runs);
+                    if !(lap1_only && d.back.is_none()) {
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                        if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) {
+                            rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 });
+                        }
+                    }
+                    continue;
+                }
+            }
             if matches!(why, Why::Edited | Why::Kept) {
                 let old_runs = d.runs.clone();
-                if why == Why::Kept && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
-                    d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
-                }
                 let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon);
@@ -275,24 +303,16 @@ impl TrackWorld {
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !off && !ring_lap1 { continue; }
             }
-            if lap1_only && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
-                d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+            let Some((mut runs, ())) = route_once(&d, lap1_only) else { continue };
+            if !d.exact && d.runs[0].is_empty() {
+                d.runs = autofill_in(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]), cx);
+            } else if let Some((cand, runs2, ())) = resplit_routed(net, &d, Some(&runs[0]), cx, |ld| route_once(ld, lap1_only)) {
+                d.runs = cand;
+                runs = runs2;
             }
-            let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
-                let cr = oc.runs();
-                let cy = net.route_cycle(&cr, None)?;
-                let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
-                if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
-                if lap1_only && cy.runs[1].is_empty() { return None; }
-                Some(cy)
-            }) else { continue };
-            let runs = cy.runs;
             let path_changed = runs[0] != d.path || runs[1] != old_back;
-            if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
-                d.runs = autofill(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
-            }
             if d.runs[1].is_empty() && !runs[1].is_empty() {
-                seed_empty_lap1(net, &mut d, &runs[0]);
+                seed_empty_lap1(net, &mut d, &runs[0], cx);
             }
             d.back = CycleInput::apply_runs(net, l, &mut d, runs);
             if lap1_only && d.back.is_none() { continue; }

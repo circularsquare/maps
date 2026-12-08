@@ -159,13 +159,41 @@ impl Network {
         })
     }
 
-    /// Station serving `s` heading `th`: `s` itself when it serves that way, else its group's nearest not in `skip`, else `s`.
-    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32]) -> u32 {
-        if self.serves_heading(s, th) { s } else { self.way_station(s, th, skip, true, &ComplexesOnce::new()).unwrap_or(s) }
+    /// Station of `s`'s complex serving heading `th` (radians, world frame): `s` itself when it serves that way,
+    /// else `prefer` if it is still in `s`'s complex of the same track family, serves `th`, and is not in `skip`,
+    /// else the nearest such member of `s`'s complex.
+    pub(crate) fn serving_station(&self, s: u32, th: f64, skip: &[u32], cx: &ComplexesOnce, prefer: Option<u32>) -> Option<u32> {
+        if !self.node_ok(s) || !self.is_station(s) {
+            return None;
+        }
+        if self.serves_heading(s, th) {
+            return Some(s);
+        }
+        let family = self.node_kind(s).spec().family;
+        let ok = |m: u32| m != s && !skip.contains(&m) && self.is_station(m) && !self.trackless(m) && self.node_kind(m).spec().family == family && self.serves_heading(m, th);
+        let c = self.complexes_in(cx);
+        if let Some(p) = prefer.filter(|&p| c.same(s, p) && ok(p)) {
+            return Some(p);
+        }
+        let i = s as usize;
+        let dist = |m: u32| crate::track::frame::wrap_dx(self.node_x[m as usize] - self.node_x[i]).hypot(self.node_y[m as usize] - self.node_y[i]);
+        c.members(s).filter(|&m| ok(m)).min_by(|&a, &b| dist(a).total_cmp(&dist(b)))
+    }
+
+    /// Whether station `s`'s own platform serves the forward (`[0]`) and return (`[1]`) runs on path entries `pin` and `pout`.
+    pub(crate) fn own_ways(&self, s: u32, pin: PathEntry, pout: PathEntry) -> [bool; 2] {
+        let anchor = self.by_track(s);
+        let has = |p: PathEntry| self.track_of(p).is_some_and(|t| self.platform_on_as(s, t, true).is_some());
+        let one = self.one_side(s);
+        let fwd_ok = if anchor { has(pin) } else { self.arrive_side(pin).map_or(true, |sd| one.map_or(true, |w| w == sd)) };
+        let back_ok = self.partner_entry(pout).is_some()
+            && self.partner_entry(pin).is_some()
+            && if anchor { has(self.reverse_entry(pout)) } else { one.map_or(true, |w| self.arrive_side(self.reverse_entry(pout)) == Some(w)) };
+        [fwd_ok, back_ok]
     }
 
     /// Whether trains heading `th` (radians, world frame) through station `m` stop at its platform on their own track.
-    fn serves_heading(&self, m: u32, th: f64) -> bool {
+    pub(crate) fn serves_heading(&self, m: u32, th: f64) -> bool {
         let c = (th - self.node_heading[m as usize]).cos();
         self.node_ok(m) && self.is_station(m) && c.abs() >= WAY_COS && self.serves_way(m, c > 0.0)
     }
@@ -624,24 +652,17 @@ impl Network {
                 continue;
             }
             let (pin, pout) = (sn.arr[k - 1], sn.arr[k]);
-            let arrive = |p: PathEntry| self.arrive_side(p);
-            let Some(side) = arrive(pin) else { continue };
+            let Some(side) = self.arrive_side(pin) else { continue };
             // the forward run's heading through the stop
             let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
-            let one = self.one_side(s);
-            // T-4036, T-4770: where the platforms name their tracks (an anchor, a station by slot) a run stops where its
-            // own track has one
-            let anchor = self.by_track(s);
-            let has = |p: PathEntry| self.track_of(p).is_some_and(|t| self.platform_on_as(s, t, true).is_some());
-            let fwd_miss = if anchor { !has(pin) } else { one.is_some_and(|w| w != side) };
+            let [fwd_ok, back_ok] = self.own_ways(s, pin, pout);
             if let Some(m) = self.sister_pick(sister, stops, s, th).filter(|m| sn.nodes.contains(m)) {
                 fwd[j] = m;
-            } else if fwd_miss {
+            } else if !fwd_ok {
                 if let Some(m) = pick(s, th) {
                     fwd[j] = m;
                 }
             }
-            let back_ok = self.partner_entry(pout).is_some() && self.partner_entry(pin).is_some() && if anchor { has(self.reverse_entry(pout)) } else { one.map_or(true, |w| arrive(self.reverse_entry(pout)) == Some(w)) };
             if let Some(m) = self.sister_pick(sister, stops, s, th + PI) {
                 back[j] = m;
             } else if !back_ok {
@@ -802,28 +823,6 @@ impl Network {
             if !out.contains(&(s, m)) {
                 out.push((s, m));
             }
-            Some(m)
-        });
-        out
-    }
-
-    /// T-3960 (smart allocation, 04-stops): the picks for `stops` on `path` after a stop edit. A stop of `held`
-    /// keeps its pick; a stop `fresh` says is new to the line gets one for the run that cannot stop at its own
-    /// platform: the nearest station of its group (`way_group`, one-way stations included, so the click on one leg of
-    /// a split takes the other leg's station for the other way) whose platform that run's trains pass on their own
-    /// track, none a stop of the line or another stop's pick; any other stop keeps none.
-    pub fn smart_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, held: &[(u32, u32)], fresh: impl Fn(u32) -> bool, cx: &ComplexesOnce) -> Vec<(u32, u32)> {
-        let mut out: Vec<(u32, u32)> = held.iter().copied().filter(|x| stops.contains(&x.0)).collect();
-        let _ = self.way_runs(stops, path, rules, &[], |s, th| {
-            if let Some(m) = self.pick_for(&out, s, th) {
-                return Some(m);
-            }
-            if !fresh(s) {
-                return None;
-            }
-            let taken: Vec<u32> = stops.iter().copied().chain(out.iter().map(|x| x.1)).collect();
-            let m = self.way_station(s, th, &taken, true, cx)?;
-            out.push((s, m));
             Some(m)
         });
         out

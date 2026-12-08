@@ -50,6 +50,7 @@ impl TrackWorld {
         self.net.migrate_runs();
         // T-5668 / T-5671: a two-way rail line (open or both-ways ring) still with no passing stored return
         // after `keep_backs`'s partner lookup takes the writer's cycle (`on_track`).
+        let cx = crate::track::complexes::ComplexesOnce::new();
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
             let (stops, path, rules, picks) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_picks(l));
@@ -61,12 +62,12 @@ impl TrackWorld {
             if self.net.check_route_with(l, stops, path, true, None, rules, picks).is_err() { continue; }
             let (saved_stops, saved_path) = (stops.to_vec(), path.to_vec());
             let Some(mut d) = self.net.line_data(l) else { continue };
-            if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty() || d.stops.iter().any(|&st| crate::track::runs::split_stale(&self.net, &d.runs, st))) {
+            if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty()) {
                 let hint = d.path.clone();
-                d.runs = crate::track::runs::autofill(&self.net, &d.runs, &d.stops, d.one_way, Some(&hint));
+                d.runs = crate::track::runs::autofill_in(&self.net, &d.runs, &d.stops, d.one_way, Some(&hint), &cx);
             } else if d.runs[1].is_empty() {
                 let hint = d.path.clone();
-                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint);
+                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint, &cx);
             }
             if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
                 && d.path == saved_path && d.stops == saved_stops
@@ -84,6 +85,29 @@ impl TrackWorld {
             // T-3972: and one saved with passing tracks gets them as real track
             self.lay_old_passing();
         }
+        // T-5674: re-split open simple lines on reload through the same routed accept rule as edits,
+        // after legacy station/loop/passing upgrades have laid their track.
+        let (mut resplit_ops, cx) = (false, crate::track::complexes::ComplexesOnce::new());
+        for l in 0..self.net.line_count() as u32 {
+            let runs = &self.net.line_runs[l as usize];
+            let open = self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l)
+                && !self.net.line_path(l).is_empty() && !self.net.set_once(l, self.net.line_stops(l), self.net.line_path(l))
+                && !self.net.line_exact.get(l as usize).copied().unwrap_or(false)
+                && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
+            if !open || (self.net.line_broken[l as usize] && self.net.path_runs(self.net.line_path(l))) { continue; }
+            let Some(d) = self.net.line_data(l) else { continue };
+            let hit = crate::track::runs::resplit_routed(&self.net, &d, Some(&d.path), &cx, |trial| {
+                let mut t = trial.clone();
+                super::net::CycleInput::on_track(&self.net, l, &mut t)
+                    .then(|| ([t.path.clone(), t.back.as_ref().map_or_else(Vec::new, |b| b.path.clone())], t))
+            });
+            if let Some((_, _, routed)) = hit {
+                if self.net.check_route_with(l, &routed.stops, &routed.path, false, routed.back.as_ref(), routed.rules(l), &routed.picks).is_ok()
+                    && self.net.set_line(l, Some(routed)).is_ok()
+                { resplit_ops = true; }
+            }
+        }
+        if resplit_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
         // T-4772 / T-5416: update Auto stops' `(side, place)` to match routed paths on load.
         self.net.keep_plats();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load

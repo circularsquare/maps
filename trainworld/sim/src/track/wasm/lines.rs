@@ -488,8 +488,12 @@ impl TrackApi {
                 // a run served by a stand-in on the other leg drops it, so the station's own leg's run serves it one way
                 let stand_in = [d.runs[0][i0].node != station, d.runs[1][i1].node != station];
                 if !is_end && stand_in[0] != stand_in[1] {
-                    let (r, i) = if stand_in[0] { (0, i0) } else { (1, i1) };
+                    let (r, i, kr, ki) = if stand_in[0] { (0, i0, 1, i1) } else { (1, i1, 0, i0) };
                     d.runs[r].remove(i);
+                    if !d.exact {
+                        let kept = &mut d.runs[kr][ki];
+                        (kept.pin, kept.place) = (crate::track::runs::Pin::Pinned, None);
+                    }
                     return self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Removal, true, super::platforms::Commit::Real).unwrap_or(0);
                 }
                 if is_end || self.line_stop_ways(id).chunks_exact(2).any(|c| c[0] as u32 == station) {
@@ -523,7 +527,10 @@ impl TrackApi {
                 if kept_r == 0 && (d.one_way || crate::track::runs::exact_closed(&d.runs[0])) { return 0; }
                 let other_r = 1 - kept_r;
                 let pos = d.runs[other_r].len().saturating_sub(i).min(d.runs[other_r].len());
-                d.runs[other_r].insert(pos, served_both_ways(net, &d, station, d.runs[kept_r][i]));
+                let Some(added) = served_both_ways(net, &d, station, d.runs[kept_r][i]) else {
+                    return self.refuse(Issue::OneTrackStop { line: id, node: station });
+                };
+                d.runs[other_r].insert(pos, added);
                 if !d.exact { d.runs[kept_r][i].pin = crate::track::runs::Pin::Auto; }
                 self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real)
                     .unwrap_or_else(|_| self.refuse(Issue::LinePath { line: id }))
@@ -1332,14 +1339,18 @@ fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, Vec
     best.map(|b| (b.2, b.3, b.4))
 }
 
-/// The stop a shift-click puts back into the run passing one-way stop `station`: a platform serving the other way (`serving_station`), else `station`.
-fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::track::runs::RunStop) -> crate::track::runs::RunStop {
-    let node = net.unserved_heading(kept).map_or(station, |th| {
-        let taken: Vec<u32> = d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).collect();
-        net.serving_station(station, th, &taken)
-    });
+/// The stop a shift-click puts back into the run passing one-way stop `station`: a platform serving the other way
+/// (`serving_station`), or `None` when nothing in `station`'s complex serves that way.
+fn served_both_ways(net: &Network, d: &LineData, station: u32, kept: crate::track::runs::RunStop) -> Option<crate::track::runs::RunStop> {
+    let node = match net.unserved_heading(kept) {
+        Some(th) => {
+            let taken: Vec<u32> = d.stops.iter().copied().chain(d.runs.iter().flatten().map(|s| s.node)).collect();
+            net.serving_station(station, th, &taken, &crate::track::complexes::ComplexesOnce::new(), None)?
+        }
+        None => station,
+    };
     let pin = if d.exact { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
-    crate::track::runs::RunStop { node, side: crate::track::runs::EXACT_ONLY, place: None, pin, serves: station }
+    Some(crate::track::runs::RunStop { node, side: crate::track::runs::EXACT_ONLY, place: None, pin, serves: station })
 }
 
 /// T-4097: the edges line `line`'s strokes would draw run over `stops` and `path`: the path's, and its return run's where

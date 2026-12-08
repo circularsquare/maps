@@ -78,6 +78,8 @@ fn split_world(right_hand: bool, rail: u8) -> (TrackApi, u32, u32, u32, u32) {
 fn t3348_split_legs_stop_each_way_on_its_own_leg() {
     for right_hand in [true, false] {
         let (mut a, p, q, n, s) = split_world(right_hand, 2);
+        // the two legs' stations are one station, 150 m apart: linked, a stop at one may stand at the other
+        assert_eq!(a.link_stations(n, s), 0, "{}", a.issues());
         let wy = |k: u32| a.w.net.node_ports[k as usize].ends().iter().map(|&c| (a.w.net.edge_way(c >> 1), a.w.net.oneway_of(c >> 1))).collect::<Vec<_>>();
         assert!(a.w.net.way_limited(n) && a.w.net.way_limited(s), "right hand {right_hand}: {:?} {:?}", wy(n), wy(s));
         for click in [n, s] {
@@ -185,7 +187,7 @@ fn t4678_shift_click_on_each_split_leg_is_a_one_way_stop() {
 
 /// Two one-track stations a few metres apart along double track (one complex), one on each track:
 /// a two-way line listing either stops at it its way and at the other the other way; a lone
-/// one-track station is still passed one way (T-3332).
+/// one-track station is still passed one way (T-3332), until the other is built beside it (T-5674).
 #[test]
 fn t3348_one_track_pair_on_double_stops_both_ways() {
     for right_hand in [true, false] {
@@ -204,20 +206,11 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         let net = &a.w.net;
         assert!(net.one_side(e).is_some() && net.one_side(w).is_some() && net.one_side(e) != net.one_side(w) || net.station_one(e) != net.station_one(w));
         assert!(net.complex_of(e).contains(&w));
-        // T-3960: picks are made at the click and kept, so the station built after it changes nothing
-        assert!(stand_in_of(net, l).is_empty(), "right hand {right_hand}: nothing picked after the click");
-        assert_eq!(a.w.svc.lines[l as usize].runs.iter().filter(|r| r.passes(1)).count(), 1);
-        // T-3962: the chip offers the station beside to the way that passes; picking it is one edit, one undo
-        let (th, at, choices) = chip_row(&a, l);
-        let r = (0..2).find(|&r| at[r].is_none()).expect("a way passes");
-        assert_eq!((at[1 - r], &choices[r][..], &choices[1 - r][..]), (Some(e), &[w][..], &[e][..]), "right hand {right_hand}");
-        assert_eq!(a.set_stop_pick(l, e, th + if r == 1 { PI } else { 0.0 }, w), 0, "{}", a.issues());
-        assert_eq!(stand_in_of(&a.w.net, l), &[(e, w)]);
-        assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)));
+        // T-5674 (R23): the station built into e's complex serves the way e does not, so the line stands at it there
+        assert_eq!(stand_in_of(net, l), &[(e, w)], "right hand {right_hand}: the station built beside is picked up");
+        assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "right hand {right_hand}: served both ways");
         let (_, at, _) = chip_row(&a, l);
         assert!(at.contains(&Some(e)) && at.contains(&Some(w)), "right hand {right_hand}: one station each way, {at:?}");
-        assert_eq!(a.undo(), 0);
-        assert!(stand_in_of(&a.w.net, l).is_empty());
         // clicked again, the stop takes it for the other way
         assert_eq!(a.set_stops(l, &[p, q]), 0, "{}", a.issues());
         assert_eq!(a.add_stop(l, e), 0, "{}", a.issues());
@@ -275,6 +268,8 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
             if built {
                 assert_eq!(a.construct_all(), 0, "{}", a.issues());
             }
+            assert_eq!(a.link_stations(out_st, in_st), 0, "{}", a.issues());
+            assert_eq!(a.link_stations(out_st, in_alt), 0, "{}", a.issues());
             for order in [[out_st, in_st], [in_st, out_st]] {
                 let l = a.new_line_id();
                 assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
@@ -317,6 +312,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         let (out_dy, in_dy) = if right_hand { (-5.0, 5.0) } else { (5.0, -5.0) };
         let s_out = one_tram_stop(&mut a, 1000.0, 0.0, 0.0, out_dy);
         let s_in = one_tram_stop(&mut a, 1110.0, 0.0, 0.0, in_dy);
+        assert_eq!(a.link_stations(s_out, s_in), 0, "{}", a.issues());
         let back_branch = one_tram_stop(&mut a, 1900.0, -600.0, -5.0, 5.0);
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
@@ -342,10 +338,11 @@ fn t5673_reserve_writes_serving_platform_without_moving_routes() {
     use crate::track::runs::{Pin, RunStop};
     for right_hand in [true, false] {
         let (mut a, [p0, p1, n, s]) = super::oneleg_tests::pair(right_hand, 40.0);
+        let cx = crate::track::complexes::ComplexesOnce::new();
         let th = a.w.net.unserved_heading(RunStop::auto(n)).expect("one-way leg has one unserved way");
-        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n]), s);
-        assert_eq!(a.w.net.serving_station(s, th, &[p0, p1, n]), s, "own platform wins when it serves th");
-        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n, s]), n, "falls back to station when taken");
+        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n], &cx, None), Some(s));
+        assert_eq!(a.w.net.serving_station(s, th, &[p0, p1, n], &cx, None), Some(s), "own platform wins when it serves th");
+        assert_eq!(a.w.net.serving_station(n, th, &[p0, p1, n, s], &cx, None), None, "returns None when taken");
         assert_eq!(a.w.net.unserved_heading(RunStop::auto(p0)), None, "terminus does not serve one through-way");
 
         // Exact line: shift-click re-serve writes `s` as Pinned without moving run 0's path.
@@ -382,7 +379,7 @@ fn t5673_reserve_writes_serving_platform_without_moving_routes() {
         a.w.apply(Op::Station { node: n, data: Some(StationData { ..sd }) }).unwrap();
         assert!(a.w.net.has_blueprint_platforms(n), "rh={right_hand}: n platform is blueprint");
         let bp_th = a.w.net.unserved_heading(RunStop::auto(n)).expect("blueprint leg resolves via leg_heading");
-        assert_eq!(a.w.net.serving_station(n, bp_th, &[p0, p1, n]), s, "rh={right_hand}: blueprint leg still picks built opposite leg");
+        assert_eq!(a.w.net.serving_station(n, bp_th, &[p0, p1, n], &crate::track::complexes::ComplexesOnce::new(), None), Some(s), "rh={right_hand}: blueprint leg still picks built opposite leg");
         assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: drop stand-in on blueprint leg: {}", a.issues());
         assert_eq!(a.one_way_stop(sim, n), 0, "rh={right_hand}: re-serve blueprint leg: {}", a.issues());
         assert_eq!(stand_in_of(&a.w.net, sim), &[(n, s)], "rh={right_hand}: blueprint leg re-serve writes s");

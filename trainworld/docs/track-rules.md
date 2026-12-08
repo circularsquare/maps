@@ -99,6 +99,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected (where two copies of one shared end hold conflicting pins, the arriving copy wins, R18). | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
+| R44 | Where an Auto stop's own station does not serve the way its run arrives, it stands at the station of its complex it stood at while that one still serves, else the nearest. | rule | `runs.rs` `autofill`, `perdir.rs` `serving_station` | `runs_tests.rs` |
 | R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `runs.rs` `stand_at`, `net/paths.rs` `find_hop_strict` (until T-5685) | I2 |
 | R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
 | R26 | A tram line runs only on tram track, and a train line never does. | rule | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
@@ -108,6 +109,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | E10 | A rerouted loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `wasm/turn_tests.rs` |
 | E12 | A balloon loop runs one way around its loop with run 0 only, until bidirectional balloons (T-5723). | exception to R18 | `net/cycle.rs` `CycleInput::of`, `apply_runs`; `net/edit.rs` `set_line`; `net/paths.rs` `runs_once` | `wasm/balloon_tests.rs` |
 | E9 | A loop runs once when it is set one way, is a balloon, or has no stored lap 1. | exception to D3 | `net/paths.rs` `runs_once` | `wasm/loop_way_tests.rs` |
+| E11 | Out-and-back leaves a station out of a run its platforms cannot serve, unless another station of its complex serves that way. | exception to R19 | `runs.rs` `autofill`, `resplit_routed` | `runs_tests.rs` |
 
 ### Turnbacks and auto-laid crossovers
 

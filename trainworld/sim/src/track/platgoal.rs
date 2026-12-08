@@ -529,21 +529,6 @@ impl Network {
             if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
                 continue;
             }
-            // T-5416: a simple line saved before its track made a station one-way (or two-way again) splits it afresh
-            let runs = &self.line_runs[i];
-            let open = !self.line_exact.get(i).copied().unwrap_or(false) &&!self.line_path(l).is_empty() && !runs[1].is_empty() && !crate::track::runs::exact_closed(&runs[0]);
-            if open && !self.exact_asymmetric(l) && self.line_stops(l).iter().any(|&st| crate::track::runs::split_stale(self, runs, st)) {
-                let order = self.line_stops(l).to_vec();
-                // a saved path the track no longer runs (against a way set since) would split the station as it ran then
-                let path = self.line_path(l);
-                let runs_now = path.iter().all(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.entry_d(p).is_some()) && (1..path.len()).all(|k| self.steps_on_at(path, k));
-                let refilled = crate::track::runs::autofill(self, runs, &order, self.line_one_way[i], runs_now.then_some(path));
-                if refilled != self.line_runs[i] {
-                    self.line_ones[i] = crate::track::runs::ones_of(self, &refilled, self.line_one_way[i]);
-                    self.line_runs[i] = refilled;
-                    any = true;
-                }
-            }
             let now = self.plats_now(l);
             for &(st, side, place) in &now {
                 for run in &mut self.line_runs[i] {

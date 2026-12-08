@@ -348,6 +348,13 @@ impl Network {
         self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b) || self.stub_move_ok(a, b))
     }
 
+    /// Whether a train runs `path` on the track as it is: each entry a live non-busway track of its piece running its
+    /// way (and the part it names there), each step on one it may take (`steps_on_at`).
+    pub fn path_runs(&self, path: &[PathEntry]) -> bool {
+        path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some() && !self.edge_busway(path_edge(p)))
+            && (1..path.len()).all(|k| self.steps_on_at(path, k))
+    }
+
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
     /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on or reverse in a
     /// shunt `shunt_m` in, ends match, and stops match the path under `rules`.
@@ -365,16 +372,13 @@ impl Network {
         if stops.len() < 2 {
             return Err(Issue::LineStops { line: l });
         }
-        for &p in path {
-            // (a track of its piece running its way, and the part it names there)
-            if !self.edge_ok(path_edge(p)) || self.entry_d(p).is_none() || self.edge_busway(path_edge(p)) {
-                return Err(Issue::LinePath { line: l });
-            }
+        if !self.path_runs(path) {
+            return Err(Issue::LinePath { line: l });
         }
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        if (1..path.len()).any(|k| !self.steps_on_at(path, k)) || self.shunt_short(shunt_m, stops, path).is_some() {
+        if self.shunt_short(shunt_m, stops, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
