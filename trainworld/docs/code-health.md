@@ -19,7 +19,7 @@ change after each run: note what to do differently at the end of that run's find
   short index, which findings became tasks, and what to change about the procedure next time.
 - Findings worth doing become tasks on line `code-health`, sized to one agent; the rest stay in the file. A finding that
   an earlier run already listed and nobody fixed gets said again, with how long it has waited.
-- Stamp the run on its chore line in docs/orchestrator.md.
+- The run is a task that tools/recurring.py filed; closing it is the stamp (the next is filed two weeks after it was).
 
 ## What an agent looks for
 

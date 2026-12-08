@@ -15,7 +15,8 @@ line of notes/handoff.md, finds that session's transcript, and starts a successo
 It skips (stamping why in the state file) when the target Claude account's newest main transcript ends in a limit error
 whose reset time has not passed (no parseable time: out for 5 hours), or when it already started one for this session
 or within the last 3 hours. On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in
-handoff-log.md. A run that is not a stall writes only the one-line stamp in %TEMP%\claude-orchestrator\watchdog.json.
+handoff-log.md. Every run (but --dry-run) first files the recurring checks that are due as tasks (tools/recurring.py;
+its line goes in the state file as "recurring"). A run that is not a stall writes only the one-line stamp in %TEMP%\claude-orchestrator\watchdog.json.
 Switch off: schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE  (on again: /ENABLE).
 """
 from __future__ import annotations
@@ -34,8 +35,11 @@ from pathlib import Path
 MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(MAPS))
 sys.path.insert(0, str(MAPS / "trainworld" / "pipeline"))
+sys.path.insert(0, str(MAPS / "trainworld" / "tools"))
 import claude2  # noqa: E402
+import recurring  # noqa: E402
 import shared_lock  # noqa: E402
+import tasks  # noqa: E402
 
 QUIET_MIN = 60
 AGY_QUIET_MIN = 25
@@ -355,6 +359,12 @@ def main(argv=None):
             with open(a.state, "w") as f:
                 json.dump(state, f)
         return state["last_run"]
+
+    try:
+        state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now.date(), file=not a.dry_run))
+    except (Exception, SystemExit) as e:  # a held tasks lock or a bad TASKS.md must not stop the stall check
+        state["recurring"] = f"failed: {e}"
+    say("recurring:", state["recurring"])
 
     hand = Path(a.handoff).read_text(encoding="utf-8")
     m = re.search(r"^Orchestrator:\s+session\s+([^\s,]+)(?:,\s*name\s+([^\s,]+))?(?:,\s*account\s+(\d))?", hand, re.M)
