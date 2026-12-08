@@ -28,15 +28,8 @@ $('#v-board').addEventListener('click', () => showView('board'));
 $('#v-requests').addEventListener('click', () => showView('requests'));
 $('#v-changelog').addEventListener('click', () => showView('changelog'));
 document.addEventListener('click', () => { if (CL.menu) { CL.menu = null; if (view === 'changelog') renderChangelog(); } });
+$('#v-track').addEventListener('click', () => showView('track'));
 $('#refresh').addEventListener('click', rebuild);
-$('#track-rework').addEventListener('click', () => {
-  if (panel && panel.kind === 'notes' && panel.name === TRACK_REWORK_NOTE) {
-    openPanel(null);
-    return;
-  }
-  openPanel({ kind: 'notes', name: TRACK_REWORK_NOTE });
-  if (NOTES_CACHE[TRACK_REWORK_NOTE]) loadNotes(TRACK_REWORK_NOTE, true);
-});
 $('#msgs').addEventListener('click', () => openPanel(panel && panel.kind === 'messages' ? null : { kind: 'messages' }));
 $('#pad').addEventListener('click', () => openPanel(panel && panel.kind === 'pad' ? null : { kind: 'pad' }));
 $('#queued').addEventListener('click', () => openPanel({ kind: 'queue' }));

@@ -27,7 +27,7 @@ const opened = new Set();   // task comment boxes that are open
 let confirm = null;         // {key, action}: a select change waiting for Queue change or Cancel
 const withdrawn = new Set();
 let REQ = null;             // requests.json: player request groups, their reports, pasted items
-let view = 'board';         // 'board' | 'requests' | 'changelog'
+let view = 'board';         // 'board' | 'requests' | 'changelog' | 'track' (a task panel opens over the board or the track view)
 const CL = { data: null, ok: true, status: {}, timers: {}, conflict: {}, menu: null, folded: {}, byArea: false }; // the changelog (T-3424); menu: the item whose area menu is open (T-3466)
 const expanded = new Set(); // request groups showing their reports
 let lastGroup = null;       // the group last opened, kept in the URL hash
@@ -448,15 +448,17 @@ function render() {
   if (!DATA) return;
   buildView();
   renderTop();
-  const req = view === 'requests', cl = view === 'changelog';
-  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap']) $(id).hidden = req || cl;
-  $('#requests').hidden = !req; $('#changelog').hidden = !cl;
-  $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : 'Search lines and tasks';
-  $('#v-board').setAttribute('aria-pressed', String(!req && !cl));
+  const req = view === 'requests', cl = view === 'changelog', trk = view === 'track';
+  for (const id of ['#strip', '#history', '#linecounts', '#grid-wrap']) $(id).hidden = view !== 'board';
+  $('#requests').hidden = !req; $('#changelog').hidden = !cl; $('#track').hidden = !trk;
+  $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : trk ? 'Search track tasks' : 'Search lines and tasks';
+  $('#v-board').setAttribute('aria-pressed', String(view === 'board'));
   $('#v-requests').setAttribute('aria-pressed', String(req));
   $('#v-changelog').setAttribute('aria-pressed', String(cl));
+  $('#v-track').setAttribute('aria-pressed', String(trk));
   if (cl) renderChangelog();
   else if (req) renderRequests();
+  else if (trk) renderTrack();
   else {
     renderStrip();
     renderHistory();
@@ -476,8 +478,6 @@ function renderTop() {
   send.textContent = n && sent() ? 'Sent' : 'Send now';
   send.disabled = !n || !!sent();
   $('#nosave').hidden = INBOX.ok;
-  const tr = $('#track-rework');
-  if (tr) tr.setAttribute('aria-pressed', String(!!(panel && panel.kind === 'notes' && panel.name === TRACK_REWORK_NOTE)));
   renderMessagesButton();
 }
 
@@ -928,10 +928,13 @@ function card(line, hits) {
   q ? el('div', { class: 'queued' }, `${q} queued`) : null);
 }
 
+/** the view a task's panel opens over: the track view stays, any other goes to the board */
+function taskView() { return view === 'track' ? 'track' : 'board'; }
+
 function openPanel(p) {
   panel = p;
   confirm = null;
-  if (p && p.kind === 'line') view = 'board';
+  if (p && p.kind === 'line') view = taskView();
   setHash();
   render();
   if (p && p.kind !== 'line') $('#panel').scrollTop = 0;

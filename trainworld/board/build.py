@@ -21,6 +21,7 @@ TW = HERE.parent
 sys.path.insert(0, str(TW / "tools"))
 
 import run_history  # noqa: E402
+import tasks as task_tool  # noqa: E402
 import twpaths  # noqa: E402
 
 AREAS = [
@@ -47,6 +48,9 @@ LINE_ORDER = ["you", "ready", "after"]   # "progress" and "upnext" list tasks, n
 UPDATES = {"track-stations": "Track and stations update", "scheduling-fares": "Scheduling and fares update"}
 UNSORTED = "not-sorted"
 DONE_DAYS = 7
+TRACK_LINES = ("track-rework", "track-simplify")   # the track rework view (T-5782)
+TRACK_SINCE = "2026-12-07"   # the split plan; closed track tasks from then on show as done
+CLOSED_RE = re.compile(r"^(.*?)\s*\((\d{4}-\d\d-\d\d)\):\s*(.*)$")   # an ARCHIVE.md entry: title (day): outcome
 
 TASK_RE = re.compile(r"^- (T-\d+)\b\s*(.*)$")
 PRI_RE = re.compile(r"^\[(P\d)\]\s*")
@@ -368,6 +372,7 @@ def main():
         "rebuildq": rebuild_queue(),
         "worktrees": worktrees(),
         "asks": read_asks(args.asks, warnings),
+        "track": track_view(task_out, Path(args.tasks).resolve().parent),
         "warnings": warnings,
     }
     archive = archive_entries(notes_index)
@@ -424,6 +429,23 @@ def archive_entries(index):
                 tid, text = m.group(1), raw[2:].strip()
                 out[tid] = {"text": text, "file": name, "notes": task_notes(tid, text, index)}
     return out
+
+
+def track_view(task_out, root):
+    """The track rework tab: its lines, the open ones with a fresh plan (tasks.py's own check), and those closed since
+    TRACK_SINCE, oldest first."""
+    r = task_tool.Root(str(root))
+    planned = [tid for tid, t in task_out.items() if t["line"] in TRACK_LINES and not task_tool.plan_problem(r, tid)]
+    done, seen = [], set()
+    for t in parse_tasks(read(root / "ARCHIVE.md") or ""):
+        m = CLOSED_RE.match(t["text"])
+        line = next((s for s in t["lines"] if s in TRACK_LINES), None)
+        if t["id"] in seen or t["id"] in task_out or not m or m.group(2) < TRACK_SINCE or not line:
+            continue
+        seen.add(t["id"])
+        done.append({"id": t["id"], "pri": t["pri"], "line": line, "text": m.group(1),
+                     "day": m.group(2), "outcome": m.group(3)})
+    return {"lines": list(TRACK_LINES), "since": TRACK_SINCE, "planned": planned, "done": done[::-1]}
 
 
 def write_json(path, obj):

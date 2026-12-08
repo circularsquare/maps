@@ -14,13 +14,13 @@
     <button id="v-board" type="button" aria-pressed="true">Board</button>
     <button id="v-requests" type="button" aria-pressed="false">Player requests</button>
     <button id="v-changelog" type="button" aria-pressed="false">Changelog</button>
+    <button id="v-track" type="button" aria-pressed="false">Track rework</button>
   </span>
   <input id="search" type="search" placeholder="Search lines and tasks" autocomplete="off" spellcheck="false">
   <button id="refresh" type="button">Refresh</button>
   <span id="built"></span>
   <span id="actions">
     <span id="nosave" hidden>Changes can't be saved until serve.py is restarted</span>
-    <button id="track-rework" type="button" aria-pressed="false">Track rework</button>
     <button id="msgs" type="button" aria-pressed="false">Messages</button>
     <button id="pad" type="button" hidden>Scratch pad</button>
     <button id="queued" type="button" hidden></button>
@@ -33,6 +33,7 @@
 <div id="grid-wrap"><div id="grid"></div></div>
 <section id="requests" hidden></section>
 <section id="changelog" hidden></section>
+<section id="track" hidden></section>
 <details id="warnings" hidden><summary></summary><ul></ul></details>
 <div id="grip" hidden></div>
 <aside id="panel" hidden></aside>
@@ -42,6 +43,7 @@
 <script src="board-requests.js"></script>
 <script src="board-changelog.js"></script>
 <script src="board-roadmap.js"></script>
+<script src="board-track.js"></script>
 <script src="board-boot.js"></script>
 </body>
 </html>

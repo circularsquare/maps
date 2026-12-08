@@ -11,6 +11,7 @@ function groupTitle(gid) {
 }
 
 function hashNow() {
+  if (view === 'track') return '#track';
   if (panel && panel.kind === 'line' && panel.task) return `#task/${panel.task}`;
   if (panel && panel.kind === 'closed') return `#task/${panel.id}`;
   if (panel && panel.kind === 'notes') return `#notes/${panel.name}`;
@@ -32,7 +33,8 @@ function applyHash() {
   const hash = decodeURIComponent(location.hash.slice(1));
   panel = null;
   view = 'board';
-  if (hash === 'changelog') {
+  if (hash === 'track') view = 'track';
+  else if (hash === 'changelog') {
     view = 'changelog';
     loadChangelog();
     loadRoadmap();
@@ -222,7 +224,7 @@ function flash(id) {
 function goTask(id) {
   saveScroll();
   if (DATA.tasks[id]) {
-    view = 'board';
+    view = taskView();
     panel = { kind: 'line', slug: DATA.tasks[id].line, task: id };
     confirm = null;
     flash(id);

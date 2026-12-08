@@ -102,7 +102,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   align-items: center;
   gap: 6px;
 }
-#msgs[aria-pressed="true"], #track-rework[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#msgs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #msgs.has-unread { border-color: var(--accent); }
 #msgs.has-need {
   border-color: var(--s-you);
@@ -927,3 +927,28 @@ body.col-dragging { cursor: col-resize; user-select: none; }
 .histbox .hkey span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .histbox .hkey i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .histbox .hkey em { color: var(--muted); font-style: normal; margin-left: 4px; }
+
+/* T-5782: the track rework view; cards in fixed grid places, the arrow layer under them */
+#track .tv-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 2px; }
+#track h2.section { font-size: 14px; font-weight: 700; }
+#track h2.section .n { color: var(--muted); font-weight: 400; font-size: 13px; }
+.tv-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; margin-bottom: 8px; }
+.tv-key span { display: inline-flex; align-items: center; gap: 5px; }
+.tv-key i { width: 3px; height: 12px; border-radius: 1px; background: var(--c); }
+.tv-band { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; align-items: start; margin-bottom: 10px; }
+.tv-past .card.task .ttl { -webkit-line-clamp: 1; color: var(--muted); }
+.tv-done.closed .ttl { font-style: italic; }
+#track .card.task .ttl { -webkit-line-clamp: 2; }
+#track .card.task .foot { display: none; }
+.tv-wrap { overflow-x: auto; padding-bottom: 8px; }
+.tv-graph { position: relative; display: grid; gap: 16px 14px; align-items: start; width: max-content; }
+.tv-graph > .card { position: relative; z-index: 1; }
+.tv-head { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0; }
+.tv-arrows { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible; }
+.tv-arrows path { fill: none; stroke: var(--muted); stroke-width: 1.2; opacity: 0.7; }
+.tv-arrows marker path { fill: var(--muted); stroke: none; opacity: 1; }
+.tv-tags { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.tv-plan.yes { color: var(--s-ready); font-weight: 700; }
+.tv-run { color: var(--s-progress); font-weight: 700; }
+.tv-wait { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.card.dim { opacity: 0.3; }
