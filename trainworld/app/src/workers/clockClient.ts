@@ -92,11 +92,12 @@ type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 /** One asker of a read waiting on the page. `live` false once its panel no longer wants the answer (closed, or
  * asking anew): it is then never answered, and a read no live asker wants is dropped unsent, so a reopened panel's
  * reads never wait behind a closed one's. */
-interface Asker { res: (d: Float64Array) => void; live: () => boolean; soon: boolean }
+interface Asker { res: (d: Float64Array) => void; live: () => boolean; soon: boolean; fresh: boolean }
 interface Waiting { q: ClockQ; askers: Asker[] }
 const always = () => true;
 const wanted = (h: Waiting) => h.askers.some((a) => a.live());
 const wantedSoon = (h: Waiting) => h.askers.some((a) => a.soon && a.live());
+const wantedFresh = (h: Waiting) => h.askers.some((a) => a.fresh && a.live());
 function addAsker(waits: Map<string, Waiting>, key: string, q: ClockQ, a: Asker) {
   const h = waits.get(key);
   if (h) h.askers.push(a);
@@ -109,8 +110,8 @@ function answer(h: Waiting, d: Float64Array) {
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page
  * instead, one in the worker at a time, and after each answer the next waits POLL_REST times the worker's own time
- * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. A question the page has never had
- * answered (a panel just opened) goes at once. */
+ * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. The rest paces repeats: a panel's first
+ * ask, `fresh` (ui/useClockQuery.ts `useFirstAsk`), goes at once (T-5631). */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "movePlanGroupCost", "lineCost"]);
@@ -259,9 +260,9 @@ export function markLegacyAsked() {
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
   current?.post({ kind: "achieve", got });
 }
-/** Ask the clock worker an inspector question (T-031); null before the worker is there. `live`: `ClockClient.query`. */
-export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = false, live?: () => boolean): Promise<Float64Array | null> {
-  return current ? current.query(q, soon, live) : Promise.resolve(null);
+/** Ask the clock worker an inspector question (T-031); null before the worker is there. `live`, `fresh`: `ClockClient.query`. */
+export function queryClock(q: Extract<ToClock, { kind: "query" }>["q"], soon = false, live?: () => boolean, fresh = false): Promise<Float64Array | null> {
+  return current ? current.query(q, soon, live, fresh) : Promise.resolve(null);
 }
 
 /** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"). */
@@ -1390,14 +1391,15 @@ export class ClockClient {
     }
     const held = [...this.heldReads.values()].filter(wanted);
     this.heldReads.clear();
-    for (const h of held) void this.query(h.q, wantedSoon(h), () => wanted(h)).then((d) => answer(h, d));
+    for (const h of held) void this.query(h.q, wantedSoon(h), () => wanted(h), wantedFresh(h)).then((d) => answer(h, d));
   }
   /** `soon`: a poll read past its rest (still behind the queued ones), for a count the player just changed. `live`: see
-   * `Asker` (a read that waits is then never answered once it turns false) */
-  query(q: ClockQ, soon = false, live = always): Promise<Float64Array> {
+   * `Asker` (a read that waits is then never answered once it turns false). `fresh`: a panel's first ask, so a poll read
+   * goes at once, taking along the same question waiting (a repeat waits its turn: `pollGoes`). */
+  query(q: ClockQ, soon = false, live = always, fresh = false): Promise<Float64Array> {
     if (this.holdsRead(q.what)) {
       return new Promise((res) => {
-        addAsker(this.heldReads, JSON.stringify(q), q, { res, live, soon });
+        addAsker(this.heldReads, JSON.stringify(q), q, { res, live, soon, fresh });
         if (!this.heldTimer) this.releaseHeld();
       });
     }
@@ -1407,20 +1409,24 @@ export class ClockClient {
     const same = key ? this.readsOut.get(key) : undefined;
     if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
     if (poll) this.dropUnwanted();
-    if (poll && (this.pollWait.has(key) || !this.pollGoes(key, soon, GROUND_POLLS.has(q.what)))) {
+    if (poll && !fresh && (this.pollWait.has(key) || !this.pollGoes(key, soon, GROUND_POLLS.has(q.what)))) {
       return new Promise((res) => {
-        addAsker(this.pollWait, key, q, { res, live, soon });
+        addAsker(this.pollWait, key, q, { res, live, soon, fresh });
         this.pumpPolls();
       });
     }
-    return this.sendQuery(q, key, poll);
+    const queued = poll ? this.pollWait.get(key) : undefined;
+    if (queued) this.pollWait.delete(key);
+    const p = this.sendQuery(q, key, poll);
+    if (queued) void p.then((d) => answer(queued, d.slice()));
+    return p;
   }
   private sendQuery(q: ClockQ, key: string, poll: boolean): Promise<Float64Array> {
     const seq = ++this.seq;
     this.post({ kind: "query", seq, q });
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
-    if (poll) this.pollsOut.set(seq, { at, key, ground: GROUND_POLLS.has(q.what) });
+    if (poll) this.pollsOut.set(seq, { at, ground: GROUND_POLLS.has(q.what) });
     const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
     if (key) {
       const read = { posts: this.posts, p };
@@ -1436,16 +1442,12 @@ export class ClockClient {
     for (const [key, h] of this.pollWait) if (!wanted(h)) this.pollWait.delete(key);
   }
   /** poll reads sent and not answered, by seq: when each was sent, and its question */
-  private pollsOut = new Map<number, { at: number; key: string; ground: boolean }>();
-  /** questions answered before: a question new to the page (a panel just opened) skips the rest */
-  private pollSeen = new Set<string>();
+  private pollsOut = new Map<number, { at: number; ground: boolean }>();
   /** no poll read before this time (performance.now), after the last one's answer */
   private pollRestUntil = 0;
   private pollTimer = 0;
-  /** a poll read may go: a question never answered at once; else none other in flight and the rest over (`soon` skips
-   * the rest) */
+  /** a refresh may go: none other in flight and the rest over (`soon` skips the rest); a `fresh` read never asks */
   private pollGoes(key: string, soon: boolean, ground: boolean): boolean {
-    if (!this.pollSeen.has(key)) return true;
     const now = performance.now();
     for (const [seq, r] of this.pollsOut) if (now - r.at > POLL_LOST_MS) this.pollsOut.delete(seq);
     return ![...this.pollsOut.values()].some((r) => ground || !r.ground) && (soon || now >= this.pollRestUntil) && (this.pollWait.size === 0 || this.pollWait.has(key));
@@ -1474,7 +1476,6 @@ export class ClockClient {
     const r = this.pollsOut.get(seq);
     if (!r) return;
     this.pollsOut.delete(seq);
-    this.pollSeen.add(r.key);
     const cost = ms ?? Math.min(performance.now() - r.at, POLL_REST_MAX_MS);
     this.pollRestUntil = Math.max(this.pollRestUntil, performance.now() + Math.min(POLL_REST_MAX_MS, POLL_REST * cost));
     this.pumpPolls();

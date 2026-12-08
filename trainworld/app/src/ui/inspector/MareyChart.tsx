@@ -21,7 +21,7 @@ import type { LineInput, LineStats } from "../../game/types";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
-import { useClockQuery } from "../useClockQuery";
+import { useClockQuery, useFirstAsk } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
 import { lineTrips, type LineTrip } from "./lineTrips";
 import { profileRun } from "../../map/profiles";
@@ -173,10 +173,12 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   })();
   const otherNums = useMemo(() => (otherKey ? otherKey.split(",").map(Number) : []), [otherKey]);
   const [otherAnswer, setOtherAnswer] = useState<{ base: number; byLine: Map<number, Trip[]> } | null>(null);
+  const firstOthers = useFirstAsk();
   useEffect(() => {
     if (!otherNums.length) { setOtherAnswer(null); return; }
     let on = true;
-    void Promise.all(otherNums.map((o) => queryClock({ what: "lineTrips", line: o, t0: win.t0, t1: win.t1 }, false, () => on))).then((ds) => {
+    const fresh = firstOthers();
+    void Promise.all(otherNums.map((o) => queryClock({ what: "lineTrips", line: o, t0: win.t0, t1: win.t1 }, false, () => on, fresh))).then((ds) => {
       if (!on) return;
       const byLine = new Map<number, Trip[]>();
       ds.forEach((d, i) => { if (d) byLine.set(otherNums[i], tripsOf(d)); });

@@ -1,20 +1,35 @@
 // Asking the clock worker an inspector question and keeping the last answer in a panel.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { queryClock } from "../workers/clockClient";
 
 export type ClockQuery = Parameters<typeof queryClock>[0];
+
+const UNASKED = {};
+/** `queryClock`'s `fresh` for a panel's asks: the returned check, called as a read is sent, is true for the first ask
+ * since mounting and the first after `target` changes. Marked when sent, not when answered, so asks again before
+ * the first answer (the clock or the riders moving while trips calculate) wait their turn instead of each going at
+ * once (T-5631). */
+export function useFirstAsk(): (target?: unknown) => boolean {
+  const last = useRef<unknown>(UNASKED);
+  return (target) => {
+    const first = last.current !== target;
+    last.current = target;
+    return first;
+  };
+}
 
 /** The worker's answer to `req`, parsed, asked again when `deps` change; null until it comes (and
  * with a null `req`). A newer ask drops an older answer still on its way. The last answer stays
  * while the next is awaited, unless `reset`: then the panel is null in between. */
 export function useClockQuery<T>(req: ClockQuery | null, deps: unknown[], parse: (d: Float64Array) => T, reset = false): T | null {
   const [value, set] = useState<T | null>(null);
+  const first = useFirstAsk();
   useEffect(() => {
     if (!req) return;
     let on = true;
     if (reset) set(null);
-    void queryClock(req, false, () => on).then((d) => { if (on && d) set(parse(d)); });
+    void queryClock(req, false, () => on, first()).then((d) => { if (on && d) set(parse(d)); });
     return () => { on = false; };
   }, deps);
   return value;

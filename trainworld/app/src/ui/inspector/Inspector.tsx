@@ -25,11 +25,11 @@ export function Inspector() {
   else if (s.kind === "line") body = <LineInspector key={s.line} id={s.line} />;
   else if (s.kind === "group") body = <GroupInspector key={s.group} group={s.group} />;
   else if (s.kind === "busStop") body = <BusStopInspector stop={s.stop} at={s.at} />;
-  else if (s.kind === "station") body = <StationInspector id={s.station} />;
+  else if (s.kind === "station") body = <StationInspector key={s.station} id={s.station} />;
   else if (s.kind === "building") body = <BuildingInspector key={s.id} id={s.id} />;
   else if (s.kind === "train") body = <TrainInspector line={s.line} profile={s.profile} dep={s.dep} />;
   else if (s.kind === "track") body = <TrackInspector edge={s.edge} />;
-  else if (s.kind === "junction") body = <JunctionInspector node={s.node} />;
+  else if (s.kind === "junction") body = <JunctionInspector key={s.node} node={s.node} />;
   else if (s.kind === "commuters") body = <CommutersInspector />;
   else if (s.kind === "city") body = <CityInspector key={s.city} id={s.city} />;
   else if (s.kind === "world") body = <AllCitiesView />;

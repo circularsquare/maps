@@ -482,10 +482,11 @@ Web first, so it can be shared as a link.
 - **Edits never queue behind polling** [T-3801, `ClockClient.query`]: the clock worker answers its messages one at
   a time, in order, so an edit waits behind every read sent before it and behind whatever the worker does on its own
   clock. A read a panel asks again as the clock, the network or the riders change (`POLL_READS`; anything new that
-  asks on a timer or on every world joins it) waits on the page: one question already answered before is in the
-  worker at a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so such
-  repeats take at most a third of the worker. A question the page has never had answered (a panel just opened) goes
-  at once. The target for anything new that the worker answers again and again, or runs on its own clock, is under
+  asks on a timer or on every world joins it) waits on the page: one such repeat is in the worker at
+  a time, and after each answer the next waits twice the worker's own time for it (at most 3 s), so repeats take at
+  most a third of the worker. A panel's first ask since it opened or changed target (`fresh`, `useFirstAsk`, T-5631)
+  goes at once, whichever panel was open before; its later asks are repeats, answered yet or not. The target for
+  anything new that the worker answers again and again, or runs on its own clock, is under
   about 0.2 s on the biggest saves (the 2,647-station save in notes/T-3801.md), or split so edits can come between
   its parts. The hour turning sends only what is new, the next hour's slice, its trips and its boarding hour a task
   each, and never works out the boarding account there: an account out of date goes on in its steps (T-3804). A

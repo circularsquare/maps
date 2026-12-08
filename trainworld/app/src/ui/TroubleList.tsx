@@ -22,8 +22,8 @@ import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
 import { reversalsOf } from "../map/reversalMarks";
-import { queryClock } from "../workers/clockClient";
 import { locateLine, locateStation } from "./locate";
+import { useClockQuery } from "./useClockQuery";
 import { vehicleOf } from "./inspector/schedule";
 import { crowdingShown } from "./inspector/CrowdingPanel";
 import { Chip, Icon } from "./widgets";
@@ -68,7 +68,7 @@ const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
 const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
 
-function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item[] {
+function itemsOf(w: WorldView, level: number, day: Map<string, LineToday> | null): Item[] {
   const out: Item[] = [];
   for (const l of w.save.lines) {
     if (!l.stops.length) {
@@ -85,7 +85,7 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
         value: <span class="crowd-bad"><Icon.alert /></span>, tip, go: goLine(l) });
       continue;
     }
-    const d = st.status === "running" ? day.get(l.id) : undefined;
+    const d = st.status === "running" ? day?.get(l.id) : undefined;
     const vehicle = vehicleOf(st);
     if (!d) continue;
     const wanted = d.came;
@@ -154,15 +154,10 @@ function TroubleList() {
 
 function Trouble({ w }: { w: WorldView }) {
   const hour = clock.hour.value, level = clock.period.value, acct = accountVersion.value;
-  const [day, setDay] = useState<Map<string, LineToday>>(new Map());
-  const [open, setOpen] = useState(readOpen);
   // the past 24 hours once a game hour and when the riders are worked out again, not the panels'
   // four times a second
-  useEffect(() => {
-    let live = true;
-    void queryClock({ what: "today" }, false, () => live).then((d) => { if (live && d) setDay(readToday(d)); });
-    return () => { live = false; };
-  }, [hour, acct]);
+  const day = useClockQuery({ what: "today" }, [hour, acct], readToday);
+  const [open, setOpen] = useState(readOpen);
   const items = useMemo(() => itemsOf(w, level, day), [w, level, day, display.value.placeLineOrder]);
   // the map's attribution sits left of the button, whatever its width (a count of 10+ is wider)
   const btn = useRef<HTMLButtonElement>(null);
