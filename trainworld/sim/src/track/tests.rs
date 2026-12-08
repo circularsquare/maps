@@ -1607,7 +1607,7 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
     let j = node(&mut w, 3000.0, 0.0, 0);
     let m = node(&mut w, 6000.0, 0.0, 0);
     let br = node(&mut w, 5000.0, 1500.0, 0);
-    let e0 = edge(&mut w, x, t, &[], 0).unwrap();
+    let e0 = if x_station { edge(&mut w, x, t, &[], 0).unwrap() } else { single(&mut w, x, t, &[], 0).unwrap() };
     let e1 = edge(&mut w, t, j, &[], 0).unwrap();
     edge(&mut w, j, m, &[], 0).unwrap();
     edge(&mut w, j, br, &[(3400.0, 0.0)], 0).unwrap();
@@ -1616,20 +1616,22 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
             station(&mut w, n, 200);
         }
     }
-    // T-5049: real loops only — lay real built turnback crossovers near X (on X--T) and near T (on T--J) so trains
-    // reverse physically on short two-way stubs while X--T and T--J keep full double-track capacity.
-    for n in [x, t] {
-        if w.net.is_station(n) {
-            let mut sd = w.net.station_data(n).unwrap();
-            sd.at = crate::track::net::PlatformsAt(vec![
-                crate::track::net::PlatformAt::Slot(0),
-                crate::track::net::PlatformAt::Slot(1),
-            ]);
-            w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
+    // T-5049: real loops only — lay real built turnback crossovers near X (on X--T) and near T (on T--J) when X is a
+    // station. When X is a bare headshunt, X--T is a single-track headshunt with no spurious crossover switches.
+    if x_station {
+        for n in [x, t] {
+            if w.net.is_station(n) {
+                let mut sd = w.net.station_data(n).unwrap();
+                sd.at = crate::track::net::PlatformsAt(vec![
+                    crate::track::net::PlatformAt::Slot(0),
+                    crate::track::net::PlatformAt::Slot(1),
+                ]);
+                w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
+            }
         }
+        crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e0, true);
+        crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e1, true);
     }
-    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e0, true);
-    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e1, true);
     (w, [x, t, j, m, br])
 }
 
@@ -1666,10 +1668,15 @@ fn a_line_reversing_at_a_mid_stop_runs() {
     let mon = 86400.0; // a weekday (T-1720)
     let trips = w.svc.trips(&w.net, mon + 8.0 * 3600.0, mon + 9.0 * 3600.0);
     assert_eq!(trips.iter().filter(|x| x.line == l && x.dep >= mon + 8.0 * 3600.0).count(), 12);
-    // A path that turns back at a station it does not stop at is refused.
+    // A path never turns back at a station it does not stop at: without T among its stops, the line
+    // reverses right past J on two-way J - T instead (T-5543; it was refused before).
     let mut d = w.net.line_data(l).unwrap();
     d.stops = vec![br, m];
-    assert!(w.apply(Op::Line { id: l, data: Some(d) }).is_err());
+    w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+    let path = w.net.line_path(l).to_vec();
+    let stops = w.net.line_stops(l).to_vec();
+    assert_eq!(w.net.shunts(w.net.shunt_m(&stops), &stops, &path).len(), 1, "{path:?}");
+    assert!(w.net.path_reversals(&path).iter().all(|&k| w.net.shunt_at(&stops, &path, k)), "{path:?}");
 }
 
 #[test]
@@ -1756,12 +1763,34 @@ fn reversing_lines_save_round_trip() {
 /// twice without stopping; it stands the turnaround there, as at a stop.
 #[test]
 fn a_line_reversing_at_a_bare_track_end_runs() {
-    let (mut w, [x, t, _, m, br]) = reversal_fixture_with(false);
+    let mut w = world();
+    let x = node(&mut w, -3000.0, 0.0, 0);
+    let t = node(&mut w, 0.0, 0.0, 0);
+    let j = node(&mut w, 3000.0, 0.0, 0);
+    let m = node(&mut w, 6000.0, 0.0, 0);
+    let br = node(&mut w, 5000.0, 1500.0, 0);
+    let e0 = edge(&mut w, x, t, &[], 0).unwrap();
+    edge(&mut w, t, j, &[], 0).unwrap();
+    edge(&mut w, j, m, &[], 0).unwrap();
+    edge(&mut w, j, br, &[(3400.0, 0.0)], 0).unwrap();
+    for n in [t, m, br] {
+        station(&mut w, n, 200);
+    }
+    // One-way stub crossover near X so trains turn at bare end X via stub turn while X--T keeps double-track capacity.
+    {
+        let mut api = crate::track::wasm::TrackApi::new(-73.985, 40.758, w.net.right_hand);
+        api.set_cash(1e9);
+        std::mem::swap(&mut api.w, &mut w);
+        let slots = if api.w.net.right_hand { [0, 1] } else { [1, 0] };
+        let plan = api.plan_crossover(e0, [250.0, 420.0], slots, 3, true).expect("headshunt crossover");
+        assert_eq!(api.run_free(Op::Batch(plan.ops), false), 0, "{}", api.issue_text());
+        std::mem::swap(&mut api.w, &mut w);
+    }
     let l = line(&mut w, &[br, m], [3.0, 6.0, 8.0]);
     assert!(w.net.check_line(l).is_ok());
     let path = w.net.line_path(l).to_vec();
     assert_eq!(w.net.path_reversals(&path).len(), 1);
-    assert!(w.net.stop_reversals(&path).is_empty());
+    assert!(w.net.stop_reversals(w.net.line_stops(l), &path).is_empty());
     assert_eq!(w.net.turn_count(l, w.net.line_stops(l), &path), 1, "a reroute may not add one");
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running);

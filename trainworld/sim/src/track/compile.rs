@@ -93,6 +93,18 @@ pub struct NodeTracks {
     /// At a station, every arriving end to every leaving end on its side (a line may reverse there onto another
     /// branch, as it always could); at a bare end, each track to its partner. Nowhere else.
     pub turns: Vec<(u8, u8)>,
+    /// T-5543: (arriving track end, leaving track end) of `moves` a train may run in on to reverse partway (a shunt,
+    /// `shunt.rs`): at a switch that is no station or track end, onto built two-way track that leads back to another end
+    /// on the arriving side, never onto a busway, nor onto tram track from rail.
+    pub shunts: Vec<(u8, u8)>,
+}
+
+/// Which rows of a node's table (`NodeTracks`) `Network::rows_from` reads.
+#[derive(Clone, Copy)]
+enum Rows {
+    Moves,
+    Turns,
+    Shunts,
 }
 
 /// The derived graph (`Network::dg`).
@@ -518,7 +530,7 @@ impl Network {
     // ---- nodes
 
     pub fn node_compiled(&self, n: u32) -> &NodeTracks {
-        static NONE: NodeTracks = NodeTracks { ends: vec![], moves: vec![], turns: vec![] };
+        static NONE: NodeTracks = NodeTracks { ends: vec![], moves: vec![], turns: vec![], shunts: vec![] };
         self.dg.nodes.get(n as usize).unwrap_or(&NONE)
     }
 
@@ -648,6 +660,20 @@ impl Network {
                     });
                 }
             }
+        }
+        if !station && !bare {
+            // (a switch: `h` leads back to an end on the arriving side other than the one arrived by)
+            let edge_of = |u: u8| p.end[nt.ends[u as usize].port as usize] >> 1;
+            nt.shunts = nt
+                .moves
+                .iter()
+                .copied()
+                .filter(|&(a, h)| {
+                    let (x, eh) = (&nt.ends[h as usize], edge_of(h));
+                    x.arrive && x.leave && self.edge_built[eh as usize] && !self.edge_busway(eh) && (!self.edge_tram(eh) || self.edge_tram(edge_of(a)))
+                        && nt.moves.iter().any(|&(h2, b)| h2 == h && b != a)
+                })
+                .collect();
         }
         self.dg.nodes[i] = nt;
     }
@@ -1005,12 +1031,21 @@ impl Network {
     /// compiled moves, with each entry's derived edge and the index of the piece end it leaves by (nothing at a cut:
     /// `cut_from`).
     pub(super) fn table_from(&self, p: PathEntry, d: u32, turns: bool) -> impl Iterator<Item = (PathEntry, usize, u32)> + '_ {
+        self.rows_from(p, d, if turns { Rows::Turns } else { Rows::Moves })
+    }
+
+    /// `table_from` over the node table's `rows`.
+    fn rows_from(&self, p: PathEntry, d: u32, rows: Rows) -> impl Iterator<Item = (PathEntry, usize, u32)> + '_ {
         let t = self.d_track(d);
         let (node, port) = self.arrive_at(p);
         let nt = self.node_compiled(node);
         let from = port.and_then(|port| nt.ends.iter().position(|x| x.track == t && x.port as usize == port));
         let ports = &self.node_ports[node as usize];
-        let table = if turns { &nt.turns } else { &nt.moves };
+        let table = match rows {
+            Rows::Moves => &nt.moves,
+            Rows::Turns => &nt.turns,
+            Rows::Shunts => &nt.shunts,
+        };
         table.iter().filter(move |m| Some(m.0 as usize) == from).filter_map(move |&(_, b)| {
             let y = &nt.ends[b as usize];
             // a train leaves through end a on the track's a to b way, on the part at that end
@@ -1078,6 +1113,18 @@ impl Network {
     /// Whether a train may turn back from path entry `p` into `q` at their node: a turn move the node's table holds.
     pub fn turn_ok(&self, p: PathEntry, q: PathEntry) -> bool {
         self.turns_from(p).any(|(x, _)| x == q)
+    }
+
+    /// T-5543: the entries a train arriving on `p` may run in on to reverse partway past their switch (the node's
+    /// `shunts`; `shunt.rs` says how far in).
+    pub fn shunts_from(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        self.table_d(p).into_iter().flat_map(move |d| self.rows_from(p, d, Rows::Shunts)).map(|(q, ..)| q)
+    }
+
+    /// Whether the reversal of a run over `stops` along `path` between `path[k - 1]` and `path[k]` needs no stop: at a
+    /// track end, by a stub move, or a shunt past a switch (`shunt_at`).
+    pub fn free_turn(&self, stops: &[u32], path: &[PathEntry], k: usize) -> bool {
+        self.turn_end(self.path_nodes(path[k]).0) || self.stub_move_ok(path[k - 1], path[k]) || self.shunt_at(stops, path, k)
     }
 
     /// Whether any track of node `n` runs through it from its piece end `i` to its piece end `j`.

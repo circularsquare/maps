@@ -20,6 +20,8 @@ pub struct StopNodes {
     /// Per node after the first, the path entry arriving there: `arr[j]` also leaves node `j`.
     pub arr: Vec<PathEntry>,
     pub off: Vec<f64>,
+    /// The stops it was made for: a reversal at the end of a shunt's track is a shunt only at none of them (`shunt_at`).
+    pub stops: Vec<u32>,
 }
 
 impl StopNodes {
@@ -80,8 +82,8 @@ impl Network {
     /// A path's nodes (`path_nodes`, so every station it passes, an anchor too, T-4037), as `match_run` and the stop
     /// tools read them: the nodes, each node's place (`at`, the same), per node after the first the path entry
     /// arriving there (`arr`), and each node's distance along the path from the first, m (`off`).
-    pub fn stop_nodes_for(&self, path: &[PathEntry], _stops: &[u32]) -> StopNodes {
-        let mut sn = StopNodes::default();
+    pub fn stop_nodes_for(&self, path: &[PathEntry], stops: &[u32]) -> StopNodes {
+        let mut sn = StopNodes { stops: stops.to_vec(), ..Default::default() };
         let Some(&p0) = path.first() else { return sn };
         sn.nodes.push(self.path_nodes(p0).0);
         sn.at.push(0);
@@ -97,7 +99,7 @@ impl Network {
 
     /// `stop_reversals` of `path` as places in its stop nodes `sn` (`stop_nodes_for`).
     pub fn stop_turns(&self, sn: &StopNodes, path: &[PathEntry]) -> Vec<usize> {
-        self.stop_reversals(path).into_iter().map(|k| sn.at[k]).collect()
+        self.stop_reversals(&sn.stops, path).into_iter().map(|k| sn.at[k]).collect()
     }
 
     /// `path_reversals` of `path` as places in its stop nodes `sn`.

@@ -19,7 +19,11 @@ pub(crate) fn turn_holds(net: &Network, p: DEntry) -> bool {
 /// in (`dirs`: bit 0 a to b, bit 1 b to a; 0 where not known, which counts a stub turn's leg as used both ways). Used
 /// both ways it is single track unless it is terminal throat (`throat`); used one way, any track of a 2+ track piece is
 /// held one way (such as the far half of a piece past an anchor terminus whose old turnback set its slot two-way).
+/// `SHUNT` in `dirs`: a train reverses on it in a shunt, which no turnaround elsewhere holds, so it is single track.
 pub(crate) fn section_directed(net: &Network, k: u32, dirs: u8) -> bool {
+    if dirs & SHUNT != 0 {
+        return false;
+    }
     if dirs & 3 == 3 || (dirs == 0 && net.stub_leg_d(k)) {
         return throat(net, k);
     }
@@ -27,8 +31,16 @@ pub(crate) fn section_directed(net: &Network, k: u32, dirs: u8) -> bool {
     net.d_directed(k) || throat(net, k) || (dirs != 0 && net.edge_ok(e) && net.edge_tracks[e as usize] >= 2)
 }
 
-/// Each key's `dirs` bitmask (bit 0 a to b, bit 1 b to a) for `section_directed`, from `occ` (key, line, run, seg),
-/// `keys` its sorted unique keys, and `dir` an occurrence's direction (0 a to b, 1 b to a).
+/// `section_directed`'s `dirs` bit for a key a train shunts on (T-5543).
+pub(crate) const SHUNT: u8 = 4;
+
+/// How `run`'s entry `i` uses its key, for `use_dirs`: 0 a to b, 1 b to a, 2 a shunt's leg.
+pub(crate) fn use_dir(run: &crate::track::service::Run, i: usize) -> u32 {
+    if run.shunt_leg(i).is_some() { 2 } else { run.segs[i].dir() }
+}
+
+/// Each key's `dirs` bitmask (bit 0 a to b, bit 1 b to a, `SHUNT`) for `section_directed`, from `occ` (key, line, run,
+/// seg), `keys` its sorted unique keys, and `dir` an occurrence's direction (0 a to b, 1 b to a, 2 a shunt's leg).
 pub(crate) fn use_dirs(occ: &[(u32, u32, u8, u32)], keys: &[u32], dir: impl Fn(&(u32, u32, u8, u32)) -> u32) -> Vec<u8> {
     let mut out = vec![0u8; keys.len()];
     for o in occ {

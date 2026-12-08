@@ -356,11 +356,12 @@ impl TrackApi {
             return vec![];
         }
         let path = n.line_path(id);
+        let wins = n.line_windows(id, path);
         crate::track::net::app_groups(path)
             .into_iter()
             .flat_map(|r| {
                 let len = n.edge_len.get(path_edge(path[r.start]) as usize).copied().unwrap_or(0.0).max(1e-9);
-                let (a, b) = path[r].iter().map(|&p| n.path_window(p).unwrap_or((0.0, len))).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), w| (a.min(w.0), b.max(w.1)));
+                let (a, b) = wins[r].iter().map(|w| w.unwrap_or((0.0, len))).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), w| (a.min(w.0), b.max(w.1)));
                 [(a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0)]
             })
             .collect()

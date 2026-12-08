@@ -394,13 +394,15 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
                 }
                 let run_revs = |hops: &[(u32, u32, Vec<PathEntry>)]| -> (usize, usize) {
                     let full: Vec<PathEntry> = hops.iter().flat_map(|(_, _, p)| p.iter().copied()).collect();
+                    let stops: Vec<u32> = hops.iter().flat_map(|&(a, b, _)| [a, b]).collect();
                     let revs = net.path_reversals(&full).len();
-                    let v_turns = full
-                        .windows(2)
-                        .filter(|w| {
-                            crate::track::net::path_edge(w[0]) == crate::track::net::path_edge(w[1])
-                                && crate::track::net::path_dir(w[0]) == 1 - crate::track::net::path_dir(w[1])
-                                && !net.turn_ok(w[0], w[1])
+                    let v_turns = (1..full.len())
+                        .filter(|&k| {
+                            let (a, b) = (full[k - 1], full[k]);
+                            crate::track::net::path_edge(a) == crate::track::net::path_edge(b)
+                                && crate::track::net::path_dir(a) == 1 - crate::track::net::path_dir(b)
+                                && !net.turn_ok(a, b)
+                                && !net.shunt_at(&stops, &full, k)
                         })
                         .count();
                     (revs, v_turns)

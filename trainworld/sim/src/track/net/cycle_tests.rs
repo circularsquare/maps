@@ -201,7 +201,7 @@ fn t5415_settle_cap_per_call() {
     let net = &a.w.net;
     let back = [e, w];
     let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, exact: [&[], &[]], fresh: &[], lap: LapRules::default() };
-    let mut pass = Pass::new(net, &c, usize::MAX, false, true, false).unwrap();
+    let mut pass = Pass::new(net, &c, usize::MAX, net.shunt_m(c.runs[0]), false, true, false).unwrap();
     for s in net.cycle_starts(w) {
         pass.search(s, None, &[], f64::INFINITY);
     }

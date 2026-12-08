@@ -536,7 +536,7 @@ impl Network {
                 let order = self.line_stops(l).to_vec();
                 // a saved path the track no longer runs (against a way set since) would split the station as it ran then
                 let path = self.line_path(l);
-                let runs_now = path.iter().all(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.entry_d(p).is_some()) && path.windows(2).all(|w| self.steps_on(w[0], w[1]));
+                let runs_now = path.iter().all(|&p| self.edge_ok(crate::track::net::path_edge(p)) && self.entry_d(p).is_some()) && (1..path.len()).all(|k| self.steps_on_at(path, k));
                 let refilled = crate::track::runs::autofill(self, runs, &order, self.line_one_way[i], runs_now.then_some(path));
                 if refilled != self.line_runs[i] {
                     self.line_ones[i] = crate::track::runs::ones_of(self, &refilled, self.line_one_way[i]);

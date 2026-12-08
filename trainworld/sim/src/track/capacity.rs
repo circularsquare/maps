@@ -526,7 +526,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
     keys.dedup();
     // Per key, a hash of its (line, run) set and direction bitmask: sections join where the set does not change.
     let mut sig = vec![0u64; keys.len()];
-    let dirs = super::throat::use_dirs(&occ, &keys, |o| lines[o.1 as usize].runs[o.2 as usize].segs[o.3 as usize].dir());
+    let dirs = super::throat::use_dirs(&occ, &keys, |o| super::throat::use_dir(&lines[o.1 as usize].runs[o.2 as usize], o.3 as usize));
     {
         let mut k = 0;
         let mut prev = (u32::MAX, u8::MAX);
@@ -728,9 +728,9 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                     continue;
                 }
                 if net.d_turns_back(run.segs[k - 1], run.segs[k]) {
-                    // T-797: reversing partway turns as a line's end does; a run end's turn is held at the run end.
+                    // T-797: reversing partway turns as a line's end does, a run end's turn at the run end, a shunt on `h` (`throat::SHUNT`).
                     let stand = run.stop_idx.iter().position(|&s| s as usize == k).map(|j| run.stop_s[j])
-                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3).map(|x| x.1));
+                        .or_else(|| run.ends.iter().find(|x| x.0 as usize == k && !x.3 && !run.shunts.contains(&x.0)).map(|x| x.1));
                     if let Some(stand) = stand {
                         let at = stand - (net.platform_len(n) as f64).max(ls.train_len) - HOLD_MARGIN_M;
                         turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, &mut term);
@@ -857,7 +857,7 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
         }
         for (own, s_own, other, s_other) in [(c.e1, c.s1, c.e2, c.s2), (c.e2, c.s2, c.e1, c.s1)] {
             // T-4032: of a track cut inside its piece, only the part the crossing lies on
-            let along = |o: &PieceUse, s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let along = |o: &PieceUse, s: f64| lines[o.2 as usize].runs[o.3 as usize].along(net, o.4 as usize, s);
             // T-3032: a tram yields to a train at a flat crossing. The train's resource is not loaded by
             // trams (none is built if only trams cross it); the tram's is loaded by every train pass at
             // the train's own figure, on top of its own passes at the tram's.
@@ -1163,7 +1163,7 @@ fn build_crossover_diamonds(
             (d.e1, d.s1, d.track1.0, d.e2, d.s2, d.track2.0),
             (d.e2, d.s2, d.track2.0, d.e1, d.s1, d.track1.0),
         ] {
-            let along = |o: &PieceUse, s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let along = |o: &PieceUse, s: f64| lines[o.2 as usize].runs[o.3 as usize].along(net, o.4 as usize, s);
             let (fam_own, fam_other) = (net.edge_kind[own as usize].spec().family, net.edge_kind[other as usize].spec().family);
             if fam_own == 0 && fam_other != 0 {
                 continue;

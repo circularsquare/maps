@@ -235,7 +235,7 @@ impl TrackApi {
         if from >= n || (loop_ends > 0 && (from == 0 || from == n - 1)) {
             return vec![];
         }
-        let old_turns = turn_nodes(net, &d.path);
+        let old_turns = turn_nodes(net, stops, &d.path);
         let rules = d.rules(line);
         let mut memo = HopMemo::of(net.stops_tram(stops));
         let mut out = vec![0.0; n + 1];
@@ -250,7 +250,7 @@ impl TrackApi {
                 continue;
             }
             let Some(path) = route_memo(net, &trial, &mut memo, rules) else { continue };
-            let turns = turn_nodes(net, &path);
+            let turns = turn_nodes(net, &trial, &path);
             let adds_rev = turns.len() > old_turns.len() || turns.iter().any(|t| !old_turns.contains(t));
             out[gap] = if adds_rev { 2.0 } else { 1.0 };
         }
@@ -723,7 +723,7 @@ impl TrackApi {
             return vec![];
         }
         let path = net.line_path(line);
-        let len: f64 = path.iter().map(|&p| net.path_window(p).map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
+        let len: f64 = path.iter().zip(net.line_windows(line, path)).map(|(&p, w)| w.map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
         // the very ops `construct_line` runs (`links.rs` `line_parts` for a rail line, through `construct_ops`), so the
         // stops' whole stations and the MovePlan groups the line touches count as Construct counts them
         let mut edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
@@ -833,7 +833,7 @@ impl TrackApi {
         let Some(line_d) = net.line_data(line) else { return vec![] };
         let stops = net.line_stops(line);
         let old = net.line_path(line);
-        let old_turns = turn_nodes(net, old);
+        let old_turns = turn_nodes(net, stops, old);
         let reach = reachable_from(net, stops);
         let base_tram = net.stops_tram(stops);
         let mut one_way_cache: Option<(Vec<bool>, bool)> = None;
@@ -856,7 +856,7 @@ impl TrackApi {
                     None if self.train_kept_off(stops, n) => (9.0, -1.0),
                     None if self.one_way_blocks_cached(stops, n, base_tram, &mut one_way_cache) => (11.0, -1.0),
                     None => (3.0, -1.0),
-                    Some((_, path)) => match turn_nodes(net, &path).into_iter().find(|t| !old_turns.contains(t)) {
+                    Some((new, path)) => match turn_nodes(net, &new, &path).into_iter().find(|t| !old_turns.contains(t)) {
                         Some(t) => (4.0, t as f64),
                         None if old.is_empty() || path.windows(old.len()).any(|w| w == old) => (1.0, -1.0),
                         None => (2.0, -1.0),

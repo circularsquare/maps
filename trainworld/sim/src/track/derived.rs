@@ -478,24 +478,12 @@ impl Network {
     /// The chainage of piece position `s` as an offset along entry `x` from where it starts, where `x`'s window
     /// holds it (from its start, up to but not including its end unless it reaches the piece's end).
     pub fn d_along(&self, x: DEntry, s: f64) -> Option<f64> {
-        let (a, b, whole) = self.d_window(x.edge());
-        let len = self.edge_len[self.d_piece(x.edge()) as usize];
-        if whole {
-            return Some(if x.dir() == 0 { s } else { len - s });
-        }
-        let inside = s >= a && (s < b || (b >= len && s <= b));
-        inside.then(|| if x.dir() == 0 { s - a } else { b - s })
+        along_in(self.d_window(x.edge()), x.dir(), self.edge_len[self.d_piece(x.edge()) as usize], s)
     }
 
     /// The piece chainage (from its a end) `off` metres along entry `x` from where it starts.
     pub fn d_piece_s(&self, x: DEntry, off: f64) -> f64 {
-        let (a, b, whole) = self.d_window(x.edge());
-        match (whole, x.dir()) {
-            (true, 0) => off,
-            (true, _) => b - off,
-            (false, 0) => a + off,
-            (false, _) => b - off,
-        }
+        piece_s_in(self.d_window(x.edge()), x.dir(), off)
     }
 
     /// A run turns back from `x` into `y` at their node (`turns_back`): at a cut, onto the same part the other way.
@@ -528,6 +516,20 @@ impl Run {
     pub fn piece_path(&self, net: &Network) -> Vec<PathEntry> {
         self.segs.iter().map(|&x| net.d_path_entry(x)).collect()
     }
+}
+
+/// The piece chainage (from its a end) `off` m along an entry running `dir` over window `w` (`Network::d_window`) from
+/// where it starts.
+pub fn piece_s_in(w: (f64, f64, bool), dir: u32, off: f64) -> f64 {
+    if dir == 0 { w.0 + off } else { w.1 - off }
+}
+
+/// Piece chainage `s` as an offset along an entry running `dir` over window `w` of a piece `len` m long, where the window
+/// holds it (from its start, up to but not including its end unless it reaches the piece's end).
+pub fn along_in(w: (f64, f64, bool), dir: u32, len: f64, s: f64) -> Option<f64> {
+    let (a, b, whole) = w;
+    let inside = whole || (s >= a && (s < b || (b >= len && s <= b)));
+    inside.then(|| if dir == 0 { s - a } else { b - s })
 }
 
 #[cfg(test)]

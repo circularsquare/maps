@@ -834,9 +834,10 @@ fn stop_spread(net: &Network, stops: &[u32], path: &[PathEntry], rules: StopRule
     at.iter().enumerate().map(|(i, &k)| sn.off[k] * (2.0 * i as f64 - n + 1.0)).sum()
 }
 
-/// The nodes where a path turns back, in order (T-797).
-pub(super) fn turn_nodes(net: &Network, path: &[PathEntry]) -> Vec<u32> {
-    net.path_reversals(path).into_iter().map(|k| net.path_nodes(path[k]).0).collect()
+/// The nodes where a path over `stops` turns back, in order (T-797): a shunt's its switch (T-5543), where it leaves the
+/// line's way.
+pub(super) fn turn_nodes(net: &Network, stops: &[u32], path: &[PathEntry]) -> Vec<u32> {
+    net.path_reversals(path).into_iter().map(|k| if net.shunt_at(stops, path, k) { net.path_nodes(path[k - 1]).0 } else { net.path_nodes(path[k]).0 }).collect()
 }
 
 /// Nodes a train can reach from any of `stops`, leaving it either way, over valid moves and

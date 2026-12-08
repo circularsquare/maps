@@ -498,8 +498,9 @@ export function buildMarks(
     const sm = samplesSeen.get(key), lens = sm?.path === path ? sm.lens : null;
     let d = 0;
     for (let k = 0; k < path.length; k++) {
-      const p = path[k], len = lens ? lens[k] : edgeLen.get(p >> 1) ?? 0;
-      const en = entries?.[k];
+      const p = path[k], en = entries?.[k];
+      // (without samples, the share of its piece its window runs: a shunt's legs only their stretch, T-5543)
+      const len = lens ? lens[k] : (edgeLen.get(p >> 1) ?? 0) * (en ? en.hi - en.lo : 1);
       pathEntry[pathN] = p;
       pathTrack[pathN] = en && en.pair < 0 ? en.track + 1 : 0;
       pathFrom[pathN] = d;

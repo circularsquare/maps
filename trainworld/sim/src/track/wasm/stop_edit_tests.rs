@@ -50,7 +50,7 @@ fn path_stations(a: &TrackApi, l: u32) -> (Vec<u32>, Vec<u32>) {
     let net = &a.w.net;
     let path = net.line_path(l);
     let nodes = std::iter::once(net.path_nodes(path[0]).0).chain(path.iter().map(|&p| net.path_nodes(p).1));
-    (nodes.filter(|&n| net.is_station(n)).collect(), turn_nodes(net, path))
+    (nodes.filter(|&n| net.is_station(n)).collect(), turn_nodes(net, net.line_stops(l), path))
 }
 
 /// T-1674: stops added along a branch go in route order. Out along the trunk and up the branch

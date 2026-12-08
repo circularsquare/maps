@@ -19,12 +19,13 @@ pub const RUNS_ON_1: f64 = 4.0;
 /// `track` the track's index among its piece's (`track_rows`' order); `w0`, `w1` the window of the piece it runs, as
 /// fractions of its length from its end a, `dir` 0 a to b; `pair`, where the piece's tracks are drawn as a pair
 /// (two tracks keeping to their sides: not `drawn_by_track`), the lower track index of the pair the track is one of; else -1.
-fn rows(net: &Network, path: &[PathEntry], stretch: &[u32]) -> Vec<[f64; ROW]> {
+/// `wins`: each entry's window (`Run::window`, `Network::line_windows`).
+fn rows(net: &Network, path: &[PathEntry], wins: &[Option<(f64, f64)>], stretch: &[u32]) -> Vec<[f64; ROW]> {
     let mut out: Vec<[f64; ROW]> = vec![];
     for (i, &p) in path.iter().enumerate() {
         let (e, dir, s) = (path_edge(p), path_dir(p), stretch.get(i).copied().unwrap_or(0));
         let len = net.edge_len.get(e as usize).copied().unwrap_or(0.0).max(1e-9);
-        let (a, b) = net.path_window(p).unwrap_or((0.0, len));
+        let (a, b) = wins.get(i).copied().flatten().unwrap_or((0.0, len));
         let (w0, w1) = ((a / len).clamp(0.0, 1.0), (b / len).clamp(0.0, 1.0));
         let tracks: Vec<TrackId> = net.piece_tracks(e).collect();
         let at = tracks.iter().position(|&t| net.track(t).key == path_key(p)).unwrap_or(0);
@@ -39,6 +40,11 @@ fn rows(net: &Network, path: &[PathEntry], stretch: &[u32]) -> Vec<[f64; ROW]> {
         }
     }
     out
+}
+
+/// Each of run `r`'s entries' windows (`Run::window`).
+fn windows(net: &Network, r: &Run) -> Vec<Option<(f64, f64)>> {
+    (0..r.segs.len()).map(|i| net.d_live(r.segs[i].edge()).then(|| r.window(net, i)).map(|(a, b, _)| (a, b))).collect()
 }
 
 /// The stretch (the way from stop k to stop k+1) of each of run `r`'s entries.
@@ -65,7 +71,7 @@ impl TrackApi {
         let Some(ls) = self.drawn_run(id, 0).filter(|_| rail) else { return vec![] };
         let r0 = &ls.runs[0];
         let (p0, st0) = (r0.piece_path(net), stretches(r0));
-        let own = rows(net, &p0, &st0);
+        let own = rows(net, &p0, &windows(net, r0), &st0);
         let mut flags = 0.0;
         let mut back = vec![];
         if let Some(r1) = self.drawn_run(id, 1) {
@@ -74,7 +80,7 @@ impl TrackApi {
             if p0.len() == p1.len() && p0.iter().rev().zip(&p1).all(|(&a, &b)| net.reverse_entry(a) == b && (!net.drawn_by_track(path_edge(a)) || path_key(a) == path_key(b))) {
                 flags += MIRROR;
             } else {
-                back = rows(net, &p1, &stretches(r1));
+                back = rows(net, &p1, &windows(net, r1), &stretches(r1));
             }
             let on = |from: &Run, to: &Run| match (from.segs.last(), to.segs.first()) {
                 (Some(&x), Some(&y)) => from.nodes.last() == to.nodes.first() && !net.d_turns_back(x, y),
@@ -90,8 +96,9 @@ impl TrackApi {
         // T-3474: the plan a partly built line does not run yet, before and after its part
         let faded = self.part_of(id).map_or(vec![], |l| {
             let (path, s) = (net.line_path(id), l.part.unwrap());
+            let wins = net.line_windows(id, path);
             let (a, b) = ((s.path0 as usize).min(path.len()), (s.path1 as usize).min(path.len()));
-            [&path[..a], &path[b.max(a)..]].iter().flat_map(|p| rows(net, p, &[])).collect()
+            [(&path[..a], &wins[..a]), (&path[b.max(a)..], &wins[b.max(a)..])].iter().flat_map(|(p, w)| rows(net, p, w, &[])).collect()
         });
         let mut out = vec![flags];
         push(&mut out, &own);

@@ -113,7 +113,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R27 | A train turns back only at a track end, through a crossover, or by a stub move. | rule | `stubturn.rs` `stub_turns_into` | `wasm/stubturn_tests.rs` |
+| R27 | A train turns back only at a track end, through a crossover, by a stub move, or in a shunt right past a switch onto built two-way track behind it, reversing its train length + 40 m in. | rule | `stubturn.rs` `stub_turns_into`; `shunt.rs` `shunt_at`, `shunt_m` | `wasm/stubturn_tests.rs`, `her_cases_tests.rs` |
 | R28 | Turning back takes at least the minimum turnaround time. | rule | `params.rs` `TURN_MIN_S` | `timing/tests.rs` |
 | R29 | A train never turns back at a waypoint. | rule | `net/paths.rs` `find_hop` | `wasm/vias_tests.rs` |
 | R30 | An existing crossover wins unless a new one makes the cycle more than 20 seconds faster. | rule | `net/cycle.rs` `cands` | `net/cycle_tests.rs` |

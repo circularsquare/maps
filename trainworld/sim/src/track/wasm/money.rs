@@ -469,13 +469,13 @@ impl TrackApi {
             // T-2927: a few metres of straight (the ends of a street route's off-street corner, at
             // 80 km/h amid street track's 60) are no limit a train could reach
             // T-5466: a stale run's dead entries name no piece
-            let segs = || run.segs[n0..n1].iter().filter(|p| net.d_live(p.edge()));
-            let long = segs().any(|&p| net.edge_pieces(net.d_piece(p.edge())).iter().any(|pc| pc.len >= SHORT_PIECE_M));
-            for &p in segs() {
-                let e = net.d_piece(p.edge());
+            let segs = || (n0..n1).filter(|&i| net.d_live(run.segs[i].edge()));
+            let long = segs().any(|i| net.edge_pieces(net.d_piece(run.segs[i].edge())).iter().any(|pc| pc.len >= SHORT_PIECE_M));
+            for i in segs() {
+                let e = net.d_piece(run.segs[i].edge());
                 let cap = net.v_cap(e);
                 let pcs = net.edge_pieces(e);
-                let (w0, w1, whole) = net.d_window(p.edge());
+                let (w0, w1, whole) = run.window(net, i);
                 for l in net.edge_limits(e, f64::INFINITY) {
                     if (long && pcs[l.piece].len < SHORT_PIECE_M) || !(whole || (l.s1 > w0 && l.s0 < w1)) {
                         continue;

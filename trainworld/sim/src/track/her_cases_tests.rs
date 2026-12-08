@@ -19,7 +19,7 @@
 use super::geom;
 use super::params::PLATFORM_MIN;
 use super::wasm::test_util::scenes::{self, TEMPLATE_SIDE, TEMPLATE_SINGLE};
-use super::wasm::test_util::{api_rich, ends, free};
+use super::wasm::test_util::{api_rich, ends, free, node_near};
 use super::wasm::TrackApi;
 
 /// Every platform button of line `l` that isn't its stop yet, clicked on its own copy of `a`: where the hover says the
@@ -97,7 +97,6 @@ fn her_s1_stop_clicks_respected() {
 
 /// R3, her 12-06: a train should "reverse right past a switch", instead of driving to the next dead-end spur.
 #[test]
-#[ignore = "T-5543: R3"]
 fn her_r3_reverse_right_past_a_switch() {
     let s = scenes::single_loop();
     let mut a = s.a;
@@ -110,16 +109,38 @@ fn her_r3_reverse_right_past_a_switch() {
     let (bx, by, _) = geom::pos_at(a.w.net.edge_pieces(branch), if s_end > 1.0 { s_end - 150.0 } else { 150.0 });
     assert_eq!(a.add_station_as(3, branch, bx, by, PLATFORM_MIN, "Spur".into(), TEMPLATE_SINGLE, 0, bx, by - 10.0), 0, "Spur: {}", a.issue_text());
     let spur = scenes::station_named(&a, "Spur");
-    let len = |a: &mut TrackApi, stops: &[u32], name: &str| {
+    let sw = node_near(&a, 2000.0, 0.0);
+    assert!(!a.w.net.is_station(sw), "switch is not a station");
+    assert!(a.w.net.node_compiled(sw).ends.iter().all(|x| x.arrive && x.leave), "tracks at switch are two-way");
+    let build_line = |a: &mut TrackApi, stops: &[u32], name: &str| {
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{name}: {}", a.issue_text());
         assert!(!a.line_broken(l), "{name} runs");
-        a.line_plan_info(l)[0]
+        (l, a.line_plan_info(l)[0])
     };
     // (Spur - West runs the branch and 1700 m of main; Spur - East the branch and 3700 m, plus the reversing move)
-    let to_west = len(&mut a, &[spur, s.west], "Spur - West");
-    let to_east = len(&mut a, &[spur, s.east], "Spur - East");
+    let (_, to_west) = build_line(&mut a, &[spur, s.west], "Spur - West");
+    let (l_east, to_east) = build_line(&mut a, &[spur, s.east], "Spur - East");
     assert!(to_east < to_west + 3000.0, "Spur - East runs {to_east:.0} m, Spur - West {to_west:.0} m: out to West and back");
+    // (it runs onto the main past the switch, reverses there, and is drawn and booked on it: no jump at the switch)
+    let net = &a.w.net;
+    let path = net.line_path(l_east);
+    let revs = net.path_reversals(path);
+    assert_eq!(revs.len(), 1, "Spur - East reverses once: {revs:?}");
+    let k = revs[0];
+    assert_eq!(net.path_nodes(path[k - 1]).0, sw, "Spur - East runs in from the switch to reverse");
+    let stops = net.line_stops(l_east);
+    assert!(net.shunt_at(stops, path, k) && net.free_turn(stops, path, k), "a shunt, needing no stop");
+    let ls = a.w.svc.lines[l_east as usize].clone();
+    let e = net.shunt_m(net.line_stops(l_east));
+    let run = &ls.runs[0];
+    let at = run.shunts.first().map(|&k| k as usize).expect("the run reverses in a shunt");
+    assert!((run.seg_len(at - 1) - e).abs() < 1e-6 && (run.seg_len(at) - e).abs() < 1e-6, "both legs run E = {e} m");
+    let (w0, w1, _) = run.window(net, at);
+    assert!((w1 - w0 - e).abs() < 1e-6, "its way back is drawn over E only: {w0}..{w1}");
+    let x = (net.node_x[sw as usize], net.node_y[sw as usize]);
+    let (sx, sy) = a.w.svc.position(net, l_east, 0, run.node_s[at]);
+    assert!(((sx - x.0).hypot(sy - x.1) - e).abs() < 1.0, "it reverses E = {e} m past the switch, at ({sx:.0}, {sy:.0})");
 }
 
 /// R5, her 12-02: a waypoint "just doesnt place ... and it makes the success 'pop' sound".

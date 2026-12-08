@@ -8,6 +8,7 @@ use crate::track::net::{LoopKind, Network, PathEntry};
 use crate::track::compile::TrackId;
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
+use crate::track::shunt::{shunt_leg, shunt_window};
 
 /// T-4281: how far apart two offsets of the same entry past a change may be and still count as moved by the run's
 /// length change alone, m
@@ -79,15 +80,20 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     for &p in &psegs {
         run.segs.push(net.d_entry(p)?);
     }
+    // T-5543: a shunt's two legs run only as far in as the line's train reverses
+    let shunt_m = net.shunt_m(net.line_stops(l));
+    let shunts = net.shunts(shunt_m, &stops, &psegs);
+    run.shunts = shunts.iter().map(|&k| k as u32).collect();
     let mut s = 0.0;
     run.nodes.push(net.d_nodes(run.segs[0]).0);
     run.node_s.push(0.0);
     let mut raw: Vec<[f64; 2]> = vec![];
     let top = net.line_run_top(l);
-    for &p in &run.segs {
+    for (i, &p) in run.segs.iter().enumerate() {
         let e = net.d_piece(p.edge());
-        let len = net.d_len(p);
-        let (w0, w1, whole) = net.d_window(p.edge());
+        let leg = shunt_leg(shunts.iter().copied(), i);
+        let len = if leg.is_some() { shunt_m } else { net.d_len(p) };
+        let (w0, w1, whole) = shunt_window(net.d_window(p.edge()), p.dir(), leg, shunt_m);
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
         // and a ramp's; T-4940: and its track's S at a station that spreads it
@@ -115,7 +121,7 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
     if let Some(f) = raw.first_mut() {
         f[0] = 0.0;
     }
-    let turns = net.stop_reversals(&psegs);
+    let turns = net.stop_reversals(&stops, &psegs);
     let (stop_at, stopped) = net.match_run(&run.nodes, &stops, &turns, net.line_rules(l), &psegs)?;
     let pidx: Vec<u32> = stop_at.into_iter().map(|k| k as u32).collect();
     run.stop_idx = pidx.clone();
@@ -352,8 +358,7 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     // T-3348: the platforms each run stops at
     let ways = net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_default();
     let back_st: &[u32] = if ls.asymmetric { back.as_ref().map_or(&[], |b| &b.0) } else { &[] };
-    let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).chain(back_st).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
-    let fit = (min_plat / CAR_LEN).floor().max(1.0) as u32;
+    let fit = net.cars_fit(stops.iter().chain(&ways.0).chain(&ways.1).chain(back_st).copied());
     let want = net.line_cars[l as usize] as u32;
     ls.cars = if want == 0 { fit } else { want.min(fit) };
     ls.train_len = ls.cars as f64 * CAR_LEN;
@@ -520,7 +525,7 @@ thread_local! {
 #[cfg(test)]
 fn same_build(a: &LineSvc, b: &LineSvc) -> bool {
     let run = |x: &Run, y: &Run| {
-        x.segs == y.segs && x.seg_off == y.seg_off && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len && x.stop_idx == y.stop_idx
+        x.segs == y.segs && x.seg_off == y.seg_off && x.shunts == y.shunts && x.nodes == y.nodes && x.node_s == y.node_s && x.len == y.len && x.stop_idx == y.stop_idx
             && x.stop_s == y.stop_s && x.turn == y.turn && x.jump == y.jump && x.pass == y.pass && x.away == y.away && x.ends == y.ends
             && x.limits == y.limits && x.tram == y.tram && x.free == y.free
     };

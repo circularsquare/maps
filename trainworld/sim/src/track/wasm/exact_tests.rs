@@ -957,12 +957,13 @@ fn t5249_remove_platform_with_stopping_lines() {
     // 5. Unroutable/broken line after dropping stop: A and B branch into J -> M -> C (with J-M two-way so
     //    [A, M, B] reverses at M, and M -> C one-way eastbound so trains cannot turn past M). Removing M's
     //    eastbound platform drops M, leaving [A, B] unroutable (broken) instead of refusing; undo restores it.
+    //    (J - M is shorter than a shunt's reach, so [A, B] cannot reverse right past J either: T-5543.)
     {
         let mut w = world();
         let a = node(&mut w, 0.0, 0.0, 0);
         let j = node(&mut w, 1500.0, 0.0, 0);
         let b = node(&mut w, 0.0, 1200.0, 0);
-        let m = node(&mut w, 2500.0, 0.0, 0);
+        let m = node(&mut w, 1700.0, 0.0, 0);
         let c = node(&mut w, 3500.0, 0.0, 0);
         edge(&mut w, a, j, &[], 0).unwrap();
         edge(&mut w, b, j, &[(800.0, 1200.0), (800.0, 0.0)], 0).unwrap();

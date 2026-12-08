@@ -267,7 +267,7 @@ pub(super) fn line_entries<'a>(net: &'a Network, spreads: &'a Spreads, ls: &Line
                 let next = mine.get(k + 1).copied().or(wrap_next);
                 let across = if x.dir() == 0 { [prev, next] } else { [next, prev] };
                 let (rail, moved) = lead_ends(leads, RailAt::new(net, spreads, t), across);
-                let (a, b, _) = net.d_window(x.edge());
+                let (a, b, _) = ls.runs[r].window(net, k);
                 EntryAt { rail, window: [a, b], dir: x.dir(), moved }
             })
             .collect()
@@ -324,7 +324,7 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
             let kept = stored[r].len() == run.stop_idx.len();
             for (i, &s) in run.stop_s.iter().enumerate() {
                 let k = run.seg_off.partition_point(|&o| o <= s).saturating_sub(1).min(run.segs.len() - 1);
-                let d = (s - run.seg_off[k]).clamp(0.0, net.d_len(run.segs[k]));
+                let d = (s - run.seg_off[k]).clamp(0.0, run.seg_len(k));
                 let (mut via, mut x, mut cs) = ((r, k), &entries[r][k], entries[r][k].piece_s(d));
                 let mut flip = false;
                 // T-5467: a run's first stop where the train came in on its incoming hop (`run_ins`: the other run's

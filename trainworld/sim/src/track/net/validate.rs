@@ -343,15 +343,15 @@ impl Network {
 
     /// Whether a train runs from path entry `a` into `b` at the node between them: a move or turn move its table
     /// holds (turns only at a station or a bare track end, T-797), or a stub turn's (T-5415). Every step of a line's
-    /// cycle is one.
+    /// cycle is one but a shunt's reversal partway along its piece (`shunt.rs`).
     pub fn steps_on(&self, a: PathEntry, b: PathEntry) -> bool {
         self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b) || self.stub_move_ok(a, b))
     }
 
     /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
-    /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on, ends match, and
-    /// stops match the path under `rules`.
-    fn check_run(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, tram: bool) -> Result<(Vec<u32>, Vec<usize>, Vec<usize>), Issue> {
+    /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on or reverse in a
+    /// shunt `shunt_m` in, ends match, and stops match the path under `rules`.
+    fn check_run(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, tram: bool, shunt_m: f64) -> Result<(Vec<u32>, Vec<usize>, Vec<usize>), Issue> {
         // T-4374: each problem with the stops is its own issue, so a refusal says which
         if let Some(&s) = stops.iter().find(|&&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(Issue::StopNotStation { line: l, node: s });
@@ -374,7 +374,7 @@ impl Network {
         if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        if path.windows(2).any(|w| !self.steps_on(w[0], w[1])) {
+        if (1..path.len()).any(|k| !self.steps_on_at(path, k)) || self.shunt_short(shunt_m, stops, path).is_some() {
             return Err(Issue::LinePath { line: l });
         }
         let mut nodes = Vec::with_capacity(path.len() + 1);
@@ -383,7 +383,7 @@ impl Network {
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
-        let turns = self.stop_reversals(path);
+        let turns = self.stop_reversals(stops, path);
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
             return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
@@ -401,7 +401,8 @@ impl Network {
             return Ok(stops.to_vec());
         }
         let tram = self.stops_tram(stops) || back.is_some_and(|k| self.stops_tram(&k.stops));
-        let (nodes, at, turns) = self.check_run(l, stops, path, rules, tram)?;
+        let e = self.shunt_m(stops);
+        let (nodes, at, turns) = self.check_run(l, stops, path, rules, tram, e)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
@@ -410,7 +411,7 @@ impl Network {
         // run stops at the platform on its own track (T-3348)
         let back = if once { None } else {
             let Some(k) = back else { return Err(Issue::NoWayBack { line: l }); };
-            self.check_run(l, &k.stops, &k.path, rules, tram)?;
+            self.check_run(l, &k.stops, &k.path, rules, tram, e)?;
             Some((k.stops.clone(), k.path.clone()))
         };
         let fwd = self.fwd_stops_of(stops, path, rules, picks);
@@ -448,7 +449,7 @@ impl Network {
         let rev_raw = match back {
             Some((rs, b)) => {
                 let nodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
-                let ra = self.match_run(&nodes, rs, &self.stop_reversals(b), rules, b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
+                let ra = self.match_run(&nodes, rs, &self.stop_reversals(rs, b), rules, b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
                 Some((rs, self.run_passes(b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle)))
             }
             None => None,
@@ -542,13 +543,10 @@ impl Network {
         })
     }
 
-    /// `path_reversals` that must fall on a stop: all but those at a track end (`turn_end`), where a
-    /// train turns back whether the line stops there or not.
-    pub fn stop_reversals(&self, path: &[PathEntry]) -> Vec<usize> {
-        self.path_reversals(path)
-            .into_iter()
-            .filter(|&k| !self.turn_end(self.path_nodes(path[k]).0) && !self.stub_move_ok(path[k - 1], path[k]))
-            .collect()
+    /// `path_reversals` of a run over `stops` that must fall on a stop: all but `free_turn` reversals (at a track end, by a stub move, or a
+    /// shunt right past a switch on two-way track).
+    pub fn stop_reversals(&self, stops: &[u32], path: &[PathEntry]) -> Vec<usize> {
+        self.path_reversals(path).into_iter().filter(|&k| !self.free_turn(stops, path, k)).collect()
     }
 
     /// L2: a lap over loop stops `stops` is a balloon lap when it turns back from its last
@@ -605,8 +603,8 @@ impl Network {
 
     /// Internal reversals of a run (`1..path.len()`, matching `path_reversals`) that are a run end's own turn,
     /// priced as `route_cycle` prices them: a fresh tail turn leaving `stops[0]` without reversing there (`came_in`
-    /// does not turn back into `path[0]`), or a turnaround lent by a `turnless` run end to a `turn_point` on a
-    /// touching stretch. Empty for a circle lap. Note: where a cycle reverses at stop 0 and also on a tail,
+    /// does not turn back into `path[0]`), or a turnaround lent by a `turnless` run end to a `turn_point` or a shunt
+    /// (`shunt_at`) on a touching stretch. Empty for a circle lap. Note: where a cycle reverses at stop 0 and also on a tail,
     /// `route_cycle` frees the tail and charges the close +60 s whereas `end_turns` frees the close and leaves the
     /// tail partway; the totals match (pinned by `t5695_run_end_turnaround_counted_once`).
     pub fn end_turns(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> Vec<usize> {
@@ -634,14 +632,16 @@ impl Network {
                 continue;
             }
             let off_stop = !stops.contains(&node);
-            if fresh && off_stop && (self.turn_end(node) || self.platform_len(node) > 0) {
+            // (a shunt is no fresh tail turn, but a turn point a run end may lend its turnaround to, as the router)
+            let shunt = self.shunt_at(stops, path, k);
+            if fresh && !shunt && off_stop && (self.turn_end(node) || self.platform_len(node) > 0) {
                 out.push(k);
                 fresh = false;
                 lend_start = false;
                 continue;
             }
             fresh = false;
-            if !off_stop || !self.turn_point(p) {
+            if !shunt && (!off_stop || !self.turn_point(p)) {
                 continue;
             }
             if balloon {

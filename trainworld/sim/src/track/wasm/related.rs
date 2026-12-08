@@ -22,14 +22,14 @@ pub(super) fn route_of(net: &Network, line: u32, run: &Run) -> Route {
     }
     // per entry: its piece entry, and its window along the way it runs as fractions of the piece (None: all of it)
     let mut win: Vec<Option<(f64, f64)>> = vec![];
-    for &x in &run.segs {
+    for (i, &x) in run.segs.iter().enumerate() {
         // T-5466: a stale run's dead entry names no piece; it adds no samples (below) and keeps `win` aligned
         if !net.d_live(x.edge()) {
             win.push(None);
             continue;
         }
         let p = net.d_pentry(x);
-        let (w0, w1, whole) = net.d_window(x.edge());
+        let (w0, w1, whole) = run.window(net, i);
         let e = path_edge(p);
         if whole {
             r.segs.push(crate::track::net::app_entry(p));

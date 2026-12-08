@@ -731,7 +731,7 @@ impl TrackApi {
             let mut best: Option<(f64, Vec<f64>)> = None;
             for (own, s_own, other) in [(c.e1, c.s1, c.e2), (c.e2, c.s2, c.e1)] {
                 // (of a track cut inside its piece, the part the crossing lies on)
-                let Some((j, a)) = run.segs.iter().enumerate().find_map(|(j, &p)| if net.d_piece(p.edge()) == own { net.d_along(p, s_own).map(|a| (j, a)) } else { None }) else { continue };
+                let Some((j, a)) = run.segs.iter().enumerate().find_map(|(j, &p)| if net.d_piece(p.edge()) == own { run.along(net, j, s_own).map(|a| (j, a)) } else { None }) else { continue };
                 if used.binary_search(&other).is_err() {
                     continue;
                 }
@@ -754,7 +754,7 @@ impl TrackApi {
             ] {
                 let Some((j, a)) = run.segs.iter().enumerate().find_map(|(j, &p)| {
                     if net.d_piece(p.edge()) == own && net.d_track(p.edge()) == t_own {
-                        net.d_along(p, s_own).map(|a| (j, a))
+                        run.along(net, j, s_own).map(|a| (j, a))
                     } else {
                         None
                     }

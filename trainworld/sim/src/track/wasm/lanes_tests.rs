@@ -175,7 +175,8 @@ fn t3952_partners() {
 }
 
 /// Turn moves (T-5049 real loops only): at a bare end or station, only two-way tracks (`way == 3`, same track
-/// `x.track == y.track`) have turn moves — never cross-track teleports on one-way double track; none at a junction.
+/// `x.track == y.track`) have turn moves — never cross-track teleports on one-way double track; none at a junction
+/// (a shunt past a switch is a path's, T-5543).
 /// Line checks and routing read them: a line turning at a station is broken once that station's turns are out of the
 /// table, and a route that turns at a bare end is no longer found once that end's are.
 #[test]

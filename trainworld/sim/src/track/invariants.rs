@@ -124,11 +124,11 @@ fn json_str(s: &str) -> String {
 
 impl Network {
     /// I1's rule, and `wasm/turns.rs`'s for a line's runs joining: the first step of `runs` joined end to end and
-    /// closing onto the first entry that no train takes (`steps_on`), as its index into the joined entries.
+    /// closing onto the first entry that no train takes (`steps_on_at`), as its index into the joined entries.
     pub fn cycle_gap(&self, runs: &[&[PathEntry]]) -> Option<usize> {
         let all: Vec<PathEntry> = runs.iter().flat_map(|r| r.iter().copied()).collect();
         let n = all.len();
-        (0..n).find(|&i| !self.steps_on(all[i], all[(i + 1) % n]))
+        (0..n).find(|&i| if i + 1 < n { !self.steps_on_at(&all, i + 1) } else { !self.steps_on(all[i], all[0]) })
     }
 
     /// I1's rule for a line's two runs `[r0, r1]`: each lap closes onto itself for a loop (`is_loop`), else run 0 then

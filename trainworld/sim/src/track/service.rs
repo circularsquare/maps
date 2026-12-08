@@ -77,6 +77,9 @@ pub struct Run {
     /// and passes back through that terminus on its opposite platform before the next stop,
     /// `(node_idx, stop_s)` where the train also stops for `dwell` on the return pass.
     pub end_back: Option<(u32, f64)>,
+    /// T-5543: the shunts it reverses in (`Network::shunts`), each the index into `segs` of its way back: it and the
+    /// entry before run only the stretch next to their switch (`window`).
+    pub shunts: Vec<u32>,
     /// Speed-limit breakpoints `[s, v]`, widened by half the train length.
     pub limits: Vec<[f64; 2]>,
     /// The hops between stops and ends with no holds (`run_profile`).
@@ -180,6 +183,33 @@ impl Run {
     /// Its trains' braking, m/s².
     pub fn brake(&self) -> f64 {
         if self.tram { TRAM_BRAKE } else { BRAKE }
+    }
+
+    /// Entry `i`'s length along the run, m.
+    pub fn seg_len(&self, i: usize) -> f64 {
+        self.seg_off.get(i + 1).copied().unwrap_or(self.len) - self.seg_off[i]
+    }
+
+    /// Whether entry `i` is a leg of one of its `shunts` (`shunt::shunt_leg`).
+    pub fn shunt_leg(&self, i: usize) -> Option<bool> {
+        crate::track::shunt::shunt_leg(self.shunts.iter().map(|&k| k as usize), i)
+    }
+
+    /// The window of its piece entry `i` runs over (`Network::d_window`), a shunt's two legs cut to their stretch.
+    pub fn window(&self, net: &Network, i: usize) -> (f64, f64, bool) {
+        crate::track::shunt::shunt_window(net.d_window(self.segs[i].edge()), self.segs[i].dir(), self.shunt_leg(i), self.seg_len(i))
+    }
+
+    /// The piece chainage `off` m along entry `i` from where it starts (`Network::d_piece_s` in its `window`).
+    pub fn piece_s(&self, net: &Network, i: usize, off: f64) -> f64 {
+        crate::track::derived::piece_s_in(self.window(net, i), self.segs[i].dir(), off)
+    }
+
+    /// Piece chainage `s` as an offset along entry `i` from where it starts, where its `window` holds it
+    /// (`Network::d_along`).
+    pub fn along(&self, net: &Network, i: usize, s: f64) -> Option<f64> {
+        let x = self.segs[i];
+        crate::track::derived::along_in(self.window(net, i), x.dir(), net.edge_len[net.d_piece(x.edge()) as usize], s)
     }
 }
 
@@ -1012,8 +1042,8 @@ impl Service {
         let r = &self.lines[line as usize].runs[run];
         let i = r.seg_off.partition_point(|&o| o <= s).saturating_sub(1).min(r.segs.len() - 1);
         let p = r.segs[i];
-        let d = (s - r.seg_off[i]).clamp(0.0, net.d_len(p));
-        (net.d_piece(p.edge()), p.dir(), net.d_piece_s(p, d))
+        let d = (s - r.seg_off[i]).clamp(0.0, r.seg_len(i));
+        (net.d_piece(p.edge()), p.dir(), r.piece_s(net, i, d))
     }
 
     /// World position of a run's offset.
