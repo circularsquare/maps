@@ -183,3 +183,9 @@ impl Complexes {
 
 VERDICT: FAIL - redo simpler for the old T-5672 plan as written: its per-search `complex_of` calls become alternates worked out once per cycle input, from one `complexes()` table shared with T-5803.
 VERDICT: PASS for this revised plan: two landings (T-5672 about 45 min, 84-1b about 55 min) after T-5671, with 84-1b after T-5803 and T-5543.
+
+
+## Edit time (review 12-08, artifacts/trainworld/review/edittime-plans-track-2026-12-08.md): amendments, part of this plan
+T-5807 (this design's second landing): waits on T-5814; auto_alts reads T-5814's stored complex, never a table built per CycleInput or per settle. Time its landing on Tallinn as well as NYC.
+
+- Superseded by T-5814's redo (12-08): no stored complex. auto_alts takes the complexes table built once per route search and passed in.

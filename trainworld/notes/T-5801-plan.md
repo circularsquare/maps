@@ -135,3 +135,7 @@ of that, and that route could go stale after a platform edit.
 
 About 65 minutes of one agent: 10 the look, 20 sim (helper, three call sites, `guard_platforms`, test), 5 plumbing,
 20 guard rule, 10 the check. Medians from tools/agent_tokens.py: app logic 18 min, sim 45 min; this spans both plus a WASM build.
+
+
+## Edit time (review 12-08, artifacts/trainworld/review/edittime-plans-other-2026-12-08.md): risk, fixed in this plan
+guard_platforms() (wasm/service.rs:663, called from clockMain.ts:634-635) as planned scans every running line's runs on every edit, rowsOnly included. Build it so it skips rowsOnly edits and keeps each line's platform spans in wasm/kept.rs (as guard_conflicts does), recomputing only lines whose Run or whose stations' platform lengths changed.

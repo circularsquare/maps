@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (Anita, T-5543): A train turning just past a switch runs onto the track beyond it and reverses there, drawn and booked: the line's path holds the shunt, its reverse point worked out from the train length. No drawn jump at the switch, no hidden track split. artifacts/trainworld/review/t5543-split-idea-2026-12-08.md
 - 2026-12-08 (T-5796): A crossover stretched sideways by a later station spread keeps the speed it was laid with; the lie: a slightly sharper crossover runs at its old speed. Re-capping speed from the new gap would change how fast trains go, which is her call.
 - 2026-12-08 (T-5671): A two-way line loaded without a stored return gets the writer's return on load, its run 0 kept as saved: a line can't run both ways without one, so this completes missing data. Was: T-5420's load repair left such lines as saved.
 - 2026-12-08 (Anita, T-5790): A stop reorder into an order that turns back lays the turnback crossovers it needs and runs the detour-offer check, accepting "stops order changed" at about 1.1 s on NYC (0.66 s before T-5661). Ruled out: skipping either to save time.
