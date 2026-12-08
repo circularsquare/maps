@@ -240,6 +240,21 @@ class Backfill(Fixture):
         self.assertEqual(agent_tokens.backfill(str(self.root))[1], [])                 # rerunning fills nothing twice
 
 
+class AgentCap(Fixture):
+    def test_a_launch_past_the_max_needs_her_words(self):
+        full = [{"name": f"a{i}", "tree": f"t{i}"} for i in range(tasks.MAX_AGENTS)]
+        self.r.save_board({"agents": full, "upnext": []})
+
+        def launch(name, her_ok=None):
+            with redirect_stdout(io.StringIO()):
+                return tasks.cmd_launch(self.r, SimpleNamespace(names=[name], task=None, tree=None, model=None, what=None,
+                                                                diagnosis=None, no_task="test", her_ok=her_ok))
+        self.assertEqual(launch("one-more"), 2)
+        self.assertEqual(len(self.r.board()["agents"]), tasks.MAX_AGENTS)
+        self.assertEqual(launch("a0"), 0)   # already on the board
+        self.assertEqual(launch("one-more", her_ok="yes, an eighth"), 0)
+
+
 class RetryGate(Fixture):
     def launch(self, diagnosis=None, task="T-1", name="fix-a", anita_ok=None):
         buf = io.StringIO()

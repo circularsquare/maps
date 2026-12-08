@@ -2,6 +2,9 @@
 // writing the object out again: key order, indentation, spacing and newlines stay, so two text changes don't conflict.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
+/** The 1-based numbers of the entry lines with no space after the key's colon (a translation batch's slip). */
+export const gluedColons = (text) => text.split("\n").flatMap((l, i) => (/^\s*"(?:[^"\\]|\\.)*":(?=\S)/.test(l) ? [i + 1] : []));
+
 /** `changes` is {key: text, or null to take it out}. A new key goes after the key that would precede it sorted. */
 export function editJson(path, changes) {
   const raw = existsSync(path) ? readFileSync(path, "utf8") : "{\n}\n";

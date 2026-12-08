@@ -22,6 +22,7 @@ import argparse
 import collections
 import os
 import re
+import subprocess
 import sys
 
 TW = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -177,8 +178,9 @@ doc_paths = [os.path.join(TW, "SPEC.md")] + sorted(
     os.path.join(TW, "docs", f) for f in os.listdir(os.path.join(TW, "docs")) if f.endswith(".md"))
 
 # 7a. Update paragraphs, 7b. long leaf sections
-for p in doc_paths:
-    ls = lines_of(p)
+def doc_state(ls):
+    """[(line, kind, key, text)] for one doc's lines; the key names a finding across edits that move or lengthen it."""
+    found = []
     infence = False
     heads = []  # (line number, level)
     for i, line in enumerate(ls, 1):
@@ -187,17 +189,45 @@ for p in doc_paths:
         if infence:
             continue
         if re.match(r"^\**Update\b\s*[:(]", line) or re.search(r"(^|[.!?]\s)\**Update:\**", line):
-            add(p, i, "update", "an Update paragraph; rewrite the section to state the new design")
+            found.append((i, "update", line, "an Update paragraph; rewrite the section to state the new design"))
         if re.match(r"^#+ ", line):
             heads.append((i, len(re.match(r"^(#+)", line).group(1))))
     for k, (ln, lv) in enumerate(heads):
         end = heads[k + 1][0] if k + 1 < len(heads) else len(ls) + 1
         is_leaf = k + 1 >= len(heads) or heads[k + 1][1] <= lv
         if is_leaf and end - ln > LONG_SECTION_LINES:
-            add(p, ln, "long-section", "%d lines under \"%s\"" % (end - ln, ls[ln - 1].strip("# ").strip()[:60]))
+            found.append((ln, "long-section", ls[ln - 1],
+                          "%d lines under \"%s\"" % (end - ln, ls[ln - 1].strip("# ").strip()[:60])))
     # a file with no headings under its title
-    if len(heads) <= 1 and len(ls) > LONG_SECTION_LINES and not any(f[0] == rel(p) and f[2] == "long-section" for f in findings):
-        add(p, 1, "long-section", "%d lines with no subheadings" % len(ls))
+    if len(heads) <= 1 and len(ls) > LONG_SECTION_LINES and not any(f[1] == "long-section" for f in found):
+        found.append((1, "long-section", "", "%d lines with no subheadings" % len(ls)))
+    return found
+
+
+def new_since(ref):
+    """The doc_state findings the docs did not have where this tree left `ref`: what a landing adds (gates.mjs)."""
+    def git(*args):
+        return subprocess.run(["git", "-C", TW, *args], capture_output=True, encoding="utf-8", errors="replace",
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    base = git("merge-base", ref, "HEAD")
+    if base.returncode:
+        sys.exit(base.stderr.strip())
+    new = []
+    for p in doc_paths:
+        old = git("show", "%s:./%s" % (base.stdout.strip(), rel(p)))   # fails for a new doc: all its findings are new
+        before = [] if old.returncode else old.stdout.splitlines()
+        had = collections.Counter((kind, key) for _, kind, key, _ in doc_state(before))
+        for ln, kind, key, text in doc_state(lines_of(p)):
+            if had[(kind, key)]:
+                had[(kind, key)] -= 1
+            else:
+                new.append((rel(p), ln, kind, text))
+    return new
+
+
+for p in doc_paths:
+    for ln, kind, _, text in doc_state(lines_of(p)):
+        add(p, ln, kind, text)
 
 # 7c. dead names (a backticked identifier or code path no code defines)
 CODE_DIRS = ["app", "sim", "pipeline", "tools", "checks"]
@@ -392,7 +422,13 @@ def main():
     ap.add_argument("--all-links", action="store_true", help="also check notes/ links in SPEC, CLAUDE.md, docs and code comments")
     ap.add_argument("--kind", action="append", help="only these kinds")
     ap.add_argument("--long", action="store_true", help="also report long-task and long-entry (off by default: the caps are not followed and cost nothing when files are grepped, T-2831)")
+    ap.add_argument("--base", help="only the update and long-section findings added since this tree left the given ref")
     args = ap.parse_args()
+    if args.base:
+        new = new_since(args.base)
+        for f in new:
+            print("%s:%d: [%s] %s" % f)
+        return 1 if new else 0
     run_size_checks(args.since)
     run_link_checks(args.all_links)
     out = findings

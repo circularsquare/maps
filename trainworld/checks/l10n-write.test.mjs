@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { editJson } from './l10n-write.mjs';
+import { editJson, gluedColons } from './l10n-write.mjs';
 
 const I18N = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'src', 'i18n');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l10n-write-'));
@@ -17,6 +17,10 @@ function edited(before, changes) {
   editJson(p, changes);
   return fs.readFileSync(p, 'utf8');
 }
+
+test('a key with no space after its colon is flagged; a colon inside a key or text is not', () => {
+  assert.deepEqual(gluedColons('{\r\n  "a:b": "x:y",\r\n  "c":"d",\r\n  "e\\":f": "g"\r\n}\r\n'), [3]);
+});
 
 test('only the changed keys differ: order, indentation and newlines stay', () => {
   const before = '{\r\n\t"b.two":"2",\r\n\t"a.one": "1",\r\n\t"c.three": "3"\r\n}\r\n';

@@ -1,12 +1,15 @@
-// T-5701: the source gates of a landing (2,000-line limit, ## Deletes when given), one copy for agent-tree.mjs and
-// for a worker's run in its own tree before it reports. Reads only. --change only labels the landing's ledger row.
+// T-5701: the source gates of a landing (2,000-line limit, no window on her screen, doc state when SPEC.md or docs/
+// change, ## Deletes when given), one copy for agent-tree.mjs and for a worker's run in its own tree before it reports.
+// Reads only. --change only labels the landing's ledger row.
 // Run: node trainworld/checks/gates.mjs [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedFiles, lineLimitIn, lineLimitMessage } from './line-limit.mjs';
+import { changedFiles, lineLimitIn, lineLimitMessage, sourcePairs } from './line-limit.mjs';
 import { deletesIn } from './deletes.mjs';
+import { pythonExe } from './cores.mjs';
 
 export const CHANGES = ['fix', 'feature', 'delete', 'refactor', 'docs', 'tooling'];
 export const GATE_FLAGS = { '--change': 'change', '--deletes': 'deletes' };
@@ -16,17 +19,57 @@ export function gateProblem(gate) {
   return !gate.change || CHANGES.includes(gate.change) ? '' : `--change takes ${CHANGES.join('|')} (got "${gate.change}")`;
 }
 
-// -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (line limit only).
-export function sourceGates(dir, tw, into, gate) {
-  const long = lineLimitIn(dir, tw, into);
+// comments and strings, blanked before a search so prose and quoted code don't count
+const PY_QUOTED = /#.*|("""|''')[\s\S]*?\1|(["'])(?:\\.|(?!\2)[^\\\n])*\2/g;
+const JS_QUOTED = /\/\/.*|\/\*[\s\S]*?\*\/|(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^`\\])*`/g;
+// not after a dot: /re/.exec( starts no process
+const STARTS = /(?<![.\w$])(?:(?:spawn|exec|execFile)(?:Sync)?|fork)\(/g;
+const windowFile = (f) => f.endsWith('.py') || /^trainworld\/(tools|checks)\/.*\.m?js$/.test(f);
+
+// -> how many places in the file could open a window: DETACHED_PROCESS (.py), a process start without windowsHide (JS)
+export function windowRisks(file, text) {
+  if (file.endsWith('.py')) return (text.replace(PY_QUOTED, "''").match(/\bDETACHED_PROCESS\b/g) ?? []).length;
+  const code = text.replace(JS_QUOTED, "''");
+  return [...code.matchAll(STARTS)].filter((m) => {
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth && end < code.length; end++) depth += code[end] === '(' ? 1 : code[end] === ')' ? -1 : 0;
+    return !code.slice(m.index, end).includes('windowsHide');
+  }).length;
+}
+
+// only what the change adds: an older call without the flag doesn't block a landing that edits its file
+function windowGate(dir, files, into) {
+  const bad = sourcePairs(dir, files, into, windowFile).filter((p) => windowRisks(p.file, p.after) > windowRisks(p.file, p.before));
+  if (bad.length) {
+    throw new Error(`nothing may open a window on Anita's screen, so nothing was landed or changed:\n${bad.map((p) => `  ${p.file}`).join('\n')}\n`
+      + 'Give each new spawn/exec call windowsHide: true in the call itself; in Python use creationflags=subprocess.CREATE_NO_WINDOW, never DETACHED_PROCESS.');
+  }
+}
+
+// -> whether SPEC.md or docs/ changed (and passed)
+function docGate(dir, files, into) {
+  if (!files.some((f) => /^trainworld\/(SPEC\.md|docs\/[^/]*\.md)$/.test(f))) return false;
+  const r = spawnSync(pythonExe(), [path.join(dir, 'trainworld', 'checks', 'doc_lint.py'), '--base', into], { encoding: 'utf8', windowsHide: true });
+  if (r.status !== 0) {
+    throw new Error(`the doc check failed, so nothing was landed or changed:\n${(r.stdout || r.stderr || String(r.error)).trim()}\n`
+      + 'The docs say what is true now: rewrite the section instead of adding an Update paragraph, and give a section over 150 lines subheadings.');
+  }
+  return true;
+}
+
+// -> the summary line; throws on a failed gate. gate: GATE_FLAGS' options, or null (no ## Deletes check).
+export function sourceGates(dir, files, into, gate) {
+  const long = lineLimitIn(dir, files, into);
   if (long.length) throw new Error(lineLimitMessage(long));
+  windowGate(dir, files, into);
+  const docs = docGate(dir, files, into);
   if (gate?.deletes) {
     const file = [path.resolve(dir, gate.deletes), path.resolve(gate.deletes)].find((f) => fs.existsSync(f));
     if (!file) throw new Error(`--deletes ${gate.deletes}: no such file`);
-    const dbad = deletesIn(dir, tw, into, fs.readFileSync(file, 'utf8'));
+    const dbad = deletesIn(dir, files, into, fs.readFileSync(file, 'utf8'));
     if (dbad.length) throw new Error(`the deletes check failed, so nothing was landed or changed:\n${dbad.map((b) => `  ${b}`).join('\n')}`);
   }
-  return `line limit ok${gate?.deletes ? ', deletes ok' : ''}`;
+  return `line limit ok, no new windows${docs ? ', docs ok' : ''}${gate?.deletes ? ', deletes ok' : ''}`;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -156,7 +156,6 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   <files>`.
 - "Cannot find native binding": a tree folder deleted by hand took `app/node_modules`; `npm install` in
   trainworld/app.
-- A translation batch can drop the space after a colon in JSON: grep for `":"` before committing.
 - Staging only some hunks of a file: `checks/keep_hunks.py`. Of a JSON file: parse the staged blob (`git show
   :<path>`) first; a line-level stage can put keys after the closing brace.
 - Files copied back after a source swap keep old mtimes, so cargo and wasm-pack skip the rebuild: touch them.

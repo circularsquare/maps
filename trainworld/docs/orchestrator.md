@@ -30,7 +30,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 3. **Never poll**: start the work, set one wakeup, end the turn. A routine wakeup reads `handoff.py status --wake` and
    opens more only for what it shows.
 4. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing; how many is
-   "Current settings" (reference "Running agents"), ask before going above its max.
+   "Current settings" (reference "Running agents").
 5. **Commit at the end of a round** or when a snapshot build needs it, small changes folded together, not once per
    bookkeeping edit.
 6. **Short final messages**; the For you block carries new asks only (unanswered ones wait quietly in `asks.json`). Text written before a tool call in the same reply is hidden from her in focus mode, and a closing message the Stop hook blocks is still shown (her 11-28: "missing text is bad"): write no text before tool calls, one message at the end, and after a blocked close add only what is new.

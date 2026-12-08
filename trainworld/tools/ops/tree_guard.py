@@ -1,6 +1,6 @@
 """PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree or through its links
-to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), and any Bash `git rm` that git_rm_guard.py does
-not allow (T-5503). With --worker (claude_agent.py's workers, whose settings allow whole programs such as python and
+to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), any Bash `git rm` that git_rm_guard.py does
+not allow (T-5503), and a PowerShell command that rewrites a trainworld/ .md through Get-Content (ps_doc_rewrite). With --worker (claude_agent.py's workers, whose settings allow whole programs such as python and
 node) it also refuses a Bash command that worker_allowlist.claude_refusal refuses (a program not on the list, a write
 into a shared folder, an orchestrator job), and any call it can't read or check. The path checks are for writes: Read,
 Grep and Glob pass them.
@@ -49,11 +49,26 @@ def verdict(path):
             "Edit %s instead, re-reading it first; for tasks use tools/tasks.py." % (m.group(3).split("/")[-1].split("\\")[-1], m.group(2), main))
 
 
+# PowerShell 5.1 reads UTF-8 without a BOM as ANSI, so the round trip garbles every non-ASCII character
+PS_REWRITE = re.compile(r"\bGet-Content\b.*?\|.*?\b(?:Set-Content|Out-File)\b([^|;\n]*)", re.I | re.S)
+
+
+def ps_doc_rewrite(command, cwd):
+    """The message refusing a Get-Content pipe into a .md under trainworld/, or None."""
+    for m in PS_REWRITE.finditer(command or ""):
+        for p in re.findall(r"[^\s\"',()]+\.md\b", m.group(1), re.I):
+            if "/trainworld/" in "/" + os.path.normpath(os.path.join(cwd or "", p)).replace("\\", "/").lower():
+                return "PowerShell 5.1's Get-Content/Set-Content garbles non-ASCII in %s: change it with the Edit tool." % p
+    return None
+
+
 def refusal(data, worker):
     """The message refusing this hook call, or None."""
     ti = data.get("tool_input") or {}
     # the path checks guard writes; a read of a bookkeeping doc or through a link is fine (P12 of the 12-07 sweep)
     path = "" if data.get("tool_name") in READ_TOOLS else ti.get("file_path") or ti.get("notebook_path") or ""
+    if data.get("tool_name") == "PowerShell":   # the git rm rule is about Bash commands
+        return ps_doc_rewrite(ti.get("command"), data.get("cwd"))
     msg = verdict(path) or git_rm_guard.verdict(ti.get("command"))
     if not msg and ti.get("command") and worker:
         import claude_agent   # only here: a heavier import, and the main session's hook never needs it

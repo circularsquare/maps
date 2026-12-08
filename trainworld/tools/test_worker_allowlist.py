@@ -419,6 +419,15 @@ class SharedRules(Rooted):
                            capture_output=True, text=True, **gemini_agent.hidden())
         return r.returncode
 
+    def test_tree_guard_refuses_a_powershell_rewrite_of_a_doc(self):
+        for cmd, cwd, want in (
+                ("Get-Content trainworld/docs/a.md | Set-Content trainworld/docs/a.md", "C:/m", 2),
+                ("(Get-Content a.md -Raw) -replace 'x','y' | Out-File -Encoding utf8 'a.md'", "C:/m/trainworld/docs", 2),
+                ("Get-Content trainworld/docs/a.md | Select-String x", "C:/m", 0),
+                ("Get-Content trainworld/docs/a.md | Set-Content C:/m/artifacts/a.md", "C:/m", 0),
+                ("git rm -r trainworld/tools", "C:/m", 0)):
+            self.assertEqual(self.hook({"command": cmd}, cwd=cwd, tool="PowerShell"), want, cmd)
+
     def test_tree_guard_refuses_the_tree_links_and_worker_commands(self):
         tree = "C:/m/.tw-trees/mine"
         for j in wl.JUNCTIONS:

@@ -26,7 +26,7 @@ const WIN_PIN = TREE + 'trainworld/tools/win_pin.py';
 
 const registryPath = () => process.env.TW_CORE_REGISTRY || path.join(maps(), 'artifacts/trainworld/check-cores.json');
 const ledgerPath = () => path.join(maps(), 'cores.json');
-const pythonExe = () => {
+export const pythonExe = () => {
   if (process.env.TW_PYTHON) return process.env.TW_PYTHON;
   const venv = path.join(maps(), 'venv/Scripts/python.exe');
   return existsSync(venv) ? venv : 'python';

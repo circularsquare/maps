@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { editJson } from "./l10n-write.mjs";
+import { editJson, gluedColons } from "./l10n-write.mjs";
 
 const TW = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(TW, "app", "src");
@@ -233,6 +233,9 @@ async function lintOrDiff() {
   const width = (s) => [...s].reduce((w, c) => w + (cjk.test(c) || /[가-힣]/.test(c) || /[　-〿＀-￯]/.test(c) ? 1 : c === " " ? 0.3 : c === "\u0001" ? 2.5 : c === "\u0002" ? 0 : 0.55), 0);
   const longest = (s) => s.split(" \u0002 ").reduce((a, b) => (width(b) > width(a) ? b : a), "");
   let count = 0;
+  for (const p of [msgPath(lang), srcPath(lang)].filter((f) => existsSync(f))) {
+    for (const n of gluedColons(readFileSync(p, "utf8"))) { count++; console.log(`${p}:${n}: no space after ':'`); }
+  }
   for (const k of scopeKeys()) {
     if (!(k in m)) continue;
     const text = m[k], w = words(lang, text), note = context[k] ?? "";

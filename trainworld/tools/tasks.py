@@ -32,6 +32,7 @@ without --diagnosis "<the premise the failed runs assumed + the observation that
 that builds nothing) and --review (a read-only review run) skip that gate, are never counted, and are stored as the row's and
 the board entry's "readonly". A finished run that changed no source file isn't counted either, flagged or not. Runs before a task's or tree's last landing (notes/landings.jsonl, written by
 agent-tree.mjs finish) don't count. A task's "Folds in" ids in TASKS.md count with it. --anita-ok is stored on the row. A task PIECES_WARN landings have left open gets a split-it warning; the launch goes ahead.
+A launch that would put more than MAX_AGENTS on the board is refused without --her-ok "<her words>".
 release <name or tree> ...: takes the agent off the board and clears its taking marks. agent-tree.mjs finish/land and the
 reports hook call it when a tree lands or the final report arrives, whichever is first.
 start: refuses a task whose title is over 10 words; else adds "(taking, <date>, agent <name>)" to each head line and the agent to notes/board-live.json.
@@ -534,6 +535,12 @@ def cmd_launch(r, a):
     # not a try: no gate, never counted
     readonly = next((k for k in ("design", "review") if getattr(a, k, False)), None)
     no_task = (getattr(a, "no_task", None) or "").strip()
+    # a relaunch of an agent already on the board, or one replacing another on its tree, adds none
+    staying = {x["name"] for x in r.board()["agents"] if x["name"] in a.names or not (a.tree and x.get("tree") == a.tree)}
+    if set(a.names) - staying and len(staying | set(a.names)) > MAX_AGENTS and not (getattr(a, "her_ok", None) or "").strip():
+        print(f"Not launched: {len(staying)} agents are on the board and her max is {MAX_AGENTS}. Release a finished one, "
+              "or ask her and relaunch with --her-ok \"<her words>\".")
+        return 2
     if readonly != "review" and not ids and not no_task:
         ids = task_in_names(r, a.names + [a.tree or ""]) if len(a.names) == 1 else []
         print(f"launch: --task {ids[0]}, from the name or tree" if ids else
@@ -1329,6 +1336,7 @@ def main():
                                                           "never counted; its build is a new launch")
     l.add_argument("--diagnosis", help=f"required past {RETRY_RUNS} runs on the task or tree: "
                                        "the premise the failed runs assumed, the observation that tested it, what changed")
+    l.add_argument("--her-ok", help=f"Anita's own words approving more than {MAX_AGENTS} agents at once")
     l.add_argument("--anita-ok", help=f"Anita's own words approving a launch at {HARD_RETRY_RUNS} runs "
                                       "on the task or tree (the hard ceiling); --diagnosis is still needed too")
     x = sub.add_parser("release")
