@@ -153,7 +153,7 @@ const PAGE = async ({ what, arg }) => {
     const run0 = st?.stopS?.[0]?.at(-1) ?? null;
     return { stops, floorKm: Math.round(floor / 10) / 100, run0Km: run0 === null ? null : Math.round(run0 / 10) / 100, status: st?.status ?? null };
   }
-  // each track of a piece as drawn: its points in local metres, offset from the middle as lib/reads.mjs trackPoint does
+  // each track of a piece by its stored offsets: its points in local metres, offset from the middle
   const net = tw.tools?.pickNet ?? tw.renderer?.net;
   const tracks = (e) => {
     const pts = net?.edgePts?.get(e.id);

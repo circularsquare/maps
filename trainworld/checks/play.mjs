@@ -20,7 +20,9 @@
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
-//                        act.press(lngLat), act.hover(p), act.drag(a, b), act.key(k), act.tool(...) (1-16 tracks,
+//                        act.press(p), act.hover(p), act.drag(a, b), act.key(k), act.tool(...) (1-16 tracks,
+//                        a point p is [lng, lat] or { edge, slot?, frac? }: the latter aimed by state.trackPoint on
+//                        the drawn track, clear of stations, the camera panned to it when off screen),
 //                        spacing, station kind/template/tracks, select/delete modes), drawTrack, drawCrossover,
 //                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection,
 //                        makeTracks, splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,

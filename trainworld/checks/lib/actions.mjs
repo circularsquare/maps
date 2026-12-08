@@ -51,19 +51,35 @@ export function actions(d) {
   const see = (name, arg) => d.see(name, arg);
   const state = (name, arg) => d.state(name, arg);
 
+  const isAim = (p) => !!p && typeof p === 'object' && !Array.isArray(p) && p.edge !== undefined;
+
+  /** an edge aim hint { edge, slot?, frac? } aimed by state.trackPoint; when no point of it near `frac` can be pressed,
+   * the camera is centred on it (zoom kept) and it is aimed again */
+  async function aimAt(p) {
+    const aim = () => state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
+    let pt = await aim();
+    if (pt && !pt.screen.onMap) {
+      await act.camera(pt.lngLat);
+      pt = await aim();
+    }
+    if (!pt) throw new Error(`no drawn track for ${JSON.stringify(p)}`);
+    return pt;
+  }
+
   /** resolve either [lng, lat] or an edge aim hint { edge, slot?, frac? } to [lng, lat] */
   async function resolvePoint(p) {
     if (Array.isArray(p)) return p;
-    if (p && typeof p === 'object' && p.edge !== undefined) {
-      const pt = await state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
-      if (!pt) throw new Error(`no trackPoint for ${JSON.stringify(p)}`);
-      return pt.lngLat;
-    }
+    if (isAim(p)) return (await aimAt(p)).lngLat;
     throw new Error(`expected [lng, lat] or { edge, slot?, frac? }, got ${JSON.stringify(p)}`);
   }
 
-  /** page px of a point, refusing one a press would not reach the map at */
+  /** page px of a point, refusing one a press would not reach the map at (for an aim hint, would not hit its track) */
   async function at(p, why = 'press') {
+    if (isAim(p)) {
+      const { lngLat, screen: s } = await aimAt(p);
+      if (!s.onMap) throw new Error(`can't ${why} on ${JSON.stringify(p)}: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
+      return { ...s, lngLat };
+    }
     const pt = await resolvePoint(p);
     const [s] = await state('toScreen', [pt]);
     if (!s.onMap) throw new Error(`can't ${why} at [${pt}]: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
@@ -338,15 +354,14 @@ export function actions(d) {
      * Select tool already in hand keeps its mode (T-5497: Escape would drop it to plain selecting, where a line drawn
      * over the track is picked first); any other tool is dropped. */
     async pickTrack(p, { shift = false, double = false, selectTool = false, mode = null, zoom = null, timeout = 5000 } = {}) {
-      const pt = await resolvePoint(p);
-      if (zoom !== null) await act.camera(pt, zoom);
+      if (zoom !== null) await act.camera(await resolvePoint(p), zoom);
       const inHand = (await see('toolbar')).tool;
       if (selectTool || mode) {
         await act.tool('select', mode ? { mode } : {});
       } else if (inHand && inHand !== TOOL_LABELS.select) {
         await d.key('Escape');
       }
-      await pressAt(pt, { shift, double });
+      await pressAt(p, { shift, double });
       const bar = await until(d, () => see('blueprintBar'), Boolean, { timeout, what: 'the selection bar' }).catch(() => null);
       return { ok: !!bar, bar, picked: await state('picked'), feedback: await see('feedback') };
     },
@@ -506,18 +521,17 @@ export function actions(d) {
     /** T-5151: Add a rail waypoint at `at` ([lng, lat] or { edge, slot?, frac? }) while editing stops (`afterStop`: station name in exact-stops mode) */
     async addWaypoint(atPt, { afterStop = null, zoom = null, timeout = 8000 } = {}) {
       const b0 = await state('bonks');
-      const pt = await resolvePoint(atPt);
-      if (zoom !== null) await act.camera(pt, zoom);
+      if (zoom !== null) await act.camera(await resolvePoint(atPt), zoom);
       const beforeVias = (await see('exactStops'))?.vias?.length ?? 0;
       if (afterStop) {
         await d.control({ name: `Add a waypoint after ${afterStop}`, within: '#inspector' });
         await d.sleep(100);
-        await pressAt(pt);
+        await pressAt(atPt);
       } else if (d.input === 'touch') {
         await d.control({ name: 'Waypoint', within: '#tool-notes' });
-        await pressAt(pt);
+        await pressAt(atPt);
       } else {
-        await pressAt(pt, { shift: true });
+        await pressAt(atPt, { shift: true });
       }
       // T-5237: a refusal (the knock) ends the wait too, while its notice still shows
       const got = await until(d, async () => ({ vias: (await see('exactStops'))?.vias?.length ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.vias > beforeVias || x.knocks > 0, { timeout, what: 'waypoint to be added' }).catch(() => null);

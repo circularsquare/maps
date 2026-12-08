@@ -332,20 +332,6 @@ function CLICK_EDGES([n, skip, minM = 3000, maxM = 8000, minTracks = 1]) {
   }
   return out.sort((x, y) => y.lines - x.lines || x.id - y.id).slice(0, n);
 }
-/** T-4267: page px and lon/lat of the point a fraction `f` along edge `id`'s drawn track, for the camera as it is */
-function EDGE_AT([id, f]) {
-  const tk = window.tw.tools, pts = tk.pickNet?.edgePts.get(id);
-  if (!pts || pts.length < 6) return null;
-  const seg = [];
-  let all = 0;
-  for (let k = 3; k < pts.length; k += 3) { const d = Math.hypot(pts[k] - pts[k - 3], pts[k + 1] - pts[k - 2]); seg.push(d); all += d; }
-  let want = all * f, k = 0;
-  while (k < seg.length - 1 && want > seg[k]) { want -= seg[k]; k++; }
-  const q = seg[k] ? want / seg[k] : 0;
-  const [sx, sy] = tk.screen(pts[3 * k] + (pts[3 * k + 3] - pts[3 * k]) * q, pts[3 * k + 1] + (pts[3 * k + 4] - pts[3 * k + 1]) * q);
-  const rect = window.tw.map.getCanvas().getBoundingClientRect();
-  return { x: rect.left + sx, y: rect.top + sy, ll: window.tw.map.unproject([sx, sy]).toArray() };
-}
 /** T-4294: what Edit stops holds at page px (x, y): the line its markers are for, the station a press there picks and its
  * tier, and station `mid`'s tier and marker (its distance from the point, CSS px) */
 function STOP_WHY([x, y, mid]) {
@@ -707,14 +693,16 @@ async function play(g, runs, only, acc, note) {
       await g.act.camera(sp.mid, 12);
       await sleep(800);
       const along = (f) => sp.from + (sp.to - sp.from) * f;
-      const m = await page.evaluate(EDGE_AT, [sp.id, along(0.5)]);
+      const m = await g.state.trackPoint({ edge: sp.id, frac: along(0.5) });
       if (!m) { note('  click run ' + (k + 1) + ': edge ' + sp.id + ' not drawn'); continue; }
-      await g.act.camera(m.ll, 13.5);
+      await g.act.camera(m.lngLat, 13.5);
       await g.act.tool('station');
       await sleep(1200);
-      const pts = [];
-      for (const f of [0.2, 0.4, 0.6, 0.8]) pts.push(await page.evaluate(EDGE_AT, [sp.id, along(f)]));
-      if (pts.some((p) => !p || p.x < 0 || p.y < 0 || p.x > 1400 || p.y > 900)) { note('  click run ' + (k + 1) + ': a point off the screen'); continue; }
+      const aims = [];
+      for (const f of [0.2, 0.4, 0.6, 0.8]) aims.push(await g.state.trackPoint({ edge: sp.id, frac: along(f) }));
+      const miss = aims.find((a) => !a?.screen.onMap);
+      if (miss !== undefined) { note('  click run ' + (k + 1) + ': a point not on its track: ' + (miss?.screen.cover ?? 'not drawn')); continue; }
+      const pts = aims.map((a) => a.screen);
       await quiet(20000, 1000);
       const m0 = await mark();
       await g.driver.move(pts[0].x, pts[0].y, { steps: 4 });
@@ -761,13 +749,13 @@ async function play(g, runs, only, acc, note) {
       await g.act.camera(sp.mid, 12);
       await sleep(500);
       const midF = (sp.from + sp.to) / 2;
-      const m = await page.evaluate(EDGE_AT, [sp.id, midF]);
+      const m = await g.state.trackPoint({ edge: sp.id, frac: midF });
       if (!m) { note('  deleteTracks built ' + (k + 1) + ': edge ' + sp.id + ' not drawn'); continue; }
-      await g.act.camera(m.ll, 15.5);
+      await g.act.camera(m.lngLat, 15.5);
       await g.act.tool('delete', { mode: 'one' });
       await settle();
-      const p = await page.evaluate(EDGE_AT, [sp.id, midF]);
-      if (!p) { note('  deleteTracks built ' + (k + 1) + ': point not on screen'); continue; }
+      const p = (await g.state.trackPoint({ edge: sp.id, frac: midF }))?.screen;
+      if (!p?.onMap) { note('  deleteTracks built ' + (k + 1) + ': point not on its track: ' + (p?.cover ?? 'not drawn')); continue; }
       const confirmBtn = page.locator('dialog.confirmation .btn.danger');
       const t0 = performance.now();
       await g.driver.press(p.x, p.y);
@@ -797,8 +785,8 @@ async function play(g, runs, only, acc, note) {
       await g.act.camera(site.st[0], 15.5);
       await g.act.tool('delete', { mode: 'one' });
       await settle();
-      const p = await page.evaluate(EDGE_AT, [edgeId, 0.5]);
-      if (!p) { note('  deleteTracks blueprint ' + (k + 1) + ': point not on screen'); continue; }
+      const p = (await g.state.trackPoint({ edge: edgeId, frac: 0.5 }))?.screen;
+      if (!p?.onMap) { note('  deleteTracks blueprint ' + (k + 1) + ': point not on its track: ' + (p?.cover ?? 'not drawn')); continue; }
       const e = await sample(() => g.driver.press(p.x, p.y), ['deleteTracks'], { shows: 'remove track (blueprint): shows', built: 'remove track (blueprint): built' }, 'deleteTracks blueprint ' + (k + 1));
       if (e?.ok) { await g.act.key('Control+Z'); await settle(); }
       await g.act.key('Control+Z');

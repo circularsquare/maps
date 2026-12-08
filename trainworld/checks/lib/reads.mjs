@@ -352,89 +352,68 @@ export const STATE = {
       log: slice,
     };
   },
-  /** T-5151: read-only exact [lng, lat] aim point on edge `edge`, optional track `slot` (0..tracks-1, null = centreline),
-   * at `frac` (0..1) along the polyline, plus screen hit-test. Matches network.ts offsetsOf/left-normal math. */
-  trackPoint: (arg) => {
+  /** T-5811: the one aim at track, for every check and the bench: page px and [lng, lat] on track `slot` of piece
+   * `edge` (0..tracks-1 as the game's pick numbers them; null the piece, aimed at its drawn track when single, else its
+   * middle) near `frac` (0..1) along it, as drawn (the game's slotLines, raised and shifted track included). A point
+   * counts only when a press there reaches the map, the game's own hit-tests find no station, and what the tool in hand
+   * takes there is this piece (and track): its snap for a build tool (which knows its reach and levels: track drawn over
+   * an underground piece), the map's pick with Select. The passing point nearest `frac`, within 0.3 of it, is returned
+   * with the `frac` it is at. When none passes: the point at `frac` with `onMap` false and `cover` naming what is there
+   * (lib/actions pans to it). */
+  trackPoint: async (arg) => {
     const { edge, slot = null, frac = 0.5 } = arg ?? {};
-    const tw = window.tw, w = tw.world.value, n = tw.tools?.pickNet ?? tw.renderer?.net;
-    const e = w?.edges.find((x) => x.id === edge);
-    const pts = n?.edgePts?.get(edge);
+    const [{ slotLines }, { pointAlong }, { trackAt, SLOP_PX }, { trackUnder }, { tool }] = await Promise.all(
+      ['/src/map/trackStrokes.ts', '/src/map/stationSnap.ts', '/src/map/pick.ts', '/src/map/trackPick.ts', '/src/game/ui.ts'].map((u) => import(u)));
+    const tw = window.tw, ov = tw.overlay, m = tw.map, w = tw.world.value, tk = tw.tools, n = tk?.pickNet ?? tw.renderer?.net;
+    // (snap sets the tool's alternatives as a pointer move would; a read leaves them as they were)
+    const taken = tool.peek() === 'select' ? (px, py) => trackAt(ov, px, py) : (px, py, [lng, lat]) => {
+      const alts = tk.alts;
+      try {
+        const s = tk.snap(px, py, { lng, lat });
+        return s.kind === 'edge' ? s.edge : s.kind === 'node' ? 'node ' + s.node : -1;
+      } finally { tk.alts = alts; }
+    };
+    const e = w?.edges.find((x) => x.id === edge), pts = n?.edgePts?.get(edge);
     if (!e || !pts || pts.length < 6) return null;
-    const segs = [];
-    let total = 0;
-    for (let k = 0; k + 5 < pts.length; k += 3) {
-      const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1], l = Math.hypot(dx, dy);
-      segs.push({ k, l, dx, dy });
-      total += l;
-    }
-    const f = Math.max(0, Math.min(1, frac)), want = f * total;
-    let acc = 0, pick = segs[segs.length - 1], u = 1;
-    for (const s of segs) {
-      if (acc + s.l >= want || s === segs[segs.length - 1]) {
-        pick = s;
-        u = s.l > 0 ? Math.max(0, Math.min(1, (want - acc) / s.l)) : 0;
-        break;
+    const one = slot ?? (e.tracks === 1 ? 0 : null);
+    const line = one === null ? pts : slotLines(pts, e)[one];
+    if (!line) return null;
+    const r = m.getContainer().getBoundingClientRect(), box = m.getCanvasContainer(), sts = tw.renderer.net?.stationIds ?? [];
+    const aim = (f) => {
+      const [lx, ly] = pointAlong(line, f), [px, py] = ov.toScreen(lx, ly), x = r.left + px, y = r.top + py, lngLat = tw.toLngLat(lx, ly);
+      const top = px >= 0 && py >= 0 && px <= r.width && py <= r.height ? document.elementFromPoint(x, y) : null;
+      const st = top ? tw.renderer.stationAt(px, py, (sx, sy) => ov.toScreen(sx, sy), SLOP_PX) : -1;
+      const under = top ? taken(px, py, lngLat) : -1;
+      const cover = !top ? 'outside the view'
+        : !(top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker')) ? (top.id ? '#' + top.id : top.tagName.toLowerCase() + '.' + [...top.classList].join('.'))
+        : st >= 0 ? 'station ' + sts[st]
+        : under !== edge ? (under === -1 ? 'no track' : typeof under === 'string' ? under : 'piece ' + under)
+        : slot !== null && e.tracks >= 2 && trackUnder(edge, [lx, ly])?.slot !== slot ? 'another track of the piece'
+        : null;
+      return { edge, slot, frac: f, tracks: e.tracks, lngLat, screen: { x, y, onMap: cover === null, cover } };
+    };
+    const f0 = Math.max(0, Math.min(1, frac));
+    for (let k = 0; k <= 15; k++) {
+      for (const f of k ? [f0 - k * 0.02, f0 + k * 0.02] : [f0]) {
+        if (f < 0 || f > 1) continue;
+        const p = aim(f);
+        if (p.screen.onMap) return p;
       }
-      acc += s.l;
     }
-    let lx = pts[pick.k] + pick.dx * u, ly = pts[pick.k + 1] + pick.dy * u;
-    if (slot !== null && slot !== undefined && e.tracks >= 2) {
-      const sp = e.spacing ?? 4;
-      const offs = e.offsets?.length ? e.offsets : Array.from({ length: e.tracks * 3 }, (_, i) => (Math.floor(i / 3) - (e.tracks - 1) / 2) * sp);
-      const idx = Math.max(0, Math.min(e.tracks - 1, slot));
-      const off = f < 0.05 ? offs[idx * 3 + 1] : f > 0.95 ? offs[idx * 3 + 2] : offs[idx * 3];
-      const ul = pick.l || 1;
-      const [, lat0] = tw.toLngLat(lx, ly);
-      const k = 1 / Math.cos((lat0 * Math.PI) / 180);
-      lx += (pick.dy / ul) * off * k;
-      ly -= (pick.dx / ul) * off * k;
-    }
-    const lngLat = tw.toLngLat(lx, ly);
-    const m = tw.map, r = m.getContainer().getBoundingClientRect(), box = m.getCanvasContainer();
-    const p = m.project(lngLat), x = r.left + p.x, y = r.top + p.y;
-    const inView = p.x >= 0 && p.y >= 0 && p.x <= r.width && p.y <= r.height;
-    const top = inView ? document.elementFromPoint(x, y) : null;
-    const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker') !== null);
-    return { edge, slot, frac: f, tracks: e.tracks, lngLat, screen: { x, y, onMap } };
+    return aim(f0);
   },
   /** T-5151: read-only snap-target lngLat aim hints for nodes and edges (including per-slot coordinates for multi-track
-   * bundles, 2-click crossovers, rail waypoints, and splits). */
-  snapTargets: (arg) => {
+   * bundles, 2-click crossovers, rail waypoints, and splits), on track as drawn (as trackPoint, without its hit-tests). */
+  snapTargets: async (arg) => {
     const { edge = null, near = null, frac = 0.5, limit = 30 } = arg ?? {};
+    const [{ slotLines }, { pointAlong }] = await Promise.all(['/src/map/trackStrokes.ts', '/src/map/stationSnap.ts'].map((u) => import(u)));
     const tw = window.tw, w = tw.world.value, n = tw.tools?.pickNet ?? tw.renderer?.net;
     if (!w) return { nodes: [], edges: [] };
     const stByNum = new Map(w.save.stations.map((s) => [s.num, s]));
     const sample = (pts, e, slot, f) => {
       if (!pts || pts.length < 6) return null;
-      let total = 0;
-      const segs = [];
-      for (let k = 0; k + 5 < pts.length; k += 3) {
-        const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1], l = Math.hypot(dx, dy);
-        segs.push({ k, l, dx, dy });
-        total += l;
-      }
-      const want = Math.max(0, Math.min(1, f)) * total;
-      let acc = 0, pick = segs[segs.length - 1], u = 1;
-      for (const s of segs) {
-        if (acc + s.l >= want || s === segs[segs.length - 1]) {
-          pick = s;
-          u = s.l > 0 ? Math.max(0, Math.min(1, (want - acc) / s.l)) : 0;
-          break;
-        }
-        acc += s.l;
-      }
-      let lx = pts[pick.k] + pick.dx * u, ly = pts[pick.k + 1] + pick.dy * u;
-      if (slot !== null && e.tracks >= 2) {
-        const sp = e.spacing ?? 4;
-        const offs = e.offsets?.length ? e.offsets : Array.from({ length: e.tracks * 3 }, (_, i) => (Math.floor(i / 3) - (e.tracks - 1) / 2) * sp);
-        const off = f < 0.05 ? offs[slot * 3 + 1] : f > 0.95 ? offs[slot * 3 + 2] : offs[slot * 3];
-        const ul = pick.l || 1;
-        const [, lat0] = tw.toLngLat(lx, ly);
-        const k = 1 / Math.cos((lat0 * Math.PI) / 180);
-        lx += (pick.dy / ul) * off * k;
-        ly -= (pick.dx / ul) * off * k;
-      }
-      return tw.toLngLat(lx, ly);
+      const line = slot === null ? pts : slotLines(pts, e)[slot];
+      return line ? tw.toLngLat(...pointAlong(line, f)) : null;
     };
     const dist = (a, b) => {
       const k = Math.cos((b[1] * Math.PI) / 180);
@@ -464,9 +443,9 @@ export const STATE = {
       for (let s = 0; s < e.tracks; s++) {
         slots.push({
           slot: s,
-          lngLat: sample(pts, e, e.tracks >= 2 ? s : null, frac),
-          atA: sample(pts, e, e.tracks >= 2 ? s : null, 0.15),
-          atB: sample(pts, e, e.tracks >= 2 ? s : null, 0.85),
+          lngLat: sample(pts, e, s, frac),
+          atA: sample(pts, e, s, 0.15),
+          atB: sample(pts, e, s, 0.85),
         });
       }
       edges.push({
