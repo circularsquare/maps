@@ -561,7 +561,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5837 [P1] {L:track-drawing} Built track keeps one copy of each sim rail
   - Context: Landing a of notes/T-5837-plan.md. EdgeRails carries the sim's slot order; DrawnEdge holds rails in slot order; the worker's edit patch carries the rails of changed pieces so clickMap.ts swaps them in; the parallelTracks fallback, offsetLaneLine and slotOrder over offsets go. One NYC perf_bench for memory. Opus, about 100 minutes.
   - Goal: Built and just-edited track is drawn and picked on the sim's own rails
-- T-5856 [P1] {L:track-drawing} {after:T-5837 and T-5846} Snap reach and node picks read the drawn rails
+- T-5856 [P1] {L:track-drawing} {after:T-5837} Snap reach and node picks read the drawn rails
   - Context: Landing b of notes/T-5837-plan.md plus T-5843. snapIndex.ts lays each piece's drawn rails; reach is edgePx plus laneOffPx; the node pad comes from drawn rail ends; outerTracks and spreadMost go. In the same trackSnap.ts: pickNodeTrack and wideByNode at a plain double node (Neon finding 2, t5836-review2). One NYC edit_bench. Sonnet, about 75 minutes.
   - Goal: The track tool finds eased leads and snaps to nothing between parted tracks at a node
 - T-5857 [P1] {L:track-drawing} {after:T-5837 and T-5827} Station faces and spans use the sim's per-track offsets
@@ -697,7 +697,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5852 [P1] {L:track-rework} {after:T-5833} Branch and pair rows join the line spines
   - Context: Landing L1b of notes/T-5833-plan.md. Turnback legs, stub turns, balloons, terminal platform rows and alt ends become branches ending on a spine node or track end; pair and hidden rows; the stride reaches its final width. strokeWidth.test.ts must prove a pair stroke covers its rail, else stop and ask her. Opus, about 70-90 minutes.
   - Goal: Everything a line's trains do off its spine is sent as rows that join it
-- T-5853 [P1] {L:track-rework} {after:T-5852 and T-5846} Worker keeps each line's rows from one changed set
+- T-5853 [P1] {L:track-rework} {after:T-5852} Worker keeps each line's rows from one changed set
   - Context: Landing L2 of notes/T-5833-plan.md. take_changed_lines replaces dirty_lines, take_moved_lines and the railReach lines; line_stamp also hashes the vertices of the line's pieces; clockMain.ts keeps a per-line lineRails cache; dev I5 compares it with a fresh read. Nothing new is drawn. One NYC edit_bench. Sonnet, about 60-75 minutes.
   - Goal: An edit re-reads only the lines it touched, and a stale cache fails loudly
 - T-5854 [P1] {L:track-rework} {after:T-5853} Map draws line strokes straight from the sim's rows
@@ -763,9 +763,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
   - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
   - Goal: A tree whose branch holds commits not on master is never removed without --force.
-- T-5846 [P1] {L:checks} Edit bench crashes before timing in a worker tree (taking, 2026-12-08, agent t5846)
-  - Context: Second time 12-08: t5803 (artifacts/trainworld/review/editbench-places-crash-2026-12-08.md) and t5816 both stopped in PLACES, the page's line list empty. The first diagnosis blamed t5803's own change; t5816 touches no lines or saves, so that premise fails. Once fixed, run T-5816's deleteTracks measure on master (target under 250 ms) and show a whole stretch removed (0 tracks left) in a game run; only 2 to 1 was shown.
-  - Goal: Workers can time an edit with edit_bench in their own tree.
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.

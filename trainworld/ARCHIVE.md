@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5846 [P1] {L:checks} Edit bench crashes before timing in a worker tree (2026-12-08): edit_bench serves its own tree when no --url is given; pickFreePort moved to checks/lib.mjs. Close check (Neon): done.
 - T-5842 [P2] {L:checks} Close audit (2026-12-08): closed without code: The 17:00 evening close audit covered it (artifacts/trainworld/review/close-audit-2026-12-08-evening.md); the recurring sweep is replaced by T-5851's close check on every landing.
 - T-5864 [P2] {L:world-tooling} Rerunning a rebuild keeps rows already rebuilt for it (2026-12-08): closed without code: Her 12-08: just check the flags before a rerun; no tool change.
 - T-5851 [P1] {L:checks} Neon close check on every landing before archiving (2026-12-08): close_check.py runs before the merge in finish; tasks.py done --close-check writes the answer; recurring close-audit removed; 20 tests.

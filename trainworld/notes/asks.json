@@ -1,9 +1,1 @@
-[
-  {
-    "id": "a-2026-12-07-23",
-    "title": "Beta gate",
-    "text": "Proposed 0.5 beta gate: (1) every change to what a save holds has landed (one stop list, one station model), so beta saves keep loading; (2) every weird case she has reported (stop clicks ignored, odd routes, stations snapping) is a scene test and passes; (3) her 20-minute 'try weird things' session on 8800 finds under 1 bug per 5 minutes and none that ignores a click or loses work. Playtest checkpoints after each chain finishes, counting bugs per minute. Agree, or change the numbers?",
-    "since": "2026-12-07",
-    "by": "maps-6f"
-  }
-]
+[]
