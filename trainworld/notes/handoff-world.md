@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 13:35
+Updated: 2026-12-08 14:38
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -24,6 +24,8 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **11:31:** Russia retry: 18 rows built, no parks (mos, yek, sar built: the T-5657 fix holds); ETA likely 16:00-18:00. Angeles diagnosed (artifacts/trainworld/review/angeles-park-2026-12-08.md): no fault, pop_vs_fua 1.502 vs 1.5 (whole Pampanga units round a small 2015 FUA; pop_vs_ghsl, pop_vs_plan 0.92). Queued 11:40 right after Russia: t4686-ang-relax (set_ang_relax.py), t4686-ang-gate (no rebuild), t4686-ang-join (PH join, ~75 min); then t5609-iq, t4656-ma. L1 not landed yet.
 
 **12:31:** Russia retry 45 of 174 built in about 1h50m of builds (~2.4 min a row): builds end ~17:45, join after, ETA ~19:00. yek PARKED at the gate on the browser check "no page errors" (ERR_CONNECTION_REFUSED, 1 try; every data check passed): Diagnosed (artifacts/trainworld/review/yek-browser-park-2026-12-08.md): a one-off failed load in the gate's browser, not data; the batch joins without yek (left out, carried). Queued 12:42 after the Angeles chain: t5657-yek-gate (rebuild+gate yek, ~15 min, no join; if it parks again stop and diagnose) and t5657-yek-join (RU join again, ~2-2.5 h): a publish blocker. General fix filed T-5812 (P2, gate browser flakes; the 12-07 13-row Vite death is the same family).
+
+**14:36:** T-5817 landed 0d1bc4348 (joins at 100 steps, WARN over 0.5%). Russia 107/174 built. No-cut solves at 100 steps on 2 cores (hand-run, same binary as JP, outputs artifacts/trainworld/t5548/m0/*.f1i100.*): NL 0.80 (in; 100-150 km band 0.37, Amsterdam inflows ~0.5), IT 2.64 (over, flat across bands 2.57/2.63/3.09/2.15), JP 2.57 (bands 2.66/2.77/3.18). FR running. Finding: JP and IT overshoot the same at 0-50 km as at 100-150 km, so a far-end length alone cannot fit them without crushing short commutes (exit 2 would fail): the lever looks like the share of workers leaving their home pack, not distance. Bring to her with FR; L1 still not landed.
 
 ## Her words
 - 12-08 ~13:25: "yes 100 steps seems fine, though we shuold also track the shift where easily possible and report if the shift is really big. can also keep using the 2 extra cores for whatever u want. ur cap is now juwt 6" -> T-5817 landed (intercity.SOLVE_STEPS 100; every solve prints steps and max error, WARN above 0.5%); cap 6 in docs/orchestrator.md. Report a WARN to her when one shows.
