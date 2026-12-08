@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 17:58
+Updated: 2026-12-08 18:48
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -35,7 +35,12 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 **17:58:** T-5812 landed 695b8f9f9 (--left: a Vite dying mid-batch still parks rows). Russia t5657-ru started 17:54 with the fix: no --rebuild (0 rows reset), iss/okt out of --rows (data parks, carried), yek retried; log artifacts/trainworld/rebuildq/t5657-ru-20261208-175404.log, runner cmd pid 13080. Japan far_km sweep done: total 2.03 / 1.70 / 1.32 at 100 / 50 / 25 km; near bands stay over while 150+ falls to 0.40 (notes/T-5548.md "F"). Next for Japan: read MLIT's nationwide person-trip trip-length tables (H27, R3) and Tokyo PT 2018 on e-Stat; T-5849 (trip counter) is maps-96's.
 
+**18:14:** Japan survey target found: MLIT nationwide person-trip survey 2021, file 6 sheet 6, weekday trips per person per day by distance band (national 1.94; 0-1 0.24, 1-2 0.33, 2-3 0.22, 3-4 0.15, 4-5 0.10, 5-10 0.32, 10-15 0.17, 15-20 0.09, 20-25 0.08, 25-30 0.03, 30+ 0.13), also by purpose and by city type, weekday and holiday: artifacts/trainworld/t5548/surveys/jp/jp_trips_by_distance_2021.json. Open: its distance definition (data guide), splitting 30+ with MLIT's inter-regional survey, and return-home legs counting each outing twice (match T-5849's convention). Her 18:13 "please keep both going": Russia and Japan in parallel.
+
+**18:48 (1 h look at Russia):** no fault; the run re-downloaded region 1's five extracts (3 GB, about 25 min; the 16:40 run deleted them at its end) and is reading them, then re-gates. Slower than planned: est. end 22:00-23:00. maps-96 asked (18:43) for a freeze fitting master's json for 8800 (T-5674): answered under From world data (none fits until Russia ends; a forced freeze without Russia offered). T-5849 lands within the hour (maps-96). Japan survey distance = self-reported trip distance (data guide p6), so about 1.3x straight line. 3 h look ~20:55.
+
 ## Her words
+- 12-08 18:00: "ok in general i'd say it's rpobably also good practice to check any run you start like 5 minutes after you've started it to see if it's going well, and 1 hr in, and like 3 hours in. if you see something weird u should act." -> docs/orchestrator.md (Test small bullet). Russia 17:54 run: 5-min look 18:04-18:06 OK (frozen sim built in 693 s as before, region 1 re-gating its built rows, 0 resets); 1 h look ~18:55 (wakeup), 3 h look ~20:55.
 - 12-08 17:20: "ok in general ur not supposed to try things twice without changing anything. thats the definition of insanity or something. can we keep japan stuff going in parallel, i dont want it to wait. and iw ant timeout fix first." -> rule in docs/orchestrator.md (Test small bullet); the 17:06 Russia restart was stopped 17:29 before any build (it carried --rebuild and had set all 174 rows to planned) and undone (restore.py T5657 20261208-170630 --go, 4530 files); t5657-ru: --rebuild dropped, held for T-5812, rebuildq runner STOPPED (restart with start_hidden.ps1 artifacts/trainworld/scratch/orchestrator/rebuildq-run.cmd after lifting the hold). Japan far_km 25/50/100 running 17:22 (session background task). Japan survey leads: MLIT nationwide person-trip survey's trip-length tables (H27, R3), Tokyo PT 2018 on e-Stat (toukei 00600550).
 - 12-08 17:03-17:08: "also please try to not bug the main orchestrator super often cuz they're busy, in general. just when ur blocjked / need somethign from them." / "like right now, what are you sending them?" / ":/ how much time is needed for a time out? i feel like an overloaded machine should not be causing this." -> rule in docs/orchestrator.md; T-5847 closed (superseded by T-5849); T-5812 worker started 17:08 (Sonnet, tree t5812, brief artifacts/trainworld/t5812/brief.md).
 - 12-08 16:58: "ok so... the thing is i dont actually care that much about commutes ... the thing i really care about is calibrating the total number of trips at each distance, ignorign zone. is there any way we could possibly get an approximation of that?" then "yeah, i think thatd be great." -> T-5548 retargeted (tasks.py left; plan "Target changed"), T-5849 filed for trainworld (trip counter), Japan survey tables next (mine). L1 identity check passed 16:51 (by_pack identical).
@@ -73,6 +78,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 
 ## From trainworld
 Hand-overs from the trainworld orchestrator; delete a line once acted on.
+- 12-08 18:43 maps-96: **8800 needs a freeze that fits master's game json** (T-5674 landed ffe4f18b0; she should try it). snap8800 refuses: no freeze fits, and --live is missing 126 Russian market packs mid-run (batch 20261208-175406, pid 32872). When Russia's run ends (or sooner, if a freeze of the rest can be taken safely), please name a fitting freeze here and I rebuild. Also for you: T-5849 (trips per person by band) is in review fixes now, landing within the hour; I'll write here when it's on master.
 
 ## Only a person knows
 - Persistent, don't kill: `rebuildq.py run` (cmd pid 34116), `serve.py` (8800), `reserve_cores.ps1` (the trainworld orchestrator's).

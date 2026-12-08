@@ -318,7 +318,7 @@ lengths are not used; its share of trips under 2 km is the check (docs/demand-wo
 | England (UK) | U NTS0504b weekday trips by purpose, 2015-19; G NTS and LTDS microdata (UKDS) | U LTDS 2024/25 London residents' trips by length band (Travel in London 2025), the check (T-637); skip NTS0413 mean errand lengths; N NTS0709 trips by mobility difficulty and ELSA's walking 100 yards by age, for a share who won't walk far (T-3888) |
 | France | U EMP 2019 weekday motifs table (SDES); N EMP microdata (open, media/5052) for medical; G EGT 2018-20 (omnil.fr 403) | skip EMP declared km (means; T-637) |
 | Germany | U MiD 2017 Ergebnisbericht by Zweck, made weekday; G MiD tables tool (login) | skip SrV 2018 Berlin Steckbrief (means; T-637) |
-| Japan | U Tokyo PT 2018 press tables (private split); U national survey 2021 (MLIT Excel) as a check; G Tokyo PT tabulations (application form, login) | skip Tokyo welfare bureau 2021 straight-line km by purpose (means; T-637) |
+| Japan | U Tokyo PT 2018 press tables (private split); U national survey 2021 (MLIT Excel) as a check, and its trips per person by distance band (0-1 ... 25-30, 30+ km), purpose and city type, the all-trips target of T-5548 (file 6 sheet 6, artifacts/trainworld/t5548/surveys/jp/); G Tokyo PT tabulations (application form, login) | skip Tokyo welfare bureau 2021 straight-line km by purpose (means; T-637) |
 | Brazil | U Sao Paulo OD 2017 microdata | skip the same (means; T-637) |
 | China | -; worldwide | worldwide |
 | South Korea | U KTDB 2016 national O/D report, capital-area sample counts; G KTDB 2021 survey (account) | skip Gyeonggi transport DB 2016 bands (T-637) |
