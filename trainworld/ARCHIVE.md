@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5682 [P1] {L:track-rework} Loop turns on the stored loop (2026-12-08): Loop markers and clicks share turn_data and route_existing; close_path, round_guess, route_memo, route_plain_close and the turn finders deleted; parity test on teardrop_tail. stopTiers NYC line 2 4.4 -> 14.7 ms, landed on her 12-08 call; speed fix is T-5794.
+- T-5670 [P1] {L:track-rework} Other whole-line callers use the one router (2026-12-08): L2a of notes/T-5669-plan.md: vias, crossovers Via branch, passing, links on CycleInput + apply_runs; fallback_route and check_route_mendable deleted. Review PASS WITH FIXES, fixed.
+- T-5665 [P1] {L:track-rework} Asymmetric reads the stored runs (2026-12-08): runs::asymmetric is the one reader; back_built reads the store; sync_back_vias deleted; no routes move. Review PASS WITH FIXES, fixed.
+- T-5790 [P1] {L:track-rework} Decide what a stop reorder runs after the router change (2026-12-08): closed without code: Her 12-08 call: a stop reorder keeps both the turnback crossovers and the detour-offer check.
+- T-5669 [P1] {L:track-rework} The return is read only from the store (2026-12-08): back_run reads only line_back; part_back (stored slice, partner, stop-to-stop on built track, else none) for part-built stretches; flip repair uses set_once; back_run_of and back_path_of deleted. Review PASS WITH FIXES twice; remaining doc wording folded into T-5670.
 - T-5545 [P1] {L:track-simplify} Pinned first stop stored opposite the train's side (2026-12-08): Shared ends kept equal by runs::share_ends at the one writer; pin_with_twin always moves both copies; 8 switched-off tests back on; review PASS WITH FIXES, fixed.
 - T-5668 [P1] {L:track-rework} Runs once is read from the stored return (2026-12-08): runs once read from the store (E9), rings written by the writer when they lack lap 1 (E13), partner-first load fill, save level 80.
 - T-5619 [P1] {L:track-simplify} Lines wrap onto their next run with no stored move (2026-12-08): Loop lines written by the one writer; loop kind stored once as LoopKind (LKU1 save block); keeps_loop and the geometric relabels gone; all 20 T-5619 tests on.

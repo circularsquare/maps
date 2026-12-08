@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (Anita, T-5790): A stop reorder into an order that turns back lays the turnback crossovers it needs and runs the detour-offer check, accepting "stops order changed" at about 1.1 s on NYC (0.66 s before T-5661). Ruled out: skipping either to save time.
 - 2026-12-08 (T-5545): When an open line's two copies of its end stop (or a balloon's first and closing stops) are pinned to different platforms, the arriving copy wins and both records take it: a train stands at one platform, and the router already ran it so. Was: a split-side exception kept both.
 - 2026-12-07 (Anita, T-5749): Dragging a curve's corner never makes the curve slower than it was before the drag; a drag may still widen it on its own, up to 160 km/h, even when the Build tab is slower (her "yeah can let it widen"). No click threshold on drag points: a press that moves nothing is a no-op in the sim instead. Was: a moved corner was laid for the Build tab's speed, so a few pixels' nudge took a 126 km/h curve to 75.
 - 2026-12-07 (Anita): Master need not keep working after every stage of a chain when keeping it working slows the chain down; stages that exist only to bridge the gap may merge, and 8800 waits for the chain to come back to a working state. Replaces the 11-29 "each slice keeps master working" part.
@@ -583,6 +584,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-08 (Anita): A change that is slower than master lands anyway, and the speed fix follows as its own task; tell her the numbers. Was: a slowdown over 10% went to her as a trade-off before landing.
 - 2026-12-08 (Anita): Plan and start first the task that heads the longest remaining chain (the most tasks waiting on it), prerequisites respected; her reported weird cases break ties. Why: T-5695 sat unplanned at the head of the longest track chain while shorter ones went ahead.
 - 2026-12-07 (Anita): A route-moving track stage lands when the NYC figure diff shows no line moving more than 20% and the average line moving less than 3%; if it's easy to get lower, try. Above that it waits for her. Why: route stages are on the critical path and master may be rough between stages; she reads the numbers after.
 - 2026-12-07 (Anita): Read-only measurements of where track workers' time goes run any time without asking. A separate read-only tab answers her process and workflow questions, so the orchestrator lands work (three sessions: trainworld, world data, questions). Why: about 120 process questions went to the landing session on 12-07 (Fable review 12-08).

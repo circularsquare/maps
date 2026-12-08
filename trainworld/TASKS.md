@@ -21,6 +21,9 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
+- T-5793 [P1] {L:station-placement} Station clicks that don't fit are refused with a reason
+  - Context: Her 12-08 call (a-2026-12-08-1): drop the slide to the nearest spot that fits; refuse and say why (joint, junction, other station, ramp). Platforms across a built/blueprint joint (a-2026-12-08-2): allow only if it is a simple rule change, else refuse with a reason. Plan first.
+  - Goal: Stations land where clicked or not at all, with a reason shown
 - T-4562 [P3] {L:region-redraws} {after:the rebuild queue} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -69,6 +72,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
   - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
   - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
+- T-5795 [P2] {L:world-tooling} One owner for pipeline polygon cuts, raw GEOS calls refused
+  - Context: Six pipeline fixes since 11-20 each patched one GEOS failure where it surfaced (T-3455, T-5606, T-5609, T-5626, T-5766, T-5657); each time a long rebuild parked rows and stopped. About 100 raw shapely set operations remain in pipeline/.
+  - Goal: One module owns polygon set operations, all pipeline polygon cuts go through it, and a gate refuses new raw calls, so a rebuild never stops on this again.
+  - Other: notes/T-5795.md
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -221,6 +228,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume
   - Context: agent_cargo.py streaks() counts a filter's failures until that same filter passes; a resumed run's full passing test doesn't close it, so t5545 got a false spinning alert and a diagnosis round (artifacts/trainworld/scratch/t5545/diagnosis-2.md). Simplest: count only runs since the latest resume. Waits for the tooling freeze (to 12-14).
   - Goal: No spinning alert or rerun count from failures a later passing run already fixed
+- T-5797 [P1] {L:checks} Board watch suggests landing finished trees together
+  - Context: Her 12-08 go past the tooling freeze: three trees finished at 08:28 and were landed one by one, each with its own WASM rebuild. When two or more board trees have a final (not 'Code written') report waiting, the watch prints one line with the ready agent-tree.mjs finish ... --and ... command.
+  - Goal: Trees that finish together land in one round with one WASM rebuild
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -631,23 +641,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5543 [P2] {L:track-rework} {after:T-5670} Allow reversing right past a switch on two-way track
+- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5665 [P1] {L:track-rework} Asymmetric reads the stored runs
-  - Context: Plan: notes/T-5665-plan.md (about 45 min, after T-5668; routes don't move). Which stations each run stops at is stored once, in line_runs (R18): exact_asymmetric reads only the runs (one helper runs::asymmetric), three readers switch to run 1's nodes, sync_back_vias goes. Built moves to T-5669.
-  - Goal: Asymmetric is read from the stored runs, about -25 lines
-- T-5669 [P1] {L:track-rework} The return is read only from the store (taking, 2026-12-08, agent t5669)
-  - Context: back_run returns the stored return and nothing else; part-built lines slice it. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-7a
-  - Goal: No worked-out return on read, about -60 lines
-- T-5670 [P1] {L:track-rework} {after:T-5669} Other whole-line callers use the one router
-  - Context: Waypoint edits, platform moves, fallback_route and bench callers move to the one router. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-8
-  - Goal: Whole-line callers on one router, about -200 lines
-- T-5671 [P1] {L:track-rework} {after:T-5670} Delete the worked-out return
-  - Context: Plain delete of back_run_with and what only it used, and the after-edit backstop that puts back a missing return (T-5660) becomes a check: by then every writer saves a line and its return together. About 60 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-7b
+- T-5671 [P1] {L:track-rework} Delete the worked-out return
+  - Context: Plain delete of back_run_with and what only it used; the after-edit put-back (T-5660) becomes a check. Also worked_back's wrong stop labels for asymmetric simple lines go with it (T-5665 review). Plan: notes/T-5669-plan.md section 8 (L2b, about 50 min).
   - Goal: Worked-out return gone, about -250 lines
 - T-5672 [P1] {L:track-rework} {after:T-5671} One rule for where an Auto stop may stand
-  - Context: One list of a station other platforms shared by the router, settle_auto and stop_nodes. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-1
+  - Context: One stop test over one list of where an Auto stop may stand, read by the router, settle_auto, cycle_cost and lap_price. Plan: notes/T-5672-plan.md (about 80 min, one landing).
   - Goal: Router and check agree on Auto stops
 - T-5673 [P1] {L:track-rework} {after:T-5672} One autofill, exact lines write serving platform
   - Context: autofill_with_path merges into autofill; exact lines write the platform that serves. No rule change. About 55 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2a
@@ -673,9 +674,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5681 [P1] {L:track-rework} {after:T-5675} Design round after the stop list lands
   - Context: Your 12-07 calls: no second search; reuse the one router, possibly split into a cheap part for the simple cases and a costlier part run only when needed ("should try to keep it simple"). Re-plans T-5683 to T-5686 that way and deletes the old stop router without a new module. Needs T-5484 landed. About 30 minutes.
   - Goal: A plan for stop clicks, markers and reorder hints on the one router, no second search
-- T-5682 [P1] {L:track-rework} Loop turns on the stored loop (taking, 2026-12-08, agent t5682)
-  - Context: turn_offers, unturn_at and close_offer replace the turn finders. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-1
-  - Goal: Loop turns on the stored loop
 - T-5683 [P1] {L:track-rework} {after:T-5681} New stop scan used by reorder hints
   - Context: New module wasm/insert.rs; order_gaps and order_fault are its first users. About 65 minutes, to confirm. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-2a
   - Goal: Stop scan module with first users
@@ -694,9 +692,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5790 [P1] {L:track-rework} Decide what a stop reorder runs after the router change
-  - Context: Profiled on NYC (report r-402fdf68): no repeated search worth removing (1-3%). Stop reorder may be back near 188 ms since T-5667 (edit_bench at HEAD pending). Stops order changed ~120 ms native: turnback crossovers laid (~55 ms) plus the detour-offer check (11 ms), both added by T-5661. Waits on her call (a-2026-12-08-3).
-  - Goal: Reorder waits match what she decides is worth paying for.
+- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682
+  - Context: T-5682 made each loop marker a dry run of its click; stopTiers on NYC line 2 went from 4.4 to 14.7 ms (artifacts/trainworld/review/t5682-stoptiers-2026-12-08.md). Landed anyway on her 12-08 call. Plan: notes/T-5682-design.md (markers ask plain tiers first, loop offers separately; ~50 min). Starts once T-5682 lands.
+  - Goal: stopTiers on NYC line 2 within 10% of before T-5682
+- T-5796 [P1] {L:track-rework} Community NYC save loads with line gaps and missing stations
+  - Context: Her 12-08: boblovespi's New York save (artifacts/trainworld/perfbench/saves/boblovespi-nyc-day489.save, a live-version save, lots of interlining) on 8800 (88c155bc9): about 200 of 800 stations failed to redraw, and a red banner lists I5 breaks (run pieces drawn 1.0-3.9 m apart on 9 lines; artifacts/trainworld/scratch/boblovespi/fetched/red-banner-2026-12-08.json). Live saves must keep loading. Diagnosis: artifacts/trainworld/review/t5795-diagnosis-2026-12-08.md (running).
+  - Goal: The save loads with every station drawn and no invariant breaks
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -772,11 +773,11 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Countries solved in turn leave a held neighbour off its own margins: after the GB re-solve, Ireland's bod moved 28% and mis 3% on their row sums (notes/T-928.md section 3). Each country rebuild in the queue solves with its neighbours held.
   - Goal: Border zones keep their commuters within 5% when a neighbour is solved again.
   - Other: notes/someday.md
-- T-5548 [P3] {L:borders} {after:the rebuild queue} Drop the city-line cut and fit distance curves to censuses
+- T-5548 [P1] {L:borders} Drop the city-line cut and fit distance curves to censuses
   - Context: Her 12-07 (notes/border-falloff-question.md, with Carbon's corrections in artifacts/trainworld/gemini/border-falloff-carbon.md): no cut at city lines anywhere; fit commute distance curves to travel censuses, a default (maybe by income) elsewhere; US state cut 0.3; country borders keep theirs; delete fade and continuous-city list.
   - Goal: Commuters between zones follow one smooth distance curve, at or a bit under each travel census (her undershoot rule, within 25%).
   - Other: notes/T-4053.md
-- T-5549 [P3] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
+- T-5549 [P1] {L:borders} {after:T-5548} Re-solve Europe, Japan and China border trips
   - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
   - Goal: Those crossings within 25% of published counts.
   - Other: notes/T-4053.md

@@ -205,3 +205,112 @@ tests.rs:195, :326, :358 (`line_stretch`). Docs: track-and-service.md :377-386 (
   `a_partly_built_one_way_loop_arc_is_watched_for_its_way_back` covers step 3. Don't edit their assertions to make them pass.
 - Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` green and `node trainworld/checks/gates.mjs --change refactor`;
   the report lists any line whose part-built return moved.
+
+## 8. L2 recheck on master bcd1678e1 (2026-12-08)
+Read-only, `git grep` on HEAD bcd1678e1, nothing built or run. Advisor not called. L1 landed as planned in section 7 with one change
+the plan did not have: `wasm/turns.rs:377` `line_turns` reads run 0's partner track for the start terminus while the return is not
+written yet, and `part_back` step 1 falls through to step 2 when its stored slice is not built (notes/T-5669.md, rerun 2). L1 did not
+take `back_built` (net/paths.rs:362-377 still has its `partner_return` branch at :372), so T-5665's [A3] fails and T-5665 takes it (+10 min).
+
+**The rule after L2 (unchanged from section 1):** a line's return is written only by `CycleInput::apply_runs` (net/cycle.rs:137),
+together with its path, and by the load fill for a line loaded without one; nothing works a return out on read or after an edit.
+**What L1 changed for L2:** the None writers are now of two kinds. (a) Writer input: the line goes on through `run_line_turnbacks`
+-> `lay_line` -> `write_cycle_runs` (turns.rs:287-301), which routes any line whose runs don't join, so a None there is filled in
+the same edit when turnbacks are on. With them off, `cycle_on_track` (crossovers.rs:1881) routes only on `NoWayBack`, which
+`check_route_with`'s worked-out return (validate.rs:427) hides today, so the after-edit put-back (impact.rs:286) fills it. (b) Final
+writes that skip the writer: crossovers.rs:2418, links.rs:1329, passing.rs:469. Every (b) is fixed in L2a, and (a) is complete once
+L2b makes validate.rs:427 read None as `NoWayBack`. That is why the put-back can only become a check after both.
+
+**Census (production, HEAD; tests after the table)**
+| file:line | what it does | change | owner after |
+|---|---|---|---|
+| world/impact.rs:178-204 `fallback_route`, caller :314-316 | stop to stop for Broken lines when no cycle | L2a: delete; no cycle -> no op, the line stays broken (R33) | none |
+| net/validate.rs:354-359 `check_route_mendable` | NoWayBack passes if a return works out; one caller wasm/vias.rs:300 | L2a: delete with its caller | none |
+| wasm/vias.rs:280-308 `via_slot` candidates (`Network::route` :280, `back_run_with` :289, mendable :300, `back_laps` :303) | waypoint candidates scored stop to stop | L2a: `CycleInput::route` on the candidate (`without_plats` as crossovers.rs:2480); hit on routed run 0 or 1; keeps_back = run 1 non-empty; cost `order_cost` of both runs | router |
+| wasm/vias.rs:81 (place/move), :163-166 (drop; `Network::route` :164) | path set, back None, then `run_line_turnbacks` | L2a: store the routed runs with `apply_runs` (drop: route the line, else keep the path as today) | writer |
+| wasm/crossovers.rs:2405-2419 Via branch (`Network::route` :2406, `back_run_with` :2411, None :2418) | stop-to-stop hit test, back None | L2a: route and write as the Line branch (:2370-2371), hit test on the routed runs | router + writer |
+| wasm/links.rs:1316-1330 | uncuts the return only if kept, else None | L2a: uncut both paths always (lines losing a stop already got the writer's return from `plan_removal_ops`, :1297) | writer |
+| passing.rs:466-470 | writer, else `route_hops_t` + None | L2a: writer, else no op for that line (an automatic pick move never breaks a line, precedence 2 over 3) | writer |
+| wasm/lines.rs:826, :860 | clear the writer's input before `commit_line_in`/`commit_line` | none | writer |
+| wasm/lines.rs:867 bare `Op::Line` | when `commit_line` refuses a closed rail loop: one-way (E4) or both-ways with no lap 1 (E9, retried by E13) | none: None is the right store there. lines.rs is t5682's anyway | — |
+| net/validate.rs:427 | `check_route_with` with no return: worked out | L2b: None is `NoWayBack` unless once | store |
+| world/impact.rs:286 put-back | `line_back`, else `runnable_back` | L2b: `line_back` only; debug check that an Edited line not running once stores one | store |
+| perdir.rs:1117-1134 `keep_backs`, :1106-1114 `runnable_back`, :1146-1181 `worked_back` | load fill: drop stale, fill worked out | L2b: one fill: `partner_back` where it passes the check, else the writer (`on_track`), else None. Folds the ring step world/load.rs:54-65 into it (same rule). Its stale-drop test (:1129 `ok(.., None)`) compares against the fill's candidate instead | fill |
+| perdir.rs:847 `back_run_with`, :996 `routed_back`, :930 `back_partner_plats`, net/paths.rs:527 `back_laps` | worked-out return | L2b: delete. Callers left after L2a: perdir.rs:850, :1001-1002, :1110, :1180, paths.rs:531, validate.rs:427 | none |
+| perdir.rs:921 `partner_return` | callers paths.rs:372 (`back_built`), :528 (`back_laps`) | L2b drops :528; T-5665 drops :372 and the function | T-5665 |
+Untouched: load passes leaving the return to the fill (world/load.rs:597, wasm/saves.rs:52, save/decode.rs:1931; load.rs:628 and saves.rs:85
+since L1 only for lines set once); removals writing a non-running line (platforms.rs:494, :555, :569); balloon clear (net/edit.rs:376, E12);
+`check_one_track` (onetrack.rs:257, passes the store). Tests naming deleted symbols (L2b): lanes_tests.rs:363, oneleg_tests.rs:1023,
+:1056, plats_tests.rs:555, impact_tests.rs:787, :829, :842, :863. Tests passing `None` to `check_route_with` that change meaning in L2b:
+route_tests.rs:315 (a ring: pass the stored return; the test is about stop issues), plats_tests.rs:271 (assert the issue kind, not
+`is_err`), impact_tests.rs:826. Docs: track-and-service.md :381-383 (load fill) and :1558 (`back_run_with`) in L2b.
+
+**L1 leftovers (from artifacts/trainworld/claude-reviews/t5669-final.md)**
+- track-and-service.md:2285: "or with no stored slice (such as a loop with one lap) on" -> "or, with no stored slice or one not yet built
+  (such as a loop with one lap), on". In L2a (it edits that doc anyway).
+- net/paths.rs:437 `part_back` step 2: "with no stored slice, the part's partner tracks" -> "with no stored slice, or one not yet built,
+  the part's partner tracks". In L2b, which edits paths.rs anyway, so L2a stays off paths.rs.
+- wasm/turns.rs:363 `line_turns`: **L2 does not make the partner read unnecessary.** The read happens inside `lay_line` (:330-339)
+  between `ensure_terminal_scissors` and `write_cycle_runs`, for a line whose sketched `Op::Line` has no return yet. A new line from
+  the line tool has none by construction (lines.rs:33), and the order can't flip: the router needs the scissors to exist. It also
+  serves committed broken lines (crossovers.rs:1512, :2210). So it stays; L2a adds one doc line: "While the line's return is not
+  written yet (a line being laid, before `write_cycle_runs`, or a broken one), the start terminus is run 0's partner track."
+
+**Split: two landings, each under 90 min** (the rule is one 90-minute run per landing; about 110 together is over it).
+- **L2a = T-5670, about 70 min** (via_slot 25, Via branch 10, the drop/place writes 10, fallback_route, passing and links 10, tests and
+  fix run 15). sim/src/track/wasm/vias.rs, sim/src/track/wasm/crossovers.rs, sim/src/track/world/impact.rs, sim/src/track/net/validate.rs, sim/src/track/passing.rs, sim/src/track/wasm/links.rs, sim/src/track/wasm/turns.rs, docs/track-and-service.md
+- **L2b = T-5671, about 50 min** (fill and ring fold 20, deletes 10, put-back to check and validate.rs:427 5, test rewrites 15).
+  sim/src/track/perdir.rs, sim/src/track/net/paths.rs, sim/src/track/net/validate.rs, sim/src/track/world/impact.rs, sim/src/track/world/load.rs, docs/track-and-service.md
+Master works after L2a alone: the put-back and the worked-out read still fill any None, and the deletes wait for L2b.
+
+**Overlap.** t5682 (T-5682) holds wasm/route_search.rs, wasm/lines.rs, wasm/platforms.rs, app/src/map/stopMarkers.ts,
+docs/track-rules.md. Neither L2a nor L2b edits any of them (lines.rs:826/:860/:867 need nothing, see the table). R20's code
+column ("`net/cycle.rs` `route_cycle` + `apply_runs`" gains waypoint edits, the Via offer and broken lines) goes in notes/T-5670.md
+for the orchestrator to apply after t5682 lands. **L2a can start now.** If t5682's diff grows into crossovers.rs or turns.rs, the later
+one rebases (different functions). T-5665: its files are net/paths.rs, runs.rs, platgoal.rs, net/stations.rs, service/build.rs,
+world/load.rs and `track/vias.rs` (`sync_back_vias` at :117), not wasm/vias.rs. So T-5665 shares nothing with L2a and could run beside
+it; it shares paths.rs and world/load.rs with L2b (different functions: `exact_asymmetric`/`back_built` vs `back_laps`; load.rs:47-49 vs
+:50-65): one after the other, either order.
+
+**Routes and money**
+- L2a: routes move for waypoint edits (the cheapest full cycle through the waypoint, not stop to stop plus a worked-out return; on
+  double track usually the same) and the Via crossover offer. A Broken line that only `fallback_route` kept running now stays broken.
+  That needs turnbacks off and a stop-to-stop path whose worked-out return joins where the cycle router finds none, which may never
+  happen: S names any. links uncut keeps the writer's return in place of None plus the put-back (same route expected). F at landing
+  on T-007; S on NYC and Tallinn; no E. Money: waypoint edits charge as before (`run_line_turnbacks` -> `TrackApi::run`, edits.rs:43 ->
+  `apply_paid`, history.rs:57; `trains_to_buy`, wasm/money.rs:645, buys for the final cycle). The Via offer price is the same formula
+  (laid singles' `edge_cost`, crossovers.rs:2487). A line no longer rescued is broken, so no trains are bought for it.
+- L2b: no edit-time route moves (after L2a every writer stores). On load, lines saved with no return whose partner lookup fails take
+  the writer's return once: F on T-007 (saved before T-5662) names them, over 1% goes to Anita as for T-5668. The fill charges nothing.
+
+**Tests.** No switched-off test turns on: none of the `#[ignore]`s on HEAD names T-5669, T-5670 or T-5671. her_cases_tests.rs:100
+(`her_r3`, "T-5543: R3") is unblocked once L2a lands (T-5543 is {after:T-5670}) but is T-5543's own task. Likeliest L2a fix run:
+vias_tests.rs:579 `two_way_single_track_via_preserved_on_routed_return` (a forward waypoint carried onto a routed return) and
+impact_tests.rs tests with turnbacks off (`t5417_no_back_watch_reach` :103, `line4_fixture` :132, `t5417_kept_line_run0_frozen`
+:531, `t5417_partner_return_line_bridges` :593). Likeliest L2b fix run: `t5417_no_back_watch_reach` (sets C's return None at :122).
+New tests, scenes from docs/test-scenes.md, built only with the player's tools:
+- L2a, end of vias_tests.rs, `a_waypoint_on_double_track_stores_a_joined_return`: `double_line()`. **Premise:** L not broken,
+  `back_run(l)` Some, `runs_join(l)`. Act: `add_line_via(l, main, <run 0's slot on main>, 0.25)`. Claim: returns 0, `line_back` Some,
+  `runs_join(l)`, one waypoint with run 0, L not broken.
+- L2a, end of impact_tests.rs, `removing_a_stop_station_keeps_the_writers_return_uncut`: `double_line()`. **Premise:** removing Mid
+  leaves a cut to uncut (`cut_at(mid)` is Some before the removal). Act: remove station Mid with the station tool. Claim: L runs West,
+  East, `line_back` Some, `runs_join(l)`.
+- L2b, end of impact_tests.rs, `an_open_line_loaded_with_no_return_and_no_partner_takes_the_writers`: `single_loop()`. **Premise:**
+  `partner_back(..)` on L is Err (single track, no partner) and `line_back` Some. Act: on world a only, `allow_invariant_breaks`,
+  `line_back[l] = None`, save, load into b. Claim: b's `line_back` equals run 1 of `CycleInput::route` on b's line, L not broken
+  (b keeps invariants on).
+- L2b, same file, `an_open_two_way_line_storing_no_return_has_no_way_back`: `double_line()`, premise `check_line(l)` Ok; set
+  `line_back[l] = None` under `allow_invariant_breaks`; claim `check_line(l) == Err(NoWayBack { line: l })`.
+
+**Brief decisions** (for a Gemini Neon builder, L2a; L2b's brief takes the same four with its own files)
+- Edit only the eight L2a files and the two test files. Not net/paths.rs, track/vias.rs, world/load.rs (T-5665), not wasm/route_search.rs,
+  wasm/lines.rs, wasm/platforms.rs, docs/track-rules.md (t5682). The R20 text goes in notes/T-5670.md.
+- No new fallback anywhere: a candidate or line with no cycle on existing track is skipped or stays broken. Every place that sets a
+  path stores its return with `CycleInput::apply_runs`, as crossovers.rs:2370-2371 does. Leave `back_run_with`, `keep_backs`,
+  `runnable_back` and the put-back (impact.rs:286) alone: L2b's.
+- Existing tests: don't change an existing test's setup or assertions to make it pass. If one fails after one rerun, stop and report the
+  test, the assert line and the two values; the orchestrator decides whether the test or the code is wrong.
+- New tests: build the named scene with the player's tools, assert the premise first, and if the premise fails stop and report. Don't
+  reshape the scene, add raw `Op` edits or try other fixtures.
+- Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` green and `node trainworld/checks/gates.mjs --change refactor`
+  (L2b: `--change delete`); the report lists any line whose route moved and any Broken line `fallback_route` used to keep running.
