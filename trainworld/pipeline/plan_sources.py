@@ -616,7 +616,12 @@ def absorb(iso, units):
         lab = np.concatenate([np.full(len(c), j) for j, c in zip(near, pts)])
         pts, first = np.unique(np.round(np.concatenate(pts)), axis=0, return_index=True)  # shared borders repeat points
         lab = lab[first]
-        cells = shapely.get_parts(shapely.voronoi_polygons(shapely.multipoints(pts), tolerance=1.0, extend_to=z.envelope))
+        sites = shapely.multipoints(pts)
+        try:
+            cells = shapely.voronoi_polygons(sites, tolerance=1.0, extend_to=z.envelope)
+        except shapely.errors.GEOSException:  # GEOS's snapping fails on some valid point sets (Egypt, T-5766)
+            cells = shapely.voronoi_polygons(sites, tolerance=0.0, extend_to=z.envelope)
+        cells = shapely.get_parts(cells)
         # a cell's every point is nearest its own point, so its centroid (cells are convex) finds it
         owner = lab[cKDTree(pts).query(shapely.get_coordinates(shapely.centroid(cells)))[1]]
         got = 0.0
