@@ -124,10 +124,13 @@ impl TrackApi {
     /// T-5430: `delete_track_parts` clicked at station `at` (whose platform stretch the pointer is on; `u32::MAX` none):
     /// the tracks go through that station too (`through_station`).
     pub fn delete_station_track(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> u32 {
+        self.removal_done.clear();
         match self.track_plan(edges, slots, parts, at) {
             Ok((pre, plan)) => {
                 let r = self.run_answered(Op::Batch([pre, plan.ops].concat()));
-                if r != 0 {
+                if r == 0 {
+                    self.removal_done = plan.took;
+                } else {
                     self.release(&plan.fresh.0, &plan.fresh.1);
                 }
                 r

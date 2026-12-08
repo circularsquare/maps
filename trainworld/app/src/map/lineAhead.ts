@@ -10,6 +10,7 @@ import { levelsCode } from "./levelCode";
 import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { F_MEMBER } from "./strokeSlots";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
+import { fractionAlong } from "./stationSnap";
 import { platformPoints, platformShape, PLATFORM_POINTS, shapeFromPoints, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";
 
@@ -151,6 +152,17 @@ function withLook(out: Strokes, k: number, look: EdgeLook, line: boolean, at: nu
   if (look.tracks) out.lane![2 * k] = out.lane![2 * k + 1] = look.tracks >= 2 ? 255 : 0;
 }
 
+/** T-5816: the look stroke `k` of `s` takes where its edge's look has stretches (`spans`): in one, its track count over the
+ * look's, or null where no track is left; placed by its middle along the edge as drawn, as the delete tool's hover is */
+function lookAt(n: NetworkBuffers, s: Strokes, k: number, look: EdgeLook): EdgeLook | null {
+  const pts = look.spans && n.edgePts.get(s.edge[k]);
+  if (!pts) return look;
+  const f = fractionAlong(pts, (s.seg[4 * k] + s.seg[4 * k + 2]) / 2, (s.seg[4 * k + 1] + s.seg[4 * k + 3]) / 2);
+  let tracks: number | undefined;
+  for (const x of look.spans!) if (f >= x.from && f <= x.to) tracks = x.tracks;
+  return tracks === undefined ? look : tracks ? { ...look, tracks } : null;
+}
+
 /** T-4148: the one-way track chevrons drawn ahead of network `n`: its own without those on edges an edit sets one way
  * or clears (a chevron lies on its edge's stroke), and the chevrons of the edges set to run one way, laid as the network
  * lays them but clear only of stations and junctions. Null when no look changes a way. */
@@ -229,7 +241,7 @@ export function joinStrokes(parts: Strokes[]): Strokes {
 export function aheadParts(n: NetworkBuffers, m: AheadModel): { lines: Strokes | null; track: Strokes | null } {
   // a stroke set handed over from a tool's ghost keeps F_PLACEMENT, which outside the ghost's own pass the shader draws
   // as a white track edged in ink (the pick's band): it reads as built track
-  const lineParts: Strokes[] = [], trackParts: Strokes[] = m.track.map((s) => ({ ...s, flags: s.flags.map((f) => f & ~F_PLACEMENT) }));
+  let lineParts: Strokes[] = [], trackParts: Strokes[] = m.track.map((s) => ({ ...s, flags: s.flags.map((f) => f & ~F_PLACEMENT) }));
   if (m.lines.size) lineParts.push(aheadStrokes(n, m.lines));
   if (m.edges.size) {
     for (const [s, isLine] of [[n.lines, true], [n.track, false]] as const) {
@@ -237,20 +249,26 @@ export function aheadParts(n: NetworkBuffers, m: AheadModel): { lines: Strokes |
       for (let i = 0; i < s.count; i++) if (m.edges.has(s.edge[i]) && !(isLine && m.lines.has(s.colour[i]))) idx.push(i);
       if (idx.length) (isLine ? lineParts : trackParts).push(pick(s, idx));
     }
-    // the look on every stroke drawn ahead, counted along each edge in the order the network lays them
-    for (const [parts, isLine] of [[lineParts, true], [trackParts.slice(m.track.length), false]] as const)
-      for (const p of parts) {
-        const seen = new Map<string, number>(), of = new Map<string, number>();
-        const key = (k: number) => p.colour[k] + ":" + p.edge[k];
-        for (let k = 0; k < p.count; k++) if (m.edges.has(p.edge[k])) of.set(key(k), (of.get(key(k)) ?? 0) + 1);
-        for (let k = 0; k < p.count; k++) {
-          const look = m.edges.get(p.edge[k]);
-          if (!look) continue;
-          const at = seen.get(key(k)) ?? 0;
-          seen.set(key(k), at + 1);
-          withLook(p, k, look, isLine, at, of.get(key(k))!);
-        }
+    // the look on every stroke drawn ahead, counted along each edge in the order the network lays them; a stroke in a
+    // stretch with no track left is not drawn
+    const looked = (parts: Strokes[], isLine: boolean) => parts.map((p) => {
+      const seen = new Map<string, number>(), of = new Map<string, number>(), keep: number[] = [];
+      const key = (k: number) => p.colour[k] + ":" + p.edge[k];
+      for (let k = 0; k < p.count; k++) if (m.edges.has(p.edge[k])) of.set(key(k), (of.get(key(k)) ?? 0) + 1);
+      for (let k = 0; k < p.count; k++) {
+        const edgeLook = m.edges.get(p.edge[k]);
+        if (!edgeLook) { keep.push(k); continue; }
+        const at = seen.get(key(k)) ?? 0;
+        seen.set(key(k), at + 1);
+        const look = lookAt(n, p, k, edgeLook);
+        if (!look) continue;
+        keep.push(k);
+        withLook(p, k, look, isLine, at, of.get(key(k))!);
       }
+      return keep.length === p.count ? p : pick(p, keep);
+    });
+    lineParts = looked(lineParts, true);
+    trackParts = [...trackParts.slice(0, m.track.length), ...looked(trackParts.slice(m.track.length), false)];
   }
   lineParts.push(...m.lineStrokes);
   const nonEmpty = (ps: Strokes[]) => ps.filter((p) => p.count);

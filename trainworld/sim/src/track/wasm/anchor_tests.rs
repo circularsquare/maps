@@ -540,6 +540,8 @@ fn t4870_removal_spans_are_what_goes() {
     assert!(spans[1] > 1095.0 && spans[1] < 1120.0 && spans[2] > 2880.0 && spans[2] < 2905.0, "stops at S1 and S2: {spans:?}");
     let before = total(&a);
     assert_eq!(a.delete_parts(&[piece], &[1], &[]), 0, "{}", a.issues());
+    // T-5816: the edit's own answer is the ghost's stretch, with no track left on it
+    assert_eq!(a.removal_done(), [spans.clone(), vec![0.0]].concat());
     assert!((before - total(&a) - (spans[2] - spans[1])).abs() < 5.0, "removed length matches ghost");
     assert_eq!(pieces(&a).len(), 2, "parts 0 and 2 remain as two separate pieces");
     for &m in &ancs {
@@ -555,6 +557,9 @@ fn t4870_removal_spans_are_what_goes() {
     assert_eq!(tspans[0], piece as f64);
     assert!(tspans[1] > 1100.0 && tspans[2] < 2900.0, "clears both stations and run-out: {tspans:?}");
     assert_eq!(a.delete_track_parts(&[piece], &[0], &[1]), 0, "{}", a.issues());
+    assert_eq!(a.removal_done(), [tspans.clone(), vec![3.0]].concat(), "the stretch keeps 3 of its 4 tracks");
+    assert_ne!(a.delete_track_parts(&[piece; 4], &[0, 1, 2, 3], &[1; 4]), 0, "every track of a stretch is refused");
+    assert!(a.removal_done().is_empty(), "a refused removal took nothing");
     let mid = *pieces(&a).iter().find(|&&e| a.w.net.edge_tracks[e as usize] == 3).expect("middle segment is now 3 tracks");
     assert!((a.w.net.edge_len[mid as usize] - (tspans[2] - tspans[1])).abs() < 5.0, "cut length matches ghost");
     for &m in &ancs {

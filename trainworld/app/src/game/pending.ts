@@ -147,6 +147,14 @@ const hasDrawn = (s: Show) => !!(s.lines?.size || some(s.hideEdges) || s.edges?.
 /** anything drawn at the click: the network's, or the bus layer's */
 const hasMap = (s: Show) => hasDrawn(s) || !!s.buses?.size;
 
+/** T-5816: a later edit's look of an edge over an earlier one's: its fields win; its stretches join the earlier ones
+ * (the later winning where they overlap), and a later look with none drops them, since it was made from the edge as the
+ * model had it after them */
+export function mergeLook(was: EdgeLook | undefined, look: EdgeLook): EdgeLook {
+  const { spans: _, ...rest } = was ?? {};
+  return { ...rest, ...look, ...(look.spans && was?.spans ? { spans: [...was.spans, ...look.spans] } : {}) };
+}
+
 function compose(): Composed {
   const c: Composed = { lines: new Map(), hideEdges: new Set(), edges: new Map(), hideStations: new Set(), stations: [], colours: new Map(), track: [], lineStrokes: [], hideLines: new Set(), rawStations: [], buses: new Map(), pieces: new Map(), opened: new Map() };
   if (preview) for (const [x, look] of preview) c.edges.set(x, look);
@@ -165,7 +173,7 @@ function compose(): Composed {
       if (p) { c.pieces.delete(x); c.opened.set(x, p); }
     }
     for (const [x, pts] of s.pieces ?? []) { c.pieces.set(x, pts); c.opened.delete(x); }
-    for (const [x, look] of s.edges ?? []) c.edges.set(x, { ...c.edges.get(x), ...look });
+    for (const [x, look] of s.edges ?? []) c.edges.set(x, mergeLook(c.edges.get(x), look));
     for (const x of s.hideStations ?? []) c.hideStations.add(x);
     c.stations.push(...(s.stations ?? []));
     for (const [l, rgb] of s.colours ?? []) c.colours.set(l, rgb);

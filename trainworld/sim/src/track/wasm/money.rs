@@ -508,6 +508,12 @@ impl TrackApi {
     pub fn last_train_charge(&self) -> f64 {
         self.last_trains
     }
+    /// T-5816: what the last removal call (`delete_parts`, `delete_station_track` and their wrappers) took: flat
+    /// `(piece, from, to, tracks left)` per stretch losing track, in metres along each piece as it was before the edit;
+    /// empty when that call was refused. Read right after the removal (other edits leave it as it is).
+    pub fn removal_done(&self) -> Vec<f64> {
+        self.removal_done.clone()
+    }
     /// Cost of everything drawn, blueprint included, US$M.
     pub fn total_cost(&self) -> f64 {
         self.w.net.total_cost()

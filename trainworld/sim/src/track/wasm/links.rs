@@ -555,6 +555,7 @@ impl TrackApi {
     /// `u32::MAX` or none the whole piece). Uses the unified per-track removal rule: tracks with a platform keep the
     /// platform plus 4 m; tracks without one go straight through; refuses only when nothing would be removed.
     pub fn delete_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> u32 {
+        self.removal_done.clear();
         let targets = match self.whole_remove_targets(edges, parts, stations) {
             Ok(t) => t,
             Err(i) => return self.refuse(i),
@@ -569,6 +570,7 @@ impl TrackApi {
             if r == 0 {
                 self.w.net.links.retain(|&[a, b]| st.binary_search(&a).is_err() && st.binary_search(&b).is_err());
                 self.kept.note_extras();
+                self.removal_done = plan.took;
                 return 0;
             }
             self.release(&plan.fresh.0, &plan.fresh.1);
@@ -705,6 +707,9 @@ pub(super) struct RemoveTarget {
 pub(super) struct RemovalPlan {
     pub ops: Vec<Op>,
     pub spans: Vec<f64>,
+    /// T-5816: every stretch losing track, flat `(piece, from, to, tracks left)` in metres along the piece as planned
+    /// (`spans` is the ghost's, which joins stretches and leaves out a stub keeping some of its tracks)
+    pub took: Vec<f64>,
     pub fresh: (Vec<u32>, Vec<u32>),
     pub stations: Vec<u32>,
 }
@@ -1057,6 +1062,7 @@ impl TrackApi {
 
         // Step 4: compute ghost spans on original pieces and emit splits.
         let mut spans: Vec<f64> = vec![];
+        let mut took: Vec<f64> = vec![];
         let mut splits: Vec<Op> = vec![];
         let (mut nn, mut ne) = (vec![], vec![]);
         // Per target: list of `(sub_edge_id, drop, orig_n)` and `(split_node, left_id, right_id)` for surviving joins.
@@ -1070,6 +1076,9 @@ impl TrackApi {
             let full_any = subs.iter().any(|sp| sp.drop.len() == n);
             let want_all = t.slots.len() == n && full_any;
             for sp in subs {
+                if !sp.drop.is_empty() {
+                    took.extend([e as f64, sp.s0, sp.s1, (n - sp.drop.len()) as f64]);
+                }
                 let show = if want_all { sp.drop.len() == n } else { !sp.drop.is_empty() };
                 if show {
                     if spans.len() >= 3 && spans[spans.len() - 3] == e as f64 && (spans[spans.len() - 1] - sp.s0).abs() < 1e-6 {
@@ -1120,7 +1129,7 @@ impl TrackApi {
         match built {
             Ok(post_ops) => {
                 let ops = if splits.is_empty() { post_ops } else { [splits, post_ops].concat() };
-                Ok(RemovalPlan { ops, spans, fresh: (nn, ne), stations: st })
+                Ok(RemovalPlan { ops, spans, took, fresh: (nn, ne), stations: st })
             }
             Err(i) => {
                 self.release(&nn, &ne);

@@ -4,7 +4,7 @@
 
 import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
-import { WHOLE_PIECE, type EdgeLook, type EditOp, type EditWord } from "./protocol";
+import { WHOLE_PIECE, type EdgeLook, type EdgeSpan, type EditOp, type EditWord } from "./protocol";
 import { tracksLook } from "./protocolState";
 import type { Posted } from "./clockWord";
 import { EDGE_INFO_STRIDE } from "./infoRows";
@@ -12,16 +12,18 @@ import { EDGE_INFO_STRIDE } from "./infoRows";
 const ALL = 0xffffffff;
 
 /** the ops this part reads touched edge rows for. Ahead of the network a touched piece is restyled in place with what
- * changed or left alone, and hidden only when it is gone and was not cut (named by a part); its word's `hideEdges` is said
- * even when empty, so it replaces the guess's (an op whose show is exact from its op alone, and a type change or one
- * way's, which read their pieces only, do not) */
-const READS = new Set<EditOp["op"]>(["construct", "constructAll", "constructLine", "edgesLevel", "edgesTracks", "blueprintOff", "removePieces", "deleteTracks"]);
+ * changed or left alone, and hidden when it is gone; its word's `hideEdges` is said even when empty, so it replaces the
+ * guess's (an op whose show is exact from its op alone, and a type change or one way's, which read their pieces only, do
+ * not) */
+const READS = new Set<EditOp["op"]>(["construct", "constructAll", "constructLine", "edgesLevel", "edgesTracks", "blueprintOff"]);
+/** removals, which draw what their plan took (`removalWord`) */
+const REMOVALS = new Set<EditOp["op"]>(["removePieces", "deleteTracks"]);
 
-/** `edges_info` / `edges_info_of`: per edge id, tracks, constructed, lowest and highest level */
-type Row = [number, number, number, number];
+/** `edges_info` / `edges_info_of`: per edge id, tracks, constructed, lowest and highest level, metres long */
+type Row = [number, number, number, number, number];
 function table(info: Float64Array): Map<number, Row> {
   const out = new Map<number, Row>();
-  for (let i = 0; i + EDGE_INFO_STRIDE <= info.length; i += EDGE_INFO_STRIDE) out.set(info[i], [info[i + 3], info[i + 4], info[i + 8], info[i + 9]]);
+  for (let i = 0; i + EDGE_INFO_STRIDE <= info.length; i += EDGE_INFO_STRIDE) out.set(info[i], [info[i + 3], info[i + 4], info[i + 8], info[i + 9], info[i + 5]]);
   return out;
 }
 
@@ -33,7 +35,7 @@ let knownPosts = -1;
 function syncKnown(posted: Pick<Posted, "posts" | "edges">): Map<number, Row> {
   if (knownPosts !== posted.posts) {
     knownEdges.clear();
-    for (const [id, e] of posted.edges) knownEdges.set(id, [e.tracks, Number(e.built), e.levelMin, e.levelMax]);
+    for (const [id, e] of posted.edges) knownEdges.set(id, [e.tracks, Number(e.built), e.levelMin, e.levelMax, e.lengthM]);
     knownPosts = posted.posts;
   }
   return knownEdges;
@@ -67,9 +69,11 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
   if (op.op === "blueprintOff") {
     const edges = op.edges.filter((id) => (now.get(id) ?? known.get(id))?.[1] === 0).map((edge) => ({ edge, off: op.off }));
     out = { edges };
+  } else if (REMOVALS.has(op.op)) {
+    out = { ...removalWord(api.removal_done(), known, posted), ...(op.op === "removePieces" ? { hideStations: op.stations } : {}) };
   } else if (READS.has(op.op)) {
     // (a piece the op names by a part is cut there: its old id, kept or gone, is not where it was drawn, so neither a hide
-    // nor a track count is drawn for it, and it stays as it was until the network; T-5816 draws it)
+    // nor a track count is drawn for it, and it stays as it was until the network)
     const cut = new Set<number>();
     if ("parts" in op && op.parts) op.parts.forEach((k, i) => { if (k !== WHOLE_PIECE) cut.add(op.edges[i]); });
     const edges: NonNullable<EditWord["edges"]> = [], hideEdges: number[] = [];
@@ -84,9 +88,33 @@ export function pieceWord(api: TrackApi, op: EditOp, _answer: Applied, posted: P
       if ((a[2] !== b[2] || a[3] !== b[3]) && a[2] === a[3]) look.level = [a[2], a[3]];
       if (Object.keys(look).length > 1) edges.push(look);
     }
-    out = { edges, hideEdges, ...(op.op === "removePieces" ? { hideStations: op.stations } : {}) };
+    out = { edges, hideEdges };
   }
   for (const id of touched ?? known.keys()) known.delete(id);
   for (const [id, r] of now) known.set(id, r);
   return out;
+}
+
+/** T-5816: a removal's part, from what its plan took (`removal_done`, the stretches the delete tool's red hover shows, with
+ * the tracks each keeps): on each piece as drawn, every stretch gone or drawn with its new count where a look can draw it
+ * (`tracksLook`; 3 -> 2 stays as drawn), the rest of the piece as drawn; a piece with nothing left is hidden. Metres are
+ * along a piece from its a end, which a cut made earlier and not yet drawn keeps (`Op::Split` leaves the a end's part
+ * under the old id), so they are placed on its drawn length; a piece made longer since it was drawn (a join, which may
+ * add at its a end) cannot be placed, and stays as drawn until the network. */
+function removalWord(took: Float64Array, known: ReadonlyMap<number, Row>, posted: Pick<Posted, "edges">): Pick<EditWord, "edges" | "hideEdges"> {
+  const spans = new Map<number, EdgeSpan[]>();
+  for (let k = 0; k + 3 < took.length; k += 4) {
+    const id = took[k], b = known.get(id), left = took[k + 3];
+    const len = posted.edges.get(id)?.lengthM ?? b?.[4];
+    if (!b || !len || b[4] > len + 0.01) continue;
+    const tracks = left ? tracksLook(b[0], left) : 0;
+    if (tracks === undefined) continue;
+    (spans.get(id) ?? spans.set(id, []).get(id)!).push({ from: took[k + 1] / len, to: took[k + 2] / len, tracks });
+  }
+  const edges: NonNullable<EditWord["edges"]> = [], hideEdges: number[] = [];
+  for (const [edge, s] of spans) {
+    if (s.reduce((m, x) => m + (x.tracks ? 0 : x.to - x.from), 0) > 1 - 1e-6) hideEdges.push(edge);
+    else edges.push({ edge, spans: s });
+  }
+  return { edges, hideEdges };
 }

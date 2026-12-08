@@ -19,6 +19,7 @@ interface FakeEdge {
   built: boolean;
   levelMin: number;
   levelMax: number;
+  lengthM?: number;
 }
 
 function makeClockEdge(e: FakeEdge): ClockEdge {
@@ -28,6 +29,7 @@ function makeClockEdge(e: FakeEdge): ClockEdge {
     built: e.built,
     levelMin: e.levelMin,
     levelMax: e.levelMax,
+    lengthM: e.lengthM ?? 1000,
   } as ClockEdge;
 }
 
@@ -38,15 +40,17 @@ function packEdges(edges: FakeEdge[]): Float64Array {
     out[base] = e.id;
     out[base + 3] = e.tracks;
     out[base + 4] = e.built ? 1 : 0;
+    out[base + 5] = e.lengthM ?? 1000;
     out[base + 8] = e.levelMin;
     out[base + 9] = e.levelMax;
   });
   return out;
 }
 
-function makeFakeApi(opts: { live: FakeEdge[]; touched: number[] | "ALL" }): TrackApi {
+function makeFakeApi(opts: { live: FakeEdge[]; touched: number[] | "ALL"; took?: number[] }): TrackApi {
   const byId = new Map(opts.live.map((e) => [e.id, e]));
   return {
+    removal_done: () => Float64Array.from(opts.took ?? []),
     peek_touched: () => opts.touched === "ALL" ? Uint32Array.from([ALL]) : Uint32Array.from([opts.touched.length, ...opts.touched]),
     edges_info: () => packEdges(opts.live),
     edges_info_of: (ids: Uint32Array) => packEdges(Array.from(ids).map((id) => byId.get(id)).filter((e): e is FakeEdge => !!e)),
@@ -124,7 +128,7 @@ const dummyApplied = {} as Applied;
   pieceWord(makeFakeApi({ live: [e1, e5], touched: [5] }), { op: "route" } as EditOp, dummyApplied, posted);
 
   // Delete edge 5 with touched === ALL -> must hide edge 5!
-  const delAll = pieceWord(makeFakeApi({ live: [e1], touched: "ALL" }), { op: "removePieces", edges: [5], stations: [] } as EditOp, dummyApplied, posted);
+  const delAll = pieceWord(makeFakeApi({ live: [e1], touched: "ALL", took: [5, 0, 1000, 0] }),{ op: "removePieces", edges: [5], stations: [] } as EditOp, dummyApplied, posted);
   assert(JSON.stringify(delAll) === JSON.stringify({ edges: [], hideEdges: [5], hideStations: [] }), `Create->Delete ALL: ${JSON.stringify(delAll)}`);
 
   // Subsequent delete with touched === ALL or accumulated [5] must not re-report edge 5
@@ -132,35 +136,36 @@ const dummyApplied = {} as Applied;
   assert(JSON.stringify(delAgain) === JSON.stringify({ edges: [], hideEdges: [], hideStations: [] }), `no duplicate hideEdges: ${JSON.stringify(delAgain)}`);
 }
 
-// 4b. Remove track (T-5442): a piece is restyled in place or left alone, and hidden only when gone with nothing made in
-// its place, so the lines on a piece that stays keep their strokes
+// 4b. Removals (T-5816): what the plan took (`removal_done`, metres along each piece with the tracks left) on the pieces
+// as drawn: a stretch gone or drawn with its new count, a piece with nothing left hidden, the rest as drawn
 {
-  const built = (id: number, tracks: number): FakeEdge => ({ id, tracks, built: true, levelMin: 0, levelMax: 0 });
-  const word = (posts: number, was: FakeEdge[], live: FakeEdge[], touched: number[], op: EditOp) =>
-    JSON.stringify(pieceWord(makeFakeApi({ live, touched }), op, dummyApplied, { posts, edges: new Map(was.map((e) => [e.id, makeClockEdge(e)])) }));
+  const built = (id: number, tracks: number, lengthM = 1000): FakeEdge => ({ id, tracks, built: true, levelMin: 0, levelMax: 0, lengthM });
+  const word = (posts: number, was: FakeEdge[], took: number[], op: EditOp, live: FakeEdge[] = [], touched: number[] = []) =>
+    JSON.stringify(pieceWord(makeFakeApi({ live, touched, took }), op, dummyApplied, { posts, edges: new Map(was.map((e) => [e.id, makeClockEdge(e)])) }));
   const del = { op: "deleteTracks", edges: [1], slots: [0] } as EditOp;
   const none = JSON.stringify({ edges: [], hideEdges: [] });
-  // double made single, restyled in place; a piece's last track gone, hidden
-  const r1 = word(6, [built(1, 2), built(2, 1)], [built(1, 1)], [1, 2], { ...del, edges: [1, 2], slots: [0, 0] } as EditOp);
-  assert(r1 === JSON.stringify({ edges: [{ edge: 1, tracks: 1 }], hideEdges: [2] }), `deleteTracks 2->1 and gone: ${r1}`);
+  // a whole double made single, and a piece's last track gone, hidden
+  const r1 = word(6, [built(1, 2), built(2, 1)], [1, 0, 1000, 1, 2, 0, 1000, 0], { ...del, edges: [1, 2], slots: [0, 0] } as EditOp);
+  assert(r1 === JSON.stringify({ edges: [{ edge: 1, spans: [{ from: 0, to: 1, tracks: 1 }] }], hideEdges: [2] }), `2->1 and gone: ${r1}`);
   // 3 -> 2 and 4 -> 3: still drawn as more than one track, so no look (one would draw a double stroke per track)
-  assert(word(7, [built(1, 3)], [built(1, 2)], [1], del) === none, "deleteTracks 3->2");
-  assert(word(8, [built(1, 4)], [built(1, 3)], [1], del) === none, "deleteTracks 4->3");
-  // a split piece (new id 9): the near half under id 1, single now, is not restyled over its whole old length
-  assert(word(9, [built(1, 2)], [built(1, 1), built(9, 2)], [1, 9], { ...del, parts: [1] } as EditOp) === none, "deleteTracks split, near half cut");
-  // a split piece whose old id went, two new pieces in its place: not hidden, drawn as it was until the network
-  assert(word(10, [built(1, 2)], [built(9, 2), built(10, 1)], [1, 9, 10], { ...del, parts: [1] } as EditOp) === none, "deleteTracks split, old id gone");
-  // decided per piece: in one removal, a piece named whole and gone is hidden and a double named whole made single is
-  // restyled, while a piece named by a part (cut, new id 9 made) is left as drawn
-  const W = 0xffffffff;
-  const multi = word(12, [built(1, 1), built(2, 2), built(3, 2)], [built(2, 1), built(3, 1), built(9, 2)], [1, 2, 3, 9], { op: "deleteTracks", edges: [1, 2, 3], slots: [0, 0, 0], parts: [W, W, 0] } as EditOp);
-  assert(multi === JSON.stringify({ edges: [{ edge: 2, tracks: 1 }], hideEdges: [1] }), `deleteTracks per piece: ${multi}`);
-  const multiRm = word(13, [built(1, 1), built(3, 2)], [built(3, 2), built(9, 2)], [1, 3, 9], { op: "removePieces", edges: [1, 3], parts: [W, 0], stations: [] } as EditOp);
-  assert(multiRm === JSON.stringify({ edges: [], hideEdges: [1], hideStations: [] }), `removePieces per piece: ${multiRm}`);
-  // removePieces keeping a station's stub under the old id (the cut piece's other part made and gone in the edit): an
-  // empty `hideEdges`, which replaces the guess's hide of the stub
-  const stub = word(11, [built(1, 2)], [built(1, 2)], [1, 9], { op: "removePieces", edges: [1], stations: [] } as EditOp);
-  assert(stub === JSON.stringify({ edges: [], hideEdges: [], hideStations: [] }), `removePieces stub: ${stub}`);
+  assert(word(7, [built(1, 3)], [1, 0, 1000, 2], del) === none, "3->2");
+  assert(word(8, [built(1, 4)], [1, 0, 1000, 3], del) === none, "4->3");
+  // a part between stations made single, the piece split by the edit: only that stretch of the old drawn piece
+  const part = word(9, [built(1, 2)], [1, 400, 800, 1], { ...del, parts: [1] } as EditOp);
+  assert(part === JSON.stringify({ edges: [{ edge: 1, spans: [{ from: 0.4, to: 0.8, tracks: 1 }] }], hideEdges: [] }), `part single: ${part}`);
+  // removePieces keeping a station's stub: the rest goes, the stub (no stretch) stays as drawn
+  const stub = word(10, [built(1, 2)], [1, 0, 300, 0, 1, 350, 1000, 0], { op: "removePieces", edges: [1], stations: [] } as EditOp);
+  assert(stub === JSON.stringify({ edges: [{ edge: 1, spans: [{ from: 0, to: 0.3, tracks: 0 }, { from: 0.35, to: 1, tracks: 0 }] }], hideEdges: [], hideStations: [] }), `stub: ${stub}`);
+  // a piece cut by an earlier edit not yet drawn (400 m left under its id, from its a end): placed on its drawn 1000 m
+  word(11, [built(1, 2)], [], { op: "removePieces", edges: [9], parts: [1], stations: [] } as EditOp, [built(1, 2, 400)], [1, 9]);
+  const again = word(11, [built(1, 2)], [1, 0, 400, 0], { op: "removePieces", edges: [1], stations: [] } as EditOp);
+  assert(again === JSON.stringify({ edges: [{ edge: 1, spans: [{ from: 0, to: 0.4, tracks: 0 }] }], hideEdges: [], hideStations: [] }), `earlier cut: ${again}`);
+  // a piece made longer by an edit not yet drawn (a join, maybe at its a end): not placed, left as drawn
+  word(13, [built(1, 2)], [], { op: "removePieces", edges: [9], stations: [] } as EditOp, [built(1, 2, 1500)], [1]);
+  const longer = word(13, [built(1, 2)], [1, 0, 400, 0], { op: "removePieces", edges: [1], parts: [0], stations: [] } as EditOp);
+  assert(longer === JSON.stringify({ edges: [], hideEdges: [], hideStations: [] }), `joined since drawn: ${longer}`);
+  // a station removed with no track taken (its two pieces joined): nothing hidden
+  assert(word(12, [built(1, 2), built(2, 2)], [], { op: "removePieces", edges: [], stations: [7] } as EditOp, [built(3, 2)], [1, 2, 3]) === JSON.stringify({ edges: [], hideEdges: [], hideStations: [7] }), "station joined");
 }
 
 // 5. Advancing posted.posts resyncs knownEdges from posted.edges

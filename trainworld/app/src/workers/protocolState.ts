@@ -675,7 +675,11 @@ export interface EdgeLook {
   oneWay?: 0 | 1 | 2 | 3;
   /** the edge's end nodes, a and b, with `oneWay` (its chevrons are laid in runs of joined pieces) */
   ends?: [number, number];
+  /** T-5816: stretches a removal took, as fractions along the edge as drawn: not drawn (`tracks` 0) or drawn with that
+   * many tracks; the rest of the edge as drawn. A later stretch over an earlier one wins. */
+  spans?: EdgeSpan[];
 }
+export interface EdgeSpan { from: number; to: number; tracks: number }
 /** T-5442: the `tracks` look for a piece going from `was` tracks to `now`, or none: a look draws a piece's strokes single
  * or double (map/lineAhead.ts `withLook`), and a piece of 3 or more is drawn as one stroke per track, so only a change
  * between one track and more can be drawn ahead */

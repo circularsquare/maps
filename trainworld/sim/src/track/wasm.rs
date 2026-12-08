@@ -72,6 +72,9 @@ pub struct TrackApi {
     fleet: [u32; FLEETS],
     /// What the last edit paid for trains, US$M.
     last_trains: f64,
+    /// T-5816: the last removal call's plan's `took` (`removal_done`): set by the removal calls alone, which clear it
+    /// first, so it is empty when the call was refused.
+    removal_done: Vec<f64>,
     /// The last route the drawing tool asked about: (cost, length, issues), and its vertices.
     route_vertices: Vec<Pi>,
     /// The express pair of the last quad route asked about (T-255), else empty.
@@ -377,6 +380,7 @@ impl TrackApi {
             unlimited: false,
             fleet: [0; FLEETS],
             last_trains: 0.0,
+            removal_done: vec![],
             route_vertices: vec![],
             route_express: vec![],
             route_tracks: 2,
