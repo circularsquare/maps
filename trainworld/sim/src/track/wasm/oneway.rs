@@ -179,11 +179,6 @@ impl TrackApi {
                 self.release(&plan.fresh.0, &plan.fresh.1);
                 rows
             }
-            Err(Issue::CrossoverInUse { .. }) => {
-                let mut targets = self.track_remove_targets(edges, slots, parts).ok()?;
-                let _ = self.through_station(&mut targets, at);
-                Some(self.crossover_rows(&targets))
-            }
             Err(_) => None,
         }
     }

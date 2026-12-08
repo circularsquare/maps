@@ -8,7 +8,7 @@ import { t as tr } from "../i18n";
 import { describeIssues } from "../game/issues";
 import { queryClock } from "../workers/clockClient";
 import type { WorldView } from "../game/types";
-import { anchorsOn, describeRemovable, isPossibleCrossover, nearStation, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
+import { anchorsOn, describeRemovable, nearStation, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
 import { pointerLocal, trackAt } from "./pick";
 import { edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
@@ -436,7 +436,7 @@ function showRemoval(tk: Tools, rm: Removal | null, key: string, keep = false) {
           : null;
   const at = `${key}@${cw?.version}`, known = answers.get(at);
   const whole = (edges: number[]) => goneOf(edges.map((id): [number, number, number] => [id, 0, (cw && edgeOf(cw, id)?.lengthM) ?? 0]));
-  const gone = !ask || !cw ? null : known ?? (ask.slots || ask.parts.length || nearStation(cw, ask.edges) || ask.edges.some((id) => isPossibleCrossover(cw, id)) ? undefined : whole(ask.edges));
+  const gone = !ask || !cw ? null : known ?? (ask.slots || ask.parts.length || nearStation(cw, ask.edges) ? undefined : whole(ask.edges));
   if (gone !== undefined) return settle(tk, rm, key, gone);
   if (!keep) drawGone(tk, rm, key, null, true);
   if (asking.has(at)) return;

@@ -621,13 +621,14 @@ fn t5176_one_platform_terminus_orients_crossover_onto_served_platform() {
             }
         }
 
-        // Finalize builds both crossovers on built host track, and deleting either refuses naming the line.
+        // Finalize builds both crossovers on built host track; deleting both succeeds and breaks the line (T-5830),
+        // and undo restores both crossovers and the running line.
         let res = a.finalize_line_crossovers(l);
         assert_eq!(res[0], 2.0, "{label}: finalize should build both crossovers: {res:?}");
-        for &xo in &xs {
-            assert_ne!(a.delete_edge(xo), 0, "{label}: must refuse deleting needed crossover {xo}");
-            assert_eq!(a.issue_kinds(), format!("CrossoverInUse:{l}"), "{label}");
-        }
+        assert_eq!(a.delete_pieces(&xs, &[]), 0, "{label}: deleting turnback crossovers succeeds: {}", a.issues());
+        assert!(a.line_broken(l), "{label}: line breaks without its turnback crossovers");
+        assert_eq!(a.undo(), 0, "{label}: undo restores crossovers");
+        assert!(!a.line_broken(l), "{label}: undo restores running line");
     }
 }
 
@@ -2021,66 +2022,92 @@ fn t5348_nearby_crossover_turnback_invariant() {
     assert!(!passes_c, "line must not run past intermediate station C");
 }
 
-/// T-5409 (M2): deleting a needed turnback crossover reports every line needing it in BOTH hover (`removal_spans`
-/// -> `CrossoverInUse:{line}`) and confirm dialog (`removal_lines` / `removal_parts_lines` -> route_effect `3.0`),
-/// while unused crossovers remain removable with no crossover-in-use warning.
+/// T-5830 (R13, E3, R32, R33, R36): deleting a turnback crossover succeeds like any other track, breaking lines
+/// left with no cycle (or rerouting onto another crossover when one remains), and removal previews agree with the edit.
 #[test]
-fn t5409_crossover_removal_preview_and_lines_report_needed_lines() {
+fn t5830_deleting_turnback_crossover_breaks_or_reroutes_instead_of_refusing() {
     let mut a = api();
     a.set_auto_crossovers(true);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
     assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2000.0, 0.0, 120, "M".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
-    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let (w, m, es) = (node_near(&a, 800.0), node_near(&a, 2000.0), node_near(&a, 3200.0));
 
     // Line 1 creates auto turnback crossovers at W and E.
     let l1 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l1, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l1, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l1));
     let xs = singles(&a);
     assert_eq!(xs.len(), 2, "two turnback crossovers: {xs:?}");
 
-    // Every needed crossover refuses `removal_spans` with `CrossoverInUse:{l1}` and reports `[l1, 0, 3, 0]` in `removal_lines`.
+    // Each sole turnback crossover previews as removable and broken (`eff == 1`), deletes cleanly breaking l1, and undoes.
     for &xo in &xs {
         let sp = a.removal_spans(&[xo], &[], &[], true);
-        assert!(sp.is_empty(), "needed crossover {xo} must refuse removal_spans");
-        assert_eq!(a.issue_kinds(), format!("CrossoverInUse:{l1}"));
-        assert_eq!(a.removal_lines(&[xo], &[]), vec![l1 as f64, 0.0, 3.0, 0.0], "confirm dialog must warn about line A");
-        assert_eq!(a.removal_parts_lines(&[xo], &[], &[]), vec![l1 as f64, 0.0, 3.0, 0.0]);
+        assert!(!sp.is_empty(), "turnback crossover {xo} must allow removal_spans: {}", a.issues());
+        assert_eq!(a.issue_kinds(), "");
+        assert_eq!(a.removal_lines(&[xo], &[]), vec![l1 as f64, 0.0, 1.0, 0.0], "preview must report l1 broken");
+        assert_eq!(a.removal_parts_lines(&[xo], &[], &[]), vec![l1 as f64, 0.0, 1.0, 0.0]);
+        assert_eq!(a.removal_report(&[xo], &[], &[], &[], u32::MAX), vec![0.0, l1 as f64, 0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(a.delete_edge(xo), 0, "deleting turnback crossover {xo} must succeed: {}", a.issues());
+        assert!(!a.w.net.edge_ok(xo));
+        assert!(a.line_broken(l1), "l1 must break when its sole turnback crossover {xo} is deleted");
+        assert_eq!(a.undo(), 0);
+        assert!(a.w.net.edge_ok(xo) && !a.line_broken(l1), "undo must restore {xo} and l1");
     }
 
-    // Second line sharing a Terminal's X-scissors crossovers: `removal_lines` reports BOTH lines on every crossover.
+    // Second line sharing a Terminal's X-scissors: deleting one leg of a pair lets lines using it reroute onto the
+    // other leg (`eff == 2`), while deleting both legs breaks both lines (`eff == 1`).
     assert_eq!(a.set_station_upgrade(&[w, es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l2 = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l2, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(l2, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
     let shared_xos = singles(&a);
-    assert!(shared_xos.len() >= 2, "terminal crossovers present: {shared_xos:?}");
-    for &xo in &shared_xos {
+    assert_eq!(shared_xos.len(), 4, "two X-scissors pairs (4 crossovers): {shared_xos:?}");
+    let w_xos: Vec<u32> = shared_xos
+        .iter()
+        .copied()
+        .filter(|&xo| a.w.net.node_x[a.w.net.edge_a[xo as usize] as usize] < 2000.0)
+        .collect();
+    assert_eq!(w_xos.len(), 2, "two scissors legs at W: {w_xos:?}");
+
+    // Removing one scissors leg at W never breaks either line, and at least one leg is in use and reroutes onto the
+    // other leg (`eff == 2`); removing both legs breaks both lines (`eff == 1`).
+    let mut rerouted_leg = None;
+    for &xo in &w_xos {
         let sp = a.removal_spans(&[xo], &[], &[], true);
-        assert!(sp.is_empty(), "shared terminal crossover {xo} must refuse removal_spans");
+        assert!(!sp.is_empty(), "scissors leg {xo} must allow removal_spans: {}", a.issues());
         let got = a.removal_lines(&[xo], &[]);
-        assert_eq!(got, vec![l1 as f64, 0.0, 3.0, 0.0, l2 as f64, 0.0, 3.0, 0.0], "both lines reported for shared crossover {xo}: {got:?}");
+        assert!(!got.chunks_exact(4).any(|c| c[2] == 1.0), "single scissors leg must not break any line: {got:?}");
+        if got.chunks_exact(4).any(|c| c[2] == 2.0) {
+            rerouted_leg = Some(xo);
+        }
     }
+    let used_leg = rerouted_leg.expect("at least one W scissors leg must be in use and report reroute (eff == 2)");
+    assert_eq!(a.delete_edge(used_leg), 0, "deleting one used scissors leg must succeed: {}", a.issues());
+    assert!(!a.line_broken(l1) && !a.line_broken(l2), "both lines stay running via the remaining W scissors leg");
+    assert_eq!(a.undo(), 0);
+    assert!(a.w.net.edge_ok(used_leg));
+    let got_pair = a.removal_lines(&w_xos, &[]);
+    assert_eq!(got_pair, vec![l1 as f64, 0.0, 1.0, 0.0, l2 as f64, 0.0, 1.0, 0.0], "removing both W legs breaks both lines: {got_pair:?}");
+    assert_eq!(a.delete_pieces(&w_xos, &[]), 0, "{}", a.issues());
+    assert!(a.line_broken(l1) && a.line_broken(l2), "both lines break with both W legs deleted");
+    assert_eq!(a.undo(), 0);
+    assert!(!a.line_broken(l1) && !a.line_broken(l2));
 
-    // Multi-piece selection containing multiple needed crossovers reports both lines, deduplicated.
-    let got_multi = a.removal_lines(&[shared_xos[0], shared_xos[1]], &[]);
-    assert_eq!(got_multi, vec![l1 as f64, 0.0, 3.0, 0.0, l2 as f64, 0.0, 3.0, 0.0]);
-
-    // An unused mid-line crossover is NOT flagged as CrossoverInUse (non-empty spans, no route_effect 3.0).
+    // An unused mid-line crossover between M and E removes with no affected lines.
     let mid = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
         .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
         .expect("mid 2-track piece");
-    a.set_route_join(&[1950.0, -2.0, 2050.0, 2.0]);
-    assert_eq!(a.add_route(&[on(mid, 1950.0, -2.0), on(mid, 2050.0, 2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    a.set_route_join(&[2500.0, -2.0, 2600.0, 2.0]);
+    assert_eq!(a.add_route(&[on(mid, 2500.0, -2.0), on(mid, 2600.0, 2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
     let unused_xo = singles(&a).into_iter().find(|x| !shared_xos.contains(x)).expect("unused mid crossover");
     let sp_unused = a.removal_spans(&[unused_xo], &[], &[], true);
     assert!(!sp_unused.is_empty(), "unused crossover must allow removal_spans: {}", a.issues());
-    let lines_unused = a.removal_lines(&[unused_xo], &[]);
-    assert!(!lines_unused.chunks_exact(4).any(|c| c[2] == 3.0), "unused crossover must not emit CrossoverInUse: {lines_unused:?}");
+    assert!(a.removal_lines(&[unused_xo], &[]).is_empty(), "unused crossover must affect no lines");
 }
 
 /// T-5455: a 4-track `A,A,B,B` (W,W,E,E) corridor 0..2400 with full-width side-platform stations A (x 400) and B

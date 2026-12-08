@@ -580,9 +580,9 @@ impl TrackApi {
     }
 
     /// What `delete_pieces` would do to lines (T-859, T-4984), tried and rolled back: per line that stops
-    /// at a removed station, would be left broken (and was not), loses a waypoint, uses the removed track
-    /// and reroutes, or needs a removed turnback crossover, four numbers: the line, 1 if it loses a stop,
-    /// 1 if broken / 2 if reroutes / 3 if needs crossover / 0 else, and how many waypoints it loses.
+    /// at a removed station, would be left broken (and was not), loses a waypoint, or uses the removed track
+    /// and reroutes, four numbers: the line, 1 if it loses a stop, 1 if broken / 2 if reroutes / 0 else,
+    /// and how many waypoints it loses.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
         self.removal_parts_lines(edges, &[], stations)
     }
@@ -628,7 +628,6 @@ impl TrackApi {
         for &plain in &[false, true] {
             let plan = match self.plan_removal(&targets, stations, true, plain) {
                 Ok(p) => p,
-                Err(Issue::CrossoverInUse { .. }) => return Some(self.crossover_rows(&targets)),
                 Err(_) => return None,
             };
             let rows = self.removal_rows(Op::Batch(plan.ops), &plan.stations);
@@ -638,22 +637,6 @@ impl TrackApi {
             }
         }
         unreachable!()
-    }
-
-    /// Report every line needing any targeted turnback crossover so the confirm dialog warns before Remove.
-    pub(super) fn crossover_rows(&self, targets: &[RemoveTarget]) -> Vec<RemovalRow> {
-        let mut needed: Vec<u32> = vec![];
-        for t in targets {
-            let n = self.w.net.edge_recs[t.edge as usize].n() as usize;
-            if t.slots.len() == n {
-                for l in self.crossover_lines_needing(t.edge) {
-                    if !needed.contains(&l) {
-                        needed.push(l);
-                    }
-                }
-            }
-        }
-        needed.into_iter().map(|line| RemovalRow { line, loses: false, eff: 3, vias: 0, lost: vec![] }).collect()
     }
 
     /// Dry-run `op` through the edit's own affected-line pass and collect `RemovalRow`s; `None` if refused.
@@ -682,7 +665,7 @@ impl TrackApi {
                 out.push(RemovalRow { line: l, loses: true, eff: others_broken[k] as u8, vias: 0, lost: others[k].1.clone() });
                 continue;
             }
-            let (mut loses, mut breaks, mut reroutes, mut needs_xo, mut vias, mut lost) = (false, false, false, false, 0u32, vec![]);
+            let (mut loses, mut breaks, mut reroutes, mut vias, mut lost) = (false, false, false, 0u32, vec![]);
             for r in rows.iter().filter(|r| r.line == l) {
                 match r.kind {
                     Impact::LostStop => {
@@ -691,13 +674,12 @@ impl TrackApi {
                     }
                     Impact::Broken => breaks = true,
                     Impact::Rerouted | Impact::Bridged | Impact::StopMoved => reroutes = true,
-                    Impact::NeedsCrossover => needs_xo = true,
                     Impact::LostVias => vias += r.at,
                     Impact::Mended => {}
                 }
             }
-            if loses || breaks || reroutes || needs_xo || vias > 0 {
-                let eff = if needs_xo { 3 } else if breaks { 1 } else if !loses && vias == 0 && reroutes { 2 } else { 0 };
+            if loses || breaks || reroutes || vias > 0 {
+                let eff = if breaks { 1 } else if !loses && vias == 0 && reroutes { 2 } else { 0 };
                 out.push(RemovalRow { line: l, loses, eff, vias, lost });
             }
         }
@@ -727,8 +709,8 @@ pub(super) struct RemovalPlan {
     pub stations: Vec<u32>,
 }
 
-/// One line's removal preview row: whether it loses a stop, effect code (0 none, 1 broken, 2 reroutes,
-/// 3 needs crossover), lost waypoint count, and the station IDs it loses.
+/// One line's removal preview row: whether it loses a stop, effect code (0 none, 1 broken, 2 reroutes),
+/// lost waypoint count, and the station IDs it loses.
 pub(super) struct RemovalRow {
     pub line: u32,
     pub loses: bool,
@@ -923,16 +905,6 @@ impl TrackApi {
         st.dedup();
         if targets.is_empty() && st.is_empty() {
             return Err(Issue::NoSuchEdge { edge: u32::MAX });
-        }
-        if st.is_empty() {
-            for t in targets {
-                let n = net.edge_recs[t.edge as usize].n() as usize;
-                if t.slots.len() == n {
-                    if let Some(line) = self.crossover_line_needing(t.edge) {
-                        return Err(Issue::CrossoverInUse { line });
-                    }
-                }
-            }
         }
 
         // Step 1: per-target forbidden cut zones and initial per-slot keep intervals.

@@ -1490,41 +1490,6 @@ impl TrackApi {
         }
     }
 
-    /// T-5049: all live rail/tram lines whose turnback crossovers include linked single-track crossover `xo`.
-    pub(super) fn crossover_lines_needing(&self, xo: u32) -> Vec<u32> {
-        let net = &self.w.net;
-        if !net.edge_ok(xo) || net.edge_tracks[xo as usize] != 1 {
-            return vec![];
-        }
-        let r = &net.edge_recs[xo as usize].recs()[0];
-        if !r.join[0].is_link() && !r.join[1].is_link() {
-            return vec![];
-        }
-        // Only treat `xo` as a crossover when it bridges two nodes of a split 2+ track piece (T-5415 §4.3).
-        if net.crossover_host_chain(xo).is_none() {
-            return vec![];
-        }
-        self.rail_lines()
-            .filter(|&l| {
-                if !self.line_crossovers(l).contains(&xo) {
-                    return false;
-                }
-                if self.line_turns(l).into_iter().any(|n| {
-                    [false, true].into_iter().any(|f| self.throat_crossover(&n, Some(f)) == Some(xo))
-                }) {
-                    return true;
-                }
-                let path = net.line_path(l);
-                let back = net.back_path(l).unwrap_or_default();
-                let all: Vec<PathEntry> = path.iter().chain(back.iter()).copied().collect();
-                !all.is_empty()
-                    && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).any(|w| {
-                        (path_edge(w[0]) == xo || path_edge(w[1]) == xo) && net.stub_move_ok(w[0], w[1])
-                    })
-            })
-            .collect()
-    }
-
     /// The live rail and tram lines.
     pub(super) fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
         let net = &self.w.net;
@@ -1534,12 +1499,6 @@ impl TrackApi {
     /// Whether any live rail or tram line uses crossover `xo` (`line_crossovers`).
     fn is_crossover_used(&self, xo: u32) -> bool {
         self.rail_lines().any(|l| self.line_crossovers(l).contains(&xo))
-    }
-
-    /// T-5049: if deleting linked single-track crossover `xo` would leave a live rail/tram line without its
-    /// turnback crossover, return that line's id so deletion refuses by name (`Issue::CrossoverInUse`).
-    pub(super) fn crossover_line_needing(&self, xo: u32) -> Option<u32> {
-        self.crossover_lines_needing(xo).into_iter().next()
     }
 
     /// Reconstruct `TurnbackRecord` for an auto-placed blueprint crossover reloaded from a save so cleanup can restore

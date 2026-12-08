@@ -5,10 +5,10 @@ use super::*;
 use crate::track::net::{path_key, with_part, CycleInput};
 use crate::track::runs::{autofill, seed_empty_lap1, settle_auto, split_stale, Runs};
 
-/// Wire discriminant shared with `app/src/game/impact.ts`.
+/// Wire discriminant returned by `TrackApi::edit_impact` (`to_triples`).
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVias = 5, NeedsCrossover = 6, Mended = 7, Bridged = 8 }
+pub enum Impact { Broken = 1, Rerouted = 2, StopMoved = 3, LostStop = 4, LostVias = 5, Mended = 7, Bridged = 8 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineImpact { pub line: u32, pub kind: Impact, pub at: u32 }

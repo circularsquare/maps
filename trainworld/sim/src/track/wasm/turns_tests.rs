@@ -154,7 +154,7 @@ fn t5415_terminal_scissors_with_tail() {
 }
 
 /// Test 2 (section 4.4): on a Terminal the facing leg the cycle does not cross is still the line's: `line_crossovers`
-/// lists it, `construct_line` builds it, a later edit keeps it, and deleting it warns naming the line.
+/// lists it, `construct_line` builds it, a later edit keeps it, and deleting it succeeds without affecting the line (T-5830).
 #[test]
 fn t5415_terminal_facing_leg_used() {
     let (mut a, w, es) = double_line(true, 0);
@@ -169,7 +169,9 @@ fn t5415_terminal_facing_leg_used() {
     assert!(a.w.net.edge_built[facing as usize], "construct_line builds it");
     assert_eq!(a.order_stops(0, &[es, w]), 0, "{}", a.issues());
     assert!(a.w.net.edge_ok(facing) && a.line_crossovers(0).contains(&facing), "kept by the next edit");
-    assert_eq!(a.removal_lines(&[facing], &[]), vec![0.0, 0.0, 3.0, 0.0], "deleting it names the line");
+    assert!(a.removal_lines(&[facing], &[]).is_empty(), "off-cycle facing leg does not break or reroute line 0");
+    assert_eq!(a.delete_edge(facing), 0, "deleting off-cycle facing leg succeeds: {}", a.issues());
+    assert!(!a.line_broken(0), "line 0 keeps running without the unused facing leg");
 }
 
 /// Test 3 (section 4.3): the Terminal ports see a scissors whose host is split by leftover inline nodes: upgrading lays
