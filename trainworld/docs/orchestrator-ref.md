@@ -138,9 +138,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Lost games: `tools/ops/restore_game.py`.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
   goes in that day's report to her with what docs/ops-checks.md says to do.
-- **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
-- **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly: `node trainworld/checks/settings-matrix.mjs`
-  (about 5 minutes, 3 cores, its own Vite; it refuses within a day of the last run; `--last` says when that was).
+- **Recurring checks** (code health review, settings matrix, rule-file prune): the table in tools/recurring.py; the hourly watchdog files each as a task when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
 
 ## Traps
 

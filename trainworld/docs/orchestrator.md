@@ -48,7 +48,7 @@ Read the `docs/orchestrator-ref.md` section named here at its moment, each sessi
 - **Tasks, the handoff, asks, player reports and requests**: "Bookkeeping, asks and the board".
 - **A low-disk warning, idle cores**: "Disk and cores".
 - **A publish or a server deploy**: "Publishing and servers".
-- **Feedback, Discord, lost games, the daily and fortnightly checks**: "Tools".
+- **Feedback, Discord, lost games, the daily check and the recurring ones**: "Tools".
 - **Something odd in git, a build or a run**: "Traps".
 
 ## At takeover start
