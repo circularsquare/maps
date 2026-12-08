@@ -103,3 +103,105 @@ load step sits (L2's fill runs after it). [D3] E9, E13 in track-rules.md.
 ## Deletes
 L1 (T-5669) symbols: back_run_of, back_path_of. Net lines: <= -20
 L2 (T-5670 + T-5671) symbols: fallback_route, check_route_mendable, back_run_with, routed_back, back_partner_plats, back_laps. Net lines: <= -150
+
+## 7. Recheck on master 53dfc92e2 (2026-12-08)
+Read-only, rg on master, nothing built or run. Advisor not called. [P], [C1], [C2], [D3] hold (orchestrator's rg, mine agrees).
+
+**[C3] holds in meaning; the lines moved.** wasm/lines.rs:826 is `turn_end` (was :835) and :860 is `set_line_one_way` (was :870):
+the same two places, 9-10 lines up. Both now go through the one writer: `turn_end` sets `one_way` and hands `commit_line_in(.., keep_kind)`
+(-> `route_on_track` -> `apply_runs`; a one-way loop stores no return, E4); `set_line_one_way` on a closed rail loop clears run 1 and
+`back`, then `commit_line` (the writer stores lap 1 or none, L7). The `back = None` in both clears the writer's input; neither is a writer of
+None. The one None write left is `set_line_one_way`'s fallback, the bare `Op::Line` at :867 when `commit_line` refuses: a both-ways
+ring with no lap 1, which by E9 runs once and by E13 is routed again on load and after the next track edit. **For L1: nothing.** Since
+T-5668 `back_run` already returns None for every closed line storing no lap 1 (`runs_once_with` reads `has_back`, paths.rs:483), and
+L1 only drops the fallback for open lines. L2 lists :867 beside the other None writers (vias.rs:81, :163, crossovers.rs:2418, links.rs:1329).
+
+**[D1] stays for L2.** `back_laps` (paths.rs:490) has three callers: perdir.rs:1115 `runnable_back` (the fill: on load via `keep_backs`,
+and after an edit via the put-back at world/impact.rs:286), world/impact.rs:197 `fallback_route`, wasm/vias.rs:308 `via_slot`. `runs_once`
+no longer calls it, which is what L1 needed. All three go in L2: the fill turns into partner-then-writer, `fallback_route` is deleted, and
+`via_slot` moves to the router. Also done already: the worked-out branches the plan moved out of `back_run` sit in perdir.rs:1154
+`worked_back` (exact/pinned routed, else `back_run_with` at :1188), shared by `back_run` (:1150) and `runnable_back` (:1116). L1's
+perdir edit shrinks to: `back_run` returns None at :1150 instead of `self.worked_back(l)`, `worked_back` becomes fill-only, `back_run_of`
+(:847) goes.
+
+**[D2]** T-5668's ring step is world/load.rs:54-62, in `reload_with`, after `keep_backs` (:50) and `migrate_runs` (:53). Correction to
+section 5: the fill runs *before* the ring step, not after it (the step takes the rings the fill left). L2's fill replaces `keep_backs` at :50.
+The ring step already does "partner first (via the fill), else the writer" for rings, which is L2's fill rule, so L2 can fold the two into
+one loop.
+
+**New: the flip repair's "once" changed meaning.** world/load.rs:617 and wasm/saves.rs:71 take `once = line_runs_once(l)`, which since
+T-5668 is also true for a both-ways ring storing no lap 1 (E9). Such a ring skips `on_track` (load.rs:620, saves.rs:74) and is routed
+stop to stop with `back = None` (load.rs:627, saves.rs:82), which keeps it "once": nothing ever tries the writer on it again here. So L1's row for
+these two places uses `set_once(l, stops, path)` (the setting alone): every line not set once tries `on_track` (which accepts a loop with
+no lap 1, L7), stop to stop stays only for loops set once, and the `back_path_of` filter goes (load.rs:625, saves.rs:80).
+
+**net/cycle.rs is not needed for L1.** The plan's `built` flag on `CycleRuns` serves only `part_back`'s third step (the part's way back
+when no stored slice exists and the partner lookup fails: the one-way single ring of tests.rs:363). Instead, that step calls the stop-to-stop router
+`route_hops_t` on the part's own run-1 stops (`back_own` over the part's stops and path), with `rules.for_run(1)` and the line's tram flag,
+and keeps the result only if every entry is `entry_built`. Today the part reads the same way: line_stretch (:423) -> `back_run_with` ->
+`routed_back` -> `route_hops_from`/`route_hops_t`, then the all-built filter. So this step moves no part-built line, as the design note
+("Part-built loops") promises. A search limited to built track could find a way back that today's code misses, turning a previewing
+line into a running one. That is a change players would see, so it gets its own task once t5545 lands, if it is wanted at all.
+`route_hops_t` stays after T-5671 (it is part of the stop-to-stop layer that T-5486 and T-5537 keep), so L2 deletes nothing that L1 adds. What is lost
+on the part only: `routed_back`'s extras (the T-5181 partner-platform preference on 3+ tracks, the T-5049 Terminus arrival, the
+reversed-stops fallback); a part-built line on 3+ tracks could change platform there, and F at landing would name it. For the record, t5545
+edits cycle.rs at :91-96 (`CycleInput::of`), :157-165 (`apply_runs`) and :447-449 (`Pass::new`). A flag would have touched
+`CycleRuns` (:233-251), `runs()` (:115-127), the edge test at :516 and every `CycleRuns` literal in the tests: probably different hunks, but
+nothing to rebase if it is skipped.
+
+**Open trees now:** t5545 touches wasm/exact_tests.rs (11 lines), so put L1's new test at the end of that file. platform-seams-2 still holds
+uncommitted world/load.rs (2 lines) and lanes_tests.rs (76 lines), a rebase for L1's one-line change at :363. t5790 touches only
+local-splits.json. t5773 is no longer an open tree.
+
+Census again, production (rg `back_run\(|back_run_of|back_path_of|back_run_with|line_stretch|back_only_edges` in sim/src/track):
+| file:line now (plan's) | what it does now | L1 |
+|---|---|---|
+| perdir.rs:1143-1151 `back_run` (:1165-1206) | runs once -> None; store; else `worked_back` (:1150) | **shrank**: None instead of :1150 |
+| perdir.rs:1154-1190 `worked_back`, :1188 `back_run_with` (new) | exact/pinned routed, else worked out; for `back_run` and `runnable_back` | fill-only; L2 |
+| perdir.rs:847 `back_run_of` (same) | `back_run_with` with no picks | delete |
+| perdir.rs:852 `back_run_with` (same) | partner, else `routed_back` | L2 |
+| net/paths.rs:384-436 `line_stretch`, :423 (same) | `back_run_with` per candidate stretch | `part_back`: stored slice, else partner, else `route_hops_t` all-built |
+| net/paths.rs:442-451 `back_only_edges` (:441-450) | `partner_return` test, else `back_path` | the stored return's edges off the path |
+| net/paths.rs:494, in `back_laps` (was `runs_once`'s at :480) | **meaning changed**: `back_laps` only, called by the fill, fallback_route, via_slot | L2 |
+| net/paths.rs:519 `back_path_of` (:504) | `back_run_of`'s path | delete |
+| service/build.rs:354 (same); :320 `line_stretch` | whole: `back_run`; part: `back_run_with` | part: `part_back` |
+| world/load.rs:625 (:616) | flip repair: stop to stop where `back_path_of` finds one; **`once` (:617) now includes E9 rings** | `set_once`, drop the filter |
+| wasm/saves.rs:80 (:84) | the same in `reroute_against_ways`; `once` at :71 | the same |
+| wasm/vias.rs:255, :262 (:251-262) | `via_slot`: the line's own return stops and reversals | `net.back_run(id)` (`d` is the stored line, at most one via removed) |
+| wasm/vias.rs:341 (:337-341) | `via_slot_relaxed`: the same | `net.back_run(id)` |
+| wasm/vias.rs:294 (:285-308) | candidate return | L2 |
+| net/validate.rs:356, :427 (:354, :427) | `check_route_mendable`; None worked out | L2 |
+| world/impact.rs:196 (:177-197) | `fallback_route` | L2 |
+| wasm/crossovers.rs:2411, `back = None` :2418 (:2392-2424, :2423) | Via branch | L2 |
+| paths.rs:577 `stretch_runs_once`; wasm/lines.rs:725, links.rs:262 (`back_only_edges` callers) | read | unchanged |
+Read the store after L1, code kept: `back_run` at platgoal.rs:489, migrate_runs.rs:155, passing.rs:415, track/vias.rs:317, paths.rs:300,
+validate.rs:725 (:696), detour.rs:74, lines.rs:136 (:146), wasm/vias.rs:181. Gone since the plan: `back_run` at platforms.rs:468 and
+turns.rs:345. `back_path` (22 sites, meanings unchanged): invariants.rs:156, :182; passing.rs:450; platgoal.rs:567; paths.rs:375, :447;
+impact.rs:48, :239, :258, :280, :288 (the put-back is :286, was :275); crossovers.rs:1518; onetrack.rs:262; platforms.rs:233, :446, :1040;
+route_search.rs:405; snapshot.rs:407; turns.rs:351, :376, :425. Name-only matches, no reader: net.rs:1521, service.rs:129,
+route_search.rs:166, oneway.rs:533 (comments), history.rs:619 `put_back_run`, money.rs:460 `line_stretch_speeds`. Tests:
+lanes_tests.rs:363, oneleg_tests.rs:1022 (`back_run_of` -> `back_run_with`); plats_tests.rs:556, impact_tests.rs:840 (L2);
+tests.rs:195, :326, :358 (`line_stretch`). Docs: track-and-service.md :377-386 (now there, was :385-395) says the load fill stores
+"`back_run`: partner, else `back_run_of`": it becomes "`runnable_back`", and reading is the store only; :2279-2283 (part-built) gains
+"back on the stored return's slice".
+
+**L1 final production files:** sim/src/track/perdir.rs, sim/src/track/net/paths.rs, sim/src/track/service/build.rs, sim/src/track/world/load.rs, sim/src/track/wasm/saves.rs, sim/src/track/wasm/vias.rs, docs/track-and-service.md
+
+**Brief decisions** (tests: tests.rs, lanes_tests.rs:363, oneleg_tests.rs:1022, one new test at the end of wasm/exact_tests.rs)
+- Don't touch net/cycle.rs (t5545 is open), `back_laps`, `runnable_back`, `keep_backs`, `worked_back`'s body, `fallback_route`, `via_slot`'s
+  candidate loop (vias.rs:285-310), validate.rs, crossovers.rs or lines.rs:826/:860: they are all L2's or already fine. No new fallback in `back_run`:
+  a two-way open line reading None after an edit means a writer sent None; name the writer in the report.
+- `part_back(l, a, b)` in paths.rs: (1) the stored return's entries between the part's end stops; (2) else `partner_back` on the part,
+  every entry built; (3) else `route_hops_t` over `back_own` of the part, `rules.for_run(1)`, every entry built; (4) else None, and the plan previews.
+  `line_stretch` and `build_on` both call it.
+- Flip repair (load.rs:617, saves.rs:71): `once = set_once(..)`, not `line_runs_once`.
+- New test, `a_part_built_asymmetric_exact_line_runs_back_on_its_stored_slice`: scene `double_line()` (docs/test-scenes.md); by the player's
+  tools, draw a double on from `east_end` to (4500, 0) and put station Far at 4200 without constructing either; line L West, Mid, East, Far;
+  `set_line_exact(l, true)`; `set_exact_back_stops(.., &[far, east, west])` (the helper at exact_tests.rs:9). **Premise first:**
+  `!line_constructed(l)`, `line_stretch(l)` is a part from West to East, `exact_asymmetric(l)`, and the stored `line_back` stops are
+  [Far, East, West]. If the premise fails, stop and report; don't reshape the scene. Claim: the service's run 1 stops are [East, West] and its path is the
+  stored return's entries from East to West.
+- The existing part-built tests in tests.rs (:200-380, own `world()` fixtures) must pass unchanged; :363
+  `a_partly_built_one_way_loop_arc_is_watched_for_its_way_back` covers step 3. Don't edit their assertions to make them pass.
+- Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test` green and `node trainworld/checks/gates.mjs --change refactor`;
+  the report lists any line whose part-built return moved.

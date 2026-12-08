@@ -218,6 +218,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5791 [P2] {L:checks} Real-save invariant test finds its Tallinn save
   - Context: t5531_real_saves_hold_invariants defaults its Tallinn path above the repo, so it doesn't resolve unless T5531_TALLINN is set (the T-5667 figure diff helper set it to artifacts/trainworld/tallinn-repro-day77.save). Point the default at that file, and fail rather than skip when a named save is missing.
   - Goal: The real-save check always covers both NYC and Tallinn.
+- T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume
+  - Context: agent_cargo.py streaks() counts a filter's failures until that same filter passes; a resumed run's full passing test doesn't close it, so t5545 got a false spinning alert and a diagnosis round (artifacts/trainworld/scratch/t5545/diagnosis-2.md). Simplest: count only runs since the latest resume. Waits for the tooling freeze (to 12-14).
+  - Goal: No spinning alert or rerun count from failures a later passing run already fixed
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -634,10 +637,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5665 [P1] {L:track-rework} Asymmetric reads the stored runs
   - Context: Plan: notes/T-5665-plan.md (about 45 min, after T-5668; routes don't move). Which stations each run stops at is stored once, in line_runs (R18): exact_asymmetric reads only the runs (one helper runs::asymmetric), three readers switch to run 1's nodes, sync_back_vias goes. Built moves to T-5669.
   - Goal: Asymmetric is read from the stored runs, about -25 lines
-- T-5668 [P1] {L:track-rework} Runs once is read from the stored return (taking, 2026-12-08, agent t5668)
-  - Context: A line runs once if set one-way or a loop whose stored run 1 is empty (rule E10, row E9 lands here too). Plus the one-time crossover mend for old balloons behind a new save level (notes/T-5658-design.md). About 70 minutes.
-  - Goal: Runs once read from the store
-- T-5669 [P1] {L:track-rework} {after:T-5668} The return is read only from the store
+- T-5669 [P1] {L:track-rework} The return is read only from the store (taking, 2026-12-08, agent t5669)
   - Context: back_run returns the stored return and nothing else; part-built lines slice it. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-7a
   - Goal: No worked-out return on read, about -60 lines
 - T-5670 [P1] {L:track-rework} {after:T-5669} Other whole-line callers use the one router
@@ -673,7 +673,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5681 [P1] {L:track-rework} {after:T-5675} Design round after the stop list lands
   - Context: Your 12-07 calls: no second search; reuse the one router, possibly split into a cheap part for the simple cases and a costlier part run only when needed ("should try to keep it simple"). Re-plans T-5683 to T-5686 that way and deletes the old stop router without a new module. Needs T-5484 landed. About 30 minutes.
   - Goal: A plan for stop clicks, markers and reorder hints on the one router, no second search
-- T-5682 [P1] {L:track-rework} {after:T-5668} Loop turns on the stored loop
+- T-5682 [P1] {L:track-rework} Loop turns on the stored loop (taking, 2026-12-08, agent t5682)
   - Context: turn_offers, unturn_at and close_offer replace the turn finders. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-1
   - Goal: Loop turns on the stored loop
 - T-5683 [P1] {L:track-rework} {after:T-5681} New stop scan used by reorder hints
@@ -704,9 +704,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5545 [P1] {L:track-simplify} Pinned first stop stored opposite the train's side (taking, 2026-12-08, agent t5545)
-  - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
-  - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
   - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
