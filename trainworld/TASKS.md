@@ -76,7 +76,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: pop_vs_fua fails a pack holding over 1.5x its 2015 urban area. Rows built from whole admin units do so by design (DECISIONS 2026-10-19), so 134 rows carry the same one-off relax; Angeles parked at 1.502 on 12-08.
   - Goal: Whole-unit rows have no upper limit on this check (the lower one stays), the 134 copied relaxes go, and no row parks on it again.
 - T-5812 [P2] {L:world-tooling} Browser gate tells a page flake from a data fault
-  - Context: The gate browser check parked Yekaterinburg on one refused resource load (12-08) and 13 rows when its Vite died (12-07); neither was a data fault, and each costs a re-run and a join of hours. Diagnosis: artifacts/trainworld/review/yek-browser-park-2026-12-08.md.
+  - Context: A gate whose Vite dies mid-batch still parks the rows after it; it should say the server died and leave them built (her 12-07 case of 13 rows).
   - Goal: A network error retries the city once in a fresh page and names its URL; a dead gate server says so instead of failing rows.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
@@ -646,7 +646,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (taking, 2026-12-08, agent t5674n)
+- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station
   - Context: autofill lists a station in a run only where a platform serves that way; one stale-split rule for edits and reloads. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2b
   - Goal: One rule for which run stops at a station
 - T-5675 [P1] {L:track-rework} {after:T-5674} Readers work from the runs
@@ -685,7 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine (taking, 2026-12-08, agent t5833)
+- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine
   - Context: Landing L1a of notes/T-5833-plan.md. line_polylines sends both spines in full, each row with its start and end node; one reversal helper for both route_search.rs sites; I5 joins spine rows by node; LINE_STRIDE and lineEntryRows change in the same landing. The map is unchanged. Opus, about 70-90 minutes.
   - Goal: The sim sends every line's two directions as unbroken spines, joined by node
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
@@ -769,6 +769,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
+- T-5867 [P1] {L:checks} A stopped Neon run can be resumed
+  - Context: Her 12-08 ~17:53: "a stopped neon run loses its conversation. that needs to be fixed." gemini_agent.py stop ends the run and resume then fails with no conversation, so a spinning Neon worker costs a whole new run (handoff Only a person knows, t5777). Tooling freeze lifted by her ask.
+  - Goal: gemini_agent.py resume picks up a stopped Neon worker in its own conversation, as claude_agent.py does
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
