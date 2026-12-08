@@ -282,15 +282,16 @@ impl TrackApi {
         refused.map_or(Ok(()), Err)
     }
 
-    /// Write open line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
+    /// Write line `l`'s cheapest existing cycle onto the sketched world (and into `out` when recording a plan),
     /// skipping lines whose runs already join unless `force`. Returns whether `l` was rewritten.
     pub(in crate::track::wasm) fn write_cycle_runs(&mut self, l: u32, force: bool, out: Option<&mut Laid>) -> bool {
         let Some(mut d) = self.w.net.line_data(l) else { return false };
-        if closed(&d.stops) || d.path.is_empty() || (!force && self.runs_join(l)) {
+        if d.path.is_empty() || (!force && self.runs_join(l)) {
             return false;
         }
-        let Some(back) = CycleInput::on_track(&self.w.net, l, &mut d) else { return false };
-        d.back = Some(back);
+        if !CycleInput::on_track(&self.w.net, l, &mut d) {
+            return false;
+        }
         let op = Op::Line { id: l, data: Some(d) };
         let Ok(inv) = self.w.sketch(op.clone(), false) else { return false };
         if let Some(out) = out {
@@ -338,12 +339,20 @@ impl TrackApi {
         if refuse { res } else { Ok(()) }
     }
 
-    /// Line `l`'s stored runs joined as one cycle (`Network::cycle_gap`, invariant I1's rule).
+    /// Line `l`'s stored runs joined (`Network::runs_gap`, invariant I1's rule): each lap for a loop, else run 0 and
+    /// run 1 as one cycle.
     pub(in crate::track::wasm) fn runs_join(&self, l: u32) -> bool {
         let net = &self.w.net;
         let path = net.line_path(l);
-        let Some((_, back)) = net.back_run(l) else { return false };
-        !path.is_empty() && !back.is_empty() && net.cycle_gap(&[path, &back]).is_none()
+        if path.is_empty() {
+            return false;
+        }
+        let is_loop = crate::track::runs::exact_closed(&net.line_runs(l)[0]);
+        let back = net.back_path(l).unwrap_or_default();
+        if !is_loop && back.is_empty() {
+            return false;
+        }
+        net.runs_gap(is_loop, [path, &back]).is_none()
     }
 
     /// Whether live line `l` closes a cycle on existing track now.
@@ -351,17 +360,25 @@ impl TrackApi {
         CycleInput::line(&self.w.net, l).is_some_and(|inp| self.w.net.route_cycle(&inp.runs(), None).is_some())
     }
 
-    /// The turns at each end of open line `l`'s runs on a piece of 2+ tracks: the track it arrives on and the nearest
-    /// other track with a platform there.
+    /// The turns at each run end of rail line `l` on a piece of 2+ tracks: the track it arrives on and the nearest
+    /// other track with a platform there. Empty for a circle loop; a balloon loop has its first stop (lap 0's last
+    /// entry), with no return run needed.
     pub(super) fn line_turns(&self, l: u32) -> Vec<TurnNeed> {
         let net = &self.w.net;
         let path = net.line_path(l);
-        if closed(net.line_stops(l)) || path.is_empty() || net.is_bus(l) || net.is_ferry(l) {
+        if path.is_empty() || net.is_bus(l) || net.is_ferry(l) {
             return vec![];
         }
-        let Some(back) = net.back_path(l).filter(|b| !b.is_empty()) else { return vec![] };
+        let arrivals: Vec<PathEntry> = match net.line_loop(l) {
+            crate::track::net::LoopKind::Circle => return vec![],
+            crate::track::net::LoopKind::Balloon => vec![*path.last().unwrap()],
+            crate::track::net::LoopKind::None => {
+                let Some(back) = net.back_path(l).filter(|b| !b.is_empty()) else { return vec![] };
+                vec![*path.last().unwrap(), *back.last().unwrap()]
+            }
+        };
         let mut out: Vec<TurnNeed> = vec![];
-        for a in [*path.last().unwrap(), *back.last().unwrap()] {
+        for a in arrivals {
             let station = net.path_nodes(a).1;
             let e = net.anchor_of(station).map_or(path_edge(a), |x| x.0);
             if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 || path_edge(a) != e {

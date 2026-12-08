@@ -155,7 +155,6 @@ fn no_limiter(a: &TrackApi, l: u32) -> bool {
 /// T-1273: taking the loop's stops out of a balloon left [A, M, A], a "loop" that runs out to M and
 /// back the same way, reversing partway at M with the limiter; M is the line's end, a terminus.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_loop_that_only_goes_out_and_back_ends_where_it_turns() {
     let (w, [a, m, _, k]) = long_balloon();
     let mut api = api();

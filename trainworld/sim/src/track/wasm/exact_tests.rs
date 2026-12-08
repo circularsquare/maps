@@ -13,11 +13,10 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
         return 1;
     }
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    let Some(back) = crate::track::net::CycleInput::on_track(net, id, &mut d) else { return 1 };
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d) { return 1; }
     for rs in &mut d.runs[1] {
         rs.pin = crate::track::runs::Pin::Pinned;
     }
-    d.back = Some(back);
     t.run(Op::Line { id, data: Some(d) })
 }
 
@@ -30,13 +29,12 @@ fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u3
     }
     d.runs[0] = fwd_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
     d.runs[1] = back_stops.iter().map(|&s| crate::track::runs::RunStop::auto(s)).collect();
-    let Some(back) = crate::track::net::CycleInput::on_track(net, id, &mut d) else { return 1 };
+    if !crate::track::net::CycleInput::on_track(net, id, &mut d) { return 1; }
     for run in &mut d.runs {
         for rs in run {
             rs.pin = crate::track::runs::Pin::Pinned;
         }
     }
-    d.back = Some(back);
     t.run(Op::Line { id, data: Some(d) })
 }
 
@@ -1363,8 +1361,7 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
     let mut d = t.w.net.line_data(l).unwrap();
     d.runs[0].remove(1);
     d.runs[1].remove(1);
-    let back = crate::track::net::CycleInput::on_track(&t.w.net, l, &mut d).expect("cycle on track");
-    d.back = Some(back);
+    assert!(crate::track::net::CycleInput::on_track(&t.w.net, l, &mut d), "cycle on track");
     assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_stops(l), &[a, c], "d.stops synced to exact_stops[0]");
     assert_eq!(t.w.net.line_runs(l)[0].len(), 2);

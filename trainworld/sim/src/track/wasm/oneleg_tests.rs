@@ -1038,7 +1038,7 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     a.w.net.line_back[u as usize] = None;
     let mut ud = a.w.net.line_data(u).unwrap();
     assert!(
-        !a.runs_join(u) && super::crossovers::CycleInput::on_track(&a.w.net, u, &mut ud).is_some(),
+        !a.runs_join(u) && super::crossovers::CycleInput::on_track(&a.w.net, u, &mut ud),
         "U's runs do not join, so a load joining every line would rewrite it"
     );
     let r = new_line(&mut a, &[p, n, s, q]);
@@ -1075,9 +1075,9 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
             let what = format!("right hand {right_hand}, stops {stops:?}");
             let l = new_line(&mut a, stops);
             let mut d = a.w.net.line_data(l).unwrap();
-            let Some(back) = super::crossovers::CycleInput::on_track(&a.w.net, l, &mut d) else { continue };
+            if !super::crossovers::CycleInput::on_track(&a.w.net, l, &mut d) { continue; }
+            let Some(back) = d.back.clone() else { continue };
             assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &d.path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
-            d.back = Some(back.clone());
             assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");
             // another line's edit at the same end station reroutes the lines there

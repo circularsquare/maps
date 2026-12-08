@@ -1888,12 +1888,10 @@ impl TrackApi {
         if d.runs[0].is_empty() {
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way);
         }
-        match CycleInput::on_track(&self.w.net, id, &mut d) {
-            Some(back) => {
-                d.back = Some(back);
-                Op::Line { id, data: Some(d) }
-            }
-            None => base_op,
+        if CycleInput::on_track(&self.w.net, id, &mut d) {
+            Op::Line { id, data: Some(d) }
+        } else {
+            base_op
         }
     }
 
@@ -2039,13 +2037,18 @@ impl TrackApi {
         let net = &self.w.net;
         let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none())
             && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
-        let Some(ls) = self.drawn_run(id, 0).filter(|_| rail && self.drawn_run(id, 1).is_some()) else {
+        let Some(ls) = self.drawn_run(id, 0).filter(|_| rail) else {
             return vec![];
         };
-        if ls.kind == crate::track::net::LoopKind::Circle || ls.runs.len() < 2 {
+        if ls.kind == crate::track::net::LoopKind::Circle {
             return vec![];
         }
-        let (r0, r1) = (&ls.runs[0], &ls.runs[1]);
+        let balloon = ls.kind == crate::track::net::LoopKind::Balloon;
+        if !balloon && (self.drawn_run(id, 1).is_none() || ls.runs.len() < 2) {
+            return vec![];
+        }
+        let r0 = &ls.runs[0];
+        let r1 = if balloon { r0 } else { &ls.runs[1] };
         if r0.segs.is_empty() || r1.segs.is_empty() {
             return vec![];
         }
@@ -2072,10 +2075,10 @@ impl TrackApi {
         }
         let last_stretch = r0.stop_idx.len().saturating_sub(2) as u32;
         let mut out = vec![];
-        let ends = [
-            (!runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch),
-            (!runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32),
-        ];
+        let mut ends = vec![(!runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch)];
+        if !balloon {
+            ends.push((!runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32));
+        }
         for (reverses, station_opt, p_arr, p_dep, stretch) in ends {
             let Some(station) = station_opt.filter(|_| reverses) else { continue };
             if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
@@ -2359,21 +2362,13 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
         PendingLineEdit::Line { id, data, allow_dup } => {
             let mut d = data.clone();
             if super::platforms::routes_simply(&d) {
-                if crate::track::runs::exact_closed(&d.runs[0]) {
-                    if let Some(mut ld) = super::platforms::route_simple(net, *id, &d) {
-                        super::lines::label_new_loop(net, *id, &mut ld);
-                        if !super::platforms::runs_turn_back_past_end(net, *id, &ld) {
-                            return Some((*id, ld));
-                        }
-                    }
-                } else if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d) {
+                if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d) {
                     d = ld;
                 }
             }
             let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();
             let runs = CycleInput::route(net, *id, &d)?;
             d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
-            super::lines::label_new_loop(net, *id, &mut d);
             if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_runs, &d.runs) {
                 return None;
             }

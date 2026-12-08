@@ -38,7 +38,7 @@ pub struct CycleInput {
     vias: [Vec<(usize, HopVia)>; 2],
     exact: [Vec<RunStop>; 2],
     one_way: bool,
-    balloon: bool,
+    lap: LapRules,
     tram: bool,
     line: u32,
     turn_s: TurnCosts,
@@ -51,11 +51,27 @@ impl CycleInput {
             return None;
         }
         let is_loop = exact_closed(&d.runs[0]);
-        let one_way = d.one_way && is_loop;
-        let balloon = d.balloon && is_loop;
+        let mode = match if is_loop { d.loop_kind } else { LoopKind::None } {
+            LoopKind::Balloon => LapMode::Balloon,
+            LoopKind::Circle => LapMode::Circle,
+            LoopKind::None => LapMode::Either,
+        };
+        let one_way = is_loop && (d.one_way || mode == LapMode::Balloon);
         let nodes = |r: &[RunStop]| r.iter().map(|s| s.node).collect::<Vec<u32>>();
         let rev = |s: &[u32]| s.iter().rev().copied().collect::<Vec<u32>>();
         let r0 = nodes(&d.runs[0]);
+        let (hand_stops, hand_kind): (&[u32], LoopKind) = if d.loop_kind != LoopKind::None {
+            (&r0, d.loop_kind)
+        } else if net.line_ok(id) && net.line_kind[id as usize] != LoopKind::None {
+            (net.line_stops(id), net.line_kind[id as usize])
+        } else {
+            (&[], LoopKind::None)
+        };
+        let no_partway = is_loop
+            && hand_kind != LoopKind::None
+            && !d.path.is_empty()
+            && d.path.iter().all(|&p| net.edge_ok(path_edge(p)))
+            && net.partway_reversals(hand_stops, &d.path, hand_kind, d.path.last().copied()) == 0;
         let (r1, ex1) = if one_way {
             (vec![], vec![])
         } else if is_loop && d.runs[1].is_empty() {
@@ -76,7 +92,7 @@ impl CycleInput {
             vias,
             exact: [d.runs[0].clone(), ex1],
             one_way,
-            balloon,
+            lap: LapRules { mode, no_partway },
             tram,
             line: id,
             turn_s: TurnCosts { terminus_s: d.turnaround_s as f64, dwell_s: d.dwell_s as f64 },
@@ -109,36 +125,76 @@ impl CycleInput {
             turn_s: self.turn_s,
             exact: [&self.exact[0], &self.exact[1]],
             fresh: &[],
-            lap: LapRules { mode: if self.balloon { LapMode::Balloon } else { LapMode::Circle }, no_partway: false },
+            lap: self.lap,
         }
     }
 
-    /// Settle routed runs `[r0, r1]` onto `d` (any cleared first exact stop, Auto stops, `d.path` and views) and build
-    /// the stored return when run 1 is non-empty and closes the cycle with run 0 (`cycle_gap` None).
-    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
-        let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], d.balloon).map(|x| x.map(|(_, p)| p));
+    /// Settle routed runs `[r0, r1]` onto `d` (loop kind for an unset closing lap, any cleared first exact stop,
+    /// Auto stops, `d.path` and views) and build the stored return when run 1 is non-empty and the runs join
+    /// (`runs_gap` None).
+    pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, mut runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
+        let is_loop = exact_closed(&d.runs[0]);
+        if is_loop && d.loop_kind == LoopKind::None && !runs[0].is_empty() && net.cycle_gap(&[&runs[0]]).is_none() {
+            d.path = runs[0].clone();
+            d.sync_views(net);
+            if let Some((stops, path)) = net.branch_end(d) {
+                if d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
+                    if let Some(i) = d.runs[0][..d.runs[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
+                        let n = d.runs[0].len();
+                        let mut rot: Vec<RunStop> = d.runs[0][i..n - 1].iter().chain(&d.runs[0][..i]).copied().collect();
+                        rot.push(d.runs[0][i]);
+                        d.runs[0] = rot;
+                    }
+                }
+                runs[0] = path;
+                d.loop_kind = LoopKind::Balloon;
+            } else {
+                let nodes: Vec<u32> = d.runs[0].iter().map(|s| s.node).collect();
+                d.loop_kind = net.lap_kind(&nodes, &runs[0]);
+            }
+        }
+        let balloon = is_loop && d.balloon();
+        let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon).map(|x| x.map(|(_, p)| p));
         net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
-        if !runs[1].is_empty() {
+        if !runs[1].is_empty() && !balloon {
             net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
         }
-        crate::track::runs::settle_auto(net, &mut d.runs, &runs, d.balloon);
+        crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon);
         let [r0, r1] = runs;
         d.path = r0;
         d.sync_views(net);
-        (!r1.is_empty() && net.cycle_gap(&[&d.path, &r1]).is_none())
+        (!balloon && !r1.is_empty() && net.runs_gap(is_loop, [&d.path, &r1]).is_none())
             .then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
     }
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.
+    /// For a loop with a no-partway handed lap (L5), searches bounded first and falls back to the kind alone.
     pub fn route(net: &Network, l: u32, d: &LineData) -> Option<[Vec<PathEntry>; 2]> {
-        Self::of(net, l, d, true).and_then(|inp| net.route_cycle(&inp.runs(), None)).map(|cy| cy.runs)
+        let inp = Self::of(net, l, d, true)?;
+        let mut cr = inp.runs();
+        net.route_cycle(&cr, None)
+            .or_else(|| {
+                if !cr.lap.no_partway {
+                    return None;
+                }
+                cr.lap.no_partway = false;
+                net.route_cycle(&cr, None)
+            })
+            .map(|cy| cy.runs)
     }
 
-    /// Line `l` running `d` as its cheapest cycle on existing track, both runs routed: `d` written by `apply_runs`, and
-    /// the return run to keep. None (and `d` as it was) where no such cycle closes.
-    pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> Option<RoutedBack> {
-        let runs = Self::route(net, l, d).filter(|rs| !rs[0].is_empty() && !rs[1].is_empty())?;
-        Self::apply_runs(net, l, d, runs)
+    /// Line `l` running `d` as its cheapest cycle on existing track: `d` written by `apply_runs` (with `d.back` set;
+    /// empty lap 1 is stored as None for a loop, L7). Returns false (leaving `d` as it was) where no such cycle closes.
+    pub fn on_track(net: &Network, l: u32, d: &mut LineData) -> bool {
+        let is_loop = exact_closed(&d.runs[0]);
+        let Some(runs) = Self::route(net, l, d).filter(|rs| !rs[0].is_empty() && (is_loop || !rs[1].is_empty())) else {
+            return false;
+        };
+        if !is_loop && net.runs_gap(false, [&runs[0], &runs[1]]).is_some() {
+            return false;
+        }
+        d.back = Self::apply_runs(net, l, d, runs);
+        true
     }
 
     /// Without the line's Auto platform preferences (a waypoint edit, whose own picks may be what it moves off).
@@ -1003,10 +1059,7 @@ impl Network {
         if !runs[1].is_empty() {
             cost += c.turn_s.terminus_s;
         }
-        let mut lent = [false, false];
-        let et0 = self.end_turns_on(c.runs[0], &runs[0], LoopKind::None, runs[1].last().copied(), &mut lent);
-        lent.swap(0, 1);
-        let et = [et0, self.end_turns_on(c.runs[1], &runs[1], LoopKind::None, runs[0].last().copied(), &mut lent)];
+        let et = self.open_end_turns(c.runs, [&runs[0], &runs[1]]);
         let n0 = runs[0].len();
         let total = all.len();
         for i in 0..total {
@@ -1040,7 +1093,6 @@ impl Network {
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
         let end_turns = self.end_turns(stops, lap, kind, lap.last().copied());
         let mut cost: f64 = lap.iter().map(|&p| self.entry_time(p)).sum::<f64>() + if balloon { c.turn_s.terminus_s } else { 0.0 };
-        let mut partway = 0;
         for i in 0..lap.len() {
             let (p, q) = (lap[i], lap[(i + 1) % lap.len()]);
             if let Some(w) = self.stub_w(p, q) {
@@ -1050,7 +1102,7 @@ impl Network {
                 continue;
             }
             let node = self.path_nodes(p).1;
-            let s = if i + 1 == lap.len() && balloon {
+            cost += if i + 1 == lap.len() && balloon {
                 0.0
             } else if mid.contains(&node) {
                 c.turn_s.dwell_s + TURN_MIN_S
@@ -1059,10 +1111,8 @@ impl Network {
             } else {
                 TURN_MIN_S
             };
-            partway += usize::from(s > 0.0);
-            cost += s;
         }
-        (cost, partway)
+        (cost, self.partway_reversals(stops, lap, kind, lap.last().copied()))
     }
 
     /// The entries a cycle may leave its first stop `n` on: every track leaving it by a port or, at an anchor, both ways

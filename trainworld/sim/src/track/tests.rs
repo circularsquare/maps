@@ -922,7 +922,6 @@ fn save_round_trip_is_exact() {
 /// T-197: the player's station links survive a save, by position (ids are renumbered); a network
 /// with none encodes as before, and a pair that is not two stations is neither made nor saved.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn station_links_save_and_load() {
     let (mut w, nodes, _, _) = simple();
     let plain = super::save::encode(&w.net);
@@ -1393,8 +1392,8 @@ fn with_line_data(op: Op, f: &dyn Fn(&mut LineData)) -> Op {
 /// Line `id`'s data along `stops`, at the game's starting rate.
 pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[u32; 3]>) -> LineData {
     let path = w.net.route(stops, crate::track::net::StopRules::NONE).expect("no route");
-    let balloon = w.net.lap_kind(stops, &path) == super::net::LoopKind::Balloon;
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None }
+    let loop_kind = w.net.lap_kind(stops, &path);
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None }
 }
 
 #[test]
@@ -2370,7 +2369,6 @@ pub fn balloon_fixture() -> (TrackWorld, [u32; 4]) {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_balloon_turns_back_at_its_first_stop() {
     use super::net::LoopKind;
     let (mut w, [a, m, _, k]) = balloon_fixture();
@@ -2379,18 +2377,15 @@ fn a_balloon_turns_back_at_its_first_stop() {
     assert_eq!(w.net.line_loop(id), LoopKind::Balloon);
     assert_eq!(w.net.turn_count(id, w.net.line_stops(id), w.net.line_path(id)), 1);
     let ls = &w.svc.lines[id as usize];
-    assert!(ls.ok && ls.running && ls.kind == LoopKind::Balloon);
-    // each run passes M twice, on the way out and back
-    for r in 0..2 {
-        assert_eq!(ls.runs[r].stop_idx.len(), 5);
-        assert!(ls.runs[r].turn.iter().all(|&t| !t));
-    }
+    assert!(ls.ok && ls.running && ls.kind == LoopKind::Balloon && ls.one_way);
+    // run 0 passes M twice, on the way out and back (E12: a balloon runs one lap)
+    assert_eq!(ls.runs[0].stop_idx.len(), 5);
+    assert!(ls.runs[0].turn.iter().all(|&t| !t));
     // the closing stand is the turnaround; A is a dead-end terminus
     let turn = w.net.line_turn[id as usize] as f64;
     for lev in ROW_SLOT {
-        let lap = |r: usize| ls.runs[r].prof[lev].duration + turn;
-        assert!((ls.round_trip[lev] - 2.0 * lap(0).max(lap(1))).abs() < 1e-9);
-        assert_eq!(ls.trains[lev] % 2, 0);
+        let lap = ls.runs[0].prof[lev].duration + turn;
+        assert!((ls.round_trip[lev] - lap).abs() < 1e-9);
     }
     let cap = &w.svc.cap;
     assert!((0..cap.res.len()).any(|r| cap.res[r].node == a && cap.res[r].kind == ResKind::Terminus));
@@ -2407,7 +2402,6 @@ fn a_balloon_turns_back_at_its_first_stop() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn loops_save_round_trip_and_open_again() {
     use super::net::LoopKind;
     let (mut w, ns) = ring_fixture();
@@ -2500,7 +2494,6 @@ fn a_one_way_circle_goes_round_once_with_every_train() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_one_way_balloon_turns_once_a_round_trip() {
     let (mut w, [a, m, _, k]) = balloon_fixture();
     let id = line(&mut w, &[a, m, k, m, a], [12.0, 6.0, 3.0]);

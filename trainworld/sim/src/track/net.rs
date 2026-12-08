@@ -602,9 +602,10 @@ pub struct LineData {
     /// alone); otherwise both ways. Kept on an open line, which ignores it, so it carries over a
     /// close. A new bus or ferry line starts one way, a train line both ways.
     pub one_way: bool,
-    /// T-5729: whether a closed rail loop is a balloon (turns back at its first stop) rather than a circle.
-    /// Set when a player's act makes the loop; cleared on open, bus and ferry lines. Saved in `LBL1`.
-    pub balloon: bool,
+    /// T-5729 / T-5667: a closed rail loop's stored kind (`Circle`, `Balloon`, or `None` when not set yet).
+    /// Set once by the player's act (`turn_end`) or by the first closing lap (`apply_runs`, including `branch_end`);
+    /// always `None` on open, bus and ferry lines. Saved in `LBL1` / `LKU1`.
+    pub loop_kind: LoopKind,
     /// T-2987: the player's speed limit for the line's trains, km/h; 0 none. Applies to rail lines only.
     pub limit: u16,
     /// T-3521: the line's trains on weekends (`params::WEEKEND`). Saved in `LWE1`.
@@ -638,6 +639,11 @@ pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact
 pub const ONE_UNSETTLED: u8 = u8::MAX;
 
 impl LineData {
+    /// Whether this line is stored as a balloon loop (`loop_kind == LoopKind::Balloon`).
+    pub fn balloon(&self) -> bool {
+        self.loop_kind == LoopKind::Balloon
+    }
+
     /// T-2895, T-3980: no stop edit puts the stops in another order (`straighten`, `legs::ordered`): the player set
     /// it, or the line is exact.
     pub fn keeps_order(&self) -> bool {
@@ -1273,8 +1279,8 @@ pub struct Network {
     /// line; stored as `LineData::back` so an undo puts it back with the line.
     pub line_back: Vec<Option<RoutedBack>>,
     pub line_one_way: Vec<bool>,
-    /// T-5729: `LineData::balloon`.
-    pub line_balloon: Vec<bool>,
+    /// T-5729 / T-5667: `LineData::loop_kind`.
+    pub line_kind: Vec<LoopKind>,
     pub line_limit: Vec<u16>,
     /// T-3758: `LineData::fare_dist`.
     pub line_fare_dist: Vec<bool>,

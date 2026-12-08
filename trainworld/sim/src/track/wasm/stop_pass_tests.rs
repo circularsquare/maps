@@ -99,7 +99,6 @@ fn a_click_never_turns_a_line_round_a_loop() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() {
     let (w, [a0, b, m, k, x]) = barbell(true, true);
     let mut a = api(w);
@@ -133,7 +132,6 @@ fn a_barbell_turned_at_both_ends_runs_round_both_loops_stopping_at_every_pass() 
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_stem_and_one_loop_turned_is_a_one_way_balloon() {
     let (w, [a0, b, m, k, _]) = barbell(false, false);
     let mut a = api(w);
@@ -154,7 +152,6 @@ fn a_stem_and_one_loop_turned_is_a_one_way_balloon() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_loop_with_no_stop_of_its_own_stops_at_its_station_once() {
     // the loop past A has no station: A's pass before it and after it would be two stops in a row
     let (w, [a0, b, m, k, _]) = barbell(true, false);
@@ -189,7 +186,6 @@ fn a_ring_clicked_once_each_stays_open_until_closed_and_then_stops_once_each() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_loop_whose_way_back_runs_past_its_stops_stops_there_too() {
     // a circle closing from K straight back to A passes B and M on its way: they become stops there
     let (w, [a0, b, m, k, _]) = barbell(false, false);
@@ -201,7 +197,6 @@ fn a_loop_whose_way_back_runs_past_its_stops_stops_there_too() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_save_whose_loop_passes_its_stops_loads_stopping_there() {
     let (w, [a0, b, m, k, _]) = barbell(false, false);
     let mut a = api(w);
@@ -221,7 +216,6 @@ fn a_save_whose_loop_passes_its_stops_loads_stopping_there() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_heading_points_the_way_the_trains_go() {
     let (w, [a0, b, m, k, _]) = barbell(false, false);
     let mut a = api(w);
@@ -268,8 +262,11 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     let mut d = a.w.net.line_data(id).unwrap();
     d.stops = vec![k, b, k];
     d.path = [(kj, 0), (mj, 1), (bm, 1), (bm, 0), (mj, 0), (jk, 0)].map(|(e, dir)| a.w.net.entry_for(e, dir)).to_vec();
-    d.one_way = one_way;
+    d.one_way = false;
     a.w.apply(Op::Line { id, data: Some(d) }).unwrap();
+    if one_way {
+        assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+    }
     (a, id, [b, k, bm, mj])
 }
 

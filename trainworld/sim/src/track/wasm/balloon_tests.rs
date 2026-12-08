@@ -220,7 +220,7 @@ fn t5695_run_end_turnaround_counted_once() {
     let cy = a.w.net.route_cycle(&cr, None).expect("tail-turning balloon lap");
     let lap = cy.runs[0].clone();
     let runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], &stops, true, Some(&lap));
-    let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
+    let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "B".into(), colour: 0, stops: stops.clone(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
     a.w.net.set_line(id, Some(d.clone())).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.end_turns(&stops, &lap, LoopKind::Balloon, lap.last().copied()).len(), 1);
@@ -289,7 +289,7 @@ fn t5695_run_end_turnaround_counted_once() {
         rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: "O".into(), colour: 0,
         stops: vec![s.first, s.mid], path: cy.runs[0].clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
         cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
-        outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(),
+        outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(),
         ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data,
         vias: vec![], back: Some(RoutedBack { stops: vec![s.mid, s.first], path: cy.runs[1].clone() }),
     };
@@ -366,7 +366,7 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
             rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,
             stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
             cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
-            outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(),
+            outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(),
             ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data,
             vias: vec![], back: None,
         };
@@ -444,4 +444,51 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     let row0 = stands.chunks(16).find(|r| r[0] as u32 == id2 && r[1] as usize == 0 && r[2] as usize == 0).expect("First stand row");
     assert_eq!(row0[10] as u32, path_edge(last2), "stand point is on the arriving piece");
     assert_eq!(row0[11] as u8, path_key(last2), "stand point is on the arrival track");
+}
+
+/// T-5667 (E12, F11, R20): a newly closed both-ways balloon on `teardrop_tail` is labelled as a balloon by
+/// `apply_runs`, stores no lap 1, and runs once with I1/I2 clean.
+#[test]
+fn t5667_both_ways_balloon_stores_no_lap1_and_runs_once() {
+    let mut s = super::test_util::scenes::teardrop_tail();
+    let id = s.a.new_line_id();
+    let stops = [s.first, s.mid, s.k, s.mid, s.first];
+    assert_eq!(
+        s.a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "B".into()),
+        0,
+        "{}",
+        s.a.issues()
+    );
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert!(s.a.w.net.line_balloon(id), "newly closed balloon labelled by apply_runs");
+    assert_eq!(s.a.line_loop(id), 2, "service sees balloon");
+    assert!(s.a.w.net.line_back[id as usize].is_none(), "balloon stores no lap 1");
+    assert!(s.a.w.svc.cap.users.iter().all(|u| u.line != id || u.run == 0), "capacity users on run 0 only");
+    assert!(s.a.line_one_way(id), "balloon runs once even when set both ways (E12)");
+    assert!(s.a.runs_join(id), "balloon lap closes cleanly");
+    assert!(s.a.w.net.line_breaks(id).is_empty(), "I1/I2 clean: {:?}", s.a.w.net.line_breaks(id));
+}
+
+/// T-5667: cutting a piece of a settled ring (`LoopKind::Circle`, both ways or one way) keeps its stored kind
+/// `Circle` (never flips to `Either` or relabels to `Balloon` when rerouted or broken by `rederive_ops`).
+#[test]
+fn t5667_cut_ring_stays_circle() {
+    for one_way in [false, true] {
+        let (w, ns) = crate::track::tests::ring_fixture();
+        let mut a = super::test_util::api_no_auto();
+        a.w = w;
+        let id = a.new_line_id();
+        let stops = [ns[0], ns[1], ns[2], ns[3], ns[0]];
+        assert_eq!(a.set_line_with_trains(id, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "R".into()), 0, "{}", a.issues());
+        if one_way {
+            assert_eq!(a.set_line_one_way(id, true), 0, "{}", a.issues());
+        }
+        assert_eq!(a.w.net.line_kind[id as usize], LoopKind::Circle, "settled ring is Circle (one_way={one_way})");
+        let cut_edge = path_edge(a.w.net.line_path(id)[0]);
+        assert_eq!(a.delete_edge(cut_edge), 0, "{}", a.issues());
+        assert_eq!(a.w.net.line_kind[id as usize], LoopKind::Circle, "cut ring stays Circle (one_way={one_way})");
+        assert_eq!(crate::track::net::CycleInput::line(&a.w.net, id).unwrap().runs().lap.mode, crate::track::net::LapMode::Circle);
+    }
 }

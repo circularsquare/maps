@@ -155,13 +155,12 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
 /// A balloon (out along a stem, round a loop, back) set both ways keeps its turn at its first stop, the end of
 /// its stem.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_balloon_still_turns_at_its_end() {
     let (mut w, [s, m, _, k]) = crate::track::tests::balloon_fixture();
     let l = line(&mut w, &[s, m, k, m, s], [12.0, 6.0, 3.0]);
     let mut a = api();
     a.w = w;
-    assert!(!a.line_one_way(l));
+    assert!(a.line_one_way(l));
     assert_eq!(termini(&a), vec![s]);
 }
 

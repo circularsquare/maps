@@ -25,7 +25,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None })).unwrap();
     encode(&net)
 }
 
@@ -223,7 +223,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
     let l = net.alloc_line();
     let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back: None };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
     net.line_picks[l as usize] = vec![(2, 7)];
@@ -2126,7 +2126,7 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     let lap = cy.runs[0].clone();
     assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "tail-turning lap closes carrying straight on");
     let runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], &stops, true, Some(&lap));
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, loop_kind: LoopKind::Balloon, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![], back: None };
     a.w.net.set_line(id, Some(d)).unwrap();
     a.w.reload();
     assert_eq!(a.w.net.line_loop(id), LoopKind::Balloon);
@@ -2165,4 +2165,46 @@ fn t5729_balloon_flag_stored_saved_and_migrated() {
     assert_eq!(dst.paste(old_bytes, FACE_LEVEL - 1), 0, "{}", dst.issue_text());
     let pasted_balloon = (0..dst.w.net.line_count() as u32).any(|l| dst.w.net.line_ok(l) && dst.w.net.line_balloon(l));
     assert!(pasted_balloon, "old clip paste keeps balloon flag");
+}
+
+/// T-5667: a closed rail loop whose kind is not set yet (`LoopKind::None`, e.g. empty path) round-trips through
+/// `LKU1` as `LoopKind::None` (so it still searches `LapMode::Either`), while settled circles omit `LKU1`.
+#[test]
+fn t5667_unset_loop_round_trips_through_lku1() {
+    use super::super::net::{CycleInput, LapMode, LoopKind};
+    let (mut w, ns) = crate::track::tests::ring_fixture();
+    let id = crate::track::tests::line(&mut w, &[ns[0], ns[1], ns[2], ns[0]], [6.0, 3.0, 1.0]);
+    let mut d = w.net.line_data(id).unwrap();
+    d.loop_kind = LoopKind::None;
+    d.path.clear();
+    d.back = None;
+    w.net.set_line(id, Some(d)).unwrap();
+    assert_eq!(w.net.line_kind[id as usize], LoopKind::None);
+    let bytes = encode(&w.net);
+    assert!(bytes.windows(4).any(|x| x == b"LKU1"), "unset loop writes LKU1");
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.line_kind[id as usize], LoopKind::None, "unset loop decodes as None");
+    assert_eq!(CycleInput::line(&back, id).unwrap().runs().lap.mode, LapMode::Either);
+    assert_eq!(encode(&back), bytes);
+}
+
+/// T-5667: a level-78+ save holding a both-ways balloon with stale `line_back` and `line_runs[1]` clears both on load.
+#[test]
+fn t5667_balloon_load_clears_lap1_and_runs1() {
+    use super::super::net::{LoopKind, RoutedBack};
+    let (mut w, [a, m, _, k]) = crate::track::tests::balloon_fixture();
+    let id = crate::track::tests::line(&mut w, &[a, m, k, m, a], [6.0, 3.0, 1.0]);
+    assert_eq!(w.net.line_kind[id as usize], LoopKind::Balloon);
+    // Inject stale lap-1 stops and return as a pre-E12 save could hold, then round-trip through save + load.
+    let stale_r1 = w.net.line_runs[id as usize][0].iter().rev().copied().collect();
+    let stale_back = RoutedBack { stops: w.net.line_stops(id).to_vec(), path: w.net.line_path(id).to_vec() };
+    w.net.line_runs[id as usize][1] = stale_r1;
+    w.net.line_back[id as usize] = Some(stale_back);
+    let bytes = encode(&w.net);
+    let mut api = crate::track::wasm::test_util::api_rich();
+    assert!(api.load(&bytes));
+    assert_eq!(api.w.net.line_kind[id as usize], LoopKind::Balloon);
+    assert!(api.w.net.line_back[id as usize].is_none(), "load clears balloon's stale line_back");
+    assert!(api.w.net.line_runs[id as usize][1].is_empty(), "load clears balloon's stale runs[1]");
 }

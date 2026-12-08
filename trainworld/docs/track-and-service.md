@@ -1784,9 +1784,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   with no stop of its own: one stop there). The path is kept. So a turned line's stem is served both
   ways, a circle whose way back runs down the stem stops there, and taking a station out takes every
   visit. `open_loop` takes a loop back to the stops up to where
-  they start coming back (a circle's closing stop off, a turned line's way back). Run 0 goes
-  round one way and run 1 the other, each from A to A with its own trains; a circle stands the dwell
-  at A between laps, a balloon the turnaround. **One way** (T-2981, `LineData::one_way`, toggled in the line
+  they start coming back (a circle's closing stop off, a turned line's way back). On a ring set both ways,
+  run 0 goes round one way and run 1 the other, each from A to A with its own trains, standing the dwell
+  at A between laps; a balloon has one lap (run 0 only, E12 until T-5723) and stands the turnaround at A. **One way** (T-2981, `LineData::one_way`, toggled in the line
   panel, `TrackApi::set_line_one_way`): run 1 carries no trains. Its lattice's `off` is infinite, so it has
   no departures, trips, account or boarding (its span is 0: demand sees no train due, T-842), and it takes
   no capacity (`LineSvc::live_runs`); the round trip is one lap (run 0 and the closing stand), the fleet

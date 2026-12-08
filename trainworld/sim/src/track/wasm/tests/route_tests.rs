@@ -357,17 +357,30 @@ fn a_long_stretch_without_stops_still_closes() {
 
 /// T-3042: a junction a looped route passes twice is one mark, at its first pass.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_junction_passed_twice_is_one_mark() {
+    let (w, [a0, b, m, j, k]) = super::turn_tests::teardrop(true);
     let mut a = api();
-    a.set_auto_crossovers(true);
-    let (w, [s0, m, _, k]) = super::super::super::tests::balloon_fixture();
     a.w = w;
     let id = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(id, &[s0, m, k, m, s0], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
+    assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
+    assert_eq!(a.set_line_one_way(id, false), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    let (jx, jy) = (a.w.net.node_x[j as usize], a.w.net.node_y[j as usize]);
     let marks = a.line_marks(id);
-    assert_eq!(marks.len(), 6, "{marks:?}");
-    assert_eq!((marks[0], marks[1]), (4.0, 1.0), "the junction, after the second stop");
+    let (mut i, mut at_j) = (0, vec![]);
+    while i + 5 < marks.len() {
+        let n = marks[i + 5] as usize;
+        if (marks[i + 3] - jx).hypot(marks[i + 4] - jy) < 1.0 {
+            at_j.push((marks[i], marks[i + 1]));
+        }
+        i += 6 + n;
+    }
+    assert_eq!(at_j.len(), 1, "the junction J passed twice is one mark: {marks:?}");
+    assert_eq!(at_j[0].0, 4.0, "junction mark at J: {at_j:?}");
 }
 
 /// T-4255: cached path-tree stop-marker scan matches the uncached scan on open, branching,

@@ -784,7 +784,6 @@ fn pooled_turns_have_a_floor() {
 /// T-798: a circle's sections join across its first stop, and the incremental pass agrees
 /// with the global one around loops.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn loops_join_sections_and_update_incrementally() {
     use super::super::tests::{balloon_fixture, line, ring_fixture};
     let (mut w, ns) = ring_fixture();

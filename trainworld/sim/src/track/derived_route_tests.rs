@@ -325,7 +325,6 @@ fn barbell_stem(stem: u8) -> TrackWorld {
 /// (`turn_end`: `turn_last`, `every_pass`), and the lines related to a line stopping there see the other line's stop
 /// there, as at the split station.
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn t4036_loop_tools_and_related_at_anchor_as_split() {
     let (split, cut, m) = twins_of(barbell, 1, 2000.0);
     let mut out = vec![];

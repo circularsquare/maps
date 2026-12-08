@@ -134,7 +134,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             None
         };
         let line_picks_saved = line_picks.clone();
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: crate::track::net::LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load, and preserve decoded picks.
         net.line_runs[id as usize] = [vec![], vec![]];
         net.line_picks[id as usize] = line_picks_saved;
@@ -1273,15 +1273,21 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LBL1") {
-        r.1 += 4;
-        for _ in 0..r.u()? {
-            let i = r.ux()?;
-            if i < n_lines {
-                net.line_balloon[i] = true;
-            }
+    for i in 0..n_lines {
+        let l = i as u32;
+        if net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l) && crate::track::net::stops_closed(net.line_stops(l)) {
+            net.line_kind[i] = crate::track::net::LoopKind::Circle;
         }
-        net.balloons_old = false;
+    }
+    for (tag, kind) in [(b"LBL1", crate::track::net::LoopKind::Balloon), (b"LKU1", crate::track::net::LoopKind::None)] {
+        if r.0.get(r.1..r.1 + 4) == Some(&tag[..]) {
+            r.1 += 4;
+            for _ in 0..r.u()? {
+                let i = r.ux()?;
+                if i < n_lines { net.line_kind[i] = kind; }
+            }
+            if kind == crate::track::net::LoopKind::Balloon { net.balloons_old = false; }
+        }
     }
     if !ltw_counts.is_empty() || !ltw_parent.is_empty() {
         // T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.

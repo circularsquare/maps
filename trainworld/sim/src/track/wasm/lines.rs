@@ -22,17 +22,6 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
     (h[0] != 0.0 || h[1] != 0.0).then_some(h)
 }
 
-/// T-5729 (rule F11): a stop edit that closes a previously open (or new) line, or changes a closed loop's
-/// first stop, sets its loop kind once from the routed lap. An already-closed loop keeping its first stop
-/// keeps its stored `balloon` flag.
-pub(super) fn label_new_loop(net: &Network, id: u32, d: &mut LineData) {
-    let old = if net.line_ok(id) { net.line_stops(id) } else { &[] };
-    let kept_first = crate::track::net::stops_closed(old) && old.first() == d.stops.first();
-    if !kept_first && crate::track::net::stops_closed(&d.stops) && !d.path.is_empty() {
-        d.balloon = net.lap_kind(&d.stops, &d.path) == LoopKind::Balloon;
-    }
-}
-
 #[wasm_bindgen]
 impl TrackApi {
     // ---- lines
@@ -41,7 +30,7 @@ impl TrackApi {
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let (order, hint) = edited_stops(&self.w.net, stops, false, StopRules::NONE).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
         let runs = crate::track::runs::autofill_with_path(&self.w.net, &[vec![], vec![]], &order, false, hint.as_deref());
-        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
         // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
         d.x = Extra::of_high(&d);
         self.commit_stop_edit(id, d, false, Some(stops))
@@ -112,10 +101,11 @@ impl TrackApi {
             if let Some((order, hint)) = new_order {
                 d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &order, d.one_way, hint.as_deref());
             }
-            return self.commit_stop_edit(id, d, false, None);
         }
-        settle_on_path(&self.w.net, id, &mut d);
-        self.run_line_turnbacks(id, d)
+        if d.bus.is_some() || d.ferry.is_some() {
+            return self.run(Op::Line { id, data: Some(d) });
+        }
+        self.commit_stop_edit(id, d, false, None)
     }
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
@@ -144,7 +134,8 @@ impl TrackApi {
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
-            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], d.balloon);
+            let balloon = d.balloon();
+            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], balloon);
         }
         let pin = if on { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
         for run in &mut d.runs {
@@ -831,9 +822,10 @@ impl TrackApi {
         d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &t.stops, true);
         d.path = t.path;
         d.one_way = true;
-        d.balloon = t.balloon;
+        d.loop_kind = if t.balloon { LoopKind::Balloon } else { LoopKind::Circle };
         d.back = None;
-        self.run_line_turnbacks(id, d)
+        self.commit_line_in(id, d, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real, true)
+            .unwrap_or_else(|why| self.refuse_reach(id, why))
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start
     /// coming back (a circle's closing stop off, a turned line's way back).
@@ -860,14 +852,16 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
         if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
-            let old_r1 = d.runs[1].clone();
-            if on {
+            if on || d.balloon() {
                 d.runs[1].clear();
             } else if d.runs[1].is_empty() {
                 d.runs[1] = d.runs[0].iter().rev().map(|s| crate::track::runs::RunStop::auto(s.serves)).collect();
             }
-            if d.runs[1] != old_r1 || on {
-                d.back = None;
+            d.back = None;
+            if !d.path.is_empty() {
+                if let Ok(code) = self.commit_line(id, d.clone(), vec![], crossovers::EditKind::Add, true, super::platforms::Commit::Real) {
+                    return code;
+                }
             }
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -1229,17 +1223,6 @@ pub(super) fn edited_stops_memo(net: &Network, stops: &[u32], hand: bool, rules:
     let kept = distinct_stops(&kept);
     let path = route_memo(net, &kept, memo, rules.with_ones(&[]))?;
     Some((kept, path))
-}
-
-/// A simple line edit's views and `Auto` stops settled on its stop-to-stop `path` and the return run it gives
-/// (`run_line_turnbacks` lays the turnbacks and lane changes itself, as before T-5416).
-pub(super) fn settle_on_path(net: &Network, id: u32, d: &mut LineData) {
-    d.sync_views(net);
-    if d.path.is_empty() {
-        return;
-    }
-    let back = net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks).map_or_else(Vec::new, |(_, p)| p);
-    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back], d.balloon);
 }
 
 /// T-5416: simple line `d`'s runs with `station` added and every one-way stop the player set served by the other run,

@@ -50,7 +50,6 @@ pub(super) fn tier_of(a: &TrackApi, line: u32, n: u32) -> u8 {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
     let (w, [a0, b, m, _, k]) = teardrop(false);
     let mut a = api(w);
@@ -90,7 +89,6 @@ fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_new_stop_on_a_turned_stem_is_served_both_ways() {
     let (w, [a0, b, m, _, k]) = teardrop(false);
     let mut a = api(w);
@@ -112,7 +110,6 @@ fn a_new_stop_on_a_turned_stem_is_served_both_ways() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
     // the line ends at M; the loop past it has K on it, but the line does not stop there
     let (w, [a0, b, m, _, _]) = teardrop(false);
@@ -156,7 +153,6 @@ fn a_long_loop_is_not_offered() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn both_ends_turn() {
     let (w, [a0, b, m, _, k]) = teardrop(true);
     let mut a = api(w);

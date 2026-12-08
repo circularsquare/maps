@@ -1242,13 +1242,15 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(s as u64);
         }
     }
-    // T-5729: after LBZ1, only where some live rail loop is stored as a balloon: count, then line index
-    let balloons: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| net.line_balloon[l as usize]).map(|(i, _)| i).collect();
-    if !balloons.is_empty() {
-        w.0.extend_from_slice(b"LBL1");
-        w.u(balloons.len() as u64);
-        for i in balloons {
-            w.u(i as u64);
+    // T-5729 / T-5667: after LBZ1, line indices of balloons (`LBL1`) and unset closed rail loops (`LKU1`).
+    for (tag, want) in [(b"LBL1", crate::track::net::LoopKind::Balloon), (b"LKU1", crate::track::net::LoopKind::None)] {
+        let ids: Vec<usize> = lines.iter().enumerate()
+            .filter(|(_, &l)| !net.is_bus(l) && !net.is_ferry(l) && crate::track::net::stops_closed(net.line_stops(l)) && net.line_kind[l as usize] == want)
+            .map(|(i, _)| i).collect();
+        if !ids.is_empty() {
+            w.0.extend_from_slice(tag);
+            w.u(ids.len() as u64);
+            for i in ids { w.u(i as u64); }
         }
     }
     w.0

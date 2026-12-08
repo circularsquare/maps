@@ -212,7 +212,6 @@ fn a_headway_change_moves_no_train() {
 }
 
 #[test]
-#[ignore = "T-5619: run wraps onto the next with no stored move"]
 fn loops_and_reversals_change_without_moving_a_train() {
     let (mut w, ns) = ring_fixture();
     let mut stops = ns.clone();

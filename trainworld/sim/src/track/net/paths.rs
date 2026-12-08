@@ -477,7 +477,11 @@ impl Network {
     /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
     /// at a station partway, which no player means by a loop.
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        stops_closed(stops) && !path.is_empty() && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
+        stops_closed(stops)
+            && !path.is_empty()
+            && (self.line_one_way.get(l as usize).copied().unwrap_or(false)
+                || self.line_balloon(l)
+                || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the

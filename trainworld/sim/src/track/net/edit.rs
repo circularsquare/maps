@@ -307,7 +307,7 @@ impl Network {
     /// any other line.
     pub fn branch_end(&self, d: &LineData) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         let (stops, path) = (&d.stops, &d.path);
-        if !d.one_way || d.bus.is_some() || d.ferry.is_some() || d.balloon || !stops_closed(stops) || path.is_empty() || self.turns_back(*path.last().unwrap(), path[0]) {
+        if !d.one_way || d.bus.is_some() || d.ferry.is_some() || d.balloon() || !stops_closed(stops) || path.is_empty() || self.turns_back(*path.last().unwrap(), path[0]) {
             return None;
         }
         let [k] = self.path_reversals(path)[..] else { return None };
@@ -370,17 +370,10 @@ impl Network {
                     }
                     d.sync_views(self);
                 }
-                if let Some((stops, path)) = self.branch_end(&d) {
-                    if is_rail && d.runs[0].len() == stops.len() && d.runs[0].len() >= 3 {
-                        if let Some(i) = d.runs[0][..d.runs[0].len() - 1].iter().position(|s| s.serves == stops[0]) {
-                            let n = d.runs[0].len();
-                            let mut rot: Vec<RunStop> = d.runs[0][i..n - 1].iter().chain(&d.runs[0][..i]).copied().collect();
-                            rot.push(d.runs[0][i]);
-                            d.runs[0] = rot;
-                        }
-                    }
-                    (d.stops, d.path) = (stops, path);
-                    d.balloon = true;
+                let kind = if is_rail && stops_closed(&d.stops) { d.loop_kind } else { LoopKind::None };
+                if kind == LoopKind::Balloon {
+                    d.runs[1].clear();
+                    d.back = None;
                 }
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || d.dwell_s < 0.0 || d.turnaround_s < 0.0 || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
                     return Err(Issue::LineSchedule { line: id });
@@ -433,7 +426,7 @@ impl Network {
                     d.only.iter().copied().filter(|x| super::only_valid(x.1) && all.contains(&x.0)).collect()
                 };
                 self.line_one_way[i] = d.one_way;
-                self.line_balloon[i] = is_rail && stops_closed(&d.stops) && d.balloon;
+                self.line_kind[i] = kind;
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
@@ -474,7 +467,7 @@ impl Network {
                     self.touch.backs.push(id);
                 }
                 self.line_one_way[i] = false;
-                self.line_balloon[i] = false;
+                self.line_kind[i] = LoopKind::None;
                 self.line_limit[i] = 0;
                 self.line_fare_dist[i] = false;
                 self.line_weekend[i] = Weekend::default();

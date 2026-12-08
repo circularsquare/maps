@@ -1,0 +1,2 @@
+T-5667: LKU1 unset loop kind on closed rail loop lines (LoopKind::None)
+blocks: LKU1

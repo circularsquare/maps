@@ -131,6 +131,17 @@ impl Network {
         (0..n).find(|&i| !self.steps_on(all[i], all[(i + 1) % n]))
     }
 
+    /// I1's rule for a line's two runs `[r0, r1]`: each lap closes onto itself for a loop (`is_loop`), else run 0 then
+    /// run 1 make one cycle. Returns `(run, step)` of the first step no train takes (`steps_on`), or None.
+    pub fn runs_gap(&self, is_loop: bool, paths: [&[PathEntry]; 2]) -> Option<(usize, usize)> {
+        if is_loop {
+            (0..2).find_map(|r| self.cycle_gap(&[paths[r]]).map(|k| (r, k)))
+        } else {
+            let n0 = paths[0].len();
+            self.cycle_gap(&paths).map(|i| if i < n0 { (0, i) } else { (1, i - n0) })
+        }
+    }
+
     /// Whether I1 and I2 check line `l`: a live rail line running on its path (not broken, a bus or a ferry).
     pub fn invariant_line(&self, l: u32) -> bool {
         self.line_ok(l)
@@ -177,13 +188,7 @@ impl Network {
             return out;
         }
         let runs = self.line_runs(l);
-        // (a closed loop's two runs are laps of their own, `run_ins`; else run 0 then run 1 make one cycle)
-        let gap = if exact_closed(&runs[0]) {
-            (0..2).find_map(|r| self.cycle_gap(&[paths[r]]).map(|k| (r, k)))
-        } else {
-            let n0 = paths[0].len();
-            self.cycle_gap(&paths).map(|i| if i < n0 { (0, i) } else { (1, i - n0) })
-        };
+        let gap = self.runs_gap(exact_closed(&runs[0]), paths);
         if let Some((r, k)) = gap {
             let a = paths[r][k];
             let wrap = k + 1 == paths[r].len();

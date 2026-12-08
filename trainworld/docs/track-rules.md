@@ -39,7 +39,9 @@ editor convenience that writes run 1 as run 0 reversed; it is not a second model
 touched are routed again, or marked broken and not running when no cycle exists. Edits never ask for confirmation; they
 report the affected lines. A train turns back only where real track lets it: at a track end, through a crossover, or by a
 stub move. When no cycle exists on existing track, a separate proposer runs after the plain search and lays the
-crossovers the cheapest cycle needs. Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only planned divergences.
+crossovers the cheapest cycle needs. Those two auto-laid crossover rules — the proposer (`D1`) and Terminal scissors (`D2`) — are the only crossover divergences.
+
+**Two-way rings (`D3`).** A ring set both ways runs two independent laps in one line, one each way around: the third planned divergence.
 
 ## Part B: The rules table
 
@@ -89,7 +91,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 |---|---|---|---|---|
 | R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. | rule | `net/cycle.rs` `CycleRuns`; `(target: T-5484)` one list | I1, I2 |
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
-| R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` (open lines); loops `(target: T-5667)` | I1 |
+| R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected. | rule | `runs.rs` `is_pinned` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
@@ -98,6 +100,9 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R26 | A tram line runs only on tram track, and a train line never does. | rule | `world/reroute.rs` `check` | `wasm/tram_tests.rs` |
 | E4 | A loop set to run one way has run 0 only. | exception to R18 | `wasm/turns.rs` `CycleInput::of` | `wasm/loop_tests.rs` |
 | E5 | A waypoint that no route can reach is dropped, so a track edit never breaks the line. | exception to R25 | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |
+| D3 | A ring set both ways runs two independent laps in one line, one each way around. | divergence | `net/cycle.rs` `route_cycle_in` | `net/cycle_tests.rs` |
+| E10 | A rerouted loop keeps no more partway reversals than its handed lap when a lap of its kind exists. | exception to R21 | `net/cycle.rs` `CycleInput::route` | `wasm/turn_tests.rs` |
+| E12 | A balloon loop runs one way around its loop with run 0 only, until bidirectional balloons (T-5723). | exception to R18 | `net/cycle.rs` `CycleInput::of`, `apply_runs`; `net/edit.rs` `set_line`; `net/paths.rs` `runs_once` | `wasm/balloon_tests.rs` |
 
 ### Turnbacks and auto-laid crossovers
 

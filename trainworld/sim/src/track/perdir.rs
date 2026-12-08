@@ -1119,6 +1119,11 @@ impl Network {
     pub fn keep_backs(&mut self) {
         for l in 0..self.line_count() as u32 {
             let i = l as usize;
+            if self.line_balloon(l) {
+                self.line_back[i] = None;
+                self.line_runs[i][1].clear();
+                continue;
+            }
             let ok = |b| self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), b, self.line_rules(l), self.line_picks(l)).is_ok();
             if self.line_back[i].is_some() && !ok(self.line_back[i].as_ref()) && ok(None) { self.line_back[i] = None; }
             if self.line_back[i].is_none() { self.line_back[i] = self.runnable_back(l); }

@@ -283,15 +283,15 @@ impl Network {
         }
         lines.sort_unstable();
         lines.dedup();
-        // T-5729: an older save below BALLOON_LEVEL has no LBL1 block; fill line_balloon once from lap_kind before check_line.
+        // T-5729: an older save below BALLOON_LEVEL has no LBL1 block; fill line_kind once from lap_kind before check_line.
         if std::mem::take(&mut self.balloons_old) {
             for l in 0..self.line_count() as u32 {
                 if self.line_ok(l)
                     && self.line_bus[l as usize].is_none()
                     && self.line_ferry[l as usize].is_none()
-                    && self.lap_kind(self.line_stops(l), self.line_path(l)) == LoopKind::Balloon
+                    && stops_closed(self.line_stops(l))
                 {
-                    self.line_balloon[l as usize] = true;
+                    self.line_kind[l as usize] = self.lap_kind(self.line_stops(l), self.line_path(l));
                 }
             }
         }

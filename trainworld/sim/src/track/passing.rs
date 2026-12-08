@@ -446,7 +446,8 @@ impl TrackWorld {
             let Some(mut d) = net.line_data(l) else { continue };
             // (a piece rewrite, as laying passing tracks is, can renumber a station's sides under the runs: the picks
             // name the sides the line's routes arrive by now)
-            crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()], d.balloon);
+            let balloon = d.balloon();
+            crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()], balloon);
             let mut moved_any = false;
             for &(n, side, place) in &picks {
                 for run in &mut d.runs {
@@ -462,13 +463,11 @@ impl TrackWorld {
                 continue;
             }
             d.sync_views(net);
-            // (a loop, or a line whose places close no cycle here, is routed stop to stop as before)
-            let back = if !crate::track::net::stops_closed(&d.stops) { crate::track::net::CycleInput::on_track(net, l, &mut d) } else { None };
-            if back.is_none() {
+            if !crate::track::net::CycleInput::on_track(net, l, &mut d) {
                 let Ok(path) = net.route_hops_t(&d.stops, d.rules(l), net.stops_tram(&d.stops)) else { continue };
                 d.path = path;
+                d.back = None;
             }
-            d.back = back;
             ops.push(Op::Line { id: l, data: Some(d) });
         }
         ops

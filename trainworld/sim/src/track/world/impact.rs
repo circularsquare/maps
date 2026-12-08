@@ -275,7 +275,8 @@ impl TrackWorld {
                 let back = net.line_back[l as usize].clone().or_else(|| net.runnable_back(l));
                 // (no kept return: it runs its partner run back on the path as it is now, not the one it ran before)
                 let bp = back.as_ref().map_or_else(|| net.back_path(l).unwrap_or_default(), |b| b.path.clone());
-                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], d.balloon);
+                let balloon = d.balloon();
+                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
                 let reroute = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);

@@ -380,7 +380,7 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
         return None;
     }
     let is_loop = exact_closed(&d.runs[0]);
-    let back_needed = !(d.one_way && is_loop) && !d.runs[1].is_empty();
+    let back_needed = !((d.one_way || d.balloon()) && is_loop) && !d.runs[1].is_empty();
     if back_needed {
         if d.runs[1].len() < 2 {
             return None;
@@ -408,7 +408,7 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
     let p1 = if !back_needed {
         vec![]
     } else if is_loop {
-        route(1, &r1_nodes, Arrived::None)?
+        route(1, &r1_nodes, Arrived::None).unwrap_or_default()
     } else {
         route(1, &r1_nodes, Arrived::after(&p0)).or_else(|| route(1, &r1_nodes, Arrived::None))?
     };
@@ -431,51 +431,24 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(Line
     Some((ld, p))
 }
 
-/// A simple loop's edit routed stop to stop (`simple_split` + `settle_on_path`; loops stay here until T-5667).
-pub(super) fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
-    let (mut ld, p) = simple_split(net, id, d)?;
-    ld.path = p;
-    super::lines::settle_on_path(net, id, &mut ld);
-    ld.back = None;
-    Some(ld)
-}
-
-/// How often run path `p` reverses between its ends: a turn at either end, once, after it passes its last stop's node or
-/// before it last leaves its first stop's node, is its turnaround there (on to a track end or through a turnback), not
-/// a reversal partway.
-fn mid_run_reversals(net: &Network, p: &[PathEntry]) -> usize {
-    let (Some(&first), Some(&last)) = (p.first(), p.last()) else { return 0 };
-    let (start, end) = (net.path_nodes(first).0, net.path_nodes(last).1);
-    let left = p.iter().rposition(|&e| net.path_nodes(e).0 == start).unwrap_or(0);
-    let reached = p.iter().position(|&e| net.path_nodes(e).1 == end).unwrap_or(p.len());
-    let rev = net.path_reversals(p);
-    let at_start = rev.iter().any(|&k| k <= left);
-    let at_end = rev.iter().any(|&k| k > reached && k > left);
-    rev.len() - at_start as usize - at_end as usize
-}
-
 /// `d` routed on the track there is, with its routed return in `d.back` whenever it closes the cycle with run 0.
-/// Open simple lines split leg stops (`simple_split`), then take the one chain (`CycleInput::route` -> `route_runs`);
-/// closed simple loops keep `route_simple` first until T-5667.
+/// Simple lines split leg stops (`simple_split`), then take the one chain (`CycleInput::route` -> `route_runs`).
 /// An edit that only moves the line's platforms (the same stops in the same order) never makes it reverse partway along
 /// a run more often than it does now (as `route_search::turned`): a way that turns back at track ends to keep the other
 /// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
 /// a reversal (a branch), which the player asked for by adding it.
 fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
-    let turns = |p: &[PathEntry]| mid_run_reversals(net, p);
     let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
-    let moved = net.line_data(id).is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
-    let now = if moved { turns(net.line_path(id)) + net.back_run(id).map_or(0, |b| turns(&b.1)) } else { 0 };
-    let fits = |rs: &[Vec<PathEntry>; 2]| !moved || turns(&rs[0]) + turns(&rs[1]) <= now;
-    let simple = routes_simply(d);
-    let is_loop = exact_closed(&d.runs[0]);
-    if simple && is_loop {
-        if let Some(r) = route_simple(net, id, d).filter(|ld| !moved || turns(&ld.path) <= now) {
-            return Some(r);
-        }
-    }
-    let split = if simple && !is_loop { simple_split(net, id, d).map(|(ld, _)| ld) } else { None };
+    let old = net.line_data(id);
+    let moved = old.as_ref().is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
+    let same_r0 = old.as_ref().is_some_and(|o| nodes(&o.runs)[0] == nodes(&d.runs)[0]);
+    let now = old.as_ref().filter(|_| moved).map_or(0, |o| {
+        let back = net.back_path(id).unwrap_or_default();
+        net.runs_partway_reversals(&o.runs, [net.line_path(id), &back], o.balloon())
+    });
+    let split = if !same_r0 && routes_simply(d) { simple_split(net, id, d).map(|(ld, _)| ld) } else { None };
     let base = split.as_ref().unwrap_or(d);
+    let fits = |rs: &[Vec<PathEntry>; 2]| !moved || net.runs_partway_reversals(&base.runs, [&rs[0], &rs[1]], base.balloon()) <= now;
     // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
     let runs = CycleInput::route(net, id, base).filter(fits).or_else(|| route_runs(net, id, base, false).filter(fits)).or_else(|| route_runs(net, id, base, true).filter(fits));
     runs.map(|rs| {
@@ -506,7 +479,7 @@ pub(super) fn runs_turn_back_past_end(net: &Network, id: u32, d: &LineData) -> b
 }
 
 impl TrackApi {
-    fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
+    pub(super) fn refuse_reach(&mut self, id: u32, why: PlatReach) -> u32 {
         match why {
             PlatReach::Tram => self.refuse(Issue::TramTrack { line: id }),
             PlatReach::NoRoom(from, to) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
@@ -544,23 +517,20 @@ impl TrackApi {
     }
 
     /// `commit_runs` for line data `d` whose other kept settings (`only`) changed with its runs.
-    pub(super) fn commit_line(
-        &mut self,
-        id: u32,
-        mut d: LineData,
-        pre_ops: Vec<Op>,
-        kind: EditKind,
-        allow_dup: bool,
-        mode: Commit,
-    ) -> Result<u32, PlatReach> {
+    pub(super) fn commit_line(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, mode: Commit) -> Result<u32, PlatReach> {
+        self.commit_line_in(id, d, pre_ops, kind, allow_dup, mode, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn commit_line_in(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, kind: EditKind, allow_dup: bool, mode: Commit, keep_kind: bool) -> Result<u32, PlatReach> {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
-        // T-5729: if the edit moved a closed loop's first stop (or opened it), clear the stale balloon flag before routing
-        // so `CycleInput` does not search in Balloon mode for a different first stop; `label_new_loop` sets it once routed.
+        // T-5729 / T-5667: moving a closed loop's first stop unsets its loop kind (`apply_runs` fills it once a lap
+        // closes); `keep_kind` lets `turn_end`'s explicit kind reach the search.
         let old_stops = if self.w.net.line_ok(id) { self.w.net.line_stops(id) } else { &[] };
-        if !crate::track::net::stops_closed(old_stops) || old_stops.first().copied() != d.runs[0].first().map(|s| s.serves) {
-            d.balloon = false;
+        if !keep_kind && crate::track::net::stops_closed(old_stops) && old_stops.first().copied() != d.runs[0].first().map(|s| s.serves) {
+            d.loop_kind = crate::track::net::LoopKind::None;
         }
         if kind == EditKind::Removal {
             if mode == Commit::Dry {
@@ -579,8 +549,7 @@ impl TrackApi {
                 Op::Line { data: Some(ld), .. } => Some(ld.clone()),
                 _ => None,
             });
-            if let Some(mut ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
-                super::lines::label_new_loop(&self.w.net, id, &mut ld);
+            if let Some(ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
                 let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal);
                 if r == 0 {
                     return Ok(0);
@@ -624,8 +593,7 @@ impl TrackApi {
             self.w.unsketch(inv);
         }
         let mut refused = None;
-        if let Some(mut ld) = routed_existing {
-            super::lines::label_new_loop(&self.w.net, id, &mut ld);
+        if let Some(ld) = routed_existing {
             match mode {
                 Commit::Dry => match self.validate_line_turnbacks_dry(id, ld, pre_ops.clone(), allow_dup, EditKind::Add) {
                     Ok(()) => return Ok(0),
@@ -765,7 +733,7 @@ impl TrackApi {
             };
             if let Some((r, idx)) = chosen {
                 let mut moved = d.runs.clone();
-                pin_with_twin(&mut moved, r, idx, side, place_opt, d.balloon);
+                pin_with_twin(&mut moved, r, idx, side, place_opt, d.balloon());
                 if let Some(runs) = d.exact.then(|| self.other_end_follows(id, &d, &moved, r, idx, &pre_ops)).flatten() {
                     return Ok((runs, pre_ops, EditKind::Add));
                 }
@@ -776,20 +744,20 @@ impl TrackApi {
         if d.exact && !d.path.is_empty() && side < 2 && !d.runs[0].is_empty() {
             let opp = 1 - side;
             let last0 = d.runs[0].len() - 1;
-            let shared_start = if d.balloon && exact_closed(&d.runs[0]) {
+            let shared_start = if d.balloon() && exact_closed(&d.runs[0]) {
                 d.runs[0][last0].same_plat(&d.runs[0][0])
             } else {
                 d.runs[1].is_empty() || d.runs[1].last().is_some_and(|b| b.same_plat(&d.runs[0][0]))
             };
             if shared_start && d.runs[0][0].node == station && d.runs[0][0].side == opp {
                 let mut moved = d.runs.clone();
-                pin_with_twin(&mut moved, 0, 0, side, place_opt, d.balloon);
+                pin_with_twin(&mut moved, 0, 0, side, place_opt, d.balloon());
                 return Ok((moved, pre_ops, EditKind::Add));
             }
             let shared_end = d.runs[1].is_empty() || d.runs[1].first().is_some_and(|b| b.same_plat(&d.runs[0][last0]));
             if shared_end && last0 > 0 && d.runs[0][last0].node == station && d.runs[0][last0].side == opp {
                 let mut moved = d.runs.clone();
-                pin_with_twin(&mut moved, 0, last0, side, place_opt, d.balloon);
+                pin_with_twin(&mut moved, 0, last0, side, place_opt, d.balloon());
                 return Ok((moved, pre_ops, EditKind::Add));
             }
         }
@@ -826,8 +794,8 @@ impl TrackApi {
                     .filter_map(|r| {
                         let idx = base[r].iter().position(|s| s.node == station)?;
                         let mut c = base.clone();
-                        pin_with_twin(&mut c, r, idx, side, place_opt, d.balloon);
-                        if one_side && end_twin(&c, r, idx, d.balloon).is_none() {
+                        pin_with_twin(&mut c, r, idx, side, place_opt, d.balloon());
+                        if one_side && end_twin(&c, r, idx, d.balloon()).is_none() {
                             c[1 - r].retain(|s| s.serves != station);
                         }
                         Some(c)

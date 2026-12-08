@@ -611,7 +611,7 @@ impl Network {
 
     /// T-5729: whether line `l` is stored as a balloon loop.
     pub fn line_balloon(&self, l: u32) -> bool {
-        self.line_balloon.get(l as usize).copied().unwrap_or(false)
+        self.line_kind.get(l as usize).copied() == Some(LoopKind::Balloon)
     }
 
     pub fn line_loop(&self, l: u32) -> LoopKind {
@@ -688,6 +688,35 @@ impl Network {
         out
     }
 
+    /// `end_turns_on` for both runs of an open line, sharing `lent` across the two runs.
+    pub fn open_end_turns(&self, stops: [&[u32]; 2], paths: [&[PathEntry]; 2]) -> [Vec<usize>; 2] {
+        let mut lent = [false, false];
+        let et0 = self.end_turns_on(stops[0], paths[0], LoopKind::None, paths[1].last().copied(), &mut lent);
+        lent.swap(0, 1);
+        [et0, self.end_turns_on(stops[1], paths[1], LoopKind::None, paths[0].last().copied(), &mut lent)]
+    }
+
+    /// How many times `path` reverses partway: every internal reversal other than its run-end turns (`end_turns`),
+    /// plus a wrap reversal on a circle lap.
+    pub fn partway_reversals(&self, stops: &[u32], path: &[PathEntry], kind: LoopKind, came_in: Option<PathEntry>) -> usize {
+        let wrap = usize::from(kind == LoopKind::Circle && path.first().zip(path.last()).is_some_and(|(&a, &b)| self.turns_back(b, a)));
+        self.path_reversals(path).len().saturating_sub(self.end_turns(stops, path, kind, came_in).len()) + wrap
+    }
+
+    /// Total partway reversals across a line's two runs `[r0, r1]` (sharing `lent` across an open line's runs, or per
+    /// lap for a loop).
+    pub fn runs_partway_reversals(&self, runs: &crate::track::runs::Runs, paths: [&[PathEntry]; 2], balloon: bool) -> usize {
+        let stops = [0, 1].map(|r| runs[r].iter().map(|s| s.node).collect::<Vec<u32>>());
+        if crate::track::runs::exact_closed(&runs[0]) {
+            let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
+            (0..2).map(|r| self.partway_reversals(&stops[r], paths[r], kind, paths[r].last().copied())).sum()
+        } else {
+            let et = self.open_end_turns([&stops[0], &stops[1]], paths);
+            self.path_reversals(paths[0]).len().saturating_sub(et[0].len())
+                + self.path_reversals(paths[1]).len().saturating_sub(et[1].len())
+        }
+    }
+
     /// Where a line's trains reverse: partway, and where a balloon loop closes (each run end's turn counted once).
     pub fn turn_count(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> usize {
         let kind = stops_loop_kind(stops, self.line_balloon(l));
@@ -696,8 +725,7 @@ impl Network {
             LoopKind::None if path == self.line_path(l) => self.back_run(l).and_then(|b| b.1.last().copied()),
             _ => None,
         };
-        let end = self.end_turns(stops, path, kind, came_in).len();
-        self.path_reversals(path).len().saturating_sub(end) + usize::from(kind == LoopKind::Balloon)
+        self.partway_reversals(stops, path, kind, came_in) + usize::from(kind == LoopKind::Balloon)
     }
 
     // ---------------------------------------------------------------- cost
