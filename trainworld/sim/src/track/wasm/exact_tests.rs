@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-use crate::track::wasm::test_util::{api_no_xo as api, ones_at, plat_of, stand_in_of};
+use crate::track::wasm::test_util::{api_bare as api, ones_at, plat_of, stand_in_of};
 
 /// Test helper replacing the deleted `TrackApi::set_exact_back_stops`.
 fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {

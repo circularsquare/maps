@@ -6,7 +6,7 @@ use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
 use crate::track::wasm::test_util::scenes::{self, TeardropShape, TeardropTail, TEMPLATE_SIDE};
 
 fn api(w: TrackWorld) -> TrackApi {
-    let mut a = crate::track::wasm::test_util::api_no_auto();
+    let mut a = crate::track::wasm::test_util::api_rich();
     a.w = w;
     a
 }

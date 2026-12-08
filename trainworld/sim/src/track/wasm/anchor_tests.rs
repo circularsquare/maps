@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::net::{path_edge, path_part, PathEntry};
-use crate::track::wasm::test_util::{api_no_auto as api, ends, free};
+use crate::track::wasm::test_util::{api_rich as api, ends, free};
 
 fn node_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;

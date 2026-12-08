@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::lv::Lv;
-use crate::track::wasm::test_util::{api_no_xo as api, live};
+use crate::track::wasm::test_util::{api_bare as api, live};
 
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.
 fn run() -> (TrackApi, [u32; 2], u32) {

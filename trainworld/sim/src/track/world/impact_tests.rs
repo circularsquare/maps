@@ -4,7 +4,7 @@ use super::*;
 use crate::track::compile::WAY_AB;
 use crate::track::net::RunStop;
 use crate::track::vias::Via;
-use crate::track::wasm::test_util::{api_rich as api, ends, free};
+use crate::track::wasm::test_util::{api_rich as api, auto_off, ends, free};
 use crate::track::wasm::TrackApi;
 
 fn st_near(a: &TrackApi, x: f64, y: f64) -> u32 {
@@ -103,8 +103,7 @@ fn t5417_unrelated_frozen() {
 fn t5417_no_back_watch_reach() {
     let mut a = api();
     a.allow_invariant_breaks();
-    a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    auto_off(&mut a);
     // Corridor 1: one-way single track far away
     assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(2000.0, 3000.0)), &[], 1, false), 0, "{}", a.issue_text());
     let ow = edge_near(&a, 1000.0, 3000.0);
@@ -131,8 +130,7 @@ fn t5417_no_back_watch_reach() {
 /// stations W (600) and E (2400) so a line runs out on track X, around the far loop, and back on track Y.
 fn line4_fixture() -> (TrackApi, u32, u32, u32) {
     let mut a = api();
-    a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    auto_off(&mut a);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let end_e = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 3000.0).abs() < 10.0).unwrap();
     // Long single-track loop from end_e out to x=5500 and back to end_e
@@ -530,8 +528,7 @@ fn t5417_removal_rows_ferry_port_refused() {
 #[test]
 fn t5417_kept_line_run0_frozen() {
     let mut a = api();
-    a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    auto_off(&mut a);
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0 && a.w.net.node_y[n as usize].abs() < 5.0).unwrap();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
     let p = node_at(&a, 1000.0);
@@ -592,8 +589,7 @@ fn t5417_carried_line_not_edited() {
 #[test]
 fn t5417_partner_return_line_bridges() {
     let mut a = api();
-    a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    auto_off(&mut a);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
     let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 10.0).unwrap();
     for (x, to) in [(3000.0, 3600.0), (0.0, -400.0)] {

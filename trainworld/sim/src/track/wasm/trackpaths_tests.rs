@@ -5,7 +5,7 @@ use crate::track::net::PathEntry;
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::tracks::TrackRec;
-pub(super) use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near};
+pub(super) use crate::track::wasm::test_util::{api_rich as api, at_node, ends, free, node_near};
 
 /// The piece of `tracks` tracks from node `m` east to node `n` (drawn west to east, so its end a is at `m`).
 pub(super) fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {

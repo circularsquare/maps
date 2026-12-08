@@ -7,7 +7,7 @@ use crate::track::tests::{edge, node, ring_fixture, station, terminals_at_dead_e
 use crate::track::wasm::test_util::ones_at;
 
 fn api(w: TrackWorld) -> TrackApi {
-    let mut a = crate::track::wasm::test_util::api_no_auto();
+    let mut a = crate::track::wasm::test_util::api_rich();
     a.w = w;
     a
 }

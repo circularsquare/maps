@@ -2,7 +2,7 @@
 //! trip, by the run along its leg, wherever it was clicked in.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, ones_at, stand_in_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, ones_at, stand_in_of};
 
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;

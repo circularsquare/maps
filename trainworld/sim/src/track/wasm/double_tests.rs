@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::capacity::ResKind;
-use crate::track::wasm::test_util::{api_no_xo as api, ends, free, live, node_near};
+use crate::track::wasm::test_util::{api_bare as api, ends, free, live, node_near};
 
 /// A built 8 km run of `tracks`, a station 1 km from each end and a line over it.
 fn run(tracks: u8) -> (TrackApi, [u32; 2], u32) {

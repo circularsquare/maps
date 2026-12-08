@@ -6,7 +6,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, path_edge, path_key, PlatformAt};
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near};
 
 fn piece(a: &TrackApi, m: u32, n: u32, tracks: u8) -> u32 {
     let net = &a.w.net;

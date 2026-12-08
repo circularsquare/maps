@@ -2,7 +2,7 @@
 //! one track of a double removed.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, scenes};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, scenes};
 
 fn edge_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;

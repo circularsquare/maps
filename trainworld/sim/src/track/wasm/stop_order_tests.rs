@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::tests::{edge, node, single, station, world};
-use crate::track::wasm::test_util::api_no_xo as api;
+use crate::track::wasm::test_util::api_bare as api;
 
 use super::stop_edit_tests::detour_fixture as detour;
 

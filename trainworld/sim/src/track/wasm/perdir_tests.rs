@@ -1,7 +1,7 @@
 //! T-3348 stage 1: per-direction stops.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, ones_at, stand_in_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, auto_off, ends, free, node_near, ones_at, stand_in_of};
 
 /// A station splitting the track nearest (x, y), at its point nearest.
 fn station_near(a: &mut TrackApi, x: f64, y: f64) -> u32 {
@@ -326,7 +326,7 @@ fn t4715_staggered_tram_stops_y_branch_and_straight() {
         assert_eq!(stand_in_of(&a.w.net, l), &[(s_out, s_in)], "right_hand={right_hand}");
         assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
         // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
-        a.auto_turnbacks = false;
+        auto_off(&mut a);
         assert!(a.insert_stop(l, back_branch).is_empty(), "right_hand={right_hand}: reversing one-track stop refused");
         assert_ne!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: add_stop refuses reversing one-track stop");
         assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");

@@ -5,7 +5,7 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
-use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near, ones_at, plat_of};
+use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of};
 
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
@@ -464,6 +464,7 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     let (mut a, w, s) = quad_stations(&[800.0, 1500.0]);
     let l = line(&mut a, &[w, s[0], s[1]]);
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    auto_off(&mut a);
     let side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
     let was = pick_at(&a, l, s[1], side).unwrap();
     assert_eq!(pick_at(&a, l, s[0], side), Some(was));

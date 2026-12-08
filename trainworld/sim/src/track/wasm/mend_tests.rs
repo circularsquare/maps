@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::save::{LEVEL, LOOPS_LEVEL, OLD_CYCLES};
-use crate::track::wasm::test_util::{api_rich as api, free, node_near};
+use crate::track::wasm::test_util::{api_rich as api, auto_off, free, node_near};
 
 fn edges(a: &TrackApi) -> usize {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).count()
@@ -133,8 +133,7 @@ fn t5414_current_level_no_mend() {
 #[test]
 fn t5414_cycle_invariants() {
     let mut a = api();
-    a.set_auto_crossovers(false);
-    a.auto_turnbacks = false;
+    auto_off(&mut a);
     let m = double_at(&mut a, 0.0);
     assert_ne!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "refused: no turn");
     assert!(a.issues().contains("NeedCrossovers"), "{}", a.issues());

@@ -24,23 +24,17 @@ pub(crate) fn api_rich_side(right_hand: bool) -> TrackApi {
     a
 }
 
-/// `api_bare` with auto crossovers off.
-pub(crate) fn api_no_xo() -> TrackApi {
-    let mut a = api_bare();
-    a.set_auto_crossovers(false);
-    a
-}
-
 /// `api_rich` with auto crossovers off.
 pub(crate) fn api_no_auto() -> TrackApi {
-    api_hand(true)
+    let mut a = api_rich();
+    auto_off(&mut a);
+    a
 }
 
-/// `api_no_auto` driving on the given side.
-pub(crate) fn api_hand(right_hand: bool) -> TrackApi {
-    let mut a = api_rich_side(right_hand);
+/// Auto crossovers off as the player turns them off: the game then lays no turnbacks either (`turnbacks_enabled`).
+pub(crate) fn auto_off(a: &mut TrackApi) {
     a.set_auto_crossovers(false);
-    a
+    a.auto_turnbacks = false;
 }
 
 /// A route end at a free point (sim frame).

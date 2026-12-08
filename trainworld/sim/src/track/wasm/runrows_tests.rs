@@ -2,7 +2,7 @@
 
 use super::runrows::{MIRROR, ROW, RUNS_ON_0, RUNS_ON_1};
 use super::*;
-use crate::track::wasm::test_util::api_no_auto as api;
+use crate::track::wasm::test_util::api_rich as api;
 
 /// A line's rows as `line_run_rows` sends them: flags, then each block's rows.
 struct Sent {

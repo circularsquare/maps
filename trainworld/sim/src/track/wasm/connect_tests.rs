@@ -7,7 +7,7 @@
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_edge, path_key, PathEntry};
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, plat_of};
+use crate::track::wasm::test_util::{api_rich_side as api, at_node, ends, free, node_near, plat_of};
 
 /// The point on track nearest (x, y), as a route end there.
 fn on_track(a: &TrackApi, x: f64, y: f64) -> [f64; 5] {
