@@ -2374,7 +2374,7 @@
    "order": 12,
    "id": "mos",
    "name": "Moscow",
-   "status": "parked",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2440,17 +2440,25 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-10-19T09:25:33",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:08:48",
     "shipped": "2026-10-19T09:30:33",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 372.3
+     "build": 916.6,
+     "stations": 1.4,
+     "places": 16.7,
+     "routes": 195.8,
+     "merge": 1.8,
+     "everyday": 1.1
     },
-    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
-    "parked": "2026-12-08T07:00:24",
-    "ran_on": "9df6a8ff2d7b83a3"
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -2573,7 +2581,7 @@
    "order": 15,
    "id": "sai",
    "name": "Saint Petersburg",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -2611,21 +2619,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261019-090725",
-    "steps": {
-     "build": 147.3,
-     "places": 4.2,
-     "routes": 16.7,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.7
-    },
-    "built": "2026-10-19T09:45:09",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:19:59",
     "shipped": "2026-10-19T09:47:44",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 350.8,
+     "stations": 1.1,
+     "places": 7.8,
+     "routes": 52.5,
+     "merge": 1.3,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -4900,19 +4907,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T06:57:57",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:04:45",
     "gated": "2026-11-04T05:23:14",
     "shipped": "2026-11-04T13:10:43",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 233.6,
-     "stations": 1.0,
+     "build": 838.5,
+     "stations": 1.1,
      "places": 4.6,
-     "routes": 45.8,
-     "merge": 1.3,
-     "everyday": 1.4
+     "routes": 40.6,
+     "merge": 1.4,
+     "everyday": 1.3
     },
     "gate": {
      "warn": []
@@ -5746,18 +5754,30 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-11-04T03:42:07",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:04:38",
     "gated": "2026-11-04T05:52:52",
     "shipped": "2026-11-04T13:10:44",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 336.70000000000005
+     "build": 837.3,
+     "stations": 1.0,
+     "places": 3.6,
+     "routes": 37.9,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
-    "parked": "2026-12-08T06:59:51",
-    "ran_on": "003066532f59d803"
+    "reason": "gate: browser None failed: ['no page errors']",
+    "gate": {
+     "fail": [
+      "browser None failed: ['no page errors']"
+     ],
+     "warn": []
+    },
+    "parked": "2026-12-08T11:37:42",
+    "ran_on": "0d1e1a2b06f7c232"
    }
   },
   {
@@ -5991,19 +6011,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T06:57:58",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:04:45",
     "gated": "2026-11-04T05:53:09",
     "shipped": "2026-11-04T13:10:44",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 223.8,
-     "stations": 1.4,
-     "places": 3.0,
-     "routes": 52.2,
-     "merge": 1.4,
-     "everyday": 1.2
+     "build": 832.4,
+     "stations": 1.2,
+     "places": 2.8,
+     "routes": 47.5,
+     "merge": 1.5,
+     "everyday": 1.4
     },
     "gate": {
      "warn": []
@@ -6184,19 +6205,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:01:57",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:09:04",
     "gated": "2026-11-04T05:52:53",
     "shipped": "2026-11-04T13:10:45",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 202.4,
-     "stations": 1.2,
-     "places": 5.8,
-     "routes": 25.6,
+     "build": 222.4,
+     "stations": 1.1,
+     "places": 4.4,
+     "routes": 23.7,
      "merge": 1.1,
-     "everyday": 1.3
+     "everyday": 1.2
     },
     "gate": {
      "warn": []
@@ -6258,19 +6280,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:02:13",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:09:28",
     "gated": "2026-11-04T05:52:53",
     "shipped": "2026-11-04T13:10:45",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 214.0,
-     "stations": 1.3,
-     "places": 4.6,
-     "routes": 30.1,
-     "merge": 1.1,
-     "everyday": 1.4
+     "build": 244.6,
+     "stations": 1.2,
+     "places": 4.0,
+     "routes": 27.6,
+     "merge": 1.0,
+     "everyday": 1.5
     },
     "gate": {
      "warn": []
@@ -6335,18 +6358,19 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:04:01",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:09:29",
     "gated": "2026-11-04T05:53:09",
     "shipped": "2026-11-04T13:10:46",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 211.3,
-     "stations": 1.1,
-     "places": 4.0,
-     "routes": 29.2,
-     "merge": 0.9,
+     "build": 240.1,
+     "stations": 1.2,
+     "places": 4.5,
+     "routes": 31.3,
+     "merge": 1.3,
      "everyday": 1.1
     },
     "gate": {
@@ -6472,19 +6496,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:04:50",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:13:26",
     "gated": "2026-11-04T05:52:54",
     "shipped": "2026-11-04T13:10:46",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 226.4,
-     "stations": 1.1,
-     "places": 4.5,
-     "routes": 29.5,
-     "merge": 1.0,
-     "everyday": 1.1
+     "build": 231.7,
+     "stations": 1.4,
+     "places": 4.6,
+     "routes": 35.9,
+     "merge": 1.3,
+     "everyday": 1.4
     },
     "gate": {
      "warn": []
@@ -6549,19 +6574,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:06:26",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:13:58",
     "gated": "2026-11-04T05:52:54",
     "shipped": "2026-11-04T13:10:47",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 225.4,
-     "stations": 1.0,
-     "places": 4.2,
-     "routes": 33.1,
-     "merge": 1.4,
-     "everyday": 1.1
+     "build": 237.9,
+     "stations": 1.7,
+     "places": 5.1,
+     "routes": 43.9,
+     "merge": 2.0,
+     "everyday": 1.5
     },
     "gate": {
      "warn": []
@@ -6911,18 +6937,19 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:05:47",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:14:10",
     "shipped": "2026-10-19T09:30:33",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 182.7,
-     "stations": 1.1,
-     "places": 4.3,
-     "routes": 21.3,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 237.5,
+     "stations": 1.3,
+     "places": 6.1,
+     "routes": 32.2,
+     "merge": 1.2,
+     "everyday": 1.3
     },
     "gate": {
      "warn": []
@@ -6992,7 +7019,7 @@
    "order": 77,
    "id": "oms",
    "name": "Omsk",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7044,31 +7071,31 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 84.6,
-     "stations": 1.8,
-     "places": 3.0,
-     "routes": 41.5,
-     "merge": 4.4,
-     "nocar": 2.9,
-     "everyday": 2.0
-    },
-    "built": "2026-11-04T03:42:15",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:54",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:14:18",
     "gated": "2026-11-04T05:53:13",
     "shipped": "2026-11-04T13:10:48",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 232.3,
+     "stations": 1.3,
+     "places": 3.9,
+     "routes": 46.1,
+     "merge": 1.6,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
    "order": 78,
    "id": "sar",
    "name": "Saratov",
-   "status": "parked",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7129,18 +7156,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-11-04T03:43:10",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:18:43",
     "gated": "2026-11-04T05:52:54",
     "shipped": "2026-11-04T13:10:48",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 375.0
+     "build": 265.5,
+     "stations": 1.3,
+     "places": 3.2,
+     "routes": 42.4,
+     "merge": 1.6,
+     "everyday": 1.3
     },
-    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
-    "parked": "2026-12-08T07:12:08",
-    "ran_on": "b160f369b2f85e76"
+    "gate": {
+     "warn": [
+      "pop_vs_fua 1.3364420110159665"
+     ]
+    }
    }
   },
   {
@@ -7194,19 +7229,20 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:09:49",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:17:54",
     "gated": "2026-11-04T05:52:55",
     "shipped": "2026-11-04T13:10:49",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 211.6,
+     "build": 201.7,
      "stations": 1.0,
-     "places": 3.5,
-     "routes": 22.8,
-     "merge": 1.0,
-     "everyday": 1.2
+     "places": 3.3,
+     "routes": 23.7,
+     "merge": 1.4,
+     "everyday": 1.5
     },
     "gate": {
      "warn": [
@@ -7599,22 +7635,23 @@
       "50074027B5565094165552"
      ]
     },
-    "rebuilt_for": "T-3033"
+    "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:10:25",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:18:31",
     "gated": "2026-11-04T05:53:13",
     "shipped": "2026-11-04T13:10:49",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 205.2,
-     "stations": 1.5,
-     "places": 4.0,
-     "routes": 25.0,
-     "merge": 1.0,
-     "everyday": 1.2
+     "build": 222.5,
+     "stations": 1.2,
+     "places": 3.9,
+     "routes": 28.7,
+     "merge": 1.3,
+     "everyday": 1.5
     },
     "gate": {
      "warn": [
@@ -7627,7 +7664,7 @@
    "order": 85,
    "id": "mak",
    "name": "Makhachkala",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -7678,27 +7715,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 42.1,
-     "stations": 1.1,
-     "places": 2.4,
-     "routes": 20.5,
-     "merge": 1.4,
-     "nocar": 2.2,
-     "everyday": 1.9
-    },
-    "built": "2026-11-04T04:24:25",
-    "gate": {
-     "warn": [
-      "pop_vs_fua 1.3693638007775741",
-      "top_zone_jobs_share 0.14386147290742266",
-      "top_school_cell_pupils 5340.599609375"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:14:59",
     "gated": "2026-11-04T05:23:46",
     "shipped": "2026-11-04T13:10:50",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 209.0,
+     "stations": 1.0,
+     "places": 3.1,
+     "routes": 16.7,
+     "merge": 1.1,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -200928,7 +200959,7 @@
    "id": "spl",
    "name": "Sarapul",
    "kind": "zone",
-   "status": "parked",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201025,18 +201056,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-11-04T03:46:26",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:47:32",
     "gated": "2026-11-04T05:52:55",
     "shipped": "2026-11-04T13:10:50",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 363.20000000000005
+     "build": 271.6,
+     "stations": 1.5,
+     "places": 9.8,
+     "routes": 118.8,
+     "merge": 5.5,
+     "everyday": 2.0
     },
-    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
-    "parked": "2026-12-08T07:16:56",
-    "ran_on": "b671de64ac99bed0"
+    "gate": {
+     "warn": [
+      "area_km2 42622.84324687681"
+     ]
+    }
    }
   },
   {
@@ -201044,7 +201083,7 @@
    "id": "keo",
    "name": "Kemerovo",
    "kind": "zone",
-   "status": "parked",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201127,18 +201166,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-11-04T03:45:13",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:46:52",
     "gated": "2026-11-04T05:53:13",
     "shipped": "2026-11-04T13:10:51",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 331.0
+     "build": 296.2,
+     "stations": 1.6,
+     "places": 6.1,
+     "routes": 63.0,
+     "merge": 2.1,
+     "everyday": 1.6
     },
-    "reason": "build failed: size)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\decorators.py\", line 77, in wrapped\n    return func(*args, **kwargs)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\shapely\\set_operations.py\", line 74, in difference\n    return lib.difference_prec(a, b, grid_size, **kwargs)\nshapely.errors.GEOSException: IllegalArgumentException: Overlay input is mixed-dimension",
-    "parked": "2026-12-08T07:16:59",
-    "ran_on": "fb63ccc88a97a804"
+    "gate": {
+     "warn": [
+      "area_km2 62455.729481046685",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -201146,7 +201194,7 @@
    "id": "anb",
    "name": "Anapa Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201203,24 +201251,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 117.6,
-     "stations": 3.3,
-     "places": 4.4,
-     "routes": 59.2,
-     "merge": 3.1,
-     "nocar": 4.1,
-     "everyday": 2.2
-    },
-    "built": "2026-11-04T03:45:28",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:56",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:24:05",
     "gated": "2026-11-04T05:53:10",
     "shipped": "2026-11-04T13:10:51",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 277.1,
+     "stations": 1.1,
+     "places": 6.1,
+     "routes": 44.0,
+     "merge": 1.7,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -201327,19 +201375,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261208-052924",
-    "built": "2026-12-08T07:23:31",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:25:17",
     "gated": "2026-11-04T05:52:56",
     "shipped": "2026-11-04T13:10:52",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "built",
     "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "claim": "20261208-102238",
     "steps": {
-     "build": 320.1,
-     "stations": 1.1,
-     "places": 6.3,
-     "routes": 61.8,
-     "merge": 2.1,
-     "everyday": 1.0
+     "build": 298.8,
+     "stations": 1.2,
+     "places": 6.7,
+     "routes": 80.7,
+     "merge": 2.6,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 45624.49584478621",
+      "fleet_range 1"
+     ]
     }
    }
   },
@@ -201348,7 +201403,7 @@
    "id": "krc",
    "name": "Krasnodar Municipality",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201399,24 +201454,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 58.5,
-     "stations": 1.9,
-     "places": 4.3,
-     "routes": 33.2,
-     "merge": 1.7,
-     "nocar": 3.2,
-     "everyday": 3.7
-    },
-    "built": "2026-11-04T03:44:09",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:57",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:28:08",
     "gated": "2026-11-04T05:53:10",
     "shipped": "2026-11-04T13:10:52",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 205.2,
+     "stations": 1.6,
+     "places": 3.8,
+     "routes": 28.8,
+     "merge": 0.9,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -201424,7 +201479,7 @@
    "id": "prm",
    "name": "Permsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201485,24 +201540,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 94.9,
-     "stations": 2.2,
-     "places": 3.8,
-     "routes": 64.0,
-     "merge": 3.6,
-     "nocar": 2.9,
-     "everyday": 2.0
-    },
-    "built": "2026-11-04T03:45:32",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:58",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:30:16",
     "gated": "2026-11-04T05:52:56",
     "shipped": "2026-11-04T13:10:53",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 234.0,
+     "stations": 1.1,
+     "places": 6.5,
+     "routes": 52.3,
+     "merge": 1.7,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -201510,7 +201565,7 @@
    "id": "veh",
    "name": "Verkhnesaldinsky Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201606,27 +201661,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 165.6,
-     "stations": 1.4,
-     "places": 4.6,
-     "routes": 95.9,
-     "merge": 4.3,
-     "nocar": 2.5,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:47:32",
-    "gate": {
-     "warn": [
-      "area_km2 62333.20203808413",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:12:58",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:33:43",
     "gated": "2026-11-04T05:52:56",
     "shipped": "2026-11-04T13:10:53",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 257.3,
+     "stations": 1.1,
+     "places": 7.7,
+     "routes": 63.2,
+     "merge": 1.9,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": [
+      "area_km2 61323.028937372",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -201634,7 +201689,7 @@
    "id": "pez",
    "name": "Penza",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201729,26 +201784,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 98.6,
-     "stations": 1.5,
-     "places": 4.9,
-     "routes": 70.1,
-     "merge": 4.1,
-     "nocar": 3.6,
-     "everyday": 2.5
-    },
-    "built": "2026-11-04T03:46:02",
-    "gate": {
-     "warn": [
-      "area_km2 43309.790023951646"
-     ]
-    },
-    "parked": "2026-11-04T05:12:59",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:34:56",
     "gated": "2026-11-04T05:52:57",
     "shipped": "2026-11-04T13:10:54",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 214.5,
+     "stations": 1.3,
+     "places": 6.0,
+     "routes": 54.1,
+     "merge": 2.0,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 43309.77930071011"
+     ]
+    }
    }
   },
   {
@@ -201756,7 +201811,7 @@
    "id": "kov",
    "name": "Kovrov",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201837,24 +201892,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 189.1,
-     "stations": 1.7,
-     "places": 7.6,
-     "routes": 96.6,
-     "merge": 4.2,
-     "nocar": 4.2,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T03:48:03",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:12:59",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:40:28",
     "gated": "2026-11-04T05:52:57",
     "shipped": "2026-11-04T13:10:54",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 294.2,
+     "stations": 1.2,
+     "places": 6.5,
+     "routes": 98.1,
+     "merge": 2.2,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -201862,7 +201917,7 @@
    "id": "pyt",
    "name": "Pyatigorsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -201925,23 +201980,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 41.3,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 33.8,
-     "merge": 1.5,
-     "nocar": 1.7,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:24:33",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:15:07",
     "gated": "2026-11-04T05:23:46",
     "shipped": "2026-11-04T13:10:55",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 202.9,
+     "stations": 1.0,
+     "places": 2.5,
+     "routes": 28.7,
+     "merge": 1.4,
+     "everyday": 1.4
+    }
    }
   },
   {
@@ -201949,7 +202002,7 @@
    "id": "stv",
    "name": "Stavropol",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202010,23 +202063,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 53.1,
-     "stations": 1.0,
-     "places": 2.3,
-     "routes": 44.8,
-     "merge": 1.4,
-     "nocar": 1.4,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:24:56",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:21:07",
     "gated": "2026-11-04T05:23:47",
     "shipped": "2026-11-04T13:10:55",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 217.2,
+     "stations": 1.4,
+     "places": 2.7,
+     "routes": 45.3,
+     "merge": 1.6,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -202034,7 +202085,7 @@
    "id": "tve",
    "name": "Tver",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202155,27 +202206,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 384.2,
-     "stations": 1.6,
-     "places": 20.6,
-     "routes": 279.5,
-     "merge": 10.1,
-     "nocar": 2.4,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T03:54:51",
-    "gate": {
-     "warn": [
-      "area_km2 84246.11935508711",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:12:59",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:47:52",
     "gated": "2026-11-04T05:52:57",
     "shipped": "2026-11-04T13:10:56",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 521.6,
+     "stations": 1.5,
+     "places": 23.7,
+     "routes": 217.5,
+     "merge": 7.8,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": [
+      "area_km2 84246.10452889356",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -202183,7 +202234,7 @@
    "id": "yar",
    "name": "Yaroslavl",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202258,24 +202309,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 130.3,
-     "stations": 2.4,
-     "places": 7.4,
-     "routes": 87.5,
-     "merge": 4.2,
-     "nocar": 3.2,
-     "everyday": 2.6
-    },
-    "built": "2026-11-04T03:48:09",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:00",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:46:44",
     "gated": "2026-11-04T05:52:58",
     "shipped": "2026-11-04T13:10:56",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 278.1,
+     "stations": 1.4,
+     "places": 8.6,
+     "routes": 80.7,
+     "merge": 3.3,
+     "everyday": 1.8
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -202283,7 +202334,7 @@
    "id": "msx",
    "name": "Miass",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202369,25 +202420,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 143.0,
-     "stations": 1.7,
-     "places": 5.7,
-     "routes": 93.2,
-     "merge": 2.9,
-     "nocar": 3.0,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:49:26",
-    "gate": {
-     "warn": [
-      "area_km2 42693.198567882064"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:03:06",
     "gated": "2026-11-04T05:23:14",
     "shipped": "2026-11-04T13:10:57",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 264.1,
+     "stations": 1.2,
+     "places": 6.0,
+     "routes": 66.9,
+     "merge": 1.8,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 42956.88999553681"
+     ]
+    }
    }
   },
   {
@@ -202395,7 +202447,7 @@
    "id": "tye",
    "name": "Tyumensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202450,23 +202502,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 84.9,
-     "stations": 2.1,
-     "places": 3.1,
-     "routes": 47.3,
-     "merge": 3.2,
-     "nocar": 3.2,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:47:55",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:01:52",
     "gated": "2026-11-04T05:23:15",
     "shipped": "2026-11-04T13:10:58",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 223.2,
+     "stations": 1.2,
+     "places": 3.0,
+     "routes": 37.9,
+     "merge": 1.5,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -202474,7 +202527,7 @@
    "id": "mto",
    "name": "Magnitogorsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202550,26 +202603,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 130.3,
-     "stations": 2.2,
-     "places": 4.5,
-     "routes": 101.2,
-     "merge": 5.0,
-     "nocar": 2.9,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:49:41",
-    "gate": {
-     "warn": [
-      "area_km2 70467.6791701972",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:53:14",
     "gated": "2026-11-04T05:23:15",
     "shipped": "2026-11-04T13:10:58",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 248.9,
+     "stations": 1.2,
+     "places": 4.1,
+     "routes": 80.8,
+     "merge": 3.4,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 70467.70879882929",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -202577,7 +202631,7 @@
    "id": "bya",
    "name": "Bryansk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202678,23 +202732,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 108.4,
-     "stations": 1.8,
-     "places": 4.8,
-     "routes": 74.8,
-     "merge": 3.7,
-     "nocar": 2.8,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:49:22",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:52:59",
     "gated": "2026-11-04T05:23:16",
     "shipped": "2026-11-04T13:10:59",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 236.4,
+     "stations": 1.1,
+     "places": 6.4,
+     "routes": 57.9,
+     "merge": 1.7,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -202702,7 +202757,7 @@
    "id": "nok",
    "name": "Novokuznetsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202759,23 +202814,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 88.4,
-     "stations": 2.0,
-     "places": 3.3,
-     "routes": 42.3,
-     "merge": 2.8,
-     "nocar": 3.3,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T03:48:52",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:57:17",
     "gated": "2026-11-04T05:23:16",
     "shipped": "2026-11-04T13:11:00",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 218.1,
+     "stations": 1.6,
+     "places": 4.1,
+     "routes": 28.2,
+     "merge": 1.6,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -202866,7 +202922,8 @@
     },
     "gated": "2026-11-04T05:23:52",
     "shipped": "2026-11-04T13:11:00",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -202874,7 +202931,7 @@
    "id": "pev",
    "name": "Pervomaysky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -202943,26 +203000,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 155.9,
-     "stations": 2.1,
-     "places": 5.5,
-     "routes": 65.5,
-     "merge": 6.5,
-     "nocar": 6.8,
-     "everyday": 2.3
-    },
-    "built": "2026-11-04T03:51:14",
-    "gate": {
-     "warn": [
-      "area_km2 46178.17759618876",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T11:58:42",
     "gated": "2026-11-04T05:23:17",
     "shipped": "2026-11-04T13:11:01",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 275.5,
+     "stations": 1.3,
+     "places": 4.4,
+     "routes": 41.9,
+     "merge": 1.6,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 46178.17579868484",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -202970,7 +203028,7 @@
    "id": "rya",
    "name": "Ryazansky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203063,23 +203121,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 120.4,
-     "stations": 1.6,
-     "places": 4.7,
-     "routes": 88.9,
-     "merge": 7.5,
-     "nocar": 5.0,
-     "everyday": 2.7
-    },
-    "built": "2026-11-04T03:51:25",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:02:55",
     "gated": "2026-11-04T05:23:17",
     "shipped": "2026-11-04T13:11:01",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 258.2,
+     "stations": 1.1,
+     "places": 6.6,
+     "routes": 65.2,
+     "merge": 2.5,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -203087,7 +203146,7 @@
    "id": "bey",
    "name": "Belokalitvinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203176,26 +203235,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 133.6,
-     "stations": 2.2,
-     "places": 8.4,
-     "routes": 106.4,
-     "merge": 6.4,
-     "nocar": 3.8,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T03:52:00",
-    "gate": {
-     "warn": [
-      "area_km2 57806.019470875355",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:04:10",
     "gated": "2026-11-04T05:23:18",
     "shipped": "2026-11-04T13:11:02",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 241.0,
+     "stations": 1.1,
+     "places": 6.4,
+     "routes": 73.0,
+     "merge": 2.5,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 57853.58796831515",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -203203,7 +203263,7 @@
    "id": "kus",
    "name": "Kursk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203304,23 +203364,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 128.8,
-     "stations": 1.9,
-     "places": 7.6,
-     "routes": 94.9,
-     "merge": 5.3,
-     "nocar": 3.7,
-     "everyday": 3.3
-    },
-    "built": "2026-11-04T03:52:03",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:07:27",
     "gated": "2026-11-04T05:23:18",
     "shipped": "2026-11-04T13:11:02",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 261.1,
+     "stations": 1.0,
+     "places": 7.5,
+     "routes": 60.1,
+     "merge": 2.3,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -203328,7 +203389,7 @@
    "id": "tav",
    "name": "Tambov",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203423,23 +203484,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 114.0,
-     "stations": 2.1,
-     "places": 6.8,
-     "routes": 78.8,
-     "merge": 3.5,
-     "nocar": 3.4,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:51:35",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:08:04",
     "gated": "2026-11-04T05:23:18",
     "shipped": "2026-11-04T13:11:03",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 245.4,
+     "stations": 1.1,
+     "places": 5.9,
+     "routes": 50.7,
+     "merge": 2.5,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -203447,7 +203509,7 @@
    "id": "ish",
    "name": "Ishimbaysky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203514,23 +203576,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 97.7,
-     "stations": 2.2,
-     "places": 5.5,
-     "routes": 89.2,
-     "merge": 4.2,
-     "nocar": 3.5,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T03:51:35",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:23:19",
     "gated": "2026-11-04T05:23:19",
     "shipped": "2026-11-04T13:11:04",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 255.2,
+     "stations": 1.2,
+     "places": 5.1,
+     "routes": 60.1,
+     "merge": 1.7,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -203633,7 +203696,8 @@
     },
     "gated": "2026-11-04T05:23:57",
     "shipped": "2026-11-04T13:11:04",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -203641,7 +203705,7 @@
    "id": "iva",
    "name": "Ivanovo",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203730,23 +203794,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 92.5,
-     "stations": 2.2,
-     "places": 5.5,
-     "routes": 66.0,
-     "merge": 3.6,
-     "nocar": 3.7,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:51:49",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:23:01",
     "gated": "2026-11-04T05:23:19",
     "shipped": "2026-11-04T13:11:05",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 255.3,
+     "stations": 1.2,
+     "places": 5.5,
+     "routes": 42.5,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -203754,7 +203819,7 @@
    "id": "kiv",
    "name": "Kirovo-Chepetsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203861,26 +203926,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 183.2,
-     "stations": 2.5,
-     "places": 65.0,
-     "routes": 107.7,
-     "merge": 5.1,
-     "nocar": 2.4,
-     "everyday": 2.1
-    },
-    "built": "2026-11-04T03:55:32",
-    "gate": {
-     "warn": [
-      "area_km2 78759.05809338405",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:13:28",
     "gated": "2026-11-04T05:23:20",
     "shipped": "2026-11-04T13:11:05",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 273.1,
+     "stations": 1.3,
+     "places": 6.9,
+     "routes": 73.3,
+     "merge": 3.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 78759.03444513683",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -203888,7 +203954,7 @@
    "id": "chv",
    "name": "Cherepovets",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -203963,26 +204029,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 204.8,
-     "stations": 1.4,
-     "places": 3.9,
-     "routes": 68.2,
-     "merge": 4.9,
-     "nocar": 2.4,
-     "everyday": 1.4
-    },
-    "built": "2026-11-04T03:54:14",
-    "gate": {
-     "warn": [
-      "area_km2 92371.35331872193",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:19:34",
     "gated": "2026-11-04T05:23:20",
     "shipped": "2026-11-04T13:11:06",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 326.5,
+     "stations": 1.4,
+     "places": 5.1,
+     "routes": 51.3,
+     "merge": 2.6,
+     "everyday": 1.2
+    }
    }
   },
   {
@@ -203990,7 +204051,7 @@
    "id": "top",
    "name": "Tomsk municipal region",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204051,26 +204112,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 109.1,
-     "stations": 2.1,
-     "places": 4.4,
-     "routes": 41.0,
-     "merge": 3.0,
-     "nocar": 2.9,
-     "everyday": 2.1
-    },
-    "built": "2026-11-04T03:52:28",
-    "gate": {
-     "warn": [
-      "area_km2 92028.04433174446",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:12:33",
     "gated": "2026-11-04T05:23:21",
     "shipped": "2026-11-04T13:11:07",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 231.6,
+     "stations": 1.2,
+     "places": 3.4,
+     "routes": 29.3,
+     "merge": 1.0,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": [
+      "area_km2 92028.04968504058",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -204078,7 +204140,7 @@
    "id": "ask",
    "name": "Astrakhan",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204133,26 +204195,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 123.1,
-     "stations": 1.7,
-     "places": 2.8,
-     "routes": 47.2,
-     "merge": 3.2,
-     "nocar": 3.9,
-     "everyday": 1.9
-    },
-    "built": "2026-11-04T03:54:20",
-    "gate": {
-     "warn": [
-      "area_km2 40252.85987300852",
-      "drive_factor_median 2.117000016612675"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:17:27",
     "gated": "2026-11-04T05:23:21",
     "shipped": "2026-11-04T13:11:07",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 240.6,
+     "stations": 1.1,
+     "places": 8.1,
+     "routes": 39.0,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 40271.5926410145",
+      "top_zone_jobs_share 0.10104802479810537",
+      "drive_factor_median 2.117000016612675"
+     ]
+    }
    }
   },
   {
@@ -204160,7 +204224,7 @@
    "id": "irk",
    "name": "Irkutsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204211,26 +204275,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 105.7,
-     "stations": 1.7,
-     "places": 3.3,
-     "routes": 36.9,
-     "merge": 1.5,
-     "nocar": 2.6,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T03:53:59",
-    "gate": {
-     "warn": [
-      "area_km2 64179.782753771055",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:17:46",
     "gated": "2026-11-04T05:23:22",
     "shipped": "2026-11-04T13:11:08",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 223.8,
+     "stations": 1.3,
+     "places": 3.1,
+     "routes": 25.7,
+     "merge": 1.2,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 64183.99167980319",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -204238,7 +204303,7 @@
    "id": "kvk",
    "name": "Kavkazsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204295,23 +204360,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 80.6,
-     "stations": 1.7,
-     "places": 3.3,
-     "routes": 43.8,
-     "merge": 1.8,
-     "nocar": 2.4,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T03:53:52",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:22:04",
     "gated": "2026-11-04T05:23:22",
     "shipped": "2026-11-04T13:11:09",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 234.5,
+     "stations": 1.1,
+     "places": 3.4,
+     "routes": 33.5,
+     "merge": 1.3,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204319,7 +204385,7 @@
    "id": "grz",
    "name": "Groznensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204368,25 +204434,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 34.7,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 16.2,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:24:06",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1448594114544102"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:20:19",
     "gated": "2026-11-04T05:23:47",
     "shipped": "2026-11-04T13:11:09",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 198.3,
+     "stations": 1.5,
+     "places": 3.4,
+     "routes": 17.6,
+     "merge": 1.0,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -204394,7 +204456,7 @@
    "id": "stb",
    "name": "Starooskolsky Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204455,23 +204517,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 67.7,
-     "stations": 1.6,
-     "places": 3.9,
-     "routes": 58.7,
-     "merge": 2.7,
-     "nocar": 2.5,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T03:53:56",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:22:35",
     "gated": "2026-11-04T05:23:23",
     "shipped": "2026-11-04T13:11:10",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 232.2,
+     "stations": 1.3,
+     "places": 5.3,
+     "routes": 43.8,
+     "merge": 1.8,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204479,7 +204542,7 @@
    "id": "naz",
    "name": "Naberezhnye Chelny",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204530,23 +204593,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 101.1,
-     "stations": 1.9,
-     "places": 3.1,
-     "routes": 33.5,
-     "merge": 2.1,
-     "nocar": 2.1,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:54:16",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:26:29",
     "gated": "2026-11-04T05:23:23",
     "shipped": "2026-11-04T13:11:11",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 226.6,
+     "stations": 1.2,
+     "places": 3.3,
+     "routes": 29.3,
+     "merge": 1.5,
+     "everyday": 1.8
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204554,7 +204618,7 @@
    "id": "lii",
    "name": "Liskinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204631,25 +204695,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 108.9,
-     "stations": 1.6,
-     "places": 3.2,
-     "routes": 82.1,
-     "merge": 3.6,
-     "nocar": 3.8,
-     "everyday": 2.2
-    },
-    "built": "2026-11-04T03:55:28",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1026715125804501"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:27:50",
     "gated": "2026-11-04T05:23:23",
     "shipped": "2026-11-04T13:11:11",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 227.6,
+     "stations": 1.5,
+     "places": 9.1,
+     "routes": 71.0,
+     "merge": 2.3,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204657,7 +204720,7 @@
    "id": "dze",
    "name": "Dzerzhinsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204718,23 +204781,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 89.7,
-     "stations": 1.6,
-     "places": 4.2,
-     "routes": 46.0,
-     "merge": 3.0,
-     "nocar": 2.6,
-     "everyday": 2.3
-    },
-    "built": "2026-11-04T03:54:34",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:38:17",
     "gated": "2026-11-04T05:23:24",
     "shipped": "2026-11-04T13:11:12",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 217.8,
+     "stations": 1.3,
+     "places": 6.2,
+     "routes": 45.9,
+     "merge": 1.3,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204742,7 +204806,7 @@
    "id": "ceg",
    "name": "Chegemsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204803,23 +204867,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 41.1,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 22.6,
-     "merge": 1.5,
-     "nocar": 2.5,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T04:24:22",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:18:57",
     "gated": "2026-11-04T05:23:48",
     "shipped": "2026-11-04T13:11:12",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 209.6,
+     "stations": 1.5,
+     "places": 2.5,
+     "routes": 19.3,
+     "merge": 1.3,
+     "everyday": 1.5
+    }
    }
   },
   {
@@ -204827,7 +204889,7 @@
    "id": "ore",
    "name": "Orenburgsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204884,23 +204946,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 83.2,
-     "stations": 1.6,
-     "places": 2.3,
-     "routes": 46.5,
-     "merge": 3.9,
-     "nocar": 2.8,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T03:54:51",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:38:23",
     "gated": "2026-11-04T05:23:24",
     "shipped": "2026-11-04T13:11:13",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 232.1,
+     "stations": 1.5,
+     "places": 4.0,
+     "routes": 38.4,
+     "merge": 1.4,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -204908,7 +204971,7 @@
    "id": "tli",
    "name": "Talitsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -204991,26 +205054,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 112.8,
-     "stations": 2.2,
-     "places": 3.6,
-     "routes": 58.6,
-     "merge": 3.5,
-     "nocar": 2.9,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:56:59",
-    "gate": {
-     "warn": [
-      "area_km2 61344.16233742171",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:31:34",
     "gated": "2026-11-04T05:23:25",
     "shipped": "2026-11-04T13:11:13",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 242.5,
+     "stations": 1.2,
+     "places": 4.2,
+     "routes": 50.8,
+     "merge": 1.8,
+     "everyday": 1.8
+    },
+    "gate": {
+     "warn": [
+      "area_km2 61344.09172129991",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -205018,7 +205082,7 @@
    "id": "lix",
    "name": "Lipetsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205073,23 +205137,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 84.4,
-     "stations": 2.0,
-     "places": 4.2,
-     "routes": 52.8,
-     "merge": 2.4,
-     "nocar": 3.1,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:56:29",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:32:58",
     "gated": "2026-11-04T05:23:25",
     "shipped": "2026-11-04T13:11:14",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 236.9,
+     "stations": 2.4,
+     "places": 11.7,
+     "routes": 52.8,
+     "merge": 1.6,
+     "everyday": 1.6
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205097,7 +205162,7 @@
    "id": "toy",
    "name": "Tolyatti",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205140,23 +205205,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 70.4,
-     "stations": 2.2,
-     "places": 4.4,
-     "routes": 25.7,
-     "merge": 2.7,
-     "nocar": 3.5,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:55:52",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:36:06",
     "gated": "2026-11-04T05:23:26",
     "shipped": "2026-11-04T13:11:15",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 248.2,
+     "stations": 1.1,
+     "places": 3.2,
+     "routes": 13.7,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205164,7 +205230,7 @@
    "id": "vok",
    "name": "Voskresensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205215,23 +205281,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 77.4,
-     "stations": 1.6,
-     "places": 4.1,
-     "routes": 41.8,
-     "merge": 3.1,
-     "nocar": 3.3,
-     "everyday": 2.2
-    },
-    "built": "2026-11-04T03:56:30",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:37:09",
     "gated": "2026-11-04T05:23:26",
     "shipped": "2026-11-04T13:11:15",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 210.5,
+     "stations": 1.6,
+     "places": 4.8,
+     "routes": 29.4,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205239,7 +205306,7 @@
    "id": "nos",
    "name": "Novocheboksarsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205292,24 +205359,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 67.5,
-     "stations": 1.6,
-     "places": 4.0,
-     "routes": 32.2,
-     "merge": 2.7,
-     "nocar": 2.4,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:56:10",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:13",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:40:24",
     "gated": "2026-11-04T05:52:58",
     "shipped": "2026-11-04T13:11:16",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 221.5,
+     "stations": 1.9,
+     "places": 5.8,
+     "routes": 23.8,
+     "merge": 1.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205317,7 +205384,7 @@
    "id": "alk",
    "name": "Aleksinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205382,24 +205449,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 80.5,
-     "stations": 2.1,
-     "places": 4.0,
-     "routes": 58.5,
-     "merge": 3.5,
-     "nocar": 2.3,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:56:56",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:14",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:42:30",
     "gated": "2026-11-04T05:52:59",
     "shipped": "2026-11-04T13:11:16",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 248.6,
+     "stations": 1.3,
+     "places": 6.9,
+     "routes": 58.6,
+     "merge": 2.0,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10849301290325665"
+     ]
+    }
    }
   },
   {
@@ -205407,7 +205476,7 @@
    "id": "srb",
    "name": "Saransk Urban District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205488,24 +205557,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 94.6,
-     "stations": 2.1,
-     "places": 4.0,
-     "routes": 58.2,
-     "merge": 2.3,
-     "nocar": 2.4,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T03:57:21",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:14",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:44:37",
     "gated": "2026-11-04T05:52:59",
     "shipped": "2026-11-04T13:11:17",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 267.5,
+     "stations": 2.0,
+     "places": 10.0,
+     "routes": 94.0,
+     "merge": 3.2,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205513,7 +205582,7 @@
    "id": "kgn",
    "name": "Kurgan",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205600,28 +205669,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 114.5,
-     "stations": 2.3,
-     "places": 3.2,
-     "routes": 109.6,
-     "merge": 8.7,
-     "nocar": 3.3,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T03:58:56",
-    "gate": {
-     "warn": [
-      "area_km2 71445.07297462062",
-      "road_snap_median_m 391.9",
-      "fleet_range 2"
-     ]
-    },
-    "parked": "2026-11-04T05:13:15",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:45:47",
     "gated": "2026-11-04T05:52:59",
     "shipped": "2026-11-04T13:11:18",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 288.6,
+     "stations": 1.7,
+     "places": 9.9,
+     "routes": 135.6,
+     "merge": 5.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 71445.06898275699",
+      "road_snap_median_m 391.8",
+      "fleet_range 2"
+     ]
+    }
    }
   },
   {
@@ -205693,7 +205762,8 @@
     },
     "gated": "2026-11-04T05:23:52",
     "shipped": "2026-11-04T13:11:18",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -205701,7 +205771,7 @@
    "id": "sml",
    "name": "Smolensk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205778,24 +205848,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 102.4,
-     "stations": 1.8,
-     "places": 5.2,
-     "routes": 54.8,
-     "merge": 3.8,
-     "nocar": 3.0,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T03:57:46",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:15",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:24:58",
     "gated": "2026-11-04T05:53:00",
     "shipped": "2026-11-04T13:11:19",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 250.5,
+     "stations": 1.3,
+     "places": 7.6,
+     "routes": 40.2,
+     "merge": 1.7,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205803,7 +205873,7 @@
    "id": "blk",
    "name": "Belgorodsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205856,24 +205926,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 56.7,
-     "stations": 1.9,
-     "places": 3.4,
-     "routes": 34.6,
-     "merge": 2.6,
-     "nocar": 2.1,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T03:57:12",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:15",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:23:56",
     "gated": "2026-11-04T05:53:00",
     "shipped": "2026-11-04T13:11:19",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 209.0,
+     "stations": 1.4,
+     "places": 4.1,
+     "routes": 25.1,
+     "merge": 1.0,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205881,7 +205951,7 @@
    "id": "ses",
    "name": "Sergiyevo-Posadsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -205926,24 +205996,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 97.5,
-     "stations": 1.4,
-     "places": 5.7,
-     "routes": 58.2,
-     "merge": 2.5,
-     "nocar": 2.7,
-     "everyday": 2.4
-    },
-    "built": "2026-11-04T03:58:24",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:16",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:49:25",
     "gated": "2026-11-04T05:53:01",
     "shipped": "2026-11-04T13:11:20",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 233.4,
+     "stations": 1.0,
+     "places": 5.5,
+     "routes": 42.0,
+     "merge": 1.3,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -205951,7 +206021,7 @@
    "id": "gus",
    "name": "Gudermessky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206006,25 +206076,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 39.1,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 20.9,
-     "merge": 1.3,
-     "nocar": 2.4,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T04:24:23",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11668027673156195"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:19:03",
     "gated": "2026-11-04T05:23:48",
     "shipped": "2026-11-04T13:11:21",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 210.2,
+     "stations": 1.1,
+     "places": 2.7,
+     "routes": 17.1,
+     "merge": 1.0,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -206032,7 +206098,7 @@
    "id": "msk",
    "name": "Minusinsk Urban District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206103,27 +206169,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 125.4,
-     "stations": 1.8,
-     "places": 3.2,
-     "routes": 40.2,
-     "merge": 3.6,
-     "nocar": 3.7,
-     "everyday": 2.1
-    },
-    "built": "2026-11-04T03:58:54",
-    "gate": {
-     "warn": [
-      "area_km2 102834.06586766163",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:16",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:50:33",
     "gated": "2026-11-04T05:53:14",
     "shipped": "2026-11-04T13:11:21",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 241.8,
+     "stations": 1.6,
+     "places": 5.7,
+     "routes": 33.1,
+     "merge": 1.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 102834.01442679887",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -206131,7 +206197,7 @@
    "id": "kry",
    "name": "Kurganinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206184,24 +206250,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 57.3,
-     "stations": 1.7,
-     "places": 3.3,
-     "routes": 32.2,
-     "merge": 1.3,
-     "nocar": 2.0,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T03:57:51",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:17",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:53:18",
     "gated": "2026-11-04T05:53:10",
     "shipped": "2026-11-04T13:11:22",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 201.3,
+     "stations": 1.1,
+     "places": 2.8,
+     "routes": 23.2,
+     "merge": 1.1,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -206209,7 +206275,7 @@
    "id": "dyu",
    "name": "Dyurtyulinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206286,24 +206352,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 93.1,
-     "stations": 1.6,
-     "places": 4.7,
-     "routes": 70.7,
-     "merge": 3.6,
-     "nocar": 2.6,
-     "everyday": 1.4
-    },
-    "built": "2026-11-04T03:59:29",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:17",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:55:31",
     "gated": "2026-11-04T05:53:01",
     "shipped": "2026-11-04T13:11:23",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 226.7,
+     "stations": 2.0,
+     "places": 7.7,
+     "routes": 57.0,
+     "merge": 1.8,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -206311,7 +206377,7 @@
    "id": "ory",
    "name": "Oryol",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206400,24 +206466,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 83.3,
-     "stations": 1.3,
-     "places": 4.2,
-     "routes": 57.9,
-     "merge": 4.2,
-     "nocar": 2.6,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T03:59:08",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:18",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T12:57:48",
     "gated": "2026-11-04T05:53:01",
     "shipped": "2026-11-04T13:11:23",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 210.4,
+     "stations": 1.3,
+     "places": 6.7,
+     "routes": 46.3,
+     "merge": 1.8,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -206425,7 +206491,7 @@
    "id": "pls",
    "name": "Plesetsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206484,27 +206550,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 233.0,
-     "stations": 1.6,
-     "places": 3.4,
-     "routes": 41.6,
-     "merge": 1.8,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:01:42",
-    "gate": {
-     "warn": [
-      "area_km2 95898.59065233942",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:18",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:42:22",
     "gated": "2026-11-04T05:53:18",
     "shipped": "2026-11-04T13:11:24",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 356.1,
+     "stations": 1.0,
+     "places": 5.5,
+     "routes": 33.5,
+     "merge": 1.4,
+     "everyday": 1.2
+    }
    }
   },
   {
@@ -206512,7 +206572,7 @@
    "id": "kba",
    "name": "Kabansky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206575,27 +206635,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 114.4,
-     "stations": 2.2,
-     "places": 4.3,
-     "routes": 42.5,
-     "merge": 1.4,
-     "nocar": 2.0,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T03:59:49",
-    "gate": {
-     "warn": [
-      "area_km2 104223.27762531053",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:19",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:00:21",
     "gated": "2026-11-04T05:53:14",
     "shipped": "2026-11-04T13:11:25",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 249.0,
+     "stations": 1.5,
+     "places": 4.3,
+     "routes": 30.9,
+     "merge": 1.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 104223.26149518248",
+      "top_zone_jobs_share 0.10184292080262362",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -206603,7 +206664,7 @@
    "id": "zal",
    "name": "Zalari municipal region",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206678,27 +206739,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 156.3,
-     "stations": 1.2,
-     "places": 2.9,
-     "routes": 38.8,
-     "merge": 1.1,
-     "nocar": 1.5,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:00:37",
-    "gate": {
-     "warn": [
-      "area_km2 75972.2992064611",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:19",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:03:42",
     "gated": "2026-11-04T05:53:15",
     "shipped": "2026-11-04T13:11:25",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 300.3,
+     "stations": 1.1,
+     "places": 4.1,
+     "routes": 43.4,
+     "merge": 1.9,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 75972.28263634306",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -206706,7 +206767,7 @@
    "id": "lyd",
    "name": "Lyudinovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206781,26 +206842,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 78.3,
-     "stations": 2.4,
-     "places": 4.9,
-     "routes": 51.2,
-     "merge": 1.9,
-     "nocar": 1.7,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T03:59:44",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10031111302553344"
-     ]
-    },
-    "parked": "2026-11-04T05:13:19",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:05:04",
     "gated": "2026-11-04T05:53:02",
     "shipped": "2026-11-04T13:11:26",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 209.0,
+     "stations": 6.2,
+     "places": 22.4,
+     "routes": 40.7,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.13526635292111722"
+     ]
+    }
    }
   },
   {
@@ -206808,7 +206869,7 @@
    "id": "yos",
    "name": "Yoshkar-Ola",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206875,24 +206936,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 118.5,
-     "stations": 1.4,
-     "places": 3.6,
-     "routes": 43.3,
-     "merge": 1.2,
-     "nocar": 1.8,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:00:39",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:20",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:08:43",
     "gated": "2026-11-04T05:53:02",
     "shipped": "2026-11-04T13:11:26",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 250.9,
+     "stations": 1.1,
+     "places": 6.1,
+     "routes": 38.0,
+     "merge": 1.3,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -206900,7 +206961,7 @@
    "id": "vld",
    "name": "Vladikavkaz City District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -206953,23 +207014,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 37.9,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 15.5,
-     "merge": 0.9,
-     "nocar": 1.8,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T04:24:10",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:35:23",
     "gated": "2026-11-04T05:23:49",
     "shipped": "2026-11-04T13:11:27",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 181.7,
+     "stations": 1.9,
+     "places": 3.8,
+     "routes": 19.5,
+     "merge": 1.4,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -206977,7 +207036,7 @@
    "id": "shs",
    "name": "Shakhty City District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207030,26 +207089,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 66.3,
-     "stations": 2.0,
-     "places": 4.4,
-     "routes": 34.1,
-     "merge": 1.6,
-     "nocar": 1.7,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T03:59:44",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11807499239724012"
-     ]
-    },
-    "parked": "2026-11-04T05:13:20",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:08:37",
     "gated": "2026-11-04T05:53:11",
     "shipped": "2026-11-04T13:11:28",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 176.6,
+     "stations": 1.1,
+     "places": 4.3,
+     "routes": 26.8,
+     "merge": 1.3,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207057,7 +207114,7 @@
    "id": "res",
    "name": "Resort Town of Sochi (municipal formation)",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207098,26 +207155,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 57.3,
-     "stations": 1.7,
-     "places": 3.0,
-     "routes": 17.8,
-     "merge": 1.1,
-     "nocar": 1.9,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T03:59:50",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.0200555277086965"
-     ]
-    },
-    "parked": "2026-11-04T05:13:21",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:12:30",
     "gated": "2026-11-04T05:53:11",
     "shipped": "2026-11-04T13:11:28",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 206.3,
+     "stations": 1.3,
+     "places": 5.9,
+     "routes": 15.1,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10082863292895029",
+      "drive_factor_median 2.0200555277086965"
+     ]
+    }
    }
   },
   {
@@ -207125,7 +207183,7 @@
    "id": "gak",
    "name": "Gatchinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207170,24 +207228,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 189.4,
-     "stations": 1.5,
-     "places": 7.2,
-     "routes": 60.6,
-     "merge": 1.4,
-     "nocar": 1.9,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:03:18",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:21",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:42:00",
     "gated": "2026-11-04T05:53:19",
     "shipped": "2026-11-04T13:11:29",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 317.7,
+     "stations": 1.6,
+     "places": 9.5,
+     "routes": 46.4,
+     "merge": 1.3,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -207271,7 +207326,8 @@
     "parked": "2026-11-04T05:19:19",
     "gated": "2026-11-04T05:53:21",
     "shipped": "2026-11-04T13:11:29",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -207282,7 +207338,7 @@
    "id": "krb",
    "name": "Karabudakhkentsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207345,23 +207401,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 80.2,
-     "stations": 0.8,
-     "places": 1.8,
-     "routes": 16.6,
-     "merge": 0.7,
-     "nocar": 1.1,
-     "everyday": 0.8
-    },
-    "built": "2026-11-04T04:25:54",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:28:03",
     "gated": "2026-11-04T05:23:49",
     "shipped": "2026-11-04T13:11:30",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 203.7,
+     "stations": 1.4,
+     "places": 4.9,
+     "routes": 21.5,
+     "merge": 1.1,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -207369,7 +207423,7 @@
    "id": "sov",
    "name": "Sarov",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207452,24 +207506,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 116.3,
-     "stations": 1.4,
-     "places": 4.8,
-     "routes": 63.8,
-     "merge": 2.4,
-     "nocar": 2.0,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:02:10",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:22",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:14:18",
     "gated": "2026-11-04T05:53:03",
     "shipped": "2026-11-04T13:11:31",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 262.2,
+     "stations": 1.1,
+     "places": 7.4,
+     "routes": 59.5,
+     "merge": 1.7,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207477,7 +207531,7 @@
    "id": "tuk",
    "name": "Tuymazinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207534,24 +207588,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 56.2,
-     "stations": 1.4,
-     "places": 2.6,
-     "routes": 40.5,
-     "merge": 2.0,
-     "nocar": 2.2,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:00:55",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:22",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:17:14",
     "gated": "2026-11-04T05:53:03",
     "shipped": "2026-11-04T13:11:31",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 219.3,
+     "stations": 1.6,
+     "places": 6.4,
+     "routes": 52.6,
+     "merge": 1.5,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207559,7 +207613,7 @@
    "id": "alv",
    "name": "Almetyevsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207612,24 +207666,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 78.8,
-     "stations": 1.4,
-     "places": 3.3,
-     "routes": 47.0,
-     "merge": 1.7,
-     "nocar": 1.8,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:01:46",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:23",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:19:54",
     "gated": "2026-11-04T05:53:03",
     "shipped": "2026-11-04T13:11:32",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 280.8,
+     "stations": 1.2,
+     "places": 4.9,
+     "routes": 43.7,
+     "merge": 1.8,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207637,7 +207691,7 @@
    "id": "kmu",
    "name": "Kolomna urban okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207688,24 +207742,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 66.5,
-     "stations": 1.3,
-     "places": 3.0,
-     "routes": 41.8,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T04:01:43",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:23",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:21:59",
     "gated": "2026-11-04T05:53:04",
     "shipped": "2026-11-04T13:11:33",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 240.4,
+     "stations": 1.3,
+     "places": 3.8,
+     "routes": 34.5,
+     "merge": 1.4,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207713,7 +207767,7 @@
    "id": "sug",
    "name": "Surgut",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207760,28 +207814,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 366.0,
-     "stations": 1.7,
-     "places": 3.5,
-     "routes": 62.8,
-     "merge": 4.8,
-     "nocar": 2.1,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:07:09",
-    "gate": {
-     "warn": [
-      "area_km2 129772.90292669654",
-      "osm_land_share 0.8226",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:23",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:49:13",
     "gated": "2026-11-04T05:53:04",
     "shipped": "2026-11-04T13:11:34",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 488.1,
+     "stations": 1.1,
+     "places": 3.3,
+     "routes": 59.7,
+     "merge": 3.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 129772.9028511136",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -207789,7 +207842,7 @@
    "id": "zel",
    "name": "Zelenodolsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207862,23 +207915,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 71.7,
-     "stations": 1.7,
-     "places": 3.1,
-     "routes": 41.6,
-     "merge": 1.5,
-     "nocar": 1.9,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:01:54",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:44:43",
     "gated": "2026-11-04T05:23:27",
     "shipped": "2026-11-04T13:11:34",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 239.5,
+     "stations": 1.1,
+     "places": 5.8,
+     "routes": 38.3,
+     "merge": 1.3,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -207886,7 +207940,7 @@
    "id": "grl",
    "name": "Gorno-Altaysk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -207977,26 +208031,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 428.2,
-     "stations": 1.3,
-     "places": 3.9,
-     "routes": 60.0,
-     "merge": 2.3,
-     "nocar": 2.4,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T04:08:12",
-    "gate": {
-     "warn": [
-      "area_km2 95213.95900674006",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:34:59",
     "gated": "2026-11-04T05:23:27",
     "shipped": "2026-11-04T13:11:35",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 601.2,
+     "stations": 1.3,
+     "places": 5.0,
+     "routes": 49.8,
+     "merge": 2.2,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": [
+      "area_km2 95214.82800645065",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -208004,7 +208059,7 @@
    "id": "vog",
    "name": "Volgodonsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208065,23 +208120,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 73.3,
-     "stations": 1.2,
-     "places": 2.5,
-     "routes": 48.0,
-     "merge": 2.0,
-     "nocar": 2.1,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T04:02:49",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:30:28",
     "gated": "2026-11-04T05:23:28",
     "shipped": "2026-11-04T13:11:35",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 255.8,
+     "stations": 1.2,
+     "places": 4.0,
+     "routes": 63.8,
+     "merge": 2.1,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -208089,7 +208145,7 @@
    "id": "rjo",
    "name": "Rajon Nischnekamsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208142,23 +208198,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 70.3,
-     "stations": 1.3,
-     "places": 2.5,
-     "routes": 35.0,
-     "merge": 1.5,
-     "nocar": 1.8,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:02:34",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:35:34",
     "gated": "2026-11-04T05:23:28",
     "shipped": "2026-11-04T13:11:36",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 257.8,
+     "stations": 1.3,
+     "places": 3.9,
+     "routes": 34.0,
+     "merge": 2.2,
+     "everyday": 4.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -208166,7 +208223,7 @@
    "id": "kls",
    "name": "Klinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208227,23 +208284,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 98.4,
-     "stations": 1.3,
-     "places": 4.2,
-     "routes": 77.7,
-     "merge": 2.3,
-     "nocar": 2.0,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:04:04",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:40:28",
     "gated": "2026-11-04T05:23:29",
     "shipped": "2026-11-04T13:11:37",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 244.4,
+     "stations": 1.0,
+     "places": 9.8,
+     "routes": 68.9,
+     "merge": 1.7,
+     "everyday": 1.6
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -208251,7 +208309,7 @@
    "id": "bly",
    "name": "Balakovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208320,26 +208378,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 84.3,
-     "stations": 1.6,
-     "places": 2.3,
-     "routes": 36.5,
-     "merge": 2.0,
-     "nocar": 1.7,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:03:53",
-    "gate": {
-     "warn": [
-      "area_km2 47689.17996418692",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:40:18",
     "gated": "2026-11-04T05:23:29",
     "shipped": "2026-11-04T13:11:37",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 238.3,
+     "stations": 1.2,
+     "places": 2.8,
+     "routes": 35.8,
+     "merge": 1.7,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 47689.11893804654",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -208347,7 +208406,7 @@
    "id": "bok",
    "name": "Borisoglebsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208421,25 +208480,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 87.8,
-     "stations": 1.1,
-     "places": 2.6,
-     "routes": 51.9,
-     "merge": 2.8,
-     "nocar": 3.2,
-     "everyday": 2.7
-    },
-    "built": "2026-11-04T04:04:17",
-    "gate": {
-     "warn": [
-      "area_km2 40215.193631159"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:45:34",
     "gated": "2026-11-04T05:23:30",
     "shipped": "2026-11-04T13:11:38",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 255.6,
+     "stations": 1.3,
+     "places": 4.7,
+     "routes": 49.4,
+     "merge": 1.7,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 40215.057019418855"
+     ]
+    }
    }
   },
   {
@@ -208447,7 +208507,7 @@
    "id": "khy",
    "name": "Khasavyurtovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208500,23 +208560,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-055400",
-    "built": "2026-11-04T05:56:46",
-    "steps": {
-     "build": 35.9,
-     "stations": 0.7,
-     "places": 1.2,
-     "routes": 22.9,
-     "merge": 0.7,
-     "nocar": 1.0,
-     "everyday": 0.7
-    },
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:25:00",
     "gated": "2026-11-04T06:13:31",
     "shipped": "2026-11-04T13:11:38",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 193.6,
+     "stations": 1.3,
+     "places": 4.3,
+     "routes": 28.7,
+     "merge": 2.2,
+     "everyday": 1.8
+    }
    }
   },
   {
@@ -208524,7 +208582,7 @@
    "id": "psk",
    "name": "Pskov",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208611,26 +208669,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 416.7,
-     "stations": 1.8,
-     "places": 5.4,
-     "routes": 89.8,
-     "merge": 4.4,
-     "nocar": 2.1,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:10:29",
-    "gate": {
-     "warn": [
-      "area_km2 55105.28497191598",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:27:48",
     "gated": "2026-11-04T05:23:30",
     "shipped": "2026-11-04T13:11:39",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 260.4,
+     "stations": 1.1,
+     "places": 7.5,
+     "routes": 59.9,
+     "merge": 3.1,
+     "everyday": 1.4
+    }
    }
   },
   {
@@ -208638,7 +208691,7 @@
    "id": "vei",
    "name": "Veliky Novgorod",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208717,26 +208770,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-055400",
-    "built": "2026-11-04T06:03:57",
-    "steps": {
-     "build": 66.9,
-     "stations": 0.7,
-     "places": 1.7,
-     "routes": 38.6,
-     "merge": 1.5,
-     "nocar": 1.2,
-     "everyday": 0.8
-    },
-    "gate": {
-     "warn": [
-      "area_km2 54914.75936781134",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:25:04",
     "gated": "2026-11-04T06:13:32",
     "shipped": "2026-11-04T13:11:40",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 246.7,
+     "stations": 1.3,
+     "places": 5.4,
+     "routes": 45.6,
+     "merge": 2.0,
+     "everyday": 1.4
+    }
    }
   },
   {
@@ -208744,7 +208792,7 @@
    "id": "cek",
    "name": "Cherkessk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208803,23 +208851,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 40.0,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 17.9,
-     "merge": 1.9,
-     "nocar": 2.3,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T04:24:21",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:28:37",
     "gated": "2026-11-04T05:23:50",
     "shipped": "2026-11-04T13:11:40",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 191.2,
+     "stations": 1.2,
+     "places": 2.3,
+     "routes": 16.6,
+     "merge": 1.2,
+     "everyday": 1.7
+    }
    }
   },
   {
@@ -208827,7 +208873,7 @@
    "id": "yed",
    "name": "Yeysky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208876,23 +208922,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 112.2,
-     "stations": 1.2,
-     "places": 2.8,
-     "routes": 28.8,
-     "merge": 1.3,
-     "nocar": 1.8,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:04:41",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:45:41",
     "gated": "2026-11-04T05:23:31",
     "shipped": "2026-11-04T13:11:41",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 280.2,
+     "stations": 1.1,
+     "places": 3.9,
+     "routes": 22.5,
+     "merge": 1.3,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -208900,7 +208947,7 @@
    "id": "ors",
    "name": "Orsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -208959,23 +209006,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 63.8,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 32.6,
-     "merge": 3.7,
-     "nocar": 2.0,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T04:04:22",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:48:35",
     "gated": "2026-11-04T05:23:31",
     "shipped": "2026-11-04T13:11:41",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 192.9,
+     "stations": 1.6,
+     "places": 2.7,
+     "routes": 29.6,
+     "merge": 1.3,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -208983,7 +209031,7 @@
    "id": "boy",
    "name": "Botlikhsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209042,25 +209090,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 37.3,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 11.7,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:25:20",
-    "gate": {
-     "warn": [
-      "drive_factor_median 2.325069660277121"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:31:33",
     "gated": "2026-11-04T05:23:50",
     "shipped": "2026-11-04T13:11:42",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 189.3,
+     "stations": 1.1,
+     "places": 2.9,
+     "routes": 12.8,
+     "merge": 0.9,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -209068,7 +209112,7 @@
    "id": "naf",
    "name": "Naro-Fominsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209123,23 +209167,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 60.8,
-     "stations": 1.1,
-     "places": 2.9,
-     "routes": 45.0,
-     "merge": 1.4,
-     "nocar": 2.6,
-     "everyday": 2.0
-    },
-    "built": "2026-11-04T04:04:46",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:57:21",
     "gated": "2026-11-04T05:23:31",
     "shipped": "2026-11-04T13:11:42",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 198.0,
+     "stations": 1.1,
+     "places": 7.6,
+     "routes": 39.9,
+     "merge": 1.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -209230,7 +209275,8 @@
     },
     "gated": "2026-11-04T05:23:53",
     "shipped": "2026-11-04T13:11:43",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -209238,7 +209284,7 @@
    "id": "bez",
    "name": "Berezniki",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209305,27 +209351,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 90.7,
-     "stations": 1.5,
-     "places": 2.7,
-     "routes": 41.0,
-     "merge": 1.9,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:05:41",
-    "gate": {
-     "warn": [
-      "area_km2 74966.05614146637",
-      "top_zone_jobs_share 0.11081491533581928",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:57:31",
     "gated": "2026-11-04T05:23:32",
     "shipped": "2026-11-04T13:11:43",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 211.9,
+     "stations": 1.4,
+     "places": 4.3,
+     "routes": 37.1,
+     "merge": 1.5,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 75976.0577346827",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -209333,7 +209379,7 @@
    "id": "nih",
    "name": "Nizhnevartovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209389,27 +209435,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 210.1,
-     "stations": 1.2,
-     "places": 2.8,
-     "routes": 47.5,
-     "merge": 3.1,
-     "nocar": 2.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:08:23",
-    "gate": {
-     "warn": [
-      "area_km2 147498.28211094727",
-      "osm_land_share 0.8396",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:54:33",
     "gated": "2026-11-04T05:23:32",
     "shipped": "2026-11-04T13:11:44",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 312.0,
+     "stations": 1.2,
+     "places": 2.6,
+     "routes": 37.9,
+     "merge": 1.6,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 147497.99512188564",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -209507,7 +209553,8 @@
     },
     "gated": "2026-11-04T05:23:53",
     "shipped": "2026-11-04T13:11:45",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -209515,7 +209562,7 @@
    "id": "noy",
    "name": "Novomoskovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209572,23 +209619,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 55.1,
-     "stations": 1.5,
-     "places": 2.8,
-     "routes": 28.2,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:05:37",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:52:52",
     "gated": "2026-11-04T05:23:33",
     "shipped": "2026-11-04T13:11:45",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 186.8,
+     "stations": 1.1,
+     "places": 3.9,
+     "routes": 22.8,
+     "merge": 1.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -209596,7 +209644,7 @@
    "id": "bgs",
    "name": "Buguruslan",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209673,26 +209721,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 79.2,
-     "stations": 1.2,
-     "places": 2.9,
-     "routes": 59.4,
-     "merge": 2.4,
-     "nocar": 1.8,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:06:47",
-    "gate": {
-     "warn": [
-      "area_km2 49135.66899764076",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:57:27",
     "gated": "2026-11-04T05:23:33",
     "shipped": "2026-11-04T13:11:46",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 208.0,
+     "stations": 1.2,
+     "places": 4.7,
+     "routes": 55.4,
+     "merge": 2.1,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 49135.661603604036",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -209700,7 +209749,7 @@
    "id": "cbb",
    "name": "Chita",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209749,27 +209798,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 70.9,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 21.7,
-     "merge": 1.1,
-     "nocar": 1.9,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:06:04",
-    "gate": {
-     "warn": [
-      "area_km2 56236.57009017416",
-      "top_zone_jobs_share 0.10904502423757749",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T13:58:24",
     "gated": "2026-11-04T05:23:34",
     "shipped": "2026-11-04T13:11:46",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 205.2,
+     "stations": 1.1,
+     "places": 2.6,
+     "routes": 18.3,
+     "merge": 1.0,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 56236.570060533086",
+      "top_zone_jobs_share 0.13644503362203075",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -209777,7 +209827,7 @@
    "id": "tys",
    "name": "Tayshetsky Rayon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209828,27 +209878,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 129.7,
-     "stations": 1.4,
-     "places": 2.3,
-     "routes": 26.7,
-     "merge": 1.3,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:07:27",
-    "gate": {
-     "warn": [
-      "area_km2 123205.53118914545",
-      "top_zone_jobs_share 0.13286701872888385",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:02:07",
     "gated": "2026-11-04T05:23:34",
     "shipped": "2026-11-04T13:11:47",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 254.2,
+     "stations": 1.1,
+     "places": 3.1,
+     "routes": 23.9,
+     "merge": 1.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 123205.64994882123",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -209856,7 +209906,7 @@
    "id": "nzr",
    "name": "Nazranovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209909,25 +209959,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 31.5,
-     "stations": 0.8,
-     "places": 1.6,
-     "routes": 7.3,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:24:56",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.13352234876322017"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:31:51",
     "gated": "2026-11-04T05:23:51",
     "shipped": "2026-11-04T13:11:47",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 178.6,
+     "stations": 1.2,
+     "places": 2.4,
+     "routes": 7.9,
+     "merge": 1.0,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -209935,7 +209981,7 @@
    "id": "mrs",
    "name": "Murmansk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -209984,26 +210030,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 269.6,
-     "stations": 1.7,
-     "places": 7.3,
-     "routes": 33.1,
-     "merge": 1.5,
-     "nocar": 2.8,
-     "everyday": 1.7
-    },
-    "built": "2026-11-04T04:10:06",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.13601698097742318",
-      "road_snap_median_m 310.9"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:32:05",
     "gated": "2026-11-04T05:23:35",
     "shipped": "2026-11-04T13:11:48",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 393.3,
+     "stations": 1.3,
+     "places": 3.1,
+     "routes": 18.8,
+     "merge": 1.6,
+     "everyday": 1.5
+    }
    }
   },
   {
@@ -210011,7 +210052,7 @@
    "id": "siy",
    "name": "Shipunovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210086,26 +210127,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 143.6,
-     "stations": 1.2,
-     "places": 2.5,
-     "routes": 41.9,
-     "merge": 1.8,
-     "nocar": 2.7,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T04:08:12",
-    "gate": {
-     "warn": [
-      "area_km2 47550.648067311566",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:02:41",
     "gated": "2026-11-04T05:23:35",
     "shipped": "2026-11-04T13:11:48",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 274.0,
+     "stations": 1.2,
+     "places": 2.7,
+     "routes": 31.8,
+     "merge": 1.5,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 47550.62593522634",
+      "top_zone_jobs_share 0.10163522728315738",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -210113,7 +210156,7 @@
    "id": "syz",
    "name": "Syzran",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210168,25 +210211,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 98.4,
-     "stations": 1.0,
-     "places": 3.0,
-     "routes": 31.6,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:07:57",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.10585933201453208"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:01:52",
     "gated": "2026-11-04T05:23:35",
     "shipped": "2026-11-04T13:11:49",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 228.1,
+     "stations": 1.5,
+     "places": 3.7,
+     "routes": 24.2,
+     "merge": 1.0,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210194,7 +210236,7 @@
    "id": "ngi",
    "name": "Noginsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210235,23 +210277,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 41.7,
-     "stations": 1.3,
-     "places": 2.2,
-     "routes": 15.8,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:06:47",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:01:36",
     "gated": "2026-11-04T05:23:36",
     "shipped": "2026-11-04T13:11:50",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 169.5,
+     "stations": 1.0,
+     "places": 3.4,
+     "routes": 14.3,
+     "merge": 0.8,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210259,7 +210302,7 @@
    "id": "bsk",
    "name": "Balashovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210320,23 +210363,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 77.7,
-     "stations": 1.3,
-     "places": 3.3,
-     "routes": 41.9,
-     "merge": 2.7,
-     "nocar": 2.1,
-     "everyday": 1.8
-    },
-    "built": "2026-11-04T04:08:17",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:20:36",
     "gated": "2026-11-04T05:23:36",
     "shipped": "2026-11-04T13:11:50",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 220.2,
+     "stations": 1.1,
+     "places": 3.6,
+     "routes": 31.8,
+     "merge": 1.3,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210344,7 +210388,7 @@
    "id": "yee",
    "name": "Yelets",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210407,23 +210451,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 61.6,
-     "stations": 1.5,
-     "places": 2.6,
-     "routes": 50.3,
-     "merge": 2.7,
-     "nocar": 2.4,
-     "everyday": 1.5
-    },
-    "built": "2026-11-04T04:08:51",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:20:20",
     "gated": "2026-11-04T05:23:37",
     "shipped": "2026-11-04T13:11:51",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 196.8,
+     "stations": 1.1,
+     "places": 5.4,
+     "routes": 36.5,
+     "merge": 1.2,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210431,7 +210476,7 @@
    "id": "buv",
    "name": "Budyonnovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210480,23 +210525,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 35.1,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 24.0,
-     "merge": 1.1,
-     "nocar": 1.2,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:25:27",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:35:12",
     "gated": "2026-11-04T05:23:51",
     "shipped": "2026-11-04T13:11:51",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 180.4,
+     "stations": 1.1,
+     "places": 2.1,
+     "routes": 29.6,
+     "merge": 2.3,
+     "everyday": 1.7
+    }
    }
   },
   {
@@ -210504,7 +210547,7 @@
    "id": "bch",
    "name": "Belorechensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210551,23 +210594,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 44.3,
-     "stations": 1.8,
-     "places": 3.5,
-     "routes": 21.1,
-     "merge": 1.1,
-     "nocar": 2.0,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T04:08:05",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:05:14",
     "gated": "2026-11-04T05:23:37",
     "shipped": "2026-11-04T13:11:52",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 163.3,
+     "stations": 1.3,
+     "places": 2.6,
+     "routes": 15.2,
+     "merge": 1.0,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10821753967492151"
+     ]
+    }
    }
   },
   {
@@ -210575,7 +210621,7 @@
    "id": "kst",
    "name": "Kostroma",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210630,24 +210676,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 55.3,
-     "stations": 1.4,
-     "places": 3.2,
-     "routes": 25.8,
-     "merge": 1.6,
-     "nocar": 3.6,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T04:08:43",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:36",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:05:53",
     "gated": "2026-11-04T05:53:04",
     "shipped": "2026-11-04T13:11:52",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 168.7,
+     "stations": 0.9,
+     "places": 2.7,
+     "routes": 16.0,
+     "merge": 1.0,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210655,7 +210701,7 @@
    "id": "sec",
    "name": "Sergiyevsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210726,24 +210772,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 80.8,
-     "stations": 1.6,
-     "places": 3.2,
-     "routes": 60.8,
-     "merge": 3.0,
-     "nocar": 3.0,
-     "everyday": 2.3
-    },
-    "built": "2026-11-04T04:10:03",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:37",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:08:59",
     "gated": "2026-11-04T05:53:05",
     "shipped": "2026-11-04T13:11:53",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 183.6,
+     "stations": 1.0,
+     "places": 3.7,
+     "routes": 32.8,
+     "merge": 1.1,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -210751,7 +210797,7 @@
    "id": "pto",
    "name": "Petroskoi District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210804,28 +210850,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 444.4,
-     "stations": 1.3,
-     "places": 2.8,
-     "routes": 41.2,
-     "merge": 1.8,
-     "nocar": 2.2,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:16:14",
-    "gate": {
-     "warn": [
-      "area_km2 51993.19270330618",
-      "top_zone_jobs_share 0.14662290566352257",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:37",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:45:27",
     "gated": "2026-11-04T05:53:19",
     "shipped": "2026-11-04T13:11:53",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 993.7,
+     "stations": 1.3,
+     "places": 7.2,
+     "routes": 52.4,
+     "merge": 1.5,
+     "everyday": 1.2
+    }
    }
   },
   {
@@ -210833,7 +210872,7 @@
    "id": "skh",
    "name": "Shakhunya Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -210931,27 +210970,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 115.7,
-     "stations": 2.0,
-     "places": 4.1,
-     "routes": 69.6,
-     "merge": 2.4,
-     "nocar": 2.0,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:11:23",
-    "gate": {
-     "warn": [
-      "area_km2 72267.07482457448",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:38",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:10:19",
     "gated": "2026-11-04T05:53:05",
     "shipped": "2026-11-04T13:11:54",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 205.3,
+     "stations": 1.1,
+     "places": 5.7,
+     "routes": 49.2,
+     "merge": 1.9,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": [
+      "area_km2 72267.08408173975",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -210959,7 +210998,7 @@
    "id": "kmy",
    "name": "Kamyshin",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211014,24 +211053,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 79.0,
-     "stations": 2.0,
-     "places": 6.2,
-     "routes": 43.0,
-     "merge": 2.0,
-     "nocar": 1.8,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:10:29",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:38",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:12:32",
     "gated": "2026-11-04T05:53:11",
     "shipped": "2026-11-04T13:11:54",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 175.8,
+     "stations": 1.0,
+     "places": 2.8,
+     "routes": 29.7,
+     "merge": 1.3,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -211039,7 +211078,7 @@
    "id": "tga",
    "name": "Taganrog City District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211082,24 +211121,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 56.1,
-     "stations": 2.0,
-     "places": 3.9,
-     "routes": 17.6,
-     "merge": 5.1,
-     "nocar": 2.9,
-     "everyday": 1.6
-    },
-    "built": "2026-11-04T04:09:44",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:39",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:13:24",
     "gated": "2026-11-04T05:53:12",
     "shipped": "2026-11-04T13:11:55",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 167.1,
+     "stations": 1.0,
+     "places": 2.4,
+     "routes": 10.7,
+     "merge": 1.0,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -211171,7 +211210,8 @@
     },
     "gated": "2026-11-04T05:23:54",
     "shipped": "2026-11-04T13:11:55",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -211179,7 +211219,7 @@
    "id": "olh",
    "name": "Olhava District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211226,24 +211266,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 181.4,
-     "stations": 1.4,
-     "places": 2.5,
-     "routes": 30.1,
-     "merge": 1.5,
-     "nocar": 2.0,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:11:59",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:39",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:37:43",
     "gated": "2026-11-04T05:53:20",
     "shipped": "2026-11-04T13:11:56",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 304.5,
+     "stations": 1.1,
+     "places": 3.2,
+     "routes": 24.4,
+     "merge": 1.1,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -211326,7 +211363,7 @@
    "id": "uzh",
    "name": "Uzhursky Rayon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211387,24 +211424,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 88.5,
-     "stations": 2.2,
-     "places": 4.4,
-     "routes": 30.1,
-     "merge": 1.3,
-     "nocar": 1.9,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:10:34",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:40",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:16:35",
     "gated": "2026-11-04T05:53:15",
     "shipped": "2026-11-04T13:11:57",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 209.0,
+     "stations": 1.1,
+     "places": 6.4,
+     "routes": 21.8,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -211412,7 +211449,7 @@
    "id": "nvo",
    "name": "Novolyalinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211469,28 +211506,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 90.1,
-     "stations": 1.4,
-     "places": 3.1,
-     "routes": 20.9,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:10:44",
-    "gate": {
-     "warn": [
-      "area_km2 75038.63431507762",
-      "top_zone_jobs_share 0.1061530183218742",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:40",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:17:21",
     "gated": "2026-11-04T05:53:06",
     "shipped": "2026-11-04T13:11:58",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 213.3,
+     "stations": 1.1,
+     "places": 2.2,
+     "routes": 16.5,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "area_km2 75038.62991434237",
+      "top_zone_jobs_share 0.1180050224604664",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -211498,7 +211535,7 @@
    "id": "krt",
    "name": "Karasuksky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211563,29 +211600,29 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 107.7,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 58.6,
-     "merge": 3.7,
-     "nocar": 2.0,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:11:49",
-    "gate": {
-     "warn": [
-      "area_km2 46712.28478403991",
-      "drive_factor_median 2.0841789734955687",
-      "road_snap_median_m 880.9",
-      "fleet_range 2"
-     ]
-    },
-    "parked": "2026-11-04T05:13:41",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:38:45",
     "gated": "2026-11-04T05:53:15",
     "shipped": "2026-11-04T13:11:58",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 271.7,
+     "stations": 1.4,
+     "places": 3.4,
+     "routes": 57.3,
+     "merge": 3.7,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": [
+      "area_km2 46711.922954560934",
+      "drive_factor_median 2.0841789734955687",
+      "road_snap_median_m 881.0",
+      "fleet_range 2"
+     ]
+    }
    }
   },
   {
@@ -211593,7 +211630,7 @@
    "id": "glz",
    "name": "Glazov",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211658,28 +211695,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 76.2,
-     "stations": 1.3,
-     "places": 2.7,
-     "routes": 42.5,
-     "merge": 1.6,
-     "nocar": 1.9,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:11:54",
-    "gate": {
-     "warn": [
-      "area_km2 50557.96334684958",
-      "top_zone_jobs_share 0.11707798467813581",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:41",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:38:11",
     "gated": "2026-11-04T05:53:06",
     "shipped": "2026-11-04T13:11:59",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 252.8,
+     "stations": 1.3,
+     "places": 4.3,
+     "routes": 44.4,
+     "merge": 1.6,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": [
+      "area_km2 50557.97574000485",
+      "top_zone_jobs_share 0.13408033056422375",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -211687,7 +211724,7 @@
    "id": "syk",
    "name": "Syktyvkar Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211738,27 +211775,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 96.1,
-     "stations": 1.2,
-     "places": 2.4,
-     "routes": 23.4,
-     "merge": 1.3,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:12:13",
-    "gate": {
-     "warn": [
-      "area_km2 87324.16700179002",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:42",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:07:44",
     "gated": "2026-11-04T05:53:20",
     "shipped": "2026-11-04T13:11:59",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 226.7,
+     "stations": 1.3,
+     "places": 3.7,
+     "routes": 21.7,
+     "merge": 1.1,
+     "everyday": 1.0
+    }
    }
   },
   {
@@ -211766,7 +211797,7 @@
    "id": "isi",
    "name": "Ishimsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211827,28 +211858,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 70.4,
-     "stations": 1.7,
-     "places": 7.4,
-     "routes": 34.5,
-     "merge": 1.9,
-     "nocar": 1.8,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:12:07",
-    "gate": {
-     "warn": [
-      "area_km2 59445.79965113261",
-      "top_zone_jobs_share 0.1380545434577628",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:42",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:24:12",
     "gated": "2026-11-04T05:53:06",
     "shipped": "2026-11-04T13:12:00",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 188.9,
+     "stations": 1.0,
+     "places": 6.9,
+     "routes": 30.3,
+     "merge": 1.9,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 59445.8133786449",
+      "top_zone_jobs_share 0.15850904670235194",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -211930,7 +211961,8 @@
     },
     "reason": "build failed: ile \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 749, in state_units\n    st = load_state()\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\plan_sources.py\", line 579, in load_state\n    with open(WORK / \"state.pkl\", \"rb\") as f:\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\worldplan\\\\state.pkl'",
     "parked": "2026-12-07T15:08:21",
-    "rebuilt_from": "parked"
+    "rebuilt_from": "parked",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -211938,7 +211970,7 @@
    "id": "ryi",
    "name": "Rybinsky Rayon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -211997,26 +212029,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 56.8,
-     "stations": 1.2,
-     "places": 2.6,
-     "routes": 20.0,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:11:56",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.15547565570953442"
-     ]
-    },
-    "parked": "2026-11-04T05:13:43",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:24:12",
     "gated": "2026-11-04T05:53:16",
     "shipped": "2026-11-04T13:12:01",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 189.2,
+     "stations": 1.1,
+     "places": 2.7,
+     "routes": 18.9,
+     "merge": 1.2,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -212024,7 +212054,7 @@
    "id": "kuv",
    "name": "Kuybyshevsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212081,29 +212111,29 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:29:35",
+    "gated": "2026-11-04T05:53:16",
+    "shipped": "2026-11-04T13:12:01",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 102.0,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 41.6,
-     "merge": 2.4,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 271.9,
+     "stations": 1.5,
+     "places": 3.5,
+     "routes": 40.4,
+     "merge": 2.3,
+     "everyday": 1.3
     },
-    "built": "2026-11-04T04:13:05",
     "gate": {
      "warn": [
-      "area_km2 84192.7222882555",
-      "top_zone_jobs_share 0.11045006905582573",
+      "area_km2 84192.58031313517",
+      "top_zone_jobs_share 0.13926420681066845",
       "road_snap_median_m 318.8",
       "fleet_range 1"
      ]
-    },
-    "parked": "2026-11-04T05:13:43",
-    "gated": "2026-11-04T05:53:16",
-    "shipped": "2026-11-04T13:12:01",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -212111,7 +212141,7 @@
    "id": "lgk",
    "name": "Lagansky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212176,30 +212206,29 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 72.5,
-     "stations": 1.2,
-     "places": 2.6,
-     "routes": 41.0,
-     "merge": 2.0,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:12:38",
-    "gate": {
-     "warn": [
-      "area_km2 66054.68016974886",
-      "top_zone_jobs_share 0.11052033956929315",
-      "drive_factor_median 2.0200555277086965",
-      "road_snap_median_m 721.4",
-      "fleet_range 2"
-     ]
-    },
-    "parked": "2026-11-04T05:13:44",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:29:22",
     "gated": "2026-11-04T05:53:12",
     "shipped": "2026-11-04T13:12:02",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 261.4,
+     "stations": 1.4,
+     "places": 3.8,
+     "routes": 37.5,
+     "merge": 2.1,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "area_km2 67193.41437744936",
+      "top_zone_jobs_share 0.1575402994917029",
+      "road_snap_median_m 720.7",
+      "fleet_range 2"
+     ]
+    }
    }
   },
   {
@@ -212207,7 +212236,7 @@
    "id": "svt",
    "name": "Sovetsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212250,29 +212279,29 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:36:30",
+    "gated": "2026-11-04T05:53:07",
+    "shipped": "2026-11-04T13:12:02",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 177.5,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 28.2,
-     "merge": 1.3,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 373.3,
+     "stations": 2.9,
+     "places": 4.4,
+     "routes": 39.2,
+     "merge": 2.1,
+     "everyday": 3.2
     },
-    "built": "2026-11-04T04:14:19",
     "gate": {
      "warn": [
-      "area_km2 85019.77581067767",
-      "top_zone_jobs_share 0.12150331012394891",
+      "area_km2 85019.79250226483",
+      "top_zone_jobs_share 0.13285924784414582",
       "road_snap_median_m 302.7",
       "fleet_range 1"
      ]
-    },
-    "parked": "2026-11-04T05:13:44",
-    "gated": "2026-11-04T05:53:07",
-    "shipped": "2026-11-04T13:12:02",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -212280,7 +212309,7 @@
    "id": "vyb",
    "name": "Vyborgsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212319,26 +212348,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 197.7,
-     "stations": 1.4,
-     "places": 2.6,
-     "routes": 30.4,
-     "merge": 1.3,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:15:21",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1203167261223637"
-     ]
-    },
-    "parked": "2026-11-04T05:13:45",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:03:26",
     "gated": "2026-11-04T05:53:20",
     "shipped": "2026-11-04T13:12:03",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 389.4,
+     "stations": 1.4,
+     "places": 5.2,
+     "routes": 33.2,
+     "merge": 1.5,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -212346,7 +212370,7 @@
    "id": "try",
    "name": "Troitsky district",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212395,24 +212419,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 46.0,
-     "stations": 1.3,
-     "places": 2.0,
-     "routes": 21.8,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:13:06",
-    "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-04T05:13:45",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:34:04",
     "gated": "2026-11-04T05:53:07",
     "shipped": "2026-11-04T13:12:03",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 232.6,
+     "stations": 1.4,
+     "places": 3.0,
+     "routes": 27.1,
+     "merge": 1.7,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.11783283574549787"
+     ]
+    }
    }
   },
   {
@@ -212420,7 +212446,7 @@
    "id": "dzn",
    "name": "Dzun-Khemchiksky Kozhuun",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212485,28 +212511,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 78.9,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 14.5,
-     "merge": 0.9,
-     "nocar": 1.4,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:13:36",
-    "gate": {
-     "warn": [
-      "area_km2 69996.87820941504",
-      "top_zone_jobs_share 0.1261489309570864",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:46",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:39:14",
     "gated": "2026-11-04T05:53:16",
     "shipped": "2026-11-04T13:12:04",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 284.0,
+     "stations": 1.5,
+     "places": 4.1,
+     "routes": 14.9,
+     "merge": 1.1,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": [
+      "area_km2 69997.99023584923",
+      "top_zone_jobs_share 0.1299191214912559",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -212583,7 +212609,7 @@
    "id": "nii",
    "name": "Nizhneingashsky Rayon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212650,26 +212676,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-055400",
-    "built": "2026-11-04T06:08:52",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:41:16",
+    "gated": "2026-11-04T06:13:32",
+    "shipped": "2026-11-04T13:12:05",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 51.9,
-     "stations": 0.7,
-     "places": 1.8,
-     "routes": 16.7,
-     "merge": 0.6,
-     "nocar": 1.0,
-     "everyday": 0.6
+     "build": 251.9,
+     "stations": 1.1,
+     "places": 4.6,
+     "routes": 24.1,
+     "merge": 0.9,
+     "everyday": 1.1
     },
     "gate": {
      "warn": [
-      "area_km2 93569.33110437526",
+      "area_km2 93569.3058317355",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-04T06:13:32",
-    "shipped": "2026-11-04T13:12:05",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -212677,7 +212704,7 @@
    "id": "ksn",
    "name": "Krasnokamsk District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212728,26 +212755,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 50.6,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 28.9,
-     "merge": 1.3,
-     "nocar": 1.8,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:13:27",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1536599367804476"
-     ]
-    },
-    "parked": "2026-11-04T05:13:46",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:57:45",
     "gated": "2026-11-04T05:53:08",
     "shipped": "2026-11-04T13:12:06",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 264.5,
+     "stations": 1.1,
+     "places": 5.2,
+     "routes": 25.3,
+     "merge": 1.0,
+     "everyday": 1.0
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.13295499801036395"
+     ]
+    }
    }
   },
   {
@@ -212755,7 +212782,7 @@
    "id": "bzi",
    "name": "Borzinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212810,28 +212837,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 56.8,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 22.1,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:13:35",
-    "gate": {
-     "warn": [
-      "area_km2 63012.72369366033",
-      "top_zone_jobs_share 0.14491578794113658",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:47",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:02:12",
     "gated": "2026-11-04T05:53:17",
     "shipped": "2026-11-04T13:12:06",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 535.4,
+     "stations": 1.5,
+     "places": 3.8,
+     "routes": 20.5,
+     "merge": 3.0,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": [
+      "area_km2 63012.72431602579",
+      "top_zone_jobs_share 0.15884252706249827",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -212839,7 +212866,7 @@
    "id": "kme",
    "name": "Kamensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212900,26 +212927,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:43:59",
+    "gated": "2026-11-04T05:53:17",
+    "shipped": "2026-11-04T13:12:07",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 104.4,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 32.1,
-     "merge": 1.8,
-     "nocar": 1.8,
-     "everyday": 1.2
+     "build": 236.2,
+     "stations": 1.8,
+     "places": 3.9,
+     "routes": 37.7,
+     "merge": 1.7,
+     "everyday": 1.4
     },
-    "built": "2026-11-04T04:14:38",
     "gate": {
      "warn": [
       "drive_factor_median 2.0518667734879767"
      ]
-    },
-    "parked": "2026-11-04T05:13:47",
-    "gated": "2026-11-04T05:53:17",
-    "shipped": "2026-11-04T13:12:07",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -212927,7 +212954,7 @@
    "id": "src",
    "name": "Serpukhovsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -212970,26 +212997,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 33.3,
-     "stations": 1.3,
-     "places": 2.1,
-     "routes": 12.4,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:13:32",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11994622808472105"
-     ]
-    },
-    "parked": "2026-11-04T05:13:48",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:44:38",
     "gated": "2026-11-04T05:53:08",
     "shipped": "2026-11-04T13:12:07",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 182.1,
+     "stations": 1.4,
+     "places": 2.7,
+     "routes": 11.1,
+     "merge": 1.0,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.12346400316028464"
+     ]
+    }
    }
   },
   {
@@ -212997,7 +213024,7 @@
    "id": "knh",
    "name": "Kantalahti District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213046,25 +213073,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 208.3,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 15.1,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:16:56",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11164157888440204"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:48:28",
     "gated": "2026-11-04T05:23:38",
     "shipped": "2026-11-04T13:12:08",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 344.1,
+     "stations": 1.1,
+     "places": 2.2,
+     "routes": 13.8,
+     "merge": 1.0,
+     "everyday": 1.2
+    }
    }
   },
   {
@@ -213142,7 +213165,7 @@
    "id": "jac",
    "name": "Jaama District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213183,23 +213206,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 67.2,
-     "stations": 1.2,
-     "places": 2.3,
-     "routes": 13.4,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:14:56",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:49:15",
     "gated": "2026-11-04T05:23:39",
     "shipped": "2026-11-04T13:12:09",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 208.4,
+     "stations": 1.2,
+     "places": 2.5,
+     "routes": 11.4,
+     "merge": 0.9,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -213207,7 +213228,7 @@
    "id": "tvr",
    "name": "Tavrichesky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213260,23 +213281,24 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 48.0,
-     "stations": 1.0,
-     "places": 2.1,
-     "routes": 30.8,
-     "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:14:59",
-    "gate": {
-     "warn": []
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:47:50",
     "gated": "2026-11-04T05:23:39",
     "shipped": "2026-11-04T13:12:09",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 197.8,
+     "stations": 1.9,
+     "places": 3.5,
+     "routes": 24.0,
+     "merge": 1.0,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -213284,7 +213306,7 @@
    "id": "iss",
    "name": "Isilkulsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213333,27 +213355,33 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 47.3,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 39.2,
-     "merge": 1.4,
-     "nocar": 1.7,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:15:09",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1984013472064196",
-      "road_snap_median_m 452.1",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:48:42",
     "gated": "2026-11-04T05:23:40",
     "shipped": "2026-11-04T13:12:10",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 200.4,
+     "stations": 0.9,
+     "places": 2.6,
+     "routes": 36.2,
+     "merge": 1.4,
+     "everyday": 1.1
+    },
+    "reason": "gate: top_zone_jobs_share 0.23937127880533063 at [71.2687, 54.9119]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.23937127880533063 at [71.2687, 54.9119]"
+     ],
+     "warn": [
+      "road_snap_median_m 452.1",
+      "fleet_range 2"
+     ]
+    },
+    "parked": "2026-12-08T15:05:42",
+    "ran_on": "90e49b759dc2d9fe"
    }
   },
   {
@@ -213361,7 +213389,7 @@
    "id": "tsk",
    "name": "Tarsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213414,28 +213442,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 58.1,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 23.2,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:15:06",
-    "gate": {
-     "warn": [
-      "area_km2 62844.40877804029",
-      "top_zone_jobs_share 0.21527655490317482",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:51",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:51:53",
     "gated": "2026-11-04T05:53:18",
     "shipped": "2026-11-04T13:12:10",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 198.5,
+     "stations": 1.5,
+     "places": 4.3,
+     "routes": 34.3,
+     "merge": 1.4,
+     "everyday": 1.5
+    },
+    "gate": {
+     "warn": [
+      "area_km2 62844.40877183086",
+      "top_zone_jobs_share 0.23262808246403666",
+      "fleet_range 2"
+     ]
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -213446,7 +213474,7 @@
    "id": "vey",
    "name": "Velikoustyugsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213497,26 +213525,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 57.9,
-     "stations": 1.1,
-     "places": 2.3,
-     "routes": 22.2,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:15:24",
-    "gate": {
-     "warn": [
-      "area_km2 52780.440101334905",
-      "fleet_range 2"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:51:54",
     "gated": "2026-11-04T05:23:40",
     "shipped": "2026-11-04T13:12:11",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 179.3,
+     "stations": 1.1,
+     "places": 3.1,
+     "routes": 18.9,
+     "merge": 1.0,
+     "everyday": 1.1
+    }
    }
   },
   {
@@ -213524,7 +213547,7 @@
    "id": "nik",
    "name": "Nizhneudinsky Rayon",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213567,27 +213590,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 75.0,
-     "stations": 1.4,
-     "places": 2.5,
-     "routes": 17.4,
-     "merge": 1.0,
-     "nocar": 1.6,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:16:00",
-    "gate": {
-     "warn": [
-      "area_km2 74595.88309403736",
-      "top_zone_jobs_share 0.13245921734649357",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:53:17",
     "gated": "2026-11-04T05:23:41",
     "shipped": "2026-11-04T13:12:12",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 231.7,
+     "stations": 1.4,
+     "places": 3.1,
+     "routes": 32.5,
+     "merge": 2.4,
+     "everyday": 1.4
+    },
+    "gate": {
+     "warn": [
+      "area_km2 74595.85652453518",
+      "top_zone_jobs_share 0.13717156085020388",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -213660,7 +213684,8 @@
     },
     "gated": "2026-11-04T05:23:55",
     "shipped": "2026-11-04T13:12:12",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -213668,7 +213693,7 @@
    "id": "sld",
    "name": "Shilkinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213715,27 +213740,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:56:32",
+    "gated": "2026-11-04T05:23:41",
+    "shipped": "2026-11-04T13:12:13",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 46.2,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 15.7,
-     "merge": 1.2,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 251.0,
+     "stations": 1.4,
+     "places": 2.7,
+     "routes": 16.9,
+     "merge": 1.3,
+     "everyday": 1.6
     },
-    "built": "2026-11-04T04:15:49",
     "gate": {
      "warn": [
       "area_km2 49574.509288493864",
-      "top_zone_jobs_share 0.14121808118935092",
+      "top_zone_jobs_share 0.14781999829815648",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-04T05:23:41",
-    "shipped": "2026-11-04T13:12:13",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -213818,7 +213844,8 @@
     },
     "gated": "2026-11-04T05:23:56",
     "shipped": "2026-11-04T13:12:13",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -213898,7 +213925,8 @@
     },
     "gated": "2026-11-04T05:23:56",
     "shipped": "2026-11-04T13:12:14",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -213906,7 +213934,7 @@
    "id": "ktc",
    "name": "Kotlassky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -213951,25 +213979,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 55.6,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 15.7,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.2
-    },
-    "built": "2026-11-04T04:16:17",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.1469704689861739"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:52:24",
     "gated": "2026-11-04T05:23:41",
     "shipped": "2026-11-04T13:12:14",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 170.1,
+     "stations": 1.0,
+     "places": 2.1,
+     "routes": 12.4,
+     "merge": 0.9,
+     "everyday": 1.2
+    }
    }
   },
   {
@@ -213977,7 +214001,7 @@
    "id": "ukh",
    "name": "Ukhta Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214016,25 +214040,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 46.0,
-     "stations": 1.3,
-     "places": 1.9,
-     "routes": 16.5,
-     "merge": 1.1,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:16:11",
-    "gate": {
-     "warn": [
-      "road_snap_median_m 303.5"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:55:16",
     "gated": "2026-11-04T05:23:42",
     "shipped": "2026-11-04T13:12:15",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 180.3,
+     "stations": 1.0,
+     "places": 1.9,
+     "routes": 14.3,
+     "merge": 1.1,
+     "everyday": 1.3
+    }
    }
   },
   {
@@ -214042,7 +214062,7 @@
    "id": "kkm",
    "name": "Kukmorsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214085,25 +214105,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 39.6,
-     "stations": 1.3,
-     "places": 2.0,
-     "routes": 16.6,
-     "merge": 1.0,
-     "nocar": 1.7,
-     "everyday": 1.3
-    },
-    "built": "2026-11-04T04:16:11",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.11944475996111932"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T14:57:39",
     "gated": "2026-11-04T05:23:42",
     "shipped": "2026-11-04T13:12:15",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 238.3,
+     "stations": 1.4,
+     "places": 3.7,
+     "routes": 14.9,
+     "merge": 0.9,
+     "everyday": 1.1
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.12611298367213272"
+     ]
+    }
    }
   },
   {
@@ -214111,7 +214132,7 @@
    "id": "okt",
    "name": "Oktyabrsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "parked",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214154,26 +214175,30 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 65.4,
-     "stations": 1.2,
-     "places": 2.0,
-     "routes": 14.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:16:37",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.16624090682453022",
-      "osm_land_share 0.805"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:13:01",
     "gated": "2026-11-04T05:23:43",
     "shipped": "2026-11-04T13:12:16",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 246.0,
+     "stations": 1.2,
+     "places": 3.1,
+     "routes": 17.4,
+     "merge": 1.6,
+     "everyday": 2.3
+    },
+    "reason": "gate: top_zone_jobs_share 0.22429612216814376 at [65.442, 62.1425]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.22429612216814376 at [65.442, 62.1425]"
+     ],
+     "warn": []
+    },
+    "parked": "2026-12-08T16:15:02",
+    "ran_on": "e8d0acf7d31ff119"
    }
   },
   {
@@ -214181,7 +214206,7 @@
    "id": "akh",
    "name": "Akhtubinsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214222,27 +214247,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:12:29",
+    "gated": "2026-11-04T05:23:43",
+    "shipped": "2026-11-04T13:12:16",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 41.3,
-     "stations": 1.3,
-     "places": 2.0,
-     "routes": 14.3,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.2
+     "build": 220.9,
+     "stations": 1.2,
+     "places": 2.2,
+     "routes": 13.9,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-11-04T04:16:26",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14490011661988428",
+      "top_zone_jobs_share 0.15574749939771562",
       "road_snap_median_m 425.7",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-04T05:23:43",
-    "shipped": "2026-11-04T13:12:16",
-    "rebuilt_from": "shipped"
+    }
    }
   },
   {
@@ -214250,7 +214276,7 @@
    "id": "tbo",
    "name": "Tobolsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214289,25 +214315,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-055400",
-    "built": "2026-11-04T06:12:45",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:01:42",
+    "gated": "2026-11-04T06:13:33",
+    "shipped": "2026-11-04T13:12:17",
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
     "steps": {
-     "build": 27.3,
-     "stations": 0.6,
-     "places": 1.1,
-     "routes": 6.7,
-     "merge": 0.5,
-     "nocar": 1.0,
-     "everyday": 0.6
+     "build": 215.4,
+     "stations": 1.6,
+     "places": 3.6,
+     "routes": 12.0,
+     "merge": 1.1,
+     "everyday": 1.3
     },
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.20175656115501214"
+      "top_zone_jobs_share 0.22872520483316824",
+      "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-04T06:13:33",
-    "shipped": "2026-11-04T13:12:17",
-    "rebuilt_from": "shipped"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -214318,7 +214346,7 @@
    "id": "kre",
    "name": "Krasnokamensky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214363,25 +214391,26 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 47.6,
-     "stations": 1.1,
-     "places": 1.8,
-     "routes": 12.7,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.1
-    },
-    "built": "2026-11-04T04:16:53",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.14035023791211249"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:05:57",
     "gated": "2026-11-04T05:23:44",
     "shipped": "2026-11-04T13:12:17",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 234.0,
+     "stations": 1.4,
+     "places": 2.7,
+     "routes": 12.3,
+     "merge": 0.9,
+     "everyday": 1.2
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.13204291007734706"
+     ]
+    }
    }
   },
   {
@@ -214389,7 +214418,7 @@
    "id": "vex",
    "name": "Velsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214434,28 +214463,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 63.0,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 17.3,
-     "merge": 0.8,
-     "nocar": 1.2,
-     "everyday": 0.9
-    },
-    "built": "2026-11-04T04:17:17",
-    "gate": {
-     "warn": [
-      "area_km2 61988.955819954805",
-      "top_zone_jobs_share 0.2000791790181146",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:56",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:56:11",
     "gated": "2026-11-04T05:53:21",
     "shipped": "2026-11-04T13:12:18",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 197.8,
+     "stations": 1.3,
+     "places": 3.0,
+     "routes": 21.0,
+     "merge": 1.2,
+     "everyday": 1.3
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell"
@@ -214466,7 +214488,7 @@
    "id": "sez",
    "name": "Segezhsky District",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214511,27 +214533,21 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 397.7,
-     "stations": 0.8,
-     "places": 1.7,
-     "routes": 22.3,
-     "merge": 0.8,
-     "nocar": 1.1,
-     "everyday": 0.7
-    },
-    "built": "2026-11-04T04:23:07",
-    "gate": {
-     "warn": [
-      "area_km2 63574.820271042045",
-      "top_zone_jobs_share 0.18741962452850708",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T16:11:04",
     "gated": "2026-11-04T05:23:44",
     "shipped": "2026-11-04T13:12:18",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 908.9,
+     "stations": 1.2,
+     "places": 4.1,
+     "routes": 29.9,
+     "merge": 1.1,
+     "everyday": 1.0
+    }
    }
   },
   {
@@ -214539,7 +214555,7 @@
    "id": "kny",
    "name": "Khanty-Mansiysk Urban Okrug",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214578,28 +214594,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 129.8,
-     "stations": 0.8,
-     "places": 1.4,
-     "routes": 20.0,
-     "merge": 0.9,
-     "nocar": 1.3,
-     "everyday": 0.8
-    },
-    "built": "2026-11-04T04:18:48",
-    "gate": {
-     "warn": [
-      "area_km2 46205.17426059752",
-      "top_zone_jobs_share 0.12202826525405151",
-      "osm_land_share 0.8983",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:08:15",
     "gated": "2026-11-04T05:23:45",
     "shipped": "2026-11-04T13:12:19",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 323.6,
+     "stations": 1.2,
+     "places": 2.3,
+     "routes": 31.0,
+     "merge": 1.6,
+     "everyday": 1.7
+    },
+    "gate": {
+     "warn": [
+      "area_km2 46205.18353996519",
+      "top_zone_jobs_share 0.15195722529130368",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -214607,7 +214623,7 @@
    "id": "nyb",
    "name": "Noyabrsk",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214644,28 +214660,28 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 34.5,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 5.3,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.0
-    },
-    "built": "2026-11-04T04:16:59",
-    "gate": {
-     "warn": [
-      "top_zone_jobs_share 0.2235059032545162",
-      "mean_commute_km 2.998369121533426",
-      "fleet_range 1"
-     ]
-    },
-    "parked": "2026-11-04T05:13:57",
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:09:29",
     "gated": "2026-11-04T05:53:08",
     "shipped": "2026-11-04T13:12:20",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 191.9,
+     "stations": 1.4,
+     "places": 2.7,
+     "routes": 9.7,
+     "merge": 1.6,
+     "everyday": 2.3
+    },
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.30680446392378213",
+      "mean_commute_km 2.793783495518975",
+      "fleet_range 2"
+     ]
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one town in its countryside: its centre is the zone's top job cell",
@@ -214677,7 +214693,7 @@
    "id": "xaa",
    "name": "Нижнеилимский район",
    "kind": "zone",
-   "status": "planned",
+   "status": "built",
    "region": "europe",
    "countries": [
     "RUS"
@@ -214716,26 +214732,27 @@
     "rebuilt_for": "T-5657"
    },
    "run": {
-    "run_batch": "20261104-024516",
-    "steps": {
-     "build": 53.7,
-     "stations": 0.8,
-     "places": 1.5,
-     "routes": 13.2,
-     "merge": 0.6,
-     "nocar": 1.1,
-     "everyday": 0.7
-    },
-    "built": "2026-11-04T04:17:27",
-    "gate": {
-     "warn": [
-      "area_km2 53538.05189831543",
-      "fleet_range 1"
-     ]
-    },
+    "run_batch": "20261208-102238",
+    "built": "2026-12-08T15:12:35",
     "gated": "2026-11-04T05:23:45",
     "shipped": "2026-11-04T13:12:20",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238",
+    "again": "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+    "steps": {
+     "build": 234.5,
+     "stations": 1.3,
+     "places": 2.5,
+     "routes": 17.1,
+     "merge": 1.0,
+     "everyday": 1.3
+    },
+    "gate": {
+     "warn": [
+      "area_km2 53538.037868237065",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -253272,7 +253289,8 @@
     },
     "gated": "2026-11-04T20:34:01",
     "shipped": "2026-11-04T22:20:07",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -253397,7 +253415,8 @@
     },
     "gated": "2026-11-04T20:34:02",
     "shipped": "2026-11-04T22:20:08",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {
@@ -253638,7 +253657,8 @@
     },
     "gated": "2026-11-04T20:34:02",
     "shipped": "2026-11-04T22:20:08",
-    "rebuilt_from": "shipped"
+    "rebuilt_from": "shipped",
+    "claim": "20261208-102238"
    }
   },
   {

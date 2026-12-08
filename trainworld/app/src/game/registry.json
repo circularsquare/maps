@@ -36330,6 +36330,602 @@
       {
         "name": "Kýpros",
         "regionName": "Kýpros region"
+      },
+      {
+        "name": "Moscow",
+        "regionName": "Moscow region"
+      },
+      {
+        "name": "Novosibirsk",
+        "regionName": "Novosibirsk region"
+      },
+      {
+        "name": "Yekaterinburg",
+        "regionName": "Yekaterinburg region"
+      },
+      {
+        "name": "Volgograd",
+        "regionName": "Volgograd region"
+      },
+      {
+        "name": "Nizhny Novgorod",
+        "regionName": "Nizhny Novgorod region"
+      },
+      {
+        "name": "Samara",
+        "regionName": "Samara region"
+      },
+      {
+        "name": "Rostov-on-Don",
+        "regionName": "Rostov-on-Don region"
+      },
+      {
+        "name": "Chelyabinsk",
+        "regionName": "Chelyabinsk region"
+      },
+      {
+        "name": "Kazan",
+        "regionName": "Kazan region"
+      },
+      {
+        "name": "Voronezh",
+        "regionName": "Voronezh region"
+      },
+      {
+        "name": "Omsk",
+        "regionName": "Omsk region"
+      },
+      {
+        "name": "Saratov",
+        "regionName": "Saratov region"
+      },
+      {
+        "name": "Ufa",
+        "regionName": "Ufa region"
+      },
+      {
+        "name": "Krasnoyarsk",
+        "regionName": "Krasnoyarsk region"
+      },
+      {
+        "name": "Anapa Urban Okrug",
+        "regionName": "Anapa Urban Okrug region"
+      },
+      {
+        "name": "Buinsky District",
+        "regionName": "Buinsky District region"
+      },
+      {
+        "name": "Krasnodar Municipality",
+        "regionName": "Krasnodar Municipality region"
+      },
+      {
+        "name": "Permsky District",
+        "regionName": "Permsky District region"
+      },
+      {
+        "name": "Verkhnesaldinsky Urban Okrug",
+        "regionName": "Verkhnesaldinsky Urban Okrug region"
+      },
+      {
+        "name": "Penza",
+        "regionName": "Penza region"
+      },
+      {
+        "name": "Kovrov",
+        "regionName": "Kovrov region"
+      },
+      {
+        "name": "Sarapul",
+        "regionName": "Sarapul region"
+      },
+      {
+        "name": "Kemerovo",
+        "regionName": "Kemerovo region"
+      },
+      {
+        "name": "Tver",
+        "regionName": "Tver region"
+      },
+      {
+        "name": "Yaroslavl",
+        "regionName": "Yaroslavl region"
+      },
+      {
+        "name": "Tyumensky District",
+        "regionName": "Tyumensky District region"
+      },
+      {
+        "name": "Magnitogorsk",
+        "regionName": "Magnitogorsk region"
+      },
+      {
+        "name": "Bryansk",
+        "regionName": "Bryansk region"
+      },
+      {
+        "name": "Novokuznetsk",
+        "regionName": "Novokuznetsk region"
+      },
+      {
+        "name": "Pervomaysky District",
+        "regionName": "Pervomaysky District region"
+      },
+      {
+        "name": "Ryazansky District",
+        "regionName": "Ryazansky District region"
+      },
+      {
+        "name": "Miass",
+        "regionName": "Miass region"
+      },
+      {
+        "name": "Belokalitvinsky District",
+        "regionName": "Belokalitvinsky District region"
+      },
+      {
+        "name": "Kursk",
+        "regionName": "Kursk region"
+      },
+      {
+        "name": "Tambov",
+        "regionName": "Tambov region"
+      },
+      {
+        "name": "Kirovo-Chepetsk",
+        "regionName": "Kirovo-Chepetsk region"
+      },
+      {
+        "name": "Tomsk municipal region",
+        "regionName": "Tomsk municipal region region"
+      },
+      {
+        "name": "Astrakhan",
+        "regionName": "Astrakhan region"
+      },
+      {
+        "name": "Irkutsky District",
+        "regionName": "Irkutsky District region"
+      },
+      {
+        "name": "Kavkazsky District",
+        "regionName": "Kavkazsky District region"
+      },
+      {
+        "name": "Starooskolsky Urban Okrug",
+        "regionName": "Starooskolsky Urban Okrug region"
+      },
+      {
+        "name": "Ishimbaysky District",
+        "regionName": "Ishimbaysky District region"
+      },
+      {
+        "name": "Ivanovo",
+        "regionName": "Ivanovo region"
+      },
+      {
+        "name": "Naberezhnye Chelny",
+        "regionName": "Naberezhnye Chelny region"
+      },
+      {
+        "name": "Liskinsky District",
+        "regionName": "Liskinsky District region"
+      },
+      {
+        "name": "Dzerzhinsk",
+        "regionName": "Dzerzhinsk region"
+      },
+      {
+        "name": "Orenburgsky District",
+        "regionName": "Orenburgsky District region"
+      },
+      {
+        "name": "Talitsky District",
+        "regionName": "Talitsky District region"
+      },
+      {
+        "name": "Lipetsk",
+        "regionName": "Lipetsk region"
+      },
+      {
+        "name": "Tolyatti",
+        "regionName": "Tolyatti region"
+      },
+      {
+        "name": "Voskresensky District",
+        "regionName": "Voskresensky District region"
+      },
+      {
+        "name": "Novocheboksarsk",
+        "regionName": "Novocheboksarsk region"
+      },
+      {
+        "name": "Aleksinsky District",
+        "regionName": "Aleksinsky District region"
+      },
+      {
+        "name": "Saransk Urban District",
+        "regionName": "Saransk Urban District region"
+      },
+      {
+        "name": "Kurgan",
+        "regionName": "Kurgan region"
+      },
+      {
+        "name": "Sergiyevo-Posadsky District",
+        "regionName": "Sergiyevo-Posadsky District region"
+      },
+      {
+        "name": "Minusinsk Urban District",
+        "regionName": "Minusinsk Urban District region"
+      },
+      {
+        "name": "Kurganinsky District",
+        "regionName": "Kurganinsky District region"
+      },
+      {
+        "name": "Dyurtyulinsky District",
+        "regionName": "Dyurtyulinsky District region"
+      },
+      {
+        "name": "Oryol",
+        "regionName": "Oryol region"
+      },
+      {
+        "name": "Kabansky District",
+        "regionName": "Kabansky District region"
+      },
+      {
+        "name": "Zalari municipal region",
+        "regionName": "Zalari municipal region region"
+      },
+      {
+        "name": "Lyudinovsky District",
+        "regionName": "Lyudinovsky District region"
+      },
+      {
+        "name": "Yoshkar-Ola",
+        "regionName": "Yoshkar-Ola region"
+      },
+      {
+        "name": "Shakhty City District",
+        "regionName": "Shakhty City District region"
+      },
+      {
+        "name": "Resort Town of Sochi (municipal formation)",
+        "regionName": "Resort Town of Sochi (municipal formation) region"
+      },
+      {
+        "name": "Sarov",
+        "regionName": "Sarov region"
+      },
+      {
+        "name": "Tuymazinsky District",
+        "regionName": "Tuymazinsky District region"
+      },
+      {
+        "name": "Smolensk",
+        "regionName": "Smolensk region"
+      },
+      {
+        "name": "Belgorodsky District",
+        "regionName": "Belgorodsky District region"
+      },
+      {
+        "name": "Almetyevsky District",
+        "regionName": "Almetyevsky District region"
+      },
+      {
+        "name": "Kolomna urban okrug",
+        "regionName": "Kolomna urban okrug region"
+      },
+      {
+        "name": "Zelenodolsky District",
+        "regionName": "Zelenodolsky District region"
+      },
+      {
+        "name": "Gorno-Altaysk",
+        "regionName": "Gorno-Altaysk region"
+      },
+      {
+        "name": "Volgodonsk",
+        "regionName": "Volgodonsk region"
+      },
+      {
+        "name": "Rajon Nischnekamsk",
+        "regionName": "Rajon Nischnekamsk region"
+      },
+      {
+        "name": "Klinsky District",
+        "regionName": "Klinsky District region"
+      },
+      {
+        "name": "Balakovsky District",
+        "regionName": "Balakovsky District region"
+      },
+      {
+        "name": "Surgut",
+        "regionName": "Surgut region"
+      },
+      {
+        "name": "Borisoglebsky District",
+        "regionName": "Borisoglebsky District region"
+      },
+      {
+        "name": "Yeysky District",
+        "regionName": "Yeysky District region"
+      },
+      {
+        "name": "Orsk",
+        "regionName": "Orsk region"
+      },
+      {
+        "name": "Naro-Fominsky District",
+        "regionName": "Naro-Fominsky District region"
+      },
+      {
+        "name": "Berezniki",
+        "regionName": "Berezniki region"
+      },
+      {
+        "name": "Nizhnevartovsky District",
+        "regionName": "Nizhnevartovsky District region"
+      },
+      {
+        "name": "Novomoskovsky District",
+        "regionName": "Novomoskovsky District region"
+      },
+      {
+        "name": "Buguruslan",
+        "regionName": "Buguruslan region"
+      },
+      {
+        "name": "Chita",
+        "regionName": "Chita region"
+      },
+      {
+        "name": "Tayshetsky Rayon",
+        "regionName": "Tayshetsky Rayon region"
+      },
+      {
+        "name": "Shipunovsky District",
+        "regionName": "Shipunovsky District region"
+      },
+      {
+        "name": "Syzran",
+        "regionName": "Syzran region"
+      },
+      {
+        "name": "Noginsky District",
+        "regionName": "Noginsky District region"
+      },
+      {
+        "name": "Belorechensky District",
+        "regionName": "Belorechensky District region"
+      },
+      {
+        "name": "Kostroma",
+        "regionName": "Kostroma region"
+      },
+      {
+        "name": "Sergiyevsky District",
+        "regionName": "Sergiyevsky District region"
+      },
+      {
+        "name": "Shakhunya Urban Okrug",
+        "regionName": "Shakhunya Urban Okrug region"
+      },
+      {
+        "name": "Kamyshin",
+        "regionName": "Kamyshin region"
+      },
+      {
+        "name": "Taganrog City District",
+        "regionName": "Taganrog City District region"
+      },
+      {
+        "name": "Balashovsky District",
+        "regionName": "Balashovsky District region"
+      },
+      {
+        "name": "Yelets",
+        "regionName": "Yelets region"
+      },
+      {
+        "name": "Uzhursky Rayon",
+        "regionName": "Uzhursky Rayon region"
+      },
+      {
+        "name": "Novolyalinsky District",
+        "regionName": "Novolyalinsky District region"
+      },
+      {
+        "name": "Ishimsky District",
+        "regionName": "Ishimsky District region"
+      },
+      {
+        "name": "Rybinsky Rayon",
+        "regionName": "Rybinsky Rayon region"
+      },
+      {
+        "name": "Kuybyshevsky District",
+        "regionName": "Kuybyshevsky District region"
+      },
+      {
+        "name": "Lagansky District",
+        "regionName": "Lagansky District region"
+      },
+      {
+        "name": "Sovetsky District",
+        "regionName": "Sovetsky District region"
+      },
+      {
+        "name": "Troitsky district",
+        "regionName": "Troitsky district region"
+      },
+      {
+        "name": "Karasuksky District",
+        "regionName": "Karasuksky District region"
+      },
+      {
+        "name": "Glazov",
+        "regionName": "Glazov region"
+      },
+      {
+        "name": "Dzun-Khemchiksky Kozhuun",
+        "regionName": "Dzun-Khemchiksky Kozhuun region"
+      },
+      {
+        "name": "Nizhneingashsky Rayon",
+        "regionName": "Nizhneingashsky Rayon region"
+      },
+      {
+        "name": "Kamensky District",
+        "regionName": "Kamensky District region"
+      },
+      {
+        "name": "Serpukhovsky District",
+        "regionName": "Serpukhovsky District region"
+      },
+      {
+        "name": "Tavrichesky District",
+        "regionName": "Tavrichesky District region"
+      },
+      {
+        "name": "Isilkulsky District",
+        "regionName": "Isilkulsky District region"
+      },
+      {
+        "name": "Tarsky District",
+        "regionName": "Tarsky District region"
+      },
+      {
+        "name": "Nizhneudinsky Rayon",
+        "regionName": "Nizhneudinsky Rayon region"
+      },
+      {
+        "name": "Krasnokamsk District",
+        "regionName": "Krasnokamsk District region"
+      },
+      {
+        "name": "Borzinsky District",
+        "regionName": "Borzinsky District region"
+      },
+      {
+        "name": "Shilkinsky District",
+        "regionName": "Shilkinsky District region"
+      },
+      {
+        "name": "Kukmorsky District",
+        "regionName": "Kukmorsky District region"
+      },
+      {
+        "name": "Akhtubinsky District",
+        "regionName": "Akhtubinsky District region"
+      },
+      {
+        "name": "Tobolsky District",
+        "regionName": "Tobolsky District region"
+      },
+      {
+        "name": "Krasnokamensky District",
+        "regionName": "Krasnokamensky District region"
+      },
+      {
+        "name": "Khanty-Mansiysk Urban Okrug",
+        "regionName": "Khanty-Mansiysk Urban Okrug region"
+      },
+      {
+        "name": "Noyabrsk",
+        "regionName": "Noyabrsk region"
+      },
+      {
+        "name": "Нижнеилимский район",
+        "regionName": "Нижнеилимский район region"
+      },
+      {
+        "name": "Oktyabrsky District",
+        "regionName": "Oktyabrsky District region"
+      },
+      {
+        "name": "Saint Petersburg",
+        "regionName": "Saint Petersburg region"
+      },
+      {
+        "name": "Cherepovets",
+        "regionName": "Cherepovets region"
+      },
+      {
+        "name": "Plesetsky District",
+        "regionName": "Plesetsky District region"
+      },
+      {
+        "name": "Gatchinsky District",
+        "regionName": "Gatchinsky District region"
+      },
+      {
+        "name": "Pskov",
+        "regionName": "Pskov region"
+      },
+      {
+        "name": "Veliky Novgorod",
+        "regionName": "Veliky Novgorod region"
+      },
+      {
+        "name": "Murmansk",
+        "regionName": "Murmansk region"
+      },
+      {
+        "name": "Petroskoi District",
+        "regionName": "Petroskoi District region"
+      },
+      {
+        "name": "Olhava District",
+        "regionName": "Olhava District region"
+      },
+      {
+        "name": "Kantalahti District",
+        "regionName": "Kantalahti District region"
+      },
+      {
+        "name": "Makhachkala",
+        "regionName": "Makhachkala region"
+      },
+      {
+        "name": "Pyatigorsk",
+        "regionName": "Pyatigorsk region"
+      },
+      {
+        "name": "Stavropol",
+        "regionName": "Stavropol region"
+      },
+      {
+        "name": "Groznensky District",
+        "regionName": "Groznensky District region"
+      },
+      {
+        "name": "Chegemsky District",
+        "regionName": "Chegemsky District region"
+      },
+      {
+        "name": "Gudermessky District",
+        "regionName": "Gudermessky District region"
+      },
+      {
+        "name": "Karabudakhkentsky District",
+        "regionName": "Karabudakhkentsky District region"
+      },
+      {
+        "name": "Khasavyurtovsky District",
+        "regionName": "Khasavyurtovsky District region"
+      },
+      {
+        "name": "Cherkessk",
+        "regionName": "Cherkessk region"
+      },
+      {
+        "name": "Botlikhsky District",
+        "regionName": "Botlikhsky District region"
       }
     ],
     "rule": {
@@ -99931,447 +100527,6 @@
       "realm": "ru-east"
     },
     {
-      "id": "mak",
-      "name": "Makhachkala",
-      "origin": {
-        "lon": 47.6375,
-        "lat": 42.8873
-      },
-      "center": [
-        47.50487,
-        42.98302
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.363,
-        42.451,
-        47.779,
-        43.944
-      ],
-      "place": 5663,
-      "country": "RU",
-      "localTrips": 3392503.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "pyt",
-      "name": "Pyatigorsk",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.0633,
-        "lat": 44.0375
-      },
-      "center": [
-        43.0633,
-        44.0375
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.089,
-        43.78,
-        44.258,
-        45.381
-      ],
-      "place": 5664,
-      "country": "RU",
-      "localTrips": 3591526.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "stv",
-      "name": "Stavropol",
-      "kind": "zone",
-      "origin": {
-        "lon": 41.9163,
-        "lat": 45.0024
-      },
-      "center": [
-        41.9163,
-        45.0024
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.82,
-        44.312,
-        44.29,
-        46.255
-      ],
-      "place": 5665,
-      "country": "RU",
-      "localTrips": 3536394.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "grz",
-      "name": "Groznensky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 45.7616,
-        "lat": 43.2515
-      },
-      "center": [
-        45.7616,
-        43.2515
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.807,
-        42.798,
-        46.04,
-        44.029
-      ],
-      "place": 5666,
-      "country": "RU",
-      "localTrips": 2197573.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "ceg",
-      "name": "Chegemsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 43.5802,
-        "lat": 43.5618
-      },
-      "center": [
-        43.5802,
-        43.5618
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        42.372,
-        42.871,
-        44.501,
-        44.039
-      ],
-      "place": 5667,
-      "country": "RU",
-      "localTrips": 2381899.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "gus",
-      "name": "Gudermessky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.0966,
-        "lat": 43.3427
-      },
-      "center": [
-        46.0966,
-        43.3427
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.06,
-        42.457,
-        46.688,
-        44.029
-      ],
-      "place": 5668,
-      "country": "RU",
-      "localTrips": 1772190.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "vld",
-      "name": "Vladikavkaz City District",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.6769,
-        "lat": 43.0329
-      },
-      "center": [
-        44.6769,
-        43.0329
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.373,
-        42.529,
-        44.986,
-        43.854
-      ],
-      "place": 5669,
-      "country": "RU",
-      "localTrips": 1873893.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "krb",
-      "name": "Karabudakhkentsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 47.6606,
-        "lat": 42.86
-      },
-      "center": [
-        47.6606,
-        42.86
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.948,
-        41.658,
-        48.136,
-        44.716
-      ],
-      "place": 5671,
-      "country": "RU",
-      "localTrips": 1564252.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "cek",
-      "name": "Cherkessk",
-      "kind": "zone",
-      "origin": {
-        "lon": 42.0423,
-        "lat": 44.1933
-      },
-      "center": [
-        42.0423,
-        44.1933
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        40.65,
-        43.168,
-        42.707,
-        44.516
-      ],
-      "place": 5673,
-      "country": "RU",
-      "localTrips": 1476125.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "boy",
-      "name": "Botlikhsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.6001,
-        "lat": 43.2515
-      },
-      "center": [
-        46.6001,
-        43.2515
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.581,
-        41.784,
-        47.167,
-        43.651
-      ],
-      "place": 5674,
-      "country": "RU",
-      "localTrips": 1328454.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "nzr",
-      "name": "Nazranovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.8211,
-        "lat": 43.2151
-      },
-      "center": [
-        44.8211,
-        43.2151
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        44.453,
-        42.596,
-        45.284,
-        43.633
-      ],
-      "place": 5675,
-      "country": "RU",
-      "localTrips": 1287986.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "buv",
-      "name": "Budyonnovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 44.1619,
-        "lat": 44.7813
-      },
-      "center": [
-        44.1619,
-        44.7813
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.575,
-        43.64,
-        45.742,
-        45.619
-      ],
-      "place": 5676,
-      "country": "RU",
-      "localTrips": 1135840.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "prz",
-      "name": "Partizansk",
-      "kind": "zone",
-      "origin": {
-        "lon": 131.8858,
-        "lat": 43.1148
-      },
-      "center": [
-        131.8858,
-        43.1148
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        130.369,
-        42.275,
-        136.218,
-        45.19
-      ],
-      "place": 5677,
-      "country": "RU",
-      "localTrips": 3460892.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "khv",
-      "name": "Khabarovsk",
-      "kind": "zone",
-      "origin": {
-        "lon": 135.0724,
-        "lat": 48.4717
-      },
-      "center": [
-        135.0724,
-        48.4717
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        132.725,
-        46.62,
-        138.113,
-        50.6
-      ],
-      "place": 5678,
-      "country": "RU",
-      "localTrips": 2245534.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "sps",
-      "name": "Spassk-Dalny",
-      "kind": "zone",
-      "origin": {
-        "lon": 131.9459,
-        "lat": 43.7995
-      },
-      "center": [
-        131.9459,
-        43.7995
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        130.932,
-        43.378,
-        135.24,
-        45.359
-      ],
-      "place": 5679,
-      "country": "RU",
-      "localTrips": 1555942.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "sek",
-      "name": "Seryshevsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 127.5216,
-        "lat": 50.2679
-      },
-      "center": [
-        127.5216,
-        50.2679
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        127.119,
-        48.835,
-        131.556,
-        51.463
-      ],
-      "place": 5680,
-      "country": "RU",
-      "localTrips": 1491871.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "kms",
-      "name": "Komsomolsk-on-Amur",
-      "kind": "zone",
-      "origin": {
-        "lon": 137.0124,
-        "lat": 50.5457
-      },
-      "center": [
-        137.0124,
-        50.5457
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        134.174,
-        48.18,
-        139.462,
-        52.383
-      ],
-      "place": 5681,
-      "country": "RU",
-      "localTrips": 1100236.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "yak",
       "name": "Yakutsk Urban District",
       "kind": "zone",
@@ -100421,84 +100576,6 @@
       "place": 5684,
       "country": "RU",
       "localTrips": 767838.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "bbz",
-      "name": "Birobidzhan",
-      "kind": "zone",
-      "origin": {
-        "lon": 132.9001,
-        "lat": 48.8025
-      },
-      "center": [
-        132.9001,
-        48.8025
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        130.493,
-        47.638,
-        135.02,
-        49.513
-      ],
-      "place": 5685,
-      "country": "RU",
-      "localTrips": 445791.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "skv",
-      "name": "Skovorodinsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 128.1296,
-        "lat": 51.3731
-      },
-      "center": [
-        128.1296,
-        51.3731
-      ],
-      "zoom": 10.5,
-      "utcOffset": 9,
-      "market": -1,
-      "box": [
-        121.597,
-        50.875,
-        131.526,
-        54.567
-      ],
-      "place": 5686,
-      "country": "RU",
-      "localTrips": 428195.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "poy",
-      "name": "Pozharsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 133.3984,
-        "lat": 45.4639
-      },
-      "center": [
-        133.3984,
-        45.4639
-      ],
-      "zoom": 10.5,
-      "utcOffset": 10,
-      "market": -1,
-      "box": [
-        133.059,
-        44.633,
-        137.905,
-        47.327
-      ],
-      "place": 5687,
-      "country": "RU",
-      "localTrips": 418282.0,
       "realm": "ru-east"
     },
     {
@@ -100552,58 +100629,6 @@
       "country": "RU",
       "localTrips": 330334.0,
       "realm": "ru-east"
-    },
-    {
-      "id": "urb",
-      "name": "urban okrug of Derbent",
-      "kind": "zone",
-      "origin": {
-        "lon": 48.2975,
-        "lat": 42.0525
-      },
-      "center": [
-        48.2975,
-        42.0525
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        46.735,
-        41.166,
-        48.617,
-        43.53
-      ],
-      "place": 5766,
-      "country": "RU",
-      "localTrips": 1765676.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "khy",
-      "name": "Khasavyurtovsky District",
-      "kind": "zone",
-      "origin": {
-        "lon": 46.869,
-        "lat": 43.201
-      },
-      "center": [
-        46.869,
-        43.201
-      ],
-      "zoom": 10.5,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        45.078,
-        43.046,
-        47.701,
-        45.01
-      ],
-      "place": 5768,
-      "country": "RU",
-      "localTrips": 1323937.0,
-      "realm": "ru-west"
     },
     {
       "id": "sja",
@@ -159320,256 +159345,6 @@
       "realm": "luzon"
     },
     {
-      "id": "nov",
-      "name": "Novosibirsk",
-      "origin": {
-        "lon": 82.9284,
-        "lat": 55.0291
-      },
-      "center": [
-        82.9284,
-        55.0291
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        81.298,
-        54.229,
-        85.12,
-        56.569
-      ],
-      "place": 9067,
-      "country": "RU",
-      "localTrips": 6386587.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "vol",
-      "name": "Volgograd",
-      "origin": {
-        "lon": 44.7976,
-        "lat": 48.7741
-      },
-      "center": [
-        44.7976,
-        48.7741
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.177,
-        47.514,
-        46.081,
-        49.962
-      ],
-      "place": 9068,
-      "country": "RU",
-      "localTrips": 4746200.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "niz",
-      "name": "Nizhny Novgorod",
-      "origin": {
-        "lon": 44.0067,
-        "lat": 56.3216
-      },
-      "center": [
-        44.0067,
-        56.3216
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        43.237,
-        56.038,
-        45.306,
-        57.438
-      ],
-      "place": 9069,
-      "country": "RU",
-      "localTrips": 4489587.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "sam",
-      "name": "Samara",
-      "origin": {
-        "lon": 50.119,
-        "lat": 53.1917
-      },
-      "center": [
-        50.119,
-        53.1917
-      ],
-      "zoom": 11.2,
-      "utcOffset": 4,
-      "market": -1,
-      "box": [
-        49.554,
-        52.168,
-        51.439,
-        53.848
-      ],
-      "place": 9070,
-      "country": "RU",
-      "localTrips": 4506381.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "ros",
-      "name": "Rostov-on-Don",
-      "origin": {
-        "lon": 39.7152,
-        "lat": 47.2217
-      },
-      "center": [
-        39.7152,
-        47.2217
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.658,
-        46.541,
-        40.763,
-        47.891
-      ],
-      "place": 9071,
-      "country": "RU",
-      "localTrips": 4768449.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "che",
-      "name": "Chelyabinsk",
-      "origin": {
-        "lon": 61.3044,
-        "lat": 55.1786
-      },
-      "center": [
-        61.3044,
-        55.1786
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        60.164,
-        54.807,
-        62.652,
-        56.259
-      ],
-      "place": 9072,
-      "country": "RU",
-      "localTrips": 4438512.0,
-      "realm": "ru-east"
-    },
-    {
-      "id": "kaz",
-      "name": "Kazan",
-      "origin": {
-        "lon": 49.1171,
-        "lat": 55.7887
-      },
-      "center": [
-        49.1171,
-        55.7887
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        48.377,
-        55.182,
-        50.333,
-        56.693
-      ],
-      "place": 9073,
-      "country": "RU",
-      "localTrips": 4347501.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "vor",
-      "name": "Voronezh",
-      "origin": {
-        "lon": 39.2023,
-        "lat": 51.663
-      },
-      "center": [
-        39.2023,
-        51.663
-      ],
-      "zoom": 11.2,
-      "utcOffset": 3,
-      "market": -1,
-      "box": [
-        38.263,
-        51.441,
-        39.958,
-        52.122
-      ],
-      "place": 9074,
-      "country": "RU",
-      "localTrips": 3477944.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "ufa",
-      "name": "Ufa",
-      "origin": {
-        "lon": 55.9482,
-        "lat": 54.7307
-      },
-      "center": [
-        55.9482,
-        54.7307
-      ],
-      "zoom": 11.2,
-      "utcOffset": 5,
-      "market": -1,
-      "box": [
-        55.288,
-        54.428,
-        57.292,
-        55.569
-      ],
-      "place": 9075,
-      "country": "RU",
-      "localTrips": 3858962.0,
-      "realm": "ru-west"
-    },
-    {
-      "id": "krs",
-      "name": "Krasnoyarsk",
-      "origin": {
-        "lon": 92.9131,
-        "lat": 56.0397
-      },
-      "center": [
-        92.9131,
-        56.0397
-      ],
-      "zoom": 11.2,
-      "utcOffset": 7,
-      "market": -1,
-      "box": [
-        90.555,
-        54.708,
-        94.703,
-        56.946
-      ],
-      "place": 9076,
-      "country": "RU",
-      "localTrips": 3865521.0,
-      "realm": "ru-east"
-    },
-    {
       "id": "kyp",
       "name": "Kýpros",
       "kind": "zone",
@@ -159594,6 +159369,3017 @@
       "country": "CY",
       "localTrips": 3712579.0,
       "realm": "gr-cy"
+    },
+    {
+      "id": "mos",
+      "name": "Moscow",
+      "origin": {
+        "lon": 37.7596,
+        "lat": 55.8188
+      },
+      "center": [
+        37.7596,
+        55.8188
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.218,
+        54.977,
+        38.68,
+        56.296
+      ],
+      "place": 9078,
+      "country": "RU"
+    },
+    {
+      "id": "nov",
+      "name": "Novosibirsk",
+      "origin": {
+        "lon": 82.9284,
+        "lat": 55.0291
+      },
+      "center": [
+        82.9284,
+        55.0291
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        81.298,
+        54.229,
+        85.12,
+        56.569
+      ],
+      "place": 9079,
+      "country": "RU"
+    },
+    {
+      "id": "vol",
+      "name": "Volgograd",
+      "origin": {
+        "lon": 44.7976,
+        "lat": 48.7741
+      },
+      "center": [
+        44.7976,
+        48.7741
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.177,
+        47.514,
+        46.081,
+        49.962
+      ],
+      "place": 9081,
+      "country": "RU"
+    },
+    {
+      "id": "niz",
+      "name": "Nizhny Novgorod",
+      "origin": {
+        "lon": 44.0067,
+        "lat": 56.3216
+      },
+      "center": [
+        44.0067,
+        56.3216
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.237,
+        56.038,
+        45.306,
+        57.438
+      ],
+      "place": 9082,
+      "country": "RU"
+    },
+    {
+      "id": "sam",
+      "name": "Samara",
+      "origin": {
+        "lon": 50.119,
+        "lat": 53.1917
+      },
+      "center": [
+        50.119,
+        53.1917
+      ],
+      "zoom": 11.2,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        49.554,
+        52.168,
+        51.439,
+        53.848
+      ],
+      "place": 9083,
+      "country": "RU"
+    },
+    {
+      "id": "ros",
+      "name": "Rostov-on-Don",
+      "origin": {
+        "lon": 39.7152,
+        "lat": 47.2217
+      },
+      "center": [
+        39.7152,
+        47.2217
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.658,
+        46.541,
+        40.763,
+        47.891
+      ],
+      "place": 9084,
+      "country": "RU"
+    },
+    {
+      "id": "che",
+      "name": "Chelyabinsk",
+      "origin": {
+        "lon": 61.3044,
+        "lat": 55.1786
+      },
+      "center": [
+        61.3044,
+        55.1786
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.164,
+        54.807,
+        62.652,
+        56.259
+      ],
+      "place": 9085,
+      "country": "RU"
+    },
+    {
+      "id": "kaz",
+      "name": "Kazan",
+      "origin": {
+        "lon": 49.1171,
+        "lat": 55.7887
+      },
+      "center": [
+        49.1171,
+        55.7887
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        48.377,
+        55.182,
+        50.333,
+        56.693
+      ],
+      "place": 9086,
+      "country": "RU"
+    },
+    {
+      "id": "vor",
+      "name": "Voronezh",
+      "origin": {
+        "lon": 39.2023,
+        "lat": 51.663
+      },
+      "center": [
+        39.2023,
+        51.663
+      ],
+      "zoom": 11.2,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.263,
+        51.441,
+        39.958,
+        52.122
+      ],
+      "place": 9087,
+      "country": "RU"
+    },
+    {
+      "id": "oms",
+      "name": "Omsk",
+      "origin": {
+        "lon": 73.397,
+        "lat": 54.9892
+      },
+      "center": [
+        73.397,
+        54.9892
+      ],
+      "zoom": 11.2,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.888,
+        54.497,
+        75.44,
+        56.148
+      ],
+      "place": 9088,
+      "country": "RU"
+    },
+    {
+      "id": "sar",
+      "name": "Saratov",
+      "origin": {
+        "lon": 46.0268,
+        "lat": 51.5277
+      },
+      "center": [
+        46.0268,
+        51.5277
+      ],
+      "zoom": 11.2,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        44.499,
+        50.504,
+        47.848,
+        52.149
+      ],
+      "place": 9089,
+      "country": "RU"
+    },
+    {
+      "id": "ufa",
+      "name": "Ufa",
+      "origin": {
+        "lon": 55.9482,
+        "lat": 54.7307
+      },
+      "center": [
+        55.9482,
+        54.7307
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        55.288,
+        54.428,
+        57.292,
+        55.569
+      ],
+      "place": 9090,
+      "country": "RU"
+    },
+    {
+      "id": "krs",
+      "name": "Krasnoyarsk",
+      "origin": {
+        "lon": 92.9131,
+        "lat": 56.0397
+      },
+      "center": [
+        92.9131,
+        56.0397
+      ],
+      "zoom": 11.2,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        90.555,
+        54.708,
+        94.703,
+        56.946
+      ],
+      "place": 9091,
+      "country": "RU"
+    },
+    {
+      "id": "anb",
+      "name": "Anapa Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.3235,
+        "lat": 44.8826
+      },
+      "center": [
+        37.3235,
+        44.8826
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.564,
+        44.314,
+        39.553,
+        46.022
+      ],
+      "place": 9092,
+      "country": "RU"
+    },
+    {
+      "id": "buy",
+      "name": "Buinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.5867,
+        "lat": 54.3737
+      },
+      "center": [
+        48.5867,
+        54.3737
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.765,
+        52.514,
+        50.275,
+        55.532
+      ],
+      "place": 9093,
+      "country": "RU"
+    },
+    {
+      "id": "krc",
+      "name": "Krasnodar Municipality",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.9651,
+        "lat": 45.0208
+      },
+      "center": [
+        38.9651,
+        45.0208
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.359,
+        44.363,
+        40.043,
+        45.444
+      ],
+      "place": 9094,
+      "country": "RU"
+    },
+    {
+      "id": "prm",
+      "name": "Permsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 56.1051,
+        "lat": 57.9781
+      },
+      "center": [
+        56.1051,
+        57.9781
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        54.518,
+        56.087,
+        58.155,
+        59.104
+      ],
+      "place": 9095,
+      "country": "RU"
+    },
+    {
+      "id": "veh",
+      "name": "Verkhnesaldinsky Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 60.5638,
+        "lat": 58.0499
+      },
+      "center": [
+        60.5638,
+        58.0499
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        56.603,
+        56.035,
+        63.25,
+        59.267
+      ],
+      "place": 9096,
+      "country": "RU"
+    },
+    {
+      "id": "pez",
+      "name": "Penza",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.0126,
+        "lat": 53.2015
+      },
+      "center": [
+        45.0126,
+        53.2015
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.051,
+        52.273,
+        47.012,
+        54.049
+      ],
+      "place": 9097,
+      "country": "RU"
+    },
+    {
+      "id": "kov",
+      "name": "Kovrov",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.3572,
+        "lat": 56.1101
+      },
+      "center": [
+        40.3572,
+        56.1101
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.235,
+        55.083,
+        43.009,
+        56.831
+      ],
+      "place": 9098,
+      "country": "RU"
+    },
+    {
+      "id": "spl",
+      "name": "Sarapul",
+      "kind": "zone",
+      "origin": {
+        "lon": 53.2135,
+        "lat": 56.837
+      },
+      "center": [
+        53.2135,
+        56.837
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        51.091,
+        55.832,
+        56.185,
+        58.438
+      ],
+      "place": 9099,
+      "country": "RU"
+    },
+    {
+      "id": "keo",
+      "name": "Kemerovo",
+      "kind": "zone",
+      "origin": {
+        "lon": 86.15,
+        "lat": 55.3483
+      },
+      "center": [
+        86.15,
+        55.3483
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        83.56,
+        53.992,
+        89.435,
+        56.854
+      ],
+      "place": 9100,
+      "country": "RU"
+    },
+    {
+      "id": "tve",
+      "name": "Tver",
+      "kind": "zone",
+      "origin": {
+        "lon": 35.9127,
+        "lat": 56.8573
+      },
+      "center": [
+        35.9127,
+        56.8573
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        30.695,
+        55.613,
+        38.361,
+        58.882
+      ],
+      "place": 9101,
+      "country": "RU"
+    },
+    {
+      "id": "yar",
+      "name": "Yaroslavl",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.8786,
+        "lat": 57.6303
+      },
+      "center": [
+        39.8786,
+        57.6303
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.294,
+        56.516,
+        41.228,
+        58.975
+      ],
+      "place": 9102,
+      "country": "RU"
+    },
+    {
+      "id": "tye",
+      "name": "Tyumensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.6002,
+        "lat": 57.0805
+      },
+      "center": [
+        65.6002,
+        57.0805
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        64.793,
+        55.937,
+        68.588,
+        58.207
+      ],
+      "place": 9103,
+      "country": "RU"
+    },
+    {
+      "id": "mto",
+      "name": "Magnitogorsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 58.9887,
+        "lat": 53.4173
+      },
+      "center": [
+        58.9887,
+        53.4173
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        56.859,
+        51.653,
+        62.178,
+        54.927
+      ],
+      "place": 9104,
+      "country": "RU"
+    },
+    {
+      "id": "bya",
+      "name": "Bryansk",
+      "kind": "zone",
+      "origin": {
+        "lon": 34.3653,
+        "lat": 53.2407
+      },
+      "center": [
+        34.3653,
+        53.2407
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        31.211,
+        51.825,
+        35.356,
+        54.053
+      ],
+      "place": 9105,
+      "country": "RU"
+    },
+    {
+      "id": "nok",
+      "name": "Novokuznetsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 87.1281,
+        "lat": 53.7615
+      },
+      "center": [
+        87.1281,
+        53.7615
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        85.989,
+        52.144,
+        89.272,
+        54.851
+      ],
+      "place": 9106,
+      "country": "RU"
+    },
+    {
+      "id": "pev",
+      "name": "Pervomaysky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 83.8318,
+        "lat": 53.5548
+      },
+      "center": [
+        83.8318,
+        53.5548
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        80.921,
+        52.383,
+        86.373,
+        54.771
+      ],
+      "place": 9107,
+      "country": "RU"
+    },
+    {
+      "id": "rya",
+      "name": "Ryazansky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.7986,
+        "lat": 54.6215
+      },
+      "center": [
+        39.7986,
+        54.6215
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.634,
+        53.29,
+        42.724,
+        55.385
+      ],
+      "place": 9108,
+      "country": "RU"
+    },
+    {
+      "id": "msx",
+      "name": "Miass",
+      "kind": "zone",
+      "origin": {
+        "lon": 60.1132,
+        "lat": 55.059
+      },
+      "center": [
+        60.1132,
+        55.059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        57.06,
+        54.378,
+        61.838,
+        56.765
+      ],
+      "place": 9109,
+      "country": "RU"
+    },
+    {
+      "id": "bey",
+      "name": "Belokalitvinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.8067,
+        "lat": 48.1793
+      },
+      "center": [
+        40.8067,
+        48.1793
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.633,
+        47.425,
+        44.452,
+        50.241
+      ],
+      "place": 9110,
+      "country": "RU"
+    },
+    {
+      "id": "kus",
+      "name": "Kursk",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.1891,
+        "lat": 51.7405
+      },
+      "center": [
+        36.1891,
+        51.7405
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.051,
+        50.883,
+        38.549,
+        52.464
+      ],
+      "place": 9111,
+      "country": "RU"
+    },
+    {
+      "id": "tav",
+      "name": "Tambov",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.455,
+        "lat": 52.732
+      },
+      "center": [
+        41.455,
+        52.732
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.885,
+        51.57,
+        43.279,
+        53.841
+      ],
+      "place": 9112,
+      "country": "RU"
+    },
+    {
+      "id": "kiv",
+      "name": "Kirovo-Chepetsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 50.0458,
+        "lat": 58.5433
+      },
+      "center": [
+        50.0458,
+        58.5433
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        46.228,
+        56.042,
+        51.576,
+        61.086
+      ],
+      "place": 9113,
+      "country": "RU"
+    },
+    {
+      "id": "top",
+      "name": "Tomsk municipal region",
+      "kind": "zone",
+      "origin": {
+        "lon": 84.8844,
+        "lat": 56.5942
+      },
+      "center": [
+        84.8844,
+        56.5942
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        80.757,
+        55.587,
+        89.413,
+        59.333
+      ],
+      "place": 9114,
+      "country": "RU"
+    },
+    {
+      "id": "ask",
+      "name": "Astrakhan",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.0761,
+        "lat": 46.3542
+      },
+      "center": [
+        48.0761,
+        46.3542
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        45.873,
+        45.373,
+        49.387,
+        47.932
+      ],
+      "place": 9115,
+      "country": "RU"
+    },
+    {
+      "id": "irk",
+      "name": "Irkutsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 104.369,
+        "lat": 52.2547
+      },
+      "center": [
+        104.369,
+        52.2547
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        100.593,
+        50.106,
+        107.105,
+        53.069
+      ],
+      "place": 9116,
+      "country": "RU"
+    },
+    {
+      "id": "kvk",
+      "name": "Kavkazsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.5626,
+        "lat": 45.4362
+      },
+      "center": [
+        40.5626,
+        45.4362
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.089,
+        45.039,
+        41.299,
+        46.611
+      ],
+      "place": 9117,
+      "country": "RU"
+    },
+    {
+      "id": "stb",
+      "name": "Starooskolsky Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.898,
+        "lat": 51.3056
+      },
+      "center": [
+        37.898,
+        51.3056
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.531,
+        49.778,
+        39.31,
+        51.449
+      ],
+      "place": 9118,
+      "country": "RU"
+    },
+    {
+      "id": "ish",
+      "name": "Ishimbaysky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 56.0483,
+        "lat": 53.4468
+      },
+      "center": [
+        56.0483,
+        53.4468
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        54.521,
+        51.551,
+        58.232,
+        54.811
+      ],
+      "place": 9119,
+      "country": "RU"
+    },
+    {
+      "id": "iva",
+      "name": "Ivanovo",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.9859,
+        "lat": 57.0094
+      },
+      "center": [
+        40.9859,
+        57.0094
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.34,
+        56.334,
+        43.358,
+        57.759
+      ],
+      "place": 9120,
+      "country": "RU"
+    },
+    {
+      "id": "naz",
+      "name": "Naberezhnye Chelny",
+      "kind": "zone",
+      "origin": {
+        "lon": 52.4112,
+        "lat": 55.7586
+      },
+      "center": [
+        52.4112,
+        55.7586
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        51.4,
+        54.984,
+        53.613,
+        56.562
+      ],
+      "place": 9121,
+      "country": "RU"
+    },
+    {
+      "id": "lii",
+      "name": "Liskinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.5001,
+        "lat": 50.978
+      },
+      "center": [
+        39.5001,
+        50.978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.108,
+        49.539,
+        41.569,
+        51.743
+      ],
+      "place": 9122,
+      "country": "RU"
+    },
+    {
+      "id": "dze",
+      "name": "Dzerzhinsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.4072,
+        "lat": 56.2309
+      },
+      "center": [
+        43.4072,
+        56.2309
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.743,
+        54.94,
+        44.846,
+        56.898
+      ],
+      "place": 9123,
+      "country": "RU"
+    },
+    {
+      "id": "ore",
+      "name": "Orenburgsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 55.1403,
+        "lat": 51.7211
+      },
+      "center": [
+        55.1403,
+        51.7211
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.007,
+        50.509,
+        57.028,
+        52.694
+      ],
+      "place": 9124,
+      "country": "RU"
+    },
+    {
+      "id": "tli",
+      "name": "Talitsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 61.9242,
+        "lat": 56.4225
+      },
+      "center": [
+        61.9242,
+        56.4225
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.871,
+        56.112,
+        66.218,
+        59.4
+      ],
+      "place": 9125,
+      "country": "RU"
+    },
+    {
+      "id": "lix",
+      "name": "Lipetsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.5145,
+        "lat": 52.5857
+      },
+      "center": [
+        39.5145,
+        52.5857
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.305,
+        51.235,
+        41.223,
+        53.605
+      ],
+      "place": 9126,
+      "country": "RU"
+    },
+    {
+      "id": "toy",
+      "name": "Tolyatti",
+      "kind": "zone",
+      "origin": {
+        "lon": 49.3393,
+        "lat": 53.5352
+      },
+      "center": [
+        49.3393,
+        53.5352
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        48.309,
+        53.09,
+        50.085,
+        53.908
+      ],
+      "place": 9127,
+      "country": "RU"
+    },
+    {
+      "id": "vok",
+      "name": "Voskresensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.699,
+        "lat": 55.3083
+      },
+      "center": [
+        38.699,
+        55.3083
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.32,
+        54.975,
+        40.237,
+        56.008
+      ],
+      "place": 9128,
+      "country": "RU"
+    },
+    {
+      "id": "nos",
+      "name": "Novocheboksarsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.4491,
+        "lat": 56.1101
+      },
+      "center": [
+        47.4491,
+        56.1101
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.878,
+        55.496,
+        48.099,
+        56.347
+      ],
+      "place": 9129,
+      "country": "RU"
+    },
+    {
+      "id": "alk",
+      "name": "Aleksinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.0613,
+        "lat": 54.5025
+      },
+      "center": [
+        37.0613,
+        54.5025
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.867,
+        53.237,
+        38.561,
+        54.87
+      ],
+      "place": 9130,
+      "country": "RU"
+    },
+    {
+      "id": "srb",
+      "name": "Saransk Urban District",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.1818,
+        "lat": 54.1857
+      },
+      "center": [
+        45.1818,
+        54.1857
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.432,
+        53.624,
+        46.761,
+        55.945
+      ],
+      "place": 9131,
+      "country": "RU"
+    },
+    {
+      "id": "kgn",
+      "name": "Kurgan",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.3301,
+        "lat": 55.4382
+      },
+      "center": [
+        65.3301,
+        55.4382
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        61.934,
+        54.169,
+        68.754,
+        56.861
+      ],
+      "place": 9132,
+      "country": "RU"
+    },
+    {
+      "id": "ses",
+      "name": "Sergiyevo-Posadsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.1459,
+        "lat": 56.3216
+      },
+      "center": [
+        38.1459,
+        56.3216
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        36.676,
+        55.863,
+        38.479,
+        56.977
+      ],
+      "place": 9133,
+      "country": "RU"
+    },
+    {
+      "id": "msk",
+      "name": "Minusinsk Urban District",
+      "kind": "zone",
+      "origin": {
+        "lon": 91.6766,
+        "lat": 53.6925
+      },
+      "center": [
+        91.6766,
+        53.6925
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        87.824,
+        51.266,
+        94.776,
+        55.456
+      ],
+      "place": 9134,
+      "country": "RU"
+    },
+    {
+      "id": "kry",
+      "name": "Kurganinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 41.1239,
+        "lat": 45.0024
+      },
+      "center": [
+        41.1239,
+        45.0024
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.062,
+        43.514,
+        41.77,
+        45.282
+      ],
+      "place": 9135,
+      "country": "RU"
+    },
+    {
+      "id": "dyu",
+      "name": "Dyurtyulinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 54.264,
+        "lat": 56.09
+      },
+      "center": [
+        54.264,
+        56.09
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.125,
+        54.645,
+        57.738,
+        56.553
+      ],
+      "place": 9136,
+      "country": "RU"
+    },
+    {
+      "id": "ory",
+      "name": "Oryol",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.0763,
+        "lat": 52.9665
+      },
+      "center": [
+        36.0763,
+        52.9665
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.761,
+        51.916,
+        38.098,
+        53.671
+      ],
+      "place": 9137,
+      "country": "RU"
+    },
+    {
+      "id": "kba",
+      "name": "Kabansky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 107.5837,
+        "lat": 51.847
+      },
+      "center": [
+        107.5837,
+        51.847
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        104.524,
+        49.951,
+        114.406,
+        53.603
+      ],
+      "place": 9138,
+      "country": "RU"
+    },
+    {
+      "id": "zal",
+      "name": "Zalari municipal region",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.8635,
+        "lat": 52.5077
+      },
+      "center": [
+        103.8635,
+        52.5077
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        100.307,
+        51.853,
+        109.098,
+        55.471
+      ],
+      "place": 9139,
+      "country": "RU"
+    },
+    {
+      "id": "lyd",
+      "name": "Lyudinovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.2677,
+        "lat": 54.5124
+      },
+      "center": [
+        36.2677,
+        54.5124
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.41,
+        53.258,
+        37.307,
+        54.885
+      ],
+      "place": 9140,
+      "country": "RU"
+    },
+    {
+      "id": "yos",
+      "name": "Yoshkar-Ola",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.8947,
+        "lat": 56.6346
+      },
+      "center": [
+        47.8947,
+        56.6346
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.59,
+        55.811,
+        50.236,
+        57.362
+      ],
+      "place": 9141,
+      "country": "RU"
+    },
+    {
+      "id": "shs",
+      "name": "Shakhty City District",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.2159,
+        "lat": 47.7091
+      },
+      "center": [
+        40.2159,
+        47.7091
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.803,
+        46.43,
+        42.164,
+        48.006
+      ],
+      "place": 9142,
+      "country": "RU"
+    },
+    {
+      "id": "res",
+      "name": "Resort Town of Sochi (municipal formation)",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.7351,
+        "lat": 43.5801
+      },
+      "center": [
+        39.7351,
+        43.5801
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.582,
+        43.366,
+        40.687,
+        44.689
+      ],
+      "place": 9143,
+      "country": "RU"
+    },
+    {
+      "id": "sov",
+      "name": "Sarov",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.3712,
+        "lat": 54.9395
+      },
+      "center": [
+        43.3712,
+        54.9395
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        42.132,
+        53.715,
+        46.217,
+        56.498
+      ],
+      "place": 9144,
+      "country": "RU"
+    },
+    {
+      "id": "tuk",
+      "name": "Tuymazinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 53.7013,
+        "lat": 54.6016
+      },
+      "center": [
+        53.7013,
+        54.6016
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.35,
+        53.323,
+        55.848,
+        55.012
+      ],
+      "place": 9145,
+      "country": "RU"
+    },
+    {
+      "id": "sml",
+      "name": "Smolensk",
+      "kind": "zone",
+      "origin": {
+        "lon": 32.0356,
+        "lat": 54.7704
+      },
+      "center": [
+        32.0356,
+        54.7704
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        30.72,
+        53.39,
+        33.973,
+        55.805
+      ],
+      "place": 9146,
+      "country": "RU"
+    },
+    {
+      "id": "blk",
+      "name": "Belgorodsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.6966,
+        "lat": 50.5361
+      },
+      "center": [
+        36.6966,
+        50.5361
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        35.297,
+        50.26,
+        37.231,
+        51.222
+      ],
+      "place": 9147,
+      "country": "RU"
+    },
+    {
+      "id": "alv",
+      "name": "Almetyevsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 52.302,
+        "lat": 54.8997
+      },
+      "center": [
+        52.302,
+        54.8997
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        50.969,
+        53.956,
+        54.298,
+        55.948
+      ],
+      "place": 9148,
+      "country": "RU"
+    },
+    {
+      "id": "kmu",
+      "name": "Kolomna urban okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.8286,
+        "lat": 55.059
+      },
+      "center": [
+        38.8286,
+        55.059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.641,
+        54.237,
+        39.642,
+        55.299
+      ],
+      "place": 9149,
+      "country": "RU"
+    },
+    {
+      "id": "zel",
+      "name": "Zelenodolsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.4922,
+        "lat": 55.8489
+      },
+      "center": [
+        48.4922,
+        55.8489
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        45.979,
+        54.609,
+        49.136,
+        56.09
+      ],
+      "place": 9150,
+      "country": "RU"
+    },
+    {
+      "id": "grl",
+      "name": "Gorno-Altaysk",
+      "kind": "zone",
+      "origin": {
+        "lon": 85.1507,
+        "lat": 52.5175
+      },
+      "center": [
+        85.1507,
+        52.5175
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        82.893,
+        49.448,
+        88.494,
+        53.82
+      ],
+      "place": 9151,
+      "country": "RU"
+    },
+    {
+      "id": "vog",
+      "name": "Volgodonsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 42.1977,
+        "lat": 47.5121
+      },
+      "center": [
+        42.1977,
+        47.5121
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.22,
+        45.933,
+        44.352,
+        48.069
+      ],
+      "place": 9152,
+      "country": "RU"
+    },
+    {
+      "id": "rjo",
+      "name": "Rajon Nischnekamsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 51.8035,
+        "lat": 55.6484
+      },
+      "center": [
+        51.8035,
+        55.6484
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        49.538,
+        54.306,
+        52.104,
+        56.096
+      ],
+      "place": 9153,
+      "country": "RU"
+    },
+    {
+      "id": "kls",
+      "name": "Klinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7229,
+        "lat": 56.3317
+      },
+      "center": [
+        36.7229,
+        56.3317
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        33.418,
+        54.486,
+        37.136,
+        56.616
+      ],
+      "place": 9154,
+      "country": "RU"
+    },
+    {
+      "id": "bly",
+      "name": "Balakovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 47.8329,
+        "lat": 52.0216
+      },
+      "center": [
+        47.8329,
+        52.0216
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        46.691,
+        49.783,
+        50.863,
+        52.838
+      ],
+      "place": 9155,
+      "country": "RU"
+    },
+    {
+      "id": "sug",
+      "name": "Surgut",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.4243,
+        "lat": 61.2516
+      },
+      "center": [
+        73.4243,
+        61.2516
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.699,
+        58.645,
+        76.713,
+        63.445
+      ],
+      "place": 9156,
+      "country": "RU"
+    },
+    {
+      "id": "bok",
+      "name": "Borisoglebsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.2378,
+        "lat": 50.0767
+      },
+      "center": [
+        43.2378,
+        50.0767
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.978,
+        49.086,
+        44.659,
+        51.824
+      ],
+      "place": 9157,
+      "country": "RU"
+    },
+    {
+      "id": "yed",
+      "name": "Yeysky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.2728,
+        "lat": 46.6707
+      },
+      "center": [
+        38.2728,
+        46.6707
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.708,
+        45.649,
+        40.173,
+        46.899
+      ],
+      "place": 9158,
+      "country": "RU"
+    },
+    {
+      "id": "ors",
+      "name": "Orsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 58.4809,
+        "lat": 51.2284
+      },
+      "center": [
+        58.4809,
+        51.2284
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        56.688,
+        50.477,
+        61.719,
+        52.506
+      ],
+      "place": 9159,
+      "country": "RU"
+    },
+    {
+      "id": "naf",
+      "name": "Naro-Fominsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 36.7239,
+        "lat": 55.3782
+      },
+      "center": [
+        36.7239,
+        55.3782
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        34.831,
+        54.491,
+        37.225,
+        55.609
+      ],
+      "place": 9160,
+      "country": "RU"
+    },
+    {
+      "id": "bez",
+      "name": "Berezniki",
+      "kind": "zone",
+      "origin": {
+        "lon": 56.7924,
+        "lat": 59.4026
+      },
+      "center": [
+        56.7924,
+        59.4026
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.185,
+        58.259,
+        59.519,
+        61.682
+      ],
+      "place": 9161,
+      "country": "RU"
+    },
+    {
+      "id": "nih",
+      "name": "Nizhnevartovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 76.5986,
+        "lat": 60.9443
+      },
+      "center": [
+        76.5986,
+        60.9443
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        74.471,
+        59.242,
+        86.014,
+        63.176
+      ],
+      "place": 9162,
+      "country": "RU"
+    },
+    {
+      "id": "noy",
+      "name": "Novomoskovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.2973,
+        "lat": 54.0079
+      },
+      "center": [
+        38.2973,
+        54.0079
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.355,
+        52.928,
+        38.983,
+        54.309
+      ],
+      "place": 9163,
+      "country": "RU"
+    },
+    {
+      "id": "bgs",
+      "name": "Buguruslan",
+      "kind": "zone",
+      "origin": {
+        "lon": 52.2426,
+        "lat": 52.7711
+      },
+      "center": [
+        52.2426,
+        52.7711
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        50.738,
+        51.43,
+        55.452,
+        54.385
+      ],
+      "place": 9164,
+      "country": "RU"
+    },
+    {
+      "id": "cbb",
+      "name": "Chita",
+      "kind": "zone",
+      "origin": {
+        "lon": 113.513,
+        "lat": 52.0313
+      },
+      "center": [
+        113.513,
+        52.0313
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        108.031,
+        49.692,
+        114.687,
+        53.081
+      ],
+      "place": 9165,
+      "country": "RU"
+    },
+    {
+      "id": "tys",
+      "name": "Tayshetsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 101.6213,
+        "lat": 56.1605
+      },
+      "center": [
+        101.6213,
+        56.1605
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        96.56,
+        54.622,
+        104.912,
+        59.337
+      ],
+      "place": 9166,
+      "country": "RU"
+    },
+    {
+      "id": "siy",
+      "name": "Shipunovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 81.2105,
+        "lat": 51.4987
+      },
+      "center": [
+        81.2105,
+        51.4987
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        79.128,
+        50.712,
+        84.173,
+        52.819
+      ],
+      "place": 9167,
+      "country": "RU"
+    },
+    {
+      "id": "syz",
+      "name": "Syzran",
+      "kind": "zone",
+      "origin": {
+        "lon": 48.4761,
+        "lat": 53.1623
+      },
+      "center": [
+        48.4761,
+        53.1623
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        47.9,
+        51.754,
+        51.492,
+        53.511
+      ],
+      "place": 9168,
+      "country": "RU"
+    },
+    {
+      "id": "ngi",
+      "name": "Noginsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.4434,
+        "lat": 55.8589
+      },
+      "center": [
+        38.4434,
+        55.8589
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.019,
+        55.655,
+        38.712,
+        56.115
+      ],
+      "place": 9169,
+      "country": "RU"
+    },
+    {
+      "id": "bch",
+      "name": "Belorechensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 39.8764,
+        "lat": 44.7537
+      },
+      "center": [
+        39.8764,
+        44.7537
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        39.444,
+        43.741,
+        40.804,
+        45.141
+      ],
+      "place": 9170,
+      "country": "RU"
+    },
+    {
+      "id": "kst",
+      "name": "Kostroma",
+      "kind": "zone",
+      "origin": {
+        "lon": 40.9482,
+        "lat": 57.7632
+      },
+      "center": [
+        40.9482,
+        57.7632
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        40.356,
+        57.253,
+        42.825,
+        59.039
+      ],
+      "place": 9171,
+      "country": "RU"
+    },
+    {
+      "id": "sec",
+      "name": "Sergiyevsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 51.3463,
+        "lat": 53.378
+      },
+      "center": [
+        51.3463,
+        53.378
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        49.897,
+        52.287,
+        52.599,
+        54.696
+      ],
+      "place": 9172,
+      "country": "RU"
+    },
+    {
+      "id": "skh",
+      "name": "Shakhunya Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.6137,
+        "lat": 57.6712
+      },
+      "center": [
+        46.6137,
+        57.6712
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.479,
+        56.429,
+        47.807,
+        59.642
+      ],
+      "place": 9173,
+      "country": "RU"
+    },
+    {
+      "id": "kmy",
+      "name": "Kamyshin",
+      "kind": "zone",
+      "origin": {
+        "lon": 45.4264,
+        "lat": 50.1054
+      },
+      "center": [
+        45.4264,
+        50.1054
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        43.995,
+        48.413,
+        47.46,
+        51.23
+      ],
+      "place": 9174,
+      "country": "RU"
+    },
+    {
+      "id": "tga",
+      "name": "Taganrog City District",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.8643,
+        "lat": 47.2217
+      },
+      "center": [
+        38.8643,
+        47.2217
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        38.194,
+        47.096,
+        39.428,
+        47.895
+      ],
+      "place": 9175,
+      "country": "RU"
+    },
+    {
+      "id": "bsk",
+      "name": "Balashovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 43.1529,
+        "lat": 51.547
+      },
+      "center": [
+        43.1529,
+        51.547
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        42.475,
+        50.98,
+        47.019,
+        52.747
+      ],
+      "place": 9176,
+      "country": "RU"
+    },
+    {
+      "id": "yee",
+      "name": "Yelets",
+      "kind": "zone",
+      "origin": {
+        "lon": 38.4872,
+        "lat": 52.6247
+      },
+      "center": [
+        38.4872,
+        52.6247
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.692,
+        51.869,
+        39.87,
+        53.598
+      ],
+      "place": 9177,
+      "country": "RU"
+    },
+    {
+      "id": "uzh",
+      "name": "Uzhursky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 90.4841,
+        "lat": 56.2511
+      },
+      "center": [
+        90.4841,
+        56.2511
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        88.565,
+        53.916,
+        93.361,
+        56.565
+      ],
+      "place": 9178,
+      "country": "RU"
+    },
+    {
+      "id": "nvo",
+      "name": "Novolyalinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 60.5234,
+        "lat": 59.1844
+      },
+      "center": [
+        60.5234,
+        59.1844
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        58.331,
+        58.355,
+        64.087,
+        61.965
+      ],
+      "place": 9179,
+      "country": "RU"
+    },
+    {
+      "id": "isi",
+      "name": "Ishimsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.536,
+        "lat": 56.1403
+      },
+      "center": [
+        69.536,
+        56.1403
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.951,
+        55.127,
+        71.711,
+        58.689
+      ],
+      "place": 9180,
+      "country": "RU"
+    },
+    {
+      "id": "ryi",
+      "name": "Rybinsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 95.7102,
+        "lat": 56.2007
+      },
+      "center": [
+        95.7102,
+        56.2007
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        93.506,
+        54.215,
+        96.978,
+        56.662
+      ],
+      "place": 9181,
+      "country": "RU"
+    },
+    {
+      "id": "kuv",
+      "name": "Kuybyshevsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.319,
+        "lat": 55.4482
+      },
+      "center": [
+        78.319,
+        55.4482
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        75.055,
+        54.104,
+        82.187,
+        57.136
+      ],
+      "place": 9182,
+      "country": "RU"
+    },
+    {
+      "id": "lgk",
+      "name": "Lagansky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 44.2687,
+        "lat": 46.3077
+      },
+      "center": [
+        44.2687,
+        46.3077
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        41.607,
+        44.714,
+        47.594,
+        48.009
+      ],
+      "place": 9183,
+      "country": "RU"
+    },
+    {
+      "id": "svt",
+      "name": "Sovetsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 63.5706,
+        "lat": 61.3684
+      },
+      "center": [
+        63.5706,
+        61.3684
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.781,
+        58.561,
+        69.745,
+        62.307
+      ],
+      "place": 9184,
+      "country": "RU"
+    },
+    {
+      "id": "try",
+      "name": "Troitsky district",
+      "kind": "zone",
+      "origin": {
+        "lon": 61.7371,
+        "lat": 54.0474
+      },
+      "center": [
+        61.7371,
+        54.0474
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.456,
+        53.88,
+        63.383,
+        55.006
+      ],
+      "place": 9185,
+      "country": "RU"
+    },
+    {
+      "id": "krt",
+      "name": "Karasuksky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 78.0555,
+        "lat": 53.7319
+      },
+      "center": [
+        78.0555,
+        53.7319
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        76.404,
+        51.904,
+        81.049,
+        55.057
+      ],
+      "place": 9186,
+      "country": "RU"
+    },
+    {
+      "id": "glz",
+      "name": "Glazov",
+      "kind": "zone",
+      "origin": {
+        "lon": 52.6444,
+        "lat": 58.1525
+      },
+      "center": [
+        52.6444,
+        58.1525
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        49.764,
+        57.392,
+        53.965,
+        60.825
+      ],
+      "place": 9187,
+      "country": "RU"
+    },
+    {
+      "id": "dzn",
+      "name": "Dzun-Khemchiksky Kozhuun",
+      "kind": "zone",
+      "origin": {
+        "lon": 94.4229,
+        "lat": 51.7017
+      },
+      "center": [
+        94.4229,
+        51.7017
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        88.762,
+        49.894,
+        95.984,
+        52.934
+      ],
+      "place": 9188,
+      "country": "RU"
+    },
+    {
+      "id": "nii",
+      "name": "Nizhneingashsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 92.481,
+        "lat": 58.235
+      },
+      "center": [
+        92.481,
+        58.235
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        88.467,
+        55.781,
+        97.916,
+        59.672
+      ],
+      "place": 9189,
+      "country": "RU"
+    },
+    {
+      "id": "kme",
+      "name": "Kamensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 81.3425,
+        "lat": 53.791
+      },
+      "center": [
+        81.3425,
+        53.791
+      ],
+      "zoom": 10.5,
+      "utcOffset": 7,
+      "market": -1,
+      "box": [
+        79.334,
+        52.192,
+        83.089,
+        54.394
+      ],
+      "place": 9190,
+      "country": "RU"
+    },
+    {
+      "id": "src",
+      "name": "Serpukhovsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 37.459,
+        "lat": 54.9196
+      },
+      "center": [
+        37.459,
+        54.9196
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        37.052,
+        54.695,
+        37.943,
+        55.087
+      ],
+      "place": 9191,
+      "country": "RU"
+    },
+    {
+      "id": "tvr",
+      "name": "Tavrichesky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 73.6455,
+        "lat": 54.5818
+      },
+      "center": [
+        73.6455,
+        54.5818
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.955,
+        53.416,
+        75.883,
+        55.059
+      ],
+      "place": 9192,
+      "country": "RU"
+    },
+    {
+      "id": "tsk",
+      "name": "Tarsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 74.3748,
+        "lat": 56.8978
+      },
+      "center": [
+        74.3748,
+        56.8978
+      ],
+      "zoom": 10.5,
+      "utcOffset": 6,
+      "market": -1,
+      "box": [
+        71.036,
+        55.164,
+        76.337,
+        58.594
+      ],
+      "place": 9194,
+      "country": "RU"
+    },
+    {
+      "id": "nik",
+      "name": "Nizhneudinsky Rayon",
+      "kind": "zone",
+      "origin": {
+        "lon": 99.0247,
+        "lat": 54.8997
+      },
+      "center": [
+        99.0247,
+        54.8997
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        95.614,
+        52.945,
+        102.626,
+        55.984
+      ],
+      "place": 9195,
+      "country": "RU"
+    },
+    {
+      "id": "ksn",
+      "name": "Krasnokamsk District",
+      "kind": "zone",
+      "origin": {
+        "lon": 55.7463,
+        "lat": 58.0806
+      },
+      "center": [
+        55.7463,
+        58.0806
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        53.669,
+        57.189,
+        56.331,
+        58.851
+      ],
+      "place": 9196,
+      "country": "RU"
+    },
+    {
+      "id": "bzi",
+      "name": "Borzinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 116.526,
+        "lat": 50.3924
+      },
+      "center": [
+        116.526,
+        50.3924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        112.255,
+        49.837,
+        118.808,
+        52.629
+      ],
+      "place": 9197,
+      "country": "RU"
+    },
+    {
+      "id": "sld",
+      "name": "Shilkinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 116.0227,
+        "lat": 51.847
+      },
+      "center": [
+        116.0227,
+        51.847
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        114.967,
+        50.939,
+        119.888,
+        53.74
+      ],
+      "place": 9198,
+      "country": "RU"
+    },
+    {
+      "id": "kkm",
+      "name": "Kukmorsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 50.8947,
+        "lat": 56.1705
+      },
+      "center": [
+        50.8947,
+        56.1705
+      ],
+      "zoom": 10.5,
+      "utcOffset": 3,
+      "market": -1,
+      "box": [
+        49.883,
+        55.625,
+        51.679,
+        56.697
+      ],
+      "place": 9199,
+      "country": "RU"
+    },
+    {
+      "id": "akh",
+      "name": "Akhtubinsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 46.1636,
+        "lat": 48.2924
+      },
+      "center": [
+        46.1636,
+        48.2924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 4,
+      "market": -1,
+      "box": [
+        44.933,
+        47.646,
+        47.239,
+        48.882
+      ],
+      "place": 9200,
+      "country": "RU"
+    },
+    {
+      "id": "tbo",
+      "name": "Tobolsky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 68.253,
+        "lat": 58.198
+      },
+      "center": [
+        68.253,
+        58.198
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.916,
+        57.543,
+        69.195,
+        59.179
+      ],
+      "place": 9201,
+      "country": "RU"
+    },
+    {
+      "id": "kre",
+      "name": "Krasnokamensky District",
+      "kind": "zone",
+      "origin": {
+        "lon": 118.0438,
+        "lat": 50.0958
+      },
+      "center": [
+        118.0438,
+        50.0958
+      ],
+      "zoom": 10.5,
+      "utcOffset": 9,
+      "market": -1,
+      "box": [
+        116.196,
+        49.49,
+        120.808,
+        52.663
+      ],
+      "place": 9202,
+      "country": "RU"
+    },
+    {
+      "id": "kny",
+      "name": "Khanty-Mansiysk Urban Okrug",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.037,
+        "lat": 61.0078
+      },
+      "center": [
+        69.037,
+        61.0078
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.118,
+        59.821,
+        71.074,
+        63.006
+      ],
+      "place": 9203,
+      "country": "RU"
+    },
+    {
+      "id": "nyb",
+      "name": "Noyabrsk",
+      "kind": "zone",
+      "origin": {
+        "lon": 75.4427,
+        "lat": 63.1951
+      },
+      "center": [
+        75.4427,
+        63.1951
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        75.105,
+        62.948,
+        77.117,
+        63.29
+      ],
+      "place": 9204,
+      "country": "RU"
+    },
+    {
+      "id": "xaa",
+      "name": "Нижнеилимский район",
+      "kind": "zone",
+      "origin": {
+        "lon": 103.9299,
+        "lat": 57.1414
+      },
+      "center": [
+        103.9299,
+        57.1414
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        102.506,
+        55.682,
+        107.345,
+        58.23
+      ],
+      "place": 9205,
+      "country": "RU"
     }
   ]
 }
