@@ -63,6 +63,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | E1 | A station's spread moves that station's own tracks apart. | exception to R3 | `net/spread.rs` `station_spread` | `wasm/spread_tests.rs`, I3 |
 | E2 | The move tool moves the track the player picked. | exception to R3 | `wasm/move_plan.rs` | `wasm/move_plan_tests.rs` |
 | E3 | Deleting a track removes that rail. | exception to R3 | `wasm/oneway.rs` `delete_track` | `wasm/trackedit_tests.rs` |
+| E16 | A single track's end linked onto a track of a wider piece is drawn where that track is drawn. | exception to R4 | `drawn.rs` `linked_end_offs`, `track_off_at` | `wasm/polylines_tests.rs` `t5796_*` |
 
 ### Switches, crossings and levels
 

@@ -515,3 +515,167 @@ fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
     let pseg = &ppts[prows[0][2] as usize..prows[0][2] as usize + prows[0][3] as usize];
     assert!(pseg.iter().any(|p| p[0] > 2040.0 * k), "preview_platform_way crosses onto far piece");
 }
+
+/// T-5796 (E16): checks that every crossover single in `singles` has no spread push of its own, joins its linked
+/// host tracks within `JOIN_M` (`track_pos_at`), passes `check_i5`, and (when `expect_drift`) its host moved more than
+/// 0.5 m from the single's stored end.
+fn assert_crossover_joined(a: &TrackApi, singles: &[u32], expect_drift: bool, label: &str) {
+    let net = &a.w.net;
+    let mut max_drift = 0.0f64;
+    for &s in singles {
+        assert_eq!(net.edge_tracks[s as usize], 1, "{label}: single {s}");
+        let key = net.edge_recs[s as usize].recs()[0].key;
+        let own = net.track_own(s, key);
+        let len = net.edge_len[s as usize];
+        assert!(net.spread_push_at(s, key, 0.0, &[]).abs() < 1e-9, "{label}: single {s} has no push at a");
+        assert!(net.spread_push_at(s, key, len, &[]).abs() < 1e-9, "{label}: single {s} has no push at b");
+        for w in 0..2 {
+            let ends = net.linked_ends(s << 1 | w as u32, 0);
+            assert_eq!(ends.len(), 1, "{label}: single {s} end {w} linked");
+            let (o, slot) = ends[0];
+            let (oe, ow) = (o >> 1, o & 1);
+            let okey = net.edge_recs[oe as usize].recs()[slot].key;
+            let os = if ow == 0 { 0.0 } else { net.edge_len[oe as usize] };
+            let host_off = net.track_off_at(oe, okey, os);
+            let host_in_s = if (ow == 1) == (w == 0) { host_off } else { -host_off };
+            let stored = net.track_ease_off(s, key, own, w as f64 * len);
+            max_drift = max_drift.max((host_in_s - stored).abs());
+            let (sx, sy, _) = net.track_pos_at(s, key, w as f64 * len);
+            let (hx, hy, _) = net.track_pos_at(oe, okey, os);
+            let gap = (sx - hx).hypot(sy - hy) / net.k_at(sy);
+            assert!(gap < JOIN_M, "{label}: single {s} end {w} is {gap:.3} m from host track");
+        }
+    }
+    if expect_drift {
+        assert!(max_drift > 0.5, "{label}: premise: host moved >0.5 m from single's stored end (got {max_drift:.3} m)");
+    }
+    check_i5(a, label);
+}
+
+/// T-5796 (E16, I5): adding an island station whose spread S runs past an earlier crossover (single or scissors)
+/// keeps every crossover end joined to its moved host track.
+#[test]
+fn t5796_spread_over_an_earlier_crossover_keeps_it_joined() {
+    for paired in [false, true] {
+        let label = if paired { "spread-over-scissors" } else { "spread-over-single" };
+        let mut a = api();
+        a.set_auto_crossovers(false);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issues());
+        let e = first_edge(&a);
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{label}: {}", a.issues());
+        a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
+        assert_eq!(a.add_route(&[on(e, 1500.0, 2.0), on(e, 1700.0, -2.0)].concat(), &[], 1, false), 0, "{label}: {}", a.issues());
+        let s1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
+        let (n1, n2) = (a.w.net.edge_a[s1 as usize], a.w.net.edge_b[s1 as usize]);
+        let (n1, n2) = if a.w.net.node_x[n1 as usize] < a.w.net.node_x[n2 as usize] { (n1, n2) } else { (n2, n1) };
+        let mut singles = vec![s1];
+        if paired {
+            a.set_route_join(&[1500.0, -2.0, 1700.0, 2.0]);
+            let pts = [[1.0, n1 as f64, 1500.0, -2.0, 0.0], [1.0, n2 as f64, 1700.0, 2.0, 0.0]].concat();
+            assert_eq!(a.add_route(&pts, &[], 1, false), 0, "{label} second single: {}", a.issues());
+            let s2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1 && e != s1).unwrap();
+            singles.push(s2);
+        }
+        // Make middle double piece one-way westbound so eastbound trains take the crossover.
+        let mid = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]].iter().all(|k| [n1, n2].contains(k)))
+            .unwrap();
+        let mut d = a.w.net.edge_data(mid).unwrap();
+        for r in d.tracks.recs_mut() {
+            r.way = 2;
+        }
+        assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{label}: {}", a.issues());
+        // Island station whose platform ends ~10 m before node 1500 so its S runs past the crossover node.
+        let west = edge_over(&a, 1390.0);
+        assert_eq!(a.add_station_as(3, west, 1390.0, 0.0, 200, "Isl".into(), TEMPLATE_ISLAND, 2, 1390.0, 0.0), 0, "{label}: {}", a.issues());
+        for x in [300.0, 3700.0] {
+            let ex = edge_over(&a, x);
+            assert_eq!(a.add_station(2, ex, x, 0.0, 120, "End".into()), 0, "{label}: {}", a.issues());
+        }
+        let st = [station_at(&a, 300.0), station_at(&a, 1390.0), station_at(&a, 3700.0)];
+        let _l = line(&mut a, &st);
+        assert_crossover_joined(&a, &singles, true, label);
+    }
+}
+
+/// T-5796 (E16, I5): a crossover (single or scissors) laid inside an island station's spread S stays joined when the
+/// station is deleted, and stays joined again after undo.
+#[test]
+fn t5796_crossover_laid_in_a_spread_stays_joined_when_the_station_goes() {
+    for paired in [false, true] {
+        let label = if paired { "spread-removed-scissors" } else { "spread-removed-single" };
+        let mut a = api();
+        a.set_auto_crossovers(false);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issues());
+        let e = first_edge(&a);
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "Isl".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{label}: {}", a.issues());
+        let isl = station_at(&a, 1500.0);
+        let recs = a.w.net.edge_recs[e as usize].recs();
+        let (k0, k1) = (recs[0].key, recs[1].key);
+        let (s0, s1) = (1630.0, 1710.0);
+        let (p0x, p0y, _) = a.w.net.track_pos_at(e, k0, s0);
+        let (p1x, p1y, _) = a.w.net.track_pos_at(e, k1, s1);
+        let (q0x, q0y, _) = a.w.net.track_pos_at(e, k1, s0);
+        let (q1x, q1y, _) = a.w.net.track_pos_at(e, k0, s1);
+        a.set_route_join(&[p0x, p0y, p1x, p1y]);
+        assert_eq!(a.add_route(&[on(e, s0, 0.0), on(e, s1, 0.0)].concat(), &[], 1, false), 0, "{label}: {}", a.issues());
+        let x1 = a.route_pieces[0];
+        let (n1, n2) = (a.w.net.edge_a[x1 as usize], a.w.net.edge_b[x1 as usize]);
+        let (n1, n2) = if a.w.net.node_x[n1 as usize] < a.w.net.node_x[n2 as usize] { (n1, n2) } else { (n2, n1) };
+        let mut singles = vec![x1];
+        if paired {
+            a.set_route_join(&[q0x, q0y, q1x, q1y]);
+            let pts = [[1.0, n1 as f64, q0x, q0y, 0.0], [1.0, n2 as f64, q1x, q1y, 0.0]].concat();
+            assert_eq!(a.add_route(&pts, &[], 1, false), 0, "{label} second single: {}", a.issues());
+            singles.push(a.route_pieces[0]);
+        }
+        // Premise: while the station is present, each single's stored ends equal the pushed host rails (>0.5 m push at n1).
+        for &s in &singles {
+            let key = a.w.net.edge_recs[s as usize].recs()[0].key;
+            let own = a.w.net.track_own(s, key);
+            let len = a.w.net.edge_len[s as usize];
+            for w in 0..2 {
+                let (o, slot) = a.w.net.linked_ends(s << 1 | w as u32, 0)[0];
+                let (oe, ow) = (o >> 1, o & 1);
+                let okey = a.w.net.edge_recs[oe as usize].recs()[slot].key;
+                let os = if ow == 0 { 0.0 } else { a.w.net.edge_len[oe as usize] };
+                let host_off = a.w.net.track_off_at(oe, okey, os);
+                let host_in_s = if (ow == 1) == (w == 0) { host_off } else { -host_off };
+                let stored = a.w.net.track_ease_off(s, key, own, w as f64 * len);
+                assert!((host_in_s - stored).abs() < 0.05, "{label}: premise: stored end {stored} matches pushed rail {host_in_s}");
+            }
+        }
+        let mid = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && [a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]].iter().all(|k| [n1, n2].contains(k)))
+            .unwrap();
+        let mut d = a.w.net.edge_data(mid).unwrap();
+        for r in d.tracks.recs_mut() {
+            r.way = 2;
+        }
+        assert_eq!(a.run(Op::Edge { id: mid, data: Some(d) }), 0, "{label}: {}", a.issues());
+        for x in [300.0, 3700.0] {
+            let ex = edge_over(&a, x);
+            assert_eq!(a.add_station(2, ex, x, 0.0, 120, "End".into()), 0, "{label}: {}", a.issues());
+        }
+        let st = [station_at(&a, 300.0), station_at(&a, 3700.0)];
+        let _l = line(&mut a, &st);
+
+        // Delete the island station: host push at n1 drops to 0, crossover stays joined.
+        assert_eq!(a.remove_station(isl), 0, "{label} remove: {}", a.issues());
+        let host_at_n1 = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && (a.w.net.edge_a[e as usize] == n1 || a.w.net.edge_b[e as usize] == n1))
+            .unwrap();
+        let h_s = if a.w.net.edge_a[host_at_n1 as usize] == n1 { 0.0 } else { a.w.net.edge_len[host_at_n1 as usize] };
+        for r in a.w.net.edge_recs[host_at_n1 as usize].recs() {
+            assert!(a.w.net.spread_push_at(host_at_n1, r.key, h_s, &[]).abs() < 1e-9, "{label}: premise: host push is 0 after delete");
+        }
+        assert_crossover_joined(&a, &singles, true, &format!("{label}-after-delete"));
+
+        // Undo restores the spread: host is pushed again and crossover stays joined.
+        assert_eq!(a.undo(), 0, "{label}: undo remove_station");
+        let push_back: f64 = a.w.net.edge_recs[host_at_n1 as usize].recs().iter().map(|r| a.w.net.spread_push_at(host_at_n1, r.key, h_s, &[]).abs()).fold(0.0, f64::max);
+        assert!(push_back > 0.5, "{label}: premise: undo restores host push > 0.5 m (got {push_back:.3} m)");
+        assert_crossover_joined(&a, &singles, false, &format!("{label}-after-undo"));
+    }
+}

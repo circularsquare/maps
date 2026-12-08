@@ -5,7 +5,7 @@
 //! - I1: every running rail line's stored cycle closes: run 0 then run 1, each step and both wraps pass `steps_on`.
 //! - I2: every stored stop is where the train stands: a path entry arrives at its node, side and place, in stop order.
 //! - I3: placed rails never move: 5 points per track of the pieces an edit may touch lie within 1 cm of a rail after it,
-//!   once moved by the change in station push there (E1).
+//!   once moved by the change in station push and linked-end following there (E1, E16).
 //! - I4: preview equals edit: an edit after its own preview on the same world is refused or not alike, with the same
 //!   issue kinds.
 //!
@@ -253,7 +253,7 @@ impl Network {
             for j in 1..=SAMPLES {
                 let s = len * j as f64 / (SAMPLES + 1) as f64;
                 let (x, y, th) = self.track_pos_at(e, r.key, s);
-                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, push: self.spread_push_at(e, r.key, s, &[]) });
+                out.push(RailPoint { edge: e, key: r.key, s, at: [x, y], th, push: self.spread_push_at(e, r.key, s, &[]), moved: self.track_moved_at(e, r.key, s) });
             }
         }
     }
@@ -362,8 +362,10 @@ struct RailPoint {
     at: [f64; 2],
     /// The piece's heading there, rad.
     th: f64,
-    /// How far station spreads pushed it aside there, ground m, left looking a to b (`Network::spread_push_at`).
+    /// How far station spreads (E1) pushed it aside there, ground m, left looking a to b (`Network::spread_push_at`).
     push: f64,
+    /// How far station spreads (E1) and linked-end following (E16) moved it aside there, ground m, left looking a to b (`Network::track_moved_at`).
+    moved: f64,
 }
 
 /// I4: a preview's op, the world it ran on and how it went.
@@ -448,7 +450,8 @@ impl EditProbe {
         for p in &self.points {
             // (on a split piece, the part holding the point and its chainage there are read from where the split put its
             // node, which may lie off the asked chainage: the live part nearest the point)
-            let (part, s) = match self.splits.iter().find(|x| x.0 == p.edge) {
+            let split = self.splits.iter().find(|x| x.0 == p.edge);
+            let (part, s) = match split {
                 None => (p.edge, p.s),
                 Some(x) => {
                     let near_part = x.1.iter().filter(|&&q| net.live_piece(q)).map(|&q| (q, net.project(q, p.at[0], p.at[1]))).min_by(|a, b| a.1 .1.total_cmp(&b.1 .1));
@@ -465,8 +468,14 @@ impl EditProbe {
             if !kept.contains(&p.edge) || gone {
                 continue;
             }
-            // E1: the rail may move only by the change in station push at the point (a split relabels pushes, moving nothing)
-            let o = (net.spread_push_at(part, p.key, s, &[]) - p.push) * net.k_at(p.at[1]);
+            // E1, E16: an unsplit rail may move by the change in station push or linked-end following at the point;
+            // a split piece is credited for station push only, so reshaping a following crossover's ramp still trips I3.
+            let delta = if split.is_some() {
+                net.spread_push_at(part, p.key, s, &[]) - p.push
+            } else {
+                net.track_moved_at(part, p.key, s) - p.moved
+            };
+            let o = delta * net.k_at(p.at[1]);
             let gap = net.rail_gap([p.at[0] - p.th.sin() * o, p.at[1] + p.th.cos() * o], &near);
             if gap > RAIL_KEPT_M {
                 let detail = format!("piece {} track {} rail moved {:.1} cm at ({:.1}, {:.1}){}", p.edge, p.key, gap * 100.0, p.at[0], p.at[1], if self.trial { " (preview)" } else { "" });

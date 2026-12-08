@@ -5,8 +5,7 @@
 
 use super::*;
 use crate::track::compile::TrackId;
-use crate::track::drawn::Lead;
-use crate::track::lateral::{ease_value, taper_lens, Shape};
+use crate::track::drawn::{end_ramp, Lead};
 use crate::track::net::{push_at, PathEntry, Spreads};
 use crate::track::service::LineSvc;
 
@@ -33,7 +32,7 @@ pub(super) struct RailAt<'a> {
     pub(super) e: u32,
     pub(super) key: u8,
     own: f64,
-    /// Where it is drawn at its piece's a and b instead of its own profile's ends (a lead's moved end, `lead_ends`).
+    /// Where it is drawn at its piece's a and b instead of its own profile's ends (E16 linked ends, or a lead's moved end in `lead_ends`).
     ends: [Option<f64>; 2],
     pushes: Vec<usize>,
     /// Drawn at `own` all along: nothing eases or pushes it.
@@ -41,13 +40,14 @@ pub(super) struct RailAt<'a> {
 }
 
 impl<'a> RailAt<'a> {
-    /// Track `t`, as stored.
+    /// Track `t`, as drawn (with its E16 linked ends, `linked_end_offs`).
     pub(super) fn new(net: &'a Network, spreads: &'a Spreads, t: TrackId) -> Self {
         let tr = net.track(t);
         let (e, own) = (tr.piece, tr.off as f64);
         let pushes = if spreads.pieces.contains(&e) { (0..spreads.pushes.len()).filter(|&i| spreads.pushes[i].1.piece == e && spreads.pushes[i].1.key == tr.key).collect() } else { vec![] };
-        let plain = pushes.is_empty() && !net.edge_recs[e as usize].has_ease(tr.key);
-        RailAt { net, spreads, e, key: tr.key, own, ends: [None; 2], pushes, plain }
+        let ends = net.linked_end_offs(e);
+        let plain = pushes.is_empty() && !net.edge_recs[e as usize].has_ease(tr.key) && !ends.iter().any(Option::is_some);
+        RailAt { net, spreads, e, key: tr.key, own, ends, pushes, plain }
     }
 
     /// Drawn to meet `v` (m, as drawn: its pushes included) at its piece's end `k` instead, ramped in as the piece's
@@ -76,14 +76,9 @@ impl<'a> RailAt<'a> {
         if self.plain {
             return self.own;
         }
-        let (len, net) = (self.len(), self.net);
-        let mut o = self.stored_off_at(s);
-        if self.ends.iter().any(Option::is_some) {
-            let d = [0, 1].map(|k| self.ends[k].map_or(0.0, |v| v - self.stored_off_at(k as f64 * len)));
-            let n = net.edge_tracks[self.e as usize] as usize;
-            o += ease_value(Shape::of(n), d, [0.0, len], taper_lens(n, d, len), s);
-        }
-        o
+        let len = self.len();
+        let n = self.net.edge_tracks[self.e as usize] as usize;
+        self.stored_off_at(s) + end_ramp(n, len, self.ends, |k| self.stored_off_at(k as f64 * len), s)
     }
 
     /// The rail's point at chainage `s`: x, y, height.
