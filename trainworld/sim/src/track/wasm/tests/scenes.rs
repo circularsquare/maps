@@ -6,7 +6,7 @@ use super::{api_rich, at_node, ends, free, node_near};
 use crate::track::invariants;
 use crate::track::params::PLATFORM_MIN;
 use crate::track::upgrades::TERMINAL;
-use crate::track::wasm::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+pub(crate) use crate::track::wasm::stations::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use crate::track::wasm::TrackApi;
 
 /// A scene being laid: the api, with I3 (placed rails never move) and I4 (preview equals edit) noted on every edit.

@@ -1,0 +1,159 @@
+//! T-5785: one test per track case Anita reported (the case table: review/track-order-by-her-cases-2026-12-08.md, "Her
+//! cases"), on a library scene (docs/test-scenes.md), asserting what she expected. A case still open is ignored under the
+//! task that fixes it, so that task's landing switches it on.
+//!
+//! Cases an existing test already pins keep that test (`agent_cargo.py test <name>`):
+//! - S2 Bastioni "no route to this platform": `t5348_passed_through_return_platform_and_reach_parity`
+//! - S3 south platform redirected north: `t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks` (ignored
+//!   under T-5545), `t5244_interior_return_side_ones_never_forces_outbound_run`
+//! - R1 running past Bastioni despite a crossover: `t5348_nearby_crossover_turnback_invariant`
+//! - R2 weird routes in edge cases: the loop tests ignored under T-5619 (`agent_cargo.py test -- --ignored` lists them)
+//! - R4 a 2-stop line lays crossovers and still loops: `t5233_terminus_crossover_beats_far_end_loop`, the `t5208_` tests
+//! - P2 station ghost not aligned: `t5126_unjoined_pick_preserves_existing_spread`
+//! - P3 island at a double track's end doesn't part the tracks: `t5127_dead_end_double_track_island_station_spreads_tracks`
+//! - P4 platforms swap sides on nearby edits: `t5655_swinging_a_terminus_across_north_south_keeps_its_tracks` (the
+//!   `node_station` scene), `t5656_a_reshape_across_north_south_keeps_platform_edges`
+//! - P5 12-02 playtest: `t5229_add_platform_on_third_track`, the `t5232_` and `t5226_` tests
+//! - D1 placed track moved: `t5401_immutable_existing_rails_invariant`, and rule check I3 on in every scene's build
+
+use super::geom;
+use super::params::PLATFORM_MIN;
+use super::wasm::test_util::scenes::{self, TEMPLATE_SIDE, TEMPLATE_SINGLE};
+use super::wasm::test_util::{api_rich, ends, free};
+use super::wasm::TrackApi;
+
+/// Every platform button of line `l` that isn't its stop yet, clicked on its own copy of `a`: where the hover says the
+/// click is taken, the click is taken (a crossover offer accepted) and the button then shows the line stopping there.
+fn clicks_respected(a: &mut TrackApi, l: u32, scene: &str) {
+    let snap = a.save();
+    for r in a.line_platforms(l).chunks_exact(6).filter(|r| r[3] != 1.0) {
+        let (s, side, place) = (r[0] as u32, r[1] as u32, r[4] as u32);
+        let at = format!("{scene} line {} at {} side {side} place {place}", a.line_name(l), a.w.net.station_name(s));
+        let ok = a.platform_reach(l, s).chunks_exact(5).any(|q| q[0] as u32 == side && q[1] as u32 == place && q[2] == 1.0);
+        if !ok {
+            continue;
+        }
+        let mut b = api_rich();
+        assert!(b.load(&snap));
+        b.set_cash(1e9);
+        let code = b.platform_stop(l, s, side, place);
+        if code != 0 && !b.crossover_offer_info().is_empty() {
+            assert_eq!(b.accept_crossover_offer(), 0, "{at}: {}", b.issue_text());
+        } else {
+            assert_eq!(code, 0, "{at}: the hover said taken, the click refused: {}", b.issue_text());
+        }
+        let on = b.line_platforms(l).chunks_exact(6).any(|q| q[0] as u32 == s && q[1] as u32 == side && q[4] as u32 == place && q[3] == 1.0);
+        assert!(on, "{at}: clicked, but the line stops elsewhere: {:?}", b.line_platforms(l));
+    }
+}
+
+/// S1, her 12-07: "stop assignment ... not respect my clicks".
+#[test]
+#[ignore = "T-5685: S1"]
+fn her_s1_stop_clicks_respected() {
+    // Each line as built, in Exact stops, and in Exact stops with its last stop taken off (the line then broken).
+    for variant in ["plain", "exact", "exact, last stop off"] {
+        let builds: [(&str, fn() -> (TrackApi, Vec<u32>)); 6] = [
+            ("double_line", || {
+                let s = scenes::double_line();
+                (s.a, vec![s.line])
+            }),
+            ("single_loop", || {
+                let s = scenes::single_loop();
+                (s.a, vec![s.line])
+            }),
+            ("single_curve", || {
+                let s = scenes::single_curve();
+                (s.a, vec![s.line])
+            }),
+            ("node_station", || {
+                let s = scenes::node_station();
+                (s.a, vec![s.line])
+            }),
+            ("four_track", || {
+                let s = scenes::four_track();
+                (s.a, vec![s.local, s.express])
+            }),
+            ("y_junction", || {
+                let s = scenes::y_junction();
+                (s.a, vec![s.main_line, s.branch_line])
+            }),
+        ];
+        for (scene, build) in builds {
+            let (mut a, lines) = build();
+            for l in lines {
+                if variant != "plain" {
+                    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issue_text());
+                }
+                if variant == "exact, last stop off" {
+                    let last = a.w.net.line_runs(l)[0].len() as u32 - 1;
+                    assert_eq!(a.remove_exact_stop(l, 0, last), 0, "{}", a.issue_text());
+                }
+                clicks_respected(&mut a, l, &format!("{scene} {variant}"));
+            }
+        }
+    }
+}
+
+/// R3, her 12-06: a train should "reverse right past a switch", instead of driving to the next dead-end spur.
+#[test]
+#[ignore = "T-5543: R3"]
+fn her_r3_reverse_right_past_a_switch() {
+    let s = scenes::single_loop();
+    let mut a = s.a;
+    // A single branch leaves the two-way single at x 2000 eastward, with a station Spur near its end. Spur to East
+    // reverses at the branch's switch: right past it, or out at West, 1700 m further west.
+    let e = scenes::piece_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 2000.0, 0.0, 0.0], free(2800.0, 600.0)), &[], 1, false), 0, "branch: {}", a.issue_text());
+    let branch = scenes::piece_near(&a, 2800.0, 600.0);
+    let (s_end, _) = a.w.net.project(branch, 2800.0, 600.0);
+    let (bx, by, _) = geom::pos_at(a.w.net.edge_pieces(branch), if s_end > 1.0 { s_end - 150.0 } else { 150.0 });
+    assert_eq!(a.add_station_as(3, branch, bx, by, PLATFORM_MIN, "Spur".into(), TEMPLATE_SINGLE, 0, bx, by - 10.0), 0, "Spur: {}", a.issue_text());
+    let spur = scenes::station_named(&a, "Spur");
+    let len = |a: &mut TrackApi, stops: &[u32], name: &str| {
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, stops, 4, 2, 1, 30.0, 180.0, 0, 0, name.into()), 0, "{name}: {}", a.issue_text());
+        assert!(!a.line_broken(l), "{name} runs");
+        a.line_plan_info(l)[0]
+    };
+    // (Spur - West runs the branch and 1700 m of main; Spur - East the branch and 3700 m, plus the reversing move)
+    let to_west = len(&mut a, &[spur, s.west], "Spur - West");
+    let to_east = len(&mut a, &[spur, s.east], "Spur - East");
+    assert!(to_east < to_west + 3000.0, "Spur - East runs {to_east:.0} m, Spur - West {to_west:.0} m: out to West and back");
+}
+
+/// R5, her 12-02: a waypoint "just doesnt place ... and it makes the success 'pop' sound".
+#[test]
+fn her_r5_a_taken_waypoint_is_placed() {
+    let s = scenes::double_line();
+    let mut a = s.a;
+    let mut placed = 0;
+    for slot in 0..2u32 {
+        for at in [0.2, 0.35, 0.65, 0.8] {
+            if a.add_line_via(s.line, s.main, slot, at) != 0 {
+                continue;
+            }
+            let there = a.line_vias(s.line).chunks_exact(6).any(|v| v[0] as u32 == s.main && v[1] as u32 == slot && (v[2] - at).abs() < 0.01);
+            assert!(there, "slot {slot} at {at}: the add was taken but no waypoint is there: {:?}", a.line_vias(s.line));
+            placed += 1;
+            assert_eq!(a.undo(), 0);
+        }
+    }
+    assert!(placed > 0, "some waypoint on L's own track is taken");
+}
+
+/// P1, her 12-07: a station "snaps away from where our cursor is ... near track joints".
+#[test]
+#[ignore = "T-5773: P1"]
+fn her_p1_station_stays_where_clicked_near_a_joint() {
+    let s = scenes::eased_joint();
+    let mut a = s.a;
+    // (the first click is far from any joint, so a miss there is the reading's, not the case's)
+    for (x, name) in [(1000.0, "Far"), (a.w.net.node_x[s.taper as usize] + 1.0, "Near")] {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{name}: {}", a.issue_text());
+        let m = scenes::station_named(&a, name);
+        let (sx, sy) = (a.w.net.node_x[m as usize], a.w.net.node_y[m as usize]);
+        assert!((sx - x).hypot(sy) < 0.5, "{name}: clicked at ({x}, 0), the station's middle is at ({sx:.1}, {sy:.1})");
+    }
+}

@@ -112,6 +112,8 @@ mod merc_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]
+mod her_cases_tests;
+#[cfg(test)]
 mod hours_tests;
 #[cfg(test)]
 mod moves_tests;
