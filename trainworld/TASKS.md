@@ -702,9 +702,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-5832 [P2] {L:timetables} Show what fills a busy terminal more plainly
-  - Context: Her 12-08 (option A of artifacts/trainworld/review/merge-capacity-explained-2026-12-08.md): no new limits. A merge hover names the track's trains/h and speed; the line panel always shows its tightest spot and the wait per train there. Her concern: one busy terminal showed three warnings (turning, crossing, merge) for what feels like one problem spot.
-  - Goal: A player sees one clear reason a busy terminal is near full, and the wait it adds to their line.
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -739,6 +736,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
   - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
   - Goal: A tree whose branch holds commits not on master is never removed without --force.
+- T-5845 [P1] {L:checks} Worker briefs collect everything filed under the task id (taking, 2026-12-08, agent t5845)
+  - Context: Her go 12-08 ~16:40 (tooling freeze lifted). Fable audit artifacts/trainworld/review/worker-inputs-audit-2026-12-08.md: workers get plans, earlier reviews, diagnoses, repeats entries and her words only when the orchestrator retypes paths. brief.py should gather them by task id.
+  - Goal: A worker's brief holds its checked plan, check gaps, earlier findings, repeats entry and her words without retyping.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

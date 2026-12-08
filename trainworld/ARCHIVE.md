@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5832 [P2] {L:timetables} Show what fills a busy terminal more plainly (2026-12-08): closed without code: Her 12-08 ~16:40: keep the three dots, no rows under the schedule table; nothing to do (plan notes/T-5832-plan.md kept for reference).
+- T-5841 [P1] {L:checks} Remove a finished worktree without force over copied game data (2026-12-08): removeRefusal: copied game json matching the main tree is not work; live agent or unreadable board refuses; land-together skips copy-only trees; Fable audit SAFE WITH FIXES, fixes 1, 2, 4, 5 made. Rest: T-5844.
+- T-5836 [P1] {L:track-drawing} Branch point dot sits between tracks, not on one (2026-12-08): railHit snaps to drawn rails; one laneOffPx for snap, pick and shader; edgeTrackJoin, inTrackGap, DOT_MIN_PX and the stretch offsets deleted.
 - T-5839 [P2] {L:checks} Closing refuses while the report or notes say not done (2026-12-08): done refuses on Fate: left, an old Not done line or a not-done section heading; finish checks it before the merge; close-audit recurring job every 6 h, P2.
 - T-5830 [P1] {L:track-rework} Deleting a turnback crossover breaks the line instead of refusing (2026-12-08): CrossoverInUse refusal dropped from the delete path (her 12-05 warn-and-allow); tests flipped; Opus review PASS. notes/T-5830.md.
 - T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station (2026-12-08): Run::platform_span owns platform extents; capacity holds through one hold_at; guard_platforms kept per line and skipped on rowsOnly edits; trainGuard caps followers at the occupied platform's back; Opus review fixes in. notes/T-5801.md.

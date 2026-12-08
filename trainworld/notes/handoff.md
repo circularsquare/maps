@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session a69148e5-bbfd-4eb0-bc7d-16d5949fc2ab, name maps-77, account 2 (claude2), since 2026-12-08 16:05
-Updated: 2026-12-08 16:35
+Updated: 2026-12-08 16:38
 
 ## Next (maps-77, 12-08 16:10)
 Rules: docs/orchestrator.md "Choosing what to start"; one plan check (other model) before Up next; her 14:56: don't start her asks on filing, put them in order. Ambiguous "ok" answers: ask which question it answers (her 15:40).
@@ -16,9 +16,10 @@ Rules: docs/orchestrator.md "Choosing what to start"; one plan check (other mode
 9. Audit (her go 15:38): pass 1 done, artifacts/trainworld/review/audit-2026-12-08/pass1-summary.md: file its fix tasks in order (not started), 34 archive rewordings into notes/rule-proposals.md for her. Then pass 2 (43 track rules), pass 3 (DECISIONS by area), Fable, read-only, chunked.
 10. T-5832 (merge display, option A): plan needed. T-5826, T-5828, T-5834 filed, not planned. T-5127: plan needed. Junction panel findability: asked, unanswered. DECISIONS lines 22-33 over 50 words (tasks.py check): trim.
 11. 8800 = 909d07446; rebuild after a bigger round (her 15:15), tell her what's in it. Landed today since: T-5543, T-5814, T-5825, T-5824, T-5823, T-5829, T-5801, (T-5830).
-12. Questions tab = maps-4f. Background: board watch Monitor b97f6vg09 (maps-77, re-arm on expiry); reserve_cores.ps1 pid 18728 still runs under maps-dc's shell: check after maps-dc closes, restart if gone.
+12. Questions tab = maps-4f. Background: board watch Monitor be0etpp1z (maps-77, re-arm on expiry); reserve_cores.ps1 pid 18728 still runs under maps-dc's shell: check after maps-dc closes, restart if gone.
 
 ## Her words (2026-12-08, maps-77)
+- ~16:40: "ok fine can keep the 3 dots. sorry i dont want rows under the schedule table ... nothing to do here." -> T-5832 closed declined. "yeah can do the worker collecting everything filed under id change." -> T-5845 (Opus t5845, tooling) started 16:37 from the Fable audit.
 - ~16:29: "5832: dont really understand the context here could u include more" -> explained (her 14:50 test of the 2/5 and 6/6X terminals, three dots, her option A); still asked: keep three dots or one.
 - ~16:28: T-5127 "im not sure why thi si snecessary but sure?" -> explained (station's own S vs 40 m ease); OK recorded in the plan.
 - Worker-inputs audit back (artifacts/trainworld/review/worker-inputs-audit-2026-12-08.md, 6 gaps: plan only when checked, other tasks' plans, earlier reviews and diagnoses by id, edit-time sentence, plan without check warns, repeats.md section, her words by id). One task proposed (brief.py collects by task id); needs her freeze go. Typecheck line in CLAUDE.md fixed (a5b16e7c4). T-5841 landed 9042383a8 (Fable fixes 1, 2, 4, 5; finding 3 filed T-5844 P3, landed with --rest). Plain remove still refuses fd5801 and t5835: market-rows.json and registry.json in them are unedited copies but the main tree's copies changed since (remove compares with main now; landing compares with the hash recorded at copy). Asked her: also accept unedited-since-copied. t5835 also holds mend_tests.rs from the stopped worker.
