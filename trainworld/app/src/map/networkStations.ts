@@ -2,6 +2,7 @@
 // station buildings, car parks/waiting rooms, and passages/bridges. Extracted from `network.ts`.
 
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
+import { packToLngLat } from "../game/coords";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import type { ClockEdge, ClockState } from "../workers/protocol";
 import { buildingsDrawn, type BuildingDraw, type EdgeBoxes } from "./buildingNet";
@@ -41,8 +42,9 @@ import {
   platformPoints,
   platformShape,
   reversed,
+  shapeFromPoints,
   spanBox,
-  waysThrough,
+  worldLineToLocal,
   type PlatformShape,
   type PlatformSpan,
 } from "./stationGeometry";
@@ -205,6 +207,7 @@ export interface StationCacheEntry {
   first: number;
   ways: number[];
   at?: [number, number];
+  srcLine?: Float32Array;
   spans?: PlatformSpan[];
   ax: number;
   ay: number;
@@ -447,22 +450,25 @@ export function buildStations(
       for (let k = 0; k < na; k++) if (a![k].off !== b[k].off || a![k].half !== b[k].half || a![k].hemmed !== b[k].hemmed) return false;
       return true;
     };
-    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameNumbers(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || !sameSpans(c.spans, spans)) {
+    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameNumbers(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1] || c.srcLine !== n.line)) || !sameSpans(c.spans, spans)) {
       netWork.stations++;
       // the platform along its track, curved as it is (T-189); local units are metres / cos(lat)
       const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+      const halfM = n.platform / 2 * perM;
       const sh0: PlatformShape = piece !== undefined
-        ? platformShape(waysThrough(edgePts.get(piece) ?? [], p[0], p[1]), first, n.platform / 2 * perM)
+        ? (n.line && n.line.length === 2 * PLATFORM_POINTS
+            ? shapeFromPoints(worldLineToLocal(n.line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y))), halfM)
+            : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
         : ids.length
-        ? platformShape(ids.map((id) => way(n.id, id)), first, n.platform / 2 * perM)
+        ? platformShape(ids.map((id) => way(n.id, id)), first, halfM)
         // T-3378: a BRT station along its road (`heading` counter-clockwise from east; local y runs south)
-        : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, ay: -Math.sin(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, phi: 0 };
+        : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * halfM, ay: -Math.sin(n.brtStation ? n.heading : 0) * halfM, phi: 0 };
       const { sh, half } = spanBox(sh0, perM, spans[0] ?? null);
       const extra = spans.length > 1 ? spans.slice(1).map((sp) => {
         const { sh: esh, half: eh } = spanBox(sh0, perM, sp);
         return { ax: esh.ax, ay: esh.ay, shape: [esh.mx, esh.my, esh.phi, eh] as [number, number, number, number], line: platformPoints(esh) };
       }) : undefined;
-      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number] } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh), ...(extra ? { extra } : {}) };
+      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number], ...(n.line ? { srcLine: n.line } : {}) } : {}), ...(spans.length ? { spans } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh), ...(extra ? { extra } : {}) };
     }
     // T-3332: a one-track station on double track: the half of the box on its track's side (one over its own tracks
     // is drawn there whole, T-4857)
@@ -495,9 +501,9 @@ export function buildStations(
             for (const e of v) edgesRead.push(e.id);
             return v;
           };
-          // (an anchor's one way out goes towards the piece's a end, as if the piece ended at it)
+          // (an anchor's one way out goes towards the piece's a end, along -c.axis, as if the piece ended at it)
           const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
-          const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? waysThrough(edgePts.get(piece) ?? [], p[0], p[1])[1] : way(m, id));
+          const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? [0, 0, 0, -c.ax, -c.ay, 0] : way(m, id));
           out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
           outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
         }
@@ -698,7 +704,12 @@ export function buildStations(
     const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
     const pts = edgePts.get(e!) ?? [];
     const perM = 1 / Math.cos(n.lat * Math.PI / 180);
-    const sh0 = platformShape(n.anchor !== undefined ? waysThrough(pts, p[0], p[1]) : ids.map((id) => way(n.id, id)), 0, n.platform / 2 * perM);
+    const halfM = n.platform / 2 * perM;
+    const sh0 = n.anchor !== undefined
+      ? (n.line && n.line.length === 2 * PLATFORM_POINTS
+          ? shapeFromPoints(worldLineToLocal(n.line, n.x, n.y, p[0], p[1], (x, y) => toLocal(...packToLngLat(x, y))), halfM)
+          : { mx: 0, my: 0, ax: Math.cos(n.heading) * halfM, ay: -Math.sin(n.heading) * halfM, phi: 0 })
+      : platformShape(ids.map((id) => way(n.id, id)), 0, halfM);
     for (const span of stationSpans(pe0, pts, n.plannedSlots, p[0], p[1], true, n.anchor === undefined ? { node: n.id, first: way(n.id, ids[0]) } : undefined)) {
       const { sh, half } = spanBox(sh0, perM, span);
       planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | spanFlags(span) | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });

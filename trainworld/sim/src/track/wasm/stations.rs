@@ -7,6 +7,15 @@ use crate::track::net::{PlatformAt, PlatformsAt};
 pub(super) const STATION_PICK_HEADER: usize = 3;
 pub(super) const STATION_PICK_STRIDE: usize = 8;
 
+/// Resolved middle, length, and joined/snapped station for one planned piece (`TrackApi::planned_mid`).
+pub(super) struct PlannedMid {
+    pub mid: f64,
+    pub platform: u16,
+    pub anchor: Option<u32>,
+    pub joined: Option<u32>,
+    pub snapped: Option<u32>,
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// A blueprint station: on an existing node (kind 1, `id`), or inside edge `id` near (x, y) (kind 2, the station
@@ -37,6 +46,7 @@ impl TrackApi {
     /// `project`, `lanes_around`, `pick_plan`, and `wedge_parts`. Returns empty when no pick can be resolved.
     #[allow(clippy::too_many_arguments)]
     pub fn preview_station_pick(&mut self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
+        self.preview_way.clear();
         if !self.w.net.edge_ok(edge) {
             self.refuse(Issue::NoSuchEdge { edge });
             return vec![];
@@ -47,12 +57,14 @@ impl TrackApi {
         let plan = match self.resolve_edge_pick(edge, s, platform, pick) {
             Ok(p) => p,
             Err(i) => {
+                self.preview_way = polylines::platform_way_in(&self.w.net, edge, s, platform, &[]);
                 self.refuse(i);
                 return vec![];
             }
         };
         let (ok, rows) = match plan {
             across::EdgePlan::Lanes { lanes, parts } => {
+                self.preview_way = self.preview_way_for(edge, s, platform, &parts, true);
                 let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) || parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
                     self.refuse(Issue::PendingMove);
                     false
@@ -65,6 +77,7 @@ impl TrackApi {
             }
             across::EdgePlan::Wedge(parts) => {
                 let planned = self.parts_to_planned(&parts, pick.room);
+                self.preview_way = self.preview_way_for(edge, s, platform, &planned, false);
                 let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) || planned.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
                     self.refuse(Issue::PendingMove);
                     false
@@ -327,6 +340,9 @@ impl TrackApi {
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn station_at(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, dry: bool, pick: Pick) -> u32 {
+        if dry {
+            self.preview_way.clear();
+        }
         let own = if dry { String::new() } else { self.new_own(&name) };
         let mut st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
         // On quad track only the pair clicked gets the station (T-1687); one level with it on the
@@ -369,20 +385,68 @@ impl TrackApi {
             }
         }
         if kind == 4 {
+            if dry {
+                self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[]);
+            }
             return self.station_ops(None, &[(id, s, vec![])], &st, dry, false, pick);
         }
         let plan = match self.resolve_edge_pick(id, s, platform, pick) {
             Ok(p) => p,
-            Err(i) => return self.refuse(i),
+            Err(i) => {
+                if dry {
+                    self.preview_way = polylines::platform_way_in(&self.w.net, id, s, platform, &[]);
+                }
+                return self.refuse(i);
+            }
         };
-        let planned = match plan {
-            across::EdgePlan::Lanes { parts, .. } => parts,
-            across::EdgePlan::Wedge(parts) => self.parts_to_planned(&parts, pick.room),
+        let (planned, level_beside) = match plan {
+            across::EdgePlan::Lanes { parts, .. } => (parts, true),
+            across::EdgePlan::Wedge(parts) => (self.parts_to_planned(&parts, pick.room), false),
         };
+        if dry {
+            self.preview_way = self.preview_way_for(id, s, platform, &planned, level_beside);
+        }
         if planned.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
             return self.refuse(Issue::PendingMove);
         }
         self.place_planned(&planned, &st, dry, false, pick)
+    }
+
+    /// Resolve a planned station's middle, platform length, and joined/snapped station on piece `p` near chainage `sp`
+    /// (shared by `station_pick_with`, `station_pick_wedge`, and `preview_way_for`).
+    pub(super) fn planned_mid(&self, p: u32, sp: f64, platform: u16, level_beside: bool) -> PlannedMid {
+        let net = &self.w.net;
+        if let Some(m) = self.anchor_joined(p, sp, platform) {
+            if let Some((_, mid)) = net.anchor_of(m) {
+                return PlannedMid { mid, platform: net.platform_len(m), anchor: Some(m), joined: Some(m), snapped: Some(m) };
+            }
+        }
+        if level_beside {
+            if let Some((m, level)) = self.beside_level(p, sp, platform) {
+                return PlannedMid { mid: level, platform, anchor: None, joined: self.joins_into(m).then_some(m), snapped: Some(m) };
+            }
+        }
+        PlannedMid { mid: sp, platform, anchor: None, joined: None, snapped: None }
+    }
+
+    /// T-5770: `platform_way_in` for the station planned on `edge` (resolved middle, length, and track keys).
+    fn preview_way_for(&self, edge: u32, s: f64, platform: u16, planned: &[across::PlannedPiece], level_beside: bool) -> Vec<f64> {
+        let net = &self.w.net;
+        let Some(&(p, sp, ref plats)) = planned.iter().find(|q| q.0 == edge).or_else(|| planned.first()) else {
+            return polylines::platform_way_in(net, edge, s, platform, &[]);
+        };
+        let pm = self.planned_mid(p, sp, platform, level_beside);
+        let mut keys = pm.anchor.map_or_else(Vec::new, |m| net.anchor_keys(m, p));
+        for &at in plats {
+            if let PlatformAt::On { piece, key, .. } = at {
+                if piece == p {
+                    keys.push(key);
+                }
+            }
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        polylines::platform_way_in(net, p, pm.mid, pm.platform, &keys)
     }
 
     /// The station on the pair beside edge `e` (quad track) whose platform is level with chainage `s`.

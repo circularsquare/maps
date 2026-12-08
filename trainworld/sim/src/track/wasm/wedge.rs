@@ -716,16 +716,20 @@ impl TrackApi {
         let mut joined = -1.0;
         let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>, u32)> = vec![];
         for &(p, sp, mask, faces) in parts {
-            let (mid, plat, have) = match self.anchor_joined(p, sp, platform) {
-                Some(m) => {
-                    let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
-                    if joined < 0.0 {
-                        joined = m as f64;
-                    }
-                    (mid, d.platform, d.at.all().filter_map(key_of).collect())
+            let pm = self.planned_mid(p, sp, platform, false);
+            if joined < 0.0 {
+                if let Some(m) = pm.joined {
+                    joined = m as f64;
                 }
-                None => (sp, platform, vec![]),
+            }
+            let have = match pm.anchor {
+                Some(m) => {
+                    let Some(d) = net.station_data(m) else { return vec![] };
+                    d.at.all().filter_map(key_of).collect()
+                }
+                None => vec![],
             };
+            let (mid, plat) = (pm.mid, pm.platform);
             let want = self.part_to_planned((p, mid, mask, faces), pick.room).2.iter().filter_map(key_of).collect();
             plan.push((p, mid, plat, have, want, faces));
         }

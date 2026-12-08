@@ -18,6 +18,7 @@ import { PERIODS } from "../game/periods";
 import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
+import { PLATFORM_POINTS, PLATFORM_WAY_STRIDE, platformWayLine } from "../map/stationGeometry";
 import { setDrawParams } from "../map/trackStrokes";
 import { checkStrides } from "./railPolylines";
 import { sameNumbers } from "../same";
@@ -30,7 +31,7 @@ import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay,
 import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
-import { bookCharge, buildSnapshot, demandState, editSteps, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
+import { bookCharge, buildSnapshot, demandState, editSteps, groundK, nameOnly, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { dropKeptSuperseded, EARLY_WAIT_MS, followUp, followUpState, goesAhead, guardedFollowUp, HOLD_MS, holdCapped, holdLimitMs, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, waitsGroundBeforeQueue, Waiting, whenStateWent } from "./clockFollowUp";
@@ -1049,13 +1050,15 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       const res = a.preview_station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y);
       const ok = res.length > 0 && res[0] === 1;
       const pick = res.length > 1 ? stationPickLocal(res.subarray(1)) : undefined;
-      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}) });
+      const way = platformWayLocal(a.preview_platform_way());
+      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}), ...(way ? { way } : {}) });
       return;
     }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
       : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : (a.set_route_kind(at.tram ? 3 : 0), a.set_route_hsr(!!at.hsr), a.preview_free_station(freeEnds(at), at.tracks, msg.platform));
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0 });
+    const way = at.kind === "edge" ? platformWayLocal(a.preview_platform_way()) : undefined;
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(way ? { way } : {}) });
   },
   previewNode: handlePreviewMove,
   previewNodes: handlePreviewMove,
@@ -1142,6 +1145,23 @@ function stationPickLocal(v: Float64Array): number[] | undefined {
   for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < out.length; k += STATION_PICK_STRIDE) {
     [out[k], out[k + 1]] = packLocal(out[k], out[k + 1]);
     [out[k + 2], out[k + 3]] = packLocal(out[k + 2], out[k + 3]);
+  }
+  return out;
+}
+
+/** T-5770: convert `TrackApi::preview_platform_way` (world frame) to `2 * PLATFORM_POINTS` local `(dx, dy)` offsets from the station's middle. */
+function platformWayLocal(raw: Float64Array): Float32Array | undefined {
+  const ptBase = 1 + Math.round(raw[0] ?? 0) * PLATFORM_WAY_STRIDE;
+  if (raw.length <= ptBase + 1) return undefined;
+  const wl = platformWayLine(raw, 0, 0, groundK(raw[ptBase + 1]));
+  if (!wl) return undefined;
+  const midIdx = ((PLATFORM_POINTS - 1) >> 1) * 2;
+  const [mx, my] = packLocal(wl[midIdx], wl[midIdx + 1]);
+  const out = new Float32Array(wl.length);
+  for (let i = 0; i < wl.length; i += 2) {
+    const [qx, qy] = packLocal(wl[i], wl[i + 1]);
+    out[i] = qx - mx;
+    out[i + 1] = qy - my;
   }
   return out;
 }

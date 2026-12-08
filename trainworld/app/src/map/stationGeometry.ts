@@ -143,8 +143,6 @@ export function platformShape(ways: ArrayLike<number>[], first: number, half: nu
     if (dot < best) [best, b] = [dot, ways[i]];
   }
   const node: [number, number] = [a[0], a[1]];
-  const mid = b ? node : along(a, half);
-  const e1 = b ? along(a, half) : along(a, 2 * half), e0 = b ? along(b, half) : node;
   // the track itself along the platform (T-254, Anita: "ideally we actually fit the track"): from
   // the -axis end to the +axis end, straight on past the end of the track if it stops short
   const pts: number[] = [];
@@ -153,16 +151,99 @@ export function platformShape(ways: ArrayLike<number>[], first: number, half: nu
     const q = b ? (t < 0 ? along(b, -t, true) : along(a, t, true)) : along(a, t + half, true);
     pts.push(q[0] - node[0], q[1] - node[1]);
   }
-  const cx = e1[0] - e0[0], cy = e1[1] - e0[1], cl = Math.hypot(cx, cy);
-  if (cl < 1e-9 || !ha) return { mx: mid[0] - node[0], my: mid[1] - node[1], ax: (ha?.[0] ?? 1) * half, ay: (ha?.[1] ?? 0) * half, phi: 0, pts };
+  return shapeFromPoints(pts, half, ha);
+}
+
+/** Build a `PlatformShape` from `PLATFORM_POINTS` `(x, y)` offsets relative to the station node (local units),
+ * ordered from the `-axis` end to the `+axis` end. */
+export function shapeFromPoints(pts: ArrayLike<number>, half: number, fallbackDir?: [number, number] | null): PlatformShape {
+  const last = (PLATFORM_POINTS - 1) * 2, midIdx = ((PLATFORM_POINTS - 1) >> 1) * 2;
+  const e0x = pts[0], e0y = pts[1], e1x = pts[last], e1y = pts[last + 1];
+  const mx = pts[midIdx], my = pts[midIdx + 1];
+  const cx = e1x - e0x, cy = e1y - e0y, cl = Math.hypot(cx, cy);
+  if (cl < 1e-9) return { mx, my, ax: (fallbackDir?.[0] ?? 1) * half, ay: (fallbackDir?.[1] ?? 0) * half, phi: 0, pts };
   const tx = cx / cl, ty = cy / cl, c = cl / 2;
   // the middle's offset to the left of the chord; the ends bend away from it, so the circle's
   // centre is to the right when the middle is to the left
-  const s = (mid[0] - (e0[0] + e1[0]) / 2) * -ty + (mid[1] - (e0[1] + e1[1]) / 2) * tx;
+  const s = (mx - (e0x + e1x) / 2) * -ty + (my - (e0y + e1y) / 2) * tx;
   const k = (-2 * s) / (c * c + s * s);
   // at most 140 degrees end to end: track doubling back through a node is no platform shape
   const phi = Math.max(-1.2, Math.min(1.2, k * half));
-  return { mx: mid[0] - node[0], my: mid[1] - node[1], ax: tx * half, ay: ty * half, phi, pts };
+  return { mx, my, ax: tx * half, ay: ty * half, phi, pts };
+}
+
+/** Packed row stride of `TrackApi::platform_way`: `[key, off_at_s, first_pt, pt_count]`. */
+export const PLATFORM_WAY_STRIDE = 4;
+
+/** Sample `TrackApi::platform_way`'s per-track polylines (world frame, x,y,z triples) at `PLATFORM_POINTS`
+ * evenly spaced points along each track, average across tracks, and shift back by `-meanOff` (ground m,
+ * `k` world units per ground m) along the world-frame left normal so the line passes through `(cx, cy)` on the
+ * piece's centre line. Returns `2 * PLATFORM_POINTS` `(dx, dy)` offsets from `(cx, cy)` in world units, or undefined. */
+export function platformWayLine(way: ArrayLike<number>, cx: number, cy: number, k: number): Float32Array | undefined {
+  if (way.length < 1) return undefined;
+  const nTracks = Math.round(way[0]);
+  if (nTracks <= 0) return undefined;
+  const ptBase = 1 + nTracks * PLATFORM_WAY_STRIDE;
+  const P = PLATFORM_POINTS;
+  const sumX = new Float64Array(P), sumY = new Float64Array(P);
+  let offSum = 0, used = 0;
+  for (let t = 0; t < nTracks; t++) {
+    const r = 1 + t * PLATFORM_WAY_STRIDE;
+    const off = way[r + 1], first = Math.round(way[r + 2]), count = Math.round(way[r + 3]);
+    if (count < 2) continue;
+    const base = ptBase + first * 3;
+    let len = 0;
+    for (let j = 0; j + 1 < count; j++) {
+      const o = base + j * 3;
+      len += Math.hypot(way[o + 3] - way[o], way[o + 4] - way[o + 1]);
+    }
+    if (len < 1e-9) continue;
+    for (let i = 0; i < P; i++) {
+      let left = (len * i) / (P - 1);
+      let qx = way[base + (count - 1) * 3], qy = way[base + (count - 1) * 3 + 1];
+      for (let j = 0; j + 1 < count; j++) {
+        const o = base + j * 3;
+        const dx = way[o + 3] - way[o], dy = way[o + 4] - way[o + 1], l = Math.hypot(dx, dy);
+        if (l < 1e-9) continue;
+        if (left <= l) { qx = way[o] + (dx * left) / l; qy = way[o + 1] + (dy * left) / l; break; }
+        left -= l;
+      }
+      sumX[i] += qx;
+      sumY[i] += qy;
+    }
+    offSum += off;
+    used++;
+  }
+  if (!used) return undefined;
+  const meanOff = (offSum / used) * k;
+  for (let i = 0; i < P; i++) { sumX[i] /= used; sumY[i] /= used; }
+  const out = new Float32Array(2 * P);
+  for (let i = 0; i < P; i++) {
+    let px = sumX[i], py = sumY[i];
+    if (Math.abs(meanOff) > 1e-9) {
+      const a = Math.max(0, i - 1), b = Math.min(P - 1, i + 1);
+      const dx = sumX[b] - sumX[a], dy = sumY[b] - sumY[a], l = Math.hypot(dx, dy);
+      if (l > 1e-9) {
+        // world frame (y north): left normal is (-dy/l, dx/l); shift by -meanOff along left normal
+        px += (dy / l) * meanOff;
+        py -= (dx / l) * meanOff;
+      }
+    }
+    out[i * 2] = px - cx;
+    out[i * 2 + 1] = py - cy;
+  }
+  return out;
+}
+
+/** Convert `2 * PLATFORM_POINTS` world-frame `(dx, dy)` offsets from `(nx, ny)` to local offsets from `(lx, ly)`. */
+export function worldLineToLocal(line: ArrayLike<number>, nx: number, ny: number, lx: number, ly: number, toLocalPt: (x: number, y: number) => [number, number]): Float32Array {
+  const out = new Float32Array(2 * PLATFORM_POINTS);
+  for (let j = 0; j < PLATFORM_POINTS; j++) {
+    const [qx, qy] = toLocalPt(nx + line[j * 2], ny + line[j * 2 + 1]);
+    out[j * 2] = qx - lx;
+    out[j * 2 + 1] = qy - ly;
+  }
+  return out;
 }
 
 /** A platform's centre line, PLATFORM_POINTS points from its node (local units): its own, or the arc

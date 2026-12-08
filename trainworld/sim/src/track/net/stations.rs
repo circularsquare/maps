@@ -1120,7 +1120,7 @@ impl Network {
         }
     }
 
-    fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {
+    pub(crate) fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {
         let mut keys: Vec<u8> = self.node_platforms(n).filter_map(|x| match x.1.at() {
             Some(PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
             _ => None,

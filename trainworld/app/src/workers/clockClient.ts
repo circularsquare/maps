@@ -271,7 +271,7 @@ export function flipSide(): Promise<Float64Array | null> {
 
 /** T-5011: preview a station or port with the live clock worker (`ClockClient.checkStation`).
  * False before the worker is there. */
-export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[]) => void): boolean {
+export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array) => void): boolean {
   if (!current) return false;
   current.checkStation(at, platform, cb);
   return true;
@@ -353,7 +353,7 @@ export class ClockClient {
   unansweredSince(): number | null {
     return this.sent.values().next().value?.at ?? null;
   }
-  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[]]>();
+  private stations = new Newest<{ at: StationAt | RoadStationAt; platform: number }, [ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array]>();
   private previews = new Newest<(seq: number) => ToClock, [a: PreviewAnswer]>();
   /** whether a preview is in flight (read by checks) */
   private epoch = NaN;
@@ -1349,7 +1349,7 @@ export class ClockClient {
         break;
       }
       case "stationCheck": {
-        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick), (q, cb) => this.checkStation(q.at, q.platform, cb));
+        this.stations.answered((cb) => cb?.(msg.ok, msg.issues, msg.cost, msg.pick, msg.way), (q, cb) => this.checkStation(q.at, q.platform, cb));
         break;
       }
       case "snapshot":
@@ -1533,7 +1533,7 @@ export class ClockClient {
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it
    * back, `cost` (US$M) what it would add to the blueprint. One request in flight; a newer one
    * replaces a waiting one. */
-  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[]) => void) {
+  checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[], way?: Float32Array) => void) {
     this.lastPreviewAt = performance.now();
     if (!this.stations.ask({ at, platform }, cb)) return;
     this.post({ kind: "previewStation", seq: ++this.seq, at, platform });

@@ -390,28 +390,22 @@ impl TrackApi {
             out
         };
         for (p, sp, plats) in planned {
-            let (mid, plat, have) = match self.anchor_joined(*p, *sp, platform) {
-                Some(m) => {
-                    let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
-                    if joined < 0.0 {
-                        joined = m as f64;
-                    }
-                    snapped = snapped.or(Some(m));
-                    let existing: Vec<PlatformAt> = d.at.all().copied().collect();
-                    (mid, d.platform, collect_faces(*p, &existing))
+            let pm = self.planned_mid(*p, *sp, platform, true);
+            if joined < 0.0 {
+                if let Some(m) = pm.joined {
+                    joined = m as f64;
                 }
-                // T-5034: level with a station on the tracks beside (`station_ops` places it there)
-                None => match self.beside_level(*p, *sp, platform) {
-                    Some((m, level)) => {
-                        if joined < 0.0 && self.joins_into(m) {
-                            joined = m as f64;
-                        }
-                        snapped = snapped.or(Some(m));
-                        (level, platform, vec![])
-                    }
-                    None => (*sp, platform, vec![]),
-                },
+            }
+            snapped = snapped.or(pm.snapped);
+            let have = match pm.anchor {
+                Some(m) => {
+                    let Some(d) = net.station_data(m) else { return vec![] };
+                    let existing: Vec<PlatformAt> = d.at.all().copied().collect();
+                    collect_faces(*p, &existing)
+                }
+                None => vec![],
             };
+            let (mid, plat) = (pm.mid, pm.platform);
             let want = collect_faces(*p, plats);
             for &at in plats {
                 if let Some(k) = key_of(&at) {

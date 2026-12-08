@@ -356,9 +356,9 @@ export function previewMarkRows(rows: Float64Array): Float32Array {
 
 /** T-1859: each station's platform line, for the complexes */
 const platformLines = new PlatformLines();
-export const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number, anchor?: number) => platformLines.of(a, id, x, y, platform, groundK(y), anchor);
+export const platformLineOf = (a: TrackApi, id: number, x: number, y: number, platform: number) => platformLines.of(a, id, x, y, platform, groundK(y));
 export const rowEnv: RowEnv = { lngLat: packLngLat, periodHours: PERIOD_HOURS, busRow, platformLine: platformLineOf, complexInputs,
-  platformLineNow: (a, id, x, y, platform, changed, anchor) => platformLines.peekOf(a, id, x, y, platform, groundK(y), changed, anchor) };
+  platformLineNow: (a, id, x, y, platform, changed) => platformLines.peekOf(a, id, x, y, platform, groundK(y), changed) };
 /** the rows of the last states, read again only where the track model says something changed (T-1382) */
 export const stateRows = new StateRows();
 

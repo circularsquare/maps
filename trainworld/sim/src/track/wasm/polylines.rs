@@ -10,10 +10,11 @@ use crate::track::lateral::{ease_value, taper_lens, Shape};
 use crate::track::net::{push_at, PathEntry, Spreads};
 use crate::track::service::LineSvc;
 
-/// Numbers per rail row, line entry row and stand row, and per point (`polyline_strides`).
+/// Numbers per rail row, line entry row, stand row, platform way row, and per point (`polyline_strides`).
 pub(super) const RAIL_STRIDE: usize = 11;
 pub(super) const LINE_STRIDE: usize = 11;
 pub(super) const STAND_STRIDE: usize = 16;
+pub(super) const PLAT_STRIDE: usize = 4;
 pub(super) const PT_STRIDE: usize = 3;
 /// `RAIL_STRIDE`'s rail kinds: a piece's track, or a single-lead link drawn along a double (`Lead`).
 pub(super) const RAIL_TRACK: f64 = 0.0;
@@ -356,6 +357,105 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
     rows
 }
 
+/// Per-track polylines of a platform centred at `(piece, s)` of length `platform` m on tracks `keys`
+/// (`Network::platform_walk_from`), stitched across every joint the walk continues over and cut to `[s - half, s + half]`
+/// (extending straight from the track end where the walk stops short). Ordered from `-half` (toward `piece`'s a end) to
+/// `+half` (toward b). Packed as `[rows, rows x PLAT_STRIDE, points]`, each row `[key, off_at_s, first_pt, pt_count]`.
+pub(super) fn platform_way_in(net: &Network, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<f64> {
+    if !net.edge_ok(piece) || platform == 0 {
+        return vec![];
+    }
+    let keys: Vec<u8> = if keys.is_empty() {
+        net.edge_recs[piece as usize].recs().iter().map(|r| r.key).collect()
+    } else {
+        keys.to_vec()
+    };
+    if keys.is_empty() {
+        return vec![];
+    }
+    let len = net.edge_len[piece as usize];
+    let s = s.clamp(0.0, len);
+    let half = platform as f64 / 2.0;
+    let Some(sides) = net.platform_walk_from(piece, s, &keys, half) else { return vec![] };
+    let spreads = net.spread_all();
+    let rail_of = |e: u32, key: u8| -> Option<RailAt<'_>> {
+        let t = net.piece_tracks(e).into_iter().find(|&t| net.track(t).key == key)?;
+        Some(RailAt::new(net, &spreads, t))
+    };
+    let append_seg = |dst: &mut Vec<f64>, seg: &[f64]| {
+        let skip = if dst.len() >= PT_STRIDE && seg.len() >= PT_STRIDE {
+            let n = dst.len();
+            (dst[n - 3] - seg[0]).hypot(dst[n - 2] - seg[1]) < SAME_S
+        } else {
+            false
+        };
+        dst.extend_from_slice(&seg[if skip { PT_STRIDE } else { 0 }..]);
+    };
+    let extend_end = |st_piece: u32, st_end: u32, st_covered: f64, key: u8| -> Option<[f64; 3]> {
+        let rem = half - st_covered;
+        if rem <= SAME_S {
+            return None;
+        }
+        let r = rail_of(st_piece, key)?;
+        let end_s = if st_end == 0 { 0.0 } else { net.edge_len[st_piece as usize] };
+        let sign = if st_end == 0 { -1.0 } else { 1.0 };
+        let p = r.point(end_s);
+        let tg = r.tangent(end_s, sign);
+        let d = rem * net.k_at(p[1]);
+        Some([p[0] + tg[0] * d, p[1] + tg[1] * d, p[2]])
+    };
+    let (mut rows, mut pts) = (vec![], vec![]);
+    let mut seg = vec![];
+    for (j, &key) in keys.iter().enumerate() {
+        let Some(mid_rail) = rail_of(piece, key) else { continue };
+        let off = mid_rail.off_at(s);
+        let first = (pts.len() / PT_STRIDE) as f64;
+        let mut track_pts = vec![];
+        if let Some(st) = sides[0].stop {
+            let stop_key = sides[0].hops.iter().rev().find(|h| h.piece == st.piece).map_or(key, |h| h.keys[j]);
+            if let Some(p) = extend_end(st.piece, st.end, st.covered, stop_key) {
+                track_pts.extend(p);
+            }
+        }
+        for h in sides[0].hops.iter().rev().filter(|h| h.covered < half) {
+            let elen = net.edge_len[h.piece as usize];
+            let left = (half - h.covered).min(elen);
+            let (from_s, to_s) = if h.end == 0 { (left, 0.0) } else { (elen - left, elen) };
+            if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                seg.clear();
+                r.sample(from_s, to_s, &mut seg);
+                append_seg(&mut track_pts, &seg);
+            }
+        }
+        seg.clear();
+        mid_rail.sample((s - half).max(0.0), (s + half).min(len), &mut seg);
+        append_seg(&mut track_pts, &seg);
+        for h in sides[1].hops.iter().filter(|h| h.covered < half) {
+            let elen = net.edge_len[h.piece as usize];
+            let left = (half - h.covered).min(elen);
+            let (from_s, to_s) = if h.end == 0 { (0.0, left) } else { (elen, elen - left) };
+            if let Some(r) = rail_of(h.piece, h.keys[j]) {
+                seg.clear();
+                r.sample(from_s, to_s, &mut seg);
+                append_seg(&mut track_pts, &seg);
+            }
+        }
+        if let Some(st) = sides[1].stop {
+            let stop_key = sides[1].hops.iter().rev().find(|h| h.piece == st.piece).map_or(key, |h| h.keys[j]);
+            if let Some(p) = extend_end(st.piece, st.end, st.covered, stop_key) {
+                track_pts.extend(p);
+            }
+        }
+        let count = track_pts.len() / PT_STRIDE;
+        pts.extend(track_pts);
+        rows.extend([key as f64, off, first, count as f64]);
+    }
+    if rows.is_empty() {
+        return vec![];
+    }
+    packed(rows, PLAT_STRIDE, pts)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     /// T-5473: numbers per row of `rail_polylines`, `line_polylines` and `stop_stand_points`, and per point:
@@ -393,6 +493,23 @@ impl TrackApi {
     /// T-5473: `stop_stand_points` of the lines among `ids`.
     pub fn stop_stand_points_of(&self, ids: &[u32]) -> Vec<f64> {
         stop_stands_in(self, ids)
+    }
+    /// T-5770: per-track polylines of a platform centred at `(piece, s)` of length `platform` m on `keys`
+    /// (`Network::platform_walk_from`), stitched across joints and cut to the platform: `[rows, rows x PLAT_STRIDE,
+    /// points]`, each row `[key, off_at_s, first_pt, pt_count]`, each point `[x, y, height]` m from `-half` to `+half`.
+    pub fn platform_way(&self, piece: u32, s: f64, platform: u16, keys: &[u8]) -> Vec<f64> {
+        platform_way_in(&self.w.net, piece, s, platform, keys)
+    }
+    /// T-5770: `platform_way` for an existing anchor station `node`; empty for non-anchors.
+    pub fn station_platform_way(&self, node: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        let Some((e, mid)) = net.anchor_of(node) else { return vec![] };
+        let keys = net.anchor_keys(node, e);
+        platform_way_in(net, e, mid, net.platform_len(node), &keys)
+    }
+    /// T-5770: `platform_way` of the last `preview_station_pick` / `preview_station` call; empty for non-edge previews.
+    pub fn preview_platform_way(&self) -> Vec<f64> {
+        self.preview_way.clone()
     }
 }
 

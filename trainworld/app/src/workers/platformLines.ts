@@ -4,7 +4,7 @@
 // curve, and a dead end's platform lies along its track from the node as drawn.
 
 import type { TrackApi } from "../wasm/track/sim";
-import { PLATFORM_POINTS, platformPoints, platformShape, waysThrough } from "../map/stationGeometry";
+import { PLATFORM_POINTS, platformPoints, platformShape, platformWayLine } from "../map/stationGeometry";
 
 /** what `setLines` reads of a line row */
 type Line = { id: number; ok: boolean; path: number[]; planPath?: number[] };
@@ -29,6 +29,7 @@ export class PlatformLines {
   private at = new Map<number, number[]>();
   private onEdge = new Map<number, number>();
   private kept = new Map<number, Kept>();
+  private keptAnchored = new Map<number, Float32Array>();
   /** T-4291: the edges each line counts on in `onEdge`, and the edges whose count moved since the last `sync` (the ways at
    * their ends are ordered again there) */
   private lineEdges: Map<number, Set<number>> | null = null;
@@ -46,6 +47,7 @@ export class PlatformLines {
   clear() {
     this.edgePts.clear();
     this.kept.clear();
+    this.keptAnchored.clear();
   }
 
   /** How many lines run over each edge, from the latest line rows. T-4291: `changed`, the lines whose rows are other objects
@@ -150,10 +152,18 @@ export class PlatformLines {
 
   /** Station `node`'s platform line, x, y offsets from (x, y); `k` world units per ground metre there.
    * The same array while nothing it depends on changed; undefined for a node with no track. */
-  of(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, anchor?: number): Float32Array | undefined {
-    if (anchor !== undefined) return PlatformLines.anchored(a, anchor, x, y, platform, k);
+  of(a: TrackApi, node: number, x: number, y: number, platform: number, k: number): Float32Array | undefined {
+    if (platform <= 0) return undefined;
+    const anchored = PlatformLines.anchored(a, node, x, y, k);
+    if (anchored) {
+      const prev = this.keptAnchored.get(node);
+      if (prev && prev.length === anchored.length && prev.every((v, i) => v === anchored[i])) return prev;
+      this.keptAnchored.set(node, anchored);
+      return anchored;
+    }
+    this.keptAnchored.delete(node);
     const ids = this.at.get(node);
-    if (!ids?.length || platform <= 0) return undefined;
+    if (!ids?.length) return undefined;
     const ways = ids.map((id) => this.way(a, node, id));
     const kept = this.kept.get(node);
     if (kept && kept.platform === platform && kept.x === x && kept.y === y && kept.k === k
@@ -165,9 +175,13 @@ export class PlatformLines {
 
   /** T-4214: `of` for the model as an edit just left it, before the next state's rows are synced: the edges `changed`
    * since (their ends now, null when gone) in place of those kept. Nothing is kept from it (the edit's patch, clockPatch.ts). */
-  peekOf(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, changed: ReadonlyMap<number, readonly [number, number] | null>, anchor?: number): Float32Array | undefined {
+  peekOf(a: TrackApi, node: number, x: number, y: number, platform: number, k: number, changed: ReadonlyMap<number, readonly [number, number] | null>): Float32Array | undefined {
     if (platform <= 0) return undefined;
-    if (anchor !== undefined) return PlatformLines.anchored(a, anchor, x, y, platform, k);
+    const anchored = PlatformLines.anchored(a, node, x, y, k);
+    if (anchored) {
+      const prev = this.keptAnchored.get(node);
+      return prev && prev.length === anchored.length && prev.every((v, i) => v === anchored[i]) ? prev : anchored;
+    }
     const ids = (this.at.get(node) ?? []).filter((id) => !changed.has(id));
     for (const [id, ends] of changed) if (ends && (ends[0] === node || ends[1] === node)) ids.push(id);
     if (!ids.length) return undefined;
@@ -182,10 +196,9 @@ export class PlatformLines {
     return PlatformLines.lineOf(ways, x, y, platform, k);
   }
 
-  /** T-4037: the platform line of a station inside piece `piece` (no track end at it), along the piece through the station */
-  private static anchored(a: TrackApi, piece: number, x: number, y: number, platform: number, k: number): Float32Array | undefined {
-    const ways = waysThrough(a.edge_render(piece), x, y);
-    return ways[0].length < 6 ? undefined : PlatformLines.lineOf(ways.map((w) => Float64Array.from(w)), x, y, platform, k);
+  /** T-5770: an anchor station's platform centre line from the sim's walk (`TrackApi::station_platform_way`). */
+  private static anchored(a: TrackApi, node: number, x: number, y: number, k: number): Float32Array | undefined {
+    return platformWayLine(a.station_platform_way(node), x, y, k);
   }
 
   /** the platform line along `ways` (the first is the platform's track), as offsets from (x, y) */

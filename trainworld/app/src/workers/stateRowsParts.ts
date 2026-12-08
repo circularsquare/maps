@@ -95,9 +95,9 @@ export interface RowEnv {
   /** a bus line's row, and the nodes for its stops that are no station (`nodes` is the list so far) */
   busRow(a: TrackApi, id: number, nodes: ClockNode[]): NonNullable<ClockLine["bus"]>;
   /** a station's platform line, the same array while unchanged (T-1859, workers/platformLines.ts) */
-  platformLine?(a: TrackApi, id: number, x: number, y: number, platform: number, anchor?: number): Float32Array | undefined;
+  platformLine?(a: TrackApi, id: number, x: number, y: number, platform: number): Float32Array | undefined;
   /** T-4214: the same right after an edit, with the edges it `changed` (their ends, null when gone), keeping nothing */
-  platformLineNow?(a: TrackApi, id: number, x: number, y: number, platform: number, changed: ReadonlyMap<number, readonly [number, number] | null>, anchor?: number): Float32Array | undefined;
+  platformLineNow?(a: TrackApi, id: number, x: number, y: number, platform: number, changed: ReadonlyMap<number, readonly [number, number] | null>): Float32Array | undefined;
   /** T-3288, T-4300: what the complexes of the station rows are made of besides them, for the one name their untyped
    * members show (absent: every station is its own) */
   complexInputs?(a: TrackApi): ComplexInputs;
@@ -523,7 +523,7 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
   const psl = place !== undefined && ni[i + 8] === 1 ? a.station_planned_slots(id) : undefined, plannedSlots = psl?.length ? Array.from(psl) : undefined;
   const fc = anchor !== undefined ? a.station_faces(id) : undefined, faces = fc?.length ? Array.from(fc) : undefined;
   const legacy = anchor !== undefined && a.station_legacy(id);
-  const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + 1], ni[i + 2], platform, changed, anchor) : env.platformLine?.(a, id, ni[i + 1], ni[i + 2], platform, anchor)) : undefined;
+  const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + 1], ni[i + 2], platform, changed) : env.platformLine?.(a, id, ni[i + 1], ni[i + 2], platform)) : undefined;
   return { port, brtStation, kind, oneHeading, anchor, slotsOn, placeSlots, slots, plannedSlots, faces, legacy, line };
 }
 

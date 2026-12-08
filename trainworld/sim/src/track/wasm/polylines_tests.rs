@@ -434,3 +434,84 @@ fn polylines_are_quick() {
     assert!(each < 25.0, "{each} ms");
     check_i5(&a, "double+quad");
 }
+
+/// T-5770 (R37): `station_platform_way` / `platform_way` stitches a platform's tracks across a joint it continues over
+/// (cut to `[s - half, s + half]`), and `take_touched` includes the anchor when its far piece changes.
+#[test]
+fn t5770_platform_way_crosses_joint_and_touched_tracks_far_piece() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_point(s.main, 1540.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_limit(&[piece_near(&a, 1600.0, 0.0)], 80), 0, "{}", a.issue_kinds());
+    // Mid at 1500, 200 m -> 1400..1600, running 60 m onto the far piece past the speed-limit joint at 1540
+    assert_eq!(a.set_station_props(s.mid, 200, "Mid".into()), 0, "{}", a.issue_kinds());
+    let far = piece_near(&a, 1600.0, 0.0);
+    let raw = a.station_platform_way(s.mid);
+    let (rows, pts) = unpack(&raw, PLAT_STRIDE);
+    assert_eq!(rows.len(), 2, "two platform tracks");
+    let k = a.w.net.k_at(a.w.net.node_y[s.mid as usize]);
+    let mid_x = a.w.net.node_x[s.mid as usize];
+    for r in &rows {
+        let (first, count) = (r[2] as usize, r[3] as usize);
+        assert!(count >= 2, "at least two points per track");
+        let seg = &pts[first..first + count];
+        let x0 = seg[0][0];
+        let x1 = seg[count - 1][0];
+        let span_m = (x1 - x0).abs() / k;
+        assert!((span_m - 200.0).abs() < 1.0, "platform spans 200 m across the joint: {span_m}");
+        assert!(x1.max(x0) > mid_x + 50.0 * k, "reaches onto the far piece past x=1540: {x0}..{x1} vs mid {mid_x}");
+        // continuous across the joint (no jump)
+        for w in seg.windows(2) {
+            assert!((w[1][1] - w[0][1]).abs() < 0.1 * k, "no lateral jump across joint: {w:?}");
+        }
+    }
+    // Editing the far piece marks Mid in take_touched so the app re-reads its platform line
+    let _ = a.take_touched();
+    assert_eq!(a.set_edges_limit(&[far], 90), 0, "{}", a.issue_kinds());
+    let touched = a.take_touched();
+    let ne = touched[0] as usize;
+    let nodes = &touched[1 + ne..];
+    assert!(nodes.contains(&s.mid), "take_touched includes Mid ({}) when far piece changes: {nodes:?}", s.mid);
+}
+
+/// T-5770 (R37): a one-track platform crossing a 2-to-3-track joint samples its own track's offset on the far piece,
+/// and `preview_station` populates `preview_platform_way` for the planned station.
+#[test]
+fn t5770_platform_way_2_to_3_track_single_platform_follows_far_offset() {
+    use crate::track::net::TrackRec;
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_point(s.main, 2000.0, 0.0), 0, "{}", a.issues());
+    let e1 = piece_near(&a, 1900.0, 0.0);
+    let e2 = piece_near(&a, 2100.0, 0.0);
+    // Add a 3rd track at -6 m on e2 so e1 (2 tracks: +2, -2) meets e2 (3 tracks: +2, -2, -6) with tracks 0 & 1 in line
+    let mut ed = a.w.net.edge_data(e2).unwrap();
+    let mut recs = ed.tracks.recs().to_vec();
+    recs[0].off = Some(200);
+    recs[1].off = Some(-200);
+    let next_key = recs.iter().map(|r| r.key).max().unwrap_or(0) + 1;
+    recs.push(TrackRec { key: next_key, off: Some(-600), ..recs[recs.len() - 1] });
+    ed.tracks = crate::track::net::Tracks::from_recs(recs);
+    assert_eq!(a.run(Op::Edge { id: e2, data: Some(ed) }), 0, "{}", a.issue_kinds());
+    let key0 = a.w.net.edge_recs[e1 as usize].recs()[0].key;
+    let k = a.w.net.k_at(0.0);
+    let s_near = a.w.net.project(e1, 1960.0, 0.0).0;
+    let raw = a.platform_way(e1, s_near, 200, &[key0]);
+    let (rows, pts) = unpack(&raw, PLAT_STRIDE);
+    assert_eq!(rows.len(), 1, "one platform track");
+    assert!((rows[0][1] - 2.0).abs() < 0.05, "track 0 offset is +2 m: {}", rows[0][1]);
+    let seg = &pts[rows[0][2] as usize..rows[0][2] as usize + rows[0][3] as usize];
+    assert!(seg.iter().any(|p| p[0] > 2040.0 * k), "reaches onto the 3-track far piece: {seg:?}");
+    for p in seg.iter().filter(|p| p[0] > 2000.0 * k) {
+        assert!((p[1] - 2.0 * k).abs() < 0.1 * k, "far-piece point sits at track 0's +2 m offset: {p:?}");
+    }
+    // No-template preview_station also populates preview_platform_way across the joint
+    let _ = a.preview_station(3, e1, 1960.0, 0.0, 200);
+    let pway = a.preview_platform_way();
+    let (prows, ppts) = unpack(&pway, PLAT_STRIDE);
+    assert_eq!(prows.len(), 2, "preview walks both planned tracks");
+    let pseg = &ppts[prows[0][2] as usize..prows[0][2] as usize + prows[0][3] as usize];
+    assert!(pseg.iter().any(|p| p[0] > 2040.0 * k), "preview_platform_way crosses onto far piece");
+}

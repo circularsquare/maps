@@ -235,14 +235,15 @@ impl TrackApi {
         }
     }
 
-    /// T-4113: the edges and nodes the edits applied since the last call added, removed or changed, as
+    /// T-4113: the edges and nodes the edits applied since the last call added, removed or changed, plus anchors near
+    /// touched pieces so stations whose platform runs across a joint onto a changed piece are re-read (T-5770), as
     /// `[edge count, edges..., nodes...]` ascending within each part, or `[u32::MAX]` for everything (a new or
-    /// loaded world). What changes on a record without an edit touching it (a line's run moving its one-way
-    /// arrows, a station's platform line) is the caller's to find.
+    /// loaded world). What changes on a record without an edit touching it (a line's run moving its one-way arrows)
+    /// is the caller's to find.
     pub fn take_touched(&mut self) -> Vec<u32> {
         self.drain_priced();
         let t = std::mem::replace(&mut self.touched, Touched { edges: vec![], nodes: vec![], all: false });
-        Self::touched_list(t.edges, t.nodes, t.all)
+        self.touched_list(t.edges, t.nodes, t.all)
     }
 
     /// T-4149: the lines whose runs lie anywhere new on the track since the last call, ascending, or `[u32::MAX]` for every
@@ -288,15 +289,23 @@ impl TrackApi {
     /// patched right after an edit (workers/clockPatch.ts), while the next state still reads them.
     pub fn peek_touched(&self) -> Vec<u32> {
         let t = &self.touched;
-        Self::touched_list(t.edges.clone(), t.nodes.clone(), t.all)
+        self.touched_list(t.edges.clone(), t.nodes.clone(), t.all)
     }
 }
 
 impl TrackApi {
-    fn touched_list(mut e: Vec<u32>, mut n: Vec<u32>, all: bool) -> Vec<u32> {
+    fn touched_list(&self, mut e: Vec<u32>, mut n: Vec<u32>, all: bool) -> Vec<u32> {
         if all {
             return vec![u32::MAX];
         }
+        let net = &self.w.net;
+        let mut scope = e.clone();
+        for &v in &n {
+            if net.node_ok(v) {
+                scope.extend(net.node_ports[v as usize].ends().iter().map(|&c| c >> 1));
+            }
+        }
+        n.extend(net.anchors_near(&scope));
         for v in [&mut e, &mut n] {
             v.sort_unstable();
             v.dedup();
