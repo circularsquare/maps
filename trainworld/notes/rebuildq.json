@@ -302,6 +302,91 @@
       }
     },
     {
+      "id": "t4686-ang-relax",
+      "task": "T-4686",
+      "what": "Angeles (ang) gets a pop_vs_fua relax and goes back to built (whole Pampanga units round a small 2015 urban-area core), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "artifacts/trainworld/scratch/orchestrator/set_ang_relax.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [
+        "t5657-ru"
+      ],
+      "est_min": 1,
+      "note": "maps-a4 12-08 11:40 from artifacts/trainworld/review/angeles-park-2026-12-08.md: its only failing check, 1.502 against 1.5; the last PH row keeping a freeze from publishable; idempotent"
+    },
+    {
+      "id": "t4686-ang-gate",
+      "task": "T-4686",
+      "what": "Angeles gated again on its pack (no rebuild), so the PH join can ship it",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ang",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4686-ang-relax"
+      ],
+      "est_min": 15,
+      "note": "maps-a4 12-08: as t4686-ph-rest did for sjt, tlb, bsc"
+    },
+    {
+      "id": "t4686-ang-join",
+      "task": "T-4686",
+      "what": "PH's joint solve again with Angeles gated, then the market, drives and a freeze: the last PH row ships",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "PH",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t4686-ang-gate"
+      ],
+      "est_min": 90,
+      "note": "maps-a4 12-08: t4686-ph-join took 74 min (04:14-05:28) for 98 rows"
+    },
+    {
       "id": "t4647-uz",
       "task": "T-4647",
       "what": "Uzbekistan's 36 rows built again on the agency's 2025 figures by district and city (admin_totals UZ), then the join and a freeze",
