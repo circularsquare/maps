@@ -1,130 +1,127 @@
-> Rejected by Anita 12-08 ~15:45: the start point stays at the click; nothing before it. Kept only for its readers list.
+I couldn't save the plan file because Write is turned off in this session, so the full plan is below, ready to go into `trainworld/notes/T-5835-plan.md`. It replaces the rejected rise-behind draft. I didn't run anything. Everything comes from reading flyover.rs, `split_plan`, `sketch`, route.rs, draw.rs, the tests and the Flyovers section of docs/track-and-service.md.
 
-I couldn't save the plan file because the Write tool is turned off in this session, so the full plan is below. I read flyover.rs, its tests, track-rules R11, the Flyovers section of docs/track-and-service.md, and "Running agents" in docs/orchestrator-ref.md. The minute figures come from notes/agent-tokens.jsonl; I didn't run `agent_tokens.py stats`.
+# T-5835 plan: flyovers at 5% ramps, checked inside the search
 
-## T-5835 auto flyovers: one fixed shape, climbing behind the click
+**Her calls, kept:** the flyover starts at the click, it takes the fastest shape that fits, ramps may be 5%, and the 8-try cap stays.
 
-**Why.** Today `lay_flyover` (sim/src/track/wasm/flyover.rs:392-708) searches J3 positions × 7 leg shapes × case A/B × speeds × 8 ramp tries, and it puts both ramps ahead of the click. That is why a 5-degree branch needs about 950 m and often goes flat. Anita's yes (12-08) covers these points:
-- the crossing leg climbs on the main about 250 m behind the click;
-- it crosses one level up at the junction and comes down 12 m beside the branch to J3;
-- one fixed shape;
-- no room behind means no flyover (no flying-junction fallback);
-- the 8-try cap and four-track mains are left out;
-- no rise split.
+## Simplest model and invariant
+- **Model:** the search judges each candidate (speed, J3 spot, shape) by building the edit it would lay and running the same checks that edit faces later.
+  - The search returns that built, checked edit, and `with_flyovers` only adds it to the route.
+  - That leaves one check, inside the search, and nothing after it that can refuse.
+- **Invariant:** the flyover the search accepts is exactly what gets laid.
+  - Nothing after the search can refuse it.
+  - The leg's ramp length is stored once, on the leg (`EdgeData::ramp`). The search, the saved leg and the preview all read that one value.
 
-**Invariant.** A 2-track branch off a 2-track main (the Back join, flyover.rs:427) gets exactly one candidate shape:
-- It is worked out in closed form from the main's heading at J, the branch heading psi and one radius r = min(flyover target, route cap).
-- It is laid if it passes the checks that exist today. Otherwise the junction stays flat and `flyover_fell_back` counts it.
-- At every junction it makes (J0, J, J3), moves only merge or diverge (`junction_crosses` is false).
-- The flyover is stored once as ordinary edges and nodes. Nothing re-derives it after later edits.
+## The three late refusals (confirmed in flyover.rs)
+1. **The split at J3 fails** (:631, `split_plan`, net/paths.rs:1418-1431).
+   - What it means: the chosen J3 spot is on one of the new branch's own ramps (:1429), or within 5 m of a piece end.
+   - When a player hits it: the branch they drew climbs or dips (over a road, a river or other track) near where the flyover would come down.
+   - Inside the search: yes, and cheaply. It depends on the spot only, and checking it costs one fit of one branch piece, small next to the 7 shapes the spot already tries.
+2. **J3 lands at another level** (:632-634).
+   - What it means: at that spot the branch is on a viaduct or in a tunnel while J is at ground. The leg is planned at J's level from end to end (:419), so it would arrive at the wrong height.
+   - Inside the search: yes. It comes from the same `split_plan` call and depends on the spot only.
+   - Guess: this split also quietly causes some of refusal 3. `split_plan` can move J3 up to 2 m (or to the end of a curve, :1422-1428, :1476-1478), but the leg is drawn to the unmoved point (:503). Taking J3's position from the split fixes that.
+3. **The whole edit fails its checks, or moves cross at J or J3** (:312-320; :268-276 for the four-track flying split).
+   - What it means: the finished edit is applied and every check runs on it (world/history.rs:429).
+   - Gaps the search doesn't test today:
+     - water under a leg that `ramp_levels` laid (only `ramp_leg` checks water, :146-149);
+     - the J3 shift above.
+   - `junction_crosses` depends on how the legs pair up at J and J3, not on the spot. Guess: when it fails, it fails the same way for every candidate.
+   - Inside the search: yes, but it is not cheap. One check costs about 10-16 ms on NYC (guess from T-4136: 1,209 ms over 77 previews in the route's sketch and unsketch).
+- **Two more refusals after the search,** found while reading: `edge_data(e)?` (:661) and `keep_one(..)?` (:668). Guess: neither can fail on a fresh route. They move into the check with the rest of the build.
 
-**The shape.** Coordinates are in J's frame: a runs along the main toward the branch, l toward the branch side.
-- **J0** is a new node on the main at a = -B. The crossing leg leaves (or joins) the far track there, linked to that track only. This reuses the join code J uses today (`Join::Link` + `Op::Conns`, flyover.rs:427-452).
-- The leg climbs from J0 at once. The 12-degree jog is folded into the ramp, since ramps may hold curves (`geom::vertical`).
-- **Corner K** is where the far line (l = -far_gap) meets the near line (12 m beside the branch on the main's side, heading psi). K falls within about 7 m of J at every angle, since (GAP/cos psi - far_gap)/tan psi is small.
-- The leg is a level up from before the main crossing until SHORE past it. Then it ramps down along the near line (RAMP_ROOM) into today's lead and S-split at J3 (flyover.rs:484-487 and :563-564).
-- B (main needed behind the click) and d3 (distance to J3 along the branch) are computed once, not searched:
-  - B = r·tan(psi/2) + SHORE + RAMP_ROOM, plus whatever of the arc lies behind J.
-  - d3 = main crossing + SHORE + RAMP_ROOM + lead + split_len.
-- My arithmetic at the default 80 km/h (r = 449 m), not measured:
+## What the player will see
+- With ramps on, an automatic flyover's ramps are 160 m per level (5%) at the default 80 km/h flyover target, down from 200 m.
+- The crossing leg needs about 40 m less room on each side of the crossing, so more shallow or crowded branches get a flyover.
+- When the first spot can't be built (J3 on the branch's own ramp or viaduct, a leg over water), the game tries the next spot or a slower speed instead of going flat.
+- A junction that still goes flat shows "No room for a flyover here", as now.
+- Above a 128 km/h flyover target, ramps follow the track tool's rule: 200 m at 160 km/h, 250 m at 200 km/h.
+  - Above 160 km/h that is longer than today, so very fast targets may drop 20 km/h sooner.
 
-  | Branch angle | B (behind the click) | J3 along the branch |
-  |---|---|---|
-  | 3 degrees | | about 570 m |
-  | 5 degrees | about 255 m | about 470 m (today about 950) |
-  | 60 degrees | about 400 m | about 350 m |
+## Changes (sim/src/track/wasm/flyover.rs unless named)
+- **Ramp rule, one copy:** each aimed speed gets `ramp_for(aim_kmh, kind.ramp_floor())` (params.rs:129), the track tool's own rule.
+  - The search fits with `Ramps::of(stored_ramp(m, kind), kind)`. That is exactly what the laid leg gets (bridges.rs:303, net/store.rs:13), so `with_ramps` moves from :355 and :381 into the loop over speeds.
+  - `RAMP_ROOM` becomes `ramp_room(m) = m + WATER_STEP + 22`, read at :516, :519 and :591.
+  - The leg's `ramp:` field at :687 stores `stored_ramp(m, kind)`.
+- **Spot check:** at each spot that passes the angle test (:551), call `split_plan` once.
+  - On Err or another level, skip the spot like the 10 m piece-end skip (:543). No try is counted, since no shape was built.
+  - Use the split node's x, y as J3.
+- **The check:** the build (:635-707) moves into `build_flyover(cand)`. Once a shape passes `ramp_levels` or `ramp_leg` (:618):
+  - build it and sketch it with checks on top of the route already sketched (:256 and :299; turns.rs:71 nests sketches the same way);
+  - check `junction_crosses` at J and J3, then unsketch;
+  - on failure, release J3, e3b and the leg, put `*ids` back and go to the next shape. The try was already counted at :617.
+- **Borrows:** the `leg` closure (:500) takes `net` as an argument instead of capturing it.
+  - Then the read of the network can be scoped to one spot and dropped before the check, which needs to write to the world.
+- **with_flyovers:** its two blocks (:264-288, :310-331) lose their sketch and crossing checks and just add the returned plan.
+  - `flyover_fell_back` still counts each flat junction.
+- **draw.rs:399** (the preview's curve label on the leg) fits each leg with that leg's own ramps.
+  - `route_legs` becomes `Vec<(Vec<Pi>, Ramps)>` (wasm.rs:100).
 
-- psi comes from the existing probe (flyover.rs:405). It is re-read once along the chord from J to J3, so a branch drawn as one wide curve still works.
-- A main or branch that bends enough to break the 12 m gaps fails the gap check and goes flat. That check is today's at flyover.rs:522-531, extended to the far side.
-- **Levels:** J0 and the jog at ground; K through the crossing+SHORE corner at level+1; the rest at ground. It tries going up first, then down (today's order, :174). That is two fits, not a search.
+## Deleted
+- The `RAMP_ROOM` constant.
+- `Ramps::exact(RAMP_PER_LEVEL)` at flyover.rs:355, flyover.rs:381 and draw.rs:399.
+- The refusals at flyover.rs:630-634.
+- The sketch-and-cross blocks at flyover.rs:268-276 and :312-320.
 
-**What the player will see.**
-- With ramps on, a double branch off a double main now gets a flyover at shallow angles too.
-- Its crossing track starts on the main behind the point you clicked: about 250 m behind on a shallow branch, about 400 m on a 60-degree one.
-- It comes down beside the new branch roughly 350-570 m out, instead of up to about 1 km.
-- Where the main behind is too short (a station platform, a junction or the end of the track), the junction is flat and the tag says "No room for a flyover here", as now.
-- A branch clicked right out of a station now gets no automatic flyover. Today it gets one laid entirely ahead of the click.
-- A flyover target speed that doesn't fit now gives a flat junction instead of a slower flyover.
-- The extra junction is priced like J3 is today.
+## Readers (found by search) and owners
+- **`RAMP_PER_LEVEL` for flyovers:** owned by `ramp_for` plus the leg's stored `ramp`. Readers:
+  - flyover.rs:22, :355, :381, :687;
+  - draw.rs:399;
+  - params.rs:115-116 (a comment that says flyovers use it: fix it);
+  - docs/track-and-service.md:243 and :617-619.
+- **`route_legs`:** owned by `with_flyovers`. Readers: wasm.rs:100 and :391; route.rs:111; flyover.rs:282 and :326; draw.rs:398.
+- **Flat-junction count:** `flyover_fell_back` (:290, :305, :330), read by `route_flyovers_flat` and clock.worker.ts:831. Unchanged.
+- **Docs:**
+  - track-and-service.md:617-619 gives 234.5 m; at 5% it is 194.5 m.
+  - :641-646 (the "no room" list) is now judged per candidate.
+  - The measured lengths at :633-635 go stale: re-measure from the t3169 and t3188 printouts.
+- **Wiki:** no page states the flyover ramp length (searched).
+- **Pricing:** unchanged. `trial_light(op)` (draw.rs:328) prices the same ops.
 
-**Deleted.**
-- From flyover.rs:
-  - the constants `LEGS`, `SWING_R`, `J3_MIN`, `J3_STEP`, `RAMP_TRIES` and `AIM_STEP`;
-  - the aims loop (:469-472), `far_side`, and case A and case B (:557-615);
-  - the `'search` loop (:537-625) and `ramp_leg` (:138-160);
-  - the corner-run enumeration in `ramp_levels` (:172-173).
+## Edit time and derived state
+- **When the first candidate passes:** one checked sketch, the same as today, only moved.
+  - Shorter ramps let spots fit about 40 m sooner, so the search takes fewer steps.
+  - The spot check adds one piece fit per spot and saves the 7 shapes on a bad spot.
+- **When candidates keep failing the check:**
+  - Today the edit stops after one failed check and goes flat.
+  - Now it can go on: 8 tries per speed (the counter restarts for each speed, :534) times up to 4 speeds. That is up to 31 more checked sketches, about 0.5 s on NYC (guess). On her 2.1 s edit that would be about 25% longer, and only when every candidate fails.
+  - The search also runs on every preview while drawing (route.rs:146, called from draw.rs:310), so the worst case shows there too.
+  - On the edge: if `junction_crosses` really is the same for every spot, that worst case happens whenever it fires.
+- **Derived state:** none. The ramp is stored on the leg, and nothing is re-derived after edits.
 
-  That is about 250 of the file's 710 lines.
-- Landing 1 also deletes the opt-in four-track flying split:
-  - `plan_flying_split` (flyover.rs:340-356) and `LinkJoin::Split`;
-  - `PendingSplit` and `pending_splits` (route.rs:15-17, :191, :2290-2297; wasm.rs:222);
-  - the pending loop in `with_flyovers` (:254-297).
+## Tests and done command
+Tests go in flyover_tests.rs, built from `flyover_y` (:102) and `footprint_at` (:185).
+- **5% ramps:** t3188 at 5 degrees and 80 km/h.
+  - The leg's stored ramp is 160, and it takes less main ahead than today.
+  - At a 160 km/h target the stored ramp is 0 (meaning 200 m).
+  - t3169 and t3188 keep their asserts.
+- **Retry:** `flyover_y` with a branch that goes up a level about 300-500 m out, so the first J3 that fits lands on its ramp.
+  - Today: flat. After: 2 junctions, `route_flyovers_flat() == 0`, no moves crossing, J3 off the ramp.
+  - If it doesn't reproduce in 2 runs, stop and report the shape you need.
+- **Done command:** `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`, then `node trainworld/checks/gates.mjs --change feature`.
+  - The orchestrator confirms both with `tools/worker_allowlist.py`.
+  - The worker asks for one `edit_bench` NYC run, for the cost when candidates keep failing.
 
-  Only `set_route_outer_parting` switches it on, and nothing in app/ calls that, so players can't reach it. If it stays, the whole search stays alive for that one case, which is a four-track main her call leaves out. Once T-5255's outer parting is opened up, that parting will be flat. Record this in DECISIONS.md.
+## Size, files, text
+- **Production files:**
+  - sim/src/track/wasm/flyover.rs
+  - sim/src/track/wasm/draw.rs
+  - sim/src/track/wasm.rs
+  - sim/src/track/params.rs (comment only)
+  - sim/src/track/wasm/flyover_tests.rs
+  - docs/track-and-service.md
+- **Budget row:** "Trip figures, sim" (Rust tests), plus 1 `edit_bench` NYC run.
+- **Estimate:** Opus, one agent, about 90 minutes.
+  - Similar sim track tasks: T-4879 44 min, T-3974 77, T-4754 80, T-4727 99. Those are the rejected plan's reading of notes/agent-tokens.jsonl; I didn't run `agent_tokens.py stats`.
+  - The task line's 20-30 minutes covered the ramps alone.
+- **Player text:** no in-game strings change. Raw changelog items:
+  - "Automatic flyovers use ramps up to 5% steep, so they fit in less room."
+  - "An automatic flyover tries the next spot when its first one can't be built, instead of going flat." (`--fix`)
 
-**Landings.** Similar finished sim track tasks took 44 min (T-4879), 80 (T-4754), 77 (T-3974) and 99 (T-4727).
-1. **Drop the flying split** (Sonnet, about 45 min).
-   - Delete the four-track split items listed above. The pending branch at route.rs:2290 becomes plain `part_route`.
-   - Flip t4674_the_parting_with_flyovers_on (conns_tests.rs:504) and t3969_flying_split_at_quad_end (:686) to expect flat parting.
-   - Update docs/track-and-service.md:606-608.
-   - Master keeps working because today's 2-from-2 search is untouched.
-2. **The fixed shape** (Opus, about 120 min).
-   - Rewrite `lay_flyover` as described above.
-   - Split the main at J0 with `net.split_plan` on the walk behind J (`walk` and `seg_at`, flyover.rs:95-126), with the same 10 m piece-end rule as :543.
-   - Put J0 in the new-node list, so the check at :315 covers it and pricing sees it.
-   - Rewrite the Flyovers rule in docs/track-and-service.md:605-652 and check :1168. Update wiki/tracks.md and wiki/levels-and-tunnels.md, plus their read/ pages.
-   - Add a DECISIONS.md entry and one changelog item.
+Default I picked, not hers to decide: above 128 km/h, flyover ramps follow the track tool's rule (longer ramps, and the speed drops when they don't fit) instead of always 5%.
 
-Both landings are under 150 minutes. Landing 2 waits for landing 1 because both edit flyover.rs.
-
-**Edit time.** `with_flyovers` runs on every preview frame while a player draws a branch with ramps on.
-- On T-4879's NYC replay, a flyover with no room took 98 ms of a 118 ms route op.
-- The fixed shape costs one `set_radii` fit, one main-crossing intersect and two level fits: about 2-10 ms, using T-4879's figure per ramp try.
-- That is about 75% off that edit's wait (about 90 of 118 ms). The saving is smaller where today's search fits early.
-- Nothing new scans the whole save: the walk behind is bounded by B (under 1 km), like today's walk ahead.
-- Landing 2 should ask for one `edit_bench` NYC run (the "Edit speed" row).
-
-**Derived state.** None.
-- J0, the leg and J3 are plain edges and nodes, priced through `trial_light(op)` (draw.rs:328) the same way J and J3 are today.
-- `route_legs`, `route_flyover_edges` and `flyover_fell_back` are still cleared for each route (route.rs:111-113).
-
-**Readers (from searches).**
-- State and callers: route.rs:146 (`with_flyovers`); route.rs:111-113; wasm.rs:100, 104, 112, 134, 222.
-- Preview drawing: draw.rs:324 draws the route pieces plus `route_flyover_edges`.
-  - J0's new main half must go in the release list (`release(&pn, &pe)`, flyover.rs:286 and :329) but stay out of `route_flyover_edges`.
-  - Otherwise the preview draws a stretch of existing main as new route.
-- Other preview readers: leg curves draw.rs:394-405; `route_flyovers_flat` draw.rs:425; flyover target draw.rs:451.
-- App: clock.worker.ts:831 (flat junction count); clockEdits.ts:838 (`set_flyover_speed`); ui.ts:540 (setting text, still true since it is now the one radius aimed for).
-- Fuzz: bin/edit_fuzz.rs:293.
-- Crossing checks: `junction_crosses` at flyover.rs:271 and :315.
-- Tests that break:
-  - flyover_tests.rs:121 and :127: J now has 3 ends, and there are 3 junctions.
-  - :223 and :347: their `behind < 1` checks.
-  - :290-299: delete this test (it expects a tighter flyover where the target doesn't fit).
-  - :354-368: the station case flips to flat.
-  - :486: expects 3 junctions instead of 2.
-  - conns_tests.rs:510, :905 and :899-1000 (t4914 pairs at J); lanes_tests.rs:570.
-- Docs: track-rules.md:74 (R11). Its code pointer `plan_flyover` stays valid.
-
-**Tests** (landing 2, in flyover_tests.rs, built from `flyover_y` and `footprint`).
-- **Shallow and steep from one click.** Same main, same click at x = 1000, straight branches at 5 and 60 degrees. Each should give:
-  - `route_flyovers_flat() == 0`;
-  - 3 junctions, none crossing;
-  - J0 behind the click within B + 5 m;
-  - J3 within 520 m along the branch at 5 degrees and 400 m at 60;
-  - the leg at `LEVEL_H` where it crosses the main;
-  - each direction's line on its own leg (the body of the t3092 test, :160-174).
-- **A click just past a station.**
-  - With the platform end about 100 m behind the click: flat, `route_flyovers_flat() == 1`, flat badge shown.
-  - With the click 600 m past: a flyover, with J0 at least 40 m clear of the platform.
-- Keep and recount: t3092 (both running hands, both sides), t3170 (high-speed plus save/load), t5246 (merge and split), t3188 shallow, the t3092 no-room test, preview and undo.
-- Done command: `agent_cargo.py test --full`, since this moves routes. Workers are allowed to run it.
-- If a case doesn't reproduce in 2 runs, stop and report the shape needed.
-
-Ask Anita: a 60-degree branch needs about 400 m of clear main behind the click (a 5-degree one about 250 m), because the turn across the main starts further back. Is that fine, or should steep branches use a tighter curve to stay near 250 m?
-
-VERDICT: simplest (PASS). One shape in closed form, the unreachable four-track split removed, no repair steps.
-VERDICT: edit time ok (PASS). One candidate instead of hundreds; about 75% off a no-room branch edit (90 of 118 ms).
-VERDICT: derived state: none (PASS).
-VERDICT: visible: track appears 250-400 m behind the click, branches out of a station and targets that don't fit go flat (inside her yes; the 400 m steep figure goes to her).
-VERDICT: gaps: none (PASS). Readers, the J0 release-versus-preview list, the done command and the tests are listed above.
+VERDICT: simplest (on the edge: the search runs a full checked edit for each candidate; folding only the known gaps into cheap tests would be faster, but leaves a backstop after the search)
+edit time risk: when candidates keep failing the check, up to 31 more checked sketches (about 0.5 s on NYC, guess); when the first one passes, unchanged or faster
+derived state: none
+visible: at flyover targets above 160 km/h, ramps are longer than today, as the track tool's are
+gaps: whether `junction_crosses` fails the same way for every spot (guess); the done command needs the allowlist check

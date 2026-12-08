@@ -243,9 +243,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named
   - Context: About 90 failed Claude game calls 12-01 to 12-08 were probe-script bugs, the biggest waste in the click-miss count: window or location used outside the page, wrong helper names, bad screenshot paths (artifacts/trainworld/review/click-miss-count-2026-12-08.md).
   - Goal: play.mjs refuses such a script before running it, with an error naming the right helper or path.
-- T-5841 [P1] {L:checks} Remove a finished worktree without force over copied game data (taking, 2026-12-08, agent t5841)
-  - Context: Her 12-08 ~16:25 (tooling freeze lifted for this): every new tree copies the main tree's uncommitted game json (local-splits, market-rows, registry), so agent-tree.mjs remove sees changed files and wants --force, which the auto-mode check refuses. Ignore those files only where they still match the main tree's copy. Fable audit before landing (her ask).
-  - Goal: A finished tree with no work of its own is removed without --force; a tree whose game json differs from the main tree's still refuses.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -564,12 +561,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5836 [P1] {L:track-drawing} Branch point dot sits between tracks, not on one
-  - Context: Her 8800 test 12-08 (pad 20261208-152033-59e2.png): branching off one of two parallel tracks, the red branch dot shows between them; a click still takes the right track. She wants the general fix dug into. Possibly the same cause as T-5827 (station box wobble) and T-5833 (map works out its own track geometry): read-only diagnosis first.
-  - Goal: The branch dot sits on the drawn track the click will branch from.
-- T-5837 [P1] {L:track-drawing} {after:T-5836} Remaining page offset copies read the sim's rails
+- T-5837 [P1] {L:track-drawing} Remaining page offset copies read the sim's rails
   - Context: Offsets sweep 12-08 (artifacts/trainworld/review/offsets-sweep-2026-12-08.md section 3, items 1-7): built track and slotLines fall back to constant offsets, built station faces and spans, oneTrack placeTracks, movePlan and lineAhead centre-line fallbacks, pre-network previews. Her 12-08 decision: no offsets on the page.
   - Goal: No app code works out a track position from a centre line plus its own offset.
+- T-5843 [P1] {L:track-drawing} Branch ring at a node agrees with the nearby piece
+  - Context: Neon review of T-5836 (artifacts/trainworld/gemini/t5836-review2-2026-12-08.md finding 2): at a plain double node between about zoom 14 and 15.6 pickNodeTrack picks a track while the piece beside it treats the one-stroke double as one; wideByNode still snaps the empty middle between widely parted tracks right at a node.
+  - Goal: Pointing between parted tracks snaps to nothing at a node too, and a one-stroke double picks no track there either.
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -739,6 +736,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5842 [P2] {L:checks} Close audit
   - Context: Read-only, by Neon (gemini_audit.py), outside the Claude orchestrator: for every ARCHIVE.md line dated since the previous close-audit filing (notes/recurring.json), compare its outcome with the task's newest worker report and notes/T-x.md, and check one claim per task against master by grep. First run: artifacts/trainworld/review/audit-2026-12-08/pass1-summary.md covers everything before.
   - Goal: artifacts/trainworld/review/close-audit-<date>.md: one line per mismatch, or "no mismatches". Mismatches go to Anita in the orchestrator's next message; each gets a fix task or an archive rewording.
+- T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
+  - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
+  - Goal: A tree whose branch holds commits not on master is never removed without --force.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
