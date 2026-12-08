@@ -223,14 +223,13 @@ fn t5415_stub_two_way_in_part() {
     assert!(cy.runs[1].iter().any(|&p| wrong_way(net, p)) && continuous(net, &cy), "{cy:?}");
 }
 
-/// Section 2.5: a section used both ways is a turnback's alone only where every line using it uses it both ways; one
-/// line running it one way (through, or two lines head-on) marks it `THROUGH`, so it is single track even as throat.
+/// `use_dirs` records the directions used on each key (bit 0 a to b, bit 1 b to a).
 #[test]
 fn t5415_use_dirs_through() {
-    use crate::track::throat::{use_dirs, THROUGH};
+    use crate::track::throat::use_dirs;
     // (key, line, run, and the direction in the seg's place)
     let occ = [(5, 0, 0, 0), (5, 0, 1, 1), (7, 0, 0, 0), (7, 0, 1, 1), (7, 1, 0, 0), (9, 2, 0, 0), (9, 3, 0, 1), (11, 4, 0, 1)];
-    assert_eq!(use_dirs(&occ, &[5, 7, 9, 11], |o| o.3), vec![3, 3 | THROUGH, 3 | THROUGH, 2]);
+    assert_eq!(use_dirs(&occ, &[5, 7, 9, 11], |o| o.3), vec![3, 3, 3, 2]);
 }
 
 /// Test 11: a stub leg's derived entry is its own track's (slot 1 of the double, not the piece's first track), run the
@@ -270,7 +269,6 @@ fn t5415_stub_capacity_single() {
         if throat {
             assert!(section_directed(net, d, 0), "a short stub is throat whichever use is known");
         }
-        assert!(!section_directed(net, d, 3 | crate::track::throat::THROUGH), "shared with a through line it is single track");
         let main = net.entry_d(net.entry_for(edge_at(&a, 1500.0), 0)).unwrap();
         assert!(!net.stub_leg_d(main) && !section_directed(net, main, 3), "one-way main line used both ways is single track");
     }
@@ -330,4 +328,83 @@ fn t5415_candidates_disabled_are_not_laid() {
     let mut off = Candidates { disabled: cy.laid.clone(), ..Candidates::default() };
     let again = a.w.net.route_cycle(&c, Some(&mut off));
     assert!(again.is_none_or(|x| !x.laid.contains(&cy.laid[0])));
+}
+
+/// T-5800: a short turnback beside a through line counts in the station's Turning resource (owners only), with
+/// `CROSS_TURN_S` once per turn where it stands on another line's platform track, and no single-track section on its
+/// short stub leg. With a Terminal: 120 + 25 = 145 s (24.8 tph); without: 240 + 25 = 265 s (13.6 tph); with the
+/// through line gone: 240 s (15 tph).
+#[test]
+fn t5800_short_turn_beside_through_line() {
+    use crate::track::capacity::{self, ResKind};
+    use crate::track::params::{CROSS_TURN_S, HIGH, TERMINUS_MARGIN_S};
+    use crate::track::upgrades::{pooled_turn_s, TERMINAL};
+    use crate::track::wasm::test_util::scenes::double_line;
+
+    let mut s = double_line();
+    let t = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(t, &[s.west, s.mid], 4, 2, 1, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", s.a.issues());
+    s.a.finalize_line_crossovers(t);
+    s.a.w.settle_owed();
+    assert!(!s.a.line_broken(t) && !s.a.line_broken(s.line));
+
+    // Premise: T stub-turns at Mid over a one-way track that L runs through its own way.
+    let net = &s.a.w.net;
+    assert!(net.stub_moves().iter().any(|&(p, q)| net.path_nodes(p).1 == s.mid && net.turns_back(p, q)), "stub turn at Mid");
+    let t_runs = &s.a.w.svc.lines[t as usize].runs;
+    let l_runs = &s.a.w.svc.lines[s.line as usize].runs;
+    let wrong_leg = t_runs.iter().flat_map(|r| r.segs.iter().copied()).find(|&p| !net.d_way_ok(p)).expect("T has a wrong-way stub leg");
+    assert!(l_runs.iter().flat_map(|r| r.segs.iter().copied()).any(|p| p.edge() == wrong_leg.edge() && net.d_way_ok(p)), "L uses the stub leg its own way");
+
+    let check = |w: &crate::track::world::TrackWorld, want_occ: f64, l_present: bool, label: &str| {
+        let cap = &w.svc.cap;
+        assert!(!cap.res.iter().enumerate().any(|(r, _)| cap.wire_kind(r) == 1 && cap.users_of(r).iter().any(|u| u.line == t)), "{label}: no single-track section for T");
+        assert!(!cap.res.iter().enumerate().any(|(r, res)| res.kind == ResKind::Section && cap.users_of(r).iter().filter(|u| u.line == t).count() > 1), "{label}: no section holds T twice");
+        if l_present {
+            let stub_e = w.net.d_piece(wrong_leg.edge());
+            let shared = (0..cap.res.len()).find(|&r| matches!(cap.wire_kind(r), 7 | 12) && cap.res[r].kind == ResKind::Section && cap.track_edges(&w.net, r).contains(&stub_e));
+            if label == "plain beside L" {
+                assert!(shared.is_some(), "{label}: T's arrival leg must join L's shared approach section");
+            }
+            if let Some(sr) = shared {
+                let su = cap.users_of(sr);
+                assert_eq!(su.iter().filter(|u| u.line == t).count(), 1, "{label}: T once on shared approach: {su:?}");
+                assert_eq!(su.iter().filter(|u| u.line == s.line).count(), 1, "{label}: L once on shared approach: {su:?}");
+            }
+        }
+        let r = cap.res.iter().position(|r| r.node == s.mid && r.kind == ResKind::Terminus).expect("Terminus at Mid");
+        let users = cap.users_of(r);
+        assert_eq!(users.len(), 1, "{label}: owners only: {users:?}");
+        assert!(users[0].owner && users[0].line == t, "{label}: {users:?}");
+        assert!((users[0].occ - want_occ).abs() < 1e-9, "{label}: occ {} != {want_occ}", users[0].occ);
+        let mut tph_t_only = w.net.line_tph.clone();
+        if l_present {
+            tph_t_only[s.line as usize] = [0.0; crate::track::params::SLOTS];
+        }
+        let (t_lim, t_res) = cap.line_limits_at(&w.net, &tph_t_only, false)[t as usize][HIGH];
+        assert!(t_res == r as u32 || cap.res[t_res as usize].kind == ResKind::Terminus, "{label}: a Terminus sets T's limit with L light ({t_lim} at {t_res} vs {r})");
+        assert!((t_lim - 3600.0 / want_occ).abs() < 1e-9, "{label}: T limit {t_lim}");
+        if l_present {
+            assert_ne!(cap.line_limits_lone(&w.net, false)[s.line as usize][HIGH].1, r as u32, "{label}: L is not limited by T's turn");
+        }
+        let fresh = capacity::build(&w.net, &w.svc.lines);
+        let fr = fresh.res.iter().position(|r| r.node == s.mid && r.kind == ResKind::Terminus).unwrap();
+        assert_eq!(fresh.users_of(fr).len(), 1, "{label}: global parity");
+        assert!((fresh.users_of(fr)[0].occ - want_occ).abs() < 1e-9, "{label}: global occ parity");
+    };
+
+    check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0) + CROSS_TURN_S, true, "plain beside L");
+
+    assert_eq!(s.a.set_station_upgrade(&[s.mid], TERMINAL, true), 0, "{}", s.a.issues());
+    s.a.w.settle_owed();
+    check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 2.0) + CROSS_TURN_S, true, "Terminal beside L");
+
+    assert_eq!(s.a.set_station_upgrade(&[s.mid], TERMINAL, false), 0, "{}", s.a.issues());
+    assert_eq!(s.a.remove_line(s.line), 0, "{}", s.a.issues());
+    s.a.w.settle_owed();
+    check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0), false, "plain after L deleted");
+
+    s.a.w.undo().unwrap().unwrap();
+    s.a.w.settle_owed();
+    check(&s.a.w, pooled_turn_s(180.0, TERMINUS_MARGIN_S, 1.0) + CROSS_TURN_S, true, "plain after L restored");
 }

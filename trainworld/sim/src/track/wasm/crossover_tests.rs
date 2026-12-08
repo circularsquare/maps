@@ -1622,6 +1622,14 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     b.finalize_line_crossovers(bn2);
     assert!(!b.line_broken(bn2));
     assert_eq!(singles(&b).len(), xo_after_n, "N2 reuses N's bay crossovers without adding extras");
+    // T-5800: lines turning on their own 3rd-track bay pay no CROSS_TURN_S (no through line uses the bay track).
+    b.w.settle_owed();
+    let cap = &b.w.svc.cap;
+    let tr = cap.res.iter().position(|r| r.node == fb && r.kind == crate::track::capacity::ResKind::Terminus).expect("Fulton Terminus");
+    let bay_users = cap.users_of(tr);
+    let want_bay_occ = crate::track::upgrades::pooled_turn_s(180.0, crate::track::params::TERMINUS_MARGIN_S, crate::track::capacity::turn_places(&b.w.net, fb) as f64);
+    assert_eq!(bay_users.len(), 2, "bay owners only: {bay_users:?}");
+    assert!(bay_users.iter().all(|u| u.owner && (u.occ - want_bay_occ).abs() < 1e-9), "no crossing charge on own bay: {bay_users:?} vs {want_bay_occ}");
 
     // 3. Way B: 3-track corridor narrowed to 2-track east of Fulton (middle track deleted between Fulton and E),
     // N1 through on outer tracks, N and N2 short-turning from W onto Fulton's middle 3rd-track bay.

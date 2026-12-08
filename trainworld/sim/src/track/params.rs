@@ -583,6 +583,9 @@ pub const SINGLE_TRACK_MARGIN_S: f64 = 120.0;
 pub const PLATFORM_MARGIN_S: f64 = 60.0;
 pub const PASSING_S: f64 = 40.0;
 pub const TERMINUS_MARGIN_S: f64 = 60.0;
+/// Extra time per turn standing on another line's platform track, s: a 150 m train plus a 60 m crossover at ~30 km/h
+/// clears the other track's fouling points in ~25 s.
+pub const CROSS_TURN_S: f64 = 25.0;
 pub const CONFLICT_S: f64 = 120.0;
 /// A reversal's least cost to the stop insertion (m; more on a longer route, `order_cost`), so a route without one wins
 /// unless it is much longer (T-797).

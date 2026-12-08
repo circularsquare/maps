@@ -20,6 +20,24 @@ fn own(run: u8, at: f64, secs: f32) -> Move {
     Move::new(run, at, secs, MoveKind::Own, 0)
 }
 
+/// Midpoint of the widest gap between consecutive departures over the 24-hour cycle (including the overnight wrap
+/// when the low row runs 0 trains), asserting it is strictly wider than a headway so a move there never sits on a tie.
+fn widest_gap(base: &[Trip]) -> f64 {
+    let (mut best_gap, mut best_mid, mut best_hw) = (0.0_f64, 0.0_f64, 0.0_f64);
+    for i in 0..base.len() {
+        let (p, q) = (&base[i], &base[(i + 1) % base.len()]);
+        let q_dep = if i + 1 < base.len() { q.dep } else { q.dep + DAY };
+        let gap = q_dep - p.dep;
+        if gap > best_gap {
+            best_gap = gap;
+            best_mid = 0.5 * (p.dep + q_dep);
+            best_hw = p.hw.max(q.hw);
+        }
+    }
+    assert!(best_gap > best_hw + 2.0, "a gap wider than a headway: {best_gap} after {best_hw}");
+    best_mid
+}
+
 /// One departure moves, as far as it is drawn and ends; its neighbours, the other direction and every other field
 /// of it stay; any window agrees; with no moves, or moves no departure is near, every trip is as before.
 #[test]
@@ -38,10 +56,7 @@ fn t4544_one_departure_moves_and_nothing_else() {
     let key = |d: f64| moves::key_of(d, lat0.shift + lat0.lead);
     // a move whose key no departure is within half a headway of waits: it moves no trip, to the bit (in the widest gap
     // between departures: halfway between two a headway apart is a tie, which rounding may break either way)
-    let i = (0..base[0].len() - 1).max_by(|&x, &y| (base[0][x + 1].dep - base[0][x].dep).total_cmp(&(base[0][y + 1].dep - base[0][y].dep))).unwrap();
-    let (p, q) = (&base[0][i], &base[0][i + 1]);
-    assert!(q.dep - p.dep > p.hw.max(q.hw) + 2.0, "a gap wider than a headway: {} after {}", q.dep - p.dep, p.hw.max(q.hw));
-    w.set_moves(c, vec![own(0, key(0.5 * (p.dep + q.dep)), 60.0)]);
+    w.set_moves(c, vec![own(0, key(widest_gap(&base[0])), 60.0)]);
     for r in 0..2 {
         assert_eq!(format!("{:?}", trips(&w, c, r, a, b)), format!("{:?}", base[r]), "a waiting move moves no one");
     }
@@ -143,6 +158,7 @@ fn t4549_a_move_runs_on_its_kind_of_day_only() {
 #[test]
 fn t4550_a_save_keeps_moved_trains_and_a_waiting_one() {
     let (mut w, h, c) = corridor(3);
+    w.apply(Op::AutoTrains { id: c as u32, auto: None, trains: Some([3, 2, 0]) }).unwrap();
     let (a, b) = (2.0 * DAY, 3.0 * DAY);
     let base = trips(&w, c, 0, a, b);
     let t = base[base.len() / 2];
@@ -150,9 +166,9 @@ fn t4550_a_save_keeps_moved_trains_and_a_waiting_one() {
     w.apply(op).unwrap();
     let lat = w.svc.lattice(&w.net, c).unwrap();
     let key = |d: f64| moves::key_of(d, lat.shift + lat.lead);
-    // halfway between two departures no train takes it; a weekend move the other way
+    // inside a gap wider than a headway no train takes it; a weekend move the other way
     let mut list = w.net.stored_moves(c).to_vec();
-    list.extend([own(0, key(t.dep + 0.5 * t.hw), -30.0), Move { row: WEEKEND as u8, ..own(1, key(t.dep), 45.0) }]);
+    list.extend([own(0, key(widest_gap(&base)), -30.0), Move { row: WEEKEND as u8, ..own(1, key(t.dep), 45.0) }]);
     w.apply(Op::MoveTrain { line: c as u32, moves: list }).unwrap();
     w.net.line_autospace = vec![false; h.max(c) + 1];
     w.net.line_autospace[h] = true;

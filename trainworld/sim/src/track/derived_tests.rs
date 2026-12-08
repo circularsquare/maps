@@ -134,7 +134,7 @@ fn cap_figures(w: &TrackWorld) -> Vec<Fig> {
             (label, coords.iter().chain(&rho).chain(&delay).copied().chain(us.iter().flat_map(|u| [u.occ, u.at])).collect())
         })
         .collect();
-    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.iter().zip(&b.1).find_map(|(x, y)| match x.total_cmp(y) { std::cmp::Ordering::Equal => None, o => Some(o) }).unwrap_or(std::cmp::Ordering::Equal)));
     out
 }
 

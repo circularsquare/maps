@@ -120,7 +120,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | R31 | No track's direction changes to let a train turn. | rule | `wasm/turns.rs` `lay_turn` | `wasm/wrongway_tests.rs` |
 | D1 | When plain search finds no cycle, a separate proposer lays the crossovers the cheapest cycle needs. | divergence | `wasm/turns.rs` `lay_turn`; `(target: T-5486)` proposer | `wasm/turns_tests.rs`; walk.mjs |
 | D2 | A Terminal station always gets arrival-side scissors, whatever the cycle needs. | divergence | `wasm/turns.rs` `ensure_terminal_scissors` | `wasm/crossover_tests.rs`, `wasm/turns_tests.rs` |
-| E7 | A Terminal's scissors stub pools line capacity across both platforms so Terminals keep 30 tph while plain ends stay 15 tph. | exception to R27 | `(target: T-5414)` `capacity.rs` | `capacity/tests.rs` |
+| E7 | Short throat turn legs leave track sections so the station's Turning resource alone sets the turn's rate (30 tph at Terminals, 15 tph at plain ends; +25 s per turn when standing on another line's platform track). | exception to R27 | `capacity.rs`, `throat.rs` | `capacity/tests.rs`, `stubturn_tests.rs` |
 
 ### Track edits under lines
 

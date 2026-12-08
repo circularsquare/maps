@@ -437,7 +437,7 @@
   "capacityKinds.terminusName": "Turning",
   "capacityKinds.terminusShort": "turning",
   "capacityKinds.terminusTitle": "Turning",
-  "capacityKinds.terminusCause": "{vehicle, select, tram {Each tram turning here holds a stop for its turnaround and a minute more.} other {Each train turning here holds a platform for its turnaround and a minute more.}}",
+  "capacityKinds.terminusCause": "{vehicle, select, tram {Each tram turning back here holds a stop for its turnaround and a minute more, plus 25 seconds when another line runs through that platform track.} other {Each train turning back here holds a platform for its turnaround and a minute more, plus 25 seconds when another line runs through that platform track.}}",
   "capacityKinds.terminusHelp": "{vehicle, select, tram {Turn some trams at another stop, or run fewer trams here.} other {A terminal lets trains turn here twice as often.}}",
   "capacityKinds.terminusFix": "{vehicle, select, tram {Try: turn some trams at another stop} other {Try: build a terminal}}",
   "capacityKinds.terminusHelpTerminal": "Turn some trains at another station.",

@@ -1217,15 +1217,7 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
   (`capacity::turn_places`, `upgrades::pooled_turn_s`). A one-track station has one place. Without a terminal that is one platform track
   of each pair: 15 an hour at the default 3 minutes. With a **terminal** it is every platform track:
   30 an hour a pair at 3 minutes and at 2 (never counted quicker than 240 s, so no turnaround
-  setting beats 30). Each platform track on a multi-track station adds its own place (see `docs/track-rules.md` E7 for Terminal scissors pooling). The turn holds no platform resource of its
-  own and crosses no other track: through trains' platform holds and junction moves are unchanged. **Through trains share
-  the places** (T-5228, Fulton in the 12-02 playtest): a through train's platform hold (stopping or passing) on a platform
-  track a turn there can stand on also fills the pool, its hold over the places as a turn's is. With a terminal that is
-  every platform track; without one the tracks the turning trains arrive on (a through line stopping both ways at a
-  plain through station fills the one place with its trains the turning trains' way only). The pool limits the through
-  lines as it does the turning ones (shared by progressive filling, so a new short turn on a busy line still gets its
-  share), but only the turning trains, its owners, wait there. A third platform track (a bay) adds a place that through
-  trains on the other two do not fill. A track end with
+  setting beats 30). Each platform track on a multi-track station adds its own place (see `docs/track-rules.md` E7 for Terminal throat turn legs). Everything a turn takes at its station lives in this Turning resource, owned by the turning lines only: its short throat stub's return leg is excluded from track sections (`throat::turn_holds`), and the turn holds no platform resource of its own. **Turning on another line's platform track** (T-5800): where another line has a platform hold (stopping or passing) on a platform track a turn stands on — any platform track with a terminal, else the turn's arrival track — the turn adds `CROSS_TURN_S` (25 s) once per turn after pooling (so a terminal's second place does not halve it: 13.6 an hour plain, 24.8 with a terminal; a partway reversal pays half each way, once per round trip). Through trains do not load the turn and are never limited by it. Turning on a track of its own (a bay, pocket or stub no through line uses) pays nothing extra. A track end with
   no station has one place. Unused blueprint extensions add no active platform capacity. All of it is wire
   kind 3, so the hint is "build a terminal" without one and "turn some trains at another station" with one.
   **A reversal partway turns like a line's end** (T-4178, Anita 2026-11-24): a line holds a place no

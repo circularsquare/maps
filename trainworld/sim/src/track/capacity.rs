@@ -17,7 +17,7 @@ use super::params::*;
 use super::profile::{self, Hold};
 use super::overtake::{self, Plan};
 use super::service::LineSvc;
-use super::throat::section_directed;
+use super::throat::{section_directed, turn_holds};
 use super::upgrades;
 use std::sync::Arc;
 
@@ -466,21 +466,6 @@ fn loop_reach(net: &Network, run: &super::service::Run, i0: usize, i1: usize, en
     out
 }
 
-/// E7 (Anita 2026-12-05): the rails a run's trains share out on the throat stub (track used both ways) of entries
-/// `i0..=i1` beside a station it turns at. At a Terminal the turning trains alternate over its platform tracks, so the
-/// stub's both-way use pools over as many of its rails as the turn does (`turn_places`): a Terminal keeps its 30 an
-/// hour, a plain end its 15 (`upgrades::pooled_turn_s`). The stub is the entry touching the station (first or last).
-fn terminal_stub_rails(net: &Network, ls: &LineSvc, run: &super::service::Run, i0: usize, i1: usize) -> f64 {
-    let last = run.nodes.len() - 1;
-    let turns_at = |k: usize| if k == 0 || k == last { ls.kind != LoopKind::Circle } else { net.d_turns_back(run.segs[k - 1], run.segs[k]) };
-    let (n, stub) = if turns_at(i0) { (run.nodes[i0], i0) } else if turns_at(i1 + 1) { (run.nodes[i1 + 1], i1) } else { return 1.0 };
-    if net.station_upgrades(n) & upgrades::TERMINAL == 0 {
-        return 1.0;
-    }
-    let tracks = net.edge_tracks[net.d_piece(run.segs[stub].edge()) as usize];
-    turn_places(net, n).min(tracks).max(1) as f64
-}
-
 /// The running rail and tram lines of `cand`.
 fn running<'a>(lines: &'a [LineSvc], cand: &'a [u32]) -> impl Iterator<Item = (u32, &'a LineSvc)> {
     cand.iter().map(|&l| (l, &lines[l as usize])).filter(|(_, ls)| ls.running && !ls.is_bus())
@@ -524,7 +509,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
         for r in 0..ls.live_runs() {
             for (i, &p) in ls.runs[r].segs.iter().enumerate() {
                 let k = key_of(p);
-                if in_k(k) {
+                if in_k(k) && !turn_holds(net, p) {
                     occ.push((k, l, r as u8, i as u32));
                 }
             }
@@ -567,7 +552,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 let (p, q) = (run.segs[i], run.segs[(i + 1) % ns]);
                 // (a cut inside a piece is a node of two ends: the track runs straight on)
                 let parts = !net.d_inner_to(p) && net.node_ports[node].n != 2 && live_ports(net, lines, node as u32) != 2;
-                if net.d_turns_back(p, q) {
+                if net.d_turns_back(p, q) || turn_holds(net, p) || turn_holds(net, q) {
                     continue;
                 }
                 let (Some(a), Some(b)) = (kidx(key_of(p)), kidx(key_of(q))) else { continue };
@@ -658,9 +643,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
             let occ_s = if single {
                 profile::time_at(ph, exit) - profile::time_at(ph, entry) + SINGLE_TRACK_MARGIN_S
             } else {
-                let both_ways = grouped[u..ue].iter().any(|x| kidx(key_of(run.segs[x.3 as usize])).is_some_and(|i| dirs[i as usize] & 3 == 3));
-                let rails = if both_ways { terminal_stub_rails(net, ls, run, i0, i1) } else { 1.0 };
-                (net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(ph, entry, exit) / SIGNAL_BRAKE) / rails
+                net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(ph, entry, exit) / SIGNAL_BRAKE
             };
             users.push(User { line: l, run: r, owner: true, occ: occ_s, at: entry - hold_back(lines, l as usize), stop: -1 });
             u = ue;
@@ -808,28 +791,28 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
         i = end;
     }
     term.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)));
-    // T-4178 (Anita 2026-11-24): a line holds a turn no longer a round trip than a turn at its end, so
-    // a reversal partway, turned by each direction, counts half a turn each way
+    // A turn standing on a platform track another line runs through pays one crossover move (added after pooling so a
+    // Terminal's second place does not halve it); a partway reversal counts half each way, once per round trip (T-4178).
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| (x.0, x.1) == (term[i].0, term[i].1)) + i;
+        let n = term[i].0;
+        let any = net.station_upgrades(n) & upgrades::TERMINAL != 0;
+        let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
         let k = (end - i) as f64;
-        term[i..end].iter_mut().for_each(|x| x.4 /= k);
+        for t in &mut term[i..end] {
+            if here.iter().any(|x| x.2 != t.1 && (any || t.5 == Some(x.1))) {
+                t.4 += CROSS_TURN_S;
+            }
+            t.4 /= k;
+        }
         i = end;
     }
     let mut i = 0;
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
-        users = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
         let n = term[i].0;
-        // T-5228: trains running through stand on the same platform tracks as the turning ones (any of them with a
-        // terminal, else the tracks the turning trains arrive on), so their holds there fill the places too. The
-        // places limit both alike; only the turning trains, the owners, wait for them.
-        let any = net.station_upgrades(n) & upgrades::TERMINAL != 0;
-        let places = turn_places(net, n) as f64;
-        let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
-        let turns = &term[i..end];
-        users.extend(here.iter().filter(|x| any || turns.iter().any(|t| t.5 == Some(x.1))).map(|x| User { line: x.2, run: x.3, owner: false, occ: x.6 / places, at: x.5, stop: -1 }));
+        users = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
         push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Node);
         i = end;
     }

@@ -1,7 +1,7 @@
-//! T-5415: whether a track section is held one way (a `Section`) or both (`ResKind::Single`), from the track's way and
-//! the directions trains use it in. A one-way track a stub turn runs back down (`stubturn.rs`) is used both ways, so it
-//! is single track like any other, unless it is terminal throat: there the turnaround capacity is `ResKind::Terminus`.
+//! Whether a track section is held one way (`Section`) or both (`SingleTrack`), and which wrong-way stub legs belong
+//! to their station's `ResKind::Terminus` rather than a track section.
 
+use super::derived::DEntry;
 use super::loops;
 use super::net::Network;
 
@@ -9,35 +9,33 @@ use super::net::Network;
 /// running wrong-way starts to cost (`stubturn::wrong_s`).
 pub(crate) const THROAT_MAX_M: f64 = 450.0;
 
-/// `section_directed`'s use bit: a line runs the section one way only while it is used both ways, so a stub turn's
-/// leg there is not a turnback's alone (a through line shares it, section 2.5 of notes/T-5415.md).
-pub(crate) const THROUGH: u8 = 4;
+/// Whether `p` is a short stub turn's wrong-way leg inside the terminal throat: its station's `ResKind::Terminus`
+/// models that turn, so track sections skip it. Wrong-way legs past `THROAT_MAX_M` stay in sections.
+pub(crate) fn turn_holds(net: &Network, p: DEntry) -> bool {
+    !net.d_way_ok(p) && throat(net, p.edge())
+}
 
 /// Whether trains on derived edge `k` hold it in their own direction only, given the directions the runs on it use it
-/// in (`dirs`: bit 0 a to b, bit 1 b to a, and `THROUGH`; 0 where not known, which counts a stub turn's leg as used
-/// both ways). Used both ways it is single track unless it is terminal throat (`throat`), and a stub turn's leg a line
-/// runs through is not; used one way, any track of a 2+ track piece is held one way (T-5049: such as the far half of a
-/// piece past an anchor terminus whose old turnback set its slot two-way).
+/// in (`dirs`: bit 0 a to b, bit 1 b to a; 0 where not known, which counts a stub turn's leg as used both ways). Used
+/// both ways it is single track unless it is terminal throat (`throat`); used one way, any track of a 2+ track piece is
+/// held one way (such as the far half of a piece past an anchor terminus whose old turnback set its slot two-way).
 pub(crate) fn section_directed(net: &Network, k: u32, dirs: u8) -> bool {
     if dirs & 3 == 3 || (dirs == 0 && net.stub_leg_d(k)) {
-        return !(dirs & THROUGH != 0 && net.stub_leg_d(k)) && throat(net, k);
+        return throat(net, k);
     }
     let e = net.d_piece(k);
     net.d_directed(k) || throat(net, k) || (dirs != 0 && net.edge_ok(e) && net.edge_tracks[e as usize] >= 2)
 }
 
-/// Each key's `dirs` for `section_directed`, from `occ` (key, line, run, seg) sorted by key and line, `keys` its keys
-/// once each, and `dir` an occurrence's direction (0 a to b, 1 b to a).
+/// Each key's `dirs` bitmask (bit 0 a to b, bit 1 b to a) for `section_directed`, from `occ` (key, line, run, seg),
+/// `keys` its sorted unique keys, and `dir` an occurrence's direction (0 a to b, 1 b to a).
 pub(crate) fn use_dirs(occ: &[(u32, u32, u8, u32)], keys: &[u32], dir: impl Fn(&(u32, u32, u8, u32)) -> u32) -> Vec<u8> {
     let mut out = vec![0u8; keys.len()];
-    let mut one_way = vec![false; keys.len()];
-    for line in occ.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
-        let k = keys.binary_search(&line[0].0).expect("every key of occ");
-        let m = line.iter().fold(0u8, |m, o| m | 1 << dir(o));
-        out[k] |= m;
-        one_way[k] |= m != 3;
+    for o in occ {
+        let k = keys.binary_search(&o.0).expect("every key of occ");
+        out[k] |= 1 << dir(o);
     }
-    out.iter().zip(one_way).map(|(&d, o)| if d == 3 && o { d | THROUGH } else { d }).collect()
+    out
 }
 
 /// T-5049: a turnback crossover single, or a short 2+ track turnback stub or scissors throat next to a crossover: terminal
