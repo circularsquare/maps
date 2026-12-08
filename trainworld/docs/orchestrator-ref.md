@@ -48,6 +48,9 @@ Anita + Fable 12-05:
   ones (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner holds a shared
   hotspot (the save-format files and the others in `HOTSPOTS`). A watch `clash:` line means two owners changed one file: pause
   one or `agent-tree.mjs hold` the other's landing, and tell both agents.
+- **Shared files gone** (T-5728): a `missing:` line (the watch every 15 minutes, a landing's output) names a shared place
+  (`data/*`, `notes/`, `TASKS.md`) and what it lost since the last listing, with sizes: tell her at once, in full, and
+  find what deleted it (the agents and jobs running since that time) before anything rebuilds there.
 - **Supervising**: check long runs (process and `world_run.py status`).
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/` (`reports.py`; list and show print each ASK ANITA line): put each new one to her and file it with `reports.py show <id> --file-asks --by <you>`; `reports.py read` each once acted on. A worker started by `claude_agent.py` or `gemini_agent.py` resumes by name whoever started it, adopted or not (`resume <name> --note "..."`).

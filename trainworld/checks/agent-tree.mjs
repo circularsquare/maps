@@ -1179,15 +1179,19 @@ function releaseBoard(name) {
   if (r.status !== 0) warn(`tasks.py release ${name} failed (exit ${r.status}): ${out}`);
   else if (out) { if (LOG) fs.appendFileSync(LOG, `${out}\n`); else console.log(out); }
 }
-function refreshBoard() {
+// After a landing: the board is rebuilt in the background, and the shared folders are listed against the watch's last
+// listing (watch.py shared, T-5728): the landing ran the tree's tests in the main tree, so a deletion is reported now.
+function afterLanding() {
   if (process.env.TW_NO_BOARD) return;
-  const script = path.join(maps, 'trainworld', 'board', 'build.py');
-  if (!fs.existsSync(script)) return;
+  const board = path.join(maps, 'trainworld', 'board');
+  if (!fs.existsSync(path.join(board, 'build.py'))) return;
   try {
-    const child = spawn(pythonExe(), [script], { cwd: maps, stdio: 'ignore', windowsHide: true });
+    const child = spawn(pythonExe(), [path.join(board, 'build.py')], { cwd: maps, stdio: 'ignore', windowsHide: true });
     child.on('error', () => {});
     child.unref();
   } catch { /* best effort */ }
+  const r = spawnSync(pythonExe(), [path.join(board, 'watch.py'), 'shared'], { cwd: maps, encoding: 'utf8', windowsHide: true });
+  if (r.stdout?.trim()) console.log(r.stdout.trim());
 }
 const readJsonText = (text) => { try { return JSON.parse(text); } catch (e) { throw new Error(`${CHANGELOG} is not valid JSON: ${e.message}`); } };
 
@@ -1470,7 +1474,7 @@ function finishRound(specs) {
       }
     } catch (e) { if (!failed) failAt(s, step, e); break; }
   }
-  if (!dry && specs.some((s) => s.state.landed)) refreshBoard();
+  if (!dry && specs.some((s) => s.state.landed)) afterLanding();
   if (!failed) {
     if (!dry && wasmTodo) maybeWarmSeed();
     if (!dry) console.log(`log: ${LOG}${warned ? ` (${warned} warning(s) in it)` : ''}`);
@@ -1657,7 +1661,7 @@ if (cmd === 'new') {
     }
     maybeWarmSeed();
   }
-  refreshBoard();
+  afterLanding();
 } else if (cmd === 'rebase') {
   const { dir } = treeOf(name);
   let dry = false;

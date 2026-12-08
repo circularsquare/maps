@@ -73,6 +73,7 @@ class WatchTest(unittest.TestCase):
 
         with mock.patch.multiple(watch, time=clock, quiet_lines=lambda told: [], spinning_lines=spins,
                                  idle_line=lambda: None, busy_line=lambda *a: None, park_check=lambda: None, clash_lines=lambda told: [],
+                                 shared_check=lambda: [],
                                  stalled=mock.Mock(watch_lines=lambda told: [], queue_lines=lambda told: [])), \
                 mock.patch("builtins.print", lambda s, **k: out.append((round(clock.now - clock.start), s))):
             with self.assertRaises(Done):
@@ -112,6 +113,30 @@ class WatchTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             handoff.section_actions(str(self.root), out)
         self.assertEqual(out[1:], ["  a1 ask-answer, 2.0 h old: q-1 any shore"])
+
+
+class SharedTest(unittest.TestCase):
+    def test_a_wipe_is_reported_once_with_its_size_and_on_purpose_deletes_are_not(self):
+        root = testroot.make(self)
+        work = root / "data" / "work"
+        for name, size in (("res9/a.bin", 300), ("res9/b.bin", 200), ("terrain/c.bin", 400), ("rebuildq/state.json", 50),
+                           ("pre-T1/packs/p.bin", 900), ("glyphs/g.bin", 10)):
+            (work / name).parent.mkdir(parents=True, exist_ok=True)
+            (work / name).write_bytes(b"x" * size)
+        (root / "TASKS.md").write_text("- T-1 [P1] x\n" * 20, encoding="utf-8")
+        with mock.patch.object(watch, "SHARED_MIN", 100):
+            self.assertEqual(watch.shared_check(), [])            # the first listing has nothing to compare with
+            for f in ("res9/a.bin", "res9/b.bin", "terrain/c.bin", "pre-T1/packs/p.bin", "glyphs/g.bin"):
+                (work / f).unlink()
+            (work / "rebuildq" / "state.json").write_text("{}", encoding="utf-8")   # kept under a tenth: counts as lost
+            (root / "TASKS.md").unlink()
+            lines = watch.shared_check()
+            self.assertEqual(len(lines), 2)
+            # biggest first; pre-T1 is rebuildq's to prune
+            self.assertRegex(lines[0], r"^missing: data/work lost 0\.0 MB in 4 files since \d\d-\d\d \d\d:\d\d "
+                                       r"\(res9 0\.0 MB, terrain 0\.0 MB, rebuildq 0\.0 MB, glyphs 0\.0 MB\); ")
+            self.assertRegex(lines[1], r"^missing: TASKS.md lost 0\.0 MB in 1 files since ")
+            self.assertEqual(watch.shared_check(), [])            # reported against the listing before, not again
 
 
 class SpinningTest(unittest.TestCase):

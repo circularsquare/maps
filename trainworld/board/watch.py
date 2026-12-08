@@ -3,6 +3,7 @@
     python trainworld/board/watch.py --session <id> # keeps running; one line per batch that is ready
     python trainworld/board/watch.py pending      # her pending actions, one JSON line each
     python trainworld/board/watch.py idle         # the hourly idle line once, or "busy"
+    python trainworld/board/watch.py shared       # the "missing:" lines since the last listing, and a new listing
     python trainworld/board/watch.py handled <id> [<id> ...] --by <orchestrator> [--note "..."]
 
 An action is pending (unhandled) until a "handled" line names it; state() is the one copy of that rule, which
@@ -26,6 +27,9 @@ A "stalled:" line when something Anita asked for (a rebuild-queue job linked to 
 day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
 A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
 T-5761; checked every 5 minutes), once per file and set of owners.
+A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
+vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
+landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
 A "queue:" line, once each, when a queue job ends failed or faulted (its description and the log's reason), when the
 last 3 jobs failed alike, when jobs are ready with no runner, and when a STOP file is over 2 hours old (stalled.py
 queue_lines, T-5708); the orchestrator tells her.
@@ -38,6 +42,7 @@ restarts don't reprint them), and the watch stops once notes/handoff.md names an
 """
 import argparse
 import datetime as dt
+import fnmatch
 import json
 import os
 import re
@@ -287,13 +292,103 @@ def park_check():
     return os.linesep.join(lines) if any(l.startswith("parked ") and not l.startswith("parked 0 ") for l in lines) else None
 
 
+SHARED_EVERY = 900
+SHARED_MIN = 200 * 10**6
+# Deleted on purpose: rebuildq's rollback backups in data/work (prune_backup) and place_index's .part and .old folders
+SHARED_SKIP = ("pre-*", "*.part", "*.old")
+
+
+def entries(path):
+    try:
+        with os.scandir(path) as it:
+            return list(it)
+    except OSError:
+        return []       # gone while listing, or a file
+
+
+def entry_size(e):
+    """[bytes, files] in a scandir entry, links not followed; scandir's cached stats keep data/ (300k files) to seconds."""
+    size = files = 0
+    stack = [e]
+    while stack:
+        e = stack.pop()
+        try:
+            if e.is_dir(follow_symlinks=False):
+                stack += entries(e.path)
+            else:
+                size, files = size + e.stat(follow_symlinks=False).st_size, files + 1
+        except OSError:
+            pass
+    return [size, files]
+
+
+def shared_listing(root):
+    """{place: [bytes, files, {entry directly in it: [bytes, files]}]} for each folder in data/, notes/ and TASKS.md."""
+    places = [("data/" + e.name, e) for e in entries(root / "data")] + \
+        [(e.name, e) for e in entries(root) if e.name in ("notes", "TASKS.md")]
+    out = {}
+    for place, e in places:
+        if not e.is_dir():
+            out[place] = entry_size(e) + [{}]
+            continue
+        kids = {k.name: entry_size(k) for k in entries(e.path) if not any(fnmatch.fnmatch(k.name, s) for s in SHARED_SKIP)}
+        out[place] = [sum(k[0] for k in kids.values()), sum(k[1] for k in kids.values()), kids]
+    return out
+
+
+def size_text(b):
+    return f"{b / 1e9:.1f} GB" if b >= 1e8 else f"{b / 1e6:.1f} MB"
+
+
+def shared_lines(old, new, since):
+    """A "missing:" line for each place in old that vanished, or whose entries that vanished total SHARED_MIN; an entry
+    kept under a tenth of its size counts as vanished (a delete that skipped open files)."""
+    def lost(was, now):
+        """[bytes, files] was lost, or None when now kept a tenth of it"""
+        if now is not None and now[0] * 10 >= was[0]:
+            return None
+        now = now or [0, 0]
+        return [was[0] - now[0], max(was[1] - now[1], 0)]
+
+    out = []
+    for place, (b, n, kids) in old.items():
+        now = new.get(place)
+        gone = {k: l for k, v in kids.items() if (l := lost(v, now and now[2].get(k)))}
+        whole = lost([b, n], now) if now is None or not kids else None
+        size, files = whole or [sum(v[i] for v in gone.values()) for i in (0, 1)]
+        if not whole and size < SHARED_MIN:
+            continue
+        top = sorted(gone.items(), key=lambda kv: -kv[1][0])
+        names = ", ".join(f"{k} {size_text(v[0])}" for k, v in top[:5]) + (f" and {len(top) - 5} more" if len(top) > 5 else "")
+        out.append(f"missing: {place} lost {size_text(size)} in {files} files since {since}{f' ({names})' if names else ''}; "
+                   "find what deleted it before anything writes there")
+    return out
+
+
+def shared_check():
+    """The "missing:" lines against the last listing, then a new listing in its place."""
+    path = tw() / "notes" / "watch-shared.json"
+    try:
+        last = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        last = None
+    new = shared_listing(tw())
+    tmp = path.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps({"at": time.strftime("%m-%d %H:%M"), "places": new}), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass            # the next check diffs against the older listing
+    return shared_lines(last["places"], new, last["at"]) if last else []
+
+
 def watch(inbox, idle, poll, box=None, session=None, dw=None):
     # Leftovers from before are reported at once: the session they were first reported to may be gone.
     # The orchestrator handling part of a batch is not news.
     reported, seen_sent, starting = {}, None, True   # reported: id -> when last printed
     told, next_reports = load_told(session), 0.0   # kept on disk so a restart doesn't reprint reports
     next_idle, last_idle, next_floor = time.time() + IDLE_EVERY, None, 0.0
-    next_disk = next_busy = next_quiet = 0.0
+    next_disk = next_busy = next_quiet = next_shared = 0.0
     next_park = time.time() + PARK_EVERY
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
@@ -328,6 +423,10 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
                         told_path.write_text(json.dumps(sorted(told_set)), encoding="utf-8")
                     except OSError:
                         pass
+        if box is not None and time.time() >= next_shared:
+            next_shared = time.time() + SHARED_EVERY
+            for l in shared_check():
+                print(l, flush=True)
         if box is not None and time.time() >= next_reports:
             next_reports = time.time() + 10
             lines = agent_reports(box, session, told)
@@ -377,7 +476,7 @@ def append(path, obj):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", nargs="?", default="watch", choices=["watch", "pending", "handled", "idle"])
+    ap.add_argument("cmd", nargs="?", default="watch", choices=["watch", "pending", "handled", "idle", "shared"])
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--by", help="who handled them (the orchestrator's name)")
     ap.add_argument("--note", default="", help="what was done, a few words")
@@ -401,6 +500,9 @@ def main():
             pass
     elif a.cmd == "idle":
         print(idle_line() or "busy")
+    elif a.cmd == "shared":
+        for l in shared_check():
+            print(l)
     elif a.cmd == "pending":
         for r in state(path)[0]:
             print(json.dumps(r, ensure_ascii=False))
