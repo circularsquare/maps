@@ -792,11 +792,22 @@ def fill_gaps(iso, units):
         return units
     tree = STRtree([g for _, _, g in units])
     add = collections.defaultdict(list)
+    halo = {}
+
+    def border(k):
+        # one buffer per unit, cut to near the piece: Nunavut's buffer takes 6 minutes and borders 1,283 pieces
+        # (T-5756); p.boundary lies inside its own box, so the cut leaves the measured length the same. clip_by_rect
+        # may return an invalid shape, which intersection could refuse: then the whole buffer.
+        if k not in halo:
+            halo[k] = units[k][2].buffer(100)
+        c = shapely.clip_by_rect(halo[k], *(np.array(p.bounds) + [-1e3, -1e3, 1e3, 1e3]))
+        return p.boundary.intersection(c if c.is_valid else halo[k]).length
+
     for p in pieces:
         near = tree.query(p, predicate="dwithin", distance=100.0)
         if not len(near):
             continue
-        k = max(near, key=lambda k: p.boundary.intersection(units[k][2].buffer(100)).length)
+        k = near[0] if len(near) == 1 else max(near, key=border)
         add[int(k)].append(p)
         if p.area >= 500e6:
             log(f"  {iso}: {p.area / 1e6:,.0f} km2 no unit covers, added to {units[k][1]}")
