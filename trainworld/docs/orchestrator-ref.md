@@ -119,6 +119,7 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
      `Fate: left: ...` (older reports: a line starting "Not done") or the task's notes have a "not done" heading. Land with
      `--left T-x "<what is left>"`, or file the rest and add `--rest T-y` (the archive line names it). A `--task`'s
      notes with a `## Deletes` block are the `--deletes` file without the flag.
+   - **A not-done refusal is answered, never routed around** (her 12-08, after T-5841 and T-5845): do the rest or file each unfinished item as its own task for --rest; never `tasks.py close` a landed code task. Where the left step is one only you can run, run it and resume the worker to check it and report `Fate: done`.
    - The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
    - After a failed WASM rebuild, an `npm run wasm` by hand, or a sim/ commit made outside a landing (a revert): `agent-tree.mjs wasm`.
    - **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).

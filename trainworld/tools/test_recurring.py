@@ -8,7 +8,7 @@ import json
 import sys
 import unittest
 from contextlib import redirect_stdout
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -36,6 +36,14 @@ class Recurring(unittest.TestCase):
         (self.tw / "notes" / "T-41.md").write_text("given out early\n", encoding="utf-8")
         self.r = tasks.Root(str(self.tw))
 
+    def land(self, n):
+        """n landings a minute apart after 17:05 local on 12-08, as notes/landings.jsonl rows (UTC)."""
+        with open(self.tw / "notes" / "landings.jsonl", "a", encoding="utf-8") as f:
+            for _ in range(n):
+                self.landed = getattr(self, "landed", 0) + 1
+                t = datetime(2026, 12, 8, 17, 5 + self.landed).astimezone().astimezone(timezone.utc)
+                f.write(json.dumps({"t": t.isoformat().replace("+00:00", "Z")}) + "\n")
+
     def run_on(self, day, file=True):
         with redirect_stdout(io.StringIO()):
             return recurring.run(self.r, (datetime if "T" in day else date).fromisoformat(day), file=file)
@@ -49,6 +57,7 @@ class Recurring(unittest.TestCase):
     def test_jobs_pass_tasks_add(self):
         names = [j["name"] for j in recurring.JOBS]
         self.assertEqual(len(names), len(set(names)))
+        self.land(10)
         out = self.run_on("2027-06-01")
         self.assertTrue(all(": filed T-" in ln for ln in out), out)
         for job in recurring.JOBS:
@@ -88,21 +97,17 @@ class Recurring(unittest.TestCase):
         out = self.run_on("2026-12-27")
         self.assertTrue(any(ln.startswith("code-health: filed T-") for ln in out), out)
 
-    def test_hours_job_refiles_hours_after_its_filing_with_its_priority(self):
-        out = self.run_on("2026-12-08T06:00")
-        self.assertIn("close-audit: filed T-42 (since 2026-12-08T00:00, due 2026-12-08T06:00)", out)
+    def test_landings_job_files_after_its_count_with_its_priority(self):
+        self.land(9)
+        self.assertIn("close-audit: not due (since 2026-12-08T17:05, 9 of 10 landings)", self.run_on("2026-12-08T20:00"))
+        self.land(1)
+        self.assertIn("close-audit: filed T-42 (since 2026-12-08T17:05, 10 of 10 landings)", self.run_on("2026-12-08T20:00"))
         self.assertIn("- T-42 [P2] {L:checks} Close audit", self.tasks_text())
-        self.assertEqual(self.state()["close-audit"], {"id": "T-42", "filed": "2026-12-08T06:00"})
-        lines = self.tasks_text().split("\n")
-        i = tasks.find_head(lines, "T-42")[0]
-        head, lines[i:tasks.block_end(lines, i)] = lines[i], []
-        (self.tw / "TASKS.md").write_text("\n".join(lines), encoding="utf-8")
-        with open(self.tw / "ARCHIVE.md", "a", encoding="utf-8") as f:
-            f.write(head + " (2026-12-08): done.\n")
-        self.assertIn("close-audit: not due (filed 2026-12-08T06:00, due 2026-12-08T12:00)", self.run_on("2026-12-08T11:59"))
-        self.assertIn("close-audit: filed T-43 (filed 2026-12-08T06:00, due 2026-12-08T12:00)", self.run_on("2026-12-08T12:00"))
+        self.assertEqual(self.state()["close-audit"], {"id": "T-42", "filed": "2026-12-08T20:00"})
+        self.assertIn("close-audit: not due (T-42 still open)", self.run_on("2026-12-09T20:00"))
 
     def test_dry_listing_files_nothing(self):
+        self.land(10)
         out = self.run_on("2027-06-01", file=False)
         self.assertTrue(all(": due (" in ln for ln in out), out)
         self.assertEqual(self.tasks_text(), TASKS_MD)

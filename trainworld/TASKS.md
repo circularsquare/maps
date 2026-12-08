@@ -167,9 +167,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5506 [P3] {L:edit-speed} Expose mirror status WASM reader for clockPatch
   - Context: Opus review (t4442-later-clicks.md) found clockPatch.ts movedPaths approximates mirror status via runRows.back, which can disagree on mirror-status edits.
   - Goal: Expose single WASM reader from runrows.rs:74 so clockPatch.ts reads current mirror status directly.
-- T-5816 [P2] {L:edit-speed} Draw a removed piece early when the removal splits it
-  - Context: T-5442 left this: removing built track that splits a piece still waits for the network (901 ms on NYC). The word has no place along the old piece for the cut. Shape: spans along the old drawn piece in pieceWord, an optional span on EdgeLook, a range test in lineAhead.ts (notes/T-5442.md). Her 12-08: not urgent, do eventually; a real issue if it goes over about 1.5 s.
-  - Goal: Removing built track shows up in under about 250 ms on NYC with line colours kept.
 - T-5828 [P2] {L:edit-speed} Ghost lags when branching single track off double
   - Context: Her 8800 test of T-5278 12-08: branching a single track off a double, the ghost updates about once a second for about 2 s, then is smooth once it settles on the track to branch from.
   - Goal: The branch ghost follows the pointer from the first move on NYC.
@@ -624,7 +621,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5481 [P1] {L:track-simplify} {after:T-5484 and T-5532} Unify PlatformAt Slot and On into one station model
   - Context: Your 12-07 call: into 0.5, after the stop-list work. Every platform names its own track; the slot counting, the edit-time mirror and the station-turning load step are deleted. Covers T-5706 (old clips skip the station turn). Fable priced 10-11 landings (650-1,100 minutes); a design round first cuts it to the fewest, with no old-save conversion layers.
   - Goal: One way to save a platform (its track), and no code that turns or mirrors a station.
-- T-5484 [P1] {L:track-simplify} One closed stop list and delete perdir sync_views (Stage 4)
+- T-5484 [P1] {L:track-simplify} {after:T-5680} One closed stop list and delete perdir sync_views (Stage 4)
   - Context: Split into stages T-5672..T-5680 (nine landings, one run each). Closes when T-5680 lands. Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete views stops/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, and old autofill_with_path; net <= -700 non-test Rust lines.
 - T-5486 [P1] {L:track-simplify} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
@@ -736,12 +733,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
   - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
   - Goal: A tree whose branch holds commits not on master is never removed without --force.
-- T-5845 [P1] {L:checks} Worker briefs collect everything filed under the task id
-  - Context: Her go 12-08 ~16:40 (tooling freeze lifted). Fable audit artifacts/trainworld/review/worker-inputs-audit-2026-12-08.md: workers get plans, earlier reviews, diagnoses, repeats entries and her words only when the orchestrator retypes paths. brief.py should gather them by task id.
-  - Goal: A worker's brief holds its checked plan, check gaps, earlier findings, repeats entry and her words without retyping.
 - T-5846 [P1] {L:checks} Edit bench crashes before timing in a worker tree
-  - Context: Second time 12-08: t5803 (artifacts/trainworld/review/editbench-places-crash-2026-12-08.md) and t5816 both stopped in PLACES, the page's line list empty. The first diagnosis blamed t5803's own change; t5816 touches no lines or saves, so that premise fails. Once fixed, run T-5816's deleteTracks measure on master (target under 250 ms).
+  - Context: Second time 12-08: t5803 (artifacts/trainworld/review/editbench-places-crash-2026-12-08.md) and t5816 both stopped in PLACES, the page's line list empty. The first diagnosis blamed t5803's own change; t5816 touches no lines or saves, so that premise fails. Once fixed, run T-5816's deleteTracks measure on master (target under 250 ms) and show a whole stretch removed (0 tracks left) in a game run; only 2 to 1 was shown.
   - Goal: Workers can time an edit with edit_bench in their own tree.
+- T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
+  - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
+  - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -850,9 +847,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone
   - Context: Plan-edit spec landed 12-07 (notes/T-5657/plan_edit_RUS_kurils.json: Kurils folded into khd, no new zones). Left: rebuild-queue jobs t5657-kurils-plan then t5657-kurils-khd.
   - Goal: The Kurils are in the Sakhalin zone with a ready rebuild-queue job.
-- T-5847 [P1] {L:world-rebuild} Joint solve report adds a commute distance histogram
-  - Context: maps-a4 12-08 16:50, her 16:40 (fit a country's commuting as a whole): joint_gravity's report gains all commuters by home-to-work distance (0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100+ km), within packs and across together, and each solved pack's mean commute km. Report only, no figures move. After T-5548 L1 (same file).
-  - Goal: The far_km fit can be judged against each census's commute-length distribution.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve
   - Context: maps-a4 12-08 12:50, her "why do we need to rerun the entire russia run for one region?": rebuilding one member of a big unit (Yekaterinburg in Russia's 174) solves the whole unit from scratch, about 2 h on 4 cores. Solved members could start from the previous solve's factors (like --init for fixed packs) and converge in a few iterations.
   - Goal: Rebuilding one region of a big country takes minutes of solving, not hours.

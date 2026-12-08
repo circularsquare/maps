@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5847 [P1] {L:world-rebuild} Joint solve report adds a commute distance histogram (2026-12-08): closed without code: Superseded by T-5849: her 12-08 retarget of T-5548 to all trips by distance, not commutes only (maps-a4 asked for both).
+- T-5845 [P1] {L:checks} Worker briefs collect everything filed under the task id (2026-12-08): landed f9391a530 (brief.py collects by task id); its left item, the done command workers can't run, was run by the orchestrator (artifacts/trainworld/review/t5845-done-command-2026-12-08/). Closed with tasks.py close, which skips the not-done guard (close audit 12-08 evening). Rest: T-5850.
+- T-5816 [P2] {L:edit-speed} Draw a removed piece early when the removal splits it (2026-12-08): plan_removal lists stretches losing track; worker and page draw them before the network; review fixes in; 93 ms on NYC by game run; edit_bench pending T-5846. Rest: T-5846.
 - T-5832 [P2] {L:timetables} Show what fills a busy terminal more plainly (2026-12-08): closed without code: Her 12-08 ~16:40: keep the three dots, no rows under the schedule table; nothing to do (plan notes/T-5832-plan.md kept for reference).
 - T-5841 [P1] {L:checks} Remove a finished worktree without force over copied game data (2026-12-08): removeRefusal: copied game json matching the main tree is not work; live agent or unreadable board refuses; land-together skips copy-only trees; Fable audit SAFE WITH FIXES, fixes 1, 2, 4, 5 made. Rest: T-5844.
 - T-5836 [P1] {L:track-drawing} Branch point dot sits between tracks, not on one (2026-12-08): railHit snaps to drawn rails; one laneOffPx for snap, pick and shader; edgeTrackJoin, inTrackGap, DOT_MIN_PX and the stretch offsets deleted.

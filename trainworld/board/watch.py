@@ -196,11 +196,27 @@ def refill_line(r, upnext, others):
     lead = [t for t in tasks.chain_first(upnext + mine, heads)[:tasks.UPNEXT_MIN] if t not in upnext]
     if len(upnext) >= tasks.UPNEXT_MIN and not lead:
         return ""
-    unplanned = list(itertools.islice((t for t in mine if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
+    unplanned = list(itertools.islice((t for t in tasks.chain_first(mine + after_running(heads, upnext + mine), heads)
+                                       if tasks.plan_problem(r, t)), tasks.UPNEXT_MIN))
     planned = [t for t in lead if not tasks.plan_problem(r, t)]
     add = f"; add {', '.join(planned)} (tasks.py upnext add)" if planned else ""
     need = f"; plan needed: {', '.join(unplanned)}" if unplanned else ""
     return f"; Up next has {len(upnext)} startable (keep {tasks.UPNEXT_MIN}){add}{need}"
+
+
+def after_running(heads, skip):
+    """This orchestrator's tasks that wait only on tasks being worked now: the next chain stage, planned while the stage
+    before it runs (her 12-08: the plan-needed hint names what blocks the most, T-5675 behind a running T-5674)."""
+    taken = {t for t, h in heads.items() if "(taking" in h}
+    out = []
+    for t, h in heads.items():
+        pr, _, tail = h.partition(" ")
+        m = tasks.AFTER_TAG.search(tail)
+        pending = [x for x in re.findall(r"T-\d+", m.group(1)) if x in heads] if m else []
+        if (t not in skip and t not in taken and pr in ("P1", "P2", "P3") and not tasks.world_task(h)
+                and "{waits:" not in tail and pending and all(x in taken for x in pending)):
+            out.append(t)
+    return out
 
 
 def quiet_lines(told):
