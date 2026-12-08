@@ -14,7 +14,7 @@ sets it). Without it, Refused is raised instead of handing out the real tree
 
 The write guard (T-5727): every start of the venv's Python, -I too, loads the main tree's copy of this file through
 tw_write_guard.pth in the venv's site-packages and calls guard(), an audit hook refusing (PermissionError) a delete,
-rename or write-open outside writable() or inside barred() (a worker tree's bookkeeping docs, T-5743). Python only:
+rename, link, truncate or write-open outside writable() or inside barred() (a worker tree's bookkeeping docs, T-5743). Python only:
 node, git and cmd are not checked. TW_WORKER_RUN and TW_WORKER_TREE are read at import and stay set (worker_run()).
 
     venv/Scripts/python.exe trainworld/tools/twpaths.py install    writes the .pth (once per venv)
@@ -37,7 +37,10 @@ _WORKER_TREE = os.environ.get(WORKER_TREE, "")
 # writes none of its tree's copies (a folder's name bars everything under it).
 BOOKKEEPING = ("trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md", "trainworld/ARCHIVE-to-2026-10-19.md",
                "trainworld/LINES.md", "trainworld/TODO.md", "trainworld/notes/handoff.md", "trainworld/notes/asks.json",
-               "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md", ".agents", ".claude")
+               "trainworld/CLAUDE.md", "CLAUDE.md", "GEMINI.md", ".agents", ".claude", ".git")
+# What a worker's Python writes in its tree's git dir (agent_cargo.py): never config.worktree, hooks or the index, which
+# git would act on in the orchestrator's own runs.
+GIT_DIR_FILES = ("tw-sim-tested", "tw-test-record.jsonl")
 
 
 class Refused(RuntimeError):
@@ -63,8 +66,12 @@ def _real_maps():
 
 
 def in_test():
-    argv0 = os.path.basename(sys.argv[0] if sys.argv else "")
-    return _TESTING or "pytest" in sys.modules or argv0.startswith("test_") or "unittest" in argv0
+    # python -m unittest runs <Lib>/unittest/__main__.py as __main__ (argv[0] that path, or "python -m unittest" once
+    # unittest.main rewrites it); "unittest" in sys.modules would not do: matplotlib imports it in world_plan.py
+    argv0 = sys.argv[0] if sys.argv else ""
+    spec = getattr(sys.modules.get("__main__"), "__spec__", None)
+    return (_TESTING or "pytest" in sys.modules or os.path.basename(argv0).startswith("test_") or "unittest" in argv0
+            or getattr(spec, "name", "").startswith("unittest"))
 
 
 def mark_test(root):
@@ -188,7 +195,7 @@ def writable():
     """Where this process may delete, rename or write, links resolved, as prefixes: a folder's ends in a separator, a
     file's does not, so the .tmp and .lock beside it pass too. None for anywhere.
       - a test process (in_test(), or a test root set, which children inherit): the temp folder only;
-      - a worker run: the temp folder, its tree and the tree's git dir, its scratch folder, the runner's flag files, the
+      - a worker run: the temp folder, its tree and agent_cargo's files in the tree's git dir, its scratch folder, the runner's flag files, the
         cores ledger and the warm seed's lock and reader marks (agent_cargo.py);
       - anything else (the orchestrator, the pipeline, the board): None."""
     if os.environ.get(OVERRIDE) or in_test():
@@ -201,7 +208,7 @@ def writable():
     out = temp + [_prefix(f, folder=False) for f in files] + [_prefix(seed / "readers")]
     tree = worker_tree()
     if tree:
-        out += [_prefix(tree), _prefix(_git_dir(Path(tree))), _prefix(scratch(tree))]
+        out += [_prefix(tree), _prefix(scratch(tree))] + [_prefix(_git_dir(Path(tree)) / f, folder=False) for f in GIT_DIR_FILES]
     return out
 
 
@@ -214,7 +221,9 @@ def barred():
     return [_prefix(Path(tree) / f, folder=False) for f in BOOKKEEPING]
 
 
-_ENTRY_EVENTS = ("os.remove", "os.rmdir", "os.rename", "shutil.rmtree")   # os.replace reports as os.rename
+# os.replace reports as os.rename; a link's new name is its second argument
+_ENTRY_EVENTS = ("os.remove", "os.rmdir", "os.rename", "shutil.rmtree", "os.link", "os.symlink")
+_EVENTS = _ENTRY_EVENTS + ("os.truncate",)
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
@@ -226,8 +235,10 @@ def refusal(event, args, roots, bars=()):
         if not args[2] & _WRITE_FLAGS:
             return None
         paths, entry = args[:1], False
+    elif event == "os.truncate":
+        paths, entry = args[:1], False
     elif event in _ENTRY_EVENTS:
-        paths, entry = args[:2] if event == "os.rename" else args[:1], True
+        paths, entry = {"os.rename": args[:2], "os.link": args[1:2], "os.symlink": args[1:2]}.get(event, args[:1]), True
     else:
         return None
     for p in paths:
@@ -253,7 +264,7 @@ def guard():
     def hook(event, args):
         tid = _thread.get_ident()
         if tid in seen["busy"] or (not args[2] & _WRITE_FLAGS if event == "open"
-                                                   else event not in _ENTRY_EVENTS):
+                                                   else event not in _EVENTS):
             return
         key = (os.environ.get(OVERRIDE), worker_run(), worker_tree(), in_test())
         if key != seen["key"]:

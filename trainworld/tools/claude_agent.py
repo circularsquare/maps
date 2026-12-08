@@ -10,12 +10,12 @@
 
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
-`--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants; the allow rules live in the
-settings file only (over a thousand Python spellings would pass Windows' 32k command line). Mirrors `gemini_agent.py` /
-`agy_session.backstop_rules()` (read-only git, typecheck, the commands of `worker_allowlist.py`, writes to the worker's scratch
-folder, safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws and orchestrator scripts,
-port 8800, agent-tree, smoke, MCP, protected docs and the tree's links to shared folders, with `aws/guard.py` and
-`ops/tree_guard.py --worker` PreToolUse hooks, the second also checking commands in any case, without quotes or "..") with
+`--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants. Mirrors `gemini_agent.py` /
+`agy_session.backstop_rules()`: the settings allow whole programs (read-only git, typecheck, read-only inspect tools, the
+venv's python, node, writes to the worker's scratch folder) and deny git mutations, aws/boto, raw cargo, port 8800, smoke,
+MCP, protected docs and the tree's links to shared folders; the `ops/tree_guard.py --worker` PreToolUse hook decides which
+python and node forms run (`worker_allowlist.claude_refusal`: ops/aws and orchestrator scripts, agent-tree, redirects,
+any case, without quotes or ".."), next to the `aws/guard.py` hook; with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
@@ -67,6 +67,7 @@ _GIT_DENY_SUBCOMMANDS = (
 )
 
 _PROTECTED_DIRS = {".git", ".agents", ".claude", *worker_allowlist.JUNCTIONS}
+INSPECT_TOOLS = ("cat", "ls", "head", "tail", "grep", "rg", "wc", "sort", "cut", "diff")
 
 
 def _claude_abs_path(path_str):
@@ -84,36 +85,15 @@ def worker_allow_rules(tree=None):
         "Glob",
         *[f"Bash(git {sub}:*)" for sub in _GIT_READ_SUBCOMMANDS],
         "Bash(git rm:*)",   # only what git_rm_guard.verdict passes, enforced by the tree_guard.py hook
-        "Bash(npm run check --prefix trainworld/app)",
         "Bash(npm run check:*)",
-        "Bash(npm run check)",
-        "Bash(npm --prefix trainworld/app run check)",
         "Bash(npm --prefix trainworld/app run check:*)",
-        "Bash(npx --prefix trainworld/app tsc --noEmit)",
-        "Bash(npx --prefix trainworld/app tsc --noEmit:*)",
-        "Bash(npx tsc --noEmit)",
         "Bash(npx tsc --noEmit:*)",
-        "Bash(node --test trainworld/checks/*)",
-        "Bash(node --test trainworld/checks/*.test.mjs)",
-        "Bash(node trainworld/checks/deletes.mjs)",
-        "Bash(node trainworld/checks/deletes.mjs:*)",
-        "Bash(node trainworld/checks/look.mjs)",
-        "Bash(node trainworld/checks/look.mjs:*)",
-        "Bash(ruff check)",
+        "Bash(npx --prefix trainworld/app tsc --noEmit:*)",
         "Bash(ruff check:*)",
-        "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
-        "Bash(node trainworld/checks/play.mjs:*)",
-        "Bash(node trainworld/checks/i18n.mjs)",
-        "Bash(node trainworld/checks/i18n.mjs:*)",
-        "Bash(node trainworld/checks/line-limit.mjs)",
-        "Bash(node trainworld/checks/line-limit.mjs:*)",
-        *worker_allowlist.claude_checks(),
-        "Bash(npx vite-node:*)",
-        "Bash(NODE_OPTIONS=* npx vite-node:*)",
-        "Bash(cd trainworld/app && npx vite-node:*)",
-        "Bash(cd trainworld/app && NODE_OPTIONS=* npx vite-node:*)",
+        # read-only; the hook refuses > and >> and the options that write or run (sort -o, rg --pre)
+        *[f"Bash({t}:*)" for t in INSPECT_TOOLS],
     ]
-    return allow + worker_allowlist.claude_allow(_tree_name(tree)) + worker_allowlist.claude_tree_allow(_tree_name(tree))
+    return allow + worker_allowlist.claude_allow(_tree_name(tree))
 
 
 def _tree_name(tree):
@@ -145,7 +125,7 @@ def worker_deny_rules(tree=None):
         "Bash(git * --textconv*)",
         "Bash(git * --no-index*)",
         "Bash(git * -O*)",
-        # AWS, raw cargo, process killers, ops/aws/deploy/orchestrator tools, port 8800, smoke, arbitrary exec (agent-tree: see worker_allowlist.py).
+        # AWS, raw cargo, process killers, port 8800, smoke, arbitrary exec (scripts and agent-tree: worker_allowlist.claude_refusal).
         "Bash(aws:*)",
         "Bash(*aws *)",
         "Bash(*boto3*)",
@@ -158,7 +138,6 @@ def worker_deny_rules(tree=None):
         "Bash(*8800*)",
         "Bash(*smoke.mjs*)",
         "Bash(*smoke8800*)",
-        *worker_allowlist.claude_deny(),
         "Bash(curl:*)",
         "Bash(wget:*)",
         "Bash(ssh:*)",
@@ -206,7 +185,7 @@ def worker_hooks():
                     {
                         "type": "command",
                         "command": f"{py_posix} {maps_posix}/trainworld/tools/ops/tree_guard.py --worker",
-                        "timeout": 10,
+                        "timeout": 30,   # a timed-out hook lets the call run: room for a slow import under load
                     }
                 ],
             },
@@ -329,20 +308,26 @@ def run_until(cmd, prompt, tree, env, run_dir, until):
             open(run_dir / "claude-stderr.txt", "w", encoding="utf-8") as err:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=err, cwd=str(tree), env=env, text=True,
                                 encoding="utf-8", errors="replace", creationflags=claude_audit.CREATE_NO_WINDOW)
+        # as agy's: what the worker started (a Vite, play.mjs serve, Chrome) ends with the session, also when a
+        # detached grandchild has lost its parent link, which end_tree's taskkill /T walks
+        job = gemini_agent.agy_session._job_for(proc)
         try:
-            proc.stdin.write(prompt)
-            proc.stdin.close()
-        except OSError:
-            pass
-        while True:
             try:
-                return proc.wait(timeout=5), None
-            except subprocess.TimeoutExpired:
-                why = gemini_agent.stop_reason(run_dir, until)
-                if why:
-                    gemini_agent.end_tree(proc.pid)
-                    proc.wait(timeout=60)
-                    return None, why
+                proc.stdin.write(prompt)
+                proc.stdin.close()
+            except OSError:
+                pass
+            while True:
+                try:
+                    return proc.wait(timeout=5), None
+                except subprocess.TimeoutExpired:
+                    why = gemini_agent.stop_reason(run_dir, until)
+                    if why:
+                        gemini_agent.end_tree(proc.pid)
+                        proc.wait(timeout=60)
+                        return None, why
+        finally:
+            gemini_agent.agy_session._end_job(job)
 
 
 def parse_result(rc, stdout, stderr):

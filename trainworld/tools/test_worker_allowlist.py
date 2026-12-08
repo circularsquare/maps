@@ -154,8 +154,6 @@ class SharedRules(Rooted):
             self.assertIn(r, g["deny"])
         for r in wl.claude_allow():
             self.assertIn(r, c["allow"])
-        for r in wl.claude_deny():
-            self.assertIn(r, c["deny"])
 
     def test_same_verdicts_for_both(self):
         venv_changelog = wl._bash_path(f"{twpaths.maps().as_posix()}/{wl.VENV_PY}") + " trainworld/tools/changelog.py add x --task T-1 --by w"
@@ -205,19 +203,19 @@ class SharedRules(Rooted):
         self.assertTrue(found, r.stderr)
         self.assertEqual(Path(found[-1]).parent, scripts, r.stdout + r.stderr)
 
-    def test_claude_wildcard_rules_have_a_shape_claude_code_matches(self):
-        allow = wl.claude_allow()
-        self.assertEqual([r for r in allow if r.endswith(":*)") and "*" in r[:-3]], [])
-        for script in ("trainworld/tools/*.py", "trainworld/pipeline/test_*.py"):
-            self.assertIn(f"Bash({wl.VENV_PY} {script})", allow)
-            self.assertIn(f"Bash({wl.VENV_PY} {script} *)", allow)
-            self.assertFalse([r for r in allow if r.startswith(("Bash(python3 ", "Bash(py "))])
-        self.assertIn(r"Bash(venv\Scripts\python.exe trainworld\tools\\*.py *)", allow)
+    def test_claude_rules_are_whole_programs(self):
+        """worker-settings.json allows programs with any arguments (no wildcard before :*, the shape Claude Code
+        matches); the hook decides each python and node form."""
+        c = claude_agent.worker_settings("mine")["permissions"]
+        bash = [r for r in c["allow"] if r.startswith("Bash(")]
+        self.assertEqual([r for r in bash if not r.endswith(":*)") or "*" in r[:-3]], [])
+        self.assertLessEqual(len(bash), 40)
+        self.assertLessEqual(len(c["deny"]), 150)
+        self.assertFalse([r for r in bash if r.startswith(("Bash(python3", "Bash(py:", "Bash(py "))])
+        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe", "python", f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"):
+            self.assertIn(f"Bash({py}:*)", bash)
         for cmd in (r"venv\Scripts\python.exe trainworld\tools\task_tree.py", r"venv\Scripts\python.exe trainworld\tools\task_tree.py a.svg"):
-            self.assertTrue(wl.claude_ok(cmd, allow, []), cmd)
-        for d in wl.REFUSED_DIRS:   # the deny rule itself, without the hook
-            self.assertTrue(any(wl._claude_rule_regex(r[5:-1]).fullmatch(rf"python trainworld\tools\{d}\x.py")
-                                for r in wl.claude_deny()), d)
+            self.assertTrue(wl.claude_ok(cmd, c["allow"], c["deny"], "mine"), cmd)
         run = "python trainworld/tools/x.py"
         self.assertFalse(wl.claude_ok(run, ["Bash(python trainworld/tools/*.py:*)"], []))
         self.assertFalse(wl.claude_ok(run, ["Bash(python trainworld/tools/*.py *)"], []))
@@ -225,6 +223,52 @@ class SharedRules(Rooted):
         self.assertTrue(wl.claude_ok(run, [f"Bash({run} *)"], []))
         for cmd in ("node --check trainworld/checks/play.mjs -e 1", "node -e 1", "jq . a.json"):
             self.assertFalse(wl.verdict(cmd)["claude"], cmd)
+
+    def test_the_hook_refuses_what_the_deleted_patterns_refused(self):
+        """T-5744 deleted these deny patterns from worker-settings.json; each, with its * as nothing, as a word or as a
+        folder, is refused by the hook. Below them, forms the settings left unallowed before python, node and the inspect
+        tools were allowed whole."""
+        runners = ("*python", "py ", "* py ", "*node ", "*powershell", "*pwsh")
+        old = [f"{r}*{pre}{n}*" for n in wl.REFUSED_SCRIPTS for r in runners for pre in ("/", "\\", " ")]
+        old += [f"{r}*tools{sep}{d}{sep}*" for d in wl.REFUSED_DIRS for r in runners for sep in ("/", "\\")]
+        old += [f"*agent_cargo.py {a}*" for a in wl.AGENT_CARGO_REFUSED]
+        old += ["node --test*agent-tree.mjs*", "*vite-node *artifacts/trainworld/scratch/*", "node --test *artifacts/trainworld/scratch/*"]
+        cmds = [p.replace("*", fill) for p in old for fill in ("", " a ", "venv/Scripts/")]
+        py, mine = wl.VENV_PY, wl.scratch_dir("mine")
+        cmds += [f"{py} -c 1", "python -c 1",f"{py} -u trainworld/tools/x.py", f"{py} trainworld/board/watch.py",
+                 f"{py} trainworld/pipeline/seams.py", f"{py} trainworld/board/linecounts.py", f"{py} x.py", f"{py} -m pip install x",
+                 f"{py} trainworld/sim/x.py", f"{py} {mine}/a/b.py", f"{py} trainworld/tools/x.py > out.txt",
+                 f"{py} trainworld/tools/x.py >> out.txt", "python.exe trainworld/tools/x.py", "C:/Python312/python.exe trainworld/tools/x.py",
+                 "node -e 1", "node -p 1", "node trainworld/tools/x.mjs", "node --import x trainworld/checks/x.mjs",
+                 "node trainworld/checks/x.js", "node x.mjs", "node --test", "node.exe trainworld/checks/x.mjs",
+                 "node --inspect trainworld/checks/x.mjs", "env node -e 1", "X=1 node -e 1", "cat x > y", "ls>y",
+                 "sort -o y x", "sort -uo y x", "sort --output=y x", "sort --compress-program=sh x", "rg --pre sh x",
+                 "npx vite-node trainworld/app/x.ts > o"]
+        # the 12-07 catastrophe reviews: what the hook read wrong (Carbon 3, Opus 5-9)
+        cmds += ["cat x\nnode -e 1", f"cat x\n{py} -c 1", "ls\nnode trainworld/checks/agent-tree.mjs finish mine",
+                 "cat x\r\nsort -o y x", 'cat "a\\"b" > trainworld/data/packs/x', 'cat a \\"> trainworld/data/packs/x',
+                 "cat $(rm -rf x)", 'cat "$(rm x)"', "cat `rm x`", "diff <(node -e 1) a", "cat x # ' \n> y",
+                 "rm -r -f trainworld/data/packs", "rm -fr x", "mv a b", "cp a b", "mkdir x", "touch x", "sed -i s/a/b/ x",
+                 "sed -n 1p x", "echo hi", "find . -delete", "xargs rm", "tee x", "nohup rm x", "timeout 5 mv a b",
+                 "git diff --outp=C:/x", "git diff --out=x", "git grep -nOless x", "git log --ext-diff", "git show --text=x --textc",
+                 "git diff --no-ind a b", f"{py} trainworld/tools/deplo?.py", f"{py} trainworld/tools/aw?/bench.py run",
+                 f"{py} trainworld/tools/[d]eploy.py", f"{py} trainworld/tools/{{deploy,x}}.py", f"{py} trainworld/tools/country/x_census.py",
+                 "node trainworld/checks/agent-tre?.mjs remove x", "node trainworld/checks/AGENT-~1.MJS remove x",
+                 "node trainworld/checks/*.mjs", "ruff check --fix C:/x", "ruff check -o C:/x trainworld",
+                 "ruff check --output-file=x", "ruff check --add-noqa x", f"{py} -m ruff check --fix x", "ruff check --cache-dir C:/x",
+                 "npm run check --prefix artifacts/x", "npm install", "npm run wasm", "npx tsc --noEmit --generateTrace C:/x",
+                 "npx vite-node trainworld/checks/agent-tree.mjs remove x", "npx vite-node trainworld/tools/perf_bench.mjs",
+                 "npx vite-node -e 1", "npx vite-node C:/x.ts", "npx prettier --write x"]
+        deny = claude_agent.worker_deny_rules()
+        self.assertEqual([c for c in cmds if not wl.claude_refusal(c, deny, "mine")], [])
+        for cmd in ("cat x", "sort -k2 x", "rg -n x trainworld", "grep -c x y 2>/dev/null", f"{py} trainworld/tools/x.py 2>&1",
+                    "node trainworld/checks/play.mjs do 'a > b'", "diff a b", "wc -l x", "git grep -o x", "git diff --stat",
+                    'node trainworld/checks/wait.mjs x "a|b # c" 5', "cat x &>/dev/null", "ruff check trainworld/tools",
+                    f"{py} -m ruff check trainworld/tools", "npx vite-node trainworld/app/scripts/x.ts --zone a",
+                    "npm run check --prefix trainworld/app", "npx --prefix trainworld/app tsc --noEmit --pretty false",
+                    "git log --oneline -3\ngit status", "timeout 60 node trainworld/checks/line-limit.mjs",
+                    "cat 'a # b'", "grep -n 'x$' y"):
+            self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
 
     def test_agent_tree_rebase_and_continue_only_on_the_workers_own_tree(self):
         at = "node trainworld/checks/agent-tree.mjs"
@@ -353,7 +397,7 @@ class SharedRules(Rooted):
                     'node trainworld/checks/wait.mjs x "a" | sh', "node trainworld/checks/t1-x.mjs; rm -rf x"):
             self.assertFalse(wl.agy_ok(cmd, g["allow"], g["deny"]), cmd)
         deny = claude_agent.worker_deny_rules()
-        for cmd in ("cat trainworld/tools/tasks.py", "sed -n 80,175p trainworld/tools/claude_agent.py",
+        for cmd in ("cat trainworld/tools/tasks.py", "head -n 175 trainworld/tools/claude_agent.py",
                     "grep -n def trainworld/tools/ops/tree_guard.py", "cat trainworld/tools/ops/snap_db.py"):
             self.assertIsNone(wl.claude_refusal(cmd, deny, "mine"), cmd)   # Claude Code's own read check lets these run
             self.assertFalse(any(wl._claude_rule_regex(r[5:-1]).fullmatch(cmd) for r in deny if r.startswith("Bash(")), cmd)
@@ -454,6 +498,11 @@ class SharedRules(Rooted):
         patch = patch["good"]
         self.assertEqual(self.hook({"command": f"git apply -3 {patch}"}, "--worker", cwd="C:/m/artifacts/trainworld/scratch/mine"), 2)
         self.assertEqual(self.hook({"command": "git -C C:/m/.tw-trees/x commit -m status"}, "--worker", cwd=tree), 2)
+        for bad in ("not json", "[1]", json.dumps({"tool_input": {"command": 5}})):   # fails closed for a worker only
+            for args, want in ((["--worker"], 2), ([], 0)):
+                r = subprocess.run([sys.executable, str(TOOLS / "ops" / "tree_guard.py"), *args], input=bad,
+                                   capture_output=True, text=True, **gemini_agent.hidden())
+                self.assertEqual(r.returncode, want, (bad, args, r.stderr))
         self.assertEqual(wl.tree_of("C:\\m\\.tw-trees\\mine\\trainworld"), "mine")
         self.assertIsNone(wl.tree_of("C:/m/.tw-trees"))
 
@@ -550,10 +599,11 @@ class NoSite(Rooted):
         deny = wl.agy_deny()
         for cmd in ("venv/Scripts/python.exe -S x.py", "C:/m/venv/Scripts/python.exe -I -S -m unittest x",
                     "python -IS x.py", "python3 -W ignore -S x.py", "pythonw.exe -s x.py"):
-            self.assertIn("python -S", wl.claude_refusal(cmd, []) or "", cmd)
+            self.assertTrue(wl.claude_refusal(cmd, []), cmd)   # -S, or not a python the settings name
             self.assertFalse(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
+        self.assertIn("python -S", wl.claude_refusal("venv/Scripts/python.exe -IS x.py", []))
         for cmd in ("venv/Scripts/python.exe trainworld/tools/x.py -s", "venv/Scripts/python.exe -I -m unittest -s x",
-                    "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --skip x", "pytest -s"):
+                    "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --skip x", "grep -s x y"):
             self.assertIsNone(wl.claude_refusal(cmd, []), cmd)
             self.assertTrue(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
 

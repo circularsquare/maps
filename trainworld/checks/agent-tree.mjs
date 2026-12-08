@@ -1594,9 +1594,19 @@ function parkTrees(dry) {
   console.log(`${dry ? 'would park' : 'parked'} ${n} trees, ${(freed / 1e9).toFixed(1)} GB ${dry ? 'to free' : 'freed'}`);
 }
 
+// A worker run may only rebase its own tree, whatever a runner's rules allow (agy's global grants allow every form).
+export function workerRefusal(env, cmd, name, rest) {
+  if (!env.TW_WORKER_RUN) return null;
+  const own = path.basename(env.TW_WORKER_TREE || '');
+  return ['rebase', 'continue'].includes(cmd) && own && name === own && rest.length === 0 ? null
+    : `agent-tree.mjs: a worker runs only rebase or continue on its own tree (node trainworld/checks/agent-tree.mjs rebase ${own || '<your tree>'})`;
+}
+
 function main() {
-pinSelf();
 const [cmd, name, ...rest] = process.argv.slice(2);
+const refused = workerRefusal(process.env, cmd, name, rest);
+if (refused) { console.error(refused); process.exit(2); }
+pinSelf();
 
 if (cmd === 'new') {
   const { dir, branch } = treeOf(name);

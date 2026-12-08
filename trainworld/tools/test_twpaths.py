@@ -27,7 +27,8 @@ ops = {"write": lambda p: open(p, "w").close(), "append": lambda p: open(p, "a")
        "rmdir": os.rmdir, "rmtree": lambda p: shutil.rmtree(p, ignore_errors=True),
        "rename": lambda p: os.replace(p, p + ".moved"), "into": lambda p: os.replace(sys.argv[3], p),
        "forget": lambda p: [os.environ.pop(k, None) for k in ("TW_WORKER_RUN", "TW_WORKER_TREE")],
-       "devnull": lambda p: os.close(os.open(os.devnull, os.O_RDWR))}
+       "devnull": lambda p: os.close(os.open(os.devnull, os.O_RDWR)), "truncate": lambda p: os.truncate(p, 0),
+       "link": lambda p: os.link(sys.argv[3], p)}
 out = []
 for op, p in json.loads(sys.argv[2]):
     try:
@@ -101,6 +102,31 @@ class WriteGuard(unittest.TestCase):
         self.assertEqual(got, ["ok", "ok", "refused", "refused", "refused", "refused", "ok", "refused", "ok", "ok"])
         self.assertTrue((self.base / "outside" / "keep.txt").exists())   # removing the link left its target alone
         self.assertEqual(sorted(p.name for p in (self.base / "outside").iterdir()), ["keep.txt"])
+        got = self.run_child([("truncate", "outside/keep.txt"), ("truncate", "tree/a.txt"), ("link", "outside/f.txt"),
+                              ("link", "tree/f.txt")], TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
+        self.assertEqual(got, ["refused", "ok", "refused", "ok"])
+        self.assertEqual((self.base / "outside" / "keep.txt").read_text(encoding="utf-8"), "x")
+
+    def test_a_worker_run_writes_only_agent_cargos_files_in_its_git_dir(self):
+        git = self.base / "gitdir"
+        git.mkdir()
+        (self.base / "tree" / ".git").write_text(f"gitdir: {git}\n", encoding="utf-8")
+        got = self.run_child([("write", "gitdir/tw-sim-tested"), ("write", "gitdir/tw-test-record.jsonl"),
+                              ("write", "gitdir/config.worktree"), ("write", "gitdir/index"), ("write", "tree/.git")],
+                             TW_WORKER_RUN="run-a", TW_WORKER_TREE=str(self.base / "tree"))
+        self.assertEqual(got, ["ok", "ok", "refused", "refused", "refused"])
+
+    def test_python_m_unittest_is_a_test_and_importing_unittest_is_not(self):
+        probe = ("import sys, unittest\nsys.path.insert(0, %r)\nimport twpaths\n"
+                 "class T(unittest.TestCase):\n    def test(self): print('IN_TEST', twpaths.in_test())\n"
+                 "if __name__ == '__main__': print('IN_TEST', twpaths.in_test())\n") % str(TWPATHS.parent)
+        (self.base / "temp" / "probe_mod.py").write_text(probe, encoding="utf-8")
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("TW_")}
+        for args, want in ((["-m", "unittest", "discover", "-s", str(self.base / "temp"), "-p", "probe_*.py"], "IN_TEST True"),
+                           ([str(self.base / "temp" / "probe_mod.py")], "IN_TEST False")):
+            r = subprocess.run([sys.executable, "-I", "-S", *args], env=clean, capture_output=True, text=True, timeout=60,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+            self.assertIn(want, r.stdout, r.stderr)
 
     def test_a_worker_run_writes_no_bookkeeping_doc_and_stays_one(self):
         for d in ("trainworld", ".claude"):

@@ -68,20 +68,14 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         self.assertNotIn("Edit", allow)
         self.assertNotIn("Write", allow)
         self.assertIn("Bash(git status:*)", allow)
-        self.assertIn("Bash(npm run check --prefix trainworld/app)", allow)
-        self.assertIn("Bash(node trainworld/checks/play.mjs:*)", allow)
-        self.assertIn("Bash(venv/Scripts/python.exe trainworld/tools/agent_cargo.py wasm:*)", allow)
-        self.assertIn("Bash(venv/Scripts/python.exe trainworld/tools/changelog.py add:*)", allow)
-        self.assertFalse(any(r.endswith("agent_cargo.py:*)") for r in allow))
-        # Filtered runs (`test t5418_`, `test --lib x -- --nocapture`) ride the `test:*` prefix for every spelling of the
-        # venv's python (the only one allowed: T-5727; bare python is it in a worker run, T-5741); agent_cargo.parse_test_opts
-        # rejects unsafe filter args. Raw `cargo`/`--tree` forms stay unallowed.
+        self.assertIn("Bash(npm run check:*)", allow)
+        self.assertIn("Bash(node:*)", allow)
+        # the venv's python only (T-5727; bare python is it in a worker run, T-5741); the tree_guard.py --worker hook
+        # decides which scripts it runs (worker_allowlist.claude_refusal, test_worker_allowlist)
         for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe", "python"):
-            self.assertIn(f"Bash({py} trainworld/tools/agent_cargo.py test:*)", allow)
+            self.assertIn(f"Bash({py}:*)", allow)
         for py in ("python3", "py"):
-            self.assertFalse(any(r.startswith(f"Bash({py} ") for r in allow), py)
-        self.assertFalse(any("agent_cargo.py cargo" in r or "agent_cargo.py figures" in r or "agent_cargo.py --tree" in r
-                             for r in allow))
+            self.assertFalse(any(r.startswith((f"Bash({py} ", f"Bash({py}:")) for r in allow), py)
         self.assertFalse(any("commit" in r or "push" in r or "restart_serve" in r or "r2_purge" in r for r in allow))
 
         # Backstop denies mirror agy_session.backstop_rules + gemini_agent.PROTECTED.
@@ -100,13 +94,6 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
             "Bash(taskkill:*)",
             "Bash(*8800*)",
             "Bash(*smoke.mjs*)",
-            "Bash(*python*tools/ops/*)",
-            "Bash(*python*tools/aws/*)",
-            "Bash(*python*/cores.py*)",
-            "Bash(*python* cores.py*)",
-            "Bash(*python*/tasks.py*)",
-            "Bash(*python*\\tasks.py*)",
-            "Bash(*python*/handoff.py*)",
             "Bash(python -c:*)",
             "mcp__*",
         ):
@@ -123,41 +110,41 @@ class ClaudeAgentLockdownTests(unittest.TestCase):
         cfg = claude_agent.worker_settings()["permissions"]
         allow, deny = cfg["allow"], cfg["deny"]
         for rule in (
-            "Bash(node --test trainworld/checks/*.test.mjs)",
-            "Bash(node --test trainworld/checks/*)",
-            "Bash(node trainworld/checks/deletes.mjs)",
-            "Bash(node trainworld/checks/deletes.mjs:*)",
-            "Bash(node trainworld/checks/look.mjs:*)",
-            "Bash(npm --prefix trainworld/app run check)",
-            "Bash(npx --prefix trainworld/app tsc --noEmit)",
-            "Bash(npx tsc --noEmit)",
+            "Bash(npm --prefix trainworld/app run check:*)",
+            "Bash(npx --prefix trainworld/app tsc --noEmit:*)",
+            "Bash(npx tsc --noEmit:*)",
+            "Bash(npx vite-node:*)",
             "Bash(ruff check:*)",
+            "Bash(cat:*)",
         ):
             self.assertIn(rule, allow)
-        for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe"):
-            for rule in (
-                f"Bash({py} -m unittest:*)",
-                f"Bash({py} -m ruff check:*)",
-                f"Bash({py} -m py_compile:*)",
-                f"Bash({py} trainworld/tools/*.py *)",
-                f"Bash({py} trainworld/pipeline/test_*.py *)",
-                f"Bash({py} trainworld/board/linecounts.py --dry-run)",
-                *[f"Bash({py} trainworld/tools/agent_cargo.py {s})" for s in ("test", "check", "wasm", "tested")],
-            ):
-                self.assertIn(rule, allow)
         for r in allow:
             self.assertNotIn(" -c", r)
             for bad in ("/smoke.mjs", "agent-tree", "deploy.py", "8800", "tools/ops/", "cores.py", "tasks.py", "handoff.py"):
                 self.assertNotIn(bad, r)
-        for rule in ("Bash(python:*)", "Bash(npm:*)", "Bash(node:*)"):
+        for rule in ("Bash(npm:*)", "Bash(rm:*)", "Bash(mv:*)", "Bash(cp:*)", "Bash(find:*)", "Bash(sed:*)", "Bash(git:*)"):
             self.assertNotIn(rule, allow)
         for rule in (
             "Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git stash:*)", "Bash(git checkout:*)",
-            "Bash(cargo:*)", "Bash(taskkill:*)", "Bash(*8800*)", "Bash(node --test*agent-tree.mjs*)", "Bash(*smoke.mjs*)",
-            "Bash(*python*tools/ops/*)", "Bash(*python*/deploy.py*)", "Bash(python -c:*)", "Bash(python3 -c:*)", "Bash(py -c:*)",
+            "Bash(cargo:*)", "Bash(taskkill:*)", "Bash(*8800*)", "Bash(*smoke.mjs*)",
+            "Bash(python -c:*)", "Bash(python3 -c:*)", "Bash(py -c:*)",
             "Bash(rm -rf:*)", "Bash(*boto3*)", "mcp__*",
         ):
             self.assertIn(rule, deny)
+
+    def test_what_the_session_started_ends_with_it(self):
+        """A grandchild started detached (its parent gone, so taskkill /T can't find it) dies when run_until returns."""
+        import subprocess
+        run_dir = Path(tempfile.mkdtemp(dir=testroot.make(self)))
+        pid_file = run_dir / "pid.txt"
+        spawn = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'], "
+                 "creationflags=0x08000008); open(sys.argv[1], 'w').write(str(p.pid))")
+        rc, why = claude_agent.run_until([sys.executable, "-c", spawn, str(pid_file)], "", run_dir, None, run_dir, None)
+        self.assertEqual((rc, why), (0, None))
+        pid = int(pid_file.read_text())
+        alive = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                               creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        self.assertNotIn(str(pid), alive)
 
     def test_worker_hooks_include_guards_only(self):
         hooks = claude_agent.worker_settings()["hooks"]

@@ -1,9 +1,10 @@
 """PreToolUse hook (T-3665): refuse Edit/Write to the shared bookkeeping docs inside an agent tree or through its links
 to the main tree's shared folders (worker_allowlist.JUNCTIONS, T-5576), and any Bash `git rm` that git_rm_guard.py does
-not allow (T-5503). With --worker (claude_agent.py's workers) it also refuses a Bash command that
-worker_allowlist.claude_refusal refuses: Claude's deny rules again in any case and without quotes, any "..", and a
-figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder. The path checks are for
-writes: Read, Grep and Glob pass them.
+not allow (T-5503). With --worker (claude_agent.py's workers, whose settings allow whole programs such as python and
+node) it also refuses a Bash command that worker_allowlist.claude_refusal refuses: a program or a python or node form a
+worker doesn't run, a refused script, a > redirect, Claude's deny rules again in any case and without quotes, any "..",
+and a figure diff writing outside the worker's tree (the hook's cwd) sim/target or scratch folder, and with --worker
+it refuses any call it can't read or check. The path checks are for writes: Read, Grep and Glob pass them.
 
 TASKS.md, DECISIONS.md, ARCHIVE.md and LINES.md are edited in the main tree only; an edit made under
 maps/.tw-trees/<name>/trainworld/ lands as a rebase conflict (27 such edits on 2026-11-17/18). Reads the hook JSON on
@@ -17,8 +18,14 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import git_rm_guard  # noqa: E402
-import worker_allowlist  # noqa: E402
+try:   # a worker's call is refused when the checks can't load (a landing rewriting them), as in main()
+    import git_rm_guard  # noqa: E402
+    import worker_allowlist  # noqa: E402
+except Exception as e:
+    if "--worker" not in sys.argv[1:]:
+        raise
+    sys.stderr.write(f"tree_guard.py could not load its checks ({type(e).__name__}: {e}); retry the call\n")
+    sys.exit(2)
 
 DOCS = ("TASKS.md", "DECISIONS.md", "ARCHIVE.md", "LINES.md")
 READ_TOOLS = ("Read", "Grep", "Glob")
@@ -43,22 +50,32 @@ def verdict(path):
             "Edit %s instead, re-reading it first; for tasks use tools/tasks.py." % (m.group(3).split("/")[-1].split("\\")[-1], m.group(2), main))
 
 
-def main():
-    if len(sys.argv) > 2 and sys.argv[1] == "--test":
-        print(verdict(sys.argv[2]) or "ok")
-        return 0
-    try:
-        data = json.load(sys.stdin)
-    except Exception:
-        return 0                                   # never block on a malformed call
+def refusal(data, worker):
+    """The message refusing this hook call, or None."""
     ti = data.get("tool_input") or {}
     # the path checks guard writes; a read of a bookkeeping doc or through a link is fine (P12 of the 12-07 sweep)
     path = "" if data.get("tool_name") in READ_TOOLS else ti.get("file_path") or ti.get("notebook_path") or ""
     msg = verdict(path) or git_rm_guard.verdict(ti.get("command"))
-    if not msg and ti.get("command") and "--worker" in sys.argv[1:]:
+    if not msg and ti.get("command") and worker:
         import claude_agent   # only here: a heavier import, and the main session's hook never needs it
         msg = worker_allowlist.claude_refusal(ti["command"], claude_agent.worker_deny_rules(),
                                               worker_allowlist.tree_of(data.get("cwd") or os.getcwd()))
+    return msg
+
+
+def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--test":
+        print(verdict(sys.argv[2]) or "ok")
+        return 0
+    worker = "--worker" in sys.argv[1:]
+    # A worker's settings allow whole programs and leave the rest to this hook, so for a worker a call it can't read or
+    # an error in it refuses the call (Claude Code runs a command whose hook exits 1). The main session's hook lets it pass.
+    try:
+        msg = refusal(json.load(sys.stdin), worker)
+    except Exception as e:
+        if not worker:
+            return 0
+        msg = f"tree_guard.py could not check this call ({type(e).__name__}: {e}); retry it, or tell the orchestrator"
     if msg:
         sys.stderr.write(msg + "\n")
         return 2

@@ -108,13 +108,7 @@ class ClaudePlayLockdownTests(unittest.TestCase):
             "Bash(cargo:*)",
             "Bash(taskkill:*)",
             "Bash(*8800*)",
-            "Bash(node --test*agent-tree.mjs*)",
             "Bash(*smoke.mjs*)",
-            "Bash(*python*tools/ops/*)",
-            "Bash(*python*tools/aws/*)",
-            "Bash(*python*/cores.py*)",
-            "Bash(*python*/tasks.py*)",
-            "Bash(*python*/handoff.py*)",
             "Bash(python -c:*)",
         ):
             self.assertIn(rule, deny)
