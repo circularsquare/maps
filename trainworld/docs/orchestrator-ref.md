@@ -43,9 +43,7 @@ Anita + Fable 12-05:
 - **Files you fetch for a worker** (a download it may not run) go in `artifacts/trainworld/scratch/<agent>/fetched/`, which workers can read; never your own scratchpad, which they cannot. Not directly in `scratch/<agent>/`: a `.py` there is runnable (next line).
 - **Workers run their own repro scripts** (her 12-07): one read-only script directly in their scratch folder, run by full path with the venv's python (`worker_allowlist.py` allows only that form). Read-only is asked, not enforced, and the script is not in the landed diff.
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
-  each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,
-  station-span, number-digits), never the task id alone; never name follow-ups `*-finish` — number them (`-r2`, `-r3`) when there is no better descriptor.
-- **Overlap** (T-5761, `checks/overlap.mjs`): launch a writing tree with `--files` (the files or folders/ it will change); the
+  each).- **Overlap** (T-5761, `checks/overlap.mjs`): launch a writing tree with `--files` (the files or folders/ it will change); the
   launch refuses, naming the owner, when they meet another open tree's changed or declared files or the main tree's uncommitted
   ones (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner holds a shared
   hotspot (the save-format files and the others in `HOTSPOTS`). A watch `clash:` line means two owners changed one file: pause
