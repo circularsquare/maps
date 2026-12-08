@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 10:50
+Updated: 2026-12-08 10:52
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -22,6 +22,7 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **10:33:** Russia retry (t5657-ru) running since 10:22 (log artifacts/trainworld/rebuildq/t5657-ru-20261208-102236.log), no parks yet, ETA about 15:30. T-5795 geom-owner reported done 09:04 (r-6cbd6f0a: pipeline/geom.py, ~300 calls in 40 files, gate in gates.mjs) but ran nothing on real data: resumed 10:32 for the real-data outline comparison (notes/T-5795.md done-when) and the plan_zones border-length change; Neon review running (brief artifacts/trainworld/gemini/t5795-neon-brief.md, out artifacts/trainworld/review/t5795-neon-review.md). Land after Russia ends and both are clean; mind T-5548 L1 also edits curves/t314_loo.py. M0 Japan reported 10:41 (over: 2.57x at no cut, 1.54x baseline; chain checks out); batch FR NL IT DE GB hidden, cmd pid 25704, python pid 2488, logs artifacts/trainworld/scratch/t5548-m0/logs/batch.log, analysis at the end into artifacts/trainworld/t5548/m0/m0_all.md (or m0_analyse.py <root> all); t5548-*-dry queue jobs held as replaced. Neon review of T-5795 in (artifacts/trainworld/review/t5795-neon-review.md): 1 crash (zone_water clip on an ndarray), polygonal union_all unguarded, realnet sys.path, is_valid cost, gate gaps, minor geom edge cases; worker's plan_zones note was wrong (no change). Pass to geom-owner when its resumed run reports.
 
 ## Her words
+- 12-08 ~10:46: "please dont use 8 cores. ur capped at 4 indefinitely." -> docs/orchestrator.md World-data "At most 4 cores in all". geom-owner (T-5795) stopped 10:46 (its claim had 4 beside Russia's 4); resume it after Russia ends with the Neon findings (artifacts/trainworld/review/t5795-neon-review.md: 1-6; 7 is a no-change) and the real-data comparison, at most 2 cores while nothing else runs.
 - 12-08 ~10:44: "please try to fix things before starting runs that go for hours. test small. please dont waste hueg chunks of time." / "also how mayn cores are you taking" -> docs/orchestrator.md World-data "Test small before hours". M0 batch stopped 10:44 (it had just started FR's baseline); baselines skipped from now on (Japan proved the chain); next: Japan's fit alone once L1 lands, then no-cut for NL, IT, FR one at a time (m0_batch.py <root> nl --f1-only), DE/GB report-only last if at all.
 - 12-08 ~10:23: "please delete" (the four old backups pre-T2426, -T4686, -T3033, -T4876: done 10:23 through the PowerShell tool; rm in a script was refused twice). Open: her OK on a cleanup command with a list of what is safe to delete (asked 10:22, tooling freeze).
 - 12-08 ~09:55: "i'd say if you ever get a repeat failure you should probably write a task to fix it general." Recorded in docs/orchestrator.md (1-failure diagnosis bullet).
