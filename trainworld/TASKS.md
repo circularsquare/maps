@@ -243,9 +243,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named
   - Context: About 90 failed Claude game calls 12-01 to 12-08 were probe-script bugs, the biggest waste in the click-miss count: window or location used outside the page, wrong helper names, bad screenshot paths (artifacts/trainworld/review/click-miss-count-2026-12-08.md).
   - Goal: play.mjs refuses such a script before running it, with an error naming the right helper or path.
-- T-5839 [P2] {L:checks} Closing refuses while the report or notes say not done
-  - Context: Her 12-08 ~15:58 go (tool freeze lifted). T-5473 closed 12-05 though its report opened 'Not done' and its notes had NOT DONE headings. Plan from the questions tab: notes/T-5839-plan.md (Fate line in reports, guard in tasks.py done, --rest, automatic deletes gate, daily Neon close audit via recurring.py). About 45 min.
-  - Goal: A task can't be archived as done while its report or notes say part is not done, and a daily outside check compares closes with reports.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.

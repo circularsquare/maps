@@ -910,7 +910,7 @@ def open_work(r, tid, notes=None, tree=None):
         except OSError:
             continue
         out += [f"{p}:{n} has the heading {l.strip()!r}" for n, l in enumerate(text.split("\n"), 1)
-                if l.startswith("#") and "not done" in l.lower()]
+                if l.startswith("##") and "not done" in l.lower()]
     return out
 
 

@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5839 [P2] {L:checks} Closing refuses while the report or notes say not done (2026-12-08): done refuses on Fate: left, an old Not done line or a not-done section heading; finish checks it before the merge; close-audit recurring job every 6 h, P2.
 - T-5830 [P1] {L:track-rework} Deleting a turnback crossover breaks the line instead of refusing (2026-12-08): CrossoverInUse refusal dropped from the delete path (her 12-05 warn-and-allow); tests flipped; Opus review PASS. notes/T-5830.md.
 - T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station (2026-12-08): Run::platform_span owns platform extents; capacity holds through one hold_at; guard_platforms kept per line and skipped on rowsOnly edits; trainGuard caps followers at the occupied platform's back; Opus review fixes in. notes/T-5801.md.
 - T-5838 [P1] {L:checks} Gate refuses new page offset helpers (2026-12-08): closed without code: Her 12-08: 'i dont think we need tooling to block new offset copies. we just need to keep a tighter eye on it.'.
