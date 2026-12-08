@@ -1146,19 +1146,27 @@ impl Network {
         }
     }
 
-    /// T-3954: every rail line that keeps no return run routes its own where it needs one (`back_to_keep`), with no
-    /// undo: on a load (a save from before kept returns), and where everything is derived again.
+    /// T-3954: every rail line that keeps no return run — or whose old save carried a stale one that `check_route_with`
+    /// now refuses while the worked-out return still runs — routes its own where it needs one (`back_to_keep`), with no
+    /// undo: on a load, and where everything is derived again.
     pub fn keep_backs(&mut self) {
         for l in 0..self.line_count() as u32 {
-            if self.line_back[l as usize].is_none() {
+            let stale = self.line_back[l as usize].is_some()
+                && self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.line_back[l as usize].as_ref(), self.line_rules(l), self.line_picks(l)).is_err()
+                && self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), None, self.line_rules(l), self.line_picks(l)).is_ok();
+            if self.line_back[l as usize].is_none() || stale {
                 self.line_back[l as usize] = self.back_to_keep(l);
             }
         }
     }
 
-    /// Line `l`'s return run: the one it keeps while that runs (`kept_back`), else worked out (`back_run_of`).
+    /// Line `l`'s return run: its stored return (`line_back`), else worked out (`back_run_of`).
+    /// None when the line runs once round (one-way loop, E4).
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-        if let Some(b) = self.kept_back(l) {
+        if self.line_runs_once(l) {
+            return None;
+        }
+        if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
             return Some((b.stops.clone(), b.path.clone()));
         }
         if (self.line_exact[l as usize] || crate::track::runs::any_pinned(&self.line_runs[l as usize])) && self.line_runs.get(l as usize).is_some_and(|r| !r[1].is_empty()) {

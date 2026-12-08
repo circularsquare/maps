@@ -319,7 +319,7 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return super::ferry::check(self, l, self.line_stops(l), r).map(|_| vec![]);
         }
-        let res = self.check_route_back(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.kept_back(l), self.line_rules(l), self.line_picks(l))?;
+        let res = self.check_route_with(l, self.line_stops(l), self.line_path(l), self.line_runs_once(l), self.line_back.get(l as usize).and_then(|b| b.as_ref()), self.line_rules(l), self.line_picks(l))?;
         if !self.line_path(l).is_empty() && !self.pinned_open(l) {            return Err(Issue::LinePath { line: l });
         }
         Ok(res)
@@ -341,28 +341,6 @@ impl Network {
         })
     }
 
-    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs: one an edit broke counts for nothing
-    /// (the line's return is then worked out, as before it was kept) until `TrackWorld::back_ops` replaces it.
-    pub fn kept_back(&self, l: u32) -> Option<&RoutedBack> {
-        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b))
-    }
-
-    /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way (and the part it names
-    /// there, T-4037), each into the next by a move or turn its node holds, every stop still a station.
-    /// A kept return run's stops still match its path as the track now runs (a stop served once may be passed only while
-    /// it is still a one-way station, T-3565), as `check_route` matches them.
-    fn kept_back_stops(&self, l: u32, b: &RoutedBack) -> bool {
-        let nodes: Vec<u32> = std::iter::once(self.path_nodes(b.path[0]).0).chain(b.path.iter().map(|&p| self.path_nodes(p).1)).collect();
-        self.match_run(&nodes, &b.stops, &self.stop_reversals(&b.path), self.line_rules(l), &b.path).is_some()
-    }
-
-    fn kept_back_runs(&self, b: &RoutedBack) -> bool {
-        !b.path.is_empty()
-            && b.stops.iter().all(|&s| self.node_ok(s) && self.platform_len(s) > 0)
-            && b.path.iter().all(|&p| self.edge_ok(path_edge(p)) && self.entry_d(p).is_some())
-            && b.path.windows(2).all(|w| self.steps_on(w[0], w[1]))
-    }
-
     /// Whether a train runs from path entry `a` into `b` at the node between them: a move or turn move its table
     /// holds (turns only at a station or a bare track end, T-797), or a stub turn's (T-5415). Every step of a line's
     /// cycle is one.
@@ -370,40 +348,26 @@ impl Network {
         self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b) || self.stub_move_ok(a, b))
     }
 
-    /// `check_line` for a rail line's stops and path not yet on a line (`once`: it runs its path once
-    /// round, one way); `l` names the line in the issue (T-3333: a twin is checked before it is made).
-    pub fn check_route(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool) -> Result<Vec<u32>, Issue> {
-        self.check_route_back(l, stops, path, once, None, self.line_rules(l), self.line_picks(l))
-    }
-
-    /// `check_route` with the rules and stored picks given in place of line `l`'s (T-3970: a line's share on other
-    /// platforms of the same stations, checked before it is made).
-    pub fn check_route_with(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, rules: StopRules, picks: &[(u32, u32)]) -> Result<Vec<u32>, Issue> {
-        self.check_route_back(l, stops, path, once, None, rules, picks)
-    }
-
     /// `check_route_with` for a route not yet laid (a share, a via or platform candidate), where runs that
     /// only fail to join into a cycle pass: the turnback pass (`run_line_turnbacks`) closes it, and the line's own
     /// strict check stays the guard. A return run that exists is the only way past the earlier `NoWayBack`.
     pub fn check_route_mendable(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, rules: StopRules, picks: &[(u32, u32)]) -> Result<(), Issue> {
-        match self.check_route_with(l, stops, path, once, rules, picks) {
+        match self.check_route_with(l, stops, path, once, None, rules, picks) {
             Err(Issue::NoWayBack { .. }) if !once && self.back_run_with(stops, path, rules, picks).is_some() => Ok(()),
             r => r.map(|_| ()),
         }
     }
 
-    /// `check_route_with` and the return run the line keeps (`kept`), checked as it is rather than worked out.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn check_route_back(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, kept: Option<&RoutedBack>, rules: StopRules, picks: &[(u32, u32)]) -> Result<Vec<u32>, Issue> {
+    /// Check one run (forward or stored return): stops are stations with no adjacent duplicate, path entries are live
+    /// non-busway tracks open to the line (`tram`: line has a tram stop), consecutive entries step on, ends match, and
+    /// stops match the path under `rules`.
+    fn check_run(&self, l: u32, stops: &[u32], path: &[PathEntry], rules: StopRules, tram: bool) -> Result<(Vec<u32>, Vec<usize>, Vec<usize>), Issue> {
         // T-4374: each problem with the stops is its own issue, so a refusal says which
         if let Some(&s) = stops.iter().find(|&&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(Issue::StopNotStation { line: l, node: s });
         }
         if let Some(w) = stops.windows(2).find(|w| w[0] == w[1]) {
             return Err(Issue::StopTwice { line: l, node: w[0] });
-        }
-        if stops.len() < 2 && path.is_empty() {
-            return Ok(stops.to_vec());
         }
         if path.is_empty() {
             return Err(Issue::LinePath { line: l });
@@ -417,22 +381,37 @@ impl Network {
                 return Err(Issue::LinePath { line: l });
             }
         }
-        if self.path_tram(path) && !self.stops_tram(stops) {
+        if self.path_tram(path) && !tram {
             return Err(Issue::TramTrack { line: l });
         }
-        let mut nodes = Vec::with_capacity(path.len() + 1);
-        nodes.push(self.path_nodes(path[0]).0);
-        // (that a turn falls on a stop is checked below)
         if path.windows(2).any(|w| !self.steps_on(w[0], w[1])) {
             return Err(Issue::LinePath { line: l });
         }
+        let mut nodes = Vec::with_capacity(path.len() + 1);
+        nodes.push(self.path_nodes(path[0]).0);
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));
         if stops[0] != nodes[0] || *stops.last().unwrap() != *nodes.last().unwrap() {
             return Err(Issue::StopsOffPath { line: l });
         }
         let turns = self.stop_reversals(path);
-        let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {            return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
+        let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {
+            return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
+        Ok((nodes, at, turns))
+    }
+
+    /// `check_line` for a rail line's stops and path, with `back` checked as stored when `Some` and worked out when
+    /// `None` (`once`: it runs its path once round, one way; `l` names the line in the issue).
+    #[allow(clippy::too_many_arguments)]
+    pub fn check_route_with(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, back: Option<&RoutedBack>, rules: StopRules, picks: &[(u32, u32)]) -> Result<Vec<u32>, Issue> {
+        if stops.len() < 2 && path.is_empty() {
+            if let Some(&s) = stops.iter().find(|&&s| !self.node_ok(s) || self.platform_len(s) == 0) {
+                return Err(Issue::StopNotStation { line: l, node: s });
+            }
+            return Ok(stops.to_vec());
+        }
+        let tram = self.stops_tram(stops) || back.is_some_and(|k| self.stops_tram(&k.stops));
+        let (nodes, at, turns) = self.check_run(l, stops, path, rules, tram)?;
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
         if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
@@ -440,8 +419,11 @@ impl Network {
         // the return run goes round one-way track when the path back is against it (T-3094), and each
         // run stops at the platform on its own track (T-3348)
         let back = if once { None } else {
-            let b = match kept {
-                Some(k) => Some((k.stops.clone(), k.path.clone())),
+            let b = match back {
+                Some(k) => {
+                    self.check_run(l, &k.stops, &k.path, rules, tram)?;
+                    Some((k.stops.clone(), k.path.clone()))
+                }
                 None => self.back_run_with(stops, path, rules, picks),
             };
             match b {

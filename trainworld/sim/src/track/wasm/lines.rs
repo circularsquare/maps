@@ -83,7 +83,6 @@ impl TrackApi {
                         s.pin = crate::track::runs::Pin::Pinned;
                     }
                 }
-                ld.back = self.w.net.kept_back(id).cloned();
                 let _ = self.w.apply(Op::Line { id, data: Some(ld) });
             }
         }
@@ -189,7 +188,6 @@ impl TrackApi {
         if !on && !d.hand && super::legs::straightened(&self.w.net, id).is_some() {
             d.hand = true;
         }
-        d.back = self.w.net.kept_back(id).cloned();
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:

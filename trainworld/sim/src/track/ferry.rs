@@ -197,7 +197,7 @@ pub fn check(net: &Network, l: u32, ports: &[u32], r: &FerryRoute) -> Result<(),
     if ground_cum(net, pts).last().copied().unwrap_or(0.0) < MIN_ROUTE_M {
         return Err(path);
     }
-    // T-4374: each problem with the ports is its own issue, as a rail line's (`Network::check_route`)
+    // T-4374: each problem with the ports is its own issue, as a rail line's (`Network::check_route_with`)
     if let Some(&p) = ports.iter().find(|&&p| !net.is_port(p) || net.station_berth(p).is_none()) {
         return Err(Issue::StopNotStation { line: l, node: p });
     }

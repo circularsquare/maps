@@ -1541,8 +1541,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
 - **Lines**: ordered stops, plus the exact path between them stored as edges with a direction, so
   new track never reroutes a line by itself. Splitting an edge rewrites the paths through it;
   deleting one reroutes by the fastest path, unless that path reverses where the old one did not
-  or the line would not run on it (`check_line`'s rules, a way back over one-way track included:
-  `Network::route_runs`, T-4000), or marks the line broken. Removing a station a line stops at takes it out of the line's stops
+  or the line would not run on it (`check_line`'s rules, a way back over one-way track included, T-4000), or marks the line broken. Removing a station a line stops at takes it out of the line's stops
   as a stop edit does (`edited_stops`: a loop that loses its first stop closes again on its new first stop,
   T-3050) and routes the line through the rest the same way; failing that the line keeps its path where that
   still runs the rest, or where the removal takes its track too (left broken, T-859); else the removal is
@@ -1653,7 +1652,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   the track it leaves by if that runs both ways, else on that track's partner (`first_stop_point`). A stop with no pick takes the first platform
   reached; those reached within `PLAT_TIE_S` (20 s) of it count as equally quick (Anita 11-29), and of them the one
   fewest lines' picks use wins, then the one nearest the running side. A loop's closing hop arrives on the platform it
-  leaves from (`closes_on_track`, checked by `check_route` where two or more serve that way). The return run is the
+  leaves from (`closes_on_track`, checked by `check_route_with` where two or more serve that way). The return run is the
   partner lookup only where that stops at run 1's picks, else it is routed to them (`partner_return`). A way change
   never moves a line silently: the question lists it (above).
 - **Exact stops** (T-3980, stage 11a of notes/T-3444-design/04-stops.md; `LineData::exact`, `TrackApi::set_line_exact`,

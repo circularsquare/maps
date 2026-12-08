@@ -312,7 +312,7 @@ fn each_problem_with_a_lines_stops_is_named() {
     assert_eq!(a.set_line_with_trains(id, &ring_stops, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let net = &a.w.net;
     let path = net.line_path(id).to_vec();
-    let check = |stops: &[u32]| net.check_route(id, stops, &path, false).map(|_| ());
+    let check = |stops: &[u32]| net.check_route_with(id, stops, &path, false, None, net.line_rules(id), net.line_picks(id)).map(|_| ());
     assert_eq!(check(&ring_stops), Ok(()));
     assert_eq!(check(&[ns[0]]), Err(Issue::LineStops { line: id }));
     assert_eq!(check(&[ns[0], ns[1], ns[1], ns[2]]), Err(Issue::StopTwice { line: id, node: ns[1] }));

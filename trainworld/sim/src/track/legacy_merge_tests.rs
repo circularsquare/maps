@@ -121,12 +121,12 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
         let mut d = w.net.line_data(1).unwrap();
         d.back = Some(RoutedBack { stops, path });
         w.apply(Op::Line { id: 1, data: Some(d) }).unwrap();
-        assert!(w.net.kept_back(1).is_some());
+        assert!(w.net.line_back[1].is_some() && w.net.check_line(1).is_ok());
     }
     // the lines are made on the pieces and joined by the load, as an old save's
     assert_eq!(split.merge_old_stations(), (2, 2));
     split.reload();
-    assert!(split.net.kept_back(1).is_some(), "the kept return still runs");
+    assert!(split.net.line_back[1].is_some() && split.net.check_line(1).is_ok(), "the kept return still runs");
     // (by its stops and entries: the turnbacks the lines laid split the twins' end pieces under different ids)
     let back = |w: &TrackWorld| w.net.line_back[1].as_ref().map(|b| (b.stops.clone(), b.path.len()));
     assert_eq!(back(&split), back(&cut), "and is the anchors' twin's, in parts");
@@ -263,13 +263,13 @@ fn t3961_count() {
         let _ = Unmerged::NotTrack;
         let t = std::time::Instant::now();
         let failing = |a: &TrackApi| (0..a.world().net.line_count() as u32).filter(|&l| a.world().net.line_ok(l) && a.world().net.check_line(l).is_err()).count();
-        let kept: Vec<u32> = (0..a.world().net.line_count() as u32).filter(|&l| a.world().net.kept_back(l).is_some()).collect();
+        let kept: Vec<u32> = (0..a.world().net.line_count() as u32).filter(|&l| a.world().net.line_back[l as usize].is_some() && a.world().net.check_line(l).is_ok()).collect();
         let (broken, from_save) = (failing(&a), a.world().net.rates_from_save);
         let cost = a.world().net.total_and_built_cost();
         let upkeep = a.upkeep();
         let (merged, rounds) = a.world_mut().merge_old_stations();
         a.world_mut().reload();
-        let still = kept.iter().filter(|&&l| a.world().net.kept_back(l).is_some()).count();
+        let still = kept.iter().filter(|&&l| a.world().net.line_back[l as usize].is_some() && a.world().net.check_line(l).is_ok()).count();
         eprintln!("COUNT {name}: merged {merged} in {rounds} rounds in {:?}, lines failing the check {broken} -> {}, kept returns {} -> {still}, rates from the save {from_save}", t.elapsed(), failing(&a), kept.len());
         let cost_now = a.world().net.total_and_built_cost();
         let upkeep_now = a.upkeep();

@@ -364,7 +364,7 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     assert_eq!(kept.stops, fresh.0);
     assert!(a.w.net.steps_on(*a.w.net.line_path(l).last().unwrap(), kept.path[0]));
     assert!(kept.path.iter().any(|&p| north.contains(&path_edge(p))));
-    assert_eq!(a.w.net.kept_back(l), Some(&kept), "it runs");
+    assert!(a.w.net.check_line(l).is_ok() && a.w.net.line_back[l as usize].as_ref() == Some(&kept), "it runs");
     // far track: the kept return stays, and the line is no longer one an edit rebuilds whatever it touches
     let before: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
     assert_eq!(a.add_route(&ends(free(0.0, -5000.0), free(3000.0, -5000.0)), &[], 2, false), 0, "{}", a.issues());
@@ -389,18 +389,19 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     let (node, new_edge) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
     let s = a.w.net.edge_len[leg as usize] / 2.0;
     let inv = a.w.sketch(Op::Split { edge: leg, s, node, new_edge }, false).unwrap();
-    assert_eq!(a.w.net.kept_back(l).map(|b| b.path.len()), Some(kept.path.len() + 1));
+    assert_eq!(a.w.net.line_back[l as usize].as_ref().map(|b| b.path.len()), Some(kept.path.len() + 1));
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
     a.w.unsketch(inv);
-    assert_eq!(a.w.net.kept_back(l), Some(&kept));
-    // T-3954: a stale kept return that no longer runs is rejected by `kept_back` until unsketched.
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.line_back[l as usize].as_ref() == Some(&kept));
+    // T-5664: a stale stored return leaves the line broken until unsketched, and a direct edit leaving one is refused.
     let stale = crate::track::net::RoutedBack { stops: kept.stops.clone(), path: vec![kept.path[0]] };
     let mut d = a.w.net.line_data(l).unwrap();
     d.back = Some(stale);
-    let inv = a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap();
-    assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.kept_back(l).is_none());
+    let inv = a.w.sketch(Op::Line { id: l, data: Some(d.clone()) }, false).unwrap();
+    assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.line_broken[l as usize] && a.w.net.check_line(l).is_err());
     a.w.unsketch(inv);
-    assert_eq!(a.w.net.kept_back(l), Some(&kept));
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.line_back[l as usize].as_ref() == Some(&kept));
+    assert!(a.w.apply(Op::Line { id: l, data: Some(d) }).is_err(), "stale stored return is refused");
     let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(leg), a.w.net.edge_len[leg as usize] / 2.0);
     assert_eq!(a.add_station(2, leg, x, y, 200, "N".into()), 0, "{}", a.issues());
     let now = a.w.net.line_back[l as usize].clone().expect("still routed round");

@@ -268,7 +268,7 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     other[k] = with_key(path[k], 1 - path_key(path[k]));
     assert!(a.w.net.move_ok(other[k - 1], other[k]), "C - A meets both tracks at A");
     let once = a.w.net.runs_once(l, &stops, &other);
-    assert!(a.w.net.check_route(l, &stops, &other, once).is_err(), "closing on the other platform is refused");
+    assert!(a.w.net.check_route_with(l, &stops, &other, once, None, a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "closing on the other platform is refused");
 }
 
 /// T-4773: W (0, 0) - J a double, J - E (4000, 0) four two-way tracks (a spur at J, so the double meets every one), W a

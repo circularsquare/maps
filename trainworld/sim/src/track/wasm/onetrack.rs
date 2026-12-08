@@ -252,9 +252,9 @@ impl TrackApi {
             // a track edit (`plat_ops`), where re-routing would lose the turn it already has
             let pinned_ok = d.runs.iter().all(|r| r.iter().all(|s| !s.is_pinned() || stop_valid(s)));
             if pinned_ok && super::platforms::routes_simply(&d) && !d.path.is_empty() {
-                let once = d.one_way || net.runs_once(l, &d.stops, &d.path);
+                let once = net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
-                if net.check_route_back(l, &d.stops, &d.path, once, back, d.rules(l), &d.picks).is_ok() {
+                if net.check_route_with(l, &d.stops, &d.path, once, back, d.rules(l), &d.picks).is_ok() {
                     let old_runs = d.runs.clone();
                     d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                     d.sync_views(net);
@@ -283,7 +283,7 @@ impl TrackApi {
                 }
             }
             let mut planned = self.plan_removal_ops(l, d.clone());
-            // If an Auto stop at `node` made the line unroutable or fail `check_route_back` (e.g. `OneTrackStop`
+            // If an Auto stop at `node` made the line unroutable or fail `check_route_with` (e.g. `OneTrackStop`
             // after removing its only serving platform), drop it and re-plan.
             let plan_bad = {
                 let ld_opt = planned.iter().rev().find_map(|op| match op {
@@ -294,8 +294,8 @@ impl TrackApi {
                     None => true,
                     Some(ld) if ld.path.is_empty() => true,
                     Some(ld) => {
-                        let once = ld.one_way && crate::track::runs::exact_closed(&ld.runs[0]);
-                        net.check_route_back(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(l), &ld.picks).is_err()
+                        let once = net.runs_once(l, &ld.stops, &ld.path);
+                        net.check_route_with(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(l), &ld.picks).is_err()
                     }
                 }
             };

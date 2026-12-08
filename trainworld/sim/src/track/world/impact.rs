@@ -183,16 +183,16 @@ fn fallback_route(net: &Network, l: u32, d: &LineData) -> Option<(Vec<PathEntry>
     }
     let try_rules = |rules: StopRules| -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
         let fwd_ok = !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.dir_ok(p))
-            && net.check_route(l, &d.stops, &d.path, once || net.runs_once(l, &d.stops, &d.path)).is_ok();
+            && net.check_route_with(l, &d.stops, &d.path, once || net.runs_once(l, &d.stops, &d.path), None, net.line_rules(l), net.line_picks(l)).is_ok();
         let path = if fwd_ok { d.path.clone() } else if pinned && !d.runs[0].is_empty() {
             net.route_exact_hops(&d.runs[0], rules, tram, super::net::Arrived::None).ok()?
         } else { net.route_hops_t(&d.stops, rules, tram).ok()? };
-        if path.is_empty() || net.check_route(l, &d.stops, &path, once || net.runs_once(l, &d.stops, &path)).is_err() { return None; }
+        if path.is_empty() || net.check_route_with(l, &d.stops, &path, once || net.runs_once(l, &d.stops, &path), None, net.line_rules(l), net.line_picks(l)).is_err() { return None; }
         let back = if once || net.runs_once(l, &d.stops, &path) { None } else if pinned && !d.runs[1].is_empty() {
             Some(RoutedBack { stops: d.runs[1].iter().map(|s| s.node).collect(), path: net.route_exact_hops(&d.runs[1], rules.for_run(1), tram, super::net::Arrived::None).ok()? })
         } else { let (stops, path) = net.back_run_with(&d.stops, &path, rules, &d.picks)?; Some(RoutedBack { stops, path }) };
         let runs_once = once || net.runs_once(l, &d.stops, &path);
-        net.check_route_back(l, &d.stops, &path, runs_once, back.as_ref(), rules, &d.picks).is_ok().then_some((path, back))
+        net.check_route_with(l, &d.stops, &path, runs_once, back.as_ref(), rules, &d.picks).is_ok().then_some((path, back))
     };
     try_rules(d.rules(l)).or_else(|| (!pinned).then(|| try_rules(StopRules { plats: &[], ..d.rules(l) })).flatten())
 }

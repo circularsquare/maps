@@ -2020,12 +2020,12 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         assert!(!t.line_broken(l2), "exact={exact}: line runs after adding passed-through return platform at D");
         let (ret_stops, _) = t.w.net.back_run(l2).unwrap_or_else(|| {
             panic!(
-                "exact={exact}: return run after adding D (stops={:?}, path_len={}, ex={:?}, line_back={}, kept_back={})",
+                "exact={exact}: return run after adding D (stops={:?}, path_len={}, ex={:?}, line_back={}, check_line={:?})",
                 t.w.net.line_stops(l2),
                 t.w.net.line_path(l2).len(),
                 t.w.net.line_runs(l2),
                 t.w.net.line_back[l2 as usize].is_some(),
-                t.w.net.kept_back(l2).is_some(),
+                t.w.net.check_line(l2).is_ok(),
             )
         });
         assert!(ret_stops.contains(&nd), "exact={exact}: return run now stops at D: {ret_stops:?}");

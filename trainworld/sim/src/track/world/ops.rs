@@ -86,8 +86,8 @@ pub(crate) fn ones_flipped_after(net: &Network, ops: &mut Vec<Op>, prior: &[Op],
 /// stored by the axis turns: each `PlatformAt::Slot(s)`, counted from the axis's left, becomes count-1-s (`count` the
 /// tracks of each piece there, equal at such a node, validate.rs), and each line's run stops there take the other side
 /// and the place naming such a slot mirrored. `PlatformAt::On` keys do not depend on the axis. An edit turning one
-/// sets each line it changes in its own `Op::Line` and re-pushes the kept return after it (`Op::Line` drops it), which
-/// `lines_renamed` does not (`turned_ops`); a load turns them in place (`TrackWorld::turn_old_axes`).
+/// sets each line it changes in its own `Op::Line`, which `lines_renamed` does not (`turned_ops`); a load turns them
+/// in place (`TrackWorld::turn_old_axes`).
 pub(super) struct Turned {
     node: u32,
     count: u8,
@@ -932,7 +932,7 @@ impl TrackWorld {
                 // T-5170: the stored spread pushes, sliced above, after the stations
                 ops.extend(spread_ops);
                 // T-5197: split forward and return (`line_back`) paths together, including lines using `edge` only on
-                // their return run, and restore `line_back` after `Op::Line` (which clears it).
+                // their return run.
                 let split_path = |entries: &[PathEntry]| -> Vec<PathEntry> {
                     let mut path = Vec::with_capacity(entries.len() + 1);
                     for &p in entries {
