@@ -241,7 +241,7 @@ impl TrackWorld {
         }
         let mut ops = vec![];
         for &e in der.edges.iter().filter(|&&e| net.edge_ok(e)) {
-            for m in net.anchors_on(e) {
+            for m in net.stops_cut_on(e) {
                 let (Some((_, mid)), Some(nd)) = (net.anchor_of(m), net.node_data(m)) else { continue };
                 let s = mid.clamp(0.0, net.edge_len[e as usize]);
                 let (x, y, _) = super::geom::pos_at(net.edge_pieces(e), s);

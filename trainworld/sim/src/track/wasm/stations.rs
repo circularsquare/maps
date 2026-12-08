@@ -987,7 +987,7 @@ impl TrackApi {
             }
         };
         let data = StationData { at: PlatformsAt(plats), one: 0, ..st.clone() };
-        let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
+        let k = net.stops_cut_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
         // T-4827: a line an earlier anchor of the same edit cut (`prior`) is cut again from that.
         // T-5197: cut and restore `line_back` alongside forward `path` (including lines using `e` only on return).
         let over = |p: &[PathEntry]| p.iter().any(|&p| crate::track::net::path_edge(p) == e);

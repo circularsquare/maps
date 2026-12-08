@@ -124,10 +124,10 @@ impl Network {
         for &e in &fresh {
             nodes.push(self.edge_a[e as usize]);
             nodes.push(self.edge_b[e as usize]);
-            nodes.extend(self.anchors_on(e));
+            nodes.extend(self.stops_cut_on(e));
         }
         for &e in &recut {
-            nodes.extend(self.anchors_on(e));
+            nodes.extend(self.stops_cut_on(e));
         }
         nodes.sort_unstable();
         nodes.dedup();

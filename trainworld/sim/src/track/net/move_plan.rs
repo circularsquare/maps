@@ -68,7 +68,7 @@ impl MovePlan {
         if self.nodes.contains_key(&net.edge_a[ei]) || self.nodes.contains_key(&net.edge_b[ei]) {
             return true;
         }
-        net.anchors_on(e).any(|m| self.anchors.contains_key(&m))
+        net.stops_cut_on(e).any(|m| self.anchors.contains_key(&m))
     }
 
     /// Connected components of live items in `MovePlan`, sorted by `root`.

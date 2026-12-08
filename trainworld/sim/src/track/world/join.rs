@@ -207,7 +207,7 @@ impl TrackWorld {
         for (q, flip, recs) in pieces {
             order.push((q, flip, recs, off, base));
             off += net.edge_len[q as usize];
-            base += net.anchors_on(q).count() as u32;
+            base += net.stops_cut_on(q).count() as u32;
         }
         // slot i carries on as slot i along the joined edge (T-4033: the track keeps its place)
         let joined_key = |recs: &Tracks, key: u8, flip: bool| d.tracks.joined_key(recs, key, flip);
@@ -216,7 +216,7 @@ impl TrackWorld {
         let mut renamed: Vec<(u32, bool, &Tracks)> = vec![];
         for &(q, flip, recs, off, _) in &order {
             let len = net.edge_len[q as usize];
-            for m in net.anchors_on(q) {
+            for m in net.stops_cut_on(q) {
                 let Some(was) = net.station_data(m) else { continue };
                 let mut sd = was.clone();
                 sd.at.slots_moved(|k| joined_key(recs, k, flip));
@@ -252,7 +252,7 @@ impl TrackWorld {
                         let key = joined_key(recs, crate::track::net::path_key(p), fwd == 1);
                         // T-4037: its part counted along the joined edge
                         let &(_, flip, _, _, base) = order.iter().find(|x| x.0 == pe).unwrap();
-                        let (j, c) = (path_part(p), net.anchors_on(pe).count() as u32);
+                        let (j, c) = (path_part(p), net.stops_cut_on(pe).count() as u32);
                         let part = base + if flip { c.saturating_sub(j) } else { j };
                         let step = crate::track::net::entry_part(e, key, part, if path_dir(p) == fwd { 0 } else { 1 });
                         if path.last() != Some(&step) {

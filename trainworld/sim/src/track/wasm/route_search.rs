@@ -907,7 +907,7 @@ pub(super) fn reach_from(net: &Network, stops: &[u32]) -> (Vec<bool>, Vec<bool>)
     // the anchors on the pieces reached are reached with them
     for e in 0..net.edge_count() as u32 {
         if seen[2 * e as usize] || seen[2 * e as usize + 1] {
-            for m in net.anchors_on(e) {
+            for m in net.stops_cut_on(e) {
                 seen_node[m as usize] = true;
             }
         }

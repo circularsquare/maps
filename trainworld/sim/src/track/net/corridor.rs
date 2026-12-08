@@ -268,6 +268,30 @@ impl Network {
         (wins, whole)
     }
 
+    /// Pieces along `l`'s inline corridor covering `[lo, hi]` relative to `l.chain` in the group's frame:
+    /// `(piece, key, rev_vs_l_piece, l_chain_in_piece)`.
+    pub(super) fn lane_corridor(&self, l: &super::spread::Lane, lo: f64, hi: f64) -> Vec<(u32, u8, bool, f64)> {
+        let (l_lo, l_hi) = if l.turned { (l.chain - hi, l.chain - lo) } else { (l.chain + lo, l.chain + hi) };
+        let mut out = vec![(l.piece, l.key, false, l.chain)];
+        for end in [0usize, 1] {
+            let mut left = if end == 0 { -l_lo } else { l_hi - self.edge_len[l.piece as usize] };
+            let mut dist = if end == 0 { l.chain } else { self.edge_len[l.piece as usize] - l.chain };
+            let (mut p, mut pend, mut slot, mut rev) = (l.piece, end, l.slot, false);
+            while left > 1e-6 {
+                let Some((o, which)) = self.inline_other(p, pend).filter(|&(o, _)| !out.iter().any(|x| x.0 == o)) else { break };
+                let Some(nslot) = self.joint_slot(p, pend, o, which, slot) else { break };
+                rev ^= which == pend;
+                let olen = self.edge_len[o as usize];
+                let ochain = if which == 0 { -dist } else { olen + dist };
+                out.push((o, self.edge_recs[o as usize].recs()[nslot].key, rev, ochain));
+                dist += olen;
+                left -= olen;
+                (p, pend, slot) = (o, 1 - which, nslot);
+            }
+        }
+        out
+    }
+
     /// T-5418: the point of `span`'s windows nearest (x, y): its window, chainage there and distance.
     pub fn project_span(&self, span: &[Win], x: f64, y: f64) -> (Win, f64, f64) {
         span.iter()

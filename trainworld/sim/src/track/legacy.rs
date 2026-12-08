@@ -394,7 +394,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     }
     let order = if before { [(gone, flip, 0.0, lg), (keep, false, lg, lk)] } else { [(keep, false, 0.0, lk), (gone, flip, lk, lg)] };
     for (q, flipped, off, len) in order {
-        for m in net.anchors_on(q) {
+        for m in net.stops_cut_on(q) {
             let Some((_, at)) = net.anchor_of(m) else { continue };
             let there = off + if flipped { len - at } else { at };
             if (there - mid).abs() < half + net.platform_reach(m) + 1.0 {
@@ -437,7 +437,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     let (keep, gone, n) = (m.keep, m.gone, m.node);
     let (lk, lg) = (net.edge_len[keep as usize], net.edge_len[gone as usize]);
     // the two pieces in the joined piece's order: (piece, runs against it, chainage of its start, its tracks, its cuts)
-    let piece = |q: u32, flip: bool, off: f64| (q, flip, off, net.edge_recs[q as usize].clone(), net.anchors_on(q).count() as u32);
+    let piece = |q: u32, flip: bool, off: f64| (q, flip, off, net.edge_recs[q as usize].clone(), net.stops_cut_on(q).count() as u32);
     let order = if m.before { [piece(gone, m.flip, 0.0), piece(keep, false, lg)] } else { [piece(keep, false, 0.0), piece(gone, m.flip, lk)] };
     let joined_key = |from: &Tracks, key: u8, flip: bool| m.joined.tracks.joined_key(from, key, flip);
     let mut ops = vec![Op::Edge { id: gone, data: None }, Op::Edge { id: keep, data: Some(m.joined.clone()) }];
@@ -445,7 +445,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
     let mut renamed: Vec<(u32, bool, &Tracks)> = vec![];
     for (q, flip, off, recs, _) in &order {
         let len = net.edge_len[*q as usize];
-        for a in net.anchors_on(*q) {
+        for a in net.stops_cut_on(*q) {
             let Some(was) = net.station_data(a) else { continue };
             let mut sd = was.clone();
             sd.at.slots_moved(|k| joined_key(recs, k, *flip));

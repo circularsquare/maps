@@ -48,7 +48,7 @@ pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], 
     let one = if keys.len() == 1 { 1 } else { 0 };
     let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
     let net = &w.net;
-    let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
+    let k = net.stops_cut_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
     let mut ops = vec![Op::Station { node: m, data: Some(data) }];
     let over = |p: &[crate::track::net::PathEntry]| p.iter().any(|&p| path_edge(p) == e);
     for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l)) {

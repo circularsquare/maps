@@ -81,7 +81,7 @@ impl TrackApi {
             if rigid_edges.contains(&e) {
                 continue;
             }
-            for m in self.w.net.anchors_on(e) {
+            for m in self.w.net.stops_cut_on(e) {
                 if slid_anchors.contains(&m) {
                     continue;
                 }
@@ -298,7 +298,7 @@ impl TrackApi {
             if s <= SPLIT_ROOM || s >= len - SPLIT_ROOM {
                 return Err(Issue::SplitPoint { edge: id });
             }
-            for m in net.anchors_on(id) {
+            for m in net.stops_cut_on(id) {
                 if let Some((_, mid)) = net.anchor_of(m) {
                     let half = net.platform_len(m) as f64 / 2.0;
                     if s >= mid - half - 1.0 && s <= mid + half + 1.0 {
@@ -351,7 +351,7 @@ impl TrackApi {
                 }
             }
             for &e in applying.edges.keys() {
-                for m in net.anchors_on(e) {
+                for m in net.stops_cut_on(e) {
                     if net.station_built(m) {
                         touched.push(m);
                     }
@@ -517,7 +517,7 @@ impl TrackApi {
         }
         // Include anchors standing on planned edges (e.g. shifted rigidly with both ends).
         for (&e, &(root, off)) in &edge_group {
-            for m in self.w.net.anchors_on(e) {
+            for m in self.w.net.stops_cut_on(e) {
                 anchor_group.entry(m).or_insert((root, off));
             }
         }

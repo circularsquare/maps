@@ -134,7 +134,7 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
     for m in [m1, m2] {
         assert_eq!(split.net.anchor_of(m).map(|a| a.0), Some(0));
     }
-    assert_eq!(split.net.anchors_on(0).count(), 2);
+    assert_eq!(split.net.stops_cut_on(0).count(), 2);
     for m in [m1, m2] {
         same_as_anchor("chain", &split, &cut, m, 1e-6, true);
     }

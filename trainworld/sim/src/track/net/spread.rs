@@ -323,6 +323,16 @@ impl Network {
         Ok(vec![])
     }
 
+    /// Chainage inside `e` at `mid` when on-piece, else the middle of `[mid - half, mid + half]` clamped to `e`, and `sample - mid`.
+    fn cover_sample(&self, e: u32, mid: f64, half: f64) -> (f64, f64) {
+        let len = self.edge_len[e as usize];
+        if (0.0..=len).contains(&mid) {
+            return (mid, 0.0);
+        }
+        let s = ((mid - half).max(0.0) + (mid + half).min(len)) / 2.0;
+        (s, s - mid)
+    }
+
     /// T-5170: whether `owner_pushes` covers faced station `m`'s platform span (directly on one of `m`'s pieces, or
     /// straddling `m`'s piece on both sides when `m` sits at zero shift in the middle of a symmetric cluster), and `m`
     /// has an inward face in its `lanes_around` run whenever neighbours exist there (matching `expand_cluster`).
@@ -344,7 +354,8 @@ impl Network {
                 continue;
             }
             seen_pieces.push(pe);
-            let (lanes, _) = self.lanes_around(pe, mid, half * 2.0);
+            let (sample, ds) = self.cover_sample(pe, mid, half);
+            let (lanes, _) = self.lanes_around(pe, sample, half * 2.0);
             if lanes.iter().any(|l| l.piece != pe) {
                 has_neighbor_lane = true;
             }
@@ -366,9 +377,10 @@ impl Network {
                 if l.piece == pe {
                     continue;
                 }
+                let lmid = if l.turned { l.chain + ds } else { l.chain - ds };
                 let hit = owner_pushes
                     .iter()
-                    .any(|p| p.piece == l.piece && p.s[1] > l.chain - half + 1e-6 && p.s[0] < l.chain + half - 1e-6);
+                    .any(|p| p.piece == l.piece && p.s[1] > lmid - half + 1e-6 && p.s[0] < lmid + half - 1e-6);
                 if hit {
                     if l.off > m_hi + 1e-6 {
                         left_pushed = true;
@@ -394,7 +406,7 @@ impl Network {
         if !own.is_empty()
             && !own
                 .iter()
-                .any(|p| self.anchors_on(p.piece).any(|m| self.spread_node(m) != sn && self.station_faced(m)))
+                .any(|p| self.platforms_on(p.piece, 0.0).into_iter().any(|m| self.spread_node(m.node) != sn && self.station_faced(m.node)))
         {
             return (sn, vec![sn]);
         }
@@ -447,8 +459,8 @@ impl Network {
                 continue;
             }
             seen_pieces.push(p.piece);
-            for m in self.anchors_on(p.piece) {
-                let sm = self.spread_node(m);
+            for m in self.platforms_on(p.piece, 0.0) {
+                let sm = self.spread_node(m.node);
                 if sm > owner && self.station_faced(sm) && !cands.contains(&sm) {
                     cands.push(sm);
                 }
@@ -615,8 +627,13 @@ impl Network {
         self.expand_cluster(&nodes, plats, planned, None).2
     }
 
-    /// Every platform of station `n` on a live piece: stop nodes and `(piece, key, mid, half_len, faces as that piece's left/right)`.
+    /// Every platform of station `n` on a live piece (and every piece its platform walk covers): stop nodes and
+    /// `(piece, key, mid, half_len, faces as that piece's left/right)`.
     fn station_plats(&self, n: u32, planned: bool) -> (Vec<u32>, Vec<(u32, u8, f64, f64, u8)>) {
+        self.station_plats_with(n, planned, None)
+    }
+
+    fn station_plats_with(&self, n: u32, planned: bool, widen: Option<(u32, u8)>) -> (Vec<u32>, Vec<(u32, u8, f64, f64, u8)>) {
         let nodes: Vec<u32> = match self.station_of(n) {
             Some(s) => self.station_nodes(s).to_vec(),
             None => vec![n],
@@ -624,11 +641,32 @@ impl Network {
         let mut plats: Vec<(u32, u8, f64, f64, u8)> = vec![];
         for &m in &nodes {
             let half = self.platform_len(m) as f64 / 2.0;
+            let covers = self.platform_cover(m);
+            let anchor_piece = covers.first().map(|c| c.piece);
+            let own = covers.first().map_or(&[][..], |c| c.keys.as_slice());
             for (_, p) in self.node_platforms(m) {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
                     if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
-                        plats.push((piece, key, mid, half, (f & FACE_SIDES) as u8));
+                        let mut sides = (f & FACE_SIDES) as u8;
+                        if anchor_piece == Some(piece) {
+                            if let Some(idx) = own.iter().position(|&k| k == key) {
+                                if widen.is_some_and(|(wp, wk)| covers.iter().any(|c| c.piece == wp && c.keys.get(idx) == Some(&wk))) {
+                                    sides = FACE_SIDES as u8;
+                                }
+                                for c in &covers {
+                                    if let Some(&ck) = c.keys.get(idx) {
+                                        let cf = if c.flip { swap_face(u16::from(sides)) as u8 } else { sides };
+                                        plats.push((c.piece, ck, c.mid, half, cf));
+                                    }
+                                }
+                                continue;
+                            }
+                        }
+                        if widen == Some((piece, key)) {
+                            sides = FACE_SIDES as u8;
+                        }
+                        plats.push((piece, key, mid, half, sides));
                     }
                 }
             }
@@ -657,7 +695,8 @@ impl Network {
                 continue;
             }
             scanned_pieces.push(e);
-            let (lanes, _) = self.lanes_around_in(e, mid, half * 2.0, allowed);
+            let (sample, ds) = self.cover_sample(e, mid, half);
+            let (lanes, _) = self.lanes_around_in(e, sample, half * 2.0, allowed);
             if lanes.len() < 2 || !has_inward_face(&lanes, &all_plats) {
                 continue;
             }
@@ -665,7 +704,8 @@ impl Network {
             lane_pieces.sort_unstable();
             lane_pieces.dedup();
             for p in lane_pieces {
-                for m in self.anchors_on(p) {
+                for po in self.platforms_on(p, 0.0) {
+                    let m = po.node;
                     if all_nodes.contains(&m) {
                         continue;
                     }
@@ -675,7 +715,11 @@ impl Network {
                     }
                     let (m_nodes, m_plats) = self.station_plats(sm, planned);
                     let overlaps = m_plats.iter().any(|&(mp, mk, mm, mh, mf)| {
-                        mf != 0 && lanes.iter().any(|l| l.piece == mp && l.key == mk && mm - mh < l.chain + half - 1e-6 && mm + mh > l.chain - half + 1e-6)
+                        mf != 0
+                            && lanes.iter().any(|l| {
+                                let lmid = if l.turned { l.chain + ds } else { l.chain - ds };
+                                l.piece == mp && l.key == mk && mm - mh < lmid + half - 1e-6 && mm + mh > lmid - half + 1e-6
+                            })
                     });
                     if !overlaps || !has_inward_face(&lanes, &m_plats) {
                         continue;
@@ -701,15 +745,44 @@ impl Network {
         (all_nodes, all_plats, cluster)
     }
 
-    /// Each lane around `(e, mid)` over `plen`, its outside neighbours, its faces (in `e`'s frame), its shift (ground m,
-    /// left of `e`), and `k` at `(e, mid)`. None when no lane has a platform face.
-    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, f64, f64, u8)], allowed: Option<&[u32]>) -> Option<(Vec<Lane>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64)> {
-        let (lanes, outside) = self.lanes_around_in(e, mid, plen, allowed);
-        let k = self.k_at(geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).1);
+    /// Each lane around `(e, mid)` over `plen`, its corridor pieces, outside neighbours, faces (in `e`'s frame),
+    /// shift (ground m, left of `e`), `k` at `(e, mid)`, and the union `[rel_lo, rel_hi]` span across its corridor
+    /// platforms. None when no lane has a platform face.
+    #[allow(clippy::type_complexity)]
+    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, f64, f64, u8)], allowed: Option<&[u32]>) -> Option<(Vec<Lane>, Vec<Vec<(u32, u8, bool, f64)>>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64, [f64; 2])> {
+        let (s, _) = self.cover_sample(e, mid, plen / 2.0);
+        let (lanes, outside) = self.lanes_around_in(e, s, plen, allowed);
+        let k = self.k_at(geom::pos_at(self.edge_pieces(e), s).1);
+        let (mut slo, mut shi) = (-plen / 2.0, plen / 2.0);
+        for l in &lanes {
+            for &(pp, pk, pm, ph, _) in plats {
+                if pp == l.piece && pk == l.key {
+                    let (lo, hi) = if l.turned { (l.chain - (pm + ph), l.chain - (pm - ph)) } else { (pm - ph - l.chain, pm + ph - l.chain) };
+                    slo = slo.min(lo);
+                    shi = shi.max(hi);
+                }
+            }
+        }
+        let corrs: Vec<Vec<(u32, u8, bool, f64)>> = lanes.iter().map(|l| self.lane_corridor(l, slo, shi)).collect();
+        let (mut rel_lo, mut rel_hi) = (f64::INFINITY, f64::NEG_INFINITY);
         let faces: Vec<Option<u8>> = lanes
             .iter()
-            .map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(None, |a: Option<u8>, p| Some(a.unwrap_or(0) | p.4)).map(|f| if l.turned { swap_face(u16::from(f)) as u8 } else { f }))
+            .zip(&corrs)
+            .map(|(l, corr)| {
+                corr.iter().fold(None, |a: Option<u8>, &(cp, ck, crev, cchain)| {
+                    plats.iter().filter(|p| p.0 == cp && p.1 == ck).fold(a, |acc, &(_, _, pm, ph, pf)| {
+                        let turned = l.turned ^ crev;
+                        let (lo, hi) = if turned { (cchain - (pm + ph), cchain - (pm - ph)) } else { (pm - ph - cchain, pm + ph - cchain) };
+                        rel_lo = rel_lo.min(lo);
+                        rel_hi = rel_hi.max(hi);
+                        Some(acc.unwrap_or(0) | if turned { swap_face(u16::from(pf)) as u8 } else { pf })
+                    })
+                })
+            })
             .collect();
+        if !rel_lo.is_finite() {
+            (rel_lo, rel_hi) = (-plen / 2.0, plen / 2.0);
+        }
         let covered: Vec<usize> = (0..lanes.len()).filter(|&i| faces[i].is_some()).collect();
         let (Some(&i0), Some(&i1)) = (covered.first(), covered.last()) else { return None };
         let middle = (lanes[i0].off + lanes[i1].off) / 2.0;
@@ -731,7 +804,7 @@ impl Network {
             shift[..=g].iter_mut().for_each(|s| *s += out_left);
             shift[g + 1..].iter_mut().for_each(|s| *s -= out_right);
         }
-        Some((lanes, outside, faces, shift, k))
+        Some((lanes, corrs, outside, faces, shift, k, [rel_lo, rel_hi]))
     }
 
     /// T-5089, T-5170: how far station `m` pushes track `(piece, key)` aside (ground m, left of `piece` looking a to b).
@@ -759,7 +832,7 @@ impl Network {
             if seen.contains(&em) || self.edge_vert(em).is_empty() {
                 continue;
             }
-            let Some((lanes, _, _, shift, _)) = self.lane_shifts(em, mid, half * 2.0, &plats, None) else {
+            let Some((lanes, _, _, _, shift, _, _)) = self.lane_shifts(em, mid, half * 2.0, &plats, None) else {
                 seen.push(em);
                 continue;
             };
@@ -824,7 +897,7 @@ impl Network {
                 continue;
             }
             let group_plen = if half > 0.0 { half * 2.0 } else { ref_plen };
-            let Some((lanes, outside, _faces, shift, k)) = self.lane_shifts(e, mid, group_plen, &all_plats, None) else {
+            let Some((lanes, _, outside, _faces, shift, k, _)) = self.lane_shifts(e, mid, group_plen, &all_plats, None) else {
                 seen.push(e);
                 continue;
             };
@@ -934,19 +1007,14 @@ impl Network {
         let mut out: Vec<Push> = vec![];
         if plats.iter().any(|p| p.4 != 0) {
             for &(e, _, mid, half, _) in plats {
-                if seen.contains(&e) || !self.edge_ok(e) || self.edge_vert(e).is_empty() {
+                // Start groups only from on-piece (anchor) tuples; fanned cover tuples have off-piece `mid`.
+                if seen.contains(&e) || !self.edge_ok(e) || self.edge_vert(e).is_empty() || !(0.0..=self.edge_len[e as usize]).contains(&mid) {
                     continue;
                 }
                 let group_plen = if half > 0.0 { half * 2.0 } else { plen };
                 let (pieces, pushes) = self.spread_group(n, e, mid, group_plen, nodes, plats, planned, built_only, allowed, clamp_room, seamed)?;
-                for p in pieces {
-                    if !seen.contains(&p) {
-                        seen.push(p);
-                    }
-                }
-                if !seen.contains(&e) {
-                    seen.push(e);
-                }
+                seen.extend(pieces.iter().copied());
+                seen.push(e);
                 out.extend(pushes);
             }
         }
@@ -984,8 +1052,8 @@ impl Network {
         clamp_room: bool,
         seamed: &mut Vec<u32>,
     ) -> Result<(Vec<u32>, Vec<Push>), Issue> {
-        let Some((lanes, outside, faces, shift, k)) = self.lane_shifts(e, mid, plen, plats, allowed) else { return Ok((vec![e], vec![])) };
-        let group_pieces: Vec<u32> = lanes.iter().map(|l| l.piece).collect();
+        let Some((lanes, corrs, outside, faces, shift, k, [rel_lo, rel_hi])) = self.lane_shifts(e, mid, plen, plats, allowed) else { return Ok((vec![e], vec![])) };
+        let group_pieces: Vec<u32> = corrs.iter().flat_map(|c| c.iter().map(|x| x.0)).collect();
         let none = Issue::NoRoomToSpread { node: n };
         let last = lanes.len() - 1;
         if !clamp_room
@@ -993,19 +1061,6 @@ impl Network {
                 || outside[1].is_some_and(|o| shift[last] < -1e-6 && (lanes[last].off - o) / k + shift[last] < TRACK_PITCH_M - 1e-6))
         {
             return Err(none);
-        }
-        let half = plen / 2.0;
-        // T-4941: for coordinated side-by-side stations of differing platform lengths or slight stagger, cover the
-        // union of all cluster platforms in this lane group so every moved track stays spread across all of them
-        let (mut rel_lo, mut rel_hi) = (-half, half);
-        for l in &lanes {
-            for &(pp, pk, pm, ph, _) in plats {
-                if pp == l.piece && pk == l.key {
-                    let (lo, hi) = if l.turned { (l.chain - (pm + ph), l.chain - (pm - ph)) } else { (pm - ph - l.chain, pm + ph - l.chain) };
-                    rel_lo = rel_lo.min(lo);
-                    rel_hi = rel_hi.max(hi);
-                }
-            }
         }
         // each moved lane: its move, the speed over its platforms and the full S that speed asks for
         struct Moved {
@@ -1042,13 +1097,14 @@ impl Network {
             // across that overlapping platform too instead of starting an S through it
             let mut span = if l.turned { [c - rel_hi, c - rel_lo] } else { [c + rel_lo, c + rel_hi] };
             if faces[i].is_none() {
-                for m in self.anchors_on(p).filter(|m| !nodes.contains(m) && (!built_only || self.station_built(*m))) {
-                    let hm = self.platform_len(m) as f64 / 2.0;
-                    for (_, plat) in self.node_platforms(m) {
-                        if let Some(PlatformAt::On { piece, key: pk, mid: mm, .. }) = plat.at() {
-                            if piece == p && pk == l.key && mm - hm < span[1] - 1e-6 && mm + hm > span[0] + 1e-6 {
-                                span[0] = span[0].min(mm - hm);
-                                span[1] = span[1].max(mm + hm);
+                for po in self.platforms_on(p, 0.0).into_iter().filter(|po| !nodes.contains(&po.node) && (!built_only || self.station_built(po.node))) {
+                    let hm = self.platform_len(po.node) as f64 / 2.0;
+                    let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
+                    for (_, plat) in self.node_platforms(po.node) {
+                        if let Some(PlatformAt::On { piece: pp, key: pk, .. }) = plat.at() {
+                            if ap == Some(pp) && po.key_on(pk) == Some(l.key) && po.mid - hm < span[1] - 1e-6 && po.mid + hm > span[0] + 1e-6 {
+                                span[0] = span[0].min(po.mid - hm);
+                                span[1] = span[1].max(po.mid + hm);
                             }
                         }
                     }
@@ -1447,14 +1503,15 @@ impl Network {
             // another station's platform on this track (one beside the platforms, as a pair's on an old quad, moves with
             // them; one on other tracks of the piece is not in the way)
             let key = self.edge_recs[g.piece as usize].recs()[g.slot].key;
-            for m in self.anchors_on(g.piece).filter(|m| !own.contains(m) && (!built_only || self.station_built(*m))) {
-                let h = self.platform_len(m) as f64 / 2.0;
-                for (_, p) in self.node_platforms(m) {
-                    if let Some(PlatformAt::On { piece, key: k, mid, .. }) = p.at() {
-                        if piece == g.piece && k == key && mid + h > lo + 1e-6 && mid - h < hi - 1e-6 {
-                            let d_st = first(mid - h, mid + h);
+            for po in self.platforms_on(g.piece, 0.0).into_iter().filter(|po| !own.contains(&po.node) && (!built_only || self.station_built(po.node))) {
+                let h = self.platform_len(po.node) as f64 / 2.0;
+                let ap = self.anchor_of(po.node).map(|(ae, _)| ae);
+                for (_, p) in self.node_platforms(po.node) {
+                    if let Some(PlatformAt::On { piece: pp, key: k, .. }) = p.at() {
+                        if ap == Some(pp) && po.key_on(k) == Some(key) && po.mid + h > lo + 1e-6 && po.mid - h < hi - 1e-6 {
+                            let d_st = first(po.mid - h, po.mid + h);
                             if d_st < soft.dist() {
-                                soft = Stop::Station { dist: d_st, node: m, piece: g.piece, key };
+                                soft = Stop::Station { dist: d_st, node: po.node, piece: g.piece, key };
                             }
                         }
                     }
@@ -1714,14 +1771,10 @@ impl Network {
             return 0.0;
         }
         let sn = self.spread_node(n);
-        let (nodes, mut plats) = self.station_plats(sn, true);
-        let Some(p) = plats.iter_mut().find(|p| p.0 == piece && p.1 == key) else {
-            return 0.0;
-        };
-        if p.4 == FACE_SIDES as u8 {
+        if !self.station_plats(sn, true).1.iter().any(|p| p.0 == piece && p.1 == key && p.4 != FACE_SIDES as u8) {
             return 0.0;
         }
-        p.4 = FACE_SIDES as u8;
+        let (nodes, plats) = self.station_plats_with(sn, true, Some((piece, key)));
         let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, true, None);
         let built_m: Vec<u32> = cluster.iter().copied().filter(|&m| self.station_built(m)).collect();
         let mixed = built_m.len() < cluster.len();
@@ -1737,12 +1790,7 @@ impl Network {
             let mut bnodes = vec![];
             let mut bplats = vec![];
             for &m in &built_m {
-                let (mn, mut mp) = self.station_plats(m, true);
-                if m == sn {
-                    if let Some(p) = mp.iter_mut().find(|p| p.0 == piece && p.1 == key) {
-                        p.4 = FACE_SIDES as u8;
-                    }
-                }
+                let (mn, mp) = self.station_plats_with(m, true, (m == sn).then_some((piece, key)));
                 for x in mn {
                     if !bnodes.contains(&x) {
                         bnodes.push(x);
@@ -1870,25 +1918,22 @@ impl Network {
                 continue;
             }
             let half = plen / 2.0;
-            let (lanes, _) = self.lanes_around(e, mid, plen);
+            let (sample, ds) = self.cover_sample(e, mid, half);
+            let (lanes, _) = self.lanes_around(e, sample, plen);
             let mut lane_pieces: Vec<u32> = lanes.iter().map(|l| l.piece).collect();
             lane_pieces.sort_unstable();
             lane_pieces.dedup();
             for p in lane_pieces {
-                for m in self.anchors_on(p) {
-                    let sm = self.spread_node(m);
+                for po in self.platforms_on(p, 0.0) {
+                    let sm = self.spread_node(po.node);
                     if seen_roots.contains(&sm) || !self.is_legacy_station(sm) {
                         continue;
                     }
-                    let m_nodes: Vec<u32> = match self.station_of(sm) {
-                        Some(s) => self.station_nodes(s).to_vec(),
-                        None => vec![sm],
-                    };
-                    let overlaps = m_nodes.iter().any(|&mn| {
-                        let mh = self.platform_len(mn) as f64 / 2.0;
-                        self.node_platforms(mn).any(|(_, pl)| {
-                            matches!(pl.at(), Some(PlatformAt::On { piece: mp, key: mk, mid: mm, .. })
-                                if lanes.iter().any(|l| l.piece == mp && l.key == mk && mm - mh < l.chain + half - 1e-6 && mm + mh > l.chain - half + 1e-6))
+                    let (m_nodes, m_plats) = self.station_plats(sm, false);
+                    let overlaps = m_plats.iter().any(|&(mp, mk, mm, mh, _)| {
+                        lanes.iter().any(|l| {
+                            let lmid = if l.turned { l.chain + ds } else { l.chain - ds };
+                            l.piece == mp && l.key == mk && mm - mh < lmid + half - 1e-6 && mm + mh > lmid - half + 1e-6
                         })
                     });
                     if !overlaps {
@@ -1899,8 +1944,8 @@ impl Network {
                         if !out_nodes.contains(&mn) {
                             out_nodes.push(mn);
                         }
-                        if let Some((mp, mm)) = self.anchor_of(mn) {
-                            queue.push((mp, mm, self.platform_len(mn) as f64));
+                        for c in self.platform_cover(mn) {
+                            queue.push((c.piece, c.mid, self.platform_len(mn) as f64));
                         }
                     }
                 }
@@ -1922,8 +1967,8 @@ impl Network {
         };
         let mut spans = vec![];
         for &mn in &nodes {
-            if let Some((mp, mm)) = self.anchor_of(mn) {
-                spans.push((mp, mm, self.platform_len(mn) as f64));
+            for c in self.platform_cover(mn) {
+                spans.push((c.piece, c.mid, self.platform_len(mn) as f64));
             }
         }
         let mut out = self.legacy_cluster_around_spans(&spans);

@@ -218,12 +218,12 @@ fn beside_node(n: &Network, v: u32, pieces: &[u32], out: &mut Vec<u32>) {
         out.extend([n.edge_a[y as usize], n.edge_b[y as usize]]);
         if n.edge_recs[y as usize].n() == 2 {
             for p in crate::track::loops::loop_run(n, y, false) {
-                out.extend(n.anchors_on(p));
+                out.extend(n.stops_cut_on(p));
             }
         }
         if n.built_tracks(y) == 2 {
             for p in crate::track::loops::loop_run(n, y, true) {
-                out.extend(n.anchors_on(p));
+                out.extend(n.stops_cut_on(p));
             }
         }
     }

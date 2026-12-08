@@ -192,7 +192,7 @@ impl Network {
     }
 
     /// The anchors cutting piece `e` (`recut`), in chainage order.
-    pub fn anchors_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+    pub fn stops_cut_on(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
         self.cuts_of(e).iter().map(|c| c.2)
     }
 

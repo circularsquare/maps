@@ -14,8 +14,8 @@ fn built_straight_line() -> (TrackApi, u32, u32, u32, u32) {
     assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     assert_eq!(a.add_station(2, e, 500.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(2, e, 3500.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
-    let w = a.w.net.anchors_on(e).find(|&m| (a.w.net.node_x[m as usize] - 500.0).abs() < 1.0).unwrap();
-    let ea = a.w.net.anchors_on(e).find(|&m| (a.w.net.node_x[m as usize] - 3500.0).abs() < 1.0).unwrap();
+    let w = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 500.0).abs() < 1.0).unwrap();
+    let ea = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 3500.0).abs() < 1.0).unwrap();
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, ea], 4, 2, 0, 30.0, 180.0, 6, 0xcc0000, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -103,8 +103,8 @@ fn t4864_slide_built_anchor_station_free_upgrades_and_passage_limit() {
     let e = a.edges_info()[0] as u32;
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(2, e, 2400.0, 0.0, 200, "Near".into()), 0, "{}", a.issues());
-    let mid_st = a.w.net.anchors_on(e).find(|&m| (a.w.net.node_x[m as usize] - 1500.0).abs() < 1.0).unwrap();
-    let near_st = a.w.net.anchors_on(e).find(|&m| (a.w.net.node_x[m as usize] - 2400.0).abs() < 1.0).unwrap();
+    let mid_st = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 1500.0).abs() < 1.0).unwrap();
+    let near_st = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 2400.0).abs() < 1.0).unwrap();
     // Buy an upgrade on mid_st before construct
     assert_eq!(a.set_station_upgrade(&[mid_st], 1, true), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
@@ -258,7 +258,7 @@ fn t4864_rigid_move_nodes_moves_anchor_and_charges_piece_and_station() {
     let na = a.w.net.edge_a[e as usize];
     let nb = a.w.net.edge_b[e as usize];
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
-    let st = a.w.net.anchors_on(e).next().unwrap();
+    let st = a.w.net.stops_cut_on(e).next().unwrap();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
     let edge_price = a.w.net.edge_cost[e as usize];
@@ -289,7 +289,7 @@ fn t4864_same_track_clamping_and_move_plan_spreads() {
     // Two one-track stations on opposite tracks of the same 2-track piece (T-5067)
     assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "North".into(), super::draw::TEMPLATE_SINGLE, 1, 1500.0, 5.0 * k), 0, "{}", a.issues());
     assert_eq!(a.add_station_as(3, e, 2200.0, 0.0, 200, "South".into(), super::draw::TEMPLATE_SINGLE, 1, 2200.0, -5.0 * k), 0, "{}", a.issues());
-    let north = a.w.net.anchors_on(e).find(|&m| (a.w.net.node_x[m as usize] - 1500.0).abs() < 1.0).unwrap();
+    let north = a.w.net.stops_cut_on(e).find(|&m| (a.w.net.node_x[m as usize] - 1500.0).abs() < 1.0).unwrap();
     // Sliding north past south (to x = 2500) succeeds because they are on disjoint tracks
     assert_eq!(a.move_node(north, 2500.0, 0.0), 0, "{}", a.issues());
     assert!((a.w.net.node_x[north as usize] - 2500.0).abs() < 1.0, "slid past disjoint-track station");
@@ -299,7 +299,7 @@ fn t4864_same_track_clamping_and_move_plan_spreads() {
     assert_eq!(b.add_route(&ends, &[], 2, false), 0, "{}", b.issues());
     let eb = b.edges_info()[0] as u32;
     assert_eq!(b.add_station_as(3, eb, 2000.0, 0.0, 200, "Island".into(), super::draw::TEMPLATE_ISLAND, 1, 2000.0, 0.0), 0, "{}", b.issues());
-    let isl = b.w.net.anchors_on(eb).next().unwrap();
+    let isl = b.w.net.stops_cut_on(eb).next().unwrap();
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     assert!(b.move_plan_spreads().is_empty(), "empty when MovePlan is empty");
     assert_eq!(b.move_node(isl, 2300.0, 0.0), 0, "{}", b.issues());
@@ -318,7 +318,7 @@ fn t4864_blueprint_anchor_on_built_track_drags_immediately() {
 
     // Add a blueprint station onto the built piece and drag it.
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "NewBP".into()), 0, "{}", a.issues());
-    let st = a.w.net.anchors_on(e).next().unwrap();
+    let st = a.w.net.stops_cut_on(e).next().unwrap();
     assert!(!a.w.net.station_built(st));
 
     let pv = a.preview_move_node(st, 2200.0, 0.0);
@@ -368,7 +368,7 @@ fn t4864_off_group_and_off_blueprint_station_not_constructed() {
     let eb = b.edges_info()[0] as u32;
     assert_eq!(b.construct_all(), 0, "{}", b.issues());
     assert_eq!(b.add_station(2, eb, 1500.0, 0.0, 200, "OffBP".into()), 0, "{}", b.issues());
-    let st_bp = b.w.net.anchors_on(eb).next().unwrap();
+    let st_bp = b.w.net.stops_cut_on(eb).next().unwrap();
     assert_eq!(b.set_blueprint_off(&[], &[st_bp], true), 0);
     assert!(b.w.net.station_off(st_bp));
 
@@ -391,7 +391,7 @@ fn t4864_delete_prunes_move_plan_and_prevents_id_reuse_corruption() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let e = a.edges_info()[0] as u32;
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "S1".into()), 0, "{}", a.issues());
-    let st = a.w.net.anchors_on(e).next().unwrap();
+    let st = a.w.net.stops_cut_on(e).next().unwrap();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
     // Slide built station st -> enters MovePlan.anchors.
@@ -411,7 +411,7 @@ fn t4864_delete_prunes_move_plan_and_prevents_id_reuse_corruption() {
 
     // Place a new blueprint station elsewhere on e -> reuses freed node id `st`, must NOT inherit stale plan.
     assert_eq!(a.add_station(2, e, 800.0, 0.0, 200, "S2".into()), 0, "{}", a.issues());
-    let st2 = a.w.net.anchors_on(e).next().unwrap();
+    let st2 = a.w.net.stops_cut_on(e).next().unwrap();
     assert_eq!(st2, st, "freed node id was reused");
     assert!(!a.has_move_plan());
     assert_eq!(a.move_node(st2, 1000.0, 0.0), 0, "{}", a.issues());
@@ -465,7 +465,7 @@ fn t4864_construct_move_group_includes_held_faces_and_matches_quote() {
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let e = a.edges_info()[0] as u32;
     assert_eq!(a.add_station(2, e, 2000.0, 0.0, 200, "S1".into()), 0, "{}", a.issues());
-    let st = a.w.net.anchors_on(e).next().unwrap();
+    let st = a.w.net.stops_cut_on(e).next().unwrap();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
 
     // Drag one platform of built station `st` into the gap -> held face_plan (T-4829).

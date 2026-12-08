@@ -805,7 +805,7 @@ fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
         })
         .collect();
     assert!(!used_slots.is_empty(), "line uses at least one slot on mid piece {mid}");
-    let parts_arg: Vec<u32> = if a.w.net.anchors_on(mid).next().is_none() { vec![] } else { vec![mid_part] };
+    let parts_arg: Vec<u32> = if a.w.net.stops_cut_on(mid).next().is_none() { vec![] } else { vec![mid_part] };
 
     // Removing any used track slot on `mid` flags Express (reroutes = 2, or breaks = 1); removing all tracks breaks it (1).
     for &slot in &used_slots {
@@ -824,7 +824,7 @@ fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
 
     // Any piece outside the line's path is never flagged.
     for e in pieces(&a) {
-        if all_entries.iter().any(|&p| path_edge(p) == e) || a.w.net.anchors_on(e).next().is_some() {
+        if all_entries.iter().any(|&p| path_edge(p) == e) || a.w.net.stops_cut_on(e).next().is_some() {
             continue;
         }
         assert!(a.removal_lines(&[e], &[]).is_empty(), "untouched piece {e} must not flag Express");
@@ -854,7 +854,7 @@ fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
         .map(|&p| (path_edge(p), path_part(p)))
         .find(|&(e, _)| b.w.net.edge_tracks[e as usize] == 4 && b.w.net.edge_len[e as usize] > 400.0)
         .expect("long 4-track middle piece");
-    let parts4: Vec<u32> = if b.w.net.anchors_on(mid4).next().is_none() { vec![] } else { vec![part4] };
+    let parts4: Vec<u32> = if b.w.net.stops_cut_on(mid4).next().is_none() { vec![] } else { vec![part4] };
     for slot in 0..4u8 {
         let key = b.w.net.edge_recs[mid4 as usize].recs()[slot as usize].key;
         let used = entries4.iter().any(|&p| path_edge(p) == mid4 && path_key(p) == key && path_part(p) == part4);

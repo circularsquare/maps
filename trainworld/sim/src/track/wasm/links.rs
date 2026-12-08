@@ -210,7 +210,7 @@ impl TrackApi {
         for o in &ops {
             if let Op::Edge { id, .. } = *o {
                 if net.edge_recs[id as usize].any_planned() {
-                    pass_st.extend(net.anchors_on(id).filter(|&n| net.station_passing_state(n) == 1));
+                    pass_st.extend(net.stops_cut_on(id).filter(|&n| net.station_passing_state(n) == 1));
                     pass_st.extend([net.edge_a[id as usize], net.edge_b[id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
                 }
             }

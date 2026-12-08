@@ -154,7 +154,7 @@ fn t4035_anchor_on_three_tracks() {
     let at: crate::track::net::PlatformsAt = [1u8, 2].into_iter().map(|k| PlatformAt::On { piece: e, key: k, mid, face: 0 }).collect();
     let st = StationData { platform: 200, name: "S".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
-    assert_eq!(a.w.net.anchors_on(e).collect::<Vec<_>>(), vec![s]);
+    assert_eq!(a.w.net.stops_cut_on(e).collect::<Vec<_>>(), vec![s]);
     build(&mut a);
     let like = {
         let id = a.new_line_id();

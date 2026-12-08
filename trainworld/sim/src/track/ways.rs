@@ -173,7 +173,7 @@ impl Network {
 
     /// A station at either end of piece `e` or on it (an anchor, T-4037).
     fn station_on_piece(&self, e: u32) -> bool {
-        (0..2).any(|w| self.platform_len(self.end_node(e, w)) > 0) || self.anchors_on(e).next().is_some()
+        (0..2).any(|w| self.platform_len(self.end_node(e, w)) > 0) || self.stops_cut_on(e).next().is_some()
     }
 
     fn in_run(&self, e: u32) -> bool {

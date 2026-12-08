@@ -295,7 +295,7 @@ impl TrackWorld {
         let mut resized_refresh: Vec<u32> = vec![];
         for &e in &plan.resized_edges {
             if self.net.edge_ok(e) {
-                for m in self.net.anchors_on(e) {
+                for m in self.net.stops_cut_on(e) {
                     if !self.net.stored_spread(m).is_empty() {
                         resized_refresh.push(m);
                     }
@@ -1173,7 +1173,7 @@ pub(super) fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
         if let Some(next) = next_mp {
             for &e in net.move_plan.edges.keys() {
                 if !next.edges.contains_key(&e) && net.edge_ok(e) {
-                    for m in net.anchors_on(e) {
+                    for m in net.stops_cut_on(e) {
                         plan.laid_validate.push(m);
                     }
                 }

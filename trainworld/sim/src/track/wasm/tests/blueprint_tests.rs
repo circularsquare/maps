@@ -123,7 +123,7 @@ fn blueprint_construct_run() {
     let cash = a.cash();
     // pick a mainline edge between stations (not a turnback stub carrying a station)
     let e0 = a.edges_info().chunks(10).map(|c| c[0] as u32)
-        .find(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.anchors_on(e).next().is_none() && !a.w.net.is_station(a.w.net.edge_a[e as usize]) && !a.w.net.is_station(a.w.net.edge_b[e as usize]))
+        .find(|&e| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.stops_cut_on(e).next().is_none() && !a.w.net.is_station(a.w.net.edge_a[e as usize]) && !a.w.net.is_station(a.w.net.edge_b[e as usize]))
         .unwrap();
     assert_eq!(a.delete_edge(e0), 0, "{}", a.issues());
     // (its services worked out after its answer, as the clock worker does before its state: T-4272)

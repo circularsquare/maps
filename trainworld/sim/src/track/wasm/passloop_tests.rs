@@ -520,7 +520,7 @@ fn a_blueprint_station_on_a_built_long_piece_moves_nothing_built() {
     assert_eq!(a.add_station(2, piece_at(&a, 520.0), 520.0, 0.0, 100, "S2".into()), 0, "{}", a.issues());
     let s2 = station_near(&a, 520.0);
     let (e1, _) = a.w.net.anchor_of(s1).unwrap();
-    assert!(a.w.net.anchors_on(e1).count() == 2 && !a.w.net.station_built(s2), "the new station is on the piece, in the blueprint");
+    assert!(a.w.net.stops_cut_on(e1).count() == 2 && !a.w.net.station_built(s2), "the new station is on the piece, in the blueprint");
     let (_, b1) = a.w.net.total_and_built_cost();
     assert!((b1 - b0).abs() < 1e-9, "built {b0} -> {b1}");
     assert!(!on_loop(&a.w.net, s1, true) && !a.w.net.one_platform(s1));

@@ -2064,7 +2064,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
         let label = format!("case {case} (scene {kind})");
         // halves the splits made, drawn the other way (none by a platform, whose sides go by the piece's direction)
         let net = &a.w.net;
-        let clear = |e: u32| net.anchors_on(e).next().is_none() && (0..2).all(|k| net.platform_len(net.end_node(e, k)) == 0);
+        let clear = |e: u32| net.stops_cut_on(e).next().is_none() && (0..2).all(|k| net.platform_len(net.end_node(e, k)) == 0);
         let turn: Vec<u32> = live(&a).into_iter().filter(|&e| !edges0.contains(&e) && clear(e)).filter(|_| rnd() < 0.5).collect();
         for e in turn {
             t5427_reverse(&mut a, e);
