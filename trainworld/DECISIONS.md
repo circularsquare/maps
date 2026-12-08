@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (her ~17:30): Dragging and reshaping built track is not part of 0.5 ("i dont care about dragging track. i dont use it"). T-5481 (every platform names its own track, the last save change) is the last must-land track step before beta.
 - 2026-12-08 (T-5543): A shunt reverses the longest train its line's stops take + 40 m past the switch, from the stops alone so router, check and timing agree; none where the track behind is shorter, ends first, or ends at one of the run's stops. Lies: shorter trains shunt further in; insert previews and tier-3 reachability don't shunt.
 - 2026-12-08 (T-5814): Station complexes are not stored: a pass that asks about many stations holds one `ComplexesOnce`, filled the first time it is read, and passes it down; nothing outlives the call, so no edit has to repair it. notes/T-5814.md
 - 2026-12-08 (Anita, T-5348): A train may turn back on one-way double track by running about one train length past a crossover and reversing over it, as on a real railway ("lets try to make that as simple as possible"). Rule R27 changes with T-5348. artifacts/trainworld/review/t5348-t5833-diagnosis-2026-12-08.md
