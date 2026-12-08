@@ -81,19 +81,9 @@ export const BAND_FOLD_PX = [1.25, 1.75] as const;
 /** T-2058: with a line picked, the others' width share and how far their colour is mixed towards the
  * casing's, drawn solid (Anita: "thin and faded"); `?perfOff=muteThin`: at `dimOthers` opacity instead */
 export const MUTE: readonly [number, number] | null = perfOff("muteThin") ? null : [0.45, 0.5];
-/** T-1679, T-5742: how picked track is marked, each pass [over the network (else under it), width as a share of the
- * track's, CSS px more, colour: map ink, the casing's, or "soft" (ink mixed SOFT_INK towards the casing)]. "band": the
- * Select tool's pick, a selected station's look (an ink outline apart from the track by a casing-coloured band), which
- * reads apart from a selected line's wider stroke; A-C: one track or a part of a piece on its piece drawn selected
- * (renderer `pickMark`) */
-export const PICK_LOOKS = {
-  band: [[false, 1, 10, "ink"], [false, 1, 6, "casing"]],
-  A: [[true, 0.3, 3, "casing"], [true, 0.3, 0, "ink"]],
-  B: [[false, 1, 28, "soft"]],
-  C: [[true, 0.7, 0, "ink"]],
-} as const satisfies Record<string, readonly (readonly [boolean, number, number, "ink" | "casing" | "soft"])[]>;
-export type PickLook = keyof typeof PICK_LOOKS;
-export const SOFT_INK = 0.55;
+/** T-5748: a piece of the selected track picked in part (one track of it, or between stations): the picked track and the
+ * rest of the piece, each as polylines (local x, y, z triples), which the stroke shader tells apart by the nearer */
+export interface PickShape { on: Float32Array[]; off: Float32Array[] }
 /** T-2126: bands side by side with a pixel between (`?perfOff=bandGap`: touching, as before) */
 export const BAND_GAP = !perfOff("bandGap");
 /** T-2980: trains take a place at their line's ends (`?perfOff=bays`: all at the end of the arrival track, as before) */

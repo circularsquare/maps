@@ -328,8 +328,8 @@ const overlay = new Overlay(map, renderer, () => {
   const hovered = groupHover.peek();
   // T-1812: a selected group draws all its lines selected, until the pointer is on one of its columns
   const groupLines = sel?.kind === "group" && hovered === null ? (lineGroups(world.peek()?.save.lines ?? []).get(sel.group) ?? []).map((l) => l.num) : undefined;
-  // T-5735, T-5742: plain selecting's pick is the selected track (blueprintPick.ts): every piece of it drawn selected,
-  // also one picked as one track or a part, which blueprintBox `refreshHighlight` marks over it
+  // T-5735, T-5748: plain selecting's pick is the selected track (blueprintPick.ts): every piece of it drawn selected, one
+  // picked as one track or in parts only there (blueprintBox `refreshHighlight`)
   const pick = bpPicked.peek();
   const selEdges = tool.peek() === "select" ? pick.edges : sel?.kind === "track" && !pick.edges.includes(sel.edge) ? [sel.edge] : [];
   return {

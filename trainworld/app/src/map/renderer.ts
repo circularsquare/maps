@@ -40,7 +40,7 @@ import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInSt
 import { BAND_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
-import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type PickLook, type StrokeBand } from "./rendererParts";
+import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type PickShape, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
@@ -85,10 +85,6 @@ export class NetworkRenderer {
   refused: StrokeVao | null = null;
   /** the drag-selected blueprint (T-333): an ink band drawn under the track */
   highlight: StrokeVao | null = null;
-  highlightOnPiece = false;
-  /** T-5742: the look (rendererDraw.ts `PICK_LOOKS`) of one track or a part of a piece picked while plain selecting,
-   * drawn on its piece drawn selected (Anita picks by letter) */
-  pickMark: PickLook = "A";
   stationVao: WebGLVertexArrayObject | null = null;
   trainVao: WebGLVertexArrayObject | null = null;
   probeVao: WebGLVertexArrayObject | null = null;
@@ -431,9 +427,9 @@ export class NetworkRenderer {
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
     this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edges", "u_sel_edge_n", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_mode", "u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
-    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp"]);
+    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp", "u_fade"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
-    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp"]);
+    this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp", "u_fade"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
@@ -479,18 +475,36 @@ export class NetworkRenderer {
     this.profitN = this.profitTex ? ratio!.length : 0;
   }
 
-  /** T-5735: the selected track's edge ids as a texture for the stroke shader (`u_sel_edges`, 1 each), and how many ids
-   * it covers (0: none); made again only when they change */
+  /** T-5748: the selected track's pieces picked in part (one track of one, or between stations), each as its picked track
+   * and the rest of it; `pickShapesV` counts the changes, so the strokes are drawn again */
+  pickShapes: ReadonlyMap<number, PickShape> | null = null;
+  pickShapesV = 0;
+  setPickShapes(s: ReadonlyMap<number, PickShape> | null) {
+    if (!s && !this.pickShapes) return;
+    this.pickShapes = s;
+    this.pickShapesV++;
+  }
+
+  /** T-5735: the selected track's edge ids as a texture for the stroke shader (`u_sel_edges`, 1 each; T-5748: a piece
+   * picked in part, 2 plus where its `pickShapes` follow the ids: how many points picked and not, then those points, x, y
+   * and 1 where a new line starts), and how many ids it covers (0: none); made again only when they change */
   selEdgesTex: WebGLTexture | null = null;
   selEdgesN = 0;
   private selEdgesKey = "";
   selectEdges(ids: readonly number[]) {
-    const gl = this.gl, key = ids.join();
+    const gl = this.gl, key = `${ids.join()}|${this.pickShapesV}`;
     if (!gl || key === this.selEdgesKey) return;
     this.selEdgesKey = key;
     if (this.selEdgesTex) gl.deleteTexture(this.selEdgesTex);
-    const [d, top] = idFlags(ids);
-    this.selEdgesTex = top ? texture(this, d, "r32f", TEX_W, []) : null;
+    const [flags, top] = idFlags(ids);
+    const d = Array.from(flags);
+    if (top) for (const [e, s] of this.pickShapes ?? []) {
+      if (e >= top || flags[e] !== 1) continue;
+      d[e] = d.length + 2;
+      d.push(pointCount(s.on), pointCount(s.off));
+      for (const l of [...s.on, ...s.off]) for (let i = 0; i < l.length; i += 3) d.push(l[i], l[i + 1], i === 0 ? 1 : 0);
+    }
+    this.selEdgesTex = top ? texture(this, new Float32Array(d), "r32f", TEX_W, []) : null;
     this.selEdgesN = this.selEdgesTex ? top : 0;
   }
 
@@ -1148,11 +1162,9 @@ export class NetworkRenderer {
   placed: StrokeVao[] = [];
   placedRes: { del: () => void }[] = [];
 
-  /** The track picked (T-333), or null: drawn as an ink band under the track, or `onPiece` (T-5742: one track or a part
-   * of a piece drawn selected) in the `pickMark` look. */
-  setHighlight(s: Strokes | null, onPiece = false) {
+  /** The track picked (T-333), or null: drawn as an ink band under the track. */
+  setHighlight(s: Strokes | null) {
     this.highlightSrc = s;
-    this.highlightOnPiece = onPiece;
     for (const r of this.highlightRes) r.del();
     this.highlightRes = [];
     this.highlight = s && s.count ? strokes(this, s, this.highlightRes) : null;
@@ -1245,7 +1257,7 @@ export class NetworkRenderer {
       if (layers) this.setLayers(layers);
     }
     this.setPreview(this.previewSrc);
-    this.setHighlight(this.highlightSrc, this.highlightOnPiece);
+    this.setHighlight(this.highlightSrc);
     this.setRefused(this.refusedSrc);
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
     this.buildHeldStations();
@@ -1358,6 +1370,8 @@ export class NetworkRenderer {
 }
 
 /** a 1 at each id (line or edge) of `ids` in an array as long as the highest, and that length, for a flag texture */
+const pointCount = (ls: readonly Float32Array[]) => ls.reduce((n, l) => n + l.length / 3, 0);
+
 function idFlags(ids: readonly number[]): [Float32Array, number] {
   let top = 0;
   for (const id of ids) top = Math.max(top, id + 1);

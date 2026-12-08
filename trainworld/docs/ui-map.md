@@ -420,10 +420,11 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   middle (#383e46) between lighter grey rails (#6c747e) in the dark one, and a station at 30%
   instead of 60%; a planned line's colour and the Elevation and Speed colours are mixed 80%
   towards white (towards #383e46 in the dark theme) in place of 45%. **Picked** with the Select
-  tool, blueprint or built (T-5735, T-5742: not plain selecting's pick, the selected track, whose pieces are all drawn
-  selected with their lines, `selEdges`, everything else muted as for a selected line; one track or a part of a piece
-  picked there is marked over its piece by a map-ink thread, 30% of the track's width, with a 1.5 px casing-coloured
-  edge, look A of `PICK_LOOKS` in `rendererParts.ts`, so the map shows exactly what is picked): a selected station's look along the
+  tool, blueprint or built (T-5735, T-5748: not plain selecting's pick, the selected track, which has no mark: exactly
+  the picked track is drawn selected with its lines, `selEdges`, one track of a piece or its parts between stations
+  only there (the stroke shader keeps a point picked where it is nearer the picked track than the rest of its piece,
+  renderer `setPickShapes`), and everything else muted as for a selected line, blueprint rails and every station not
+  selected too, mixed 50% towards the casing): a selected station's look along the
   track, a 2 px map-ink outline 3 px out from the track (or its lines, whichever is wider) with the
   casing's colour between, drawn under the track; it reads apart from a selected line's wider
   stroke [T-1679]. Picked stations get the stations' selection outline. All rails are drawn before any middle, as the casing is, so curves and joints join

@@ -39,6 +39,9 @@ const WIRE_OFF = 0.17, WIRE_SHARE = 0.11, WIRE_MIN_PX = 0.7;
 
 export const TEX_W = 2048;
 export const LINES_W = 1024;
+/** T-5748: how much nearer the rest of a piece picked in part a point may be than its picked track and still be drawn
+ * picked (local units): float error, where a centre line lies as near both tracks of a double piece */
+const PICK_TIE_M = 0.25;
 /** Double track's tracks are each this share of the 4 m between their centres (T-658). */
 export const LANE_SHARE = 0.6;
 /** How much darker a line at capacity is drawn in the traffic view, towards black (T-1125). */
@@ -115,7 +118,8 @@ uniform int u_kind;          // 0 track, 1 lines, 2 preview
 uniform int u_sel_line;
 uniform int u_sel_n;         // T-1812: more lines drawn selected, a selected group's: how many, and which
 uniform int u_sel_set[${SEL_SET_MAX}];
-uniform highp sampler2D u_sel_edges; // T-5735: per edge id (TEX_W wide), 1: selected track, its strokes and lines drawn selected
+uniform highp sampler2D u_sel_edges; // T-5735: per edge id (TEX_W wide), 1: selected track, its strokes and lines drawn selected;
+                             // T-5748: 2 or more, picked in part, its shapes from texel value - 2 (renderer \`selectEdges\`)
 uniform int u_sel_edge_n;    // how many edge ids it covers, 0 no track selected
 uniform ivec2 u_hot;        // the hovered line and bare track edge, -1 none (T-730)
 uniform highp sampler2D u_ahead_lines; // T-4145: per line id (LINES_W wide), 1: drawn ahead of the network (map/lineAhead.ts), its network strokes not
@@ -188,7 +192,29 @@ flat out float v_dash;      // T-1284: the red band's dash period (px), 0 for ev
 out float v_along;          // T-2184: px along the stroke's run, so dashes keep one length round curves
 flat out vec4 v_inner;      // T-2184: a band's red edges over its neighbours: its colour's half width, the red's and the rim's px, strength; 0 none
 flat out float v_aa;        // T-2183: a band's colour's half width (px), its sides smoothed so the gap between bands keeps its width; 0 none
+out float v_unpicked;       // T-5748: on a piece picked in part, above 0 where it is not picked (local units)
 ${SEL_GLSL}
+float selTexel(int k) { return texelFetch(u_sel_edges, ivec2(k % ${TEX_W}, k / ${TEX_W}), 0).r; }
+// the distance from p to the nearest of n points' lines from texel \`at\`, x, y and 1 where a new line starts
+float nearestLine(int at, int n, vec2 p) {
+  float best = 1e30;
+  vec2 prev = vec2(0.0);
+  for (int i = 0; i < n; i++) {
+    int k = at + 3 * i;
+    vec2 q = vec2(selTexel(k), selTexel(k + 1));
+    vec2 d = q - prev;
+    float l2 = dot(d, d);
+    float t = selTexel(k + 2) < 0.5 && l2 > 0.0 ? clamp(dot(p - prev, d) / l2, 0.0, 1.0) : 1.0;
+    best = min(best, distance(p, prev + d * t));
+    prev = q;
+  }
+  return best;
+}
+// how much nearer p is to the rest of a piece picked in part than to its picked track (its shapes at texel \`at\`)
+float unpickedAt(int at, vec2 p) {
+  int on = int(selTexel(at)), off = int(selTexel(at + 1));
+  return nearestLine(at + 2, on, p) - nearestLine(at + 2 + 3 * on, off, p);
+}
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
 ${RIBBON_PULL_GLSL}
@@ -221,8 +247,11 @@ void main() {
     if (shown0 <= 0.0 && shown1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
   // T-5735: a selected track is selected with the lines on it, as a selected line is with its strokes
-  bool sel = (u_kind == 1 && selectedLine(int(a_colour)))
-    || (u_kind != 2 && int(a_edge) >= 0 && int(a_edge) < u_sel_edge_n && texelFetch(u_sel_edges, ivec2(int(a_edge) % ${TEX_W}, int(a_edge) / ${TEX_W}), 0).r > 0.5);
+  // (T-5748: a piece picked in part is drawn muted, then selected over that only where picked, \`v_unpicked\`)
+  float selE = u_kind != 2 && int(a_edge) >= 0 && int(a_edge) < u_sel_edge_n ? selTexel(int(a_edge)) : 0.0;
+  bool lineSel = u_kind == 1 && selectedLine(int(a_colour));
+  bool partSel = selE > 1.5 && !lineSel && u_only_sel == 1;
+  bool sel = lineSel || (selE > 0.5 && (selE < 1.5 || u_only_sel == 1));
   bool blueprint = (flags & 1) != 0;
   bool placement = (flags & 32) != 0;
   // T-4400: track of a kind the player hid (a busway is the buses'); what is being placed shows whatever its kind
@@ -406,7 +435,18 @@ void main() {
   // round caps (T-673): the quad runs half a width past each end; the fragment shader rounds it
   float ext = (along * 2.0 - 1.0) * w * 0.5, ua = along * len + ext;
   v_cap = vec4(ua, len - ua, side * w * 0.5, w * 0.5);
-  v_along = a_full.y * len / max(length(a_seg.zw - a_seg.xy), 1e-9) + ua;
+  // T-5748: measured at both ends of the segment as drawn (a parted track's shift taken back from px to local units, whose
+  // y runs south) and carried along it, so the pick ends exactly where it does along the segment
+  v_unpicked = -1.0;
+  if (partSel) {
+    float toLocal = len > 1e-6 ? length(a_seg.zw - a_seg.xy) / len : 0.0;
+    vec2 shift = lm > 1 ? -nrm * (lm == 2 ? 1.0 : -1.0) * lane_off * toLocal : vec2(0.0);
+    shift.y = -shift.y;
+    vec2 lv2 = turnback ? 2.0 * a_lane - 1.0 : a_lane;
+    float u0 = unpickedAt(int(selE) - 2, a_seg.xy + shift * lv2.x), u1 = unpickedAt(int(selE) - 2, a_seg.zw + shift * lv2.y);
+    v_unpicked = mix(u0, u1, len > 1e-6 ? ua / len : 0.0);
+  }
+  v_along =a_full.y * len / max(length(a_seg.zw - a_seg.xy), 1e-9) + ua;
   // Blueprint is solid but lighter (T-311): the colour mixed towards white, opaque, because
   // segments overlap at every joint and see-through blueprint would show a bead there. Lines
   // that do not run (faded) stay see-through.
@@ -442,7 +482,8 @@ void main() {
   if (bp && !bpMid && u_casing <= 0.0) v_color = swOff ? mix(v_color, u_bp_off_fade, 0.8) : mix(v_color, vec3(1.0), 0.45);
   bool hot = (u_kind == 1 && int(a_colour) == u_hot.x) || (u_kind == 0 && int(a_edge) == u_hot.y);
   if (hot && u_casing <= 0.0) v_color = mix(v_color, vec3(1.0), ${HOT_LINE_MIX});
-  if (muted && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, u_mute.y);
+  // (T-5748: a blueprint's rails, which its casing pass draws, as well)
+  if (muted && (u_casing <= 0.0 || bpTrack)) v_color = mix(v_color, u_casing_rgb, u_mute.y);
   // high-speed track (T-817): a thin centre line along the stroke, light on built track (dark in
   // the dark theme), the rail colour on blueprint; once its tracks part, the stroke's own colour
   // between them
@@ -490,11 +531,14 @@ flat in float v_dash;
 in float v_along;
 flat in vec4 v_inner;
 flat in float v_aa;
+in float v_unpicked;
 uniform vec3 u_full_rgb;
 uniform vec3 u_casing_rgb;
 uniform float u_full_out;
 out vec4 o;
 void main() {
+  // (a centre line as near both tracks of a double piece, one picked, is drawn picked: the two are drawn as one)
+  if (v_unpicked > ${PICK_TIE_M.toFixed(2)}) discard;
   float past = -min(v_cap.x, v_cap.y);
   // T-2184, T-2347: a crowded band's quad is its colour's width plus its red edges (v_inner.x the colour's half width)
   bool edge = v_inner.x > 0.0 && abs(v_cap.z) >= v_inner.x;
@@ -801,6 +845,8 @@ uniform vec3 u_ink;
 uniform vec3 u_bad;
 uniform vec3 u_crowd_rgb;
 uniform highp int u_layer;
+uniform highp int u_pass;
+uniform vec4 u_fade;     // T-5748: with track selected, the stations not selected mixed this much (w) towards the casing's colour (rgb)
 uniform float u_tint;    // 1: dots show their crowds as pies (T-228, T-553)
 uniform float u_mask;    // 1: the white only marks the stencil (the track drawn through it, T-236)
 uniform vec3 u_lanes;    // T-658: 4 m in px, how far double track's two tracks have parted (0-1), their narrowing close in (T-713)
@@ -897,6 +943,7 @@ void main() {
     float am = inner * clamp(0.5 - p.y - yin, 0.0, 1.0) * clamp(cr.y * reach - abs(p.x) + 0.5, 0.0, 1.0);
     o = vec4((cr.z > 0.5 ? u_bad : u_crowd_rgb) * ap + (cr.w > 0.5 ? u_bad : u_crowd_rgb) * am, ap + am);
   }
+  if (u_pass == 0) o.rgb = mix(o.rgb, u_fade.rgb * o.a, u_fade.w);
 }`;
 
 // T-5092: faint platform rectangles inside zoomed-in station boxes, matching each station's actual
