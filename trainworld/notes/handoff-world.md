@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 15:12
+Updated: 2026-12-08 16:13
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -28,6 +28,8 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **14:36:** T-5817 landed 0d1bc4348 (joins at 100 steps, WARN over 0.5%). Russia 107/174 built. No-cut solves at 100 steps on 2 cores (hand-run, same binary as JP, outputs artifacts/trainworld/t5548/m0/*.f1i100.*): NL 0.80 (in; 100-150 km band 0.37, Amsterdam inflows ~0.5), IT 2.64 (over, flat across bands 2.57/2.63/3.09/2.15), JP 2.57 (bands 2.66/2.77/3.18). FR running. Finding: JP and IT overshoot the same at 0-50 km as at 100-150 km, so a far-end length alone cannot fit them without crushing short commutes (exit 2 would fail): the lever looks like the share of workers leaving their home pack, not distance. Bring to her with FR; L1 still not landed.
 
 **15:10:** FR no-cut 1.18 (bands 1.29/1.34/1.53/0.57). Cause of the overshoot found from per-pack flows (artifacts/trainworld/review/t5548-overshoot-2026-12-08.md): model commuting is two-way per pack, census is one-way into big cities: packs' job totals follow residents. Told maps-c8; asked her. No fit work until she answers.
+
+**16:13:** Russia 147 of 174 built, no new parks; left are the North Caucasus group (mak-ru, 24) and sif/sel/kcx: builds end ~17:15, then the join (100 steps, T-5817 is in). Prepared the federal-district split, not applied: RUS ADM1 -> district table for country_rules.SOLVE_REGIONS (Geofabrik's cut, all 83 ADM1 covered; draft artifacts/trainworld/scratch/orchestrator/ru_solve_regions.txt, from ru_fd_map.py). After the join: compare cross-district pairs (Perm/Ufa vs Yekaterinburg/Chelyabinsk) of the whole-block join against a split solve on 2 cores, then add it, set the rows' solve_region under the plan lock, and run t5657-yek-gate/join split. Border fits still wait on her answer about job totals.
 
 ## Her words
 - 12-08 ~13:25: "yes 100 steps seems fine, though we shuold also track the shift where easily possible and report if the shift is really big. can also keep using the 2 extra cores for whatever u want. ur cap is now juwt 6" -> T-5817 landed (intercity.SOLVE_STEPS 100; every solve prints steps and max error, WARN above 0.5%); cap 6 in docs/orchestrator.md. Report a WARN to her when one shows.
