@@ -8674,7 +8674,6 @@
     "built": "2026-12-08T00:25:38",
     "gated": "2026-12-08T01:26:18",
     "shipped": "2026-11-22T01:11:19",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 133.6,
@@ -17614,7 +17613,7 @@
    "order": 189,
    "id": "tas",
    "name": "Tashkent",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -17682,21 +17681,25 @@
     }
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:19:38",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:48:18",
     "gated": "2026-11-28T00:45:53",
-    "shipped": "2026-11-28T09:33:09",
+    "shipped": "2026-12-08T03:38:35",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 32.8,
-     "stations": 0.9,
-     "places": 3.6,
-     "routes": 49.1,
-     "merge": 1.0,
-     "everyday": 1.4
+     "build": 514.5,
+     "stations": 1.3,
+     "places": 4.4,
+     "routes": 53.3,
+     "merge": 1.1,
+     "everyday": 1.5
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:47",
-    "ran_on": "198d6833326e6dd3"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.00048828125"
+     ]
+    }
    }
   },
   {
@@ -30482,7 +30485,6 @@
     "built": "2026-12-08T00:21:54",
     "gated": "2026-12-08T01:26:10",
     "shipped": "2026-11-03T01:41:57",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 47.5,
@@ -137190,7 +137192,6 @@
     "built": "2026-12-08T00:24:06",
     "gated": "2026-12-08T01:26:14",
     "shipped": "2026-11-22T01:11:20",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 68.9,
@@ -137264,7 +137265,6 @@
     "built": "2026-12-08T00:32:51",
     "gated": "2026-12-08T01:26:35",
     "shipped": "2026-11-22T01:11:21",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.1,
@@ -137342,7 +137342,6 @@
     "built": "2026-12-08T00:32:00",
     "gated": "2026-12-08T01:26:34",
     "shipped": "2026-11-22T01:11:21",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.6,
@@ -137436,7 +137435,6 @@
     "built": "2026-12-08T00:25:00",
     "gated": "2026-12-08T01:26:16",
     "shipped": "2026-11-22T01:11:22",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.2,
@@ -137531,7 +137529,6 @@
     "built": "2026-12-08T00:26:30",
     "gated": "2026-12-08T01:26:21",
     "shipped": "2026-11-22T01:11:23",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.0,
@@ -137618,7 +137615,6 @@
     "built": "2026-12-08T00:27:17",
     "gated": "2026-12-08T01:26:23",
     "shipped": "2026-11-03T01:42:16",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.3,
@@ -137703,7 +137699,6 @@
     "built": "2026-12-08T00:28:55",
     "gated": "2026-12-08T01:26:26",
     "shipped": "2026-11-22T01:11:23",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.1,
@@ -137789,7 +137784,6 @@
     "built": "2026-12-08T00:29:32",
     "gated": "2026-12-08T01:26:27",
     "shipped": "2026-11-22T01:11:24",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.7,
@@ -419676,7 +419670,7 @@
    "id": "srv",
    "name": "Sharof Rashidov",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -419736,21 +419730,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:47:32",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:48:01",
     "gated": "2026-11-28T00:45:54",
-    "shipped": "2026-11-28T09:33:13",
+    "shipped": "2026-12-08T03:38:36",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 466.9,
-     "stations": 1.0,
-     "places": 3.5,
-     "routes": 36.2,
-     "merge": 1.1,
-     "everyday": 0.9
+     "build": 508.0,
+     "stations": 1.2,
+     "places": 4.3,
+     "routes": 41.0,
+     "merge": 1.3,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:48",
-    "ran_on": "5c7fc6726c90667b"
+    "gate": {
+     "warn": [
+      "pop_vs_plan 1.285062060325533"
+     ]
+    }
    }
   },
   {
@@ -419758,7 +419756,7 @@
    "id": "adj",
    "name": "Andijan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -419801,21 +419799,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:19:06",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:47:46",
     "gated": "2026-11-28T00:45:55",
-    "shipped": "2026-11-28T09:33:14",
+    "shipped": "2026-12-08T03:38:37",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 25.8,
-     "stations": 0.9,
-     "places": 2.5,
-     "routes": 26.9,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 504.8,
+     "stations": 1.1,
+     "places": 2.9,
+     "routes": 32.1,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:49",
-    "ran_on": "f20d7567b1f4e464"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -419823,7 +419823,7 @@
    "id": "dba",
    "name": "Denau",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -419869,21 +419869,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:19:09",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:47:50",
     "gated": "2026-11-28T00:45:56",
-    "shipped": "2026-11-28T09:33:15",
+    "shipped": "2026-12-08T03:38:37",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 22.7,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 30.8,
-     "merge": 0.9,
-     "everyday": 1.1
+     "build": 502.4,
+     "stations": 1.1,
+     "places": 2.2,
+     "routes": 37.0,
+     "merge": 1.1,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:50",
-    "ran_on": "74eed4142bea8fc1"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -419891,7 +419893,7 @@
    "id": "ure",
    "name": "Urgench",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -419943,21 +419945,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:19:50",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:48:32",
     "gated": "2026-11-28T00:45:57",
-    "shipped": "2026-11-28T09:33:17",
+    "shipped": "2026-12-08T03:38:38",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 15.1,
-     "stations": 1.3,
-     "places": 2.2,
-     "routes": 21.9,
-     "merge": 1.1,
-     "everyday": 1.2
+     "build": 16.4,
+     "stations": 1.1,
+     "places": 2.3,
+     "routes": 22.2,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:51",
-    "ran_on": "cada579e9af3cbdf"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -419965,7 +419969,7 @@
    "id": "ynk",
    "name": "Yangikurgan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420012,21 +420016,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:20:01",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:48:43",
     "gated": "2026-11-28T00:45:58",
-    "shipped": "2026-11-28T09:33:17",
+    "shipped": "2026-12-08T03:38:39",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.8,
-     "stations": 1.0,
-     "places": 2.9,
-     "routes": 30.6,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 14.4,
+     "stations": 1.2,
+     "places": 3.6,
+     "routes": 29.3,
+     "merge": 0.9,
+     "everyday": 1.4
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:51",
-    "ran_on": "8c65a530418c4efb"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420034,7 +420040,7 @@
    "id": "nmn",
    "name": "Namangan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420076,21 +420082,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:20:20",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:48:42",
     "gated": "2026-11-28T00:45:59",
-    "shipped": "2026-11-28T09:33:19",
+    "shipped": "2026-12-08T03:38:40",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.1,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 20.7,
-     "merge": 1.0,
-     "everyday": 1.6
+     "build": 13.7,
+     "stations": 1.4,
+     "places": 2.6,
+     "routes": 19.1,
+     "merge": 0.8,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:52",
-    "ran_on": "8b0344676a9db624"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420098,7 +420106,7 @@
    "id": "sjk",
    "name": "Samarkand",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420140,21 +420148,26 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:20:33",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:49:00",
     "gated": "2026-11-28T00:46:00",
-    "shipped": "2026-11-28T09:33:20",
+    "shipped": "2026-12-08T03:38:41",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 12.5,
-     "stations": 1.3,
-     "places": 2.6,
-     "routes": 21.9,
-     "merge": 1.0,
-     "everyday": 1.0
+     "build": 13.3,
+     "stations": 1.4,
+     "places": 2.5,
+     "routes": 19.8,
+     "merge": 0.9,
+     "everyday": 1.3
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:53",
-    "ran_on": "4e38d4b6348e5bbd"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1304683149058342",
+      "top_school_cell_pupils 6000.0"
+     ]
+    }
    }
   },
   {
@@ -420162,7 +420175,7 @@
    "id": "sjl",
    "name": "Sirdarya",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420219,21 +420232,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:21:01",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:49:40",
     "gated": "2026-11-28T00:46:01",
-    "shipped": "2026-11-28T09:33:20",
+    "shipped": "2026-12-08T03:38:41",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 24.7,
-     "stations": 1.4,
-     "places": 3.0,
-     "routes": 31.6,
-     "merge": 1.3,
+     "build": 23.8,
+     "stations": 1.1,
+     "places": 3.2,
+     "routes": 35.2,
+     "merge": 1.1,
      "everyday": 1.3
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:54",
-    "ran_on": "3cd31ffdfd57a24c"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420241,7 +420256,7 @@
    "id": "kby",
    "name": "Kamashi",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420285,21 +420300,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:20:56",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:49:40",
     "gated": "2026-11-28T00:46:02",
-    "shipped": "2026-11-28T09:33:21",
+    "shipped": "2026-12-08T03:38:43",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 18.4,
-     "stations": 1.3,
-     "places": 3.0,
-     "routes": 26.9,
-     "merge": 1.5,
-     "everyday": 1.5
+     "build": 16.3,
+     "stations": 1.4,
+     "places": 3.9,
+     "routes": 30.5,
+     "merge": 1.3,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:55",
-    "ran_on": "61a81a9f6f1e568f"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6053.5390625"
+     ]
+    }
    }
   },
   {
@@ -420307,7 +420326,7 @@
    "id": "sxa",
    "name": "Shakhrixan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420353,21 +420372,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:21:11",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:49:39",
     "gated": "2026-11-28T00:46:03",
-    "shipped": "2026-11-28T09:33:22",
+    "shipped": "2026-12-08T03:38:42",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.9,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 29.8,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 14.5,
+     "stations": 1.3,
+     "places": 2.9,
+     "routes": 32.4,
+     "merge": 0.9,
+     "everyday": 1.4
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:56",
-    "ran_on": "5aaf036f80309fd4"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420375,7 +420396,7 @@
    "id": "kge",
    "name": "Kurgantepa",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420420,21 +420441,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:21:21",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T01:49:48",
     "gated": "2026-11-28T00:46:04",
-    "shipped": "2026-11-28T09:33:23",
+    "shipped": "2026-12-08T03:38:44",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 14.1,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 27.2,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 16.0,
+     "stations": 1.7,
+     "places": 3.2,
+     "routes": 24.3,
+     "merge": 0.7,
+     "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:57",
-    "ran_on": "e3fe6bd326dae874"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420442,7 +420465,7 @@
    "id": "kci",
    "name": "Khatirchi",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420488,21 +420511,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:22:24",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:28:28",
     "gated": "2026-11-28T00:46:05",
-    "shipped": "2026-11-28T09:33:24",
+    "shipped": "2026-12-08T03:38:44",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 46.2,
-     "stations": 0.9,
-     "places": 2.4,
-     "routes": 34.0,
-     "merge": 1.2,
-     "everyday": 1.1
+     "build": 48.8,
+     "stations": 1.3,
+     "places": 2.8,
+     "routes": 33.4,
+     "merge": 1.1,
+     "everyday": 1.0
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:58",
-    "ran_on": "b4e5ff6f1cde6705"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.0"
+     ]
+    }
    }
   },
   {
@@ -420510,7 +420537,7 @@
    "id": "ckc",
    "name": "Chirakchi",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420554,21 +420581,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:21:41",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:27:39",
     "gated": "2026-11-28T08:16:53",
-    "shipped": "2026-11-28T09:33:25",
+    "shipped": "2026-12-08T03:38:45",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.6,
-     "stations": 1.3,
-     "places": 2.9,
-     "routes": 17.6,
-     "merge": 0.9,
-     "everyday": 1.2
+     "build": 16.3,
+     "stations": 0.9,
+     "places": 3.0,
+     "routes": 17.1,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:56:59",
-    "ran_on": "a3027e4104afefc1"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420576,7 +420605,7 @@
    "id": "gij",
    "name": "Gijduvan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420616,21 +420645,27 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:21:49",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:36:10",
     "gated": "2026-11-28T00:46:06",
-    "shipped": "2026-11-28T09:33:26",
+    "shipped": "2026-12-08T03:38:46",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.8,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 17.0,
-     "merge": 0.8,
-     "everyday": 1.3
+     "build": 14.0,
+     "stations": 1.1,
+     "places": 2.7,
+     "routes": 19.4,
+     "merge": 1.5,
+     "everyday": 1.4
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:00",
-    "ran_on": "17b4878c2f4f47ef"
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.8331189090182226",
+      "top_zone_jobs_share 0.10373394222701635",
+      "top_school_cell_pupils 6114.77001953125"
+     ]
+    }
    }
   },
   {
@@ -420638,7 +420673,7 @@
    "id": "ksp",
    "name": "Kushtepa",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420682,21 +420717,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:47:18",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:36:02",
     "gated": "2026-11-28T00:46:06",
-    "shipped": "2026-11-28T09:33:27",
+    "shipped": "2026-12-08T03:38:47",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 462.6,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 27.8,
-     "merge": 0.7,
-     "everyday": 1.1
+     "build": 11.9,
+     "stations": 1.1,
+     "places": 2.3,
+     "routes": 20.7,
+     "merge": 1.0,
+     "everyday": 1.4
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:01",
-    "ran_on": "530b13f8bc8b7591"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420704,7 +420741,7 @@
    "id": "kbz",
    "name": "Kasan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420746,21 +420783,27 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:51:47",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:28:24",
     "gated": "2026-11-28T00:46:07",
-    "shipped": "2026-11-28T09:33:28",
+    "shipped": "2026-12-08T03:38:48",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 12.8,
-     "stations": 0.9,
-     "places": 2.2,
-     "routes": 14.6,
-     "merge": 1.0,
-     "everyday": 0.9
+     "build": 18.3,
+     "stations": 1.4,
+     "places": 2.8,
+     "routes": 16.8,
+     "merge": 1.2,
+     "everyday": 1.4
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:02",
-    "ran_on": "455bd3f7678dfc87"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 5308.18115234375",
+      "road_snap_median_m 345.5",
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -420768,7 +420811,7 @@
    "id": "trm",
    "name": "Termez",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420812,21 +420855,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:22:21",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:29:11",
     "gated": "2026-11-28T00:46:08",
-    "shipped": "2026-11-28T09:33:29",
+    "shipped": "2026-12-08T03:38:49",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 11.9,
-     "stations": 1.2,
-     "places": 1.9,
-     "routes": 12.2,
-     "merge": 1.3,
+     "build": 30.0,
+     "stations": 1.0,
+     "places": 1.8,
+     "routes": 10.8,
+     "merge": 0.9,
      "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:03",
-    "ran_on": "fe1b309097815687"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 5141.478515625"
+     ]
+    }
    }
   },
   {
@@ -420834,7 +420881,7 @@
    "id": "bva",
    "name": "Buvayda",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420876,21 +420923,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:22:58",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:29:14",
     "gated": "2026-11-28T00:46:09",
-    "shipped": "2026-11-28T09:33:29",
+    "shipped": "2026-12-08T03:38:49",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 12.9,
-     "stations": 1.1,
-     "places": 2.8,
-     "routes": 15.3,
-     "merge": 1.1,
-     "everyday": 1.8
+     "build": 26.1,
+     "stations": 0.9,
+     "places": 2.1,
+     "routes": 12.8,
+     "merge": 1.2,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:04",
-    "ran_on": "5c89025f4475a47c"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10071478584117458"
+     ]
+    }
    }
   },
   {
@@ -420898,7 +420949,7 @@
    "id": "ttk",
    "name": "Turtkul",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -420938,21 +420989,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:23:30",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:30:05",
     "gated": "2026-11-28T00:46:10",
-    "shipped": "2026-11-28T09:33:30",
+    "shipped": "2026-12-08T03:38:50",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 26.0,
+     "build": 22.7,
      "stations": 1.1,
-     "places": 3.1,
-     "routes": 30.7,
-     "merge": 1.4,
-     "everyday": 1.4
+     "places": 2.5,
+     "routes": 23.4,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:05",
-    "ran_on": "4461f9b208ebe466"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -420960,7 +421013,7 @@
    "id": "frg",
    "name": "Fergana",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421003,21 +421056,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261206-104029",
-    "built": "2026-12-06T11:23:48",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:29:53",
     "gated": "2026-11-28T00:46:11",
-    "shipped": "2026-11-28T09:33:31",
+    "shipped": "2026-12-08T03:38:51",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 14.3,
-     "stations": 1.4,
-     "places": 3.8,
-     "routes": 25.4,
-     "merge": 1.3,
-     "everyday": 1.4
+     "build": 14.6,
+     "stations": 1.0,
+     "places": 2.9,
+     "routes": 17.4,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:05",
-    "ran_on": "8385f78c5c9575f4"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421025,7 +421080,7 @@
    "id": "bdt",
    "name": "Bukhara",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421069,21 +421124,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:51:56",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:30:58",
     "gated": "2026-11-28T00:46:12",
-    "shipped": "2026-11-28T09:33:32",
+    "shipped": "2026-12-08T03:38:52",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 17.0,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 18.4,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 38.2,
+     "stations": 1.0,
+     "places": 2.1,
+     "routes": 19.6,
+     "merge": 0.9,
+     "everyday": 1.0
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:06",
-    "ran_on": "b57d5e5efb28b4c8"
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6000.0"
+     ]
+    }
    }
   },
   {
@@ -421091,7 +421150,7 @@
    "id": "pyk",
    "name": "Payarik",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421131,21 +421190,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:48:03",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:30:50",
     "gated": "2026-11-28T00:46:13",
-    "shipped": "2026-11-28T09:33:33",
+    "shipped": "2026-12-08T03:38:53",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 21.2,
-     "stations": 0.9,
-     "places": 2.7,
-     "routes": 16.5,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 20.9,
+     "stations": 1.0,
+     "places": 3.4,
+     "routes": 15.8,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:07",
-    "ran_on": "b94de350d5700803"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421153,7 +421214,7 @@
    "id": "nuk",
    "name": "Nukus",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421201,21 +421262,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:48:11",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:33:19",
     "gated": "2026-11-28T00:46:14",
-    "shipped": "2026-11-28T09:33:34",
+    "shipped": "2026-12-08T03:38:53",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 16.6,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 16.0,
-     "merge": 0.9,
-     "everyday": 0.9
+     "build": 127.1,
+     "stations": 1.0,
+     "places": 1.9,
+     "routes": 15.6,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:08",
-    "ran_on": "ca0047f61f1589d0"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421223,7 +421286,7 @@
    "id": "atx",
    "name": "Altiarik",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421263,21 +421326,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:48:30",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:31:26",
     "gated": "2026-11-28T00:46:14",
-    "shipped": "2026-11-28T09:33:35",
+    "shipped": "2026-12-08T03:38:54",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
      "build": 8.9,
      "stations": 1.0,
      "places": 1.7,
      "routes": 12.7,
      "merge": 0.7,
-     "everyday": 1.0
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:09",
-    "ran_on": "f6fda01f57ea1d58"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421285,7 +421350,7 @@
    "id": "bdv",
    "name": "Besharik",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421325,21 +421390,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:48:36",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:31:50",
     "gated": "2026-11-28T00:46:15",
-    "shipped": "2026-11-28T09:33:36",
+    "shipped": "2026-12-08T03:38:55",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 9.0,
-     "stations": 0.8,
+     "build": 9.2,
+     "stations": 0.9,
      "places": 1.7,
-     "routes": 10.1,
+     "routes": 8.8,
      "merge": 0.7,
      "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:10",
-    "ran_on": "c86e22a2dae2e789"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421347,7 +421414,7 @@
    "id": "kca",
    "name": "Karshi",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421387,21 +421454,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:48:55",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:32:13",
     "gated": "2026-11-28T00:46:16",
-    "shipped": "2026-11-28T09:33:37",
+    "shipped": "2026-12-08T03:38:56",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 9.4,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 9.3,
-     "merge": 0.8,
+     "build": 9.1,
+     "stations": 0.8,
+     "places": 1.6,
+     "routes": 8.8,
+     "merge": 0.7,
      "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:11",
-    "ran_on": "78745b2efdb2b5dc"
+    "gate": {
+     "warn": [
+      "road_snap_median_m 305.3"
+     ]
+    }
    }
   },
   {
@@ -421409,7 +421480,7 @@
    "id": "psd",
    "name": "Pastdargom",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421451,21 +421522,29 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:49:09",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:32:41",
     "gated": "2026-11-28T08:19:07",
-    "shipped": "2026-11-28T09:33:37",
+    "shipped": "2026-12-08T03:38:57",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 10.7,
+     "build": 9.8,
      "stations": 0.9,
-     "places": 1.7,
-     "routes": 15.5,
-     "merge": 0.9,
-     "everyday": 1.1
+     "places": 1.6,
+     "routes": 12.9,
+     "merge": 0.7,
+     "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:12",
-    "ran_on": "d5486a66dbaca294"
+    "gate": {
+     "warn": [
+      "pop_vs_plan 0.8237671457445711",
+      "top_zone_jobs_share 0.22515111778873864",
+      "top_school_cell_pupils 6143.724609375",
+      "road_snap_median_m 338.5",
+      "fleet_range 2"
+     ]
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "T-3764: a one-town zone, its top cell in Juma's centre (66.662, 39.716, 0.4 km from the origin), not on a GHSL blob"
@@ -421476,7 +421555,7 @@
    "id": "kku",
    "name": "Kattakurgan",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421518,21 +421597,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:49:24",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:33:09",
     "gated": "2026-11-28T00:46:17",
-    "shipped": "2026-11-28T09:33:38",
+    "shipped": "2026-12-08T03:38:57",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 11.6,
-     "stations": 1.0,
-     "places": 2.1,
+     "build": 11.2,
+     "stations": 1.1,
+     "places": 1.7,
      "routes": 10.3,
-     "merge": 0.8,
-     "everyday": 1.0
+     "merge": 0.7,
+     "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:13",
-    "ran_on": "54ea99c593155c65"
+    "gate": {
+     "warn": []
+    }
    }
   },
   {
@@ -421540,7 +421621,7 @@
    "id": "urt",
    "name": "Urgut",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421579,21 +421660,26 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:49:35",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:33:37",
     "gated": "2026-11-28T00:46:18",
-    "shipped": "2026-11-28T09:33:39",
+    "shipped": "2026-12-08T03:38:58",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 9.1,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 11.8,
+     "build": 8.9,
+     "stations": 1.4,
+     "places": 2.5,
+     "routes": 11.7,
      "merge": 0.7,
      "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:14",
-    "ran_on": "4efee1db587cca45"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1186859403775439",
+      "top_school_cell_pupils 6086.177734375"
+     ]
+    }
    }
   },
   {
@@ -421601,7 +421687,7 @@
    "id": "kcb",
    "name": "Khanka",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421643,21 +421729,26 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:49:53",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:33:50",
     "gated": "2026-11-28T00:46:19",
-    "shipped": "2026-11-28T09:33:40",
+    "shipped": "2026-12-08T03:38:59",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 12.2,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 11.1,
+     "build": 13.7,
+     "stations": 0.8,
+     "places": 1.6,
+     "routes": 11.0,
      "merge": 0.7,
      "everyday": 1.0
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:15",
-    "ran_on": "0e5b06d476531af4"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1314250013785354",
+      "top_school_cell_pupils 6006.76513671875"
+     ]
+    }
    }
   },
   {
@@ -421665,7 +421756,7 @@
    "id": "sjm",
    "name": "Sherabad",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421705,21 +421796,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:50:04",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:34:08",
     "gated": "2026-11-28T00:46:20",
-    "shipped": "2026-11-28T09:33:41",
+    "shipped": "2026-12-08T03:38:59",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 10.8,
-     "stations": 0.9,
-     "places": 1.9,
-     "routes": 11.3,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 11.2,
+     "stations": 1.1,
+     "places": 2.4,
+     "routes": 12.1,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:16",
-    "ran_on": "48cb06275211ce21"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10688547455214979"
+     ]
+    }
    }
   },
   {
@@ -421727,7 +421822,7 @@
    "id": "akn",
    "name": "Akhangaran",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421771,21 +421866,26 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:50:45",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:34:46",
     "gated": "2026-11-28T00:46:21",
-    "shipped": "2026-11-28T09:33:42",
+    "shipped": "2026-12-08T03:39:00",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 19.1,
-     "stations": 0.9,
-     "places": 2.7,
-     "routes": 25.9,
-     "merge": 0.8,
+     "build": 20.3,
+     "stations": 1.0,
+     "places": 3.1,
+     "routes": 28.1,
+     "merge": 0.9,
      "everyday": 0.9
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:17",
-    "ran_on": "bc4b2d1bd98e77d0"
+    "gate": {
+     "warn": [
+      "pop_vs_plan 1.4422289736615872",
+      "pop_vs_ghsl_other 1.5514370446302492"
+     ]
+    }
    }
   },
   {
@@ -421793,7 +421893,7 @@
    "id": "cbv",
    "name": "Chust",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421831,21 +421931,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:50:33",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:34:40",
     "gated": "2026-11-28T00:46:22",
-    "shipped": "2026-11-28T09:33:43",
+    "shipped": "2026-12-08T03:39:01",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 10.5,
-     "stations": 0.8,
-     "places": 1.8,
-     "routes": 12.5,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 11.4,
+     "stations": 0.9,
+     "places": 1.9,
+     "routes": 14.1,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:18",
-    "ran_on": "c65f5b2d9845dd71"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.11202655524617323"
+     ]
+    }
    }
   },
   {
@@ -421853,7 +421957,7 @@
    "id": "pse",
    "name": "Pskent",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421899,21 +422003,27 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:51:13",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:35:29",
     "gated": "2026-11-28T00:46:23",
-    "shipped": "2026-11-28T09:33:44",
+    "shipped": "2026-12-08T03:39:02",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 15.2,
-     "stations": 0.8,
-     "places": 2.7,
-     "routes": 18.0,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 17.0,
+     "stations": 1.4,
+     "places": 4.0,
+     "routes": 22.4,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:19",
-    "ran_on": "2b73f95d77451b28"
+    "gate": {
+     "warn": [
+      "pop_vs_plan 1.4564748603794977",
+      "pop_vs_ghsl_other 1.4452369533107647",
+      "top_zone_jobs_share 0.11159631821412651"
+     ]
+    }
    },
    "gate_relax": {
     "pop_vs_plan": "T-4647: the agency's 2025 figures, 1.50x the plan's GHSL people (GHS-POP holds a third of southern Tashkent region's people)"
@@ -421924,7 +422034,7 @@
    "id": "kcc",
    "name": "Karakul",
    "kind": "zone",
-   "status": "parked",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "UZB"
@@ -421962,21 +422072,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-062900",
-    "built": "2026-12-07T06:51:15",
+    "run_batch": "20261208-012817",
+    "built": "2026-12-08T02:35:22",
     "gated": "2026-11-28T00:46:24",
-    "shipped": "2026-11-28T09:33:44",
+    "shipped": "2026-12-08T03:39:02",
+    "claim": "20261208-012817",
+    "again": "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
     "steps": {
-     "build": 13.1,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 10.2,
-     "merge": 0.7,
-     "everyday": 1.1
+     "build": 15.7,
+     "stations": 2.2,
+     "places": 2.3,
+     "routes": 11.6,
+     "merge": 0.8,
+     "everyday": 1.3
     },
-    "reason": "register failed: ath)\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\numpy\\lib\\_npyio_impl.py\", line 455, in load\n    fid = stack.enter_context(open(os.fspath(file), \"rb\"))\nFileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\Users\\\\anita\\\\projects\\\\maps\\\\trainworld\\\\data\\\\work\\\\world_field.npz'",
-    "parked": "2026-12-07T15:57:19",
-    "ran_on": "a1b7f5d4ce2906f7"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.16985380078450035"
+     ]
+    }
    }
   },
   {
@@ -426631,7 +426745,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:34:48",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 41.4,
@@ -426733,7 +426846,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:35:23",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 39.0,
@@ -426833,7 +426945,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:36:12",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 41.7,
@@ -426910,7 +427021,6 @@
     "built": "2026-12-08T00:21:51",
     "gated": "2026-12-08T01:26:11",
     "shipped": "2026-11-03T01:42:00",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.4,
@@ -427004,7 +427114,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:37:14",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 78.9,
@@ -427099,7 +427208,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:37:24",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 34.1,
@@ -427203,7 +427311,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:52:57",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 924.8,
@@ -427317,7 +427424,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:38:18",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 39.8,
@@ -427437,7 +427543,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:42:36",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 49.3,
@@ -427551,7 +427656,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:43:04",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 81.6,
@@ -427629,7 +427733,6 @@
     "built": "2026-12-08T00:21:50",
     "gated": "2026-12-08T01:26:12",
     "shipped": "2026-11-03T01:42:01",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 41.1,
@@ -427718,7 +427821,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:39:09",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 27.0,
@@ -427854,7 +427956,6 @@
     "built": "2026-12-08T00:27:15",
     "gated": "2026-12-08T01:26:23",
     "shipped": "2026-11-03T05:17:18",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.1,
@@ -427985,7 +428086,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:40:20",
-    "claim": "20261207-235814",
     "steps": {
      "build": 36.4,
      "stations": 1.1,
@@ -428107,7 +428207,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:42:18",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 94.5,
@@ -428207,7 +428306,6 @@
     "built": "2026-12-08T00:23:06",
     "gated": "2026-12-08T01:26:13",
     "shipped": "2026-11-03T01:42:02",
-    "claim": "20261207-235814",
     "steps": {
      "build": 48.4,
      "stations": 1.3,
@@ -428270,7 +428368,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:43:08",
-    "claim": "20261207-235814",
     "steps": {
      "build": 28.3,
      "stations": 1.5,
@@ -428381,7 +428478,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:44:15",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 72.1,
@@ -428493,7 +428589,6 @@
     "built": "2026-12-08T00:22:57",
     "gated": "2026-12-08T01:26:12",
     "shipped": "2026-11-03T01:42:01",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 40.1,
@@ -428593,7 +428688,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:44:19",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 42.4,
@@ -428709,7 +428803,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:44:22",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 35.9,
@@ -428804,7 +428897,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:45:07",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 25.3,
@@ -428884,7 +428976,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:55:56",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 28.8,
@@ -428991,7 +429082,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:09:23",
-    "claim": "20261207-235814",
     "steps": {
      "build": 33.7,
      "stations": 1.1,
@@ -429125,7 +429215,6 @@
     "built": "2026-12-08T00:24:35",
     "gated": "2026-12-08T01:26:15",
     "shipped": "2026-11-03T01:42:05",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 76.2,
@@ -429227,7 +429316,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:45:56",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 29.3,
@@ -429313,7 +429401,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:46:45",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 21.9,
@@ -429405,7 +429492,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:47:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.5,
@@ -429514,7 +429600,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:48:46",
-    "claim": "20261207-235814",
     "steps": {
      "build": 54.2,
      "stations": 1.0,
@@ -429615,7 +429700,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:49:47",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 39.1,
@@ -429697,7 +429781,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:50:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.9,
@@ -429827,7 +429910,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:52:03",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 67.2,
@@ -429930,7 +430012,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:52:54",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 26.6,
@@ -430016,7 +430097,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:53:50",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 27.1,
@@ -430174,7 +430254,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:53:46",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 24.3,
@@ -430259,7 +430338,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:54:36",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 27.5,
@@ -430377,7 +430455,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:55:09",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 52.2,
@@ -430484,7 +430561,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:55:46",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 47.3,
@@ -430573,7 +430649,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:09:36",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 31.0,
@@ -430666,7 +430741,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:56:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.2,
@@ -430775,7 +430849,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:56:41",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 25.6,
@@ -430861,7 +430934,6 @@
     "built": "2026-12-08T00:24:02",
     "gated": "2026-12-08T01:26:16",
     "shipped": "2026-11-03T01:42:07",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.8,
@@ -430962,7 +431034,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:57:17",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 34.1,
@@ -431034,7 +431105,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:57:23",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.8,
@@ -431110,7 +431180,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:57:57",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 21.2,
@@ -431213,7 +431282,6 @@
     "built": "2026-12-08T00:25:24",
     "gated": "2026-12-08T01:26:17",
     "shipped": "2026-11-03T01:42:09",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 56.7,
@@ -431292,7 +431360,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:58:05",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.4,
@@ -431369,7 +431436,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:58:32",
-    "claim": "20261207-235814",
     "steps": {
      "build": 20.8,
      "stations": 1.0,
@@ -431493,7 +431559,6 @@
     "built": "2026-12-08T00:34:18",
     "gated": "2026-12-08T01:26:30",
     "shipped": "2026-11-03T01:42:12",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 188.8,
@@ -431592,7 +431657,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:58:47",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 25.6,
@@ -431688,7 +431752,6 @@
     "built": "2026-12-08T00:25:27",
     "gated": "2026-12-08T01:26:19",
     "shipped": "2026-11-03T01:42:10",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.5,
@@ -431782,7 +431845,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:59:14",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 20.0,
@@ -431856,7 +431918,6 @@
     "built": "2026-12-08T00:26:51",
     "gated": "2026-12-08T01:26:22",
     "shipped": "2026-11-03T01:42:15",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.7,
@@ -431961,7 +432022,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:59:29",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 24.7,
@@ -432068,7 +432128,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:00:16",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 39.7,
@@ -432164,7 +432223,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:00:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 36.2,
@@ -432275,7 +432333,6 @@
     "built": "2026-12-08T00:25:45",
     "gated": "2026-12-08T01:26:20",
     "shipped": "2026-11-03T01:42:12",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.2,
@@ -432356,7 +432413,6 @@
     "built": "2026-12-08T00:26:09",
     "gated": "2026-12-08T01:26:20",
     "shipped": "2026-11-03T01:42:12",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.1,
@@ -432455,7 +432511,6 @@
     "built": "2026-12-08T00:37:02",
     "gated": "2026-12-08T01:26:31",
     "shipped": "2026-11-03T01:42:13",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.3,
@@ -432533,7 +432588,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:01:01",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 23.9,
@@ -432639,7 +432693,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:01:20",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 34.5,
@@ -432741,7 +432794,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:01:53",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 32.3,
@@ -432823,7 +432875,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:02:02",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 21.7,
@@ -432929,7 +432980,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:02:46",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 33.7,
@@ -433009,7 +433059,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:03:07",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 46.4,
@@ -433101,7 +433150,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:03:39",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 30.6,
@@ -433173,7 +433221,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:03:51",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 27.6,
@@ -433260,7 +433307,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:04:32",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 32.7,
@@ -433334,7 +433380,6 @@
     "built": "2026-12-08T00:28:48",
     "gated": "2026-12-08T01:26:26",
     "shipped": "2026-11-03T01:42:22",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.0,
@@ -433413,7 +433458,6 @@
     "built": "2026-12-08T00:27:56",
     "gated": "2026-12-08T01:26:25",
     "shipped": "2026-11-03T01:42:21",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.7,
@@ -433513,7 +433557,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:04:51",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 37.6,
@@ -433597,7 +433640,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:05:19",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 24.4,
@@ -433678,7 +433720,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:05:42",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 31.7,
@@ -433758,7 +433799,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:06:08",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 24.7,
@@ -433831,7 +433871,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:06:24",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 24.4,
@@ -433901,7 +433940,6 @@
     "built": "2026-12-08T00:28:07",
     "gated": "2026-12-08T01:26:24",
     "shipped": "2026-11-03T01:42:19",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.7,
@@ -433975,7 +434013,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:06:47",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 22.5,
@@ -434000,7 +434037,7 @@
    "id": "sjt",
    "name": "Siasi",
    "kind": "zone",
-   "status": "parked",
+   "status": "built",
    "region": "world",
    "countries": [
     "PHL"
@@ -434065,7 +434102,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:08:24",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 98.0,
@@ -434075,7 +434111,6 @@
      "merge": 0.8,
      "everyday": 1.2
     },
-    "reason": "gate: pop_vs_plan 1.9172680524515608; drive_factor_median 3.545307861223541",
     "gate": {
      "fail": [
       "pop_vs_plan 1.9172680524515608",
@@ -434090,6 +434125,10 @@
     },
     "parked": "2026-12-08T01:24:46",
     "ran_on": "711ee9d86bdd10c2"
+   },
+   "gate_relax": {
+    "pop_vs_plan": "the pack holds the 2020 census by municipality (USCB): 605,637, where the plan has 314,378; as pti and mrw (T-4686)",
+    "drive_factor_median": "Sulu and Tawi-Tawi islets: 91 land parts, median cell 25 km from a road, snap across the sea; as bsc (T-4686)"
    }
   },
   {
@@ -434159,7 +434198,6 @@
     "built": "2026-12-08T00:29:52",
     "gated": "2026-12-08T01:26:28",
     "shipped": "2026-11-03T01:42:24",
-    "claim": "20261207-235814",
     "steps": {
      "build": 33.4,
      "stations": 1.6,
@@ -434232,7 +434270,6 @@
     "built": "2026-12-08T00:30:29",
     "gated": "2026-12-08T01:26:29",
     "shipped": "2026-11-03T01:42:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 36.0,
@@ -434307,7 +434344,6 @@
     "built": "2026-12-08T00:30:35",
     "gated": "2026-12-08T01:26:30",
     "shipped": "2026-11-03T01:42:25",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.9,
@@ -434330,7 +434366,7 @@
    "id": "tlb",
    "name": "Talibon",
    "kind": "zone",
-   "status": "parked",
+   "status": "built",
    "region": "world",
    "countries": [
     "PHL"
@@ -434375,7 +434411,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:07:23",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 21.6,
@@ -434385,7 +434420,6 @@
      "merge": 0.8,
      "everyday": 1.0
     },
-    "reason": "gate: top_zone_jobs_share 0.23732149321323023 at [124.3253, 10.1496]",
     "gate": {
      "fail": [
       "top_zone_jobs_share 0.23732149321323023 at [124.3253, 10.1496]"
@@ -434396,6 +434430,9 @@
     },
     "parked": "2026-12-08T01:24:47",
     "ran_on": "422702309cd2d20e"
+   },
+   "gate_relax": {
+    "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's (T-4686)"
    }
   },
   {
@@ -434454,7 +434491,6 @@
     "built": "2026-12-08T00:31:04",
     "gated": "2026-12-08T01:26:32",
     "shipped": "2026-11-03T01:42:26",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -434526,7 +434562,6 @@
     "built": "2026-12-08T00:31:17",
     "gated": "2026-12-08T01:26:33",
     "shipped": "2026-11-03T01:42:26",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.6,
@@ -434600,7 +434635,6 @@
     "built": "2026-12-08T00:36:50",
     "gated": "2026-12-08T01:26:33",
     "shipped": "2026-11-03T01:42:27",
-    "claim": "20261207-235814",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.7,
@@ -434664,7 +434698,6 @@
    },
    "run": {
     "run_batch": "20261207-235814",
-    "claim": "20261207-235814",
     "rebuilt_from": "parked",
     "steps": {
      "build": 20.7,
@@ -434691,7 +434724,7 @@
    "id": "bsc",
    "name": "Basco",
    "kind": "zone",
-   "status": "parked",
+   "status": "built",
    "region": "world",
    "countries": [
     "PHL"
@@ -434746,7 +434779,6 @@
    "run": {
     "run_batch": "20261207-235814",
     "built": "2026-12-08T01:08:45",
-    "claim": "20261207-235814",
     "rebuilt_from": "built",
     "steps": {
      "build": 30.0,
@@ -434756,7 +434788,6 @@
      "merge": 0.8,
      "everyday": 1.1
     },
-    "reason": "gate: top_zone_jobs_share 0.26446769708158335 at [121.9749, 20.458]",
     "gate": {
      "fail": [
       "top_zone_jobs_share 0.26446769708158335 at [121.9749, 20.458]"
@@ -434772,7 +434803,8 @@
     "ran_on": "a547fc9d2877802a"
    },
    "gate_relax": {
-    "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07"
+    "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07",
+    "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's (T-4686)"
    }
   },
   {

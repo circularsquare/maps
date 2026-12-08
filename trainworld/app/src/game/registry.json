@@ -36130,6 +36130,150 @@
       {
         "name": "Basco",
         "regionName": "Basco region"
+      },
+      {
+        "name": "Tashkent",
+        "regionName": "Tashkent region"
+      },
+      {
+        "name": "Sharof Rashidov",
+        "regionName": "Sharof Rashidov region"
+      },
+      {
+        "name": "Andijan",
+        "regionName": "Andijan region"
+      },
+      {
+        "name": "Denau",
+        "regionName": "Denau region"
+      },
+      {
+        "name": "Urgench",
+        "regionName": "Urgench region"
+      },
+      {
+        "name": "Yangikurgan",
+        "regionName": "Yangikurgan region"
+      },
+      {
+        "name": "Namangan",
+        "regionName": "Namangan region"
+      },
+      {
+        "name": "Samarkand",
+        "regionName": "Samarkand region"
+      },
+      {
+        "name": "Sirdarya",
+        "regionName": "Sirdarya region"
+      },
+      {
+        "name": "Shakhrixan",
+        "regionName": "Shakhrixan region"
+      },
+      {
+        "name": "Kamashi",
+        "regionName": "Kamashi region"
+      },
+      {
+        "name": "Kurgantepa",
+        "regionName": "Kurgantepa region"
+      },
+      {
+        "name": "Khatirchi",
+        "regionName": "Khatirchi region"
+      },
+      {
+        "name": "Chirakchi",
+        "regionName": "Chirakchi region"
+      },
+      {
+        "name": "Gijduvan",
+        "regionName": "Gijduvan region"
+      },
+      {
+        "name": "Kushtepa",
+        "regionName": "Kushtepa region"
+      },
+      {
+        "name": "Kasan",
+        "regionName": "Kasan region"
+      },
+      {
+        "name": "Termez",
+        "regionName": "Termez region"
+      },
+      {
+        "name": "Buvayda",
+        "regionName": "Buvayda region"
+      },
+      {
+        "name": "Turtkul",
+        "regionName": "Turtkul region"
+      },
+      {
+        "name": "Fergana",
+        "regionName": "Fergana region"
+      },
+      {
+        "name": "Bukhara",
+        "regionName": "Bukhara region"
+      },
+      {
+        "name": "Payarik",
+        "regionName": "Payarik region"
+      },
+      {
+        "name": "Nukus",
+        "regionName": "Nukus region"
+      },
+      {
+        "name": "Altiarik",
+        "regionName": "Altiarik region"
+      },
+      {
+        "name": "Besharik",
+        "regionName": "Besharik region"
+      },
+      {
+        "name": "Karshi",
+        "regionName": "Karshi region"
+      },
+      {
+        "name": "Pastdargom",
+        "regionName": "Pastdargom region"
+      },
+      {
+        "name": "Kattakurgan",
+        "regionName": "Kattakurgan region"
+      },
+      {
+        "name": "Urgut",
+        "regionName": "Urgut region"
+      },
+      {
+        "name": "Khanka",
+        "regionName": "Khanka region"
+      },
+      {
+        "name": "Sherabad",
+        "regionName": "Sherabad region"
+      },
+      {
+        "name": "Akhangaran",
+        "regionName": "Akhangaran region"
+      },
+      {
+        "name": "Chust",
+        "regionName": "Chust region"
+      },
+      {
+        "name": "Pskent",
+        "regionName": "Pskent region"
+      },
+      {
+        "name": "Karakul",
+        "regionName": "Karakul region"
       }
     ],
     "rule": {
@@ -159493,7 +159637,9 @@
         11.082
       ],
       "place": 8930,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 10551825.0,
+      "realm": "visayas"
     },
     {
       "id": "dav",
@@ -159516,7 +159662,9 @@
         7.896
       ],
       "place": 8931,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 6356882.0,
+      "realm": "mindanao"
     },
     {
       "id": "gel",
@@ -159540,7 +159688,9 @@
         6.559
       ],
       "place": 8932,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3849859.0,
+      "realm": "mindanao"
     },
     {
       "id": "bco",
@@ -159564,7 +159714,9 @@
         10.876
       ],
       "place": 8933,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3482325.0,
+      "realm": "visayas"
     },
     {
       "id": "lop",
@@ -159588,7 +159740,9 @@
         14.264
       ],
       "place": 8934,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2985568.0,
+      "realm": "luzon"
     },
     {
       "id": "tot",
@@ -159612,7 +159766,9 @@
         11.542
       ],
       "place": 8935,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3357655.0,
+      "realm": "visayas"
     },
     {
       "id": "smg",
@@ -159636,7 +159792,9 @@
         15.653
       ],
       "place": 8936,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3876063.0,
+      "realm": "luzon"
     },
     {
       "id": "klb",
@@ -159660,7 +159818,9 @@
         12.981
       ],
       "place": 8937,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2860316.0,
+      "realm": "visayas"
     },
     {
       "id": "ctf",
@@ -159684,7 +159844,9 @@
         7.5
       ],
       "place": 8938,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2114348.0,
+      "realm": "mindanao"
     },
     {
       "id": "nab",
@@ -159708,7 +159870,9 @@
         14.367
       ],
       "place": 8939,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2709389.0,
+      "realm": "luzon"
     },
     {
       "id": "lay",
@@ -159732,7 +159896,9 @@
         14.117
       ],
       "place": 8940,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1987569.0,
+      "realm": "luzon"
     },
     {
       "id": "mai",
@@ -159755,7 +159921,9 @@
         15.035
       ],
       "place": 8941,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 75288707.0,
+      "realm": "luzon"
     },
     {
       "id": "oza",
@@ -159779,7 +159947,9 @@
         8.689
       ],
       "place": 8942,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1817359.0,
+      "realm": "mindanao"
     },
     {
       "id": "loy",
@@ -159803,7 +159973,9 @@
         18.67
       ],
       "place": 8943,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1839695.0,
+      "realm": "luzon"
     },
     {
       "id": "ctd",
@@ -159827,7 +159999,9 @@
         7.019
       ],
       "place": 8944,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1874845.0,
+      "realm": "mindanao"
     },
     {
       "id": "tna",
@@ -159851,7 +160025,9 @@
         14.749
       ],
       "place": 8945,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1905925.0,
+      "realm": "luzon"
     },
     {
       "id": "cdi",
@@ -159875,7 +160051,9 @@
         11.063
       ],
       "place": 8946,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1911436.0,
+      "realm": "visayas"
     },
     {
       "id": "mrw",
@@ -159899,7 +160077,9 @@
         8.182
       ],
       "place": 8947,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3399985.0,
+      "realm": "mindanao"
     },
     {
       "id": "kpa",
@@ -159923,7 +160103,9 @@
         8.194
       ],
       "place": 8948,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1565378.0,
+      "realm": "mindanao"
     },
     {
       "id": "ctn",
@@ -159947,7 +160129,9 @@
         7.47
       ],
       "place": 8949,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1203179.0,
+      "realm": "mindanao"
     },
     {
       "id": "dum",
@@ -159971,7 +160155,9 @@
         9.498
       ],
       "place": 8950,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1383126.0,
+      "realm": "visayas"
     },
     {
       "id": "ctl",
@@ -159995,7 +160181,9 @@
         10.092
       ],
       "place": 8951,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1511097.0,
+      "realm": "visayas"
     },
     {
       "id": "ler",
@@ -160019,7 +160207,9 @@
         14.11
       ],
       "place": 8952,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1502481.0,
+      "realm": "luzon"
     },
     {
       "id": "ctg",
@@ -160043,7 +160233,9 @@
         14.851
       ],
       "place": 8953,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1864363.0,
+      "realm": "luzon"
     },
     {
       "id": "dag",
@@ -160067,7 +160259,9 @@
         10.257
       ],
       "place": 8954,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 848928.0,
+      "realm": "visayas"
     },
     {
       "id": "mli",
@@ -160091,7 +160285,9 @@
         6.535
       ],
       "place": 8955,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 719897.0,
+      "realm": "mindanao"
     },
     {
       "id": "brl",
@@ -160115,7 +160311,9 @@
         10.206
       ],
       "place": 8956,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 630590.0,
+      "realm": "visayas"
     },
     {
       "id": "sui",
@@ -160139,7 +160337,9 @@
         10.49
       ],
       "place": 8957,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1912994.0,
+      "realm": "mindanao"
     },
     {
       "id": "cts",
@@ -160163,7 +160363,9 @@
         17.136
       ],
       "place": 8958,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1807567.0,
+      "realm": "luzon"
     },
     {
       "id": "siq",
@@ -160187,7 +160389,9 @@
         9.32
       ],
       "place": 8959,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 300171.0,
+      "realm": "visayas"
     },
     {
       "id": "pll",
@@ -160211,7 +160415,9 @@
         15.077
       ],
       "place": 8960,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 245728.0,
+      "realm": "luzon"
     },
     {
       "id": "sfe",
@@ -160235,7 +160441,9 @@
         12.524
       ],
       "place": 8961,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 175806.0,
+      "realm": "luzon"
     },
     {
       "id": "spb",
@@ -160259,7 +160467,9 @@
         14.324
       ],
       "place": 8962,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3605087.0,
+      "realm": "luzon"
     },
     {
       "id": "lpa",
@@ -160283,7 +160493,9 @@
         14.175
       ],
       "place": 8963,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3607886.0,
+      "realm": "luzon"
     },
     {
       "id": "cyt",
@@ -160307,7 +160519,9 @@
         16.152
       ],
       "place": 8964,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 4976949.0,
+      "realm": "luzon"
     },
     {
       "id": "dgu",
@@ -160331,7 +160545,9 @@
         16.505
       ],
       "place": 8965,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 4360947.0,
+      "realm": "luzon"
     },
     {
       "id": "cby",
@@ -160355,7 +160571,9 @@
         16.528
       ],
       "place": 8966,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3956426.0,
+      "realm": "luzon"
     },
     {
       "id": "cgy",
@@ -160379,7 +160597,9 @@
         8.643
       ],
       "place": 8967,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 4003281.0,
+      "realm": "mindanao"
     },
     {
       "id": "cya",
@@ -160403,7 +160623,9 @@
         8.083
       ],
       "place": 8968,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3748835.0,
+      "realm": "mindanao"
     },
     {
       "id": "cys",
@@ -160427,7 +160649,9 @@
         17.161
       ],
       "place": 8969,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3629959.0,
+      "realm": "luzon"
     },
     {
       "id": "pgd",
@@ -160451,7 +160675,9 @@
         8.13
       ],
       "place": 8970,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3397339.0,
+      "realm": "mindanao"
     },
     {
       "id": "jol",
@@ -160475,7 +160701,9 @@
         6.927
       ],
       "place": 8971,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3851778.0,
+      "realm": "mindanao"
     },
     {
       "id": "cyv",
@@ -160499,7 +160727,9 @@
         8.355
       ],
       "place": 8972,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3331458.0,
+      "realm": "mindanao"
     },
     {
       "id": "bgc",
@@ -160523,7 +160753,9 @@
         17.268
       ],
       "place": 8973,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3356463.0,
+      "realm": "luzon"
     },
     {
       "id": "orm",
@@ -160547,7 +160779,9 @@
         12.103
       ],
       "place": 8974,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3083344.0,
+      "realm": "visayas"
     },
     {
       "id": "zmb",
@@ -160571,7 +160805,9 @@
         7.515
       ],
       "place": 8975,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3013799.0,
+      "realm": "mindanao"
     },
     {
       "id": "btu",
@@ -160595,7 +160831,9 @@
         9.557
       ],
       "place": 8976,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3107682.0,
+      "realm": "mindanao"
     },
     {
       "id": "pty",
@@ -160619,7 +160857,9 @@
         12.389
       ],
       "place": 8977,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3421871.0,
+      "realm": "luzon"
     },
     {
       "id": "cyb",
@@ -160643,7 +160883,9 @@
         8.901
       ],
       "place": 8978,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2944722.0,
+      "realm": "mindanao"
     },
     {
       "id": "tge",
@@ -160667,7 +160909,9 @@
         18.424
       ],
       "place": 8979,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3097721.0,
+      "realm": "luzon"
     },
     {
       "id": "cyu",
@@ -160691,7 +160935,9 @@
         16.217
       ],
       "place": 8980,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3109610.0,
+      "realm": "luzon"
     },
     {
       "id": "ngc",
@@ -160715,7 +160961,9 @@
         14.148
       ],
       "place": 8981,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2880260.0,
+      "realm": "luzon"
     },
     {
       "id": "cyk",
@@ -160739,7 +160987,9 @@
         6.775
       ],
       "place": 8982,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2831295.0,
+      "realm": "mindanao"
     },
     {
       "id": "oto",
@@ -160763,7 +161013,9 @@
         11.377
       ],
       "place": 8983,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1471145.0,
+      "realm": "visayas"
     },
     {
       "id": "tcb",
@@ -160787,7 +161039,9 @@
         11.819
       ],
       "place": 8984,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2483322.0,
+      "realm": "visayas"
     },
     {
       "id": "cyc",
@@ -160811,7 +161065,9 @@
         13.918
       ],
       "place": 8985,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2566648.0,
+      "realm": "luzon"
     },
     {
       "id": "cyx",
@@ -160835,7 +161091,9 @@
         13.542
       ],
       "place": 8986,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2022205.0,
+      "realm": "luzon"
     },
     {
       "id": "cyg",
@@ -160859,7 +161117,9 @@
         12.705
       ],
       "place": 8987,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2400909.0,
+      "realm": "visayas"
     },
     {
       "id": "cyp",
@@ -160883,7 +161143,9 @@
         11.255
       ],
       "place": 8988,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2467831.0,
+      "realm": "visayas"
     },
     {
       "id": "ssy",
@@ -160907,7 +161169,9 @@
         16.02
       ],
       "place": 8989,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2443020.0,
+      "realm": "luzon"
     },
     {
       "id": "vga",
@@ -160931,7 +161195,9 @@
         17.879
       ],
       "place": 8990,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2418106.0,
+      "realm": "luzon"
     },
     {
       "id": "bgy",
@@ -160955,7 +161221,9 @@
         10.614
       ],
       "place": 8991,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2551306.0,
+      "realm": "visayas"
     },
     {
       "id": "lty",
@@ -160979,7 +161247,9 @@
         14.114
       ],
       "place": 8992,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2990888.0,
+      "realm": "luzon"
     },
     {
       "id": "dil",
@@ -161003,7 +161273,9 @@
         8.746
       ],
       "place": 8993,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2655679.0,
+      "realm": "mindanao"
     },
     {
       "id": "rxs",
@@ -161027,7 +161299,9 @@
         11.664
       ],
       "place": 8994,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3778922.0,
+      "realm": "visayas"
     },
     {
       "id": "cfm",
@@ -161051,7 +161325,9 @@
         13.192
       ],
       "place": 8995,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2563767.0,
+      "realm": "luzon"
     },
     {
       "id": "dtx",
@@ -161075,7 +161351,9 @@
         14.513
       ],
       "place": 8996,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1801065.0,
+      "realm": "luzon"
     },
     {
       "id": "iln",
@@ -161099,7 +161377,9 @@
         8.434
       ],
       "place": 8997,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2114206.0,
+      "realm": "mindanao"
     },
     {
       "id": "dtu",
@@ -161123,7 +161403,9 @@
         7.259
       ],
       "place": 8998,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2320457.0,
+      "realm": "mindanao"
     },
     {
       "id": "ilc",
@@ -161147,7 +161429,9 @@
         10.963
       ],
       "place": 8999,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3957684.0,
+      "realm": "visayas"
     },
     {
       "id": "bts",
@@ -161171,7 +161455,9 @@
         13.889
       ],
       "place": 9000,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2217529.0,
+      "realm": "luzon"
     },
     {
       "id": "msp",
@@ -161195,7 +161481,9 @@
         7.674
       ],
       "place": 9001,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2104950.0,
+      "realm": "mindanao"
     },
     {
       "id": "ctw",
@@ -161219,7 +161507,9 @@
         7.472
       ],
       "place": 9002,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2073936.0,
+      "realm": "mindanao"
     },
     {
       "id": "cct",
@@ -161243,7 +161533,9 @@
         7.657
       ],
       "place": 9003,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2112153.0,
+      "realm": "mindanao"
     },
     {
       "id": "cyy",
@@ -161267,7 +161559,9 @@
         11.258
       ],
       "place": 9004,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1921391.0,
+      "realm": "visayas"
     },
     {
       "id": "ilt",
@@ -161291,7 +161585,9 @@
         17.589
       ],
       "place": 9005,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1951437.0,
+      "realm": "luzon"
     },
     {
       "id": "tgr",
@@ -161315,7 +161611,9 @@
         10.132
       ],
       "place": 9006,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1897718.0,
+      "realm": "visayas"
     },
     {
       "id": "lez",
@@ -161339,7 +161637,9 @@
         13.373
       ],
       "place": 9007,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 3929151.0,
+      "realm": "luzon"
     },
     {
       "id": "cyi",
@@ -161363,7 +161663,9 @@
         12.715
       ],
       "place": 9008,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1710341.0,
+      "realm": "visayas"
     },
     {
       "id": "cyw",
@@ -161387,7 +161689,9 @@
         9.847
       ],
       "place": 9009,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1748112.0,
+      "realm": "visayas"
     },
     {
       "id": "cyn",
@@ -161411,7 +161715,9 @@
         10.576
       ],
       "place": 9010,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1690390.0,
+      "realm": "visayas"
     },
     {
       "id": "uby",
@@ -161435,7 +161741,9 @@
         10.216
       ],
       "place": 9011,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1695238.0,
+      "realm": "visayas"
     },
     {
       "id": "cft",
@@ -161459,7 +161767,9 @@
         6.917
       ],
       "place": 9012,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1743482.0,
+      "realm": "mindanao"
     },
     {
       "id": "git",
@@ -161483,7 +161793,9 @@
         9.277
       ],
       "place": 9013,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2192095.0,
+      "realm": "mindanao"
     },
     {
       "id": "sse",
@@ -161507,7 +161819,9 @@
         12.918
       ],
       "place": 9014,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1680494.0,
+      "realm": "luzon"
     },
     {
       "id": "api",
@@ -161531,7 +161845,9 @@
         18.924
       ],
       "place": 9015,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1630652.0,
+      "realm": "luzon"
     },
     {
       "id": "ola",
@@ -161555,7 +161871,9 @@
         15.144
       ],
       "place": 9016,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1578499.0,
+      "realm": "luzon"
     },
     {
       "id": "irg",
@@ -161579,7 +161897,9 @@
         13.674
       ],
       "place": 9017,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 2420520.0,
+      "realm": "luzon"
     },
     {
       "id": "ipl",
@@ -161603,7 +161923,9 @@
         8.181
       ],
       "place": 9018,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1855959.0,
+      "realm": "mindanao"
     },
     {
       "id": "byb",
@@ -161627,7 +161949,9 @@
         16.687
       ],
       "place": 9019,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1361912.0,
+      "realm": "luzon"
     },
     {
       "id": "cfa",
@@ -161651,7 +161975,9 @@
         16.463
       ],
       "place": 9020,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1332032.0,
+      "realm": "luzon"
     },
     {
       "id": "pqu",
@@ -161675,7 +162001,9 @@
         15.881
       ],
       "place": 9021,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1311656.0,
+      "realm": "luzon"
     },
     {
       "id": "pmb",
@@ -161699,7 +162027,9 @@
         6.775
       ],
       "place": 9022,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1107817.0,
+      "realm": "mindanao"
     },
     {
       "id": "cyh",
@@ -161723,7 +162053,9 @@
         10.456
       ],
       "place": 9023,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 1043349.0,
+      "realm": "visayas"
     },
     {
       "id": "mpn",
@@ -161747,7 +162079,944 @@
         7.198
       ],
       "place": 9026,
-      "country": "PH"
+      "country": "PH",
+      "localTrips": 83087.0,
+      "realm": "mindanao"
+    },
+    {
+      "id": "tas",
+      "name": "Tashkent",
+      "origin": {
+        "lon": 69.2106,
+        "lat": 41.1947
+      },
+      "center": [
+        69.2106,
+        41.1947
+      ],
+      "zoom": 11.2,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.784,
+        40.877,
+        69.764,
+        41.713
+      ],
+      "place": 9028,
+      "country": "UZ",
+      "localTrips": 13493978.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "srv",
+      "name": "Sharof Rashidov",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.8301,
+        "lat": 40.1351
+      },
+      "center": [
+        67.8301,
+        40.1351
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.929,
+        39.466,
+        69.048,
+        40.878
+      ],
+      "place": 9029,
+      "country": "UZ",
+      "localTrips": 5181378.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "adj",
+      "name": "Andijan",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.3484,
+        "lat": 40.754
+      },
+      "center": [
+        72.3484,
+        40.754
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        72.033,
+        40.538,
+        72.617,
+        41.092
+      ],
+      "place": 9030,
+      "country": "UZ",
+      "localTrips": 3903264.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "dba",
+      "name": "Denau",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.904,
+        "lat": 38.2645
+      },
+      "center": [
+        67.904,
+        38.2645
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        67.235,
+        37.371,
+        68.429,
+        39.054
+      ],
+      "place": 9031,
+      "country": "UZ",
+      "localTrips": 4297057.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "ure",
+      "name": "Urgench",
+      "kind": "zone",
+      "origin": {
+        "lon": 60.6266,
+        "lat": 41.5644
+      },
+      "center": [
+        60.6266,
+        41.5644
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        59.713,
+        41.194,
+        60.784,
+        42.372
+      ],
+      "place": 9032,
+      "country": "UZ",
+      "localTrips": 3689373.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "ynk",
+      "name": "Yangikurgan",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.6659,
+        "lat": 41.0417
+      },
+      "center": [
+        71.6659,
+        41.0417
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        71.359,
+        40.872,
+        72.253,
+        41.573
+      ],
+      "place": 9033,
+      "country": "UZ",
+      "localTrips": 3550782.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "nmn",
+      "name": "Namangan",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.618,
+        "lat": 41.0237
+      },
+      "center": [
+        71.618,
+        41.0237
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        71.027,
+        40.622,
+        71.803,
+        41.104
+      ],
+      "place": 9034,
+      "country": "UZ",
+      "localTrips": 3059692.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "sjk",
+      "name": "Samarkand",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.0027,
+        "lat": 39.6702
+      },
+      "center": [
+        67.0027,
+        39.6702
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.567,
+        39.351,
+        67.322,
+        40.006
+      ],
+      "place": 9035,
+      "country": "UZ",
+      "localTrips": 3089838.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "sjl",
+      "name": "Sirdarya",
+      "kind": "zone",
+      "origin": {
+        "lon": 68.5054,
+        "lat": 40.8438
+      },
+      "center": [
+        68.5054,
+        40.8438
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.069,
+        40.133,
+        69.372,
+        41.099
+      ],
+      "place": 9036,
+      "country": "UZ",
+      "localTrips": 3402903.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "sxa",
+      "name": "Shakhrixan",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.0571,
+        "lat": 40.7091
+      },
+      "center": [
+        72.0571,
+        40.7091
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        71.46,
+        40.587,
+        72.444,
+        41.033
+      ],
+      "place": 9037,
+      "country": "UZ",
+      "localTrips": 2463707.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kby",
+      "name": "Kamashi",
+      "kind": "zone",
+      "origin": {
+        "lon": 66.4652,
+        "lat": 38.8059
+      },
+      "center": [
+        66.4652,
+        38.8059
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.76,
+        37.961,
+        67.709,
+        39.137
+      ],
+      "place": 9038,
+      "country": "UZ",
+      "localTrips": 2744121.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kge",
+      "name": "Kurgantepa",
+      "kind": "zone",
+      "origin": {
+        "lon": 72.644,
+        "lat": 40.718
+      },
+      "center": [
+        72.644,
+        40.718
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        72.068,
+        40.367,
+        73.239,
+        40.922
+      ],
+      "place": 9039,
+      "country": "UZ",
+      "localTrips": 2873860.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kci",
+      "name": "Khatirchi",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.6603,
+        "lat": 40.0367
+      },
+      "center": [
+        65.6603,
+        40.0367
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        64.563,
+        39.387,
+        66.802,
+        41.13
+      ],
+      "place": 9040,
+      "country": "UZ",
+      "localTrips": 2998651.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "ckc",
+      "name": "Chirakchi",
+      "kind": "zone",
+      "origin": {
+        "lon": 66.8267,
+        "lat": 39.0639
+      },
+      "center": [
+        66.8267,
+        39.0639
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.791,
+        38.803,
+        67.703,
+        39.428
+      ],
+      "place": 9041,
+      "country": "UZ",
+      "localTrips": 2500703.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "gij",
+      "name": "Gijduvan",
+      "kind": "zone",
+      "origin": {
+        "lon": 64.6846,
+        "lat": 40.0993
+      },
+      "center": [
+        64.6846,
+        40.0993
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        63.659,
+        39.829,
+        65.403,
+        40.972
+      ],
+      "place": 9042,
+      "country": "UZ",
+      "localTrips": 2109015.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "ksp",
+      "name": "Kushtepa",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.752,
+        "lat": 40.4667
+      },
+      "center": [
+        71.752,
+        40.4667
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        71.348,
+        40.384,
+        72.226,
+        40.764
+      ],
+      "place": 9043,
+      "country": "UZ",
+      "localTrips": 2637376.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kbz",
+      "name": "Kasan",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.7737,
+        "lat": 38.8593
+      },
+      "center": [
+        65.7737,
+        38.8593
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        64.272,
+        38.201,
+        66.101,
+        39.534
+      ],
+      "place": 9044,
+      "country": "UZ",
+      "localTrips": 2317095.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "trm",
+      "name": "Termez",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.2956,
+        "lat": 37.2389
+      },
+      "center": [
+        67.2956,
+        37.2389
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.543,
+        37.163,
+        67.865,
+        37.814
+      ],
+      "place": 9045,
+      "country": "UZ",
+      "localTrips": 2206416.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "bva",
+      "name": "Buvayda",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.1374,
+        "lat": 40.5564
+      },
+      "center": [
+        71.1374,
+        40.5564
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        70.619,
+        40.297,
+        71.297,
+        40.777
+      ],
+      "place": 9046,
+      "country": "UZ",
+      "localTrips": 2628517.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "ttk",
+      "name": "Turtkul",
+      "kind": "zone",
+      "origin": {
+        "lon": 61.0222,
+        "lat": 41.5464
+      },
+      "center": [
+        61.0222,
+        41.5464
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.215,
+        40.935,
+        62.476,
+        43.133
+      ],
+      "place": 9047,
+      "country": "UZ",
+      "localTrips": 2049446.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "frg",
+      "name": "Fergana",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.8456,
+        "lat": 40.3591
+      },
+      "center": [
+        71.8456,
+        40.3591
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        70.929,
+        39.856,
+        72.112,
+        40.498
+      ],
+      "place": 9048,
+      "country": "UZ",
+      "localTrips": 1995380.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "bdt",
+      "name": "Bukhara",
+      "kind": "zone",
+      "origin": {
+        "lon": 64.4304,
+        "lat": 39.7684
+      },
+      "center": [
+        64.4304,
+        39.7684
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        62.115,
+        39.274,
+        64.813,
+        41.102
+      ],
+      "place": 9049,
+      "country": "UZ",
+      "localTrips": 2600917.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "pyk",
+      "name": "Payarik",
+      "kind": "zone",
+      "origin": {
+        "lon": 66.7516,
+        "lat": 39.8757
+      },
+      "center": [
+        66.7516,
+        39.8757
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.149,
+        39.719,
+        67.1,
+        40.641
+      ],
+      "place": 9050,
+      "country": "UZ",
+      "localTrips": 2135943.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "nuk",
+      "name": "Nukus",
+      "kind": "zone",
+      "origin": {
+        "lon": 59.621,
+        "lat": 42.4603
+      },
+      "center": [
+        59.621,
+        42.4603
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        58.597,
+        42.257,
+        60.014,
+        43.419
+      ],
+      "place": 9051,
+      "country": "UZ",
+      "localTrips": 2645582.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "atx",
+      "name": "Altiarik",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.4794,
+        "lat": 40.377
+      },
+      "center": [
+        71.4794,
+        40.377
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        71.008,
+        40.268,
+        71.664,
+        40.714
+      ],
+      "place": 9052,
+      "country": "UZ",
+      "localTrips": 1845576.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "bdv",
+      "name": "Besharik",
+      "kind": "zone",
+      "origin": {
+        "lon": 70.6108,
+        "lat": 40.4398
+      },
+      "center": [
+        70.6108,
+        40.4398
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        70.304,
+        40.159,
+        71.064,
+        40.652
+      ],
+      "place": 9053,
+      "country": "UZ",
+      "localTrips": 1541873.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kca",
+      "name": "Karshi",
+      "kind": "zone",
+      "origin": {
+        "lon": 65.7933,
+        "lat": 38.8326
+      },
+      "center": [
+        65.7933,
+        38.8326
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.116,
+        38.231,
+        66.096,
+        38.964
+      ],
+      "place": 9054,
+      "country": "UZ",
+      "localTrips": 1514378.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "psd",
+      "name": "Pastdargom",
+      "kind": "zone",
+      "origin": {
+        "lon": 66.6657,
+        "lat": 39.7148
+      },
+      "center": [
+        66.6657,
+        39.7148
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.191,
+        39.256,
+        66.895,
+        39.875
+      ],
+      "place": 9055,
+      "country": "UZ",
+      "localTrips": 1244951.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kku",
+      "name": "Kattakurgan",
+      "kind": "zone",
+      "origin": {
+        "lon": 66.2503,
+        "lat": 39.9025
+      },
+      "center": [
+        66.2503,
+        39.9025
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        65.168,
+        39.572,
+        66.515,
+        40.276
+      ],
+      "place": 9056,
+      "country": "UZ",
+      "localTrips": 1534936.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "urt",
+      "name": "Urgut",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.2385,
+        "lat": 39.4203
+      },
+      "center": [
+        67.2385,
+        39.4203
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.836,
+        39.212,
+        67.548,
+        39.642
+      ],
+      "place": 9057,
+      "country": "UZ",
+      "localTrips": 1815004.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kcb",
+      "name": "Khanka",
+      "kind": "zone",
+      "origin": {
+        "lon": 60.7886,
+        "lat": 41.4742
+      },
+      "center": [
+        60.7886,
+        41.4742
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        60.353,
+        40.532,
+        62.443,
+        41.561
+      ],
+      "place": 9058,
+      "country": "UZ",
+      "localTrips": 1767946.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "sjm",
+      "name": "Sherabad",
+      "kind": "zone",
+      "origin": {
+        "lon": 67.0085,
+        "lat": 37.6715
+      },
+      "center": [
+        67.0085,
+        37.6715
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        66.47,
+        37.329,
+        67.543,
+        38.578
+      ],
+      "place": 9059,
+      "country": "UZ",
+      "localTrips": 1587922.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "akn",
+      "name": "Akhangaran",
+      "kind": "zone",
+      "origin": {
+        "lon": 70.0843,
+        "lat": 41.0057
+      },
+      "center": [
+        70.0843,
+        41.0057
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        69.39,
+        40.681,
+        71.293,
+        42.314
+      ],
+      "place": 9060,
+      "country": "UZ",
+      "localTrips": 1936415.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "cbv",
+      "name": "Chust",
+      "kind": "zone",
+      "origin": {
+        "lon": 71.2312,
+        "lat": 40.9967
+      },
+      "center": [
+        71.2312,
+        40.9967
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        70.363,
+        40.666,
+        71.423,
+        41.49
+      ],
+      "place": 9061,
+      "country": "UZ",
+      "localTrips": 1449490.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "pse",
+      "name": "Pskent",
+      "kind": "zone",
+      "origin": {
+        "lon": 69.609,
+        "lat": 40.8438
+      },
+      "center": [
+        69.609,
+        40.8438
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        68.586,
+        40.538,
+        69.845,
+        41.158
+      ],
+      "place": 9062,
+      "country": "UZ",
+      "localTrips": 1634867.0,
+      "realm": "central-asia"
+    },
+    {
+      "id": "kcc",
+      "name": "Karakul",
+      "kind": "zone",
+      "origin": {
+        "lon": 63.8526,
+        "lat": 39.5006
+      },
+      "center": [
+        63.8526,
+        39.5006
+      ],
+      "zoom": 10.5,
+      "utcOffset": 5,
+      "market": -1,
+      "box": [
+        62.333,
+        38.941,
+        64.658,
+        40.406
+      ],
+      "place": 9063,
+      "country": "UZ",
+      "localTrips": 639764.0,
+      "realm": "central-asia"
     }
   ]
 }
