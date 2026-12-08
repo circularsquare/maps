@@ -93,7 +93,7 @@ assert(kFrom > 0 && kTo > kFrom && STROKE_VS.includes("bandWidth(lineK, bandOut)
 const lineKOf = new Function("env", `with (env) {\n${STROKE_VS.slice(kFrom, kTo).replace(/^\s*(bool|float)\s+/gm, "let ")}\nreturn lineK;\n}`) as (env: object) => number;
 for (const [tram, hsr] of [[false, false], [true, false], [false, true]]) {
   for (const lfd of [0, 1]) {
-    const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, lfd, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
+    const env = (traffic: number) => ({ mix: (a: number, b: number, t: number) => a + (b - a) * t, u_kind: 1, u_band_traffic: traffic, tram, hsr, turnback: false, tw: tram ? TRAM_WIDTH : 1, lfd, bpShape: false, u_lanes: { z: 0 }, u_hsr: { x: HSR_WIDTH[0][1] } });
     assert(lineKOf(env(1)) === 1, `a Traffic view line is its riders' width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
     assert(lineKOf(env(0)) !== 1, `the Line view keeps its track kind's width (tram ${tram}, high speed ${hsr}, double ${lfd})`);
   }

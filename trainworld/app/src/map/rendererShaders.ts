@@ -22,13 +22,10 @@ import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 export const TRAM_WIDTH = 0.75;
 const TRAM_DOT = 0.7;
 /** T-3136 (Anita: "we should draw double track a bit thicker, and single a bit thinner"): rail track's
- * width as a share of a line's, single and double, so the two read apart zoomed out. Double eases back to 1
- * as its two tracks grow apart (`u_lanes.z`), and single with it, so close in nothing changes. */
+ * width as a share of a line's, single and double (a bundle's or crossover's track too), so the two read apart
+ * zoomed out. Blueprint and ghost ease back to 1 as double's two tracks grow apart (`u_lanes.z`); built track
+ * and the lines on it keep theirs at every zoom (T-5733, T-5750), so a line only ever widens as you zoom in. */
 export const SINGLE_WIDTH = 0.71, DOUBLE_WIDTH = 1.24;
-/** T-5733: built rail track and the lines on it, whatever the piece's track count and at every zoom, as a share of
- * a line's width: double's, as lines on double track were drawn in 0.4.7 (Anita: "as thick as live"). It does not
- * ease back as the tracks part, so a line only ever widens as you zoom in (the pair's width takes over past it). */
-export const BUILT_WIDTH = DOUBLE_WIDTH;
 /** Zoomed far out every stroke is at least a pixel wide; double track's least is this many (device px), so
  * the two still differ where both would be at the floor. */
 const DOUBLE_FLOOR_PX = 2.0;
@@ -280,19 +277,20 @@ void main() {
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
   bool bpShape = bpTrack || bpLine || ghost;
-  // T-4704, T-5068: one track of a piece drawn track by track: ghost/bp track takes double's width
-  // scale and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px.
-  // T-5130, T-5265, T-5733: every built rail stroke, bare track or line, takes BUILT_WIDTH whatever its piece's
-  // track count and the zoom, so in every view a line or track keeps one width from single onto double,
-  // a bundle or a crossover (only its tracks' spacing G widens a bundle).
+  // T-4704, T-5068: one track of a piece drawn track by track (a bundle's, a crossover's) takes double's width
+  // scale (and, ghost/bp, its pixel floor far out), so neighbouring tracks meet smoothly around G = 4 px.
+  // T-5733, T-5750: a built rail stroke, bare track or line, takes single's or double's scale by its piece and
+  // never eases back with zoom (Anita: "would be nice if single track stays thinner"), so a line only widens
+  // as you zoom in; Level/Speed/Profit track takes the same scale as Line view's lines.
   bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
   bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
-  float lfd = bpShape ? (member ? 1.0 : lfw) : 0.0;
+  float lfd = member ? 1.0 : lfw;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  float tk = tram || turnback || trafficLine ? 1.0 : bpShape ? mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z) : ${BUILT_WIDTH.toFixed(2)};
+  float tkShape = mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd);
+  float tk = tram || turnback || trafficLine ? 1.0 : bpShape ? mix(tkShape, 1.0, u_lanes.z) : tkShape;
   // T-5464: nor its kind of track's (tram, high speed), so its colour fills the slot trafficBands.ts lays out
   float lineK = trafficLine ? 1.0 : tw * tk * (hsr ? u_hsr.x : 1.0);
   float core =bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
@@ -391,7 +389,8 @@ void main() {
   float faint = clamp(w, 0.05, 1.0);
   float floorPx = 1.0;
   if (u_kind == 0 && !(tram || turnback)) {
-    floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, lfd * (1.0 - u_lanes.z));
+    // (built track keeps a line's 1 px, so far out Level/Speed/Profit track is as wide as Line view's lines)
+    floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, (bpShape ? lfd : 0.0) * (1.0 - u_lanes.z));
     // a blueprint's middle and a ghost's inner layer sit between rails of their own
     if ((bpShape && u_casing <= 0.0 && !ghost) || (ghost && u_ghost_layer == 2)) floorPx = max(1.0, floorPx - 2.0 * u_bp.y);
   }

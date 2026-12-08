@@ -16,7 +16,7 @@ import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";
-import { BUILT_WIDTH, DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
+import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_APART_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
@@ -70,9 +70,9 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // single track (T-3540) either side of its line. As STROKE_VS draws them, lines and tram track narrower.
   const ls = laneState(zoom), wl = wLine / dpr, lt = ls.share * ls.gap;
   const cover = (tram: boolean) => {
-    const tw = tram ? TRAM_WIDTH : 1, core = wl * (tram ? TRAM_WIDTH : BUILT_WIDTH);
+    const tw = tram ? TRAM_WIDTH : 1, core = wl * (tram ? TRAM_WIDTH : DOUBLE_WIDTH), sCore = wl * (tram ? TRAM_WIDTH : SINGLE_WIDTH);
     const d = 0.5 * (core + ls.grow * Math.max(0, ls.gap + lt * tw - core)) + ring;
-    return { single: 0.5 * Math.max(core, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
+    return { single: 0.5 * Math.max(sCore, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
   };
   const cr = cover(false), ct = cover(true);
   const one = { inner: cr.inner, outer: cr.outer, innerTram: ct.inner, outerTram: ct.outer };
@@ -215,7 +215,7 @@ function strokeUniforms(rnd: NetworkRenderer, c: Ctx1) {
   // T-5130, T-5265: built track draws double track's two tracks apart until they touch (G <= its track's width), before
   // lines and blueprint part
   const byOverlay = opt.byLevel || opt.bySpeed || opt.byProfit;
-  const bareApart = G > (byOverlay ? 0.5 * wLine : c.wTrack) * BUILT_WIDTH;
+  const bareApart = G > (byOverlay ? 0.5 * wLine : c.wTrack) * DOUBLE_WIDTH;
   rnd.laneRailPx = lanes.t > 0 || bareApart ? 0.5 * lanes.gap : 0;
   gl.uniform4f(u.u_lanes, G, lanes.t, lanes.grow, lanes.share * G);
   const modes = lanes.t > 0 ? [1, 2, 3] : [0];
@@ -340,9 +340,11 @@ function rampEndSizes(c: Ctx3) {
   const { wLine, lanes, G, bpMid, bpRail, dpr, zoom } = c;
   const kS = SINGLE_WIDTH + (1 - SINGLE_WIDTH) * lanes.grow, kD = DOUBLE_WIDTH + (1 - DOUBLE_WIDTH) * lanes.grow;
   const pair = G * (1 + lanes.share);
-  const sCore = wLine * BUILT_WIDTH, sEach = Math.max(0.5 * sCore, sCore - G);
-  const sBuilt = sEach + (lanes.share * G - sEach) * lanes.t;
-  const dBuilt = Math.max(sCore, sBuilt + G);
+  // (built: each track max(core / 2, core - G), narrowing to its lane as the tracks part; T-5750: single's core and
+  // double's differ)
+  const each = (core: number) => { const e = Math.max(0.5 * core, core - G); return e + (lanes.share * G - e) * lanes.t; };
+  const sBuilt = each(wLine * SINGLE_WIDTH), dCore = wLine * DOUBLE_WIDTH, dEach = each(dCore);
+  const dBuilt = Math.max(dCore, dEach + G);
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
   const rail = [sBuilt, bpMid * kS + 2 * bpRail, dBuilt, Math.max(bpMid * kD + 2 * bpRail, pair)];
   // tram track is a fixed share of a line's width with no single/double narrowing; double grows to the pair's outer edges
@@ -351,7 +353,7 @@ function rampEndSizes(c: Ctx3) {
   const tram = [tc, tb, grow(tc, lanes.share * G * TRAM_WIDTH), grow(tb, lanes.share * G)];
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const hsr = [sBuilt * h, rail[1], Math.max(sCore * h, sBuilt * h + G), rail[3]];
+  const hsr = [sBuilt * h, rail[1], Math.max(dCore * h, dEach * h + G), rail[3]];
   return { w: [...rail, ...tram, ...hsr], thick: Math.max(dpr, dBuilt / 8) };
 }
 

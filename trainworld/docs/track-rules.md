@@ -128,7 +128,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
 | R37 | The map draws each line along the sim's per-track polylines and works out no geometry itself. | rule | `wasm/polylines.rs` `rail_polylines`, `line_polylines`, `app/map/networkEdges.ts` `railPoints` | I5; `wasm/polylines_tests.rs` |
-| R38 | One track has one stroke width at each zoom, whatever its piece's track count or the colouring mode. | rule | `app/map/rendererShaders.ts` `STROKE_VS` | `app/map/strokeWidth.test.ts`; walk.mjs |
+| R38 | A built track and its lines have one stroke width at each zoom in every colouring mode: single track's, or one for double, bundle and crossover alike (wider; T-5750). | rule | `app/map/rendererShaders.ts` `STROKE_VS` | `app/map/strokeWidth.test.ts`; walk.mjs |
 | R39 | Lines sharing a track are drawn side by side, each slot as wide as one line stroke. | rule | `app/map/bandConstants.ts` `slotShift`, `bandWidth` | `app/map/bandConstants.test.ts`; walk.mjs |
 | R40 | A train's stand point at a stop lies on its platform's track. | rule | `net/paths.rs` `start_stand`, `arrive_stand` | I5 |
 

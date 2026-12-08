@@ -1,5 +1,6 @@
-// T-5265: a built rail stroke's width basis (`core` in STROKE_VS) is the same on every shape of piece (single,
-// double, 3+ track bundle member, crossover) in every coloring view, so no view steps at a junction.
+// T-5265, T-5750: a built rail stroke's width basis (`core` in STROKE_VS) is the same on every multi-track shape of
+// piece (double, 3+ track bundle member, crossover), thinner on single track, at every zoom and in every coloring
+// view, so no view steps at a junction between multi-track pieces and no line narrows as you zoom in.
 // The rule is run from the shader's own source, not a copy. Run with: npx vite-node src/map/strokeWidth.test.ts
 import { STROKE_VS } from "./rendererShaders";
 import { F_MEMBER } from "./strokeSlots";
@@ -29,24 +30,35 @@ const env = (o: { kind: number; traffic: number; z: number; flags: number; lane:
   bpTrack: !!o.blueprint && o.kind === 0,
 });
 
-// every shape a piece's stroke takes: [flags, lane] for single, double, a 3+ bundle's member track, a crossover
-const shapes: [string, number, number][] = [["single", 0, 0], ["double", F_MEMBER, 1], ["bundle member", F_MEMBER, 0], ["crossover", F_MEMBER, 0], ["double, no member flag", 0, 1]];
-// Line view's lines and bare track, Traffic view's lines, Level/Speed/Profit's track
-const views: [string, number, number][] = [["Line: lines", 1, 0], ["Line: track", 0, 0], ["Traffic: lines", 1, 1], ["Level/Speed/Profit: track", 0, 0]];
+// every multi-track shape a piece's stroke takes: [flags, lane] for double, a 3+ bundle's member track, a crossover
+const multi: [string, number, number][] = [["double", F_MEMBER, 1], ["bundle member", F_MEMBER, 0], ["crossover", F_MEMBER, 0], ["double, no member flag", 0, 1]];
+// Line view's lines and bare track, Level/Speed/Profit's track (Traffic view's lines are their riders' width, below)
+const views: [string, number][] = [["Line: lines", 1], ["Line: track", 0], ["Level/Speed/Profit: track", 0]];
 let n = 0;
-for (const [view, kind, traffic] of views) {
+for (const [view, kind] of views) {
+  const single0 = coreOf(env({ kind, traffic: 0, z: 0, flags: 0, lane: 0 }));
+  const double0 = coreOf(env({ kind, traffic: 0, z: 0, flags: F_MEMBER, lane: 1 }));
+  assert(single0 < double0, `${view}: single track's core ${single0} not thinner than double's ${double0}`);
   for (const z of [0, 0.25, 0.5, 1]) {
-    const cores = shapes.map(([shape, flags, lane]) => [shape, coreOf(env({ kind, traffic, z, flags, lane }))] as const);
-    for (const [shape, c] of cores) {
-      assert(Number.isFinite(c) && Math.abs(c - cores[0][1]) < 1e-9, `${view}, growth ${z}: ${shape} core ${c} != single ${cores[0][1]}`);
+    const single = coreOf(env({ kind, traffic: 0, z, flags: 0, lane: 0 }));
+    assert(Math.abs(single - single0) < 1e-9, `${view}, growth ${z}: single core ${single} != far out ${single0}`);
+    for (const [shape, flags, lane] of multi) {
+      const c = coreOf(env({ kind, traffic: 0, z, flags, lane }));
+      assert(Number.isFinite(c) && Math.abs(c - double0) < 1e-9, `${view}, growth ${z}: ${shape} core ${c} != double far out ${double0}`);
       n++;
     }
   }
 }
+// a line's Traffic view width is its riders' alone, the same on every shape (T-3580)
+for (const z of [0, 1]) for (const [shape, flags, lane] of [["single", 0, 0] as const, ...multi]) {
+  const c = coreOf(env({ kind: 1, traffic: 1, z, flags, lane })), s = coreOf(env({ kind: 1, traffic: 1, z, flags: 0, lane: 0 }));
+  assert(Math.abs(c - s) < 1e-9, `Traffic: lines, growth ${z}: ${shape} core ${c} != single ${s}`);
+  n++;
+}
 // a blueprint's double still reads apart from its single far out (T-3136), so the check above is not vacuous
 const bp = (flags: number, lane: number) => coreOf(env({ kind: 0, traffic: 0, z: 0, flags, lane, blueprint: true }));
 assert(bp(0, 1) > bp(0, 0), "blueprint double track no longer wider than single far out");
-console.log(`strokeWidth: ${n} built shape/view/zoom cases share single track's width; ok`);
+console.log(`strokeWidth: ${n} built shape/view/zoom cases keep their single or multi-track width; ok`);
 
 // One core wide is not enough if a line's strokes on a piece sit apart: until double track's tracks part (zoom 16 and
 // out, where the Line view's bands are fully on) a plain double's line is one stroke on its centre line, so a line's
