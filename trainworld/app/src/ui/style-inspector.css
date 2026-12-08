@@ -344,6 +344,8 @@ rect.now { fill-opacity: .45; }
 .stops.exact .btn.icon.mini { color: var(--muted); }
 .stops.exact .btn.icon.mini:hover { color: var(--text); }
 .stops.exact .btn.icon.mini.on { background: var(--tint); color: var(--text); border: 1px solid var(--accent); }
+/* cancels the row's flex gap: the 20px boxes already pad their glyphs, so the row's three actions look evenly spaced */
+.stops.exact .btn.icon.mini + .btn.icon.mini:not(.danger) { margin-left: -6px; }
 /* T-4259: a line's stations renamed together, a box per station on the line's bar */
 .stops.rename li { min-height: 28px; }
 .rename-box { flex: 1; min-width: 0; height: 24px; box-sizing: border-box; margin: 0; padding: 0 4px; font: inherit; color: var(--text);
