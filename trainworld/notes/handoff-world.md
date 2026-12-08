@@ -1,7 +1,7 @@
 # Orchestrator handoff, trainworld world data
 
 Orchestrator: session 1e770f9d-7c1f-44f0-8315-b2de7ff5e605, name maps-a4, account 1, since 2026-12-07 21:26
-Updated: 2026-12-08 11:20
+Updated: 2026-12-08 11:33
 
 The world-data orchestrator's file (her 12-07 21:16: "ok yeah we can split off world data into its own orchestrator"). What it owns and how it works beside the trainworld orchestrator: docs/orchestrator.md "World-data orchestrator". Start: `/takeover trainworld world`. Live state: `venv\Scripts\python.exe trainworld/tools/handoff.py status` (world run, queue, core claims), `tools/rebuildq.py`, notes/T-5725.md.
 
@@ -20,6 +20,8 @@ Checked 22:41: state.pkl written 22:01 and checked (artifacts/trainworld/review/
 **T-5548 border plan (approved by her 09:28 via maps-22):** I own M0, F, V, the re-solves, the US trial and the pipeline cleanup (plan notes/T-5548-plan.md section 5); maps-22 builds L1. M0 helper (Opus, Agent tool, brief artifacts/trainworld/t5548/m0-brief.md, scratch artifacts/trainworld/scratch/t5548-m0/, outputs artifacts/trainworld/t5548/m0/) started 09:31: Japan first, then a hidden batch of FR DE IT GB NL (6-7 h of 3 cores). Folded jobs held 09:35 (Europe, China, t1193-* dropped, t1933-us): see the line under "From world data" in notes/handoff.md.
 
 **10:33:** Russia retry (t5657-ru) running since 10:22 (log artifacts/trainworld/rebuildq/t5657-ru-20261208-102236.log), no parks yet, ETA about 15:30. T-5795 geom-owner reported done 09:04 (r-6cbd6f0a: pipeline/geom.py, ~300 calls in 40 files, gate in gates.mjs) but ran nothing on real data: resumed 10:32 for the real-data outline comparison (notes/T-5795.md done-when) and the plan_zones border-length change; Neon review running (brief artifacts/trainworld/gemini/t5795-neon-brief.md, out artifacts/trainworld/review/t5795-neon-review.md). Land after Russia ends and both are clean; mind T-5548 L1 also edits curves/t314_loo.py. M0 Japan reported 10:41 (over: 2.57x at no cut, 1.54x baseline; chain checks out); batch FR NL IT DE GB hidden, cmd pid 25704, python pid 2488, logs artifacts/trainworld/scratch/t5548-m0/logs/batch.log, analysis at the end into artifacts/trainworld/t5548/m0/m0_all.md (or m0_analyse.py <root> all); t5548-*-dry queue jobs held as replaced. Neon review of T-5795 in (artifacts/trainworld/review/t5795-neon-review.md): 1 crash (zone_water clip on an ndarray), polygonal union_all unguarded, realnet sys.path, is_valid cost, gate gaps, minor geom edge cases; worker's plan_zones note was wrong (no change). Pass to geom-owner when its resumed run reports.
+
+**11:31:** Russia retry: 18 rows built, no parks (mos, yek, sar built: the T-5657 fix holds); ETA likely 16:00-18:00. Angeles diagnosis helper (Sonnet, Agent tool, read-only) running -> artifacts/trainworld/review/angeles-park-2026-12-08.md. L1 not landed yet.
 
 ## Her words
 - 12-08 ~11:18: "i guess publishable snapshot does come frist." -> after Russia: t5609-iq (Iraq + Australia) and t4656-ma (Casablanca) run (holds lifted 11:20), TH and VN now wait for t4656-ma (after), Angeles looked at meanwhile (no cores); then the Japan fit, then the Japan rebuild (41 rows, Izu/Bonins + fit). NZ and KG stay held, last.
