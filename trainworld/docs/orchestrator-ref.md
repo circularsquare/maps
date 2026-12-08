@@ -112,7 +112,8 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
 3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log`
    from the maps root, once after a round of landings, no smoke needed, no prompt. When packs are busy it says what to
    pass (a freeze or `--live`). A load-invariants failure after a build comes as a `tell.py` message (`load-invariants.mjs status`).
-4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
+4. **A landing's commit is on master before its WASM rebuild** (landing.lock is let go then): start the trees that wait on it at once, not after the rebuild (her 12-07). A new tree copies whatever bindings the main tree has; its worker builds its own (`agent_cargo.py wasm`) before a game run.
+5. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." --change <kind>` (its header lists every option, the checks it runs and what it refuses; `--dry-run` first when unsure,
    `--coauthor` for a contributor's PR, `--and` for a round). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
