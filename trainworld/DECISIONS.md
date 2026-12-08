@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-08 (T-5543): A shunt reverses the longest train its line's stops take + 40 m past the switch, from the stops alone so router, check and timing agree; none where the track behind is shorter or ends first. Lies: shorter trains shunt further in; insert previews and tier-3 reachability don't shunt.
 - 2026-12-08 (Anita, T-5543): A train turning just past a switch runs onto the track beyond it and reverses there, drawn and booked: the line's path holds the shunt, its reverse point worked out from the train length. No drawn jump at the switch, no hidden track split. artifacts/trainworld/review/t5543-split-idea-2026-12-08.md
 - 2026-12-08 (T-5796): A crossover stretched sideways by a later station spread keeps the speed it was laid with; the lie: a slightly sharper crossover runs at its old speed. Re-capping speed from the new gap would change how fast trains go, which is her call.
 - 2026-12-08 (T-5671): A two-way line loaded without a stored return gets the writer's return on load, its run 0 kept as saved: a line can't run both ways without one, so this completes missing data. Was: T-5420's load repair left such lines as saved.
