@@ -201,6 +201,11 @@ def build(a, root):
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
          f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+    plan, check = f"notes/{a.task}-plan.md", f"notes/{a.task}-check.md"
+    if os.path.exists(os.path.join(live, plan)):   # the approved plan is newer than the task text (T-5836 built its own fix without it)
+        L.append(f"Plan: build trainworld/{plan} as written; it is approved and newer than the task text. Where the code disagrees with it, "
+                 "stop and report rather than build a fix of your own."
+                 + (f" Fix every gap its check lists (trainworld/{check})." if os.path.exists(os.path.join(live, check)) else ""))
     if a.invariant:
         L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
                  "(2) unify/delete overlapping special-case branches instead of stacking another if, and "
