@@ -104,4 +104,5 @@ commits, landings, publishing and 8800 until you are done, so land things proper
 - If an agent will run for hours more, don't wait for it: make sure its "In flight" line says how to
   check its result without you, delete your `Previous:` line, tell the new orchestrator it is
   theirs to adopt, send Anita the one line, and stop.
+- **Every background job of yours gets a line by name** (her 12-07, after an unwatched timing script held 7 cores): each script, bench or subagent you or your helpers started, with its PID, its core claim, where its result goes and who reads it. A job nobody will read: stop it before you go.
 - **Handing off to a Gemini (Antigravity) orchestrator:** follow `trainworld/docs/orchestrator.md` ("Switching between Claude and Gemini orchestrators").
