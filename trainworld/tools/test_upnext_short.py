@@ -10,7 +10,6 @@ import sys
 import time
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -48,15 +47,8 @@ class UpnextShort(unittest.TestCase):
     def add(self, *ids, trivial=None):
         return self.run_cmd(tasks.cmd_upnext, action="add", ids=list(ids), at=None, trivial=trivial)
 
-    def plan(self, tid, text="Change trainworld/tools/tasks.py.", at=None):
-        p = Path(self.r.root, "notes", f"{tid}-plan.md")
-        p.write_text(text, encoding="utf-8")
-        if at is not None:
-            os.utime(p, (at, at))
-
-    def land(self, tid, at):
-        with open(Path(self.r.root, "notes", "landings.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps({"t": datetime.fromtimestamp(at, timezone.utc).isoformat(), "tasks": [tid]}) + "\n")
+    def plan(self, tid, text="Change trainworld/tools/tasks.py."):
+        Path(self.r.root, "notes", f"{tid}-plan.md").write_text(text, encoding="utf-8")
 
     def test_watch_idle_below_target_only(self):
         self.plan("T-1")
@@ -86,18 +78,37 @@ class UpnextShort(unittest.TestCase):
         with mock.patch.object(tasks, "UPNEXT_MIN", 2):   # a full Up next still names the head of a longer chain
             self.assertIn("plan needed: T-3", watch.refill_line(self.r, upnext, others))
 
-    def test_add_needs_fresh_plan(self):
-        now = time.time()
+    def test_plan_needed_names_own_top_tasks(self):
+        more = ("- T-3 [P2] {L:world-rebuild} World task. Open.\n- T-4 [P2] {L:x} {L:new-countries} Shared task. Open.\n"
+                "- T-5 [P2] {L:x} Fifth task. Open.\n- T-6 [P2] {L:x} Sixth task. Open.\n- T-7 [P2] {L:x} Seventh task. Open.\n")
+        Path(self.r.root, "TASKS.md").write_text(TASKS_MD + more, encoding="utf-8")
+        self.plan("T-2")
+        _, upnext, others, _ = tasks.start_candidates(self.r)
+        line = watch.refill_line(self.r, upnext, others)
+        self.assertIn("add T-2 (tasks.py upnext add)", line)
+        self.assertTrue(line.endswith("plan needed: T-1, T-4, T-5, T-6"), line)   # T-3 is world data's; UPNEXT_MIN 4
+
+    def test_add_needs_plan(self):
         self.assertEqual(self.add("T-1"), 1)                       # no plan
-        self.plan("T-1", at=now - 100)
-        self.land("T-2", now - 50)                                 # a task its block doesn't name: no matter
-        self.assertEqual(self.add("T-1"), 0)
-        self.plan("T-2", at=now - 100)
-        self.land("T-2", now - 50)                                 # its own landing after the plan
+        self.plan("T-1")
+        with open(Path(self.r.root, "notes", "landings.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": "2099-01-01T00:00:00+00:00", "tasks": ["T-1"]}) + "\n")
+        self.assertEqual(self.add("T-1"), 0)                       # a later landing doesn't age the plan
         self.assertEqual(self.add("T-2"), 1)
         self.assertEqual(self.add("T-2", trivial="ok"), 2)
         self.assertEqual(self.add("T-2", trivial="a one-line fix"), 0)
         self.assertEqual(self.r.board()["upnext"], ["T-1", "T-2"])
+
+    def test_old_plan_cautions(self):
+        self.plan("T-1")
+        self.plan("T-2")
+        old = time.time() - (tasks.PLAN_OLD_DAYS + 1) * 86400
+        os.utime(Path(self.r.root, "notes", "T-2-plan.md"), (old, old))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(tasks.cmd_upnext(self.r, SimpleNamespace(action="add", ids=["T-1", "T-2"], at=None, trivial=None)), 0)
+        self.assertNotIn("T-1's plan", out.getvalue())
+        self.assertIn("caution: T-2's plan is 3 days old", out.getvalue())
 
     def test_plan_field_in_block(self):
         Path(self.r.root, "TASKS.md").write_text(TASKS_MD + "  - Context: Left: stage 3. Plan: notes/elsewhere.md.\n",

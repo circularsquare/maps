@@ -481,7 +481,7 @@ def track_layout(task_out, layout):
 
 
 def track_view(task_out, root, layout_path):
-    """The track rework tab: its lines, the open ones with a fresh plan (tasks.py's own check), those closed since
+    """The track rework tab: its lines, the open ones with a plan (tasks.py's own check), those closed since
     TRACK_SINCE, oldest first, and every card's stored place (kept in layout_path from build to build)."""
     layout = json.loads(read(layout_path) or "{}")
     track_layout(task_out, layout)

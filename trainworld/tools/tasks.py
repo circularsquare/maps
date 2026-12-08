@@ -15,9 +15,9 @@ title and Goal when given, to what is left; priority, tags, taking mark and the 
 upnext add <ids> [--at N] [--trivial "<why>"] / remove <ids> / list: the board's "Up next" queue (board-live.json "upnext"); start, done
 and close drop their ids from it. Every reader orders it by chain_first: the task most open tasks wait on first, and --at places a
 task only among those with as many waiting. add refuses a task with {waits:Anita}, or with {after:...} unless every task id it names is archived,
-and (her 12-07, T-5763) one with no fresh plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>"
-in its block, committed (or, uncommitted, saved) after the last landing (notes/landings.jsonl) of the task or of any task its block
-names; done drops ids from {after:} tags, so the block's names are what is left of them. --trivial "<why>" passes a simple task.
+and (T-5763) one with no plan: notes/T-<id>-plan.md, -check.md or -design* (a file or folder), or a "Plan: <path>" in its
+block. A plan never expires (her 12-08); add and launch print a caution over one older than PLAN_OLD_DAYS. --trivial "<why>"
+passes a simple task.
 upnext short "<reason>": when every other open task waits (an {after:...} tag or an agent), lets Up next hold under UPNEXT_MIN
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
@@ -87,8 +87,11 @@ RETRY_RUNS, DIAGNOSIS_MIN_CHARS = 2, 40
 # Hard ceiling (Anita 12-06): --diagnosis alone no longer opens the breaker at this point; her explicit words (--anita-ok) do.
 HARD_RETRY_RUNS = 6
 PIECES_WARN = 2   # launch warns once this many landings have left the task open
+PLAN_OLD_DAYS = 2   # upnext add and launch caution over a plan older than this
 HANDOFF_LINES = 240   # check flags a longer notes/handoff.md (Anita 12-05: up to ~240 lines)
 FIELD_WORDS = {"Need from Anita": 30, "Context": 60, "Goal": 30}   # CLAUDE.md Tasks rules
+# The lines whose tasks the world-data orchestrator owns (docs/orchestrator.md "World-data orchestrator" points here)
+WORLD_LINES = ("world-tooling", "world-rebuild", "new-countries")
 
 
 def plain_title(rest):
@@ -334,37 +337,27 @@ def plan_files(r, tid, block):
     return out
 
 
-def file_time(path):
-    """A file's last commit time, or its mtime when it is uncommitted, changed or outside git (git resets mtimes on checkout)."""
-    def git(*args):
-        try:
-            return subprocess.run(["git", *args, "--", os.path.basename(path)], cwd=os.path.dirname(path), capture_output=True,
-                                  text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            return ""
-    if not git("status", "--porcelain", "--ignored"):
-        ct = git("log", "-1", "--format=%ct")
-        if ct.isdigit():
-            return int(ct)
-    return os.path.getmtime(path)
-
-
 def plan_problem(r, tid):
-    """Why tid has no fresh plan, or None: its newest plan file must postdate the last landing of tid or of any task its
-    block names."""
-    block = task_block(r, tid)
-    files = plan_files(r, tid, block)
-    if not files:
-        return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
-    newest = max(file_time(p) for p in files)
-    deps = set(re.findall(r"T-\d+", block)) | {tid}
-    landed = [(run_history.iso_epoch(x.get("t")) or 0, sorted(run_history.landing_tasks(x) & deps))
-              for x in run_history.jsonl(os.path.join(r.root, run_history.LANDINGS)) if run_history.landing_tasks(x) & deps]
-    if landed and max(landed)[0] >= newest:
-        at, ids = max(landed)
-        when = datetime.fromtimestamp(at, timezone.utc).strftime("%m-%d %H:%M")
-        return f"its plan is older than the landing of {', '.join(ids)} ({when} UTC): plan it again from that code"
-    return None
+    """Why tid has no plan, or None."""
+    if plan_files(r, tid, task_block(r, tid)):
+        return None
+    return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
+
+
+def warn_old_plan(r, ids):
+    """A caution, never a refusal (her 12-08): a plan whose newest file was last saved over PLAN_OLD_DAYS ago may
+    no longer fit the code."""
+    for tid in ids:
+        files = plan_files(r, tid, task_block(r, tid))
+        days = (time.time() - max(map(os.path.getmtime, files))) / 86400 if files else 0
+        if days > PLAN_OLD_DAYS:
+            print(f"caution: {tid}'s plan is {days:.0f} days old; re-check it against the current code before launch")
+
+
+def world_task(rest):
+    """Whether a head line's tasks belong to the world-data orchestrator: every {L:} tag names one of WORLD_LINES."""
+    tags = LTAG.findall(rest)
+    return bool(tags) and all(t.strip() in WORLD_LINES for t in tags)
 
 
 def planned_paths(r, tid):
@@ -446,6 +439,7 @@ def cmd_upnext(r, a):
         q[at:at] = new
         q = chain_first(q, have)
         print(f"queued {', '.join(f'{t} at {q.index(t) + 1}' for t in new)}")
+        warn_old_plan(r, new)
     else:
         gone = [t for t in ids if t in q]
         for t in ids:
@@ -576,6 +570,7 @@ def cmd_launch(r, a):
               "warning: a launch with no task: its runs count by tree only (--task, or --no-task \"<why>\" to say why)")
     if (ids or a.tree) and not readonly:
         warn_landed_in_pieces(r, ids)
+        warn_old_plan(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
     files = [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
