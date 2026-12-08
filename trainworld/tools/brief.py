@@ -22,6 +22,9 @@ from reports import REPORT_LINES  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
+# her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
+TEST_LINE = ("Get the code compiling with python trainworld/tools/agent_cargo.py check first, then build and run tests: "
+             "agent_cargo.py test for sim/, a tools/ test on its own root from testroot.make().")
 
 
 def text(path):
@@ -204,6 +207,8 @@ def build(a, root):
                  "(3) add one test on the reported case, built from a library scene (sim/src/track/wasm/tests/scenes.rs, docs/test-scenes.md), "
                  "and run the scene tests so the rule checks pass on every library layout. Use library scenes for setups; if none fits, "
                  "stop and report the shape you need instead of building your own.")
+    if kind in (KINDS["sim"], KINDS["loading"]):
+        L.append(TEST_LINE)
     L.append(similar(live, kind, a.task))
     for d in a.decisions or []:
         L.append(f"Decision: {d}")

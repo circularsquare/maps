@@ -451,6 +451,7 @@ def run(a):
     session_id, cost_usd, num_turns = state.get("session_id") or "", None, None
     log_path = run_dir / "claude.json"
     before, started = None, False
+    notes_before = gemini_agent.rerun_notes(tree, a.task, a.name)
 
     try:
         brief, game_text = gemini_agent.prepare_run(a, tree, run_dir, state, state_path, say)
@@ -523,7 +524,7 @@ def run(a):
             _summary(tree, minutes, num_turns=num_turns, cost_usd=cost_usd),
             log_path,
         )
-        report = text.strip() + "\n\n" + foot
+        report = gemini_agent.with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
         claude_audit.write_utf8(run_dir / "report.md", report + "\n")
         rec = reports.Box(str(twpaths.main())).add(
             a.name,

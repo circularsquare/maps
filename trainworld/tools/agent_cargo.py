@@ -9,21 +9,25 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--skip <name>] [-- --nocapture|--exact|...]
                                                    a filtered run (names: letters, digits, _ and :: only); never stamps
                                                    tw-sim-tested, so landing still needs the full `test`
-                                                   every test run is a line in target/agent-cargo-runs.jsonl; the 3rd run of
-                                                   one filter in a row without a pass gets a note, the 6th does not start (--force:
-                                                   the orchestrator's, refused inside a worker run)
+                                                   every test run is a line in target/agent-cargo-runs.jsonl; the 6th run of
+                                                   one filter in a row without a pass does not start (--force: the
+                                                   orchestrator's, refused inside a worker run)
                                                    T-5577, per tree across filters and relaunches (the git dir's
                                                    tw-test-record.jsonl): tests the tree added or changed failing on 2 runs
-                                                   in a row refuse the 3rd until each is settled (exits printed); a run
-                                                   failing more than 10 tests refuses the next until notes/<task>.md has a
-                                                   cause | count | what to do table newer than it
+                                                   in a row refuse the 3rd until each is settled (exits printed); in a worker
+                                                   run, the run after one with failing tests waits for a new "Before rerun N"
+                                                   section in notes/<task>.md (what the worker thinks is wrong, what it
+                                                   changed; a cause | count | what to do table past 10 failures), which the
+                                                   runner copies into the report
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
                                                    stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale
     python trainworld/tools/agent_cargo.py [--tree <name>] check
                                                    cargo check of everything the two suites and the two WASM modules compile (T-4996):
-                                                   no code generation, so seconds after the first run; landing runs it when sim/ changed
+                                                   no code generation (lib tests after an edit: 17 s, where the test build takes
+                                                   minutes, T-5738): get the code compiling with it, then test;
+                                                   landing runs it when sim/ changed
     python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
@@ -848,9 +852,9 @@ def test_suites(force_demand, changed_files):
     )
 
 
-# Reruns of one test filter without a pass (play.mjs caps a worker's game calls the same way, at 3 and 10): a nudge at
-# the soft count, a refusal at the hard one. Runs older than the window, or by another worker run (TW_WORKER_RUN, set by
-# gemini_agent.py and claude_agent.py), don't count, so a reused tree starts afresh.
+# Reruns of one test filter without a pass: watch.py's spinning: line at the soft count, a refusal at the hard one. Runs
+# older than the window, or by another worker run (TW_WORKER_RUN, set by gemini_agent.py and claude_agent.py), don't
+# count, so a reused tree starts afresh. The worker's own nudge comes earlier, from note_refusal.
 RERUN_SOFT = int(os.environ.get("TW_CARGO_RERUN_SOFT", "3"))
 RERUN_HARD = int(os.environ.get("TW_CARGO_RERUN_HARD", "6"))
 RERUN_WINDOW_MIN = 90
@@ -923,14 +927,6 @@ def rerun_gate(key, force=False, path=None):
                "Write down the failing tests, what you tried, and the fixture or helper you lack, then report that.")
 
 
-def rerun_warning(n, key):
-    if n < RERUN_SOFT:
-        return None
-    return (f"Note: this is run {n} of `agent_cargo.py test {key}` in a row without a pass. Running it again without a change "
-            f"rarely helps, so read the code and the existing test helpers first, or write down what blocks you. "
-            f"Run {RERUN_HARD} will not start.")
-
-
 # T-5577: tests a tree added or changed that keep failing. The record lives in the tree's git dir (outside target/, which
 # parking deletes, and not scoped to TW_WORKER_RUN), so it survives relaunches and filters; it goes when the tree does.
 # A test is touched when its file under sim/src differs from the merge-base with master (new tests sit in such files too).
@@ -941,7 +937,7 @@ def rerun_warning(n, key):
 # #[ignore = "T-new: ..."], a changed test back to master's body, or the tree's change to its file undone. A master test the
 # change broke never settles in the tree: it is reported. The run that follows a settle starts a fresh streak.
 TOUCHED_STREAK = 2
-SORT_FAILS = 10      # a run failing more tests than this: no more runs until notes/<task>.md has the grouped table
+SORT_FAILS = 10      # a run failing more tests than this: its "Before rerun" note sorts them in a table (note_refusal)
 _OK_TEST = re.compile(r"^test (\S+) \.\.\. ok\s*$", re.M)
 _IGNORE_TASK = re.compile(r'#\[\s*ignore\s*=\s*"T-(new|\d+)\b')
 _SORT_HEAD = ("cause", "count", "what to do")
@@ -1186,33 +1182,62 @@ def has_sort_table(text):
     return False
 
 
-def sort_refusal(entries, notes_dir=None):
-    """Refusal text while the last run that failed more than SORT_FAILS tests has no grouped table newer than it."""
-    big = next((e for e in reversed(entries) if not e.get("refused") and (e.get("failed_n") or 0) > SORT_FAILS), None)
-    if big is None:
+_RERUN_HEAD = re.compile(r"^(#+)\s*Before rerun\b", re.I)
+
+
+def rerun_sections(text):
+    """The notes' "Before rerun" sections in order, each from its heading to the next heading as high or higher."""
+    out, cur, level = [], None, 0
+    for line in (text or "").splitlines():
+        h = re.match(r"^(#+)\s", line)
+        if h and cur is not None and len(h.group(1)) <= level:
+            out.append("\n".join(cur).strip())
+            cur = None
+        m = _RERUN_HEAD.match(line)
+        if m:
+            cur, level = [line], len(m.group(1))
+        elif cur is not None:
+            cur.append(line)
+    if cur is not None:
+        out.append("\n".join(cur).strip())
+    return out
+
+
+def notes_text():
+    """The worker's notes/<task>.md, or None outside a worker run with a task (no note is asked for there)."""
+    if not os.environ.get("TW_WORKER_TASK"):
         return None
-    notes_dir = notes_dir or os.path.join(TREE, "trainworld", "notes")
-    task = os.environ.get("TW_WORKER_TASK")
-    if task:
-        cands = [os.path.join(notes_dir, task + ".md")]
-    else:
-        try:
-            cands = [os.path.join(notes_dir, n) for n in os.listdir(notes_dir) if n.endswith(".md")]
-        except OSError:
-            cands = []
-    for p in cands:
-        try:
-            if os.path.getmtime(p) > big["t"]:
-                with open(p, encoding="utf-8", errors="replace") as f:
-                    if has_sort_table(f.read()):
-                        return None
-        except OSError:
-            continue
+    try:
+        with open(os.path.join(TREE, "trainworld", "notes", notes_name()), encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def note_refusal(entries, text):
+    """Refusal text when the last run failed tests and the notes have no "Before rerun" section written since it (with
+    the cause table when it failed more than SORT_FAILS); the runner copies those sections into the report."""
+    last = next((e for e in reversed(entries) if not e.get("refused")), None)
+    if text is None or not last or last.get("exit") in (0, None) or not last.get("failed_n"):
+        return None
+    sections = rerun_sections(text)
+    big = last["failed_n"] > SORT_FAILS
+    if len(sections) > (last.get("notes_reruns") or 0) and (not big or has_sort_table(sections[-1])):
+        return None
     note = "trainworld/notes/" + notes_name()
-    return (f"Not run: the run at {big.get('at')} failed {big['failed_n']} tests (more than {SORT_FAILS}), and {note} has no "
-            "table sorting them since (T-5577). A long failing list usually comes from a few causes, and writing them down first saves reruns. "
-            f"Read the failures in target/agent-test.log, sort them by cause, "
-            f"and add to {note} a table with the columns cause | count | what to do, one row per cause. Then run again.")
+    names = last.get("failed") or []
+    shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+    n = len(sections) + 1
+    out = [f"Not run: the last run (at {last.get('at')}) had {last['failed_n']} failing test(s): {shown}.",
+           f"Before the next run, add a short section to {note}:",
+           f"## Before rerun {n}",
+           "- what you think is wrong now (a guess is fine: it is your current reading, not a verdict)",
+           "- what you changed since that run"]
+    if big:
+        out.append(f"It failed more than {SORT_FAILS} tests, so sort them in that section by cause from target/agent-test.log: "
+                   "a table with the columns cause | count | what to do, one row per cause.")
+    out.append("The orchestrator reads these sections with your report. Then run again.")
+    return "\n".join(out)
 
 
 def stop_worker(text):
@@ -1546,7 +1571,6 @@ def main(argv=None):
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
-    run_n = 0
     if cmd == "test":
         force = "--force" in rest
         if force and twpaths.worker_run():
@@ -1558,7 +1582,7 @@ def main(argv=None):
             print(str(e), file=sys.stderr)
             sys.exit(2)
         key = run_key(harness)
-        run_n, refusal = rerun_gate(key, force)
+        _, refusal = rerun_gate(key, force)
         if refusal:
             log_run(runs_log(), key, None, 0.0, refused=True)
             print(refusal, file=sys.stderr)
@@ -1566,12 +1590,15 @@ def main(argv=None):
         record = test_record()
         entries = read_runs(record)
         if not force:
-            refusal = sort_refusal(entries) or streak_refusal(entries)
+            # a streak refusal ends the worker's session for its write-up; a missing note only waits for the note
+            streak = streak_refusal(entries)
+            refusal = streak or note_refusal(entries, notes_text())
             if refusal:
                 append_record(record, {"t": time.time(), "at": _iso_now(), "key": key, "refused": True,
                                        "run": os.environ.get("TW_WORKER_RUN", "")})
                 print(refusal, file=sys.stderr)
-                stop_worker(refusal)
+                if streak:
+                    stop_worker(refusal)
                 sys.exit(3)
         settled = len(touched_streak(entries)) >= TOUCHED_STREAK   # past the gate with a full streak: all settled
     elif cmd == "wasm":
@@ -1634,16 +1661,16 @@ def main(argv=None):
             rec = {"t": time.time(), "at": _iso_now(), "key": run_key(harness), "exit": rc, "failed_n": len(all_failed),
                    "failed": all_failed[:100], "touched_failed": touched_failed, "touched_ok": touched_ok,
                    "run": os.environ.get("TW_WORKER_RUN", "")}
+            text = notes_text()
+            if text is not None:
+                rec["notes_reruns"] = len(rerun_sections(text))   # the next run asks for a section beyond these
             if settled:
                 rec["reset"] = True
             append_record(record, rec)
-            ahead = sort_refusal(entries + [rec]) or streak_refusal(entries + [rec])
+            ahead = streak_refusal(entries + [rec]) or note_refusal(entries + [rec], text)
             if ahead:
                 print("Note: the next run will not start unless you do this first:\n" + ahead.split("\n", 1)[-1]
                       if ahead.startswith("Not run: tests") else "Note: " + ahead.replace("Not run: ", "", 1))
-            warning = rerun_warning(run_n, run_key(harness)) if rc else None
-            if warning:
-                print(warning)
             if rc == 0 and filtered:
                 print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
             elif rc == 0:

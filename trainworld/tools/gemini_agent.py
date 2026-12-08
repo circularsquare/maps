@@ -73,6 +73,7 @@ from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
+import agent_cargo  # noqa: E402
 import agy_session  # noqa: E402
 import git_rm_guard  # noqa: E402
 import reports  # noqa: E402
@@ -473,6 +474,22 @@ def notes_file(tree, task, name):
     return Path(tree) / "trainworld" / "notes" / ("%s.md" % (task or name))
 
 
+def rerun_notes(tree, task, name):
+    """The "Before rerun" sections of the worker's notes (agent_cargo.py asks for one after a run with failing tests)."""
+    try:
+        return agent_cargo.rerun_sections(notes_file(tree, task, name).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return []
+
+
+def with_rerun_notes(text, before, tree, task, name):
+    """The report with the sections written this session after it, so the orchestrator reads them without opening the notes."""
+    new = [s for s in rerun_notes(tree, task, name) if s not in before]
+    if not new:
+        return text.strip()
+    return text.strip() + "\n\nBefore its reruns (from notes/%s.md):\n\n%s" % (task or name, "\n\n".join(new))
+
+
 def stop_at(t0, timeout_min):
     """When the working session ends: WRAPUP_BEFORE_MIN before the timeout (half the run for a very short one)."""
     return t0 + max(timeout_min - WRAPUP_BEFORE_MIN, timeout_min / 2.0) * 60
@@ -527,6 +544,7 @@ def run(a):
     t0 = time.time()
     sess, wrap, text, status = None, None, "", "failed"
     before, started = None, False
+    notes_before = rerun_notes(tree, a.task, a.name)
     try:
         brief, game_text = prepare_run(a, tree, run_dir, state, state_path, say)
         before, started = run_history.tree_snapshot(tree), True
@@ -605,7 +623,7 @@ def run(a):
         minutes = round((time.time() - t0) / 60)
         foot = "(Gemini agent %s, %s, tree %s: %s. Log: %s)" % (a.name, a.model, a.tree,
                                                                  summary(sess, tree, minutes), run_dir / "agy.log")
-        report = text.strip() + "\n\n" + foot
+        report = with_rerun_notes(text, notes_before, tree, a.task, a.name) + "\n\n" + foot
         (run_dir / "report.md").write_text(report + "\n", encoding="utf-8")
         if sess:
             with open(run_dir / "steps.txt", "w", encoding="utf-8") as f:

@@ -130,14 +130,17 @@ large_enum_variant = "allow"
 opt-level = 3
 lto = true
 
-# T-3664: agents' edit-test cycles (`cargo test --profile agent`, `npm run wasm:agent`). No LTO, incremental:
-# about a third of release's build time. Never ships; landing and 8800 use release and wasm.
+# T-3664: agents' edit-test cycles (`cargo test --profile agent`, `npm run wasm:agent`), incremental. Never ships;
+# landing and 8800 use release and wasm.
 [profile.agent]
 inherits = "release"
-lto = false
+# T-5738: "off", not false: false still runs ThinLTO across the crate's own code units, which re-optimises all 16 after
+# any code edit (a 22-file edit: 374 s, 275 s with it off).
+lto = "off"
 incremental = true
 codegen-units = 16
-# T-5463: opt-level 1 compiles several times faster than 3; debug = 0 keeps the PDB small.
+# T-5463: opt-level 1 compiles several times faster than 3; debug = 0 keeps the PDB small. Not 0: the track suite
+# runs over five times slower there (T-5738).
 opt-level = 1
 debug = 0
 

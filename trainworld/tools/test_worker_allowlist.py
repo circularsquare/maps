@@ -549,12 +549,10 @@ class RerunCap(unittest.TestCase):
         for _ in range(times):
             agent_cargo.log_run(self.log, key, 101, 1.0, ["foo::bar"])
 
-    def test_soft_at_three_hard_at_six(self):
+    def test_refused_at_six(self):
         self.failing(times=2)
         n, refusal = agent_cargo.rerun_gate("foo", path=self.log)
         self.assertEqual((n, refusal), (3, None))
-        self.assertIn("Note: this is run 3", agent_cargo.rerun_warning(n, "foo"))
-        self.assertIsNone(agent_cargo.rerun_warning(2, "foo"))
         self.failing(times=3)
         n, refusal = agent_cargo.rerun_gate("foo", path=self.log)
         self.assertEqual(n, 6)
@@ -606,6 +604,37 @@ class NoSite(Rooted):
                     "venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --skip x", "grep -s x y"):
             self.assertIsNone(wl.claude_refusal(cmd, []), cmd)
             self.assertTrue(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
+
+
+class RerunNote(unittest.TestCase):
+    """The run after one with failing tests waits for a new "Before rerun" section (T-5738)."""
+
+    def failed(self, n=2, before=0):
+        return {"t": 1, "at": "x", "key": "(full)", "exit": 101, "failed_n": n, "failed": [f"m::t{i}" for i in range(n)],
+                "notes_reruns": before}
+
+    def test_asks_once_per_failed_run(self):
+        self.assertIsNone(agent_cargo.note_refusal([self.failed()], None))            # outside a worker run with a task
+        self.assertIsNone(agent_cargo.note_refusal([dict(self.failed(), exit=0)], ""))
+        self.assertIsNone(agent_cargo.note_refusal([dict(self.failed(), failed_n=0)], ""))   # a compile error
+        ask = agent_cargo.note_refusal([self.failed()], "# T-1\n")
+        self.assertIn("## Before rerun 1", ask)
+        self.assertNotIn("cause | count", ask)
+        note = "# T-1\n## Before rerun 1\n- the end id is off by one\n- changed ends.rs\n## Other\n"
+        self.assertIsNone(agent_cargo.note_refusal([self.failed()], note))
+        self.assertIn("## Before rerun 2", agent_cargo.note_refusal([self.failed(before=1)], note))
+        refused = {"refused": True}
+        self.assertIsNone(agent_cargo.note_refusal([self.failed(), refused], note))
+
+    def test_many_failures_need_the_table(self):
+        big = self.failed(12)
+        self.assertIn("cause | count | what to do", agent_cargo.note_refusal([big], "## Before rerun 1\nno table\n"))
+        table = "## Before rerun 1\n| cause | count | what to do |\n|---|---|---|\n| ends | 12 | fix |\n"
+        self.assertIsNone(agent_cargo.note_refusal([big], table))
+
+    def test_sections(self):
+        text = "# T\n## Before rerun 1\na\n### detail\nb\n## Next\nc\n## before rerun 2\nd\n"
+        self.assertEqual(agent_cargo.rerun_sections(text), ["## Before rerun 1\na\n### detail\nb", "## before rerun 2\nd"])
 
 
 class Spinning(unittest.TestCase):
