@@ -1,19 +1,20 @@
 """Hooks for orchestrator continuity: the live handoff file each project keeps in notes/handoff.md.
 
     session-start  prints this session's id and where each project's handoff stands
-    stop           blocks only when a board agent has gone quiet (_quiet_block, T-4670) for the session on trainworld's
-                   handoff Orchestrator line; then, once at 200k, a look at what filled the context; then once per 100k tokens
-                   past 500k that it is time for a fresh session. Neither note is printed at Stop (a Stop note makes the
+    stop           never blocks (a board agent gone quiet is the board watch's quiet: line); once at 200k, a look at
+                   what filled the context; then once per 100k tokens past 500k that it is time for a fresh session.
+                   Neither note is printed at Stop (a Stop note makes the
                    session reply again, and that reply buries its last message to Anita): it is held in the state dir and
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
     agent-guard    stops a handed-over orchestrator from starting new agents
-    post           (PostToolUse) the intake reminder and the read-code reminder, and a
+    post           (PostToolUse) the read-code reminder, and a
                    subagent's one note when its context passes 400k (T-4600)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
                    app/, sim/, pipeline/, checks/ of trainworld and isochrone: brief an agent instead.
-                   Anything else (notes, docs, tasks, tools) stays open. Subagents are never affected
-                   (they share the orchestrator's session_id but their payloads carry agent_id).
+                   Anything else (notes, docs, tasks, tools) stays open. Its subagents (same session_id,
+                   payload carries agent_id) may Edit/Write only .md/.txt files, a project's notes/ or docs/,
+                   artifacts/ and paths outside maps; their shell commands are not judged.
                    Fails open on any internal error.
 
 The skills that use this are .claude/skills/takeover and .claude/skills/handoff.
@@ -170,79 +171,7 @@ def early(data, tokens):
         "bookkeeping once a round, short messages).")
 
 
-FLOOR_PROJECT = "trainworld"   # the project whose board and Up next the floor reads
-QUIET_BUDGET = 6              # seconds the quiet check may take (a quiet agent costs a git call); the Stop hook times out at 10
-
-
-def _floor_tasks():
-    sys.path.insert(0, str(MAPS / FLOOR_PROJECT / "tools"))
-    import tasks
-    return tasks, tasks.Root(str(MAPS / FLOOR_PROJECT))
-
-
-def _quiet_block(tasks, r, sid, agents):
-    """The block JSON naming board agents that went quiet (tasks.quiet_minutes over tasks.STALE_MIN) since the last
-    block, else None. Each agent is named once per quiet spell (T-4670): the names told are kept in <sid>.quiet.json and
-    drop out when the agent is active again or off the board. That bounds it, so it needs no 3-block guard: an agent
-    that is alive but slow (a long run touches no file) is not nagged about."""
-    path = STATE_DIR / f"{sid}.quiet.json"
-    try:
-        told = set(json.loads(path.read_text()))
-    except (OSError, ValueError):
-        told = set()
-    board = r.board()
-    start = time.time()
-    quiet, unchecked = {}, set()
-    for ag in agents:
-        if time.time() - start > QUIET_BUDGET:
-            unchecked.add(ag["name"])
-            continue
-        m = tasks.quiet_minutes(r, ag, board)
-        if m is not None and m > tasks.STALE_MIN:
-            quiet[ag["name"]] = (ag, int(m))
-    new = [n for n in quiet if n not in told]
-    keep = set(quiet) | (told & unchecked)
-    if keep != told:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(sorted(keep)))
-    if not new:
-        return None
-    which = "; ".join(f"{n} ({quiet[n][0].get('task') or 'no task'}, tree {quiet[n][0].get('tree') or n}) {quiet[n][1]} min" for n in new)
-    return {"decision": "block", "reason": (
-        f"Board agents gone quiet (no file changed in the tree and no transcript written for over {tasks.STALE_MIN} min): {which}. "
-        "Check each one now: read the tail of its output file. If it is alive and working, carry on. If it has finished, "
-        "tasks.py release <name>. If it died, tasks.py release <name>, then start a fresh agent on its tree "
-        "(tasks.py launch <new name> --task <id> --tree <tree>, brief it to carry on from notes/<id>.md and the tree's "
-        "changes).")}
-
-
-def _is_floor_orchestrator(data):
-    sid = data.get("session_id", "")
-    if data.get("agent_id") or not sid:
-        return False
-    return any(p == FLOOR_PROJECT and sid in orch for p, _, orch, _, _ in handoffs())
-
-
-def floor_block(data):
-    """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
-    FLOOR_PROJECT's handoff.md only. The only Stop block left is a board agent gone quiet (_quiet_block, T-4670):
-    check its output file, start a fresh agent on its tree if dead. The floor and Up next nags are not blocks any
-    more (her 12-07)."""
-    if not _is_floor_orchestrator(data):
-        return None
-    tasks, r = _floor_tasks()
-    agents = tasks.start_candidates(r)[0]
-    return _quiet_block(tasks, r, data.get("session_id", ""), agents)
-
-
 def stop(data):
-    try:
-        blocked = floor_block(data)
-    except Exception:
-        blocked = None          # a broken floor check must not trap the session
-    if blocked:
-        print(json.dumps(blocked))
-        return
     tokens = context_tokens(data.get("transcript_path", ""))
     if tokens < EARLY_AT:
         return
@@ -269,72 +198,6 @@ def stop(data):
                                  "session first, else next_orchestrator.py with its flags), and wind down per "
                                  "/handoff once it messages you (Anita 2026-11-16). After handing over, send her "
                                  "one line, 'talk to <new name> now', and nothing more.", replace=True)
-
-
-INTAKE_LIMIT = 40_000    # chars of tool output an orchestrator takes in before the delegate reminder (Anita 2026-11-27)
-INTAKE_GAP = 300         # seconds between two reminders at the earliest; and another INTAKE_LIMIT must come in
-NOT_INTAKE = {"Agent", "SendMessage", "Poll", "Monitor", "TaskStop", "Skill", "ExitWorktree", "EnterWorktree"}
-
-
-def _intake_size(data):
-    """Characters this call put into the orchestrator's context, or None when it doesn't count. Calls made
-    inside a REPL script (tool_use_id repl_...) are skipped: only what the script returns reaches the context,
-    and that is the REPL call's own result."""
-    name = data.get("tool_name", "")
-    if name in NOT_INTAKE or str(data.get("tool_use_id", "")).startswith("repl_"):
-        return None
-    resp = data.get("tool_response")
-    if name == "REPL" and isinstance(resp, dict):
-        return sum(len(resp.get(k) or "") for k in ("result", "stdout", "stderr") if isinstance(resp.get(k), str))
-    if isinstance(resp, str):
-        return len(resp)
-    return len(json.dumps(resp, ensure_ascii=False)) if resp is not None else 0
-
-
-def _intake_state(sid):
-    path = STATE_DIR / f"{sid}.intake.json"
-    try:
-        return path, json.loads(path.read_text())
-    except (OSError, ValueError):
-        return path, {}
-
-
-def intake_reset(sid, prompt_id=""):
-    path, st = _intake_state(sid)
-    st.update({"chars": 0, "since": 0, "prompt": prompt_id or st.get("prompt", "")})
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(st))
-
-
-def intake(data):
-    """Reminder text once an orchestrator has taken in INTAKE_LIMIT chars since Anita last wrote (a new
-    prompt_id; starting an agent does not reset it, her 11-28), else None. Never blocks."""
-    sid = data.get("session_id", "")
-    if data.get("agent_id") or not sid:
-        return None
-    size = _intake_size(data)
-    if size is None or not _reads_code(data):   # her 12-07 (option B): only code read counts, not docs or output
-        return None
-    if not any(sid in orch for _, _, orch, _, _ in handoffs()):
-        return None
-    path, st = _intake_state(sid)
-    pid = data.get("prompt_id") or ""
-    if pid and st.get("prompt") and pid != st["prompt"]:
-        st.update({"chars": 0, "since": 0})
-    if pid:
-        st["prompt"] = pid
-    st["chars"] = st.get("chars", 0) + size
-    st["since"] = st.get("since", 0) + size
-    now = time.time()
-    msg = None
-    if st["chars"] >= INTAKE_LIMIT and st["since"] >= INTAKE_LIMIT and now - st.get("at", 0) >= INTAKE_GAP:
-        st["at"], st["since"] = now, 0
-        msg = (f"You have read about {st['chars'] // 1000}k characters of tool output since Anita last "
-               "wrote. Delegate, don't investigate: brief an agent with the question "
-               "(docs/orchestrator.md, rule 2).")
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(st))
-    return msg
 
 
 READ_GAP = 300            # seconds between two read-code reminders (T-4596, her 11-28: reminders, never blocks)
@@ -500,7 +363,7 @@ def agent_budget(data):
 def post(data):
     """PostToolUse: every reminder that is due, as one additionalContext."""
     parts = []
-    for fn in (take_held, intake, read_nudge, agent_budget):
+    for fn in (take_held, read_nudge, agent_budget):
         try:
             text = fn(data)
         except Exception:
@@ -515,6 +378,7 @@ def post(data):
 PROTECTED = re.compile(r"/(?:trainworld|isochrone)/(?:app|sim|pipeline|checks)/", re.I)
 OPEN_SUFFIXES = (".md", ".txt")          # a check index or a README is bookkeeping, not code
 ALLOW_MINUTES = 30
+SUBAGENT_OPEN = re.compile(r"^/(?:artifacts/|[^/]+/(?:notes|docs)/)", re.I)
 SHELL_WRITES = re.compile(r"\bsed\s+(?:-[a-z]*i|--in-place)|\bperl\s+-[a-z]*i|\btee\b|\bSet-Content\b|\bAdd-Content\b"
                           r"|\bOut-File\b|\bgit\s+apply\b|\bpatch\b|\bcp\b|\bmv\b|\bCopy-Item\b|\bMove-Item\b"
                           r"|\bRemove-Item\b|\brm\b", re.I)
@@ -559,18 +423,29 @@ def _shell_edits_code(cmd):
     return False
 
 
+def _subagent_may_edit(path):
+    """An orchestrator's subagent writes notes, docs and artifacts; code is a worker's, in its own tree."""
+    try:
+        rel = Path(os.path.abspath(path)).relative_to(MAPS)
+    except ValueError:
+        return True                      # scratch folders and other places outside maps
+    p = "/" + rel.as_posix()
+    return p.lower().endswith(OPEN_SUFFIXES) or bool(SUBAGENT_OPEN.match(p))
+
+
 def code_guard(data):
-    """PreToolUse: refuse an orchestrator's own edits to code. Anything unexpected allows."""
-    if data.get("agent_id"):
-        return
+    """PreToolUse: refuse an orchestrator's own edits to code, and its subagents' edits outside notes. Anything
+    unexpected allows."""
+    sub = bool(data.get("agent_id"))
     sid = data.get("session_id", "")
     name = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     if not sid or not isinstance(ti, dict):
         return
     if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
-        hit = _is_protected(ti.get("file_path") or ti.get("notebook_path") or "")
-    elif name in ("Bash", "PowerShell"):
+        path = ti.get("file_path") or ti.get("notebook_path") or ""
+        hit = bool(path) and not _subagent_may_edit(path) if sub else _is_protected(path)
+    elif name in ("Bash", "PowerShell") and not sub:
         cmd = ti.get("command") or ""
         hit = bool(PROTECTED_TOKEN.search(cmd)) and _shell_edits_code(cmd)
     else:

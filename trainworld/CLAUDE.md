@@ -162,8 +162,7 @@ new standing process.
 
   The benchmark runs in this table are the orchestrator's: a worker asks for them in its report, and the orchestrator runs them on the tree with the core hold (her 11-28), not a wait for a quiet machine:
   `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`
-  (same for `edit_bench.mjs`). `tools/bench_gate.mjs` holds each tree to 2 runs, 1 each, no Tokyo, Belgrade or Asia save without `--heavy "<reason>"`, and no base build (master's stored numbers are the comparison).
-  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
+  (same for `edit_bench.mjs`).  No standing checks in your tree, except the save checks near a change to how saves are written or loaded. A standing check
   only for a bug that really happened and could quietly come back; first grep `checks/INDEX.md`. End your report with
   one line: benchmark runs and minutes of game checks used.
 - **Unit tests** (Node or cargo) only when they save more time than they cost (her 11-28): a rule likely to break again
