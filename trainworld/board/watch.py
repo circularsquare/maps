@@ -24,6 +24,8 @@ without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), an
 filter.
 A "stalled:" line when something Anita asked for (a rebuild-queue job linked to her words) first fails or waits over a
 day (tools/stalled.py, T-5709; checked every 5 minutes), so the orchestrator puts it to her in her words.
+A "clash:" line when two open trees, or a tree and the main tree's uncommitted work, change the same file (checks/overlap.mjs,
+T-5761; checked every 5 minutes), once per file and set of owners.
 A "queue:" line, once each, when a queue job ends failed or faulted (its description and the log's reason), when the
 last 3 jobs failed alike, when jobs are ready with no runner, and when a STOP file is over 2 hours old (stalled.py
 queue_lines, T-5708); the orchestrator tells her.
@@ -210,6 +212,27 @@ def spinning_lines(told, root=None):
     return out
 
 
+def clash_lines(told, root=None):
+    """A "clash:" line for each file two owners changed (two open trees, or a tree and the main tree: checks/overlap.mjs),
+    once per file and set of owners; told holds the lines printed, and a clash that is gone leaves it."""
+    maps = Path(root or tw()).parent
+    try:
+        out = subprocess.run(["node", str(HOME / "checks" / "overlap.mjs"), "--json", "--maps", str(maps)], cwd=str(maps),
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        found = json.loads(out.stdout) if out.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        found = None
+    if found is None:
+        return []
+    now = {f"clash: {c['file'].removeprefix('trainworld/')} changed by {' and '.join(c['owners'])}" for c in found}
+    lines = [l + "; the second to land meets a conflict (a main-tree copy blocks the landing): settle who keeps it"
+             for l in sorted(now - told)]
+    told.intersection_update(now)
+    told.update(now)
+    return lines
+
+
 def claims():
     """(claimed, cap) from cores.py list, or None"""
     maps = twpaths.maps()
@@ -274,7 +297,8 @@ def watch(inbox, idle, poll, box=None, session=None, dw=None):
     next_park = time.time() + PARK_EVERY
     busy = {}
     agent_checks = [(quiet_lines, quiet_file(session)), (spinning_lines, quiet_file(session, "spinning")),
-                    (stalled.watch_lines, quiet_file(session, "stalled")), (stalled.queue_lines, quiet_file(session, "queue"))]
+                    (stalled.watch_lines, quiet_file(session, "stalled")), (stalled.queue_lines, quiet_file(session, "queue")),
+                    (clash_lines, quiet_file(session, "clash"))]
     agent_told = [load_told_file(f) for _, f in agent_checks]
     while True:
         nudge = False

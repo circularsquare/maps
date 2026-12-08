@@ -38,9 +38,9 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
 import { MACHINE_EXIT, pinSelf } from './cores.mjs';
 import { changedFiles } from './line-limit.mjs';
+import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedFile, copiedUnedited, mainBlockers, owners, sha, treeFiles } from './overlap.mjs';
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
@@ -324,10 +324,7 @@ function warnGameJson(dir, when, copied = [], ref = 'master') {
     `Unless you changed these on purpose, copy the main tree's version of each (the packs were built for it).`);
 }
 
-// The main tree's uncommitted game json, copied into a new tree. The record lives in the tree's git dir (never
-// committed): the files copied and a hash of each copy, so land can tell a copy from the agent's own edit.
-const copiedFile = (dir) => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-copied-game-json.json');
-const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+// The main tree's uncommitted game json, copied into a new tree; the record of the copies is overlap.mjs's copiedFile.
 function copyGameJson(dir) {
   const dirty = git(maps, 'status', '--porcelain', '--', GAME_JSON).split('\n').filter(Boolean)
     .map((l) => l.replace(/^\s*[A-Z?]+\s+/, '')).filter((f) => f.endsWith('.json') && fs.existsSync(path.join(maps, f)));
@@ -360,7 +357,6 @@ function restoreGameJson(dir) {
 // note committed on master early, then grown in the tree, T-4760); settle returns null when any hunk needs a person.
 const APPEND_ONLY = /^trainworld\/ARCHIVE\.md$/;
 const SETTLED_IF_HELD = /^trainworld\/notes\//;
-const CHANGELOG = 'trainworld/changelog/next.json';
 const itemText = (i) => i.edited || i.reworded || i.text;
 const sameItem = (a, b) => (a.text === b.text || itemText(a) === itemText(b)) && (a.task ?? null) === (b.task ?? null);
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
@@ -735,12 +731,6 @@ function inProgress(dir, action = 'land') {
 // squashes the branch to its net diff against the merge base, which is the work without what the merge brought in.
 const mergesOnBranch = (dir) => Number(git(dir, 'rev-list', '--merges', '--count', `${git(dir, 'merge-base', 'master', 'HEAD')}..HEAD`));
 
-// The copies from the main tree (copyGameJson) the agent has not edited: not the tree's work.
-function copiedUnedited(dir) {
-  let record = {};
-  try { record = JSON.parse(fs.readFileSync(copiedFile(dir), 'utf8')); } catch { return []; }
-  return Object.entries(record).filter(([rel, hash]) => fs.existsSync(path.join(dir, rel)) && sha(path.join(dir, rel)) === hash).map(([rel]) => rel);
-}
 // What a landing would take, or why it would refuse; changes nothing (the dry runs call it as is, landTree after restoreGameJson).
 // T-5045: a tree with sim/ work lands only after agent_cargo.py test passed on that sim/ (the quick check below is a compile; twice on
 // 2026-11-30 an agent's last full run predated its last change). The stamp is the hash of sim/ the passing run started from.
@@ -751,6 +741,8 @@ function preflight(dir, skip = [], skipChecks = false) {
   const { tw, other } = changes(dir);
   if (other.length) return { error: `changes outside trainworld/, land them by hand:\n  ${other.join('\n  ')}` };
   const own = tw.filter((f) => !drop.has(f));
+  const blockers = mainBlockers(own, maps);
+  if (blockers.length) return { error: blockerMessage(blockers, maps) };
   const cargoPy = path.join(dir, 'trainworld', 'tools', 'agent_cargo.py');
   // a tree made before this check has an agent_cargo.py that writes no stamp: it lands as before, and the check starts once it is rebased
   const stamps = fs.existsSync(cargoPy) && fs.readFileSync(cargoPy, 'utf8').includes('tw-sim-tested');
@@ -942,14 +934,10 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
       }
       const name = path.basename(dir);
       if (now !== base) fail(`master kept moving for ${LAND_ATTEMPTS} attempts (now ${now.slice(0, 9)}): the commit waits on the branch, nothing of master was changed; land again`);
-      const touched = new Set(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean));
-      // not git(): its trim would eat the first line's leading space
-      const dirty = execFileSync('git', ['-C', maps, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, ''));
-      const blockers = dirty.filter((f) => touched.has(f));
+      // the main tree was clean of these at preflight: they were written while the checks ran
+      const blockers = mainBlockers(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean), maps);
       if (blockers.length) {
-        fail(`master did not fast-forward to ${branch}: the main tree has uncommitted edits in ${blockers.join(', ')}, which the landing commit also changes. The commit waits on the branch; nothing of the main tree was touched.\n` +
-          `Commit them first (they are the orchestrator's): git -C ${maps} commit -m "<one sentence>" -- ${blockers.join(' ')}\n` +
-          `then land again: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${name} <the same arguments as before>`);
+        fail(`master did not fast-forward to ${branch}; the commit waits on the branch: ${blockerMessage(blockers, maps)}: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${name} <the same arguments as before>`);
       }
       fail(`master did not fast-forward to ${branch} (git refused for another reason; see the log): the commit waits on the branch; land again`);
     }
@@ -1272,23 +1260,11 @@ function moveChangelog(dir) {
   return { moved, dup: parked.length - moved.length };
 }
 
-// T-4760: another tree on the board that changed one of the same files will meet a conflict when it lands, or has already been
-// made to (Fable's point 4). Warns, never stops. Board trees only (notes/board-live.json), so a stale tree left behind stays quiet;
-// unedited copies of the main tree's game json don't count.
-function treeFiles(dir) { const drop = new Set(copiedUnedited(dir)); return changes(dir).tw.filter((f) => !drop.has(f) && f !== CHANGELOG); }
+// T-4760, T-5761: another open tree that changed one of the landing's files meets a conflict when it lands. Warns, never stops;
+// the main tree's copies are preflight's refusal instead.
 function overlaps(name, files) {
-  let board = null;
-  try { board = new Set((JSON.parse(fs.readFileSync(path.join(maps, 'trainworld', 'notes', 'board-live.json'), 'utf8')).agents ?? []).map((a) => a.tree).filter(Boolean)); } catch { /* no board: every tree */ }
-  const mine = new Set(files);
-  const out = [];
-  for (const n of fs.existsSync(trees) ? fs.readdirSync(trees) : []) {
-    const dir = path.join(trees, n);
-    if (n === name || n.startsWith('_') || (board && !board.has(n)) || !fs.existsSync(path.join(dir, '.git'))) continue;
-    let shared = [];
-    try { shared = treeFiles(dir).filter((f) => mine.has(f)); } catch { continue; }
-    if (shared.length) out.push(`${n} also changed ${shared.slice(0, 6).join(', ')}${shared.length > 6 ? ` and ${shared.length - 6} more` : ''}`);
-  }
-  return out;
+  const others = owners(maps).filter((o) => o.name !== name && o.name !== MAIN);
+  return clashes([...others, { name, changed: files }]).filter((c) => c.owners.includes(name)).map(clashLine);
 }
 
 // tasks.py left for one --left of finish; dry only checks (the main tree's TASKS.md is the one it reads and edits).
@@ -1408,7 +1384,7 @@ function finishRound(specs) {
         step = 2;
         const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : [], s.skipChecks);
         if (pre.error) throw new Error(pre.error);
-        for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; that tree meets these files when it lands`); warn(`overlap: ${w}`); }
+        for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
         if (dry) {
           const wikiTrig = wikiTriggers(s.dir, pre.tw);
           const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';

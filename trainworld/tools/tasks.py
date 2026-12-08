@@ -18,8 +18,10 @@ upnext short "<reason>": when every other open task waits (an {after:...} tag or
 startable tasks; stored as board-live.json "upnext_short" with the ready tasks, and ends when a task not in Up next becomes startable
 (the Stop hook then speaks again). Refuses a reason under 5 characters, or when Up next already holds UPNEXT_MIN.
 set --orchestrator "<id> (<name>)" / --build 8800=<hash>: the board header (the takeover and snap8800.py call it).
-launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
-starts an agent: puts it on the board and, with --task, marks those tasks as start does. A working launch with no --task is
+launch <name> [--task T-1,T-2 | --no-task "<why>"] [--tree t] [--files a,b/] [--model m] [--what "..."] [--diagnosis "..."]: the orchestrator's one call when it
+starts an agent: puts it on the board and, with --task, marks those tasks as start does. A writing launch with --tree is refused when
+checks/overlap.mjs finds its --files (stored on the board row) meet another open tree's changed or declared files or the main tree's
+uncommitted ones, or, with no --files, another owner holds a shared hotspot file (T-5761). A working launch with no --task is
 refused unless --no-task "<why>" is given (stored on the row); a task number in the name or tree must be in --task. The agent runs start only for another task it picks up. Each launch is a row in
 notes/launches.jsonl; past RETRY_RUNS runs of a task or tree (tools/run_history.py) a launch is refused
 without --diagnosis "<the premise the failed runs assumed + the observation that tested it + what changed>", and with one prints RECONSIDER WORKFLOW + NOTIFY ANITA lines. At HARD_RETRY_RUNS runs even
@@ -465,7 +467,7 @@ def put_on_board(b, agent, held, model=None, what=None, tree=None):
     return mine
 
 
-def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly=None):
+def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly=None, files=None):
     """Mark ids for agent in TASKS.md and put agent on the board; the one path start and launch share. A start with
     nothing marked changes nothing (exit 1); a launch still puts the agent on the board, and exits 1 when a task was refused."""
     text, eol = read(r.tasks)
@@ -481,6 +483,9 @@ def take(r, ids, agent, model=None, what=None, tree=None, launch=False, readonly
         mine.pop("readonly", None)
         if readonly:
             mine["readonly"] = readonly
+        mine.pop("files", None)
+        if files:
+            mine["files"] = files
     gone = drop_upnext(b, held)
     r.save_board(b)
     if gone:
@@ -522,6 +527,12 @@ def cmd_launch(r, a):
         warn_landed_in_pieces(r, ids)
         if not retry_gate(r, ids, a.tree or a.names[0], a.diagnosis, getattr(a, "anita_ok", None)):
             return 2
+    files = [f.strip() for f in (getattr(a, "files", None) or "").split(",") if f.strip()]
+    if a.tree and not readonly:
+        why = overlap_refusal(r, a.tree, files)
+        if why:
+            print(why)
+            return 2
     code = 0
     for name in a.names:
         if a.tree:
@@ -529,10 +540,25 @@ def cmd_launch(r, a):
         if not ids and any(x["name"] == name for x in r.board()["agents"]):
             print(f"board: {name} already there")
             continue
-        code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly) or code
+        code = take(r, ids, name, a.model, a.what, a.tree, launch=True, readonly=readonly, files=files) or code
         run_history.record_launch(r.root, name, ids, a.tree, a.diagnosis, readonly, getattr(a, "anita_ok", None), no_task)
     clear_allow_fewer(r)
     return code
+
+
+def overlap_refusal(r, tree, files):
+    """checks/overlap.mjs launch's lines when the new writing tree would meet another owner's files, else ""; a check that
+    can't run refuses too, so an overlap is never let through unchecked."""
+    cmd = ["node", os.path.join(HERE, "..", "checks", "overlap.mjs"), "launch", tree,
+           "--maps", os.path.dirname(os.path.abspath(r.root))] + (["--files", ",".join(files)] if files else [])
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"launch refused: the overlap check (checks/overlap.mjs) could not run: {e}"
+    if p.returncode == 0:
+        return ""
+    return (p.stdout + p.stderr).strip() or f"launch refused: the overlap check failed (exit {p.returncode})"
 
 
 def untasked_launch_message(names):
@@ -1283,6 +1309,8 @@ def main():
     l.add_argument("--model")
     l.add_argument("--what")
     l.add_argument("--no-task", help="why a working launch has no --task (tooling, bookkeeping); stored on the launch row")
+    l.add_argument("--files", help="the files the tree will change, comma-separated (a trailing / for a folder), from trainworld/; "
+                                   "checked by checks/overlap.mjs and stored on the board row")
     ro = l.add_mutually_exclusive_group()
     ro.add_argument("--review", action="store_true", help="a read-only review run: needs no --diagnosis and is never counted")
     ro.add_argument("--design", action="store_true", help="a design round that builds nothing: needs no --diagnosis and is "

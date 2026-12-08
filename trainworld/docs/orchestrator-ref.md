@@ -45,6 +45,11 @@ Anita + Fable 12-05:
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed when its agent is done (1.2 GB
   each). **Names** (her 11-30, 12-06): an agent and its tree get a short descriptive name of what it builds (crossovers,
   station-span, number-digits), never the task id alone; never name follow-ups `*-finish` — number them (`-r2`, `-r3`) when there is no better descriptor.
+- **Overlap** (T-5761, `checks/overlap.mjs`): launch a writing tree with `--files` (the files or folders/ it will change); the
+  launch refuses, naming the owner, when they meet another open tree's changed or declared files or the main tree's uncommitted
+  ones (commit those first, so the tree starts with them), and refuses an undeclared tree while another owner holds a shared
+  hotspot (the save-format files and the others in `HOTSPOTS`). A watch `clash:` line means two owners changed one file: pause
+  one or `agent-tree.mjs hold` the other's landing, and tell both agents.
 - **Supervising**: check long runs (process and `world_run.py status`).
 - **Her messenger** (her 11-28): a claude2 tab without Code Mode, with remote control on, passes her words to the session on the Orchestrator line and passes replies back. Answer it there too (SendMessage to its `from`), in full. A publish, deploy or restore still waits for her yes in this tab.
 - **Reports** land in `notes/agent-reports/` (`reports.py`; list and show print each ASK ANITA line): put each new one to her and file it with `reports.py show <id> --file-asks --by <you>`; `reports.py read` each once acted on. A worker started by `claude_agent.py` or `gemini_agent.py` resumes by name whoever started it, adopted or not (`resume <name> --note "..."`).
@@ -143,8 +148,8 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 ## Traps
 
 - `call snapbuild.cmd` inside another .cmd leaves the shell in `.tw-snap\trainworld\app`: `cd /d` back.
-- Master won't fast-forward over the main tree's uncommitted edits in files the landing touches. Yours: commit, run
-  finish again. Not yours (ask the agent editing them to pause): `cmd /c "git diff -- <files> > x.patch"`
+- Master won't fast-forward over the main tree's uncommitted edits or untracked files at paths the landing touches, so
+  finish refuses up front and names them. Yours: commit (or delete an untracked copy the tree also holds), run finish again. Not yours (ask the agent editing them to pause): `cmd /c "git diff -- <files> > x.patch"`
   (PowerShell's Out-File adds a BOM and CRLFs), `git checkout -- <files>`, land, `git apply --3way` it, `git reset --
   <files>`.
 - "Cannot find native binding": a tree folder deleted by hand took `app/node_modules`; `npm install` in

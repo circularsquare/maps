@@ -72,7 +72,7 @@ class WatchTest(unittest.TestCase):
             return []
 
         with mock.patch.multiple(watch, time=clock, quiet_lines=lambda told: [], spinning_lines=spins,
-                                 idle_line=lambda: None, busy_line=lambda *a: None, park_check=lambda: None,
+                                 idle_line=lambda: None, busy_line=lambda *a: None, park_check=lambda: None, clash_lines=lambda told: [],
                                  stalled=mock.Mock(watch_lines=lambda told: [], queue_lines=lambda told: [])), \
                 mock.patch("builtins.print", lambda s, **k: out.append((round(clock.now - clock.start), s))):
             with self.assertRaises(Done):
