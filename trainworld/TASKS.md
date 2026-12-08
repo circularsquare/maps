@@ -650,7 +650,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: autofill lists a station in a run only where a platform serves that way; one stale-split rule for edits and reloads. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2b
   - Goal: One rule for which run stops at a station
 - T-5675 [P1] {L:track-rework} {after:T-5674} Readers work from the runs
-  - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run), then forward-run stand-ins at non-leg stations turn on and t4909 is rewritten (artifacts/trainworld/review/t5674-design3-2026-12-08.md). About 120 minutes.
+  - Context: The chip, stand-ins, platform picks, one-way stops and service builder read the runs; also the readers T-5674's review named (paths.rs:393, lines.rs:707 and 1402, vias.rs:255, service/build.rs:126, autofill_in's match_run) (artifacts/trainworld/review/t5674-design3-2026-12-08.md). Mechanical: no rule changes; forward-run stand-ins are T-5866. About 80 minutes.
   - Goal: Readers on runs, about -60 lines
 - T-5676 [P1] {L:track-rework} {after:T-5675} Load pass settles from the runs
   - Context: keep_plats becomes re-split, settle, and route once if still off path. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-3b
@@ -709,6 +709,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5863 [P1] {L:track-rework} {after:T-5680} Before beta, orphaned track tests, rule check, moot reports
   - Context: Fable review 12-08 (artifacts/trainworld/review/track-rework-review-fable-2026-12-08.md section 4): switch back on the 14 track tests T-5599 turned off; turn on the track-rules check, renumber it under its 40-rule cap; recheck the six reports closed 12-07 as moot after the rework; add the boblovespi NYC save to the standing real-save test.
   - Goal: Nothing the rework was meant to fix is left untested or unchecked when beta starts.
+- T-5866 [P1] {L:track-rework} {after:T-5675} Forward runs stand in at non-leg stations
+  - Context: Split from T-5675 (her 12-08 ~17:50; Fable sizing review). A rule change, priced as two runs: once every reader reads the stored runs (T-5675), turn on forward-run stand-ins at stations that aren't one-way leg pairs and rewrite t4909 (artifacts/trainworld/review/t5674-design3-2026-12-08.md points 2-4).
+  - Goal: A line's forward run can stand in at another station of the complex, and the stop list, clicks and trains agree
 - T-5532 [P1] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
