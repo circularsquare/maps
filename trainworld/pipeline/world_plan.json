@@ -434001,7 +434001,7 @@
    "id": "sjt",
    "name": "Siasi",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434076,19 +434076,19 @@
      "everyday": 1.2
     },
     "gate": {
-     "fail": [
-      "pop_vs_plan 1.9172680524515608",
-      "drive_factor_median 3.545307861223541"
-     ],
      "warn": [
+      "pop_vs_plan 1.9172680524515608",
       "pop_vs_ghsl_other 4.3761306042566614",
       "top_zone_jobs_share 0.15749462857502922",
+      "drive_factor_median 3.545307861223541",
       "road_snap_median_m 25318.1",
       "fleet_range 3"
      ]
     },
     "parked": "2026-12-08T01:24:46",
-    "ran_on": "711ee9d86bdd10c2"
+    "ran_on": "711ee9d86bdd10c2",
+    "claim": "20261208-034821",
+    "gated": "2026-12-08T04:13:42"
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by municipality (USCB): 605,637, where the plan has 314,378; as pti and mrw (T-4686)",
@@ -434330,7 +434330,7 @@
    "id": "tlb",
    "name": "Talibon",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434385,15 +434385,15 @@
      "everyday": 1.0
     },
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.23732149321323023 at [124.3253, 10.1496]"
-     ],
      "warn": [
+      "top_zone_jobs_share 0.23732149321323023",
       "fleet_range 3"
      ]
     },
     "parked": "2026-12-08T01:24:47",
-    "ran_on": "422702309cd2d20e"
+    "ran_on": "422702309cd2d20e",
+    "claim": "20261208-034821",
+    "gated": "2026-12-08T04:13:43"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's (T-4686)"
@@ -434688,7 +434688,7 @@
    "id": "bsc",
    "name": "Basco",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434753,18 +434753,18 @@
      "everyday": 1.1
     },
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.26446769708158335 at [121.9749, 20.458]"
-     ],
      "warn": [
       "university_rate 0.0",
+      "top_zone_jobs_share 0.26446769708158335",
       "drive_factor_median 27.886006392229614",
       "road_snap_median_m 119017.7",
       "fleet_range 8"
      ]
     },
     "parked": "2026-12-08T01:24:49",
-    "ran_on": "a547fc9d2877802a"
+    "ran_on": "a547fc9d2877802a",
+    "claim": "20261208-034821",
+    "gated": "2026-12-08T04:13:44"
    },
    "gate_relax": {
     "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07",

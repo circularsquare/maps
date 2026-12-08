@@ -36274,6 +36274,18 @@
       {
         "name": "Karakul",
         "regionName": "Karakul region"
+      },
+      {
+        "name": "Siasi",
+        "regionName": "Siasi region"
+      },
+      {
+        "name": "Talibon",
+        "regionName": "Talibon region"
+      },
+      {
+        "name": "Basco",
+        "regionName": "Basco region"
       }
     ],
     "rule": {
@@ -163017,6 +163029,78 @@
       "country": "UZ",
       "localTrips": 639764.0,
       "realm": "central-asia"
+    },
+    {
+      "id": "sjt",
+      "name": "Siasi",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.8381,
+        "lat": 5.5636
+      },
+      "center": [
+        120.8381,
+        5.5636
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.011,
+        4.597,
+        121.092,
+        6.458
+      ],
+      "place": 9064,
+      "country": "PH"
+    },
+    {
+      "id": "tlb",
+      "name": "Talibon",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.3252,
+        "lat": 10.1502
+      },
+      "center": [
+        124.3252,
+        10.1502
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.02,
+        9.965,
+        124.509,
+        10.271
+      ],
+      "place": 9065,
+      "country": "PH"
+    },
+    {
+      "id": "bsc",
+      "name": "Basco",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.9717,
+        "lat": 20.4468
+      },
+      "center": [
+        121.9717,
+        20.4468
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.176,
+        18.793,
+        122.055,
+        20.855
+      ],
+      "place": 9066,
+      "country": "PH"
     }
   ]
 }
