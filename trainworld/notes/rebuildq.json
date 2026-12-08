@@ -337,6 +337,7 @@
     },
     {
       "id": "t2108-nz",
+      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-2108",
       "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
       "kind": "rebuild",
@@ -1175,6 +1176,7 @@
     },
     {
       "id": "t5609-iq",
+      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-5609",
       "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
       "kind": "rebuild",
@@ -1376,6 +1378,7 @@
     },
     {
       "id": "t4656-ma",
+      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-4656",
       "what": "Casablanca built again on the 2024 census by arrondissement (admin_totals MA), then the join and a freeze",
       "kind": "rebuild",
@@ -1431,6 +1434,7 @@
     },
     {
       "id": "t4823-kg",
+      "hold": "waits for T-5548's Japan fit (her 12-08: the fit goes before the ready queue; maps-a4 lifts it once the fit's solves end, or lifts t2108-nz alone if L1 is not landed when Russia ends)",
       "task": "T-4823",
       "what": "Kyrgyzstan's 6 rows built again on the 2022 census by district and city (admin_totals KG), then the join and a freeze",
       "kind": "rebuild",
