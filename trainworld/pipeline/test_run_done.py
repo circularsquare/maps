@@ -71,21 +71,13 @@ class RunEnd(unittest.TestCase):
     def test_a_row_asked_for_that_is_not_a_plan_row_is_not_done(self):
         self.assertEqual(self.end(["zzz"])[0], 1)
 
-    def freeze_refused(self, pending):
+    def test_a_freeze_carrying_zones_is_a_note(self):
         mock.patch.object(self.run, "commit_outputs").start()
-        mock.patch.object(self.run, "step", return_value=(False, 1, {"pending": pending})).start()
+        mock.patch.object(self.run, "step", return_value=(True, 1, {"carried": "carried 2 (oldest 0 days)"})).start()
         self.addCleanup(mock.patch.stopall)
-        self.run.report["rows"] = {"tas": {}}
         with contextlib.redirect_stdout(io.StringIO()):
             self.run.freeze()
-
-    def test_a_freeze_refused_for_rows_elsewhere_is_a_note(self):
-        self.freeze_refused(["srv"])
         self.assertEqual((self.end(["tas"])[0], len(self.run.report["notes"])), (0, 1))
-
-    def test_a_freeze_refused_for_its_own_rows_is_a_problem(self):
-        self.freeze_refused(["tas", "srv"])
-        self.assertEqual(self.end(["tas"])[0], 1)
 
     def test_reseam_ids_not_registered_is_a_problem(self):
         mock.patch.object(self.run, "registry", return_value={"cities": [{"id": "tas"}]}).start()

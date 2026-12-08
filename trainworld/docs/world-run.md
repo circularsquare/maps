@@ -66,8 +66,9 @@ tree (a change not yet committed). Run it in the background and wait once for th
 nothing). It refuses the whole call if any row is gated, held, claimed by a live run, or shipped but missing
 from the registry (a row a failed run left built is built afresh, T-5711); otherwise it backs up the shared files and the packs of every country the rows' joint solve
 touches (`tools/country/backup.py T123 <batch>`; Istanbul's is about 2 GB, Beijing with Guangzhou 3.6 GB), then sets
-the rows planned and claims them in one plan write, so no other run or replan takes them in between. The old pack
-serves until the new one gates; the run joins and freezes as any run does. It exits 3 (not 1, "Done means shipped" below) when
+the rows planned and claims them in one plan write, so no other run or replan takes them in between. The build replaces
+the old pack in data/packs; the newest freeze keeps it, unpublished, until the new one gates ("Freeze" below); the run
+joins and freezes as any run does. It exits 3 (not 1, "Done means shipped" below) when
 a row ends unshipped, printing the `restore.py` command that undoes the batch (only while nothing else has written since). `--origins f.json`
 (`{id: [lon, lat]}`, as `checks/zone_new_origins.py --out` writes) gives rows a new origin in that same plan write, the
 old one kept as `source.origin_was` (T-1765). A queue job
@@ -301,7 +302,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   never meets a landing's merge (it waits up to 30 minutes for a live landing). It leaves the files dirty, and says so in the
   run's report, when another run is live (the last run to end commits them all), HEAD is not master, a merge window is open,
   or a zone once shipped is lost (below); `python -I pipeline/run_commit.py [label] [--force] [--dry]` commits by hand after
-  that. A zone being rebuilt does not stop a commit: before committing it rewrites `pipeline/zones_shipped.json`, the list
+  that. A zone being rebuilt stops neither a commit nor a freeze: before committing it rewrites `pipeline/zones_shipped.json`, the list
   of every zone id ever shipped less those a successor resolves, so the id stays remembered in git once HEAD's registry
   drops it (T-5705). A `--root` scratch run
   never commits. A rebuild-queue job that ends clean after writing data commits the same way, and freezes when it ran under the packs lock
@@ -310,16 +311,23 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Freeze** (T-928): a join with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054) into
-  `data/frozen/<stamp>/` (seconds, no space; the newest three kept). A publish during a later
+  `data/frozen/<stamp>/` (seconds, no space; the newest three kept, and the newest publishable one, so freezes carrying zones never leave
+  nothing to publish). A publish during a later
   batch builds on it (`freeze.py build`, then `tools/deploy.py --dist`), so it never waits for one.
-  Every zone id ever shipped (`zones_shipped.json`, HEAD's and the newest freeze's registries: `freeze.baseline`) that the
-  working registry lacks is followed through `zone-successors.json` (`freeze.classify`, T-5705): ending at a registered
-  zone or an entry of none it is resolved; ending at a plan row being rebuilt (units, not shipped) it is pending; else
-  (a shipped row the registry lacks, no row and no entry, a loop) it is lost. A freeze refuses pending and lost ids, a
-  commit lost ones only: a zone mid-rebuild is out of the registry until its gate puts it back, so wait and freeze
-  again; if dropping a zone is intended, run `pipeline/zone_successors.py` first. `freeze.py shipped` lists both.
+  Every zone id ever shipped (`zones_shipped.json`, HEAD's registry and the newest freeze's with its carried zones:
+  `freeze.baseline`) that the working registry lacks is followed through `zone-successors.json` (`freeze.classify`,
+  T-5705): ending at a registered zone or an entry of none it is resolved; ending at a plan row being rebuilt (units,
+  not shipped) it is pending; else (a shipped row the registry lacks, no row and no entry, a loop) it is lost. A freeze
+  and a commit refuse lost ids (if dropping a zone is intended, run `pipeline/zone_successors.py` first). A freeze
+  carries pending ones (T-5705 S3): it stays the working state, so its game json is still the commit's and 8800 moves,
+  and beside it `carried/` holds each pending zone's five files, hard-linked from the newest freeze holding them (its
+  `packs/` or `carried/`; a link outlives that freeze's rotation), and `carried/entries.json` its registry, market-row, name and
+  alias entries; the manifest's `carried` names them (name, country, status, `since` first carried, `files` false for
+  an id in no freeze before, kept as a record only). Nothing carried enters a build. The freeze line and `freeze.py
+  list` say "carried N (oldest D days)"; `freeze.py shipped` lists pending and lost ids.
   A build on a freeze and `snap8800` with a named freeze refuse a freeze registry that lacks a zone the commit's registry
-  ships and its `zone-successors.json` does not name (T-4767). `freeze.py --force` freezes anyway; a build has no override.
+  ships and its `zone-successors.json` does not name (T-4767). `freeze.py --force` freezes past lost ids and missing
+  files; a build has no override.
   Only a publishable freeze ships (T-5705 A1: manifest `publishable`, `freeze.publishable_at`): judged as of when it was
   made, one lacking no zone once shipped (its manifest records `carried`, `dropped` by `--force` and `unchecked`; a freeze
   older than that record is classified against the last commit before it), lacking no file and holding the drives
@@ -394,8 +402,9 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   that did not do its part (the market step, routed drives, the corridor file, the commit, the freeze, a solve again
   restored, a market pack heal, three rows parking on one reason, a `--reseam --ids` id not registered). What does not
   leave the asked work undone is a note (`note:` lines: a sim copy unlike HEAD, a junction made again, country inputs
-  not fetched, `seams.py` failing in a join, seamless pairs outside its solves, and a freeze refused only for zones
-  elsewhere being rebuilt, parked or planned; `freeze.py` names those on a RESULT line). `checks/pack_gate.py <ids>`
+  not fetched, `seams.py` failing in a join, seamless pairs outside its solves, and a freeze carrying zones being rebuilt,
+  parked or planned: "frozen, carried N (oldest D days)"; a row of the run's own left unshipped is caught as a row
+  asked for). `checks/pack_gate.py <ids>`
   likewise exits 1 when a pack parks.
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this
   tree's, `sim/` a copy, a registry, the world plan, `borders.json`, the plan

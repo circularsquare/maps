@@ -19,7 +19,8 @@ agent judgement (docs/world-run.md "Running the pipeline"; design notes/T-535.md
                               files and the packs of every country their joint solve touches are
                               backed up (tools/country/backup.py T123 <batch>), and the rows set
                               planned and claimed in one plan write, so no other run or replan
-                              takes them between. The old pack serves until the new one gates. The
+                              takes them between. Builds replace the old pack; the newest freeze keeps
+                              it, unpublished, until the new one gates (freeze.py carried/). The
                               run exits 3 if any of them ends unshipped (restore.py names the undo).
                               With `plan`, what it would do; nothing written.
              --retry-unchanged "<why>"  build a parked --rows row unchanged since it parked (T-5719), else skipped
@@ -1942,11 +1943,10 @@ class Run:
             print(f"  not frozen for publishing: {why}", flush=True)
             return
         ok, _, res = self.step("freeze", ["--label", self.batch, "--locked"], self.logs / "freeze.log", threads=1)
-        pending = set(res["pending"]) if not ok and isinstance(res, dict) else None
-        if not ok:  # refused only for zones whose gates are to come: a note unless one is this run's own (T-5736)
-            self.problem(f"freeze failed: {str(res)[-300:]}" if pending is None else
-                         f"not frozen: zones being rebuilt, parked or planned: {' '.join(sorted(pending))[:300]}",
-                         note=pending is not None and not pending & (set(self.report["rows"]) | set((self.o.get("ids") or "").split(","))))
+        if not ok:
+            self.problem(f"freeze failed: {str(res)[-300:]}")
+        elif isinstance(res, dict) and res.get("carried"):  # zones being rebuilt elsewhere; Run.end judges this run's own rows
+            self.problem(f"frozen, {res['carried']}: not publishable until they ship (freeze.py list)", note=True)
 
     def live_unit(self, u):
         """T-997: the unit with its fixed list cut to the packs registered now. The lists are made

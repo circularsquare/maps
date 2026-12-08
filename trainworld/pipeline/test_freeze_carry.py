@@ -1,9 +1,11 @@
-"""T-5705 S1: zones ever shipped are remembered in git (pipeline/zones_shipped.json); a commit refuses only a lost zone,
-a freeze a lost or pending one. S2: only a publishable freeze is built or deployed. On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
+"""T-5705 S1: zones ever shipped are remembered in git (pipeline/zones_shipped.json); a commit or freeze refuses only a
+lost zone. S2: only a publishable freeze is built or deployed. S3: a freeze carries a pending zone's last frozen files.
+On a scratch git root: python -I trainworld/pipeline/test_freeze_carry.py"""
 import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,10 +26,11 @@ def city(zid, x):
 
 
 class Root:
-    """A trainworld-shaped git repo on master: zones a..d registered and committed, each with its five pack files."""
+    """A maps-shaped git repo on master (trainworld/ in it, as snap8800 reads commits): zones a..d registered and
+    committed, each with its five pack files."""
 
     def __init__(self, tmp):
-        self.p = Path(tmp)
+        self.p = Path(tmp) / "trainworld"
         (self.p / "app/src/game").mkdir(parents=True)
         (self.p / "pipeline").mkdir()
         (self.p / "data/packs").mkdir(parents=True)
@@ -38,7 +41,7 @@ class Root:
         self.plan({z: "shipped" for z in "abcd"})
         self.successors({})
         freeze.write_shipped(self.p, freeze.registry_rows([self.read("app/src/game/registry.json")]))
-        self.git("init", "-q", "-b", "master")
+        subprocess.run(["git", "-C", str(tmp), "init", "-q", "-b", "master"], check=True, creationflags=NO_WINDOW)
         self.git("config", "user.email", "t@t")
         self.git("config", "user.name", "t")
         self.git("add", "-A")
@@ -69,14 +72,21 @@ class Root:
         return run_commit.commit(self.p, "test", force=force, say=lambda m: None)
 
     def freeze(self, force=False):
+        """Renamed to a stamp of its own in order, as freezes a test makes can share a second."""
         with contextlib.redirect_stdout(io.StringIO()):
-            return freeze.freeze(self.p, "test", force=force, locked=True)
+            path = freeze.freeze(self.p, "test", force=force, locked=True)
+        self.made = getattr(self, "made", 0) + 1
+        return path.rename(path.parent / f"2001{self.made:04d}-000000")
 
     def have(self):
         return {c["id"] for c in self.read("app/src/game/registry.json")["cities"]}
 
     def classify(self):
         return freeze.classify(self.have(), self.p, freeze.baseline(self.p))
+
+
+def carried_by(path):
+    return json.loads((path / "manifest.json").read_text(encoding="utf-8"))["carried"]
 
 
 class FreezeBaseline(unittest.TestCase):
@@ -87,18 +97,18 @@ class FreezeBaseline(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_pending_row_passes_commit_and_refuses_freeze(self):
+    def test_pending_row_passes_commit_and_freeze_carries_it(self):
         self.r.registry(["a", "b", "c"])  # d's rebuild unregistered it
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "built"})
         self.assertEqual(self.r.classify(), (["d"], []))
         what, problem = self.r.commit()
         self.assertIsNone(problem, what)
         self.assertTrue(what.startswith("committed"), what)
-        self.assertNotIn('"d"', self.r.git("show", "HEAD:app/src/game/registry.json"))
-        self.assertIn("d", json.loads(self.r.git("show", f"HEAD:{freeze.SHIPPED}")), "the git list keeps the id HEAD dropped")
-        with self.assertRaises(SystemExit) as x:
-            self.r.freeze()
-        self.assertIn("being rebuilt, parked or planned: D (d)", str(x.exception.code))
+        self.assertNotIn('"d"', self.r.git("show", "HEAD:./app/src/game/registry.json"))
+        self.assertIn("d", json.loads(self.r.git("show", f"HEAD:./{freeze.SHIPPED}")), "the git list keeps the id HEAD dropped")
+        carried = carried_by(self.r.freeze())
+        self.assertEqual(carried["d"]["status"], "built")
+        self.assertFalse(carried["d"]["files"], "in no freeze before, so a record only")
 
     def test_lost_refuses_commit_and_freeze(self):
         self.r.registry(["a", "b", "c"])  # d's row says shipped: plan and registry disagree
@@ -123,17 +133,15 @@ class FreezeBaseline(unittest.TestCase):
         self.r.registry(["a", "b", "c"])
         self.r.successors({"d": "a"})
         self.assertIsNone(self.r.commit()[1])
-        self.assertNotIn("d", json.loads(self.r.git("show", f"HEAD:{freeze.SHIPPED}")))
+        self.assertNotIn("d", json.loads(self.r.git("show", f"HEAD:./{freeze.SHIPPED}")))
 
-    def test_forced_freeze_then_normal_one_still_refuses(self):
+    def test_forced_freeze_then_normal_one_still_carries(self):
         self.r.registry(["a", "b", "c"])
         self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
         self.assertIsNone(self.r.commit()[1])  # HEAD drops d
-        self.assertTrue(self.r.freeze(force=True).is_dir())  # the newest freeze lacks d too
+        self.assertIn("d", carried_by(self.r.freeze(force=True)))  # the newest freeze's registry lacks d too
         self.assertNotIn("d", freeze.registry_rows([freeze.git_json(self.r.p, "HEAD", "app/src/game/registry.json")]))
-        with self.assertRaises(SystemExit) as x:
-            self.r.freeze()
-        self.assertIn("D (d)", str(x.exception.code))
+        self.assertEqual(list(carried_by(self.r.freeze())), ["d"])
 
     def test_unreadable_list_refuses(self):
         self.r.registry(["a", "b", "c"])
@@ -157,8 +165,8 @@ class FreezeBaseline(unittest.TestCase):
         self.assertNotIn("c (C)", out.getvalue())
 
 
-class Publishable(unittest.TestCase):
-    """S2 (A1): only a freeze carrying nothing, lacking nothing and holding the drives table is built or deployed."""
+class Scratch(unittest.TestCase):
+    """A root whose zones have game json entries and a drives table, so a complete freeze is publishable."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -189,6 +197,10 @@ class Publishable(unittest.TestCase):
         self.assertFalse(out.exists())
         return str(x.exception.code)
 
+
+class Publishable(Scratch):
+    """S2 (A1): only a freeze carrying nothing, lacking nothing and holding the drives table is built or deployed."""
+
     def test_complete_freeze_is_publishable(self):
         path = self.frozen()
         self.assertEqual(freeze.publishable_at(path), [])
@@ -214,19 +226,19 @@ class Publishable(unittest.TestCase):
         self.assertIn("no intercity drive table", self.refused_build(path))
 
     def test_forced_freeze_records_dropped_zones_and_is_refused(self):
-        self.r.registry(["a", "b", "c"])
+        self.r.registry(["a", "b", "c"])  # d's row says shipped: lost
         self.r.write("pipeline/world_plan.json", {"metros": [{"id": z, "status": "shipped", "units": {"u": 1}} for z in "abc"]
-                     + [{"id": "d", "name": "D", "iso2": "IQ", "status": "built", "units": {"u": 1}}]})
+                     + [{"id": "d", "name": "D", "iso2": "IQ", "status": "shipped", "units": {"u": 1}}]})
         path = self.frozen(force=True)
         man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(man["dropped"], {"d": {"name": "D", "country": "IQ", "status": "built"}})
+        self.assertEqual((man["dropped"], man["carried"]), ({"d": {"name": "D", "country": "IQ", "status": "lost"}}, {}))
         self.assertFalse(man["publishable"])
-        self.assertIn("not publishable: D in IQ is being rebuilt", self.refused_build(path))
+        self.assertIn("not publishable: D in IQ is gone with no successor", self.refused_build(path))
 
     def pre_s2(self, path):
         """The manifest as a freeze made before freezes recorded what they lack left it."""
         man = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
-        for k in ("dropped", "unchecked", "publishable"):
+        for k in ("dropped", "unchecked", "publishable", "carried"):
             del man[k]
         (path / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
 
@@ -308,6 +320,71 @@ class Publishable(unittest.TestCase):
         self.r.registry(["a", "b", "c", "d"])
         problems = self.deploy().preflight(str(self.r.p / "dist"), allow_dirty=True, app=str(app))[0]
         self.assertFalse(any("once shipped" in p for p in problems), problems)
+
+
+class Carry(Scratch):
+    """S3: a freeze carries a pending zone's last frozen files and entries beside the working state."""
+
+    def setUp(self):
+        super().setUp()
+        self.r.write("app/src/game/market-rows.json", {z: {"zone": z} for z in "abcd"})
+        (self.r.p / "data/packs/d.json").write_text('{"v": "shipped"}', encoding="utf-8")
+        self.first = self.frozen()
+        self.r.registry(["a", "b", "c"])  # d parked: unregistered, its pack rebuilt in place
+        self.r.write("app/src/game/market-rows.json", {z: {"zone": z} for z in "abc"})
+        self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
+        new = self.r.p / "data/packs/d.json.part"
+        new.write_text('{"v": "rebuilt"}', encoding="utf-8")
+        os.replace(new, self.r.p / "data/packs/d.json")  # as every pipeline writer does
+
+    def test_carried_across_freezes_outliving_the_one_it_came_from(self):
+        ino = (self.first / "packs/d.json").stat().st_ino
+        second = self.frozen()
+        since = json.loads((second / "manifest.json").read_text(encoding="utf-8"))["made"]
+        last = [self.frozen() for _ in range(freeze.KEEP)][-1]
+        self.assertFalse(second.exists(), "rotated out")
+        self.assertTrue(self.first.exists(), "the newest publishable freeze stays")
+        self.assertEqual(len(freeze.freezes(self.r.p)), freeze.KEEP + 1)
+        carried = carried_by(last)
+        self.assertEqual(list(carried), ["d"])
+        self.assertEqual((carried["d"]["files"], carried["d"]["since"]), (True, since))
+        self.assertEqual(sorted(p.name for p in (last / "carried").iterdir()), sorted(["d" + x for x in freeze.ZONE_FILES] + ["entries.json"]))
+        self.assertEqual(((last / "carried/d.json").stat().st_ino, (last / "carried/d.json").read_text(encoding="utf-8")), (ino, '{"v": "shipped"}'))
+        self.assertEqual(freeze.check(last), [])
+        entries = freeze.game_entries(last)
+        self.assertEqual((entries["market-rows.json"]["d"], entries["registry.json"]["d"]["name"]), ({"zone": "d"}, "D"))
+        self.assertNotIn('"d"', (last / "game/registry.json").read_text(encoding="utf-8"), "nothing carried is in the working state")
+        self.assertIn("d", freeze.baseline(self.r.p))
+
+    def test_seed_shipped_keeps_carried_zones(self):
+        self.assertIsNone(self.r.commit()[1])  # HEAD drops d
+        self.frozen()
+        shutil.rmtree(self.first)  # its only clean source gone: d is in the carrying freeze alone
+        (self.r.p / freeze.SHIPPED).unlink()
+        self.assertIn("d", freeze.seed_shipped(self.r.p))
+
+    def test_carry_finds_files_in_an_older_freeze(self):
+        self.r.plan({z: "shipped" for z in "abcd"})  # d lost for a moment: a forced freeze drops it
+        self.assertEqual(carried_by(self.frozen(force=True)), {})
+        self.r.plan({"a": "shipped", "b": "shipped", "c": "shipped", "d": "parked"})
+        path = self.frozen()
+        self.assertTrue(carried_by(path)["d"]["files"])
+        self.assertEqual(freeze.game_entries(path)["market-rows.json"]["d"], {"zone": "d"})
+
+    def test_carried_freeze_is_not_publishable_and_not_built(self):
+        path = self.frozen()
+        self.assertFalse(json.loads((path / "manifest.json").read_text(encoding="utf-8"))["publishable"])
+        self.assertEqual(freeze.publishable_at(path), ["D is parked"])
+        self.assertIn("not publishable: D is parked", self.refused_build(path))
+
+    def test_carried_freeze_matches_its_commit(self):
+        self.assertIsNone(self.r.commit()[1])
+        path = self.frozen()
+        self.assertIn("d", carried_by(path))
+        sys.path.insert(0, str(Path(__file__).parents[1] / "tools/ops"))
+        import snap8800
+        with mock.patch.object(snap8800, "MAPS", self.r.p.parent):
+            self.assertEqual(snap8800.unlike(path, "HEAD"), [])
 
 
 if __name__ == "__main__":

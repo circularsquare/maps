@@ -141,7 +141,7 @@ def commit(root, label, ignore=(), force=False, dry=False, say=None, wait_s=WAIT
                 have = {c["id"] for c in reg["cities"]}
                 base = freeze.baseline(root)
                 got = freeze.classify(have, root, base)
-                lost = freeze.shipped_message(got and ([], got[1]), "registry.json", base)
+                lost = freeze.shipped_message(got and got[1], "registry.json", base)
                 if lost and not force:
                     return "not committed", f"{lost}; the files stay dirty (python -I pipeline/run_commit.py {label!r} --force commits them)"
                 if got is not None and not dry:
