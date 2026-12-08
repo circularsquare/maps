@@ -601,7 +601,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track (taking, 2026-12-08, agent t5442)
+- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
   - Context: Stage 0, Construct extra-quote cut, and Remove track R1 (delete_station_track run_answered + offer clear) landed; left: timed NYC edit_bench under bench_hold.ps1 once rebuildq clears.
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
   - Other: Complements T-4451; notes/T-5442.md
@@ -634,10 +634,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track (taking, 2026-12-08, agent t5543)
+- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5672 [P1] {L:track-rework} One rule for where an Auto stop may stand
+- T-5672 [P1] {L:track-rework} One rule for where an Auto stop may stand (taking, 2026-12-08, agent t5672)
   - Context: One stop test over one list of where an Auto stop may stand, read by the router, settle_auto, cycle_cost and lap_price. Plan: notes/T-5672-plan.md (about 80 min, one landing).
   - Goal: Router and check agree on Auto stops
 - T-5673 [P1] {L:track-rework} {after:T-5672} One autofill, exact lines write serving platform
@@ -691,6 +691,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again (taking, 2026-12-08, agent t5803)
   - Context: Since T-5669 (bcd1678e1; T-5545 cleared by bisect: 729 ms): on NYC 'stops order changed' 19-21 s, drop an end stop 36-48 s. part_back step 1 (net/paths.rs:421) calls complex_of, a whole-world scan, per stored-return stop, once per stop pair in line_stretch on partly built lines. Plan: artifacts/trainworld/review/t5803-diagnosis-2026-12-08.md (do the stored-return match and complexes once per line_stretch).
   - Goal: Changing a line's stop order on NYC takes under a second again.
+- T-5807 [P1] {L:track-rework} {after:T-5672 and T-5803 and T-5543} Auto stops stand at a complex station serving their way
+  - Context: Second landing of notes/T-5672-design-r2.md (stage 84-1b), its own task: complexes.rs (if members is missing), runs.rs, perdir.rs, net/cycle.rs; R23 reworded. Moves routes: NYC figure diff and one NYC edit_bench at landing. About 55 min.
+  - Goal: An Auto stop stands at another station of its complex serving the arriving way where its own station does not.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
