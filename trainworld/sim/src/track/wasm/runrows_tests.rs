@@ -95,30 +95,50 @@ fn t4811_a_double_line_is_a_mirror_with_a_row_per_stretch() {
 /// on from, not reverse at.
 #[test]
 fn t4811_a_loop_terminal_sends_run_1_round_the_loop() {
-    let (w, [a0, b, m, j, k]) = super::turn_tests::teardrop_loop(false, 1);
-    let on = |w: &TrackWorld, from: u32, to: u32| (0..w.net.edge_count() as u32).find(|&e| w.net.edge_ok(e) && w.net.end_node(e, 0) == from && w.net.end_node(e, 1) == to).unwrap();
-    let (out, lp) = (on(&w, j, k), on(&w, k, j));
-    let mut a = api();
-    a.w = w;
-    for e in [out, lp] {
-        assert_eq!(a.set_edge_oneway(e, 1), 0, "{}", a.issues());
+    use crate::track::wasm::test_util::scenes::{piece_near, TeardropShape};
+    let (s, b) = super::turn_tests::teardrop_with(TeardropShape { loop_tracks: 1, ..TeardropShape::default() });
+    let (mut a, a0, m, loop_back) = (s.a, s.first, s.mid, s.loop_back);
+    // the loop one way round from the junction, piece by piece (K's station splits the arc)
+    let net = &a.w.net;
+    let jx = net.node_x[s.junction as usize];
+    let on_loop: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (0..2).all(|i| net.node_x[net.end_node(e, i) as usize] > jx - 1.0)).collect();
+    let (mut ways, mut node, mut e) = (vec![], s.junction, s.loop_out);
+    loop {
+        let from_a = net.end_node(e, 0) == node;
+        ways.push((e, if from_a { 1 } else { 2 }));
+        node = net.end_node(e, from_a as u32);
+        match on_loop.iter().find(|&&f| !ways.iter().any(|w| w.0 == f) && (0..2).any(|i| net.end_node(f, i) == node)) {
+            Some(&f) => e = f,
+            None => break,
+        }
     }
+    assert_eq!((ways.len(), node), (on_loop.len(), s.junction), "round the loop: {ways:?}");
+    for &(e, way) in &ways {
+        assert_eq!(a.set_edge_oneway(e, way), 0, "{}", a.issues());
+    }
+    // a stop in the middle of the arc's second half, past K
+    let lp = piece_near(&a, jx + 1900.0, -500.0);
     let (x, y) = mid_of(&a, lp);
     assert_eq!(a.add_station(3, lp, x, y, 200, "K2".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let an = anchors(&a)[0];
+    let an = anchors(&a).into_iter().find(|&n| a.w.net.station_name(n) == "K2").expect("K2 an anchor");
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[a0, b, m, an], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    }
+    // the double under Mid, B to the junction (the stem's end by First is split off by its crossover)
+    let stem = piece_near(&a, 2400.0, 0.0);
     let s = sent(&a, l);
     assert_eq!(s.flags, RUNS_ON_0 as u32, "{}", s.show());
     let (last, first) = (s.own.last().unwrap(), &s.back[0]);
     assert_eq!(at(last), (lp, 0, 2, 0.0, 0.5), "run 0 to the platform's middle: {}", s.show());
     assert_eq!(at(first), (lp, 0, 0, 0.5, 1.0), "run 1 on round: {}", s.show());
-    // back along the stem on the other track of its double, the stretches counted from the stop
+    // past the loop's way back to the junction, back along the stem on the other track of its double, the stretches
+    // counted from the stop
     let back: Vec<_> = s.back.iter().map(|r| (r[0] as u32, r[1] as u32, r[4] as u32, r[5] as u32, r[6])).collect();
-    assert_eq!(back[1..3], [(2, 1, 1, 0, 0.0), (1, 1, 1, 1, 0.0)], "{}", s.show());
-    assert!(s.own.iter().filter(|r| r[0] == 1.0 || r[0] == 2.0).all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
+    assert_eq!(back[1].0, loop_back, "{}", s.show());
+    assert_eq!(back[2..5], [(stem, 1, 1, 0, 0.0), (stem, 1, 1, 1, 0.0), (stem, 1, 1, 2, 0.0)], "{}", s.show());
+    assert!(s.own.iter().filter(|r| r[0] as u32 == stem).all(|r| r[1] == 0.0 && r[6] == 0.0), "out along the stem's first track: {}", s.show());
 }
 
 /// Her one-way loop: a line between two stops on a ring of one-way track: run 0 goes one way round to the second, run 1 on

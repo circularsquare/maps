@@ -166,7 +166,8 @@ fn a_balloon_still_turns_at_its_end() {
 
 
 /// T-4810: double track out to a single-track loop (a teardrop), whose joins to the double track take it round one
-/// way, with a station on the loop: her Tallinn line's shape.
+/// way, with a station on the loop: her Tallinn line's shape. Laid with the route tool, not `scenes::teardrop` (T-5806):
+/// on that scene's single loop run 1 turns back rather than carrying on round from the station.
 fn teardrop() -> (TrackApi, u32, u32) {
     let mut a = api();
     let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];

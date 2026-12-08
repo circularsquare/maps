@@ -340,6 +340,7 @@ pub(crate) fn piece_between(a: &TrackApi, m: u32, n: u32) -> u32 {
 /// `junction` (4000), where two straight double legs leave east, `loop_out` to (5000, 400) and `loop_back` to
 /// (5000, -400), joined by a double arc around through K (6000, 0). First (700), Mid (2400) and K, 120 m, no Terminal.
 /// No line: the writer cannot store a balloon lap yet, so tests route First, Mid, K, Mid, First themselves.
+/// `teardrop` lays it in other shapes (`TeardropShape`).
 pub(crate) struct TeardropTail {
     pub a: TrackApi,
     pub first: u32,
@@ -355,10 +356,32 @@ pub(crate) struct TeardropTail {
 }
 
 pub(crate) fn teardrop_tail() -> TeardropTail {
-    teardrop_tail_len(3600.0)
+    teardrop(TeardropShape::default())
 }
 
 pub(crate) fn teardrop_tail_len(stem_len: f64) -> TeardropTail {
+    teardrop(TeardropShape { stem_len, ..TeardropShape::default() })
+}
+
+/// How `teardrop` lays scene 8; the default is `teardrop_tail`.
+#[derive(Clone, Copy)]
+pub(crate) struct TeardropShape {
+    /// From `tail_joint` to `junction`.
+    pub stem_len: f64,
+    /// Tracks on the loop and its legs; on a single loop K has one platform, and its station splits the arc there.
+    pub loop_tracks: u8,
+    /// The loop's size against the default's (legs, arc and K's place from `junction`).
+    pub loop_scale: f64,
+}
+
+impl Default for TeardropShape {
+    fn default() -> Self {
+        Self { stem_len: 3600.0, loop_tracks: 2, loop_scale: 1.0 }
+    }
+}
+
+pub(crate) fn teardrop(shape: TeardropShape) -> TeardropTail {
+    let TeardropShape { stem_len, loop_tracks, loop_scale: s } = shape;
     let jx = 400.0 + stem_len;
     let mut b = Build::new("teardrop_tail");
     b.route(free(0.0, 0.0), free(400.0, 0.0), &[], 1);
@@ -366,16 +389,20 @@ pub(crate) fn teardrop_tail_len(stem_len: f64) -> TeardropTail {
     b.route(at_node(&b.a, tail_joint), free(jx, 0.0), &[], 2);
     let junction = node_near(&b.a, jx, 0.0);
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
-    b.route(at_node(&b.a, junction), free(jx + 1000.0, 400.0), &[], 2);
-    b.route(at_node(&b.a, junction), free(jx + 1000.0, -400.0), &[], 2);
-    let (north, south) = (node_near(&b.a, jx + 1000.0, 400.0), node_near(&b.a, jx + 1000.0, -400.0));
-    b.route(at_node(&b.a, north), at_node(&b.a, south), &[jx + 2000.0, 800.0, 400.0, 0.0, jx + 2000.0, -800.0, 400.0, 0.0], 2);
+    b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, 400.0 * s), &[], loop_tracks);
+    b.route(at_node(&b.a, junction), free(jx + 1000.0 * s, -400.0 * s), &[], loop_tracks);
+    let (north, south) = (node_near(&b.a, jx + 1000.0 * s, 400.0 * s), node_near(&b.a, jx + 1000.0 * s, -400.0 * s));
+    let (px, py, r) = (jx + 2000.0 * s, 800.0 * s, 400.0 * s);
+    b.route(at_node(&b.a, north), at_node(&b.a, south), &[px, py, r, 0.0, px, -py, r, 0.0], loop_tracks);
     let first = b.station("First", 700.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     let mid = b.station("Mid", 2400.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
-    let k = b.station("K", jx + 2000.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let k = match loop_tracks {
+        1 => b.station("K", jx + 2000.0 * s, 0.0, 120, TEMPLATE_SINGLE, 0, 0.0),
+        n => b.station("K", jx + 2000.0 * s, 0.0, 120, TEMPLATE_SIDE, n, 0.0),
+    };
     b.construct_all();
     let a = b.finish(&[]);
-    let (tail_end, stem, loop_out, loop_back) = (node_near(&a, 0.0, 0.0), piece_near(&a, 2400.0, 0.0), piece_near(&a, jx + 700.0, 200.0), piece_near(&a, jx + 700.0, -200.0));
+    let (tail_end, stem, loop_out, loop_back) = (node_near(&a, 0.0, 0.0), piece_near(&a, 2400.0, 0.0), piece_near(&a, jx + 700.0 * s, 200.0 * s), piece_near(&a, jx + 700.0 * s, -200.0 * s));
     TeardropTail { a, first, mid, k, tail_end, tail_joint, junction, stem, loop_out, loop_back }
 }
 
@@ -525,5 +552,15 @@ mod scene_tests {
         assert_eq!(net.node_ports[s.tail_end as usize].n, 1, "the tail's bare end");
         assert_eq!(net.node_ports[s.junction as usize].n, 3, "the loop's junction");
         assert!([s.first, s.mid, s.k].iter().all(|&m| platform(&s.a, m) == 120));
+    }
+
+    #[test]
+    fn scene_teardrop_single_small_loop() {
+        let s = teardrop(TeardropShape { stem_len: 2500.0, loop_tracks: 1, loop_scale: 0.5 });
+        let net = &s.a.w.net;
+        assert_eq!([s.stem, s.loop_out, s.loop_back].map(|e| net.edge_tracks[e as usize]), [2, 1, 1]);
+        assert_eq!(net.node_ports[s.junction as usize].n, 3, "the loop's junction");
+        assert!((net.node_x[s.junction as usize] - 2900.0).abs() < 1.0 && (net.node_x[s.k as usize] - 3900.0).abs() < 5.0, "the stem's and the loop's sizes");
+        assert_eq!(platform(&s.a, s.k), 120);
     }
 }

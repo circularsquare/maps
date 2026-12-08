@@ -358,7 +358,7 @@ fn a_long_stretch_without_stops_still_closes() {
 /// T-3042: a junction a looped route passes twice is one mark, at its first pass.
 #[test]
 fn a_junction_passed_twice_is_one_mark() {
-    let (w, [a0, b, m, j, k]) = super::turn_tests::teardrop(true);
+    let (w, [a0, b, m, j, k]) = super::turn_tests::teardrop_west();
     let mut a = api();
     a.w = w;
     let id = a.new_line_id();

@@ -273,6 +273,8 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
 
 /// T-4773: W (0, 0) - J a double, J - E (4000, 0) four two-way tracks (a spur at J, so the double meets every one), W a
 /// station and an anchor with a platform on each track at each of `mids` on the four. Returns the api, W, the anchors.
+/// Not yet on `scenes::straight(4, ..)` with `set_tracks_way` (T-5806): there, t5199's Exact click on s[1]'s other
+/// platform is taken by laying track past s[1] with auto crossovers off, where this layout refuses it.
 fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     use crate::track::net::{Join, Tracks};
     use crate::track::tracks::TrackRec;

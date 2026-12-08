@@ -2,7 +2,8 @@
 //! `open_loop`).
 
 use super::*;
-use crate::track::tests::{edge, edge_with, node, station, terminals_at_dead_ends, world};
+use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
+use crate::track::wasm::test_util::scenes::{self, TeardropShape, TeardropTail, TEMPLATE_SIDE};
 
 fn api(w: TrackWorld) -> TrackApi {
     let mut a = crate::track::wasm::test_util::api_no_auto();
@@ -10,15 +11,34 @@ fn api(w: TrackWorld) -> TrackApi {
     a
 }
 
-/// A stem A - B - M - J along x and a compact turning loop at J through K (~3.5 km round, faster
-/// than a 180 s turnaround), leaving J on its east side both ways. With `west`, the same loop
-/// mirrored at Jw past A, with no station on it.
-pub(super) fn teardrop(west: bool) -> (TrackWorld, [u32; 5]) {
-    teardrop_loop(west, 2)
+/// `scenes::teardrop` in `shape` (a stem First - Mid - junction and a turning loop through K, faster than a 180 s
+/// turnaround), auto crossovers off, with B (1500, 120 m) placed between First and Mid by the station tool, built.
+pub(super) fn teardrop_with(shape: TeardropShape) -> (TeardropTail, u32) {
+    let mut s = scenes::teardrop(shape);
+    let e = scenes::piece_near(&s.a, 1500.0, 0.0);
+    assert_eq!(s.a.add_station_as(3, e, 1500.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 1500.0, 0.0), 0, "{}", s.a.issues());
+    assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    s.a.set_auto_crossovers(false);
+    let b = scenes::station_named(&s.a, "B");
+    (s, b)
 }
 
-/// `teardrop` with `tracks` on the loop at J (J - K and K - J).
-pub(super) fn teardrop_loop(west: bool, tracks: u8) -> (TrackWorld, [u32; 5]) {
+/// The turn tests' teardrop: Mid 500 m short of the junction and a loop about 3.5 km round, so turning round it beats
+/// a 180 s turnaround at Mid.
+fn compact() -> TeardropShape {
+    TeardropShape { stem_len: 2500.0, loop_scale: 0.5, ..TeardropShape::default() }
+}
+
+/// `teardrop_with` the compact loop.
+pub(super) fn teardrop() -> (TeardropTail, u32) {
+    teardrop_with(compact())
+}
+
+/// A stem A - B - M - J along x on two-way raw track, a compact turning loop at J through K (~3.5 km round), and the
+/// same loop mirrored at Jw past A, with no station on it. Kept raw (T-5806): on `scenes::teardrop` with a mirrored
+/// loop past First, First is not offered the turn: the lap round that loop costs less, but the open line reverses at
+/// K (on the turnback the line tool lays there), so the lap closes at K with a partway reversal.
+pub(super) fn teardrop_west() -> (TrackWorld, [u32; 5]) {
     let mut w = world();
     let a = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
@@ -28,16 +48,13 @@ pub(super) fn teardrop_loop(west: bool, tracks: u8) -> (TrackWorld, [u32; 5]) {
     edge(&mut w, a, b, &[], 0).unwrap();
     edge(&mut w, b, m, &[], 0).unwrap();
     edge(&mut w, m, j, &[], 0).unwrap();
-    let tracks = crate::track::tracks::Tracks::new(tracks);
-    edge_with(&mut w, j, k, &[(600.0, 0.0)], 0, tracks.clone(), true).unwrap();
-    edge_with(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0, tracks, true).unwrap();
-    if west {
-        let jw = node(&mut w, -4500.0, 0.0, 0);
-        let x = node(&mut w, -5000.0, 375.0, 0);
-        edge(&mut w, jw, a, &[], 0).unwrap();
-        edge(&mut w, jw, x, &[(-4600.0, 0.0)], 0).unwrap();
-        edge(&mut w, x, jw, &[(-5400.0, 750.0), (-5750.0, -375.0), (-4700.0, 0.0)], 0).unwrap();
-    }
+    edge(&mut w, j, k, &[(600.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0).unwrap();
+    let jw = node(&mut w, -4500.0, 0.0, 0);
+    let x = node(&mut w, -5000.0, 375.0, 0);
+    edge(&mut w, jw, a, &[], 0).unwrap();
+    edge(&mut w, jw, x, &[(-4600.0, 0.0)], 0).unwrap();
+    edge(&mut w, x, jw, &[(-5400.0, 750.0), (-5750.0, -375.0), (-4700.0, 0.0)], 0).unwrap();
     for n in [a, b, m, k] {
         station(&mut w, n, 200);
     }
@@ -51,8 +68,8 @@ pub(super) fn tier_of(a: &TrackApi, line: u32, n: u32) -> u8 {
 
 #[test]
 fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
-    let (w, [a0, b, m, _, k]) = teardrop(false);
-    let mut a = api(w);
+    let (s, b) = teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[a0, b, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     if a.blueprint_cost() > 0.0 {
@@ -90,8 +107,8 @@ fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
 
 #[test]
 fn a_new_stop_on_a_turned_stem_is_served_both_ways() {
-    let (w, [a0, b, m, _, k]) = teardrop(false);
-    let mut a = api(w);
+    let (s, b) = teardrop();
+    let (mut a, a0, m, k) = (s.a, s.first, s.mid, s.k);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[a0, m, k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
@@ -112,8 +129,8 @@ fn a_new_stop_on_a_turned_stem_is_served_both_ways() {
 #[test]
 fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
     // the line ends at M; the loop past it has K on it, but the line does not stop there
-    let (w, [a0, b, m, _, _]) = teardrop(false);
-    let mut a = api(w);
+    let (s, b) = teardrop();
+    let (mut a, a0, m) = (s.a, s.first, s.mid);
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &[a0, b, m], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -132,7 +149,8 @@ fn a_loop_past_the_end_stop_turns_at_the_end_stop() {
 
 #[test]
 fn a_long_loop_is_not_offered() {
-    // `long_balloon`'s loop is about 40 km: reversing at K is far quicker
+    // `long_balloon`'s loop is about 40 km: reversing at K is far quicker. (Kept raw, T-5806: K stands by the junction
+    // here; `scenes::teardrop` puts K halfway round its loop, where reversing costs as much as going round.)
     let mut w = world();
     let a0 = node(&mut w, -3000.0, 0.0, 0);
     let m = node(&mut w, 0.0, 0.0, 0);
@@ -154,7 +172,7 @@ fn a_long_loop_is_not_offered() {
 
 #[test]
 fn both_ends_turn() {
-    let (w, [a0, b, m, _, k]) = teardrop(true);
+    let (w, [a0, b, m, _, k]) = teardrop_west();
     let mut a = api(w);
     a.set_auto_crossovers(true);
     let id = a.new_line_id();
