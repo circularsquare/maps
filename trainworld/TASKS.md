@@ -185,9 +185,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
-- T-5799 [P2] {L:small-fixes} Saves menu shows each save's game version
-  - Context: Her 12-08: show the game release (v0.5, v0.4.7.2), not the save format number, on each save and each entry in the other-versions list; slightly red when older than the running game, blue when newer. Plan first: where the release comes from (save level to release, or the build id in tools/feedback-inbox/builds.json, T-3770), stored once.
-  - Goal: Every save and save version shows the release it was made in
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -228,6 +225,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume
   - Context: agent_cargo.py streaks() counts a filter's failures until that same filter passes; a resumed run's full passing test doesn't close it, so t5545 got a false spinning alert and a diagnosis round (artifacts/trainworld/scratch/t5545/diagnosis-2.md). Simplest: count only runs since the latest resume. Waits for the tooling freeze (to 12-14).
   - Goal: No spinning alert or rerun count from failures a later passing run already fixed
+- T-5802 [P2] {L:checks} Run the tests in sim bin files
+  - Context: agent_cargo.py test runs only --lib, so tests inside sim/src/bin/*.rs (joint_gravity's Anderson, seamless and taper tests) never run, the landing's full suite included (t5548 report 12-08). Waits for the tooling freeze to end 12-14.
+  - Goal: Every Rust test in sim/ runs in a worker's test run and in the landing's full suite.
+- T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
+  - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
+  - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -689,18 +692,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682 (taking, 2026-12-08, agent t5794)
+- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682
   - Context: T-5682 made each loop marker a dry run of its click; stopTiers on NYC line 2 went from 4.4 to 14.7 ms (artifacts/trainworld/review/t5682-stoptiers-2026-12-08.md). Landed anyway on her 12-08 call. Plan: notes/T-5682-design.md (markers ask plain tiers first, loop offers separately; ~50 min). Starts once T-5682 lands.
   - Goal: stopTiers on NYC line 2 within 10% of before T-5682
-- T-5796 [P1] {L:track-rework} Crossovers stay joined when a station spread moves their track
-  - Context: Her 12-08 community save (boblovespi NYC). Diagnosis: artifacts/trainworld/review/t5795-diagnosis-2026-12-08.md. A spread past a crossover laid earlier moves the host rails but not the crossover singles' stored ends (T-5474), so lines draw 1-4 m gaps (I5). Routing is fine. Plan first: move singles with the host, or draw their ends from the host rail.
-  - Goal: No I5 gap after a spread over a crossover host, in either order
-- T-5798 [P3] {L:track-rework} {after:0.5 publish} A station spread shifts away from a nearby station
-  - Context: Her 12-08: not that important; legacy stations run fine, leave unconvertible ones as is. Design: notes/T-5798-design.md (shift-away fallback converts ~62-78 of boblovespi's 210; 131 are short four-track station pieces with no room for the S). Fable review: artifacts/trainworld/review/t5798-design-fable-review.md.
-  - Goal: Redraw all converts compact saves with stations side by side
-- T-5800 [P1] {L:track-rework} Trains turning back are not called single track at capacity
-  - Context: Her 12-08: the issues list and track hover say 'single track at capacity' where the cause is trains turning back: whenever one line turns at a station and another runs on past it. The capacity cause should name the turnback. Diagnosis first: which capacity kind the turning trains are counted under, and why.
-  - Goal: A turnback limit is named as a turnback wherever capacity is shown
+- T-5800 [P1] {L:track-rework} Short turnbacks beside a through line count as in live
+  - Context: Her 12-08: a line turning at a station while another runs on past is called 'single track at capacity' and fills at about 8.6 trains/h per line (diagnosis artifacts/trainworld/review/t5800-diagnosis-2026-12-08.md). She wants this case to match live v0.4.7.1, label and number; trip figures judged against live, not against master. Plan: notes/T-5800-plan.md.
+  - Goal: A short turnback beside a through line gets live's label and trains-per-hour limit, so its trip figures match live.
+- T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station
+  - Context: Her pad 12-08 10:00 (artifacts/trainworld/board/20261208-100007-36e9.png, Marble Hill): a train waiting for another at the platform stops with its front half inside the station, drawn over the other train, and its back half outside. Line trains-drawn (done 12-01) covers trains never drawn through each other.
+  - Goal: A train held for an occupied platform waits wholly before the station, never drawn over the train inside.
+- T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again
+  - Context: Interline timing helper 12-08 (artifacts/trainworld/review/stoporder-interline-2026-12-08.md): 'stops order changed' on the real NYC save went from 0.8 s (53dfc92e2) to 19 s at T-5669 (bcd1678e1) and 21 s at T-5665; drop an end stop 48 s; 15 of 16 s is the worker applying the edit. T-5545 (774eea1ea) not separated. Interlining is not the cause.
+  - Goal: Changing a line's stop order on NYC takes under a second again.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.

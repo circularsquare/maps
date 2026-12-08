@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5796 [P1] {L:track-rework} Crossovers stay joined when a station spread moves their track (2026-12-08): Linked one-track ends follow the drawn position of the track they join (E16, drawn::end_ramp), so spreads keep crossovers joined; I3 credits the move only on unsplit pieces.
+- T-5799 [P2] {L:small-fixes} Saves menu shows each save's game version (2026-12-08): Each save card and version row shows its game version (SlotSummary.release), red older, blue newer; account copies carry it.
+- T-5798 [P3] {L:track-rework} A station spread shifts away from a nearby station (2026-12-08): closed without code: Her 12-08 09:52: the old passing-track stations were drawn as local side stations trains slow down at; leave them as legacy, no lengthening fix (Fable review: artifacts/trainworld/review/t5798-design-fable-review.md).
 - T-5793 [P1] {L:station-placement} Station clicks that don't fit are refused with a reason (2026-12-08): roomNear, levelNear and the roomOf retry deleted; four refusal strings (Neon text pass); her_p1 joint test on; built/blueprint joint stays refused.
 - T-5797 [P1] {L:checks} Board watch suggests landing finished trees together (2026-12-08): watch.py prints 'land together:' with the agent-tree.mjs finish --and command.
 - T-5682 [P1] {L:track-rework} Loop turns on the stored loop (2026-12-08): Loop markers and clicks share turn_data and route_existing; close_path, round_guess, route_memo, route_plain_close and the turn finders deleted; parity test on teardrop_tail. stopTiers NYC line 2 4.4 -> 14.7 ms, landed on her 12-08 call; speed fix is T-5794.
