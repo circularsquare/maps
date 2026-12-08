@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "a-2026-12-07-23",
+    "title": "Beta gate",
+    "text": "Proposed 0.5 beta gate: (1) every change to what a save holds has landed (one stop list, one station model), so beta saves keep loading; (2) every weird case she has reported (stop clicks ignored, odd routes, stations snapping) is a scene test and passes; (3) her 20-minute 'try weird things' session on 8800 finds under 1 bug per 5 minutes and none that ignores a click or loses work. Playtest checkpoints after each chain finishes, counting bugs per minute. Agree, or change the numbers?",
+    "since": "2026-12-07",
+    "by": "maps-6f"
+  },
+  {
+    "id": "a-2026-12-08-1",
+    "title": "Station click slide",
+    "text": "When a station click is refused (the platform wouldn't fit), the station tool slides it to the nearest spot that fits, up to half a platform plus 2 m away. That slide is the 'more than 5 m' snap you saw. T-5787 (running) stops the small nudges for a click that fits; the slide for a refused click stays for now. Should the slide go too, so a click that doesn't fit is just refused (with a reason)? And if it goes, only near joints, or also near junctions, other stations and ramps? I'd drop it everywhere: a refusal you can see beats a station landing somewhere you didn't click.",
+    "since": "2026-12-08",
+    "by": "maps-88"
+  },
+  {
+    "id": "a-2026-12-08-2",
+    "title": "Platforms across built/blueprint joints",
+    "text": "With no slide, the most common refused click would be a platform crossing the joint where a blueprint extension meets built track. Should platforms be allowed to cross that joint (a rule change: the station would be part built, part blueprint), or is a refusal fine there? I'd allow it, since T-5773 already lets platforms cross other joinable joints.",
+    "since": "2026-12-08",
+    "by": "maps-88"
+  }
+]

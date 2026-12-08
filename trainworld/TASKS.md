@@ -60,15 +60,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: owner_cells ridge loop, window filters, and per-worker boundary cache landed byte-identical on Kanto and UK box trials. Left: cold full-world run for time and hash once packs lock is free.
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
-- T-5705 [P1] {L:world-tooling} One country mid-rebuild blocks every freeze (taking, 2026-12-07, agent freeze-carry)
-  - Context: Stages 1 and 2 landed 12-07 (shipped-zones record; publish refuses a freeze missing a zone or its intercity data). Left: stage 3, freezes carry pending zones internally so commits and 8800 keep moving (weigh T-5712 first). Plan: notes/T-5705.md.
-  - Goal: A country that gates can freeze and ship while another is mid-rebuild, with no zone lost from the freeze
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
-- T-5766 [P1] {L:world-tooling} Egypt's desert split retries Voronoi without snapping (taking, 2026-12-07, agent egypt-voronoi)
-  - Context: 12-07 the state.pkl rerun crashed on EGY: GEOS voronoi_polygons at tolerance 1.0 fails for 2 Zemam Out units (artifacts/trainworld/review/state-pkl-egy-crash-2026-12-07.md). Fix in plan_sources.py absorb: on GEOSException retry with tolerance 0. Changes no saved country.
-  - Goal: The world plan state rebuild gets through Egypt and finishes.
+- T-5767 [P2] {L:world-tooling} World plan state build resumes per country after a crash
+  - Context: Her 12-07 19:45: restart allowing partial progress. Since T-5756 a full rerun takes about 40 min with per-country gap-fill caches. Her 12-07 23:15: leave it; start only if a state rebuild crashes or runs past about 2 h, freeze or not. Estimate 60-90 min.
+  - Goal: A rerun after a crash loads every country already finished and starts at the failed one; a test kills a build midway and resumes it.
+- T-5779 [P3] {L:world-tooling} Register step's zone summary uses more than one core
+  - Context: Spain's market-only join 12-07 (batch 20261207-221455) spent 46 of its 64 min in register, mostly zone_summary over all 4,826 packs on one core; every join pays it. Tooling freeze: after 12-14. Estimate 45 min.
+  - Goal: zone_summary in register runs on the job's granted cores and only re-reads packs that changed; the next join's register step under 10 min.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -203,45 +203,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5725 [P1] {L:checks} Rebuild what the 13:50 test wipe deleted from data/work
   - Context: A unit test deleted almost all of trainworld/data/work at 13:50 today (diagnosis: artifacts/trainworld/review/diag-gedtm30-missing-2026-12-07.md). Lost: the world plan state, world_field, the drives slope cache and route caches, terrain-fine-world, res9 copies, old backups. Joins and row builds now park or fail. The queue runner is stopped until this is done.
   - Goal: Every cache a run or join reads is back, and no job fails or runs quietly wrong for want of one.
-- T-5728 [P1] {L:checks} The board watch notices shared files disappearing
-  - Context: Your 12-07 yes: the board watch lists the shared folders (data/work, notes, TASKS.md) every 15 minutes and after each landing, and reports anything missing at once, with its size, so a deletion is measured in full the moment it happens. About 40 minutes. artifacts/trainworld/review/diag-deletions-2026-12-07.md
-  - Goal: A deletion of shared files reaches you within 15 minutes, with its full size.
 - T-5737 [P2] {L:checks} Real-network test saves live in data/built
   - Context: data/work/realnet (the real NYC and Japan saves that realnet.py builds, read by about 15 checks, calibration scripts and opt-in sim tests) was lost in the 13:50 wipe and, under T-5717, trees no longer see data/work. Move its path to data/built/realnet and rebuild it when a check next needs it. About 30 minutes.
   - Goal: Real-network checks and tests find their saves in every tree.
-- T-5747 [P3] {L:checks} Eight rules from the prune become checks in existing tools
-  - Context: The 12-07 rule-file prune (artifacts/trainworld/review/rules-prune-2026-12-07.md, MAKE A CHECK rows) found 8 written rules a tool could enforce instead: doc_lint in gates for spec edits, PowerShell Get/Set-Content on .md, windowsHide, launches past MAX_AGENTS, Next's three lanes, agent names, JSON colon spacing, file overlap at launch. Each folds into a tool we have. About 60 minutes.
-  - Goal: Each of those rules is checked by a tool, and its text can go.
-- T-5752 [P2] {L:checks} A gate keeps slow Rust tests from creeping back
-  - Context: Same review: T-5136 brought the suite to 29 s with no test over 60 s; five tests are over 60 s again (t3565 twice, t3651, two others). Add the limit to agent_cargo.py's summary or a gate, and trim those five.
-  - Goal: No Rust test runs over 60 s, and a new one that does is refused with its name.
-- T-5753 [P2] {L:checks} Quick Rust checks never wait behind full test builds
-  - Context: 12-07: a worker's agent_cargo.py check took 521 s instead of about 17 s while three full test builds and a landing WASM build held all 14 cores.
-  - Goal: A compile check starts within a minute of being asked, even when the cores are busy.
-- T-5754 [P2] {L:checks} No failure or guard ends a worker's session
-  - Context: Anita 12-07: "please stop killing agents! ... please like never introduce this again" (DECISIONS Tooling 12-07). Today the T-5577 rerun refusal, agent_cargo refusals and other guards end the session and switch to the notes-only scribe, so every case goes through the orchestrator.
-  - Goal: Every refusal or failure tells the worker and it keeps working in the same session; only the time limit or a stop ends it.
-- T-5755 [P2] {L:checks} Rust test runs compile-check first; reports need a passing check
-  - Context: 12-07: balloon-flag edited a test after its last check and reported; the full run then failed on a private import after minutes of building. Anita 12-07: put the compile check before the full suite so the suite can't run alone.
-  - Goal: agent_cargo.py test stops within seconds on a compile error, and no report arrives with sim/ code that doesn't compile.
-- T-5751 [P2] {L:checks} Time the agent build at optimisation levels 1-3
-  - Context: Rust test-batching review 12-07 (artifacts/trainworld/review/rust-test-batching-2026-12-07.md): the Dec 5 switch to level 1 was never timed; since then the full suite runs 5-7x longer. With lto off (T-5738) time one real edit + one full run at each level, orchestrator's timing run.
-  - Goal: The agent build uses the level with the shortest edit plus full-test wait.
-- T-5757 [P2] {L:checks} Every worker report counts its compile minutes
-  - Context: Anita 12-07: "continue to track the amount of time that they're spending on compiles and such, and think about how to get subagents to compile less often". tools/agent_watch.py --summary already splits a run's minutes (thinking, compiling, tests, waits).
-  - Goal: Each report and the agent-tokens log carry compile count and minutes; a weekly line shows the trend per model and task kind.
 - T-5760 [P2] {L:checks} Queue check jobs match the registry and build frozen sim
   - Context: 12-07: t5548-jp-dry panicked because --fixed named khd, gone from the registry since 15:40; the job generator copied neighbours from old reports. These joint_gravity jobs also compile the live sim/ into the shared sim/target instead of rebuildq's frozen copy (pipeline/simbin.py does it right). artifacts/trainworld/review/jp-dry-failure-2026-12-07.md
   - Goal: rebuildq check refuses a job naming a pack the registry lacks, and every job builds from its frozen sim.
-- T-5762 [P1] {L:checks} Landings build the sim light; 8800 and timing build full
-  - Context: Anita 12-07: "can we maybe do the landing full optimization run only when we need to test somethig or i want 8800 rebuilt for my testing?" Each sim landing now rebuilds the main tree's WASM in the release profile, 10-25 min. Light build for landings; snap8800, perf_bench and edit_bench build full when asked.
-  - Goal: A sim landing's WASM step takes a few minutes; 8800 and benchmarks still run the full build.
-- T-5763 [P1] {L:checks} Up next takes only tasks with a fresh simple plan
-  - Context: Anita 12-07: plan and simplify a task when it goes into Up next, keep Up next deep so ready work never runs out; rule in docs/orchestrator.md. Also 12-07: 10 cores sat idle with nothing free in Up next; the watch's idle line should name the top Up next task whose files are free, with its launch line.
-  - Goal: upnext add refuses a task without a plan file newer than its last dependency's landing; UPNEXT_MIN is larger; the watch asks for plans when Up next runs low.
 - T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
   - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
   - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
+- T-5783 [P2] {L:checks} Launch and add stop tripping on filing slips
+  - Context: 12-07 23:46: tasks.py add --section 'Interface' refused (Someday repeats the top headings as subheadings), and three launches of the then-unfiled T-5782 each counted as a run, so the first real run hit the retry limit and a RECONSIDER line. Fix: --section matches top-level headings first; launch refuses an unfiled task before counting it.
+  - Goal: A filing slip costs no retry count.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -652,25 +625,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5543 [P2] {L:track-rework} {after:T-5472} Allow reversing right past a switch on two-way track
+- T-5543 [P2] {L:track-rework} {after:T-5670} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5660 [P1] {L:track-rework} A line's return is part of its own record
-  - Context: Replaces the put-back plan (artifacts/trainworld/review/return-in-line-record-2026-12-07.md): the return moves into the line record and the separate return op goes, so undo is exact without the T-5197 special cases; set_line keeps today's clear rule, no line behaves differently, no save change. Check every batch with two ops on one line. About 70 minutes.
-  - Goal: One write carries a line and its return; undo needs no special cases.
-- T-5661 [P1] {L:track-rework} {after:T-5660} Open simple lines use the full-loop router
+- T-5661 [P1] {L:track-rework} Open simple lines use the full-loop router (taking, 2026-12-08, agent t5661)
   - Context: Lines that are not loops go through the full-loop router instead of stop to stop; some routes may move. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-3b
   - Goal: Simple lines routed by the one router, about -60 lines
 - T-5662 [P1] {L:track-rework} {after:T-5619} Saves get every line its return on load
   - Context: A fill pass after migrate_runs gives each two-way rail line without a return one. Only adds returns. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-4a
   - Goal: Every loaded line has a stored return
-- T-5663 [P1] {L:track-rework} {after:T-5660} Route writers pass the return, no put-back
-  - Context: Landing 2 of the return-in-record change: route writers pass the return from T-5659's writer, the clear rule and the after-edit put-back go, and a test-build check flags a write that changed the route but kept the old return. T-5663's rule-check line folds into T-5664. About 50 minutes.
-  - Goal: No code puts a missing return back after an edit.
-- T-5664 [P1] {L:track-rework} {after:T-5663} One check judges both runs
-  - Context: The return checks fold into check_route_with, which takes the return run. About 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-5
-  - Goal: One line check for both runs, about -40 lines
-- T-5665 [P1] {L:track-rework} {after:T-5664} Built and asymmetric read the stored return
+- T-5665 [P1] {L:track-rework} {after:T-5667} Built and asymmetric read the stored return
   - Context: The 14 callers of exact_asymmetric and the built test read the stored runs; sync_back_vias goes. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 72-6b
   - Goal: Built and asymmetric read from the store, about -50 lines
 - T-5667 [P1] {L:track-rework} {after:T-5695 and T-5661} Loop lines go through the writer
@@ -712,7 +676,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5680 [P1] {L:track-rework} {after:T-5678} Delete the stored stop copies
   - Context: The fields ones, picks, plats and their sync go. About 70 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-5b
   - Goal: Stored copies gone, about -450 lines
-- T-5681 [P1] {L:track-rework} {after:T-5680} Design round after the stop list lands
+- T-5681 [P1] {L:track-rework} {after:T-5675} Design round after the stop list lands
   - Context: Your 12-07 calls: no second search; reuse the one router, possibly split into a cheap part for the simple cases and a costlier part run only when needed ("should try to keep it simple"). Re-plans T-5683 to T-5686 that way and deletes the old stop router without a new module. Needs T-5484 landed. About 30 minutes.
   - Goal: A plan for stop clicks, markers and reorder hints on the one router, no second search
 - T-5682 [P1] {L:track-rework} {after:T-5668} Loop turns on the stored loop
@@ -733,12 +697,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5687 [P1] {L:track-rework} {after:T-5686} Delete the old stop router
   - Context: Old stop-to-stop search, memo, legs.rs and the line_ones and line_plats caches go. About 65 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 37-4
   - Goal: Old router gone, about -900 lines over six stages
-- T-5695 [P1] {L:track-rework} Balloon kind and run-end readers
-  - Context: Also design test g from T-5666 (a longer stem, so turning back at Mid is clearly cheaper). loop_kind reads the lap by rule L2; service, capacity and turn counts count a balloon's run end once; run_ins gives a balloon lap its own last entry. About 65 minutes. notes/T-5658-design.md
-  - Goal: A balloon turning on track behind its first stop stands one turnaround
+- T-5695 [P1] {L:track-rework} Each run end's turnaround counted once (taking, 2026-12-08, agent t5695)
+  - Context: Stage A of notes/T-5695-plan.md (about 70 min): one Network::end_turns says which reversals are a run end's turn; service stands, capacity termini, dwell split, turn_count and cycle_cost read it. Moves figures, not routes: NYC figure diff at landing (20%/3%); one changelog fix item. Files: net/validate.rs, net/cycle.rs, service/build.rs, service.rs, capacity.rs, wasm.rs. Stage B: T-5788.
+  - Goal: A run end's turnaround is counted once by service, capacity and cost.
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
+- T-5773 [P1] {L:track-rework} Platforms run across joinable joints
+  - Context: Stage b of notes/T-5773-check.md (T-5722 landing 5, about 60 min plus a likely 40 min fix run): drop the joinable-joint refusal (net/stations.rs:1410), placement on the walk; rows R41 and R42; add the three t5603 money tests to the test list. After T-5777 (four shared files) and T-5787.
+  - Goal: Stations can sit across joints.
+- T-5777 [P1] {L:track-rework} Spread and station stretch read the platform walk
+  - Context: Stage B of notes/T-5772-plan.md (about 55 min): spread.rs station_plats and way_out onto platform_cover, then anchors_on renamed stops_cut_on. Also settle walk_inline (lanes_around, corridor_span): if it answers whether a platform continues across a joint, it goes through anchor_continues_across; if it answers a lanes question only, say so in the plan and leave it.
+  - Goal: One answer to which pieces a platform stands on, everywhere.
+- T-5787 [P1] {L:track-rework} Stations stay where clicked (taking, 2026-12-08, agent t5787)
+  - Context: Stage a of notes/T-5773-check.md, about 45 min: a click whose platform fits stays exactly where clicked (joint_at's move onto the joint node and split_plan's small snap go; her P1 case, test her_p1_station_stays_where_clicked_near_a_joint turns on). Files: wasm/stations.rs, stationSnap.ts, stationTool.ts, checks/t671-station-snap-check.mjs. A refused click keeps today's room slide until she answers whether it should go.
+  - Goal: A station clicked near a joint lands exactly at the cursor.
+- T-5788 [P1] {L:track-rework} {after:T-5695} A balloon's first stop is where trains stand
+  - Context: Stage B of notes/T-5695-plan.md (about 45 min): the balloon's first stop where trains stand, plus design test g (12 km stem, one try, then report); I2 scan of NYC and Tallinn. Files: runs.rs, invariants.rs, net/cycle.rs, wasm/polylines.rs and the 7 settle_auto callers; shares wasm/lines.rs with T-5661 (a rebase). T-5667 waits on it too.
+  - Goal: A balloon turning on track behind its first stop stands one turnaround.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -746,7 +722,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Split into stages T-5681..T-5687 (a design round, then six landings, one run each). Closes when T-5687 lands. Also covers T-5498's leftover (branch stop onto an exact line lands on the wrong leg). Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete the old router; fix T-5498's insert order; marker refresh on NYC no more than 10% slower.
   - Other: notes/T-5472-s3b.md
-- T-5545 [P1] {L:track-simplify} {after:T-5472} Pinned first stop stored opposite the train's side
+- T-5545 [P1] {L:track-simplify} {after:T-5667} Pinned first stop stored opposite the train's side
   - Context: Found by the T-5490 run 3 diagnosis (notes/T-5490-run3-diagnosis.md, bug E): with I2 on, 8 tests, mostly exact lines, store a run's pinned first stop on the opposite side from where the train stands (R22). Her 12-06: T-5490 Stage B switches those 8 tests off, each naming T-5545; fix after T-5472 rewrites that router code.
   - Goal: The first stop is stored on the side the train stands; the 8 tests pass with invariants on.
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
@@ -758,9 +734,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5619 [P1] {L:track-simplify} {after:T-5667} Lines wrap onto their next run with no stored move
   - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
   - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
-- T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform
-  - Context: Landing 1 done 12-07: passing tracks and loops follow a platform across joints. Left: drop the joinable-joint refusal and the gluing step (R41 and E8 become one row), draw a platform across all its pieces on the map, carry passing tracks across a joint in the run-out, revisit PLATFORM_HOPS. About 90 minutes.
-  - Goal: No code glues track pieces together under stations; a station behaves the same on split or unsplit track.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -792,9 +765,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5501 [P2] {L:cleanup} Retire dead track-purpose feature keeping old saves loadable
-  - Context: Waits for platform-walk (T-5722 L1) to land: the deletion edits net/validate.rs, net/corridor.rs and world/impact.rs, which that tree has open. Then one deletion run following notes/T-5501.md (lines updated 12-07); resume purpose-delete.
-  - Goal: Delete trackPurpose.ts and unused track-purpose code/tests while keeping old saves with track-purpose bytes loading cleanly.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -899,6 +869,9 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 - T-5657 [P1] {L:world-rebuild} Fold the inhabited Kurils into the Sakhalin zone
   - Context: Plan-edit spec landed 12-07 (notes/T-5657/plan_edit_RUS_kurils.json: Kurils folded into khd, no new zones). Left: rebuild-queue jobs t5657-kurils-plan then t5657-kurils-khd.
   - Goal: The Kurils are in the Sakhalin zone with a ready rebuild-queue job.
+- T-5776 [P1] {L:world-rebuild} State build keeps every unit the plan rows hold
+  - Context: State.pkl rebuilt 12-07 22:01 lacks 331 ids plan rows hold (helper: artifacts/trainworld/t5776/, mapping.json, before_after.txt). Crimea 303: gb_units drops UKR units de_facto gives Russia, so taken_units(RUS) is empty. 28 coarser-where-missing ADM1 ids plus Callao: fill_gaps glues holes before the 90% coverage test. Also plan_edit kit paths still point at data/work/worldplan; extents.geojson missing. Estimate 90 min.
+  - Goal: A state build keeps every id a plan row holds and refuses to write otherwise; plan_edit reads data/built; state.pkl and extents rebuilt with no shipped row changed.
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
