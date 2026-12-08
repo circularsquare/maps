@@ -8520,7 +8520,7 @@
    "order": 91,
    "id": "mai",
    "name": "Manila",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -8666,25 +8666,27 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-000442",
-    "built": "2026-11-22T00:20:47",
-    "gated": "2026-11-22T00:22:50",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:25:38",
+    "gated": "2026-12-08T01:26:18",
     "shipped": "2026-11-22T01:11:19",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 109.9,
-     "stations": 1.1,
-     "places": 6.9,
-     "routes": 151.8,
+     "build": 133.6,
+     "stations": 1.3,
+     "places": 9.5,
+     "routes": 165.3,
      "merge": 0.9,
-     "nocar": 1.5,
      "everyday": 1.1
     },
     "gate": {
      "warn": [
-      "top_cell_jobs 52437.06640625",
+      "top_cell_jobs 52529.2578125",
       "top_school_cell_pupils 6000.00048828125"
      ]
     }
@@ -30426,7 +30428,7 @@
    "order": 347,
    "id": "dav",
    "name": "Davao City",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -30472,29 +30474,30 @@
       "30758251B95254028697179",
       "30758251B32027532063507"
      ]
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:21:54",
+    "gated": "2026-12-08T01:26:10",
+    "shipped": "2026-11-03T01:41:57",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 204.6,
-     "stations": 1.2,
-     "places": 7.3,
-     "routes": 24.0,
-     "merge": 0.8,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 47.5,
+     "stations": 1.3,
+     "places": 4.5,
+     "routes": 30.1,
+     "merge": 1.3,
+     "everyday": 1.7
     },
-    "built": "2026-11-03T00:30:44",
     "gate": {
      "warn": [
-      "pop_vs_fua 1.5469394578642222",
-      "top_zone_jobs_share 0.10761940564727482"
+      "pop_vs_fua 1.5824950407436171",
+      "top_zone_jobs_share 0.11883674157910354"
      ]
-    },
-    "parked": "2026-11-03T01:00:43",
-    "gated": "2026-11-03T01:10:49",
-    "shipped": "2026-11-03T01:41:57"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "Davao City is one municipality of 2,400 km2 reaching far past its FUA"
@@ -137112,7 +137115,7 @@
    "id": "smg",
    "name": "San Miguel",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137179,21 +137182,23 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-002252",
-    "built": "2026-11-22T00:27:09",
-    "gated": "2026-11-22T00:30:01",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:24:06",
+    "gated": "2026-12-08T01:26:14",
     "shipped": "2026-11-22T01:11:20",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 61.0,
-     "stations": 0.9,
-     "places": 4.7,
-     "routes": 44.2,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 68.9,
+     "stations": 1.3,
+     "places": 6.0,
+     "routes": 50.2,
+     "merge": 1.0,
+     "everyday": 1.2
     },
     "gate": {
      "warn": []
@@ -137205,7 +137210,7 @@
    "id": "lpa",
    "name": "Lipa City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137235,7 +137240,8 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "units": {
     "PHL": [
@@ -137254,22 +137260,23 @@
     ]
    },
    "run": {
-    "run_batch": "20261122-002252",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:32:51",
+    "gated": "2026-12-08T01:26:35",
+    "shipped": "2026-11-22T01:11:21",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 18.7,
-     "stations": 0.8,
-     "places": 2.1,
-     "routes": 21.2,
-     "merge": 0.7,
-     "nocar": 1.3,
-     "everyday": 1.0
+     "build": 21.1,
+     "stations": 1.1,
+     "places": 2.3,
+     "routes": 22.4,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "built": "2026-11-22T00:26:37",
     "gate": {
      "warn": []
-    },
-    "gated": "2026-11-22T00:30:06",
-    "shipped": "2026-11-22T01:11:21"
+    }
    }
   },
   {
@@ -137277,7 +137284,7 @@
    "id": "spb",
    "name": "San Pablo City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137307,7 +137314,8 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "units": {
     "PHL": [
@@ -137330,24 +137338,26 @@
     ]
    },
    "run": {
-    "run_batch": "20261122-002252",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:32:00",
+    "gated": "2026-12-08T01:26:34",
+    "shipped": "2026-11-22T01:11:21",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 15.4,
-     "stations": 0.9,
-     "places": 2.3,
-     "routes": 17.0,
+     "build": 17.6,
+     "stations": 1.1,
+     "places": 2.7,
+     "routes": 17.7,
      "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "everyday": 1.1
     },
-    "built": "2026-11-22T00:26:27",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1641294792974046"
+      "top_zone_jobs_share 0.16677861331104338",
+      "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-22T00:30:05",
-    "shipped": "2026-11-22T01:11:21"
+    }
    }
   },
   {
@@ -137355,7 +137365,7 @@
    "id": "nab",
    "name": "Nasugbu",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137418,21 +137428,23 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-002252",
-    "built": "2026-11-22T00:26:06",
-    "gated": "2026-11-22T00:30:02",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:25:00",
+    "gated": "2026-12-08T01:26:16",
     "shipped": "2026-11-22T01:11:22",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.9,
-     "stations": 0.9,
+     "build": 25.2,
+     "stations": 1.1,
      "places": 2.3,
-     "routes": 24.6,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 0.9
+     "routes": 25.1,
+     "merge": 1.0,
+     "everyday": 1.1
     },
     "gate": {
      "warn": []
@@ -137444,7 +137456,7 @@
    "id": "tna",
    "name": "Tanay",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137511,25 +137523,27 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-002252",
-    "built": "2026-11-22T00:26:02",
-    "gated": "2026-11-22T00:30:03",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:26:30",
+    "gated": "2026-12-08T01:26:21",
     "shipped": "2026-11-22T01:11:23",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.1,
-     "stations": 1.0,
+     "build": 22.0,
+     "stations": 0.9,
      "places": 2.6,
-     "routes": 17.0,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "routes": 16.1,
+     "merge": 0.8,
+     "everyday": 1.1
     },
     "gate": {
      "warn": [
-      "drive_factor_median 2.0200555277086965"
+      "fleet_range 1"
      ]
     }
    }
@@ -137539,7 +137553,7 @@
    "id": "kpa",
    "name": "Kapatagan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137596,28 +137610,29 @@
     "hand_edit": {
      "task": "T-4686",
      "why": "Kapatagan kept as shipped before the Philippines replan, so Iligan forms from the east side of Panguil Bay only"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:27:17",
+    "gated": "2026-12-08T01:26:23",
+    "shipped": "2026-11-03T01:42:16",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 9.9,
-     "stations": 1.2,
-     "places": 2.1,
-     "routes": 7.6,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.4
+     "build": 11.3,
+     "stations": 0.9,
+     "places": 1.8,
+     "routes": 8.4,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "built": "2026-11-03T00:37:21",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8494153212734032",
-      "top_zone_jobs_share 0.15493976899913295"
+      "top_zone_jobs_share 0.1532024399616344"
      ]
-    },
-    "gated": "2026-11-03T01:02:15",
-    "shipped": "2026-11-03T01:42:16"
+    }
    }
   },
   {
@@ -137625,7 +137640,7 @@
    "id": "ler",
    "name": "Lemery",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137680,26 +137695,28 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-002252",
-    "built": "2026-11-22T00:25:46",
-    "gated": "2026-11-22T00:30:03",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:28:55",
+    "gated": "2026-12-08T01:26:26",
     "shipped": "2026-11-22T01:11:23",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 12.7,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 13.7,
-     "merge": 0.8,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 18.1,
+     "stations": 1.7,
+     "places": 4.2,
+     "routes": 17.9,
+     "merge": 1.9,
+     "everyday": 2.1
     },
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12687916376559275",
-      "fleet_range 1"
+      "top_zone_jobs_share 0.14735333537729992",
+      "fleet_range 2"
      ]
     }
    }
@@ -137709,7 +137726,7 @@
    "id": "ctg",
    "name": "City of Balanga",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -137764,24 +137781,28 @@
     "hand_edit": {
      "task": "T-3688",
      "why": "Manila's metro row (29.9M, 127 units, its hull 0.51) reached into Bataan, Pampanga, north Bulacan, southeast Laguna and north Batangas, with pockets inside Tanay's zone; those fringes go to Balanga, San Miguel (with San Rafael), Tanay, Lemery and Nasugbu, Pampanga's delta towns Minalin, Sasmuan, Macabebe and Masantol to Angeles, or form San Pablo and Lipa zones; Malolos and south Bulacan stay in Manila (Anita, 11-22); Mariveles (0.13M, under the floor) joins Balanga"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261122-002252",
-    "built": "2026-11-22T00:25:49",
-    "gated": "2026-11-22T00:30:04",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:29:32",
+    "gated": "2026-12-08T01:26:27",
     "shipped": "2026-11-22T01:11:24",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 15.2,
-     "stations": 1.1,
-     "places": 2.0,
-     "routes": 11.1,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "build": 21.7,
+     "stations": 1.4,
+     "places": 3.0,
+     "routes": 12.3,
+     "merge": 1.3,
+     "everyday": 2.2
     },
     "gate": {
-     "warn": []
+     "warn": [
+      "top_zone_jobs_share 0.10595592456113086"
+     ]
     }
    },
    "gate_relax": {
@@ -426535,7 +426556,7 @@
    "id": "cyt",
    "name": "City of Tarlac",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -426604,22 +426625,26 @@
      "Licab",
      "Talugtug",
      "Pura"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:34:48",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 48.4,
-     "stations": 1.0,
-     "places": 3.8,
-     "routes": 46.6,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 41.4,
+     "stations": 2.0,
+     "places": 6.0,
+     "routes": 63.0,
+     "merge": 1.4,
+     "everyday": 1.5
     },
-    "built": "2026-12-06T09:39:21",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:36"
    }
   },
   {
@@ -426627,7 +426652,7 @@
    "id": "dgu",
    "name": "Dagupan City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -426702,24 +426727,28 @@
      "Labrador",
      "Caba",
      "Pugo"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:35:23",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 42.1,
-     "stations": 1.0,
-     "places": 3.3,
-     "routes": 17.9,
-     "merge": 0.8,
-     "everyday": 1.1
+     "build": 39.0,
+     "stations": 1.2,
+     "places": 3.6,
+     "routes": 16.8,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-06T09:38:49",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:37"
    }
   },
   {
@@ -426727,7 +426756,7 @@
    "id": "cby",
    "name": "Cabanatuan City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -426798,25 +426827,29 @@
      "Casiguran",
      "Dilasag",
      "Dinalungan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:36:12",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 38.1,
-     "stations": 1.4,
-     "places": 4.3,
-     "routes": 31.4,
+     "build": 41.7,
+     "stations": 1.1,
+     "places": 4.6,
+     "routes": 31.9,
      "merge": 0.9,
-     "everyday": 1.1
+     "everyday": 1.2
     },
-    "built": "2026-12-06T09:40:06",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.1282543538376257",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:37"
    }
   },
   {
@@ -426824,7 +426857,7 @@
    "id": "gel",
    "name": "General Santos City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -426869,28 +426902,30 @@
      "Malapatan",
      "Alabel",
      "Maasim"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:21:51",
+    "gated": "2026-12-08T01:26:11",
+    "shipped": "2026-11-03T01:42:00",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 13.0,
-     "stations": 1.4,
-     "places": 2.4,
-     "routes": 23.3,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.4
+     "build": 42.4,
+     "stations": 1.3,
+     "places": 2.5,
+     "routes": 34.2,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T00:31:29",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.13888033408095143",
+      "top_zone_jobs_share 0.15255238083813563",
       "drive_factor_median 2.0518667734879767"
      ]
-    },
-    "gated": "2026-11-03T01:02:00",
-    "shipped": "2026-11-03T01:42:00"
+    }
    }
   },
   {
@@ -426898,7 +426933,7 @@
    "id": "cgy",
    "name": "Cagayan de Oro City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -426963,25 +426998,29 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:37:14",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 28.9,
-     "stations": 1.0,
-     "places": 2.0,
-     "routes": 17.3,
-     "merge": 1.0,
-     "everyday": 1.2
+     "build": 78.9,
+     "stations": 1.3,
+     "places": 3.0,
+     "routes": 22.7,
+     "merge": 1.3,
+     "everyday": 1.3
     },
-    "built": "2026-12-06T09:39:42",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1376218203717607",
+      "top_zone_jobs_share 0.13762219319657185",
       "drive_factor_median 2.0200555277086965"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:38"
    }
   },
   {
@@ -426989,7 +427028,7 @@
    "id": "cya",
    "name": "City of Tagum",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427054,24 +427093,28 @@
      "Braulio E. Dujali",
      "San Isidro",
      "Boston"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:37:24",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 31.4,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 22.3,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 34.1,
+     "stations": 1.3,
+     "places": 3.5,
+     "routes": 28.1,
+     "merge": 1.0,
+     "everyday": 1.7
     },
-    "built": "2026-12-06T09:40:22",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.10423628622899436"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:39"
    }
   },
   {
@@ -427079,7 +427122,7 @@
    "id": "pty",
    "name": "Puerto Princesa City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427154,24 +427197,28 @@
      "Araceli",
      "Magsaysay",
      "Agutaya"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:52:57",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 875.8,
-     "stations": 1.3,
-     "places": 3.6,
-     "routes": 26.7,
+     "build": 924.8,
+     "stations": 2.0,
+     "places": 3.9,
+     "routes": 30.0,
      "merge": 1.4,
      "everyday": 1.1
     },
-    "built": "2026-12-06T09:54:44",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.15718746746529455"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:46"
    }
   },
   {
@@ -427179,7 +427226,7 @@
    "id": "cys",
    "name": "City of Santiago",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427264,22 +427311,26 @@
      "Palanan",
      "Saguday",
      "Alfonso Castaneda"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:38:18",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 31.9,
-     "stations": 0.9,
-     "places": 2.6,
-     "routes": 28.2,
+     "build": 39.8,
+     "stations": 1.0,
+     "places": 2.5,
+     "routes": 28.3,
      "merge": 1.0,
-     "everyday": 1.2
+     "everyday": 1.1
     },
-    "built": "2026-12-06T09:40:50",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:40"
    }
   },
   {
@@ -427287,7 +427338,7 @@
    "id": "pgd",
    "name": "Pagadian City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427380,24 +427431,28 @@
      "Talusan",
      "San Miguel",
      "Sominot"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:42:36",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 47.2,
+     "build": 49.3,
      "stations": 1.1,
-     "places": 6.4,
-     "routes": 15.0,
-     "merge": 0.8,
-     "everyday": 1.0
+     "places": 6.2,
+     "routes": 17.7,
+     "merge": 1.1,
+     "everyday": 1.2
     },
-    "built": "2026-12-06T09:41:20",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.11487669825380493"
+      "top_zone_jobs_share 0.11487668187721829"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:40"
    }
   },
   {
@@ -427405,7 +427460,7 @@
    "id": "jol",
    "name": "Jolo",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427490,26 +427545,30 @@
      "Tabuan-Lasa",
      "Hadji Muhtamad",
      "Hadji Panglima Tahil"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:43:04",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 78.4,
-     "stations": 1.0,
-     "places": 2.6,
-     "routes": 12.5,
-     "merge": 0.9,
-     "everyday": 1.2
+     "build": 81.6,
+     "stations": 1.3,
+     "places": 3.2,
+     "routes": 16.0,
+     "merge": 1.6,
+     "everyday": 1.4
     },
-    "built": "2026-12-06T09:42:00",
     "gate": {
      "warn": [
       "pop_vs_ghsl_other 4.377450545791189",
       "top_zone_jobs_share 0.1829990768290879",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:41"
    }
   },
   {
@@ -427517,7 +427576,7 @@
    "id": "bco",
    "name": "Bacolod City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427562,27 +427621,29 @@
      "Murcia",
      "Calatrava",
      "Salvador Benedicto"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:21:50",
+    "gated": "2026-12-08T01:26:12",
+    "shipped": "2026-11-03T01:42:01",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 14.4,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 11.1,
-     "merge": 0.7,
-     "nocar": 1.4,
-     "everyday": 1.0
+     "build": 41.1,
+     "stations": 1.3,
+     "places": 2.6,
+     "routes": 33.5,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T00:32:02",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.15388092239799805"
+      "top_zone_jobs_share 0.1629077768189611"
      ]
-    },
-    "gated": "2026-11-03T01:02:01",
-    "shipped": "2026-11-03T01:42:01"
+    }
    }
   },
   {
@@ -427590,7 +427651,7 @@
    "id": "cyv",
    "name": "City of Valencia",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427651,22 +427712,26 @@
      "Cabanglasan",
      "Kadingilan",
      "Dangcagan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:39:09",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 29.1,
+     "build": 27.0,
      "stations": 0.9,
-     "places": 2.1,
-     "routes": 19.6,
-     "merge": 0.9,
+     "places": 1.9,
+     "routes": 18.3,
+     "merge": 0.8,
      "everyday": 1.0
     },
-    "built": "2026-12-06T09:41:46",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:42"
    }
   },
   {
@@ -427674,7 +427739,7 @@
    "id": "mrw",
    "name": "Marawi City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427781,29 +427846,30 @@
      "Sultan Dumalondong",
      "Bumbaran",
      "Lumbaca-Unayan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-040631",
-    "built": "2026-11-03T04:28:26",
-    "gated": "2026-11-03T04:31:01",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:27:15",
+    "gated": "2026-12-08T01:26:23",
     "shipped": "2026-11-03T05:17:18",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 20.7,
+     "build": 24.1,
      "stations": 0.9,
      "places": 1.7,
-     "routes": 18.6,
-     "merge": 1.0,
-     "nocar": 1.5,
+     "routes": 14.1,
+     "merge": 0.8,
      "everyday": 1.0
     },
     "gate": {
      "warn": [
-      "pop_vs_plan 1.8175101773041824",
-      "pop_vs_ghsl_other 1.8217073402100274",
-      "top_zone_jobs_share 0.13695002501481685",
-      "drive_factor_median 2.2535347872132085",
-      "road_snap_median_m 1080.3",
+      "pop_vs_ghsl_other 1.8266144779005498",
+      "top_zone_jobs_share 0.13590666037516905",
+      "drive_factor_median 2.289022796332201",
+      "road_snap_median_m 1161.6",
       "fleet_range 1"
      ]
     }
@@ -427817,7 +427883,7 @@
    "id": "bgc",
    "name": "Baguio City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -427917,27 +427983,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:40:20",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 467.6,
+     "build": 36.4,
      "stations": 1.1,
-     "places": 2.2,
+     "places": 2.9,
      "routes": 26.5,
-     "merge": 0.9,
-     "everyday": 0.9
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:17:11",
-    "reason": "gate: top_zone_jobs_share 0.22260521817446605 at [120.5938, 16.4078]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.22260521817446605 at [120.5938, 16.4078]"
-     ],
      "warn": [
+      "top_zone_jobs_share 0.22260521817446605",
       "drive_factor_median 2.6346490888156313",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-07T10:43:05"
+    "gated": "2026-12-08T01:26:43"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -427948,7 +428012,7 @@
    "id": "orm",
    "name": "Ormoc City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428037,25 +428101,29 @@
      "Pilar",
      "Tagapul-An",
      "Maripipi"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:42:18",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 76.7,
+     "build": 94.5,
      "stations": 0.9,
-     "places": 2.8,
-     "routes": 14.3,
-     "merge": 0.8,
-     "everyday": 1.1
+     "places": 3.3,
+     "routes": 14.0,
+     "merge": 1.2,
+     "everyday": 1.8
     },
-    "built": "2026-12-06T09:43:25",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.11169286646806048",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:44"
    }
   },
   {
@@ -428063,7 +428131,7 @@
    "id": "tot",
    "name": "Toledo City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428135,22 +428203,22 @@
     }
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:23:06",
+    "gated": "2026-12-08T01:26:13",
+    "shipped": "2026-11-03T01:42:02",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 22.9,
-     "stations": 1.4,
-     "places": 5.0,
-     "routes": 12.8,
-     "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.6
+     "build": 48.4,
+     "stations": 1.3,
+     "places": 3.9,
+     "routes": 15.4,
+     "merge": 0.9,
+     "everyday": 1.3
     },
-    "built": "2026-11-03T00:32:50",
     "gate": {
      "warn": []
-    },
-    "gated": "2026-11-03T01:02:03",
-    "shipped": "2026-11-03T01:42:02"
+    }
    }
   },
   {
@@ -428158,7 +428226,7 @@
    "id": "zmb",
    "name": "Zamboanga City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428200,26 +428268,24 @@
     }
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:43:08",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 463.9,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 28.0,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 28.3,
+     "stations": 1.5,
+     "places": 2.4,
+     "routes": 14.0,
+     "merge": 1.0,
+     "everyday": 1.3
     },
-    "built": "2026-12-07T06:17:07",
-    "reason": "gate: top_zone_jobs_share 0.20927203816057985 at [122.0703, 6.9118]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.20927203816057985 at [122.0703, 6.9118]"
-     ],
      "warn": [
+      "top_zone_jobs_share 0.20927203816057985",
       "drive_factor_median 2.0518667734879767"
      ]
     },
-    "parked": "2026-12-07T10:43:07"
+    "gated": "2026-12-08T01:26:44"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -428230,7 +428296,7 @@
    "id": "btu",
    "name": "Butuan City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428309,19 +428375,28 @@
      "Lanuza",
      "Bayabas",
      "Carmen"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:44:15",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 978.7,
-     "stations": 1.5,
-     "places": 5.0,
-     "routes": 42.1,
-     "merge": 1.3,
-     "everyday": 1.4
+     "build": 72.1,
+     "stations": 1.3,
+     "places": 4.6,
+     "routes": 16.5,
+     "merge": 1.0,
+     "everyday": 1.3
     },
-    "built": "2026-12-07T10:12:11"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1127648624473596"
+     ]
+    },
+    "gated": "2026-12-08T01:26:45"
    }
   },
   {
@@ -428329,7 +428404,7 @@
    "id": "lop",
    "name": "Lopez",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428410,28 +428485,30 @@
      "Alabat",
      "Perez",
      "Agdangan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:22:57",
+    "gated": "2026-12-08T01:26:12",
+    "shipped": "2026-11-03T01:42:01",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.7,
-     "stations": 1.0,
-     "places": 1.5,
-     "routes": 11.6,
+     "build": 40.1,
+     "stations": 1.4,
+     "places": 2.5,
+     "routes": 16.8,
      "merge": 1.2,
-     "nocar": 1.6,
-     "everyday": 1.6
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:32:14",
     "gate": {
      "warn": [
       "drive_factor_median 2.0518667734879767",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-03T01:02:02",
-    "shipped": "2026-11-03T01:42:01"
+    }
    }
   },
   {
@@ -428439,7 +428516,7 @@
    "id": "cyb",
    "name": "City of Bayugan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428510,24 +428587,28 @@
      "La Paz",
      "Las Nieves",
      "Santa Josefa"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:44:19",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 38.0,
-     "stations": 1.0,
-     "places": 3.9,
-     "routes": 19.0,
-     "merge": 0.9,
-     "everyday": 0.9
+     "build": 42.4,
+     "stations": 1.3,
+     "places": 3.2,
+     "routes": 23.5,
+     "merge": 1.2,
+     "everyday": 1.2
     },
-    "built": "2026-12-06T09:44:31",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:47"
    }
   },
   {
@@ -428535,7 +428616,7 @@
    "id": "tge",
    "name": "Tuguegarao City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428622,19 +428703,29 @@
      "Natonin",
      "Lubuagan",
      "Tanudan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:44:22",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 977.7,
+     "build": 35.9,
      "stations": 1.3,
-     "places": 2.9,
-     "routes": 48.0,
-     "merge": 1.6,
-     "everyday": 1.5
+     "places": 2.6,
+     "routes": 29.3,
+     "merge": 1.4,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:12:17"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.12934797374407908",
+      "drive_factor_median 2.1503379159523"
+     ]
+    },
+    "gated": "2026-12-08T01:26:47"
    }
   },
   {
@@ -428642,7 +428733,7 @@
    "id": "cyu",
    "name": "City of Urdaneta",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428707,24 +428798,28 @@
      "Balungao",
      "Natividad",
      "Santo Tomas"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:45:07",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 25.7,
-     "stations": 0.9,
-     "places": 2.0,
-     "routes": 18.3,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 25.3,
+     "stations": 1.1,
+     "places": 2.2,
+     "routes": 19.8,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:17:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10316261742483784"
+      "top_zone_jobs_share 0.10316261712341011"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:48"
    }
   },
   {
@@ -428732,7 +428827,7 @@
    "id": "lty",
    "name": "Lucena City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428783,24 +428878,28 @@
      "San Antonio",
      "Padre Burgos",
      "Plaridel"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:55:56",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 27.0,
-     "stations": 1.0,
+     "build": 28.8,
+     "stations": 1.1,
      "places": 2.1,
-     "routes": 13.4,
-     "merge": 0.7,
-     "everyday": 1.0
+     "routes": 14.0,
+     "merge": 1.4,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:17:58",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1301723822312559"
+      "top_zone_jobs_share 0.13016306577060904"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:58"
    }
   },
   {
@@ -428808,7 +428907,7 @@
    "id": "dil",
    "name": "Dipolog City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -428890,24 +428989,23 @@
     }
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:09:23",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 31.4,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 14.7,
-     "merge": 1.0,
-     "everyday": 1.1
+     "build": 33.7,
+     "stations": 1.1,
+     "places": 2.2,
+     "routes": 17.5,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-12-07T06:18:51",
-    "reason": "gate: top_zone_jobs_share 0.20013649514843374 at [123.3423, 8.5808]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.20013649514843374 at [123.3423, 8.5808]"
-     ],
-     "warn": []
+     "warn": [
+      "top_zone_jobs_share 0.20013649514843374"
+     ]
     },
-    "parked": "2026-12-07T10:43:12"
+    "gated": "2026-12-08T01:26:58"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -428918,7 +429016,7 @@
    "id": "klb",
    "name": "Kalibo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429019,28 +429117,30 @@
      "Corcuera",
      "Banton",
      "Concepcion"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:24:35",
+    "gated": "2026-12-08T01:26:15",
+    "shipped": "2026-11-03T01:42:05",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 36.5,
-     "stations": 1.0,
-     "places": 1.6,
-     "routes": 11.3,
-     "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.2
+     "build": 76.2,
+     "stations": 1.1,
+     "places": 2.3,
+     "routes": 14.3,
+     "merge": 0.9,
+     "everyday": 1.5
     },
-    "built": "2026-11-03T00:34:02",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12840287080385324",
+      "top_zone_jobs_share 0.127165869905903",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-03T01:02:06",
-    "shipped": "2026-11-03T01:42:05"
+    }
    }
   },
   {
@@ -429048,7 +429148,7 @@
    "id": "ngc",
    "name": "Naga City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429121,24 +429221,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:45:56",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 29.2,
+     "build": 29.3,
      "stations": 1.0,
-     "places": 2.4,
-     "routes": 12.7,
+     "places": 2.5,
+     "routes": 11.8,
      "merge": 0.8,
      "everyday": 1.0
     },
-    "built": "2026-12-07T06:18:49",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.1705622682898614"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:49"
    }
   },
   {
@@ -429146,7 +429250,7 @@
    "id": "cyk",
    "name": "City of Koronadal",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429203,24 +429307,28 @@
      "Santo Niño",
      "Tampakan",
      "Columbio"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:46:45",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 22.4,
-     "stations": 0.8,
-     "places": 2.4,
-     "routes": 19.2,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 21.9,
+     "stations": 1.0,
+     "places": 2.7,
+     "routes": 20.6,
+     "merge": 0.9,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T06:19:37",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.1613449652021262"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:50"
    }
   },
   {
@@ -429228,7 +429336,7 @@
    "id": "oto",
    "name": "Sibalom",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429291,26 +429399,30 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:47:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 21.9,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 9.6,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 22.5,
+     "stations": 1.0,
+     "places": 2.0,
+     "routes": 10.2,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:19:29",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.18030628129017962",
       "drive_factor_median 2.0841789734955687",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:51"
    }
   },
   {
@@ -429318,7 +429430,7 @@
    "id": "tcb",
    "name": "Tacloban City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429400,26 +429512,24 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:48:46",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 51.2,
+     "build": 54.2,
      "stations": 1.0,
-     "places": 8.6,
-     "routes": 13.2,
-     "merge": 0.7,
-     "everyday": 1.0
+     "places": 9.0,
+     "routes": 13.4,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:20:46",
-    "reason": "gate: top_zone_jobs_share 0.2266676315080757 at [125.0061, 11.243]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.2266676315080757 at [125.0061, 11.243]"
-     ],
      "warn": [
+      "top_zone_jobs_share 0.22668666934398074",
       "fleet_range 2"
      ]
     },
-    "parked": "2026-12-07T10:43:16"
+    "gated": "2026-12-08T01:26:51"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -429430,7 +429540,7 @@
    "id": "cyc",
    "name": "City of Calapan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429499,22 +429609,26 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:49:47",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
      "build": 39.1,
-     "stations": 0.9,
+     "stations": 0.8,
      "places": 2.0,
-     "routes": 16.1,
+     "routes": 15.7,
      "merge": 0.8,
-     "everyday": 1.0
+     "everyday": 0.9
     },
-    "built": "2026-12-07T06:20:38",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:52"
    }
   },
   {
@@ -429522,7 +429636,7 @@
    "id": "cyx",
    "name": "City of Tabaco",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429577,24 +429691,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:50:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
      "build": 22.9,
      "stations": 0.9,
-     "places": 1.8,
-     "routes": 9.2,
+     "places": 1.7,
+     "routes": 9.1,
      "merge": 0.7,
-     "everyday": 1.0
+     "everyday": 0.9
     },
-    "built": "2026-12-07T06:21:16",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1321637623104688"
+      "top_zone_jobs_share 0.1321637624836074"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:53"
    }
   },
   {
@@ -429602,7 +429720,7 @@
    "id": "cyg",
    "name": "City of Catbalogan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429703,27 +429821,31 @@
      "San Jose de Buan",
      "Matuguinao",
      "Maslog"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:52:03",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 64.9,
-     "stations": 0.9,
-     "places": 8.9,
-     "routes": 13.6,
-     "merge": 0.7,
-     "everyday": 0.8
+     "build": 67.2,
+     "stations": 1.0,
+     "places": 10.3,
+     "routes": 15.8,
+     "merge": 1.0,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T06:22:18",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12281437693460877",
+      "top_zone_jobs_share 0.1228144979288511",
       "drive_factor_median 2.475023769963025",
-      "road_snap_median_m 1717.3",
+      "road_snap_median_m 1715.7",
       "fleet_range 2"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:54"
    }
   },
   {
@@ -429731,7 +429853,7 @@
    "id": "cyp",
    "name": "City of Passi",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429802,19 +429924,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:52:54",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 27.4,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 18.6,
-     "merge": 1.0,
+     "build": 26.6,
+     "stations": 1.1,
+     "places": 2.1,
+     "routes": 16.8,
+     "merge": 0.9,
      "everyday": 1.1
     },
-    "built": "2026-12-07T10:25:50"
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:26:54"
    }
   },
   {
@@ -429822,7 +429953,7 @@
    "id": "ssy",
    "name": "San Carlos City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -429879,22 +430010,26 @@
      "Basista",
      "Candelaria",
      "Cabangan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:53:50",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 23.2,
-     "stations": 1.0,
-     "places": 2.3,
-     "routes": 15.2,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 27.1,
+     "stations": 1.1,
+     "places": 4.3,
+     "routes": 18.8,
+     "merge": 1.2,
+     "everyday": 1.5
     },
-    "built": "2026-12-07T06:23:03",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:55"
    }
   },
   {
@@ -429902,7 +430037,7 @@
    "id": "vga",
    "name": "Vigan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430033,25 +430168,29 @@
      "Langiden",
      "Bucloc",
      "Daguioman"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:53:46",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 23.7,
-     "stations": 0.8,
-     "places": 2.3,
-     "routes": 12.5,
-     "merge": 0.7,
-     "everyday": 1.0
+     "build": 24.3,
+     "stations": 1.4,
+     "places": 4.2,
+     "routes": 14.8,
+     "merge": 1.0,
+     "everyday": 1.7
     },
-    "built": "2026-12-07T06:23:30",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.11645886673556939",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:56"
    }
   },
   {
@@ -430059,7 +430198,7 @@
    "id": "bgy",
    "name": "Bago City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430114,22 +430253,26 @@
      "Valladolid",
      "Pulupandan",
      "San Enrique"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:54:36",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 20.4,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 12.1,
-     "merge": 0.7,
-     "everyday": 1.0
+     "build": 27.5,
+     "stations": 1.1,
+     "places": 2.3,
+     "routes": 14.3,
+     "merge": 0.9,
+     "everyday": 1.3
     },
-    "built": "2026-12-07T06:23:41",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:26:57"
    }
   },
   {
@@ -430137,7 +430280,7 @@
    "id": "rxs",
    "name": "Roxas City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430228,25 +430371,29 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:55:09",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 42.9,
-     "stations": 0.8,
-     "places": 1.9,
-     "routes": 16.9,
+     "build": 52.2,
+     "stations": 1.1,
+     "places": 2.4,
+     "routes": 19.2,
      "merge": 1.0,
      "everyday": 1.0
     },
-    "built": "2026-12-07T06:24:36",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.12022740265036712",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:26:59"
    }
   },
   {
@@ -430254,7 +430401,7 @@
    "id": "cfm",
    "name": "City of Masbate",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430331,25 +430478,29 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:55:46",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 43.1,
-     "stations": 0.9,
-     "places": 2.4,
-     "routes": 14.0,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 47.3,
+     "stations": 1.2,
+     "places": 3.0,
+     "routes": 15.2,
+     "merge": 1.0,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:24:45",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.10710962175304505",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:00"
    }
   },
   {
@@ -430357,7 +430508,7 @@
    "id": "dtx",
    "name": "Daet",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430416,25 +430567,29 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:09:36",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 27.1,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 9.3,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 31.0,
+     "stations": 1.4,
+     "places": 2.5,
+     "routes": 12.0,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T06:25:18",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.1718414386499568",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:01"
    }
   },
   {
@@ -430442,7 +430597,7 @@
    "id": "iln",
    "name": "Iligan City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430505,25 +430660,29 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:56:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 21.4,
-     "stations": 1.1,
+     "build": 22.2,
+     "stations": 1.0,
      "places": 1.9,
-     "routes": 9.4,
-     "merge": 0.7,
-     "everyday": 0.9
+     "routes": 10.2,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:25:23",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.11396125247785235",
       "drive_factor_median 2.0200555277086965"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:01"
    }
   },
   {
@@ -430531,7 +430690,7 @@
    "id": "dtu",
    "name": "Datu Odin Sinsuat",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430610,24 +430769,28 @@
      "Datu Salibo",
      "Talitay",
      "Datu Unsay"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:56:41",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 21.7,
-     "stations": 0.9,
-     "places": 1.6,
-     "routes": 12.7,
-     "merge": 0.9,
-     "everyday": 1.0
+     "build": 25.6,
+     "stations": 1.1,
+     "places": 2.0,
+     "routes": 13.2,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T06:25:58",
     "gate": {
      "warn": [
-      "pop_vs_ghsl_other 2.1674141725359366"
+      "pop_vs_ghsl_other 2.1670342810524272"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:02"
    }
   },
   {
@@ -430635,7 +430798,7 @@
    "id": "ctf",
    "name": "City of Mati",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430690,27 +430853,29 @@
      "Mabini",
      "San Isidro",
      "Tarragona"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:24:02",
+    "gated": "2026-12-08T01:26:16",
+    "shipped": "2026-11-03T01:42:07",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 19.7,
+     "build": 33.8,
      "stations": 1.1,
-     "places": 1.8,
-     "routes": 13.5,
-     "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "places": 2.1,
+     "routes": 15.3,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:34:56",
     "gate": {
      "warn": [
       "drive_factor_median 2.1503379159523"
      ]
-    },
-    "gated": "2026-11-03T01:02:09",
-    "shipped": "2026-11-03T01:42:07"
+    }
    }
   },
   {
@@ -430718,7 +430883,7 @@
    "id": "ilc",
    "name": "Iloilo City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430791,19 +430956,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:57:17",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 35.6,
-     "stations": 1.3,
-     "places": 2.4,
-     "routes": 14.9,
-     "merge": 0.9,
-     "everyday": 1.2
+     "build": 34.1,
+     "stations": 1.0,
+     "places": 2.1,
+     "routes": 11.5,
+     "merge": 0.7,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T10:26:31"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.17475530183696428"
+     ]
+    },
+    "gated": "2026-12-08T01:27:03"
    }
   },
   {
@@ -430811,7 +430985,7 @@
    "id": "bts",
    "name": "Batangas City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430854,24 +431028,28 @@
      "San Pascual",
      "Lobo",
      "Taysan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:57:23",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 19.2,
-     "stations": 0.8,
-     "places": 2.0,
-     "routes": 11.1,
-     "merge": 0.6,
-     "everyday": 0.9
+     "build": 22.8,
+     "stations": 1.1,
+     "places": 2.4,
+     "routes": 12.1,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T06:26:35",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.1561724493976241"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:04"
    }
   },
   {
@@ -430879,7 +431057,7 @@
    "id": "msp",
    "name": "Midsayap",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -430926,25 +431104,29 @@
      "Libungan",
      "Banisilan",
      "Aleosan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:57:57",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 18.8,
-     "stations": 0.8,
-     "places": 2.1,
-     "routes": 11.6,
-     "merge": 0.7,
-     "everyday": 0.9
+     "build": 21.2,
+     "stations": 0.9,
+     "places": 2.3,
+     "routes": 12.0,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T06:27:11",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.1804918908648071",
+      "top_zone_jobs_share 0.18050616494300328",
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:05"
    }
   },
   {
@@ -430952,7 +431134,7 @@
    "id": "lay",
    "name": "Virac",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431023,28 +431205,31 @@
      "Bagamanoc",
      "Panganiban",
      "Gigmoto"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:25:24",
+    "gated": "2026-12-08T01:26:17",
+    "shipped": "2026-11-03T01:42:09",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 21.4,
-     "stations": 1.0,
-     "places": 1.8,
-     "routes": 9.0,
+     "build": 56.7,
+     "stations": 1.2,
+     "places": 4.2,
+     "routes": 12.0,
      "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.0
+     "everyday": 1.1
     },
-    "built": "2026-11-03T00:35:38",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.14724808029639244",
-      "drive_factor_median 2.0200555277086965"
+      "top_zone_jobs_share 0.15076210223857742",
+      "drive_factor_median 2.0200555277086965",
+      "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-03T01:02:11",
-    "shipped": "2026-11-03T01:42:09"
+    }
    }
   },
   {
@@ -431052,7 +431237,7 @@
    "id": "ctw",
    "name": "City of Kidapawan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431101,24 +431286,28 @@
      "Magpet",
      "President Roxas",
      "Antipas"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:58:05",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 23.4,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 13.9,
-     "merge": 0.8,
-     "everyday": 1.0
+     "build": 22.4,
+     "stations": 1.0,
+     "places": 1.8,
+     "routes": 13.0,
+     "merge": 0.9,
+     "everyday": 0.9
     },
-    "built": "2026-12-07T06:27:45",
     "gate": {
      "warn": [
       "top_zone_jobs_share 0.11200596358026056"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:06"
    }
   },
   {
@@ -431126,7 +431315,7 @@
    "id": "cct",
    "name": "Cotabato City",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431178,27 +431367,25 @@
     ]
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:58:32",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 21.8,
-     "stations": 0.9,
-     "places": 1.7,
-     "routes": 8.2,
-     "merge": 0.8,
-     "everyday": 0.9
+     "build": 20.8,
+     "stations": 1.0,
+     "places": 1.6,
+     "routes": 8.3,
+     "merge": 0.6,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T06:27:47",
-    "reason": "gate: top_zone_jobs_share 0.23270976685258035 at [124.2423, 7.2194]",
     "gate": {
-     "fail": [
-      "top_zone_jobs_share 0.23270976685258035 at [124.2423, 7.2194]"
-     ],
      "warn": [
       "pop_vs_ghsl_other 1.7809661586037318",
+      "top_zone_jobs_share 0.23270976685258035",
       "fleet_range 1"
      ]
     },
-    "parked": "2026-12-07T10:43:32"
+    "gated": "2026-12-08T01:27:07"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -431209,7 +431396,7 @@
    "id": "sui",
    "name": "Surigao City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431298,29 +431485,30 @@
      "Loreto",
      "San Benito",
      "Burgos"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:34:18",
+    "gated": "2026-12-08T01:26:30",
+    "shipped": "2026-11-03T01:42:12",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 79.3,
-     "stations": 1.6,
-     "places": 2.5,
-     "routes": 9.5,
-     "merge": 1.2,
-     "nocar": 1.9,
-     "everyday": 1.5
+     "build": 188.8,
+     "stations": 1.4,
+     "places": 3.8,
+     "routes": 14.2,
+     "merge": 1.4,
+     "everyday": 1.7
     },
-    "built": "2026-11-03T00:37:31",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.2494750123373526",
+      "top_zone_jobs_share 0.2620244126378639",
       "fleet_range 1"
      ]
-    },
-    "parked": "2026-11-03T01:01:05",
-    "gated": "2026-11-03T01:10:54",
-    "shipped": "2026-11-03T01:42:12"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -431331,7 +431519,7 @@
    "id": "cyy",
    "name": "City of Baybay",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431398,24 +431586,28 @@
      "Julita",
      "Silago",
      "Tabontabon"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:58:47",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 25.7,
-     "stations": 1.0,
-     "places": 2.2,
-     "routes": 10.8,
-     "merge": 0.8,
+     "build": 25.6,
+     "stations": 0.9,
+     "places": 1.8,
+     "routes": 10.1,
+     "merge": 0.7,
      "everyday": 1.0
     },
-    "built": "2026-12-07T06:28:29",
     "gate": {
      "warn": [
       "fleet_range 1"
      ]
-    }
+    },
+    "gated": "2026-12-08T01:27:07"
    }
   },
   {
@@ -431423,7 +431615,7 @@
    "id": "oza",
    "name": "Ozamis City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431488,29 +431680,31 @@
      "Panaon",
      "Don Victoriano Chiongbian",
      "Concepcion"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:25:27",
+    "gated": "2026-12-08T01:26:19",
+    "shipped": "2026-11-03T01:42:10",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 13.6,
-     "stations": 1.0,
-     "places": 1.7,
-     "routes": 8.1,
-     "merge": 0.9,
-     "nocar": 1.7,
-     "everyday": 1.5
+     "build": 33.5,
+     "stations": 1.2,
+     "places": 2.2,
+     "routes": 11.0,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:35:32",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.20066191901105773",
-      "drive_factor_median 2.0200555277086965"
+      "top_zone_jobs_share 0.2008604474616258",
+      "drive_factor_median 2.0200555277086965",
+      "fleet_range 1"
      ]
-    },
-    "parked": "2026-11-03T01:01:02",
-    "gated": "2026-11-03T01:10:52",
-    "shipped": "2026-11-03T01:42:10"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -431521,7 +431715,7 @@
    "id": "ilt",
    "name": "Ilagan City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431582,22 +431776,26 @@
      "Santa Maria",
      "Quirino",
      "Santo Tomas"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-055900",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:59:14",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 20.7,
-     "stations": 0.9,
+     "build": 20.0,
+     "stations": 1.1,
      "places": 2.2,
-     "routes": 15.5,
+     "routes": 15.2,
      "merge": 0.9,
      "everyday": 1.0
     },
-    "built": "2026-12-07T06:28:31",
     "gate": {
      "warn": []
-    }
+    },
+    "gated": "2026-12-08T01:27:08"
    }
   },
   {
@@ -431605,7 +431803,7 @@
    "id": "cdi",
    "name": "Cadiz City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431650,25 +431848,27 @@
      "Enrique B. Magalona",
      "Manapla",
      "Toboso"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:26:51",
+    "gated": "2026-12-08T01:26:22",
+    "shipped": "2026-11-03T01:42:15",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 13.4,
+     "build": 24.7,
      "stations": 1.1,
-     "places": 1.8,
-     "routes": 10.4,
-     "merge": 1.1,
-     "nocar": 2.0,
-     "everyday": 1.4
+     "places": 2.0,
+     "routes": 10.6,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-11-03T00:37:12",
     "gate": {
      "warn": []
-    },
-    "gated": "2026-11-03T01:02:13",
-    "shipped": "2026-11-03T01:42:15"
+    }
    }
   },
   {
@@ -431676,7 +431876,7 @@
    "id": "tgr",
    "name": "Tagbilaran City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431755,19 +431955,29 @@
      "San Isidro",
      "Corella",
      "Sikatuna"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:59:29",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 31.3,
-     "stations": 1.6,
-     "places": 3.5,
-     "routes": 13.0,
-     "merge": 1.1,
-     "everyday": 1.3
+     "build": 24.7,
+     "stations": 0.9,
+     "places": 2.4,
+     "routes": 9.7,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:13:05"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.18673395872447668",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:09"
    }
   },
   {
@@ -431775,7 +431985,7 @@
    "id": "lez",
    "name": "Legazpi City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431852,19 +432062,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:00:16",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 46.7,
-     "stations": 1.4,
-     "places": 3.9,
-     "routes": 18.7,
-     "merge": 1.3,
-     "everyday": 1.6
+     "build": 39.7,
+     "stations": 1.1,
+     "places": 2.9,
+     "routes": 14.4,
+     "merge": 1.1,
+     "everyday": 1.4
     },
-    "built": "2026-12-07T10:13:33"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.14626627579163853"
+     ]
+    },
+    "gated": "2026-12-08T01:27:09"
    }
   },
   {
@@ -431872,7 +432091,7 @@
    "id": "cyi",
    "name": "Calbayog City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -431939,19 +432158,31 @@
      "San Vicente",
      "Biri",
      "San Antonio"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:00:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 48.6,
-     "stations": 2.9,
-     "places": 4.3,
-     "routes": 19.2,
-     "merge": 1.6,
-     "everyday": 2.2
+     "build": 36.2,
+     "stations": 1.2,
+     "places": 2.3,
+     "routes": 12.2,
+     "merge": 1.0,
+     "everyday": 1.3
     },
-    "built": "2026-12-07T10:14:26"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10843948487427978",
+      "drive_factor_median 2.2535347872132085",
+      "road_snap_median_m 471.7",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-12-08T01:27:10"
    }
   },
   {
@@ -431959,7 +432190,7 @@
    "id": "loy",
    "name": "Laoag City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432036,26 +432267,29 @@
      "Dumalneg",
      "Adams",
      "Carasi"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:25:45",
+    "gated": "2026-12-08T01:26:20",
+    "shipped": "2026-11-03T01:42:12",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 11.2,
+     "build": 25.2,
      "stations": 1.2,
-     "places": 2.1,
-     "routes": 11.1,
+     "places": 2.3,
+     "routes": 12.5,
      "merge": 0.8,
-     "nocar": 1.5,
-     "everyday": 1.3
+     "everyday": 1.1
     },
-    "built": "2026-11-03T00:36:08",
     "gate": {
-     "warn": []
-    },
-    "parked": "2026-11-03T01:01:04",
-    "gated": "2026-11-03T01:10:54",
-    "shipped": "2026-11-03T01:42:12"
+     "warn": [
+      "fleet_range 1"
+     ]
+    }
    }
   },
   {
@@ -432063,7 +432297,7 @@
    "id": "ctd",
    "name": "City of Digos",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432114,28 +432348,29 @@
      "Malalag",
      "Sulop",
      "Padada"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:26:09",
+    "gated": "2026-12-08T01:26:20",
+    "shipped": "2026-11-03T01:42:12",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 11.1,
+     "build": 24.1,
      "stations": 1.1,
-     "places": 1.8,
-     "routes": 12.8,
-     "merge": 0.9,
-     "nocar": 1.9,
-     "everyday": 1.5
+     "places": 2.7,
+     "routes": 13.7,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-11-03T00:36:14",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.18239529349795347"
+      "top_zone_jobs_share 0.19233777542784936"
      ]
-    },
-    "parked": "2026-11-03T01:01:05",
-    "gated": "2026-11-03T01:10:54",
-    "shipped": "2026-11-03T01:42:12"
+    }
    }
   },
   {
@@ -432143,7 +432378,7 @@
    "id": "cts",
    "name": "City of San Fernando",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432212,28 +432447,30 @@
      "Alilem",
      "Sugpon",
      "Sigay"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:37:02",
+    "gated": "2026-12-08T01:26:31",
+    "shipped": "2026-11-03T01:42:13",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 13.9,
-     "stations": 1.1,
-     "places": 2.1,
-     "routes": 10.0,
-     "merge": 0.9,
-     "nocar": 1.6,
-     "everyday": 1.4
+     "build": 25.3,
+     "stations": 1.4,
+     "places": 2.4,
+     "routes": 14.5,
+     "merge": 1.2,
+     "everyday": 2.0
     },
-    "built": "2026-11-03T00:36:39",
     "gate": {
      "warn": [
-      "drive_factor_median 2.0518667734879767"
+      "drive_factor_median 2.0518667734879767",
+      "fleet_range 1"
      ]
-    },
-    "parked": "2026-11-03T01:01:07",
-    "gated": "2026-11-03T01:10:56",
-    "shipped": "2026-11-03T01:42:13"
+    }
    }
   },
   {
@@ -432241,7 +432478,7 @@
    "id": "cyw",
    "name": "City of Bayawan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432290,19 +432527,28 @@
      "Bindoy",
      "Pamplona",
      "Basay"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:01:01",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 39.0,
-     "stations": 2.0,
-     "places": 3.4,
-     "routes": 18.6,
+     "build": 23.9,
+     "stations": 1.2,
+     "places": 2.2,
+     "routes": 13.6,
      "merge": 1.2,
-     "everyday": 1.6
+     "everyday": 1.4
     },
-    "built": "2026-12-07T10:14:41"
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.1503379159523"
+     ]
+    },
+    "gated": "2026-12-08T01:27:11"
    }
   },
   {
@@ -432310,7 +432556,7 @@
    "id": "cyn",
    "name": "City of Maasin",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432387,19 +432633,30 @@
      "Pintuyan",
      "Anahawan",
      "Limasawa"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:01:20",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 48.6,
-     "stations": 2.3,
-     "places": 8.1,
-     "routes": 17.3,
-     "merge": 1.6,
-     "everyday": 1.9
+     "build": 34.5,
+     "stations": 1.5,
+     "places": 3.1,
+     "routes": 11.7,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:15:50"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.11929765443191745",
+      "drive_factor_median 2.0841789734955687",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:12"
    }
   },
   {
@@ -432407,7 +432664,7 @@
    "id": "uby",
    "name": "Ubay",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432478,19 +432735,28 @@
      "Anda",
      "Dimiao",
      "Batuan"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:01:53",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 57.8,
-     "stations": 1.6,
-     "places": 3.3,
-     "routes": 15.8,
-     "merge": 1.2,
-     "everyday": 1.4
+     "build": 32.3,
+     "stations": 1.0,
+     "places": 2.0,
+     "routes": 12.2,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:16:04"
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:12"
    }
   },
   {
@@ -432498,7 +432764,7 @@
    "id": "cft",
    "name": "City of Tacurong",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432551,19 +432817,28 @@
      "Mangudadatu",
      "Pandag",
      "Paglat"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:02:02",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 27.4,
-     "stations": 1.8,
-     "places": 5.9,
-     "routes": 26.8,
-     "merge": 1.6,
-     "everyday": 2.5
+     "build": 21.7,
+     "stations": 1.1,
+     "places": 2.0,
+     "routes": 12.5,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:16:59"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.11944112914079283"
+     ]
+    },
+    "gated": "2026-12-08T01:27:13"
    }
   },
   {
@@ -432571,7 +432846,7 @@
    "id": "git",
    "name": "Gingoog City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432648,19 +432923,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:02:46",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 52.6,
-     "stations": 2.5,
-     "places": 4.7,
-     "routes": 17.1,
+     "build": 33.7,
+     "stations": 1.1,
+     "places": 2.1,
+     "routes": 12.4,
      "merge": 0.9,
-     "everyday": 1.3
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:17:25"
+    "gate": {
+     "warn": [
+      "drive_factor_median 2.0200555277086965"
+     ]
+    },
+    "gated": "2026-12-08T01:27:14"
    }
   },
   {
@@ -432668,7 +432952,7 @@
    "id": "sse",
    "name": "San Jose",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432719,19 +433003,28 @@
      "Calintaan",
      "Magsaysay",
      "Caluya"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:03:07",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 38.3,
-     "stations": 1.6,
-     "places": 2.6,
-     "routes": 12.5,
-     "merge": 0.9,
+     "build": 46.4,
+     "stations": 1.2,
+     "places": 2.0,
+     "routes": 12.3,
+     "merge": 0.8,
      "everyday": 1.1
     },
-    "built": "2026-12-07T10:18:01"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.15415514174585004"
+     ]
+    },
+    "gated": "2026-12-08T01:27:15"
    }
   },
   {
@@ -432739,7 +433032,7 @@
    "id": "api",
    "name": "Aparri",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432802,19 +433095,28 @@
      "Camalaniugan",
      "Santa Teresita",
      "Santa Praxedes"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:03:39",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 35.3,
+     "build": 30.6,
      "stations": 1.2,
-     "places": 2.1,
-     "routes": 15.3,
-     "merge": 1.0,
-     "everyday": 1.2
+     "places": 2.2,
+     "routes": 15.0,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:18:23"
+    "gate": {
+     "warn": [
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-12-08T01:27:15"
    }
   },
   {
@@ -432822,7 +433124,7 @@
    "id": "ola",
    "name": "Olongapo City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432865,19 +433167,29 @@
      "San Antonio",
      "San Narciso",
      "San Felipe"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:03:51",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 26.9,
-     "stations": 1.4,
+     "build": 27.6,
+     "stations": 1.1,
      "places": 2.2,
-     "routes": 11.0,
-     "merge": 2.4,
-     "everyday": 2.3
+     "routes": 9.2,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:18:49"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.12323565872810636",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:16"
    }
   },
   {
@@ -432885,7 +433197,7 @@
    "id": "irg",
    "name": "Iriga City",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -432942,19 +433254,28 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:04:32",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 31.7,
-     "stations": 1.3,
-     "places": 3.9,
-     "routes": 14.1,
-     "merge": 1.1,
-     "everyday": 1.3
+     "build": 32.7,
+     "stations": 1.2,
+     "places": 3.1,
+     "routes": 12.1,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:19:18"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10937979778566201"
+     ]
+    },
+    "gated": "2026-12-08T01:27:17"
    }
   },
   {
@@ -432962,7 +433283,7 @@
    "id": "ctl",
    "name": "City of Kabankalan",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433005,25 +433326,29 @@
      "Ilog",
      "Hinoba-An",
      "Candoni"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:28:48",
+    "gated": "2026-12-08T01:26:26",
+    "shipped": "2026-11-03T01:42:22",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 10.0,
-     "stations": 1.4,
-     "places": 1.7,
-     "routes": 8.4,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.2
+     "build": 26.0,
+     "stations": 1.3,
+     "places": 2.7,
+     "routes": 16.6,
+     "merge": 1.2,
+     "everyday": 1.8
     },
-    "built": "2026-11-03T00:38:38",
     "gate": {
-     "warn": []
-    },
-    "gated": "2026-11-03T01:02:22",
-    "shipped": "2026-11-03T01:42:22"
+     "warn": [
+      "top_zone_jobs_share 0.12019818719844423"
+     ]
+    }
    }
   },
   {
@@ -433031,7 +433356,7 @@
    "id": "dum",
    "name": "Dumaguete City",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433080,30 +433405,31 @@
      "Dauin",
      "Amlan",
      "San Jose"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:27:56",
+    "gated": "2026-12-08T01:26:25",
+    "shipped": "2026-11-03T01:42:21",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 10.0,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 6.8,
-     "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.1
+     "build": 22.7,
+     "stations": 1.0,
+     "places": 1.9,
+     "routes": 9.5,
+     "merge": 1.0,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:38:32",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.23235863688189776",
+      "top_zone_jobs_share 0.23317638941224184",
       "drive_factor_median 2.184200810815618",
-      "fleet_range 1"
+      "fleet_range 2"
      ]
-    },
-    "parked": "2026-11-03T01:01:18",
-    "gated": "2026-11-03T01:10:58",
-    "shipped": "2026-11-03T01:42:21"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -433114,7 +433440,7 @@
    "id": "ipl",
    "name": "Ipil",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433181,19 +433507,26 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:04:51",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 46.3,
-     "stations": 1.3,
-     "places": 2.3,
-     "routes": 15.4,
-     "merge": 1.3,
-     "everyday": 1.7
+     "build": 37.6,
+     "stations": 1.1,
+     "places": 2.4,
+     "routes": 14.2,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:20:00"
+    "gate": {
+     "warn": []
+    },
+    "gated": "2026-12-08T01:27:17"
    }
   },
   {
@@ -433201,7 +433534,7 @@
    "id": "byb",
    "name": "Bayombong",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433258,19 +433591,29 @@
      "Villaverde",
      "Santa Fe",
      "Ambaguio"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:05:19",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 28.5,
-     "stations": 1.4,
-     "places": 2.8,
-     "routes": 30.9,
-     "merge": 1.7,
-     "everyday": 1.5
+     "build": 24.4,
+     "stations": 1.0,
+     "places": 2.0,
+     "routes": 15.0,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:20:27"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1687194888578549",
+      "drive_factor_median 2.117000016612675"
+     ]
+    },
+    "gated": "2026-12-08T01:27:18"
    }
   },
   {
@@ -433278,7 +433621,7 @@
    "id": "cfa",
    "name": "City of Alaminos",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433329,19 +433672,28 @@
      "Infanta",
      "Mabini",
      "Burgos"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:05:42",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 68.4,
-     "stations": 1.4,
-     "places": 3.6,
-     "routes": 17.2,
-     "merge": 1.0,
-     "everyday": 1.3
+     "build": 31.7,
+     "stations": 1.0,
+     "places": 2.6,
+     "routes": 11.6,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:21:37"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.15425506448631618"
+     ]
+    },
+    "gated": "2026-12-08T01:27:19"
    }
   },
   {
@@ -433349,7 +433701,7 @@
    "id": "pqu",
    "name": "Paniqui",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433400,19 +433752,29 @@
      "Nampicuan",
      "San Clemente",
      "Anao"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:06:08",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 47.6,
-     "stations": 2.2,
-     "places": 8.3,
-     "routes": 18.7,
-     "merge": 1.0,
-     "everyday": 1.2
+     "build": 24.7,
+     "stations": 1.1,
+     "places": 2.7,
+     "routes": 16.9,
+     "merge": 0.9,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:21:49"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.1287410009514321",
+      "fleet_range 2"
+     ]
+    },
+    "gated": "2026-12-08T01:27:19"
    }
   },
   {
@@ -433420,7 +433782,7 @@
    "id": "pmb",
    "name": "Palimbang",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433463,19 +433825,30 @@
      "Kalamansig",
      "Maitum",
      "Sen. Ninoy Aquino"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:06:24",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 24.9,
-     "stations": 1.1,
-     "places": 2.2,
-     "routes": 12.4,
-     "merge": 0.9,
-     "everyday": 1.4
+     "build": 24.4,
+     "stations": 1.0,
+     "places": 2.0,
+     "routes": 11.0,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:22:22"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.10382114435599195",
+      "drive_factor_median 2.117000016612675",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:20"
    }
   },
   {
@@ -433483,7 +433856,7 @@
    "id": "ctn",
    "name": "City of Panabo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433520,30 +433893,30 @@
      "City of Panabo",
      "Island Garden City of Samal",
      "Carmen"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:28:07",
+    "gated": "2026-12-08T01:26:24",
+    "shipped": "2026-11-03T01:42:19",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 17.2,
-     "stations": 1.0,
-     "places": 1.9,
-     "routes": 8.5,
-     "merge": 1.1,
-     "nocar": 1.4,
-     "everyday": 1.1
+     "build": 30.7,
+     "stations": 1.2,
+     "places": 2.7,
+     "routes": 12.7,
+     "merge": 1.8,
+     "everyday": 1.9
     },
-    "built": "2026-11-03T00:38:05",
     "gate": {
      "warn": [
-      "pop_vs_plan 0.8447132391264769",
-      "pop_vs_ghsl 0.8474258214128776",
-      "top_zone_jobs_share 0.13435933446931803",
+      "top_zone_jobs_share 0.15371119651258602",
       "fleet_range 1"
      ]
-    },
-    "gated": "2026-11-03T01:02:18",
-    "shipped": "2026-11-03T01:42:19"
+    }
    }
   },
   {
@@ -433551,7 +433924,7 @@
    "id": "cyh",
    "name": "City of Guihulngan",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433596,19 +433969,30 @@
      "Vallehermoso",
      "Tayasan",
      "Jimalalud"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:06:47",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 25.3,
+     "build": 22.5,
      "stations": 1.1,
      "places": 2.2,
-     "routes": 11.3,
-     "merge": 0.9,
-     "everyday": 1.3
+     "routes": 9.4,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:22:32"
+    "gate": {
+     "warn": [
+      "top_zone_jobs_share 0.12879052143808406",
+      "drive_factor_median 2.325069660277121",
+      "fleet_range 1"
+     ]
+    },
+    "gated": "2026-12-08T01:27:21"
    }
   },
   {
@@ -433616,7 +434000,7 @@
    "id": "sjt",
    "name": "Siasi",
    "kind": "zone",
-   "status": "built",
+   "status": "parked",
    "region": "world",
    "countries": [
     "PHL"
@@ -433675,19 +434059,37 @@
      "South Ubian",
      "Sitangkai",
      "Sapa-Sapa"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:08:24",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 116.9,
-     "stations": 1.3,
+     "build": 98.0,
+     "stations": 1.2,
      "places": 3.2,
-     "routes": 13.6,
+     "routes": 13.7,
      "merge": 0.8,
-     "everyday": 1.1
+     "everyday": 1.2
     },
-    "built": "2026-12-07T10:24:41"
+    "reason": "gate: pop_vs_plan 1.9172680524515608; drive_factor_median 3.545307861223541",
+    "gate": {
+     "fail": [
+      "pop_vs_plan 1.9172680524515608",
+      "drive_factor_median 3.545307861223541"
+     ],
+     "warn": [
+      "pop_vs_ghsl_other 4.3761306042566614",
+      "top_zone_jobs_share 0.15749462857502922",
+      "road_snap_median_m 25318.1",
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-12-08T01:24:46",
+    "ran_on": "711ee9d86bdd10c2"
    }
   },
   {
@@ -433695,7 +434097,7 @@
    "id": "dag",
    "name": "Dalaguete",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433753,25 +434155,25 @@
     }
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:29:52",
+    "gated": "2026-12-08T01:26:28",
+    "shipped": "2026-11-03T01:42:24",
+    "claim": "20261207-235814",
     "steps": {
-     "build": 10.9,
-     "stations": 1.1,
-     "places": 1.9,
-     "routes": 6.5,
-     "merge": 1.2,
-     "nocar": 2.0,
-     "everyday": 1.3
+     "build": 33.4,
+     "stations": 1.6,
+     "places": 2.6,
+     "routes": 13.7,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:39:12",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.125218397411465",
+      "top_zone_jobs_share 0.11508615095498897",
       "fleet_range 2"
      ]
-    },
-    "gated": "2026-11-03T01:02:24",
-    "shipped": "2026-11-03T01:42:24"
+    }
    }
   },
   {
@@ -433779,7 +434181,7 @@
    "id": "mli",
    "name": "Malita",
    "kind": "zone",
-   "status": "built",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433822,20 +434224,23 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261206-090326",
-    "built": "2026-12-06T09:38:47",
-    "gated": "2026-11-03T01:10:59",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:30:29",
+    "gated": "2026-12-08T01:26:29",
     "shipped": "2026-11-03T01:42:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 38.2,
-     "stations": 0.9,
-     "places": 2.3,
-     "routes": 22.9,
-     "merge": 0.8,
-     "everyday": 1.2
+     "build": 36.0,
+     "stations": 1.3,
+     "places": 3.1,
+     "routes": 11.4,
+     "merge": 1.1,
+     "everyday": 1.5
     },
     "gate": {
      "warn": [
@@ -433853,7 +434258,7 @@
    "id": "brl",
    "name": "Barili",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -433894,28 +434299,30 @@
      "Moalboal",
      "Ronda",
      "Alcantara"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:30:35",
+    "gated": "2026-12-08T01:26:30",
+    "shipped": "2026-11-03T01:42:25",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 8.8,
-     "stations": 1.1,
-     "places": 1.7,
-     "routes": 6.0,
+     "build": 25.9,
+     "stations": 1.3,
+     "places": 2.4,
+     "routes": 8.6,
      "merge": 1.1,
-     "nocar": 1.8,
-     "everyday": 1.3
+     "everyday": 1.4
     },
-    "built": "2026-11-03T00:39:26",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.12357429290634167",
+      "top_zone_jobs_share 0.12748872903088693",
       "fleet_range 3"
      ]
-    },
-    "gated": "2026-11-03T01:02:25",
-    "shipped": "2026-11-03T01:42:25"
+    }
    }
   },
   {
@@ -433923,7 +434330,7 @@
    "id": "tlb",
    "name": "Talibon",
    "kind": "zone",
-   "status": "built",
+   "status": "parked",
    "region": "world",
    "countries": [
     "PHL"
@@ -433962,19 +434369,33 @@
      "Buenavista",
      "Getafe",
      "Bien Unido"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:07:23",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 26.2,
-     "stations": 1.2,
-     "places": 3.2,
-     "routes": 8.8,
-     "merge": 1.0,
-     "everyday": 1.3
+     "build": 21.6,
+     "stations": 1.0,
+     "places": 2.4,
+     "routes": 7.2,
+     "merge": 0.8,
+     "everyday": 1.0
     },
-    "built": "2026-12-07T10:23:16"
+    "reason": "gate: top_zone_jobs_share 0.23732149321323023 at [124.3253, 10.1496]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.23732149321323023 at [124.3253, 10.1496]"
+     ],
+     "warn": [
+      "fleet_range 3"
+     ]
+    },
+    "parked": "2026-12-08T01:24:47",
+    "ran_on": "422702309cd2d20e"
    }
   },
   {
@@ -433982,7 +434403,7 @@
    "id": "siq",
    "name": "Siquijor",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434025,28 +434446,30 @@
      "San Juan",
      "Larena",
      "Enrique Villanueva"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:31:04",
+    "gated": "2026-12-08T01:26:32",
+    "shipped": "2026-11-03T01:42:26",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 8.6,
-     "stations": 1.5,
-     "places": 2.0,
-     "routes": 5.4,
+     "build": 20.9,
+     "stations": 1.0,
+     "places": 1.9,
+     "routes": 7.3,
      "merge": 0.9,
-     "nocar": 1.5,
-     "everyday": 1.4
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:39:30",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.10979661088529138",
+      "top_zone_jobs_share 0.11126848444792156",
       "fleet_range 2"
      ]
-    },
-    "gated": "2026-11-03T01:02:25",
-    "shipped": "2026-11-03T01:42:26"
+    }
    }
   },
   {
@@ -434054,7 +434477,7 @@
    "id": "pll",
    "name": "Polillo",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434095,32 +434518,33 @@
      "Patnanungan",
      "Panukulan",
      "Jomalig"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:31:17",
+    "gated": "2026-12-08T01:26:33",
+    "shipped": "2026-11-03T01:42:26",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 11.8,
+     "build": 25.6,
      "stations": 1.1,
-     "places": 1.6,
-     "routes": 5.8,
-     "merge": 2.4,
-     "nocar": 2.2,
-     "everyday": 1.4
+     "places": 2.0,
+     "routes": 8.1,
+     "merge": 0.9,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T00:39:39",
     "gate": {
      "warn": [
       "university_rate 0.0",
-      "top_zone_jobs_share 0.2187873037935969",
-      "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 1046.6",
+      "top_zone_jobs_share 0.20955836347275253",
+      "drive_factor_median 2.184200810815618",
+      "road_snap_median_m 1505.2",
       "fleet_range 4"
      ]
-    },
-    "parked": "2026-11-03T01:01:24",
-    "gated": "2026-11-03T01:10:59",
-    "shipped": "2026-11-03T01:42:26"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -434131,7 +434555,7 @@
    "id": "sfe",
    "name": "San Fernando",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434168,29 +434592,30 @@
      "San Fernando",
      "Cajidiocan",
      "Magdiwang"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261103-000641",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T00:36:50",
+    "gated": "2026-12-08T01:26:33",
+    "shipped": "2026-11-03T01:42:27",
+    "claim": "20261207-235814",
+    "rebuilt_from": "shipped",
     "steps": {
-     "build": 7.7,
-     "stations": 1.4,
-     "places": 1.9,
-     "routes": 5.9,
+     "build": 18.7,
+     "stations": 1.8,
+     "places": 2.6,
+     "routes": 8.3,
      "merge": 1.0,
-     "nocar": 1.9,
-     "everyday": 1.1
+     "everyday": 1.4
     },
-    "built": "2026-11-03T00:39:42",
     "gate": {
      "warn": [
-      "top_zone_jobs_share 0.2505256429472981",
-      "fleet_range 4"
+      "top_zone_jobs_share 0.2465208207687114",
+      "fleet_range 3"
      ]
-    },
-    "parked": "2026-11-03T01:01:25",
-    "gated": "2026-11-03T01:11:00",
-    "shipped": "2026-11-03T01:42:27"
+    }
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -434201,7 +434626,7 @@
    "id": "mpn",
    "name": "Mapun",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "PHL"
@@ -434234,18 +434659,31 @@
     "zone": "T-723",
     "unit_names": [
      "Mapun"
-    ]
+    ],
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "claim": "20261207-235814",
+    "rebuilt_from": "parked",
     "steps": {
-     "build": 21.2,
+     "build": 20.7,
      "stations": 1.1,
-     "places": 2.1,
-     "routes": 12.3
+     "places": 1.9,
+     "routes": 5.8,
+     "merge": 0.7,
+     "everyday": 1.2
     },
-    "reason": "routes failed: ers\\anita\\projects\\maps\\trainworld\\pipeline\\routes.py\", line 819, in drive_tables\n    zp, zd = graph.snap(zs.rx, zs.ry, dense, wm, part=rp, road_part=road_part)\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\routes.py\", line 666, in snap\n    ok = ~done & ~crosses_water(px, py, self.px[i[:, j]], self.py[i[:, j]], water_dense, wm)\nIndexError: index 0 is out of bounds for axis 0 with size 0",
-    "parked": "2026-12-07T10:24:56"
+    "built": "2026-12-08T01:07:56",
+    "gate": {
+     "warn": [
+      "university_rate 0.0",
+      "pop_vs_ghsl_other 4.204732506468902",
+      "top_zone_jobs_share 0.12691089704522782",
+      "fleet_range 5"
+     ]
+    },
+    "gated": "2026-12-08T01:27:22"
    }
   },
   {
@@ -434253,7 +434691,7 @@
    "id": "bsc",
    "name": "Basco",
    "kind": "zone",
-   "status": "built",
+   "status": "parked",
    "region": "world",
    "countries": [
     "PHL"
@@ -434302,19 +434740,36 @@
     "hand_edit": {
      "task": "T-5056",
      "why": "Anita 11-30 on the zonediff map: Zamboanga/Ipil border (incl. Salug and Godod back in Ipil), Iloilo's and Bicol's zones (Naga, Iriga, Tabaco, Daet, Legazpi) as today; Iligan's south-east arm (Talakag) to Cagayan de Oro; Gingoog and Tagoloan one zone; Lubang, Floridablanca, Calayan, Claveria and Sarangani not zones of their own"
-    }
+    },
+    "rebuilt_for": "T-4686"
    },
    "run": {
-    "run_batch": "20261207-093610",
+    "run_batch": "20261207-235814",
+    "built": "2026-12-08T01:08:45",
+    "claim": "20261207-235814",
+    "rebuilt_from": "built",
     "steps": {
-     "build": 31.8,
+     "build": 30.0,
      "stations": 1.1,
-     "places": 2.0,
-     "routes": 12.8,
-     "merge": 0.9,
-     "everyday": 1.5
+     "places": 1.9,
+     "routes": 11.6,
+     "merge": 0.8,
+     "everyday": 1.1
     },
-    "built": "2026-12-07T10:25:32"
+    "reason": "gate: top_zone_jobs_share 0.26446769708158335 at [121.9749, 20.458]",
+    "gate": {
+     "fail": [
+      "top_zone_jobs_share 0.26446769708158335 at [121.9749, 20.458]"
+     ],
+     "warn": [
+      "university_rate 0.0",
+      "drive_factor_median 27.886006392229614",
+      "road_snap_median_m 119017.7",
+      "fleet_range 8"
+     ]
+    },
+    "parked": "2026-12-08T01:24:49",
+    "ran_on": "a547fc9d2877802a"
    },
    "gate_relax": {
     "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07"

@@ -35742,6 +35742,394 @@
       {
         "name": "Cebu City",
         "regionName": "Cebu City region"
+      },
+      {
+        "name": "Davao City",
+        "regionName": "Davao City region"
+      },
+      {
+        "name": "General Santos City",
+        "regionName": "General Santos City region"
+      },
+      {
+        "name": "Bacolod City",
+        "regionName": "Bacolod City region"
+      },
+      {
+        "name": "Lopez",
+        "regionName": "Lopez region"
+      },
+      {
+        "name": "Toledo City",
+        "regionName": "Toledo City region"
+      },
+      {
+        "name": "San Miguel",
+        "regionName": "San Miguel region"
+      },
+      {
+        "name": "Kalibo",
+        "regionName": "Kalibo region"
+      },
+      {
+        "name": "City of Mati",
+        "regionName": "City of Mati region"
+      },
+      {
+        "name": "Nasugbu",
+        "regionName": "Nasugbu region"
+      },
+      {
+        "name": "Virac",
+        "regionName": "Virac region"
+      },
+      {
+        "name": "Manila",
+        "regionName": "Manila region"
+      },
+      {
+        "name": "Ozamis City",
+        "regionName": "Ozamis City region"
+      },
+      {
+        "name": "Laoag City",
+        "regionName": "Laoag City region"
+      },
+      {
+        "name": "City of Digos",
+        "regionName": "City of Digos region"
+      },
+      {
+        "name": "Tanay",
+        "regionName": "Tanay region"
+      },
+      {
+        "name": "Cadiz City",
+        "regionName": "Cadiz City region"
+      },
+      {
+        "name": "Marawi City",
+        "regionName": "Marawi City region"
+      },
+      {
+        "name": "Kapatagan",
+        "regionName": "Kapatagan region"
+      },
+      {
+        "name": "City of Panabo",
+        "regionName": "City of Panabo region"
+      },
+      {
+        "name": "Dumaguete City",
+        "regionName": "Dumaguete City region"
+      },
+      {
+        "name": "City of Kabankalan",
+        "regionName": "City of Kabankalan region"
+      },
+      {
+        "name": "Lemery",
+        "regionName": "Lemery region"
+      },
+      {
+        "name": "City of Balanga",
+        "regionName": "City of Balanga region"
+      },
+      {
+        "name": "Dalaguete",
+        "regionName": "Dalaguete region"
+      },
+      {
+        "name": "Malita",
+        "regionName": "Malita region"
+      },
+      {
+        "name": "Barili",
+        "regionName": "Barili region"
+      },
+      {
+        "name": "Surigao City",
+        "regionName": "Surigao City region"
+      },
+      {
+        "name": "City of San Fernando",
+        "regionName": "City of San Fernando region"
+      },
+      {
+        "name": "Siquijor",
+        "regionName": "Siquijor region"
+      },
+      {
+        "name": "Polillo",
+        "regionName": "Polillo region"
+      },
+      {
+        "name": "San Fernando",
+        "regionName": "San Fernando region"
+      },
+      {
+        "name": "San Pablo City",
+        "regionName": "San Pablo City region"
+      },
+      {
+        "name": "Lipa City",
+        "regionName": "Lipa City region"
+      },
+      {
+        "name": "City of Tarlac",
+        "regionName": "City of Tarlac region"
+      },
+      {
+        "name": "Dagupan City",
+        "regionName": "Dagupan City region"
+      },
+      {
+        "name": "Cabanatuan City",
+        "regionName": "Cabanatuan City region"
+      },
+      {
+        "name": "Cagayan de Oro City",
+        "regionName": "Cagayan de Oro City region"
+      },
+      {
+        "name": "City of Tagum",
+        "regionName": "City of Tagum region"
+      },
+      {
+        "name": "City of Santiago",
+        "regionName": "City of Santiago region"
+      },
+      {
+        "name": "Pagadian City",
+        "regionName": "Pagadian City region"
+      },
+      {
+        "name": "Jolo",
+        "regionName": "Jolo region"
+      },
+      {
+        "name": "City of Valencia",
+        "regionName": "City of Valencia region"
+      },
+      {
+        "name": "Baguio City",
+        "regionName": "Baguio City region"
+      },
+      {
+        "name": "Ormoc City",
+        "regionName": "Ormoc City region"
+      },
+      {
+        "name": "Zamboanga City",
+        "regionName": "Zamboanga City region"
+      },
+      {
+        "name": "Butuan City",
+        "regionName": "Butuan City region"
+      },
+      {
+        "name": "Puerto Princesa City",
+        "regionName": "Puerto Princesa City region"
+      },
+      {
+        "name": "City of Bayugan",
+        "regionName": "City of Bayugan region"
+      },
+      {
+        "name": "Tuguegarao City",
+        "regionName": "Tuguegarao City region"
+      },
+      {
+        "name": "City of Urdaneta",
+        "regionName": "City of Urdaneta region"
+      },
+      {
+        "name": "Naga City",
+        "regionName": "Naga City region"
+      },
+      {
+        "name": "City of Koronadal",
+        "regionName": "City of Koronadal region"
+      },
+      {
+        "name": "Sibalom",
+        "regionName": "Sibalom region"
+      },
+      {
+        "name": "Tacloban City",
+        "regionName": "Tacloban City region"
+      },
+      {
+        "name": "City of Calapan",
+        "regionName": "City of Calapan region"
+      },
+      {
+        "name": "City of Tabaco",
+        "regionName": "City of Tabaco region"
+      },
+      {
+        "name": "City of Catbalogan",
+        "regionName": "City of Catbalogan region"
+      },
+      {
+        "name": "City of Passi",
+        "regionName": "City of Passi region"
+      },
+      {
+        "name": "San Carlos City",
+        "regionName": "San Carlos City region"
+      },
+      {
+        "name": "Vigan",
+        "regionName": "Vigan region"
+      },
+      {
+        "name": "Bago City",
+        "regionName": "Bago City region"
+      },
+      {
+        "name": "Lucena City",
+        "regionName": "Lucena City region"
+      },
+      {
+        "name": "Dipolog City",
+        "regionName": "Dipolog City region"
+      },
+      {
+        "name": "Roxas City",
+        "regionName": "Roxas City region"
+      },
+      {
+        "name": "City of Masbate",
+        "regionName": "City of Masbate region"
+      },
+      {
+        "name": "Daet",
+        "regionName": "Daet region"
+      },
+      {
+        "name": "Iligan City",
+        "regionName": "Iligan City region"
+      },
+      {
+        "name": "Datu Odin Sinsuat",
+        "regionName": "Datu Odin Sinsuat region"
+      },
+      {
+        "name": "Iloilo City",
+        "regionName": "Iloilo City region"
+      },
+      {
+        "name": "Batangas City",
+        "regionName": "Batangas City region"
+      },
+      {
+        "name": "Midsayap",
+        "regionName": "Midsayap region"
+      },
+      {
+        "name": "City of Kidapawan",
+        "regionName": "City of Kidapawan region"
+      },
+      {
+        "name": "Cotabato City",
+        "regionName": "Cotabato City region"
+      },
+      {
+        "name": "City of Baybay",
+        "regionName": "City of Baybay region"
+      },
+      {
+        "name": "Ilagan City",
+        "regionName": "Ilagan City region"
+      },
+      {
+        "name": "Tagbilaran City",
+        "regionName": "Tagbilaran City region"
+      },
+      {
+        "name": "Legazpi City",
+        "regionName": "Legazpi City region"
+      },
+      {
+        "name": "Calbayog City",
+        "regionName": "Calbayog City region"
+      },
+      {
+        "name": "City of Bayawan",
+        "regionName": "City of Bayawan region"
+      },
+      {
+        "name": "City of Maasin",
+        "regionName": "City of Maasin region"
+      },
+      {
+        "name": "Ubay",
+        "regionName": "Ubay region"
+      },
+      {
+        "name": "City of Tacurong",
+        "regionName": "City of Tacurong region"
+      },
+      {
+        "name": "Gingoog City",
+        "regionName": "Gingoog City region"
+      },
+      {
+        "name": "San Jose",
+        "regionName": "San Jose region"
+      },
+      {
+        "name": "Aparri",
+        "regionName": "Aparri region"
+      },
+      {
+        "name": "Olongapo City",
+        "regionName": "Olongapo City region"
+      },
+      {
+        "name": "Iriga City",
+        "regionName": "Iriga City region"
+      },
+      {
+        "name": "Ipil",
+        "regionName": "Ipil region"
+      },
+      {
+        "name": "Bayombong",
+        "regionName": "Bayombong region"
+      },
+      {
+        "name": "City of Alaminos",
+        "regionName": "City of Alaminos region"
+      },
+      {
+        "name": "Paniqui",
+        "regionName": "Paniqui region"
+      },
+      {
+        "name": "Palimbang",
+        "regionName": "Palimbang region"
+      },
+      {
+        "name": "City of Guihulngan",
+        "regionName": "City of Guihulngan region"
+      },
+      {
+        "name": "Siasi",
+        "regionName": "Siasi region"
+      },
+      {
+        "name": "Talibon",
+        "regionName": "Talibon region"
+      },
+      {
+        "name": "Mapun",
+        "regionName": "Mapun region"
+      },
+      {
+        "name": "Basco",
+        "regionName": "Basco region"
       }
     ],
     "rule": {
@@ -77057,603 +77445,6 @@
       "localTrips": 1864309.0
     },
     {
-      "id": "gel",
-      "name": "General Santos City",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.1099,
-        "lat": 6.0661
-      },
-      "center": [
-        125.1099,
-        6.0661
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.814,
-        5.536,
-        125.557,
-        6.559
-      ],
-      "place": 4418,
-      "country": "PH",
-      "localTrips": 3483572.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "bco",
-      "name": "Bacolod City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.9689,
-        "lat": 10.7037
-      },
-      "center": [
-        122.9689,
-        10.7037
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.877,
-        10.364,
-        123.523,
-        10.876
-      ],
-      "place": 4423,
-      "country": "PH",
-      "localTrips": 3251302.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "lop",
-      "name": "Lopez",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.2661,
-        "lat": 13.8862
-      },
-      "center": [
-        122.2661,
-        13.8862
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.786,
-        13.143,
-        122.812,
-        14.264
-      ],
-      "place": 4424,
-      "country": "PH",
-      "localTrips": 3134144.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "tot",
-      "name": "Toledo City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.6547,
-        "lat": 10.378
-      },
-      "center": [
-        123.6547,
-        10.378
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.506,
-        10.126,
-        124.141,
-        11.542
-      ],
-      "place": 4427,
-      "country": "PH",
-      "localTrips": 2820119.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "klb",
-      "name": "Kalibo",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.3731,
-        "lat": 11.7058
-      },
-      "center": [
-        122.3731,
-        11.7058
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.662,
-        11.299,
-        122.597,
-        12.981
-      ],
-      "place": 4437,
-      "country": "PH",
-      "localTrips": 2873853.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "ctf",
-      "name": "City of Mati",
-      "kind": "zone",
-      "origin": {
-        "lon": 126.2007,
-        "lat": 6.966
-      },
-      "center": [
-        126.2007,
-        6.966
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.809,
-        6.251,
-        126.624,
-        7.5
-      ],
-      "place": 4445,
-      "country": "PH",
-      "localTrips": 2159743.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "lay",
-      "name": "Lagonoy",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.5186,
-        "lat": 13.7389
-      },
-      "center": [
-        123.5186,
-        13.7389
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.296,
-        13.498,
-        124.441,
-        14.117
-      ],
-      "place": 4452,
-      "country": "PH",
-      "localTrips": 1981248.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "cdi",
-      "name": "Cadiz City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.3054,
-        "lat": 10.9561
-      },
-      "center": [
-        123.3054,
-        10.9561
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.928,
-        10.642,
-        123.592,
-        11.063
-      ],
-      "place": 4472,
-      "country": "PH",
-      "localTrips": 1816344.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "kpa",
-      "name": "Kapatagan",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.7713,
-        "lat": 7.9235
-      },
-      "center": [
-        123.7713,
-        7.9235
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.603,
-        7.678,
-        124.052,
-        8.194
-      ],
-      "place": 4476,
-      "country": "PH",
-      "localTrips": 1379297.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ctn",
-      "name": "City of Panabo",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.6771,
-        "lat": 7.3067
-      },
-      "center": [
-        125.6771,
-        7.3067
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.528,
-        6.874,
-        125.817,
-        7.47
-      ],
-      "place": 4484,
-      "country": "PH",
-      "localTrips": 1181917.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "ctl",
-      "name": "City of Kabankalan",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.8178,
-        "lat": 9.9956
-      },
-      "center": [
-        122.8178,
-        9.9956
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.354,
-        9.426,
-        123.0,
-        10.092
-      ],
-      "place": 4493,
-      "country": "PH",
-      "localTrips": 1319214.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "dag",
-      "name": "Dalaguete",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.5286,
-        "lat": 9.7597
-      },
-      "center": [
-        123.5286,
-        9.7597
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.278,
-        9.394,
-        123.58,
-        9.931
-      ],
-      "place": 4500,
-      "country": "PH",
-      "localTrips": 679072.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "brl",
-      "name": "Barili",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.5095,
-        "lat": 10.1095
-      },
-      "center": [
-        123.5095,
-        10.1095
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.347,
-        9.879,
-        123.619,
-        10.206
-      ],
-      "place": 4502,
-      "country": "PH",
-      "localTrips": 537029.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "siq",
-      "name": "Siquijor",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.5182,
-        "lat": 9.215
-      },
-      "center": [
-        123.5182,
-        9.215
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.434,
-        9.076,
-        123.721,
-        9.32
-      ],
-      "place": 4504,
-      "country": "PH",
-      "localTrips": 276472.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "dav",
-      "name": "Davao City",
-      "origin": {
-        "lon": 125.6155,
-        "lat": 7.0634
-      },
-      "center": [
-        125.6155,
-        7.0634
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.047,
-        6.761,
-        125.699,
-        7.896
-      ],
-      "place": 4511,
-      "country": "PH",
-      "localTrips": 5902540.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "oza",
-      "name": "Ozamis City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.8427,
-        "lat": 8.1427
-      },
-      "center": [
-        123.8427,
-        8.1427
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.535,
-        7.993,
-        123.888,
-        8.689
-      ],
-      "place": 4522,
-      "country": "PH",
-      "localTrips": 1895592.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "loy",
-      "name": "Laoag City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5972,
-        "lat": 18.1976
-      },
-      "center": [
-        120.5972,
-        18.1976
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.381,
-        17.747,
-        120.99,
-        18.67
-      ],
-      "place": 4526,
-      "country": "PH",
-      "localTrips": 1971763.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ctd",
-      "name": "City of Digos",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.3559,
-        "lat": 6.7633
-      },
-      "center": [
-        125.3559,
-        6.7633
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.033,
-        6.355,
-        125.601,
-        7.019
-      ],
-      "place": 4527,
-      "country": "PH",
-      "localTrips": 1865547.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "sui",
-      "name": "Surigao City",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.4875,
-        "lat": 9.7841
-      },
-      "center": [
-        125.4875,
-        9.7841
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.373,
-        9.307,
-        126.201,
-        10.49
-      ],
-      "place": 4528,
-      "country": "PH",
-      "localTrips": 1882505.0,
-      "realm": "mindanao"
-    },
-    {
-      "id": "cts",
-      "name": "City of San Fernando",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.3122,
-        "lat": 16.6166
-      },
-      "center": [
-        120.3122,
-        16.6166
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.258,
-        16.438,
-        120.805,
-        17.136
-      ],
-      "place": 4532,
-      "country": "PH",
-      "localTrips": 1745664.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "dum",
-      "name": "Dumaguete City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.3097,
-        "lat": 9.3206
-      },
-      "center": [
-        123.3097,
-        9.3206
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.887,
-        9.02,
-        123.332,
-        9.498
-      ],
-      "place": 4537,
-      "country": "PH",
-      "localTrips": 1371085.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "pll",
-      "name": "Polillo",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.9434,
-        "lat": 14.7129
-      },
-      "center": [
-        121.9434,
-        14.7129
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.782,
-        14.377,
-        122.458,
-        15.077
-      ],
-      "place": 4541,
-      "country": "PH",
-      "localTrips": 225931.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "sfe",
-      "name": "San Fernando",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.6009,
-        "lat": 12.3012
-      },
-      "center": [
-        122.6009,
-        12.3012
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.404,
-        12.249,
-        122.718,
-        12.524
-      ],
-      "place": 4543,
-      "country": "PH",
-      "localTrips": 156522.0,
-      "realm": "luzon"
-    },
-    {
       "id": "pai",
       "name": "Paniai",
       "kind": "zone",
@@ -77912,32 +77703,6 @@
       "country": "ID",
       "localTrips": 927896.0,
       "realm": "id-east"
-    },
-    {
-      "id": "mrw",
-      "name": "Marawi City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.2884,
-        "lat": 8.0047
-      },
-      "center": [
-        124.2884,
-        8.0047
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.831,
-        7.503,
-        124.847,
-        8.142
-      ],
-      "place": 4563,
-      "country": "PH",
-      "localTrips": 3207274.0,
-      "realm": "mindanao"
     },
     {
       "id": "auc",
@@ -154186,213 +153951,6 @@
       "realm": "in-east"
     },
     {
-      "id": "mai",
-      "name": "Manila",
-      "origin": {
-        "lon": 120.9836,
-        "lat": 14.599
-      },
-      "center": [
-        120.9836,
-        14.599
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.543,
-        14.058,
-        121.498,
-        15.035
-      ],
-      "place": 8431,
-      "country": "PH",
-      "localTrips": 73540188.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "smg",
-      "name": "San Miguel",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.0745,
-        "lat": 15.1718
-      },
-      "center": [
-        120.97706,
-        15.14053
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.762,
-        14.516,
-        121.753,
-        15.653
-      ],
-      "place": 8433,
-      "country": "PH",
-      "localTrips": 3135071.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "nab",
-      "name": "Nasugbu",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.6326,
-        "lat": 14.0825
-      },
-      "center": [
-        120.6326,
-        14.0825
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.468,
-        13.75,
-        120.948,
-        14.367
-      ],
-      "place": 8434,
-      "country": "PH",
-      "localTrips": 2292147.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "tna",
-      "name": "Tanay",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.3753,
-        "lat": 14.5409
-      },
-      "center": [
-        121.28563,
-        14.49854
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.243,
-        14.023,
-        121.871,
-        14.749
-      ],
-      "place": 8435,
-      "country": "PH",
-      "localTrips": 1564576.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ler",
-      "name": "Lemery",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.9119,
-        "lat": 13.878
-      },
-      "center": [
-        120.9119,
-        13.878
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.808,
-        13.606,
-        121.053,
-        14.11
-      ],
-      "place": 8436,
-      "country": "PH",
-      "localTrips": 1193689.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "ctg",
-      "name": "City of Balanga",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5442,
-        "lat": 14.6719
-      },
-      "center": [
-        120.5442,
-        14.6719
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.204,
-        14.389,
-        120.631,
-        14.86
-      ],
-      "place": 8437,
-      "country": "PH",
-      "localTrips": 1666182.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "spb",
-      "name": "San Pablo City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.3253,
-        "lat": 14.0683
-      },
-      "center": [
-        121.3253,
-        14.0683
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.19,
-        13.948,
-        121.698,
-        14.324
-      ],
-      "place": 8438,
-      "country": "PH",
-      "localTrips": 3188656.0,
-      "realm": "luzon"
-    },
-    {
-      "id": "lpa",
-      "name": "Lipa City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.1631,
-        "lat": 13.9411
-      },
-      "center": [
-        121.1631,
-        13.9411
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.938,
-        13.749,
-        121.338,
-        14.175
-      ],
-      "place": 8439,
-      "country": "PH",
-      "localTrips": 3045376.0,
-      "realm": "luzon"
-    },
-    {
       "id": "msd",
       "name": "Masally District",
       "kind": "zone",
@@ -159865,890 +159423,6 @@
       "realm": "gulf"
     },
     {
-      "id": "mli",
-      "name": "Malita",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.612,
-        "lat": 6.4146
-      },
-      "center": [
-        125.612,
-        6.4146
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.31,
-        5.347,
-        125.734,
-        6.535
-      ],
-      "place": 8828,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 719897.0
-    },
-    {
-      "id": "cyt",
-      "name": "City of Tarlac",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.6029,
-        "lat": 15.508
-      },
-      "center": [
-        120.6029,
-        15.508
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.143,
-        15.226,
-        121.304,
-        16.152
-      ],
-      "place": 8829,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 4976948.0
-    },
-    {
-      "id": "dgu",
-      "name": "Dagupan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.3421,
-        "lat": 16.0497
-      },
-      "center": [
-        120.3421,
-        16.0497
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.025,
-        15.908,
-        120.663,
-        16.505
-      ],
-      "place": 8830,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 4360947.0
-    },
-    {
-      "id": "cby",
-      "name": "Cabanatuan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.9586,
-        "lat": 15.4752
-      },
-      "center": [
-        120.9586,
-        15.4752
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.716,
-        15.226,
-        122.262,
-        16.528
-      ],
-      "place": 8831,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 3956426.0
-    },
-    {
-      "id": "cgy",
-      "name": "Cagayan de Oro City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.6309,
-        "lat": 8.4756
-      },
-      "center": [
-        124.6309,
-        8.4756
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.265,
-        7.838,
-        125.316,
-        8.643
-      ],
-      "place": 8832,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 4003453.0
-    },
-    {
-      "id": "cya",
-      "name": "City of Tagum",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.7944,
-        "lat": 7.4609
-      },
-      "center": [
-        125.7944,
-        7.4609
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.356,
-        7.292,
-        126.618,
-        8.083
-      ],
-      "place": 8833,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 3748835.0
-    },
-    {
-      "id": "pty",
-      "name": "Puerto Princesa City",
-      "kind": "zone",
-      "origin": {
-        "lon": 118.7428,
-        "lat": 9.7434
-      },
-      "center": [
-        118.7428,
-        9.7434
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        116.91,
-        7.488,
-        121.254,
-        12.389
-      ],
-      "place": 8834,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 3421871.0
-    },
-    {
-      "id": "cys",
-      "name": "City of Santiago",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.55,
-        "lat": 16.6906
-      },
-      "center": [
-        121.55,
-        16.6906
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.204,
-        15.736,
-        122.548,
-        17.161
-      ],
-      "place": 8835,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 3629959.0
-    },
-    {
-      "id": "pgd",
-      "name": "Pagadian City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.4423,
-        "lat": 7.8261
-      },
-      "center": [
-        123.4423,
-        7.8261
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.761,
-        7.249,
-        123.685,
-        8.13
-      ],
-      "place": 8836,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 3397346.0
-    },
-    {
-      "id": "jol",
-      "name": "Jolo",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.0037,
-        "lat": 6.058
-      },
-      "center": [
-        121.0037,
-        6.058
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.823,
-        5.76,
-        122.426,
-        6.927
-      ],
-      "place": 8837,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 3851778.0
-    },
-    {
-      "id": "cyv",
-      "name": "City of Valencia",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.0932,
-        "lat": 7.9072
-      },
-      "center": [
-        125.0932,
-        7.9072
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.61,
-        7.385,
-        125.463,
-        8.355
-      ],
-      "place": 8838,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 3331459.0
-    },
-    {
-      "id": "orm",
-      "name": "Ormoc City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.6019,
-        "lat": 11.0131
-      },
-      "center": [
-        124.6019,
-        11.0131
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.126,
-        10.567,
-        124.901,
-        12.103
-      ],
-      "place": 8840,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 3083344.0
-    },
-    {
-      "id": "cyb",
-      "name": "City of Bayugan",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.7439,
-        "lat": 8.7112
-      },
-      "center": [
-        125.7439,
-        8.7112
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        125.162,
-        7.9,
-        126.478,
-        8.901
-      ],
-      "place": 8842,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2944722.0
-    },
-    {
-      "id": "cyu",
-      "name": "City of Urdaneta",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.5732,
-        "lat": 15.984
-      },
-      "center": [
-        120.5732,
-        15.984
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.346,
-        15.704,
-        120.94,
-        16.219
-      ],
-      "place": 8843,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 3109610.0
-    },
-    {
-      "id": "lty",
-      "name": "Lucena City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.6113,
-        "lat": 13.9352
-      },
-      "center": [
-        121.6113,
-        13.9352
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.22,
-        13.797,
-        122.057,
-        14.114
-      ],
-      "place": 8844,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2990961.0
-    },
-    {
-      "id": "ngc",
-      "name": "Naga City",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.1897,
-        "lat": 13.6326
-      },
-      "center": [
-        123.1897,
-        13.6326
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.534,
-        13.436,
-        123.45,
-        14.148
-      ],
-      "place": 8846,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2880260.0
-    },
-    {
-      "id": "cyk",
-      "name": "City of Koronadal",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.8406,
-        "lat": 6.4795
-      },
-      "center": [
-        124.8406,
-        6.4795
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.356,
-        5.99,
-        125.139,
-        6.775
-      ],
-      "place": 8847,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2831295.0
-    },
-    {
-      "id": "oto",
-      "name": "Sibalom",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.0129,
-        "lat": 10.7932
-      },
-      "center": [
-        122.0129,
-        10.7932
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.893,
-        10.388,
-        122.351,
-        11.377
-      ],
-      "place": 8848,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 1471145.0
-    },
-    {
-      "id": "cyc",
-      "name": "City of Calapan",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.1806,
-        "lat": 13.4119
-      },
-      "center": [
-        121.1806,
-        13.4119
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.999,
-        12.638,
-        121.577,
-        13.918
-      ],
-      "place": 8850,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2566648.0
-    },
-    {
-      "id": "cyx",
-      "name": "City of Tabaco",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.7303,
-        "lat": 13.3547
-      },
-      "center": [
-        123.7303,
-        13.3547
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.262,
-        12.97,
-        123.871,
-        13.542
-      ],
-      "place": 8851,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2022205.0
-    },
-    {
-      "id": "cyg",
-      "name": "City of Catbalogan",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.888,
-        "lat": 11.771
-      },
-      "center": [
-        124.888,
-        11.771
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.605,
-        11.445,
-        125.592,
-        12.705
-      ],
-      "place": 8852,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 2400933.0
-    },
-    {
-      "id": "ssy",
-      "name": "San Carlos City",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.3576,
-        "lat": 15.9266
-      },
-      "center": [
-        120.3576,
-        15.9266
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        119.767,
-        15.069,
-        120.453,
-        16.02
-      ],
-      "place": 8853,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2443020.0
-    },
-    {
-      "id": "vga",
-      "name": "Vigan",
-      "kind": "zone",
-      "origin": {
-        "lon": 120.4472,
-        "lat": 17.1924
-      },
-      "center": [
-        120.4472,
-        17.1924
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.325,
-        16.971,
-        121.019,
-        17.879
-      ],
-      "place": 8854,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2418106.0
-    },
-    {
-      "id": "bgy",
-      "name": "Bago City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.8357,
-        "lat": 10.5327
-      },
-      "center": [
-        122.8357,
-        10.5327
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.776,
-        9.898,
-        123.214,
-        10.614
-      ],
-      "place": 8855,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 2551348.0
-    },
-    {
-      "id": "rxs",
-      "name": "Roxas City",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.7542,
-        "lat": 11.5835
-      },
-      "center": [
-        122.7542,
-        11.5835
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.175,
-        11.009,
-        123.379,
-        11.664
-      ],
-      "place": 8856,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 3778922.0
-    },
-    {
-      "id": "cfm",
-      "name": "City of Masbate",
-      "kind": "zone",
-      "origin": {
-        "lon": 123.6244,
-        "lat": 12.3747
-      },
-      "center": [
-        123.6244,
-        12.3747
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.838,
-        11.702,
-        124.116,
-        13.192
-      ],
-      "place": 8857,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2563767.0
-    },
-    {
-      "id": "dtx",
-      "name": "Daet",
-      "kind": "zone",
-      "origin": {
-        "lon": 122.9515,
-        "lat": 14.1152
-      },
-      "center": [
-        122.9515,
-        14.1152
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        122.28,
-        13.819,
-        123.133,
-        14.513
-      ],
-      "place": 8858,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 1801065.0
-    },
-    {
-      "id": "iln",
-      "name": "Iligan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.243,
-        "lat": 8.2401
-      },
-      "center": [
-        124.243,
-        8.2401
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.883,
-        7.928,
-        124.586,
-        8.434
-      ],
-      "place": 8859,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2114206.0
-    },
-    {
-      "id": "dtu",
-      "name": "Datu Odin Sinsuat",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.3156,
-        "lat": 7.0228
-      },
-      "center": [
-        124.3156,
-        7.0228
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.925,
-        6.678,
-        124.841,
-        7.259
-      ],
-      "place": 8860,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2320956.0
-    },
-    {
-      "id": "bts",
-      "name": "Batangas City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.058,
-        "lat": 13.7635
-      },
-      "center": [
-        121.058,
-        13.7635
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        120.982,
-        13.508,
-        121.49,
-        13.889
-      ],
-      "place": 8861,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 2217529.0
-    },
-    {
-      "id": "msp",
-      "name": "Midsayap",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.5346,
-        "lat": 7.1931
-      },
-      "center": [
-        124.5346,
-        7.1931
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.32,
-        6.928,
-        124.902,
-        7.674
-      ],
-      "place": 8862,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2105513.0
-    },
-    {
-      "id": "ctw",
-      "name": "City of Kidapawan",
-      "kind": "zone",
-      "origin": {
-        "lon": 125.0848,
-        "lat": 7.0066
-      },
-      "center": [
-        125.0848,
-        7.0066
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.763,
-        6.712,
-        125.333,
-        7.472
-      ],
-      "place": 8863,
-      "country": "PH",
-      "realm": "mindanao",
-      "localTrips": 2073936.0
-    },
-    {
-      "id": "cyy",
-      "name": "City of Baybay",
-      "kind": "zone",
-      "origin": {
-        "lon": 124.8064,
-        "lat": 10.6711
-      },
-      "center": [
-        124.8064,
-        10.6711
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        124.688,
-        10.42,
-        125.21,
-        11.258
-      ],
-      "place": 8865,
-      "country": "PH",
-      "realm": "visayas",
-      "localTrips": 1921391.0
-    },
-    {
-      "id": "ilt",
-      "name": "Ilagan City",
-      "kind": "zone",
-      "origin": {
-        "lon": 121.8746,
-        "lat": 17.1184
-      },
-      "center": [
-        121.8746,
-        17.1184
-      ],
-      "zoom": 10.5,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        121.511,
-        16.915,
-        122.338,
-        17.589
-      ],
-      "place": 8866,
-      "country": "PH",
-      "realm": "luzon",
-      "localTrips": 1951437.0
-    },
-    {
       "id": "mad",
       "name": "Madrid",
       "origin": {
@@ -160819,6 +159493,2260 @@
         11.082
       ],
       "place": 8930,
+      "country": "PH"
+    },
+    {
+      "id": "dav",
+      "name": "Davao City",
+      "origin": {
+        "lon": 125.6155,
+        "lat": 7.0634
+      },
+      "center": [
+        125.6155,
+        7.0634
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.047,
+        6.761,
+        125.699,
+        7.896
+      ],
+      "place": 8931,
+      "country": "PH"
+    },
+    {
+      "id": "gel",
+      "name": "General Santos City",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.1099,
+        "lat": 6.0661
+      },
+      "center": [
+        125.1099,
+        6.0661
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.814,
+        5.536,
+        125.557,
+        6.559
+      ],
+      "place": 8932,
+      "country": "PH"
+    },
+    {
+      "id": "bco",
+      "name": "Bacolod City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.9689,
+        "lat": 10.7037
+      },
+      "center": [
+        122.9689,
+        10.7037
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.877,
+        10.364,
+        123.523,
+        10.876
+      ],
+      "place": 8933,
+      "country": "PH"
+    },
+    {
+      "id": "lop",
+      "name": "Lopez",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.2661,
+        "lat": 13.8862
+      },
+      "center": [
+        122.2661,
+        13.8862
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.786,
+        13.143,
+        122.812,
+        14.264
+      ],
+      "place": 8934,
+      "country": "PH"
+    },
+    {
+      "id": "tot",
+      "name": "Toledo City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.6547,
+        "lat": 10.378
+      },
+      "center": [
+        123.6547,
+        10.378
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.506,
+        10.126,
+        124.141,
+        11.542
+      ],
+      "place": 8935,
+      "country": "PH"
+    },
+    {
+      "id": "smg",
+      "name": "San Miguel",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.0745,
+        "lat": 15.1718
+      },
+      "center": [
+        121.0745,
+        15.1718
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.762,
+        14.516,
+        121.753,
+        15.653
+      ],
+      "place": 8936,
+      "country": "PH"
+    },
+    {
+      "id": "klb",
+      "name": "Kalibo",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.3731,
+        "lat": 11.7058
+      },
+      "center": [
+        122.3731,
+        11.7058
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.662,
+        11.299,
+        122.597,
+        12.981
+      ],
+      "place": 8937,
+      "country": "PH"
+    },
+    {
+      "id": "ctf",
+      "name": "City of Mati",
+      "kind": "zone",
+      "origin": {
+        "lon": 126.2007,
+        "lat": 6.966
+      },
+      "center": [
+        126.2007,
+        6.966
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.809,
+        6.251,
+        126.624,
+        7.5
+      ],
+      "place": 8938,
+      "country": "PH"
+    },
+    {
+      "id": "nab",
+      "name": "Nasugbu",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.6326,
+        "lat": 14.0825
+      },
+      "center": [
+        120.6326,
+        14.0825
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.468,
+        13.75,
+        120.948,
+        14.367
+      ],
+      "place": 8939,
+      "country": "PH"
+    },
+    {
+      "id": "lay",
+      "name": "Virac",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.2299,
+        "lat": 13.5836
+      },
+      "center": [
+        124.2299,
+        13.5836
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.296,
+        13.498,
+        124.441,
+        14.117
+      ],
+      "place": 8940,
+      "country": "PH"
+    },
+    {
+      "id": "mai",
+      "name": "Manila",
+      "origin": {
+        "lon": 120.9836,
+        "lat": 14.599
+      },
+      "center": [
+        120.9836,
+        14.599
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.543,
+        14.058,
+        121.498,
+        15.035
+      ],
+      "place": 8941,
+      "country": "PH"
+    },
+    {
+      "id": "oza",
+      "name": "Ozamis City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.8427,
+        "lat": 8.1427
+      },
+      "center": [
+        123.8427,
+        8.1427
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.535,
+        7.993,
+        123.888,
+        8.689
+      ],
+      "place": 8942,
+      "country": "PH"
+    },
+    {
+      "id": "loy",
+      "name": "Laoag City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5972,
+        "lat": 18.1976
+      },
+      "center": [
+        120.5972,
+        18.1976
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.381,
+        17.747,
+        120.99,
+        18.67
+      ],
+      "place": 8943,
+      "country": "PH"
+    },
+    {
+      "id": "ctd",
+      "name": "City of Digos",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.3559,
+        "lat": 6.7633
+      },
+      "center": [
+        125.3559,
+        6.7633
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.034,
+        6.355,
+        125.601,
+        7.019
+      ],
+      "place": 8944,
+      "country": "PH"
+    },
+    {
+      "id": "tna",
+      "name": "Tanay",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.3753,
+        "lat": 14.5409
+      },
+      "center": [
+        121.3753,
+        14.5409
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.252,
+        14.023,
+        121.871,
+        14.749
+      ],
+      "place": 8945,
+      "country": "PH"
+    },
+    {
+      "id": "cdi",
+      "name": "Cadiz City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.3054,
+        "lat": 10.9561
+      },
+      "center": [
+        123.3054,
+        10.9561
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.928,
+        10.642,
+        123.592,
+        11.063
+      ],
+      "place": 8946,
+      "country": "PH"
+    },
+    {
+      "id": "mrw",
+      "name": "Marawi City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.2884,
+        "lat": 8.0047
+      },
+      "center": [
+        124.2884,
+        8.0047
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.831,
+        7.503,
+        124.847,
+        8.182
+      ],
+      "place": 8947,
+      "country": "PH"
+    },
+    {
+      "id": "kpa",
+      "name": "Kapatagan",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.7713,
+        "lat": 7.9235
+      },
+      "center": [
+        123.7713,
+        7.9235
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.603,
+        7.678,
+        124.052,
+        8.194
+      ],
+      "place": 8948,
+      "country": "PH"
+    },
+    {
+      "id": "ctn",
+      "name": "City of Panabo",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.6771,
+        "lat": 7.3067
+      },
+      "center": [
+        125.6771,
+        7.3067
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.528,
+        6.874,
+        125.817,
+        7.47
+      ],
+      "place": 8949,
+      "country": "PH"
+    },
+    {
+      "id": "dum",
+      "name": "Dumaguete City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.3097,
+        "lat": 9.3206
+      },
+      "center": [
+        123.3097,
+        9.3206
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.887,
+        9.02,
+        123.332,
+        9.498
+      ],
+      "place": 8950,
+      "country": "PH"
+    },
+    {
+      "id": "ctl",
+      "name": "City of Kabankalan",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.8178,
+        "lat": 9.9956
+      },
+      "center": [
+        122.8178,
+        9.9956
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.354,
+        9.426,
+        123.0,
+        10.092
+      ],
+      "place": 8951,
+      "country": "PH"
+    },
+    {
+      "id": "ler",
+      "name": "Lemery",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.9119,
+        "lat": 13.878
+      },
+      "center": [
+        120.9119,
+        13.878
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.808,
+        13.606,
+        121.04,
+        14.11
+      ],
+      "place": 8952,
+      "country": "PH"
+    },
+    {
+      "id": "ctg",
+      "name": "City of Balanga",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5442,
+        "lat": 14.6719
+      },
+      "center": [
+        120.5442,
+        14.6719
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.229,
+        14.389,
+        120.631,
+        14.851
+      ],
+      "place": 8953,
+      "country": "PH"
+    },
+    {
+      "id": "dag",
+      "name": "Dalaguete",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.5286,
+        "lat": 9.7597
+      },
+      "center": [
+        123.5286,
+        9.7597
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.278,
+        9.394,
+        123.828,
+        10.257
+      ],
+      "place": 8954,
+      "country": "PH"
+    },
+    {
+      "id": "mli",
+      "name": "Malita",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.612,
+        "lat": 6.4146
+      },
+      "center": [
+        125.612,
+        6.4146
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.31,
+        5.347,
+        125.734,
+        6.535
+      ],
+      "place": 8955,
+      "country": "PH"
+    },
+    {
+      "id": "brl",
+      "name": "Barili",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.5095,
+        "lat": 10.1095
+      },
+      "center": [
+        123.5095,
+        10.1095
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.347,
+        9.879,
+        123.619,
+        10.206
+      ],
+      "place": 8956,
+      "country": "PH"
+    },
+    {
+      "id": "sui",
+      "name": "Surigao City",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.4875,
+        "lat": 9.7841
+      },
+      "center": [
+        125.4875,
+        9.7841
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.373,
+        9.307,
+        126.201,
+        10.49
+      ],
+      "place": 8957,
+      "country": "PH"
+    },
+    {
+      "id": "cts",
+      "name": "City of San Fernando",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3122,
+        "lat": 16.6166
+      },
+      "center": [
+        120.3122,
+        16.6166
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.258,
+        16.438,
+        120.805,
+        17.136
+      ],
+      "place": 8958,
+      "country": "PH"
+    },
+    {
+      "id": "siq",
+      "name": "Siquijor",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.5182,
+        "lat": 9.215
+      },
+      "center": [
+        123.5182,
+        9.215
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.434,
+        9.076,
+        123.721,
+        9.32
+      ],
+      "place": 8959,
+      "country": "PH"
+    },
+    {
+      "id": "pll",
+      "name": "Polillo",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.9434,
+        "lat": 14.7129
+      },
+      "center": [
+        121.9434,
+        14.7129
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.782,
+        14.377,
+        122.458,
+        15.077
+      ],
+      "place": 8960,
+      "country": "PH"
+    },
+    {
+      "id": "sfe",
+      "name": "San Fernando",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.6009,
+        "lat": 12.3012
+      },
+      "center": [
+        122.6009,
+        12.3012
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.404,
+        12.249,
+        122.718,
+        12.524
+      ],
+      "place": 8961,
+      "country": "PH"
+    },
+    {
+      "id": "spb",
+      "name": "San Pablo City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.3253,
+        "lat": 14.0683
+      },
+      "center": [
+        121.3253,
+        14.0683
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.19,
+        13.948,
+        121.698,
+        14.324
+      ],
+      "place": 8962,
+      "country": "PH"
+    },
+    {
+      "id": "lpa",
+      "name": "Lipa City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.1631,
+        "lat": 13.9411
+      },
+      "center": [
+        121.1631,
+        13.9411
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.917,
+        13.749,
+        121.338,
+        14.175
+      ],
+      "place": 8963,
+      "country": "PH"
+    },
+    {
+      "id": "cyt",
+      "name": "City of Tarlac",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.6029,
+        "lat": 15.508
+      },
+      "center": [
+        120.6029,
+        15.508
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.143,
+        15.226,
+        121.304,
+        16.152
+      ],
+      "place": 8964,
+      "country": "PH"
+    },
+    {
+      "id": "dgu",
+      "name": "Dagupan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3421,
+        "lat": 16.0497
+      },
+      "center": [
+        120.3421,
+        16.0497
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.025,
+        15.908,
+        120.663,
+        16.505
+      ],
+      "place": 8965,
+      "country": "PH"
+    },
+    {
+      "id": "cby",
+      "name": "Cabanatuan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.9586,
+        "lat": 15.4752
+      },
+      "center": [
+        120.9586,
+        15.4752
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.716,
+        15.226,
+        122.262,
+        16.528
+      ],
+      "place": 8966,
+      "country": "PH"
+    },
+    {
+      "id": "cgy",
+      "name": "Cagayan de Oro City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.6309,
+        "lat": 8.4756
+      },
+      "center": [
+        124.6309,
+        8.4756
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.265,
+        7.838,
+        125.316,
+        8.643
+      ],
+      "place": 8967,
+      "country": "PH"
+    },
+    {
+      "id": "cya",
+      "name": "City of Tagum",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.7944,
+        "lat": 7.4609
+      },
+      "center": [
+        125.7944,
+        7.4609
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.356,
+        7.292,
+        126.618,
+        8.083
+      ],
+      "place": 8968,
+      "country": "PH"
+    },
+    {
+      "id": "cys",
+      "name": "City of Santiago",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.55,
+        "lat": 16.6906
+      },
+      "center": [
+        121.55,
+        16.6906
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.204,
+        15.736,
+        122.548,
+        17.161
+      ],
+      "place": 8969,
+      "country": "PH"
+    },
+    {
+      "id": "pgd",
+      "name": "Pagadian City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.4423,
+        "lat": 7.8261
+      },
+      "center": [
+        123.4423,
+        7.8261
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.761,
+        7.249,
+        123.685,
+        8.13
+      ],
+      "place": 8970,
+      "country": "PH"
+    },
+    {
+      "id": "jol",
+      "name": "Jolo",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.0037,
+        "lat": 6.058
+      },
+      "center": [
+        121.0037,
+        6.058
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.823,
+        5.76,
+        122.426,
+        6.927
+      ],
+      "place": 8971,
+      "country": "PH"
+    },
+    {
+      "id": "cyv",
+      "name": "City of Valencia",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.0932,
+        "lat": 7.9072
+      },
+      "center": [
+        125.0932,
+        7.9072
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.61,
+        7.385,
+        125.463,
+        8.355
+      ],
+      "place": 8972,
+      "country": "PH"
+    },
+    {
+      "id": "bgc",
+      "name": "Baguio City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5977,
+        "lat": 16.4276
+      },
+      "center": [
+        120.5977,
+        16.4276
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.425,
+        16.162,
+        121.592,
+        17.268
+      ],
+      "place": 8973,
+      "country": "PH"
+    },
+    {
+      "id": "orm",
+      "name": "Ormoc City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.6019,
+        "lat": 11.0131
+      },
+      "center": [
+        124.6019,
+        11.0131
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.126,
+        10.567,
+        124.901,
+        12.103
+      ],
+      "place": 8974,
+      "country": "PH"
+    },
+    {
+      "id": "zmb",
+      "name": "Zamboanga City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.0245,
+        "lat": 6.9255
+      },
+      "center": [
+        122.0245,
+        6.9255
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.878,
+        6.84,
+        122.412,
+        7.515
+      ],
+      "place": 8975,
+      "country": "PH"
+    },
+    {
+      "id": "btu",
+      "name": "Butuan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.5474,
+        "lat": 8.9712
+      },
+      "center": [
+        125.5474,
+        8.9712
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.189,
+        8.673,
+        126.354,
+        9.557
+      ],
+      "place": 8976,
+      "country": "PH"
+    },
+    {
+      "id": "pty",
+      "name": "Puerto Princesa City",
+      "kind": "zone",
+      "origin": {
+        "lon": 118.7428,
+        "lat": 9.7434
+      },
+      "center": [
+        118.7428,
+        9.7434
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        116.91,
+        7.488,
+        121.254,
+        12.389
+      ],
+      "place": 8977,
+      "country": "PH"
+    },
+    {
+      "id": "cyb",
+      "name": "City of Bayugan",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.7439,
+        "lat": 8.7112
+      },
+      "center": [
+        125.7439,
+        8.7112
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        125.162,
+        7.9,
+        126.478,
+        8.901
+      ],
+      "place": 8978,
+      "country": "PH"
+    },
+    {
+      "id": "tge",
+      "name": "Tuguegarao City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.7182,
+        "lat": 17.6124
+      },
+      "center": [
+        121.7182,
+        17.6124
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.892,
+        16.988,
+        122.21,
+        18.424
+      ],
+      "place": 8979,
+      "country": "PH"
+    },
+    {
+      "id": "cyu",
+      "name": "City of Urdaneta",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5732,
+        "lat": 15.984
+      },
+      "center": [
+        120.5732,
+        15.984
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.346,
+        15.704,
+        120.94,
+        16.217
+      ],
+      "place": 8980,
+      "country": "PH"
+    },
+    {
+      "id": "ngc",
+      "name": "Naga City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.1897,
+        "lat": 13.6326
+      },
+      "center": [
+        123.1897,
+        13.6326
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.534,
+        13.436,
+        123.45,
+        14.148
+      ],
+      "place": 8981,
+      "country": "PH"
+    },
+    {
+      "id": "cyk",
+      "name": "City of Koronadal",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.8406,
+        "lat": 6.4795
+      },
+      "center": [
+        124.8406,
+        6.4795
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.356,
+        5.99,
+        125.139,
+        6.775
+      ],
+      "place": 8982,
+      "country": "PH"
+    },
+    {
+      "id": "oto",
+      "name": "Sibalom",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.0129,
+        "lat": 10.7932
+      },
+      "center": [
+        122.0129,
+        10.7932
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.893,
+        10.388,
+        122.351,
+        11.377
+      ],
+      "place": 8983,
+      "country": "PH"
+    },
+    {
+      "id": "tcb",
+      "name": "Tacloban City",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.0055,
+        "lat": 11.2412
+      },
+      "center": [
+        125.0055,
+        11.2412
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.628,
+        10.669,
+        125.988,
+        11.819
+      ],
+      "place": 8984,
+      "country": "PH"
+    },
+    {
+      "id": "cyc",
+      "name": "City of Calapan",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.1806,
+        "lat": 13.4119
+      },
+      "center": [
+        121.1806,
+        13.4119
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.999,
+        12.638,
+        121.577,
+        13.918
+      ],
+      "place": 8985,
+      "country": "PH"
+    },
+    {
+      "id": "cyx",
+      "name": "City of Tabaco",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.7303,
+        "lat": 13.3547
+      },
+      "center": [
+        123.7303,
+        13.3547
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.262,
+        12.97,
+        123.871,
+        13.542
+      ],
+      "place": 8986,
+      "country": "PH"
+    },
+    {
+      "id": "cyg",
+      "name": "City of Catbalogan",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.888,
+        "lat": 11.771
+      },
+      "center": [
+        124.888,
+        11.771
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.605,
+        11.445,
+        125.592,
+        12.705
+      ],
+      "place": 8987,
+      "country": "PH"
+    },
+    {
+      "id": "cyp",
+      "name": "City of Passi",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.6468,
+        "lat": 11.1027
+      },
+      "center": [
+        122.6468,
+        11.1027
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.235,
+        10.754,
+        122.964,
+        11.255
+      ],
+      "place": 8988,
+      "country": "PH"
+    },
+    {
+      "id": "ssy",
+      "name": "San Carlos City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3576,
+        "lat": 15.9266
+      },
+      "center": [
+        120.3576,
+        15.9266
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.767,
+        15.069,
+        120.453,
+        16.02
+      ],
+      "place": 8989,
+      "country": "PH"
+    },
+    {
+      "id": "vga",
+      "name": "Vigan",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.4472,
+        "lat": 17.1924
+      },
+      "center": [
+        120.4472,
+        17.1924
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.325,
+        16.971,
+        121.019,
+        17.879
+      ],
+      "place": 8990,
+      "country": "PH"
+    },
+    {
+      "id": "bgy",
+      "name": "Bago City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.8357,
+        "lat": 10.5327
+      },
+      "center": [
+        122.8357,
+        10.5327
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.776,
+        9.898,
+        123.214,
+        10.614
+      ],
+      "place": 8991,
+      "country": "PH"
+    },
+    {
+      "id": "lty",
+      "name": "Lucena City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.6113,
+        "lat": 13.9352
+      },
+      "center": [
+        121.6113,
+        13.9352
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.22,
+        13.797,
+        122.067,
+        14.114
+      ],
+      "place": 8992,
+      "country": "PH"
+    },
+    {
+      "id": "dil",
+      "name": "Dipolog City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.356,
+        "lat": 8.5812
+      },
+      "center": [
+        123.356,
+        8.5812
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.839,
+        7.9,
+        123.703,
+        8.746
+      ],
+      "place": 8993,
+      "country": "PH"
+    },
+    {
+      "id": "rxs",
+      "name": "Roxas City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.7542,
+        "lat": 11.5835
+      },
+      "center": [
+        122.7542,
+        11.5835
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.175,
+        11.009,
+        123.379,
+        11.664
+      ],
+      "place": 8994,
+      "country": "PH"
+    },
+    {
+      "id": "cfm",
+      "name": "City of Masbate",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.6244,
+        "lat": 12.3747
+      },
+      "center": [
+        123.6244,
+        12.3747
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.838,
+        11.702,
+        124.116,
+        13.192
+      ],
+      "place": 8995,
+      "country": "PH"
+    },
+    {
+      "id": "dtx",
+      "name": "Daet",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.9515,
+        "lat": 14.1152
+      },
+      "center": [
+        122.9515,
+        14.1152
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.28,
+        13.819,
+        123.133,
+        14.513
+      ],
+      "place": 8996,
+      "country": "PH"
+    },
+    {
+      "id": "iln",
+      "name": "Iligan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.243,
+        "lat": 8.2401
+      },
+      "center": [
+        124.243,
+        8.2401
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.883,
+        7.928,
+        124.586,
+        8.434
+      ],
+      "place": 8997,
+      "country": "PH"
+    },
+    {
+      "id": "dtu",
+      "name": "Datu Odin Sinsuat",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.3156,
+        "lat": 7.0228
+      },
+      "center": [
+        124.3156,
+        7.0228
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.925,
+        6.678,
+        124.841,
+        7.259
+      ],
+      "place": 8998,
+      "country": "PH"
+    },
+    {
+      "id": "ilc",
+      "name": "Iloilo City",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.5634,
+        "lat": 10.6955
+      },
+      "center": [
+        122.5634,
+        10.6955
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.08,
+        10.312,
+        122.763,
+        10.963
+      ],
+      "place": 8999,
+      "country": "PH"
+    },
+    {
+      "id": "bts",
+      "name": "Batangas City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.058,
+        "lat": 13.7635
+      },
+      "center": [
+        121.058,
+        13.7635
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.982,
+        13.508,
+        121.49,
+        13.889
+      ],
+      "place": 9000,
+      "country": "PH"
+    },
+    {
+      "id": "msp",
+      "name": "Midsayap",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.5346,
+        "lat": 7.1931
+      },
+      "center": [
+        124.5346,
+        7.1931
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.32,
+        6.928,
+        124.902,
+        7.674
+      ],
+      "place": 9001,
+      "country": "PH"
+    },
+    {
+      "id": "ctw",
+      "name": "City of Kidapawan",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.0848,
+        "lat": 7.0066
+      },
+      "center": [
+        125.0848,
+        7.0066
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.763,
+        6.712,
+        125.333,
+        7.472
+      ],
+      "place": 9002,
+      "country": "PH"
+    },
+    {
+      "id": "cct",
+      "name": "Cotabato City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.2479,
+        "lat": 7.2175
+      },
+      "center": [
+        124.2479,
+        7.2175
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.996,
+        7.116,
+        124.547,
+        7.657
+      ],
+      "place": 9003,
+      "country": "PH"
+    },
+    {
+      "id": "cyy",
+      "name": "City of Baybay",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.8064,
+        "lat": 10.6711
+      },
+      "center": [
+        124.8064,
+        10.6711
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.688,
+        10.42,
+        125.21,
+        11.258
+      ],
+      "place": 9004,
+      "country": "PH"
+    },
+    {
+      "id": "ilt",
+      "name": "Ilagan City",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.8746,
+        "lat": 17.1184
+      },
+      "center": [
+        121.8746,
+        17.1184
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        121.511,
+        16.915,
+        122.338,
+        17.589
+      ],
+      "place": 9005,
+      "country": "PH"
+    },
+    {
+      "id": "tgr",
+      "name": "Tagbilaran City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.8569,
+        "lat": 9.654
+      },
+      "center": [
+        123.8569,
+        9.654
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.699,
+        9.467,
+        124.21,
+        10.132
+      ],
+      "place": 9006,
+      "country": "PH"
+    },
+    {
+      "id": "lez",
+      "name": "Legazpi City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.732,
+        "lat": 13.134
+      },
+      "center": [
+        123.732,
+        13.134
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.463,
+        12.505,
+        124.239,
+        13.373
+      ],
+      "place": 9007,
+      "country": "PH"
+    },
+    {
+      "id": "cyi",
+      "name": "Calbayog City",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.5972,
+        "lat": 12.0646
+      },
+      "center": [
+        124.5972,
+        12.0646
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.984,
+        11.926,
+        124.992,
+        12.715
+      ],
+      "place": 9008,
+      "country": "PH"
+    },
+    {
+      "id": "cyw",
+      "name": "City of Bayawan",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.8055,
+        "lat": 9.3613
+      },
+      "center": [
+        122.8055,
+        9.3613
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.57,
+        9.139,
+        123.204,
+        9.847
+      ],
+      "place": 9009,
+      "country": "PH"
+    },
+    {
+      "id": "cyn",
+      "name": "City of Maasin",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.8351,
+        "lat": 10.1339
+      },
+      "center": [
+        124.8351,
+        10.1339
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.597,
+        9.877,
+        125.318,
+        10.576
+      ],
+      "place": 9010,
+      "country": "PH"
+    },
+    {
+      "id": "uby",
+      "name": "Ubay",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.4731,
+        "lat": 10.0525
+      },
+      "center": [
+        124.4731,
+        10.0525
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.045,
+        9.579,
+        124.638,
+        10.216
+      ],
+      "place": 9011,
+      "country": "PH"
+    },
+    {
+      "id": "cft",
+      "name": "City of Tacurong",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.693,
+        "lat": 6.6903
+      },
+      "center": [
+        124.693,
+        6.6903
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.26,
+        6.488,
+        125.026,
+        6.917
+      ],
+      "place": 9012,
+      "country": "PH"
+    },
+    {
+      "id": "git",
+      "name": "Gingoog City",
+      "kind": "zone",
+      "origin": {
+        "lon": 125.1043,
+        "lat": 8.8249
+      },
+      "center": [
+        125.1043,
+        8.8249
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        124.615,
+        8.408,
+        125.281,
+        9.277
+      ],
+      "place": 9013,
+      "country": "PH"
+    },
+    {
+      "id": "sse",
+      "name": "San Jose",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.074,
+        "lat": 12.342
+      },
+      "center": [
+        121.074,
+        12.342
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.864,
+        11.806,
+        121.604,
+        12.918
+      ],
+      "place": 9014,
+      "country": "PH"
+    },
+    {
+      "id": "api",
+      "name": "Aparri",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.6435,
+        "lat": 18.3543
+      },
+      "center": [
+        121.6435,
+        18.3543
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.939,
+        17.942,
+        122.357,
+        18.924
+      ],
+      "place": 9015,
+      "country": "PH"
+    },
+    {
+      "id": "ola",
+      "name": "Olongapo City",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.3003,
+        "lat": 14.8522
+      },
+      "center": [
+        120.3003,
+        14.8522
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.029,
+        14.719,
+        120.458,
+        15.144
+      ],
+      "place": 9016,
+      "country": "PH"
+    },
+    {
+      "id": "irg",
+      "name": "Iriga City",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.4111,
+        "lat": 13.4364
+      },
+      "center": [
+        123.4111,
+        13.4364
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.123,
+        13.11,
+        123.607,
+        13.674
+      ],
+      "place": 9017,
+      "country": "PH"
+    },
+    {
+      "id": "ipl",
+      "name": "Ipil",
+      "kind": "zone",
+      "origin": {
+        "lon": 122.592,
+        "lat": 7.7855
+      },
+      "center": [
+        122.592,
+        7.7855
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.053,
+        7.448,
+        122.962,
+        8.181
+      ],
+      "place": 9018,
+      "country": "PH"
+    },
+    {
+      "id": "byb",
+      "name": "Bayombong",
+      "kind": "zone",
+      "origin": {
+        "lon": 121.1523,
+        "lat": 16.4851
+      },
+      "center": [
+        121.1523,
+        16.4851
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.75,
+        15.854,
+        121.54,
+        16.687
+      ],
+      "place": 9019,
+      "country": "PH"
+    },
+    {
+      "id": "cfa",
+      "name": "City of Alaminos",
+      "kind": "zone",
+      "origin": {
+        "lon": 119.9832,
+        "lat": 16.1565
+      },
+      "center": [
+        119.9832,
+        16.1565
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        119.73,
+        15.786,
+        120.145,
+        16.463
+      ],
+      "place": 9020,
+      "country": "PH"
+    },
+    {
+      "id": "pqu",
+      "name": "Paniqui",
+      "kind": "zone",
+      "origin": {
+        "lon": 120.5838,
+        "lat": 15.6803
+      },
+      "center": [
+        120.5838,
+        15.6803
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        120.164,
+        15.471,
+        120.81,
+        15.881
+      ],
+      "place": 9021,
+      "country": "PH"
+    },
+    {
+      "id": "pmb",
+      "name": "Palimbang",
+      "kind": "zone",
+      "origin": {
+        "lon": 124.3471,
+        "lat": 6.1228
+      },
+      "center": [
+        124.3471,
+        6.1228
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.997,
+        5.868,
+        124.865,
+        6.775
+      ],
+      "place": 9022,
+      "country": "PH"
+    },
+    {
+      "id": "cyh",
+      "name": "City of Guihulngan",
+      "kind": "zone",
+      "origin": {
+        "lon": 123.2696,
+        "lat": 10.1176
+      },
+      "center": [
+        123.2696,
+        10.1176
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        122.895,
+        9.771,
+        123.355,
+        10.456
+      ],
+      "place": 9023,
+      "country": "PH"
+    },
+    {
+      "id": "mpn",
+      "name": "Mapun",
+      "kind": "zone",
+      "origin": {
+        "lon": 118.4628,
+        "lat": 7.0309
+      },
+      "center": [
+        118.4628,
+        7.0309
+      ],
+      "zoom": 10.5,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        118.396,
+        6.949,
+        118.546,
+        7.198
+      ],
+      "place": 9026,
       "country": "PH"
     }
   ]
