@@ -1,0 +1,2531 @@
+diff --git a/docs/trainworld-api.md b/docs/trainworld-api.md
+index 7aeb4db..852d277 100644
+--- a/docs/trainworld-api.md
++++ b/docs/trainworld-api.md
+@@ -149,7 +149,7 @@ when cities are added. A city missing from the table counts for no country. `GET
+ 
+ A signed-in player's games are kept on the account as well as in the browser, so they
+ follow the player to any device (T-988). The browser stays the working copy. Every
+-upload gets a full check before anything is written, and each game keeps a pinned copy
++upload is checked before anything is written, and each game keeps a pinned copy
+ that passed it (T-3395, below).
+ 
+ A **game id** is the 8-24 character `a-z0-9` id the page already sends scores under, so
+@@ -199,16 +199,15 @@ in that list.
+ ### The check, the pinned copy and refused uploads
+ 
+ The check (T-3395, `trainworld_savecheck.go`; its version is `trainworldSaveCheck` in
+-`/noritetsu/config`) unpacks the gzip to its end, at most 128 MB, with its CRC and length
+-trailer; reads `TWG1`, the header length and the header (UTF-8 JSON, game `anitabuilder`,
+-a whole-number `format`, a finite `clock` of 0 or more, `level` if present); and reads
+-the network bytes the way the game's decoder does (`sim/src/track/save.rs`), every count,
+-string and block to its end. It does not load the network as a model. Verdicts:
+-
+-- `intact`: stored, and pinned.
+-- `unverified`: whole as a file but newer or older than the check reads (header format
+-  not 1, a save level past the check's, a TWT2/TWT3 or unknown TWT network, a TWT7 body
+-  level past the check's, bytes past the last block it knows). Stored as sent, never called damaged, never pinned.
++`/noritetsu/config`) reads only a save's outer shape, which no save level changes: it unpacks
++the gzip to its end, at most 128 MB, with its CRC and length trailer; reads `TWG1`, the header
++length and the header (UTF-8 JSON, game `anitabuilder`, a whole-number `format`, a finite
++`clock` of 0 or more, `level` if present); and sees that the network bytes start `TWT`.
++Everything past that is the game's to check. Verdicts:
++
++- `intact`: stored, and pinned. This includes retired (`TWT2`, `TWT3`) and newer networks.
++- `unverified`: a version mark the check does not know (`TWG` with another digit, or a header
++  `format` other than 1). Stored as sent, never called damaged, never pinned.
+ - `corrupt`: refused with 422 `damaged`; the account's copy stays as it was.
+ - `too-big` (unpacks past 128 MB): refused with 413 `too-big`.
+ 
+@@ -233,10 +232,11 @@ stored rev with the same check, at 04:00 UTC and never at start: one rev at a ti
+ between files, 30 minutes and 1 GB read per run, resuming the next day at the account where it
+ stopped. A rev already checked intact at this version is only looked at on disk (there, same
+ size); the pinned copy, a rev recorded corrupt and a rev stored unverified are read again every pass.
+-It records `check`/`checkV` on each rev, pins a game that has no pin (or whose pin is
+-damaged or its file gone) at its newest intact rev, and copies a damaged stored rev into the quarantine (marked
+-`foundBy: "scan"`) when that pushes nothing out and the rev is not the game's only copy. It
+-never deletes, repairs or replaces a rev. Each run writes `scans/<date>.json` (the last 60
++It records `check`/`checkV` on each rev, moves each game's pin to its newest intact rev (the
++replaced pin's own file goes when nothing else holds it), and copies a damaged stored rev into
++the quarantine (marked `foundBy: "scan"`) when that pushes nothing out and the rev is not the
++game's only copy. It never deletes, repairs or replaces a current rev or a backup. Each run
++writes `scans/<date>.json` (the last 60
+ kept) and `scans/state.json`: coverage, check version, unreadable indexes, missing files,
+ revs rotated away or games deleted during the scan, games with no intact rev; ids and counts
+ only. Damage no alert has gone out for sends one alert with counts (`state.json` keeps the alerted
+diff --git a/trainworld_games.go b/trainworld_games.go
+index 1821571..4432fd0 100644
+--- a/trainworld_games.go
++++ b/trainworld_games.go
+@@ -28,11 +28,11 @@ import (
+ //
+ // Same habits as noritetsu's saves: one folder per account, files read per
+ // request, nothing in memory but byte counts, atomic writes, and never
+-// overwriting what cannot be read. Every upload gets the full check
++// overwriting what cannot be read. Every upload is checked
+ // (trainworld_savecheck.go, T-3395) before anything is written: a corrupt one,
+ // or one too big to unpack, is refused (422 "damaged", 413 "too-big") and its
+ // bytes go to the quarantine (trainworld_quarantine.go), leaving the game as it
+-// was; a whole one in a form the check does not read is stored as "unverified".
++// was; one with a version mark the check does not know is stored as "unverified".
+ //
+ // Layout, under <TRAINWORLD_DIR>/games/<account id>/:
+ //
+@@ -75,7 +75,7 @@ import (
+ // them at that game's next backup (only the newer is offered to the day slot),
+ // and its file goes with that write; an idle game keeps its four until then.
+ //
+-// The pinned copy (T-3395): each game's newest rev that passed the full check,
++// The pinned copy (T-3395): each game's newest rev that passed the check,
+ // named in its meta as pinned. It is usually the current rev; after unverified
+ // revs it is an older one, kept as its file whatever the backups do, so rotation
+ // can never leave a game with only copies the check could not vouch for. Its
+@@ -156,7 +156,7 @@ type twGameMeta struct {
+ 	PictureRev   int64           `json:"pictureRev,omitempty"` // 0: no picture
+ 	PictureBytes int64           `json:"pictureBytes,omitempty"`
+ 	Backups      []twGameBackup  `json:"backups,omitempty"` // newest first
+-	Check        string          `json:"check,omitempty"`   // the full check's verdict of this rev; "" from before T-3395
++	Check        string          `json:"check,omitempty"`   // the check's verdict of this rev; "" from before T-3395
+ 	CheckV       int             `json:"checkV,omitempty"`
+ 	Level        int64           `json:"level,omitempty"`   // the save level of the build that sent this rev (T-4014); 0: stored before it
+ 	Pinned       *twGameBackup   `json:"pinned,omitempty"`    // the newest intact rev (T-3395)
+@@ -1015,7 +1015,7 @@ type twStoreOpts struct {
+ // storeGameLocked stores a new rev of game gid (see the conflict rules at the
+ // top): the one write path for the player's PUT and the admin restore, so the
+ // check's verdict, the caps, the files and the index stay one story. The caller
+-// holds gamesMu and has run the full check (verdict) outside it.
++// holds gamesMu and has run the check (verdict) outside it.
+ func (s *twServer) storeGameLocked(acct, gid string, meta twPutMeta, parts twPutParts, verdict twSaveVerdict, op twStoreOpts) twAnswer {
+ 	ix, _, err := s.readGamesIndex(acct)
+ 	if err != nil {
+@@ -1209,7 +1209,7 @@ func (s *twServer) revLevelLocked(acct, gid string, g *twGameMeta) int64 {
+ 	return g.Level
+ }
+ 
+-// findIntactLocked is a game's newest stored rev that passes the full check, for
++// findIntactLocked is a game's newest stored rev that passes the check, for
+ // a game from before T-3395 that has no pinned copy yet; nil if none does. Caller
+ // holds gamesMu.
+ func (s *twServer) findIntactLocked(acct, gid string, g *twGameMeta) *twGameBackup {
+diff --git a/trainworld_games_recovery_test.go b/trainworld_games_recovery_test.go
+index d81d8cb..7df525a 100644
+--- a/trainworld_games_recovery_test.go
++++ b/trainworld_games_recovery_test.go
+@@ -92,7 +92,7 @@ func TestTwDamagedUploadIsRefusedAndKept(t *testing.T) {
+ 		"bad length":     flip(whole, len(whole)-2),
+ 		"garbage":        []byte("<html>502 Bad Gateway</html>"),
+ 		"header damaged": twGz(twSaveRaw([]byte("{\"game\":\"anitabuilder\",\"form"), twTrack())),
+-		"network cut":    twGz(twSaveRaw(twHeader(nil), twTrack()[:60])),
++		"not a network":  twGz(twSaveRaw(twHeader(nil), []byte("PNG and then some"))),
+ 	}
+ 	for name, b := range bad {
+ 		*clock += 60
+@@ -223,12 +223,10 @@ func TestTwPinnedCopyOutlivesRotation(t *testing.T) {
+ 		t.Fatalf("restart counts: games %d/%d quarantine %d/%d", s2.gamesUsed, s.gamesUsed, s2.quarantineUsed, s.quarantineUsed)
+ 	}
+ 
+-	// The next intact save is pinned, and the old pinned file goes. It comes from
+-	// the newer build (an older one may not write over its copies, T-4014).
++	// The next intact save is pinned, and the old pinned file goes.
+ 	*clock += 3600
+ 	next := twSave("intact again")
+ 	meta := twMeta("Tokyo", base, devA, false)
+-	meta["level"] = twSaveLevel + 1
+ 	code, out := n.putGame(tok, gid1, meta, next, nil)
+ 	if code != 200 || out["check"] != twVerdictOK {
+ 		t.Fatalf("intact put: %d %v", code, out)
+diff --git a/trainworld_games_test.go b/trainworld_games_test.go
+index b35714a..1e3bf7d 100644
+--- a/trainworld_games_test.go
++++ b/trainworld_games_test.go
+@@ -369,7 +369,7 @@ func twLevelMeta(baseRev int64, device string, force bool, level int64) map[stri
+ func TestTwOlderBuildNeverWritesOverNewer(t *testing.T) {
+ 	n, s := twFixture(t)
+ 	tok, acct := n.signin("alice")
+-	old, cur := int64(twSaveLevel), int64(twSaveLevel+1)
++	old, cur := int64(twTestLevel), int64(twTestLevel+1)
+ 
+ 	// The newer build (device B) saves rev 1; the list names its level.
+ 	if code, out := n.putGame(tok, gid1, twLevelMeta(0, devB, false, cur), twLevelSave("b1", cur), nil); code != 200 || rev(out) != 1 {
+diff --git a/trainworld_quarantine.go b/trainworld_quarantine.go
+index d0be71a..29f2596 100644
+--- a/trainworld_quarantine.go
++++ b/trainworld_quarantine.go
+@@ -13,7 +13,7 @@ import (
+ )
+ 
+ // ---------------------------------------------------------------------------
+-// Refused uploads (T-3395). A save the full check calls corrupt or too big is
++// Refused uploads (T-3395). A save the check calls corrupt or too big is
+ // refused, and its bytes are kept here for diagnosis, never offered back as a
+ // game: games/<account>/quarantine/<game>.<unix>-<sha prefix>.save beside a
+ // .json record (account, game, name, device, baseRev, the account's rev then,
+diff --git a/trainworld_restore.go b/trainworld_restore.go
+index c4afc3b..f5610fd 100644
+--- a/trainworld_restore.go
++++ b/trainworld_restore.go
+@@ -15,7 +15,7 @@ import (
+ // ---------------------------------------------------------------------------
+ // Anita's restore of a game into a player's account (T-3789). Create-only: each
+ // call puts one game into the account under a NEW id, through the same write as
+-// a player's PUT (storeGameLocked: the full check, caps, files, index), and
++// a player's PUT (storeGameLocked: the check, caps, files, index), and
+ // never writes over or deletes anything. The old id stays tombstoned, so a
+ // device still holding the old copy drops it as before; nothing in a save's
+ // bytes names its account id (the page ties a copy to a game by its own sync
+@@ -188,7 +188,7 @@ func (s *twServer) handleHeldList(w http.ResponseWriter, acct string) {
+ }
+ 
+ // storeRestoredLocked puts save bytes into the account as a new game. The caller
+-// holds gamesMu and has run the full check outside it.
++// holds gamesMu and has run the check outside it.
+ func (s *twServer) storeRestoredLocked(acct string, meta twPutMeta, parts twPutParts, verdict twSaveVerdict, dryRun bool) (string, twAnswer) {
+ 	ix, _, err := s.readGamesIndex(acct)
+ 	if err != nil {
+diff --git a/trainworld_savecheck.go b/trainworld_savecheck.go
+index 61d2b53..f7067ac 100644
+--- a/trainworld_savecheck.go
++++ b/trainworld_savecheck.go
+@@ -10,65 +10,43 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"math"
+-	"math/bits"
+ 	"unicode/utf8"
+ )
+ 
+ // ---------------------------------------------------------------------------
+-// The full check of a game save before the server keeps it (T-3395; the task is
++// The check of a game save before the server keeps it (T-3395; the task is
+ // notes/T-3395.md in the maps repo). Jordan's cloud saves were gzip streams cut
+ // short by a browser's compressor, and the old check read only the first four
+ // unpacked bytes, so they were kept as if whole.
+ //
+-// What is checked, in order:
++// Only the save's outer shape is checked, which no save level changes:
+ //   - the gzip stream unpacks to its end within MaxTwSaveRawBytes, with its CRC-32
+ //     and length trailer right, and nothing after it but zero padding;
+ //   - "TWG1", a header length that fits, the header valid UTF-8 JSON, an object
+-//     with game "anitabuilder", an integer format and a finite clock of 0 or more;
+-//   - the network bytes (sim/src/track/save.rs, decode_read), the trains' eras
+-//     after them set aside as the game's loader does, read field by field:
+-//     every varint, string and count within the bytes, strings UTF-8, node levels
+-//     in -3..3, edge ends naming nodes, no edge from a node to itself, one or two
+-//     tracks, the LUI1 symbol count matching the lines, LTW1 kinds 1-3, and every
+-//     trailing block the decoder knows read to its end.
+-// What is not: the network as a model (ports per node, crossovers on tram or
+-// high-speed track, what lines run over, demand, money), and the header's fields
+-// beyond the four above. The game's own load is the only full check.
++//     with game "anitabuilder", an integer format, a finite clock of 0 or more,
++//     and a whole level if present;
++//   - network bytes starting "TWT".
++// Nothing past that is read, and nothing here names a save level or a block, so
++// the game changes its save format without a server change (T-5840). The game's
++// own load is the only full check.
+ //
+ // Verdicts. "intact": all of the above passed, and the save may be pinned as the
+-// game's recovery copy. "unverified": whole as a file but in a form this check
+-// does not read: a newer header format or save level, a retired or newer network
+-// format, or bytes past what the decoder reads. It is stored as sent, never called
+-// damaged, and never pinned. "corrupt": the bytes cannot be what the game wrote.
+-// "too-big": it unpacks past MaxTwSaveRawBytes, so it was not read to its end.
+-//
+-// The save level: twSaveLevel and twTrackBlocks follow save.rs's LEVEL and
+-// BLOCKS. A game build that raises LEVEL writes saves this check calls unverified
+-// until both are raised here (TestTwSaveCheckFollowsTheGame says when).
++// game's recovery copy. "unverified": a version mark this check does not know
++// ("TWG" with another digit, or a header format other than 1): stored as sent,
++// never called damaged, never pinned. "corrupt": bytes no build of the game
++// writes. "too-big": it unpacks past MaxTwSaveRawBytes, so it was not read to
++// its end.
+ // ---------------------------------------------------------------------------
+ 
+ const (
+-	twSaveCheckV   = 3   // this check's version, kept with every verdict
+-	twSaveFormat   = 1   // saveFile.ts SAVE_FORMAT
+-	twSaveLevel    = 49  // save.rs LEVEL
+-	twMaxBodyLevel = 7   // save.rs BODY_LEVEL: TWT7's own layout counter, read up to here (T-4026)
+-	twMaxTracks    = 16  // tracks.rs MAX_TRACKS, in one TWT7 bundle
+-	twTrackKinds   = 5   // params.rs TRACK_KINDS
+-	twSlots        = 5   // params.rs SLOTS
+-	twMinLevel     = -30 // params.rs MIN_LEVEL, MAX_LEVEL
+-	twMaxLevel     = 30
+-	twDayUnknown   = 1     // net.rs DAY_UNKNOWN
+-	twDayRows      = 2     // params.rs DAY_ROWS: weekdays and the weekend
+-	twDaySecs      = 86400 // moves.rs DAY
+-	twVerdictOK    = "intact"
+-	twVerdictNew   = "unverified"
+-	twVerdictBad   = "corrupt"
+-	twVerdictHuge  = "too-big"
++	twSaveCheckV  = 4 // this check's version, kept with every verdict
++	twSaveFormat  = 1 // saveFile.ts SAVE_FORMAT
++	twVerdictOK   = "intact"
++	twVerdictNew  = "unverified"
++	twVerdictBad  = "corrupt"
++	twVerdictHuge = "too-big"
+ )
+ 
+-// twTrackBlocks is save.rs BLOCKS, in the order they are written.
+-var twTrackBlocks = []string{"LUI1", "LNK1", "LAU1", "LHS1", "LBS1", "LBS2", "LRT1", "LGR1", "LGL1", "LOR1", "LPH1", "LSP1", "LFR1", "LFR2", "LFR3", "BLD1", "LBD1", "LBP1", "LHO1", "LMN1", "LBH1", "LOW1", "LSL1", "LPC1", "LTW1", "LPS1", "LWE1", "LOS1", "LPD1", "LHR1", "LFZ1", "LSN1", "LFD1", "LGN1", "LRA1", "LWP1", "LFB1", "LBR1", "LBT1", "LBQ1", "LBO1", "LBE1", "LBK1", "LAP1", "LAF1", "LOF1", "LBN1", "LMV1", "LSJ1", "LPX1", "LPF1"}
+-
+ // MaxTwSaveRawBytes is the most a save may unpack to. The largest stored saves
+ // found on 2026-11-15 unpack to 76 MB, almost all of it header.
+ var MaxTwSaveRawBytes int64 = 128 << 20
+@@ -92,7 +70,7 @@ func twBad(format string, a ...any) twSaveVerdict {
+ 	return twSaveVerdict{Status: twVerdictBad, Reason: fmt.Sprintf(format, a...), CheckV: twSaveCheckV}
+ }
+ 
+-// twCheckGameSave is the full check (see the top of the file).
++// twCheckGameSave is the check (see the top of the file).
+ func twCheckGameSave(b []byte) twSaveVerdict {
+ 	twCheckSlot <- struct{}{}
+ 	defer func() { <-twCheckSlot }()
+@@ -134,6 +112,10 @@ func twCheckGameSaveBytes(b []byte) twSaveVerdict {
+ 		}
+ 	}
+ 	v := twSaveVerdict{Status: twVerdictOK, RawBytes: int64(len(raw))}
++	if len(raw) >= 4 && string(raw[:3]) == twSaveMagic[:3] && raw[3] >= '0' && raw[3] <= '9' && raw[3] != twSaveMagic[3] {
++		v.Status, v.Reason = twVerdictNew, "save magic "+string(raw[:4])
++		return v
++	}
+ 	if len(raw) < 8 || string(raw[:4]) != twSaveMagic {
+ 		return twBad("not a TWG1 save")
+ 	}
+@@ -178,37 +160,13 @@ func twCheckGameSaveBytes(b []byte) twSaveVerdict {
+ 	if !utf8.ValidString(v.Track) {
+ 		v.Track = fmt.Sprintf("%q", track[:4])
+ 	}
+-	switch {
+-	case format != twSaveFormat:
++	if format != twSaveFormat {
+ 		v.Status, v.Reason = twVerdictNew, fmt.Sprintf("save format %d", format)
+ 		return v
+-	case v.Level > twSaveLevel:
+-		v.Status, v.Reason = twVerdictNew, fmt.Sprintf("save level %d, newer than %d", v.Level, twSaveLevel)
+-		return v
+ 	}
+-	switch v.Track {
+-	case "TWT4", "TWT5", "TWT6", "TWT7":
+-	case "TWT2", "TWT3":
+-		v.Status, v.Reason = twVerdictNew, "retired network format "+v.Track
+-		return v
+-	default:
+-		if v.Track[:3] == "TWT" {
+-			v.Status, v.Reason = twVerdictNew, "network format "+v.Track
+-			return v
+-		}
++	if string(track[:3]) != "TWT" {
+ 		return twBad("network does not start TWT")
+ 	}
+-	left, err := twWalkTrack(twWithoutEras(track))
+-	if errors.Is(err, errTwNewerBody) {
+-		v.Status, v.Reason = twVerdictNew, "network format "+v.Track+", "+err.Error()
+-		return v
+-	}
+-	if err != nil {
+-		return twBad("network: %v", err)
+-	}
+-	if left > 0 {
+-		v.Status, v.Reason = twVerdictNew, fmt.Sprintf("network has %d parts this check does not read", left)
+-	}
+ 	return v
+ }
+ 
+@@ -220,1315 +178,3 @@ func twJSONInt(raw json.RawMessage) (int64, bool) {
+ 	}
+ 	return int64(f), true
+ }
+-
+-// ── the network bytes (save.rs decode_read, read without building anything) ──
+-
+-// twWithoutEras is the network without the trains' eras the game puts after it
+-// (wasm.rs split_eras, T-1071): the eras, their length as a u32, then "ERA4", "ERA3", "ERA2" or
+-// "ERA1". The eras themselves are not read here.
+-func twWithoutEras(b []byte) []byte {
+-	n := len(b)
+-	if n < 8 || (string(b[n-4:]) != "ERA2" && string(b[n-4:]) != "ERA1" && string(b[n-4:]) != "ERA3" && string(b[n-4:]) != "ERA4") {
+-		return b
+-	}
+-	k := uint64(binary.LittleEndian.Uint32(b[n-8 : n-4]))
+-	if k > uint64(n-8) {
+-		return b
+-	}
+-	return b[:n-8-int(k)]
+-}
+-
+-var errTwTruncated = errors.New("truncated")
+-
+-type twTrackReader struct {
+-	b []byte
+-	p int
+-}
+-
+-func (r *twTrackReader) u() (uint64, error) {
+-	var v uint64
+-	for sh := uint(0); ; {
+-		if r.p >= len(r.b) {
+-			return 0, errTwTruncated
+-		}
+-		c := r.b[r.p]
+-		r.p++
+-		v |= uint64(c&0x7f) << sh
+-		if c&0x80 == 0 {
+-			return v, nil
+-		}
+-		sh += 7
+-		if sh > 63 {
+-			return 0, errors.New("bad varint")
+-		}
+-	}
+-}
+-
+-func (r *twTrackReader) i() (int64, error) {
+-	u, err := r.u()
+-	return int64(u>>1) ^ -int64(u&1), err
+-}
+-
+-// count reads a count of items each at least a byte long, so one past the bytes
+-// left is already truncated.
+-func (r *twTrackReader) count() (int, error) {
+-	n, err := r.u()
+-	if err != nil {
+-		return 0, err
+-	}
+-	if n > uint64(len(r.b)-r.p) {
+-		return 0, errTwTruncated
+-	}
+-	return int(n), nil
+-}
+-
+-// s skips a string: its length, then that many bytes of UTF-8.
+-func (r *twTrackReader) s() error {
+-	n, err := r.u()
+-	if err != nil {
+-		return err
+-	}
+-	if n > uint64(len(r.b)-r.p) {
+-		return errTwTruncated
+-	}
+-	if !utf8.Valid(r.b[r.p : r.p+int(n)]) {
+-		return errors.New("a name is not UTF-8")
+-	}
+-	r.p += int(n)
+-	return nil
+-}
+-
+-// skip reads k varints.
+-func (r *twTrackReader) skip(k int) error {
+-	for ; k > 0; k-- {
+-		if _, err := r.u(); err != nil {
+-			return err
+-		}
+-	}
+-	return nil
+-}
+-
+-// each runs f count times, count read first.
+-func (r *twTrackReader) each(f func(i int) error) error {
+-	n, err := r.count()
+-	if err != nil {
+-		return err
+-	}
+-	for i := 0; i < n; i++ {
+-		if err := f(i); err != nil {
+-			return err
+-		}
+-	}
+-	return nil
+-}
+-
+-func (r *twTrackReader) tag(t string) bool {
+-	if r.p+4 <= len(r.b) && string(r.b[r.p:r.p+4]) == t {
+-		r.p += 4
+-		return true
+-	}
+-	return false
+-}
+-
+-// twNet is what a network's body holds that the lines and blocks after it refer to.
+-type twNet struct {
+-	nodes, edges  int
+-	isStation     []bool
+-	builtStations int
+-	builtEdges    int
+-	unknown       int    // bits and fields the game's decoder counts as unread
+-	tracks        []int  // per piece its track count (a TWT7 bundle's tracks, or TWT4-6's one or two)
+-	oneSide       []bool // per node: a station whose platform is on one side only (save.rs StationData one)
+-	spans         bool   // TWT7 body level 2 up: a line's path entries name their track, and a line keeps a return run
+-	picks         bool   // TWT7 body level 3 up: each line stop holds its stored stop points
+-}
+-
+-// errTwNewerBody is a TWT7 body level above twMaxBodyLevel: the layout is a newer game's (the decoder's NEWER_FORMAT).
+-var errTwNewerBody = errors.New("body level newer than this check reads")
+-
+-// fail words an error with where in the network it happened.
+-func (r *twTrackReader) fail(what string, err error) error {
+-	return fmt.Errorf("%s: %w at byte %d", what, err, r.p)
+-}
+-
+-// twWalkTrack reads a TWT4-7 network to its end and returns how much of it the
+-// game's decoder would not read (bytes after the last known block, plus one per
+-// flag bit or field it does not know), or the first thing wrong.
+-func twWalkTrack(b []byte) (int, error) {
+-	if len(b) < 20 {
+-		return 0, errors.New("shorter than its frame")
+-	}
+-	r := &twTrackReader{b: b, p: 20} // magic, then the origin as two f64
+-	at := r.fail
+-	var n twNet
+-	var err error
+-	if string(b[:4]) == "TWT7" {
+-		n, err = twWalkBody7(r)
+-	} else {
+-		n, err = twWalkOldBody(r)
+-	}
+-	if err != nil {
+-		return 0, err
+-	}
+-	nNodes, isStation, builtStations, builtEdges, nEdges := n.nodes, n.isStation, n.builtStations, n.builtEdges, n.edges
+-	tracksOf, oneSide := n.tracks, n.oneSide
+-	nLines, err := r.count()
+-	if err != nil {
+-		return 0, at("line count", err)
+-	}
+-	for k := 0; k < nLines; k++ {
+-		if err := twWalkLine(r, &n); err != nil {
+-			return 0, at("line", err)
+-		}
+-	}
+-	unknown := n.unknown
+-
+-	// The trailing blocks, each optional, in save.rs's order. A bus or ferry
+-	// line's route can be planned, which LBD1's counts need.
+-	planned := map[int]bool{}
+-	bus := map[int]bool{}
+-	took := map[string]bool{}
+-	block := func(name string, f func() error) error {
+-		if !r.tag(name) {
+-			return nil
+-		}
+-		took[name] = true
+-		if err := f(); err != nil {
+-			return at(name, err)
+-		}
+-		return nil
+-	}
+-	pairs := func(k int) func() error { return func() error { return r.each(func(int) error { return r.skip(k) }) } }
+-	steps := []struct {
+-		name string
+-		f    func() error
+-	}{
+-		{"LUI1", func() error {
+-			if err := r.skip(1); err != nil {
+-				return err
+-			}
+-			n, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			if n != uint64(nLines) {
+-				return errors.New("symbol count is not the line count")
+-			}
+-			for k := 0; k < nLines; k++ {
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-			}
+-			return nil
+-		}},
+-		{"LNK1", pairs(2)},
+-		{"LAU1", pairs(4)},
+-		{"LHS1", pairs(1)},
+-		{"LBS1", func() error { return twWalkRoutes(r, 2, nLines, planned, bus) }},
+-		{"LBS2", func() error { return twWalkRoutes(r, 3, nLines, planned, bus) }},
+-		{"LRT1", func() error {
+-			if err := pairs(4)(); err != nil {
+-				return err
+-			}
+-			return pairs(5)()
+-		}},
+-		{"LGR1", func() error {
+-			if err := pairs(2)(); err != nil {
+-				return err
+-			}
+-			return r.each(func(int) error {
+-				if err := r.skip(1); err != nil {
+-					return err
+-				}
+-				return r.s()
+-			})
+-		}},
+-		{"LGL1", func() error {
+-			return r.each(func(int) error {
+-				if err := r.skip(1); err != nil {
+-					return err
+-				}
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-				return r.skip(1)
+-			})
+-		}},
+-		{"LOR1", func() error {
+-			if err := pairs(1)(); err != nil {
+-				return err
+-			}
+-			return pairs(1)()
+-		}},
+-		{"LPH1", pairs(4)},
+-		{"LSP1", pairs(4)},
+-		{"LFR1", func() error { return twWalkFerries(r, nLines, planned, bus) }},
+-		{"LFR2", func() error { return twWalkFerries(r, nLines, planned, bus) }},
+-		{"LFR3", func() error { return twWalkFerries(r, nLines, planned, bus) }},
+-		{"BLD1", func() error {
+-			return r.each(func(int) error {
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-				return pairs(2)()
+-			})
+-		}},
+-		{"LBD1", func() error {
+-			// a damaged LBD1 costs the game only the days: it drops the block and
+-			// everything after it, and so does this
+-			if !twWalkDays(r, [3]int{builtStations, builtEdges, nLines - len(planned)}) {
+-				r.p = len(b)
+-			}
+-			return nil
+-		}},
+-		{"LBP1", pairs(2)},
+-		{"LHO1", pairs(1)},
+-		{"LMN1", pairs(1)},
+-		{"LBH1", func() error {
+-			return r.each(func(int) error {
+-				if err := r.skip(1); err != nil {
+-					return err
+-				}
+-				return pairs(2)()
+-			})
+-		}},
+-		{"LOW1", pairs(1)},
+-		{"LSL1", pairs(2)},
+-		{"LPC1", pairs(4)},
+-		{"LTW1", func() error {
+-			return r.each(func(int) error {
+-				if err := r.skip(1); err != nil {
+-					return err
+-				}
+-				kind, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				switch kind {
+-				case 1, 2:
+-					return nil
+-				case 3:
+-					return r.skip(1)
+-				}
+-				return fmt.Errorf("kind %d", kind)
+-			})
+-		}},
+-		{"LPS1", pairs(2)},
+-		{"LWE1", func() error {
+-			// count, then per line its index, percent and 1 with three counts, 2 with three counts
+-			// and three headways (T-3557), else 0
+-			if err := r.each(func(int) error {
+-				if err := r.skip(2); err != nil {
+-					return err
+-				}
+-				set, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				switch set {
+-				case 1:
+-					return r.skip(3)
+-				case 2:
+-					return r.skip(6)
+-				}
+-				return nil
+-			}); err != nil {
+-				return err
+-			}
+-			// 1 where the weekends were settled, then rates and kept lines as LRT1 has them
+-			solved, err := r.u()
+-			if err != nil || solved != 1 {
+-				return err
+-			}
+-			if err := pairs(4)(); err != nil {
+-				return err
+-			}
+-			return pairs(5)()
+-		}},
+-		{"LOS1", func() error {
+-			// T-3711: count, then per line with one-way stops its index, a count, and per
+-			// stop its place in the line's stops and the side trains arrive by (0-2)
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return r.each(func(int) error {
+-					if err := r.skip(1); err != nil {
+-						return err
+-					}
+-					side, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if side > 2 {
+-						return fmt.Errorf("side %d", side)
+-					}
+-					return nil
+-				})
+-			})
+-		}},
+-		{"LPD1", func() error {
+-			// T-3542: the game's rows, the lines with their own (index, rows), the lines
+-			// of four or five rows (index and eight numbers), a mask of the midday (1)
+-			// and afternoon (2) slots worked out, and if any: per line its phase, split
+-			// and pace for each, then per kind of day its rated lines (index, a rate per
+-			// slot) and kept lines (five numbers)
+-			if err := r.skip(1); err != nil {
+-				return err
+-			}
+-			if err := pairs(2)(); err != nil {
+-				return err
+-			}
+-			if err := pairs(9)(); err != nil {
+-				return err
+-			}
+-			mask, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			slots := 0
+-			for m := mask & 3; m != 0; m >>= 1 {
+-				slots += int(m & 1)
+-			}
+-			if slots == 0 {
+-				return nil
+-			}
+-			if err := pairs(3 * slots)(); err != nil {
+-				return err
+-			}
+-			return r.each(func(int) error {
+-				if err := pairs(1 + slots)(); err != nil {
+-					return err
+-				}
+-				return pairs(5)()
+-			})
+-		}},
+-		{"LHR1", func() error {
+-			// T-3542: the game's five hours, then the lines with their own (index, five hours)
+-			if err := r.skip(5); err != nil {
+-				return err
+-			}
+-			return pairs(6)()
+-		}},
+-		{"LFZ1", func() error {
+-			// T-3740: count, then per zoned station its node index and fare zone code
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nNodes) {
+-					return errors.New("a node that is not there")
+-				}
+-				return r.skip(1)
+-			})
+-		}},
+-		{"LSN1", func() error {
+-			// T-3759: count, then per station with its own name its node index and the name
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nNodes) {
+-					return errors.New("a node that is not there")
+-				}
+-				return r.s()
+-			})
+-		}},
+-		{"LFD1", func() error {
+-			// T-3758: count, then the index of each line that pays the distance fare
+-			return pairs(1)()
+-		}},
+-		{"LGN1", func() error {
+-			// T-3423: count, then per group in another its number, the outer group's number,
+-			// name, bullet text and colour (0, or the colour + 1)
+-			return r.each(func(int) error {
+-				if err := r.skip(2); err != nil {
+-					return err
+-				}
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-				return r.skip(1)
+-			})
+-		}},
+-		{"LRA1", func() error {
+-			// T-3027: count, then per ramped edge its index and the ramp in metres per level
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nEdges) {
+-					return errors.New("an edge that is not there")
+-				}
+-				return r.skip(1)
+-			})
+-		}},
+-		{"LWP1", func() error {
+-			// T-3735: a mask of the slots worked out, then count, then per line running other
+-			// weekend rates its index and, for each slot in the mask, three values (phase, split, pace)
+-			mask, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			per := 3 * bits.OnesCount64(mask)
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return r.skip(per)
+-			})
+-		}},
+-		{"LFB1", func() error {
+-			// T-3892: count, then per ferry line with a boat other than Medium its line index
+-			// and the boat's code
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return r.skip(1)
+-			})
+-		}},
+-		{"LBR1", func() error {
+-			// T-3907: count, then the line index of each bus line on BRT
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LBT1", func() error {
+-			// T-3378: count, then per BRT station its node index and road heading (f32 bits)
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nNodes) {
+-					return errors.New("a node that is not there")
+-				}
+-				_, err = r.u()
+-				return err
+-			})
+-		}},
+-		{"LBQ1", func() error {
+-			// T-3944: count, then the line index of each bus line whose BRT lanes are in the blueprint
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LBO1", func() error {
+-			// T-4013: count, then per line its index, its count and per stop its place in the line and its kind (1 boarding only, 2 getting off only)
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return r.each(func(int) error {
+-					if err := r.skip(1); err != nil {
+-						return err
+-					}
+-					k, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if k != 1 && k != 2 {
+-						return fmt.Errorf("kind %d", k)
+-					}
+-					return nil
+-				})
+-			})
+-		}},
+-		{"LBE1", func() error {
+-			// T-4069: count, then per line its index, its count and per stop two offsets
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return pairs(2)()
+-			})
+-		}},
+-		{"LBK1", func() error {
+-			// T-4080: count, then per kept stop two offsets, its name and its connections: kind 0 and a station's node
+-			// index, or kind 1 and another kept stop's index here
+-			n, err := r.count()
+-			if err != nil {
+-				return err
+-			}
+-			for j := 0; j < n; j++ {
+-				if err := r.skip(2); err != nil {
+-					return err
+-				}
+-				if err := r.s(); err != nil {
+-					return err
+-				}
+-				if err := r.each(func(int) error {
+-					kind, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					i, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					switch {
+-					case kind == 0 && i < uint64(nNodes) && isStation[i]:
+-					case kind == 1 && i < uint64(n) && i != uint64(j):
+-					default:
+-						return fmt.Errorf("connection %d %d names nothing", kind, i)
+-					}
+-					return nil
+-				}); err != nil {
+-					return err
+-				}
+-			}
+-			return nil
+-		}},
+-		{"LAP1", func() error {
+-			// T-4048: count, then the separated station pairs as node indexes, as LNK1
+-			return r.each(func(int) error {
+-				for k := 0; k < 2; k++ {
+-					i, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if i >= uint64(nNodes) || !isStation[i] {
+-						return errors.New("a pair names no station")
+-					}
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LAF1", func() error {
+-			// T-4380: count, then the indexes of the by-hand bus lines whose route start is no stop (the load drops one naming no bus line)
+-			return r.each(func(int) error {
+-				_, err := r.u()
+-				return err
+-			})
+-		}},
+-		{"LOF1", func() error {
+-			// T-3742: count, then per held schedule row its line index, slot and the offset's f32 bits;
+-			// T-4510: a weekend row's slot is the slot plus the slot count, with its held phase's f32 bits after the offset's
+-			return r.each(func(int) error {
+-				var slot uint64
+-				for k := 0; k < 3; k++ {
+-					v, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if k == 1 {
+-						slot = v
+-					}
+-				}
+-				if slot >= twSlots {
+-					if _, err := r.u(); err != nil {
+-						return err
+-					}
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LBN1", func() error {
+-			// T-3949: count, then per bundle its pieces' count and per piece its edge index and slot (an index past the
+-			// edges is dropped on load, so it is not checked here)
+-			return r.each(func(int) error { return r.each(func(int) error { return r.skip(2) }) })
+-		}},
+-		{"LMV1", func() error {
+-			// T-4550: count, then per moved train its line index, run, 0 (the player's) or 1 (moved with another
+-			// train), kind of day, its key's f64 bits and its seconds' f32 bits; then count and the lines with
+-			// auto-space on. The decoder refuses a move no build writes (moves.rs saveable) or a line past the save's
+-			if err := r.each(func(int) error {
+-				var v [6]uint64
+-				for k := range v {
+-					var err error
+-					if v[k], err = r.u(); err != nil {
+-						return err
+-					}
+-				}
+-				line, run, with, row, key, secs := v[0], v[1], v[2], v[3], math.Float64frombits(v[4]), v[5]
+-				s := float64(math.Float32frombits(uint32(secs)))
+-				if line >= uint64(nLines) || run > 1 || with > 1 || row >= twDayRows || !(key >= 0 && key <= twDaySecs) ||
+-					secs > math.MaxUint32 || math.IsNaN(s) || math.IsInf(s, 0) {
+-					return fmt.Errorf("a moved train no build writes (line %d, run %d, %d, day %d)", line, run, with, row)
+-				}
+-				return nil
+-			}); err != nil {
+-				return err
+-			}
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("auto-space on a line that is not there")
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LSJ1", func() error {
+-			// T-4043: count, then per stop node after its station's first its node index and the first's; a pair the
+-			// decoder cannot join (a node that is no station, or a node joined to itself) is counted unread
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				f, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nNodes) || f >= uint64(nNodes) || i == f || !isStation[i] || !isStation[f] {
+-					unknown++
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LPX1", func() error {
+-			// T-4517: count, then per stop node with platforms past the two its axis names its node index, its count
+-			// and each one's place as the platforms' (bundle + 1 or 0 across the node, slot, middle in mm). As in the
+-			// decoder, a place on no track counts unread, and so does a node that is no station, has its platform on
+-			// one side only, or gets no place
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				placed := 0
+-				if err := r.each(func(int) error {
+-					bundle, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					slot, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if err := r.skip(1); err != nil {
+-						return err
+-					}
+-					if bundle == 0 || (bundle <= uint64(nEdges) && slot < uint64(tracksOf[bundle-1])) {
+-						placed++
+-					} else {
+-						unknown++
+-					}
+-					return nil
+-				}); err != nil {
+-					return err
+-				}
+-				if i >= uint64(nNodes) || !isStation[i] || oneSide[i] || placed == 0 {
+-					unknown++
+-				}
+-				return nil
+-			})
+-		}},
+-		{"LPF1", func() error {
+-			// T-4771: count, then per line with picks its index, a count, and per pick the stop's place in the
+-			// line's stops, the side (0 or 1; more counts unread, as the decoder leaves it out) and the slot
+-			return r.each(func(int) error {
+-				i, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if i >= uint64(nLines) {
+-					return errors.New("a line that is not there")
+-				}
+-				return r.each(func(int) error {
+-					if err := r.skip(1); err != nil {
+-						return err
+-					}
+-					side, err := r.u()
+-					if err != nil {
+-						return err
+-					}
+-					if err := r.skip(1); err != nil {
+-						return err
+-					}
+-					if side > 1 {
+-						unknown++
+-					}
+-					return nil
+-				})
+-			})
+-		}},
+-	}
+-	for k, st := range steps {
+-		if st.name != twTrackBlocks[k] {
+-			panic("twWalkTrack's blocks are out of step with twTrackBlocks")
+-		}
+-		// LBS1 and LBS2 are one slot, as are LFR1, LFR2 and LFR3: the later ones are
+-		// read only where the first was not there
+-		if (st.name == "LBS2" && took["LBS1"]) || (st.name == "LFR2" && took["LFR1"]) || (st.name == "LFR3" && (took["LFR1"] || took["LFR2"])) {
+-			continue
+-		}
+-		if err := block(st.name, st.f); err != nil {
+-			return 0, err
+-		}
+-	}
+-	return len(b) - r.p + unknown, nil
+-}
+-
+-// twWalkRoutes reads LBS1 (k 2: x, y) or LBS2 (k 3: x, y, kind): count, then
+-// per line its index, constructed, and its points.
+-func twWalkRoutes(r *twTrackReader, k, nLines int, planned, bus map[int]bool) error {
+-	return r.each(func(int) error {
+-		i, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		built, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		if err := r.each(func(int) error { return r.skip(k) }); err != nil {
+-			return err
+-		}
+-		if i < uint64(nLines) {
+-			bus[int(i)] = true
+-			twNotePlanned(int(i), built != 0, planned)
+-		}
+-		return nil
+-	})
+-}
+-
+-// twWalkFerries reads LFR1/LFR2: the berths, then the ferry routes.
+-func twWalkFerries(r *twTrackReader, nLines int, planned, bus map[int]bool) error {
+-	if err := r.each(func(int) error { return r.skip(3) }); err != nil {
+-		return err
+-	}
+-	return r.each(func(int) error {
+-		i, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		built, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		if err := r.each(func(int) error { return r.skip(4) }); err != nil {
+-			return err
+-		}
+-		// a bus route set first wins (net.rs route_built)
+-		if i < uint64(nLines) && !bus[int(i)] {
+-			twNotePlanned(int(i), built != 0, planned)
+-		}
+-		return nil
+-	})
+-}
+-
+-// twNotePlanned keeps which lines' routes are only planned (net.rs route_built);
+-// a later route for the same line replaces the earlier, as in the decoder.
+-func twNotePlanned(i int, built bool, planned map[int]bool) {
+-	if built {
+-		delete(planned, i)
+-	} else {
+-		planned[i] = true
+-	}
+-}
+-
+-// twWalkDays reads LBD1's three lists (save.rs read_days): each its length,
+-// which must be the network's, then day deltas staying in [DAY_UNKNOWN, 2^32).
+-func twWalkDays(r *twTrackReader, n [3]int) bool {
+-	for _, want := range n {
+-		got, err := r.u()
+-		if err != nil || got != uint64(want) {
+-			return false
+-		}
+-		var prev int64
+-		for k := 0; k < want; k++ {
+-			d, err := r.i()
+-			if err != nil {
+-				return false
+-			}
+-			if (d > 0 && prev > math.MaxInt64-d) || (d < 0 && prev < math.MinInt64-d) {
+-				return false
+-			}
+-			prev += d
+-			if prev < twDayUnknown || prev >= math.MaxUint32 {
+-				return false
+-			}
+-		}
+-	}
+-	return true
+-}
+-
+-// twWalkOldBody reads TWT4-6's body: the frame, nodes holding their stations, then edges.
+-func twWalkOldBody(r *twTrackReader) (twNet, error) {
+-	var n twNet
+-	at := r.fail
+-	if _, err := r.u(); err != nil { // right-hand running
+-		return n, at("frame", err)
+-	}
+-	nNodes, err := r.count()
+-	if err != nil {
+-		return n, at("node count", err)
+-	}
+-	n.nodes, n.isStation, n.oneSide = nNodes, make([]bool, nNodes), make([]bool, nNodes)
+-	for k := 0; k < nNodes; k++ {
+-		flags, err := twWalkNode(r)
+-		if err != nil {
+-			return n, err
+-		}
+-		if flags>>12 != 0 {
+-			n.unknown++
+-		}
+-		if flags&2 != 0 {
+-			n.isStation[k], n.oneSide[k] = true, flags>>9&3 != 0
+-			if err := r.skip(1); err != nil {
+-				return n, at("station", err)
+-			}
+-			if err := r.s(); err != nil {
+-				return n, at("station", err)
+-			}
+-			if flags&4 != 0 {
+-				n.builtStations++
+-			}
+-		}
+-	}
+-	nEdges, err := r.count()
+-	if err != nil {
+-		return n, at("edge count", err)
+-	}
+-	n.edges, n.tracks = nEdges, make([]int, nEdges)
+-	var prevA int64
+-	for k := 0; k < nEdges; k++ {
+-		a, e, err := twWalkEnds(r, &prevA)
+-		if err != nil {
+-			return n, err
+-		}
+-		tb, err := r.u()
+-		if err != nil {
+-			return n, at("edge", err)
+-		}
+-		if tb>>17 != 0 {
+-			n.unknown++
+-		}
+-		if kind := tb >> 8 & 7; kind >= twTrackKinds {
+-			n.unknown++
+-		}
+-		if err := twWalkPIs(r, nNodes, a, e, tb&8 != 0); err != nil {
+-			return n, err
+-		}
+-		if t := tb & 3; t != 1 && t != 2 {
+-			return n, at("edge", fmt.Errorf("%d tracks", t))
+-		}
+-		n.tracks[k] = int(tb & 3)
+-		if tb&4 != 0 {
+-			n.builtEdges++
+-		}
+-	}
+-	return n, nil
+-}
+-
+-// twWalkNode reads a node's position and level (within the game's) and returns its flags.
+-func twWalkNode(r *twTrackReader) (uint64, error) {
+-	at := r.fail
+-	if err := r.skip(2); err != nil {
+-		return 0, at("node", err)
+-	}
+-	level, err := r.i()
+-	if err != nil {
+-		return 0, at("node", err)
+-	}
+-	if l := int8(level); l < twMinLevel || l > twMaxLevel {
+-		return 0, at("node", fmt.Errorf("level %d", l))
+-	}
+-	flags, err := r.u()
+-	if err != nil {
+-		return 0, at("node", err)
+-	}
+-	return flags, nil
+-}
+-
+-// twWalkEnds reads an edge's two ends (the first as a delta from the last edge's, the second from the first) and
+-// returns them; whether they name nodes is twWalkPIs's to check.
+-func twWalkEnds(r *twTrackReader, prevA *int64) (int64, int64, error) {
+-	da, err := r.i()
+-	if err != nil {
+-		return 0, 0, r.fail("edge", err)
+-	}
+-	db, err := r.i()
+-	if err != nil {
+-		return 0, 0, r.fail("edge", err)
+-	}
+-	a := *prevA + da
+-	*prevA = a
+-	return a, a + db, nil
+-}
+-
+-// twWalkPIs reads an edge's PIs and drawn-through points (save.rs pis_in) after its flags, and checks its ends.
+-func twWalkPIs(r *twTrackReader, nNodes int, a, e int64, thru bool) error {
+-	at := r.fail
+-	pis, err := r.u()
+-	if err != nil {
+-		return at("edge", err)
+-	}
+-	if a < 0 || e < 0 || a >= int64(nNodes) || e >= int64(nNodes) {
+-		return at("edge", errors.New("an end names no node"))
+-	}
+-	if pis > uint64(len(r.b)-r.p) {
+-		return at("edge", errTwTruncated)
+-	}
+-	if err := r.skip(4 * int(pis)); err != nil {
+-		return at("edge", err)
+-	}
+-	if thru {
+-		if err := r.each(func(int) error { return r.skip(3) }); err != nil {
+-			return at("edge", err)
+-		}
+-	}
+-	if a == e {
+-		return at("edge", errors.New("runs from a node to itself"))
+-	}
+-	return nil
+-}
+-
+-// twWalkBody7 reads TWT7's body (save.rs body and read_body): its body level, the frame and running side, nodes,
+-// stations naming their node, from body level 3 their platforms, line sets, then one bundle per piece with its
+-// tracks. A layout change at a new body level goes here as a branch on level, as read_body has it, with
+-// twMaxBodyLevel raised.
+-func twWalkBody7(r *twTrackReader) (twNet, error) {
+-	var n twNet
+-	at := r.fail
+-	level, err := r.u()
+-	if err != nil {
+-		return n, at("body level", err)
+-	}
+-	if level > twMaxBodyLevel {
+-		return n, fmt.Errorf("TWT7 body level %d: %w", level, errTwNewerBody)
+-	}
+-	n.spans, n.picks = level >= 2, level >= 3
+-	if err := r.skip(2); err != nil { // frame, running side
+-		return n, at("frame", err)
+-	}
+-	nNodes, err := r.count()
+-	if err != nil {
+-		return n, at("node count", err)
+-	}
+-	n.nodes, n.isStation, n.oneSide = nNodes, make([]bool, nNodes), make([]bool, nNodes)
+-	for k := 0; k < nNodes; k++ {
+-		flags, err := twWalkNode(r)
+-		if err != nil {
+-			return n, err
+-		}
+-		if flags>>1 != 0 { // bit 0 flying; joins of its own are not written yet
+-			n.unknown++
+-		}
+-	}
+-	// stations, each with its node as a delta; before body level 3 also its platform length
+-	records := level >= 3
+-	var stationNode []int
+-	node := 0
+-	err = r.each(func(int) error {
+-		d, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		if d >= uint64(nNodes) || node+int(d) >= nNodes {
+-			return errors.New("a station names no node")
+-		}
+-		node += int(d)
+-		flags, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		unread := uint(5) // before body level 3 the bits above are a one-track platform's side
+-		if records {
+-			unread = 3
+-		}
+-		if flags>>unread != 0 {
+-			n.unknown++
+-		}
+-		if err := r.skip(1); err != nil { // upgrades
+-			return err
+-		}
+-		if !records {
+-			if err := r.skip(1); err != nil {
+-				return err
+-			}
+-		}
+-		if err := r.s(); err != nil {
+-			return err
+-		}
+-		n.isStation[node] = true
+-		n.oneSide[node] = !records && flags>>3&3 != 0 // from body level 3 its platforms say
+-		stationNode = append(stationNode, node)
+-		if flags&1 != 0 {
+-			n.builtStations++
+-		}
+-		return nil
+-	})
+-	if err != nil {
+-		return n, at("station", err)
+-	}
+-	// platforms (body level 3 up): the station as a delta, flags, a track place if bit 1, fields of later stages
+-	// if bits 2 and 3, the length. A place is checked once the bundles are read.
+-	type place struct{ bundle, slot uint64 }
+-	var places []place
+-	if records {
+-		sides := make([][2]uint64, len(stationNode)) // a platform's length + 1 on each side, 0 none
+-		k := 0
+-		err = r.each(func(int) error {
+-			d, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			if d >= uint64(len(sides)) || k+int(d) >= len(sides) {
+-				return errors.New("a platform names no station")
+-			}
+-			k += int(d)
+-			flags, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			if flags>>2 != 0 {
+-				n.unknown++
+-			}
+-			if flags&2 != 0 {
+-				bundle, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				slot, err := r.u()
+-				if err != nil {
+-					return err
+-				}
+-				if _, err := r.u(); err != nil { // the middle's chainage
+-					return err
+-				}
+-				places = append(places, place{bundle, slot})
+-			}
+-			if flags&12 != 0 {
+-				if err := r.skip(int(flags>>2&1) + int(flags>>3&1)); err != nil {
+-					return err
+-				}
+-			}
+-			length, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			side := &sides[k][flags&1]
+-			if *side != 0 {
+-				n.unknown++ // a second platform beside one track
+-			}
+-			*side = length + 1
+-			return nil
+-		})
+-		if err != nil {
+-			return n, at("platform", err)
+-		}
+-		for k, s := range sides {
+-			if (s[0] == 0 && s[1] == 0) || (s[0] != 0 && s[1] != 0 && s[0] != s[1]) {
+-				n.unknown++
+-			}
+-			n.oneSide[stationNode[k]] = (s[0] != 0) != (s[1] != 0)
+-		}
+-	}
+-	// line sets: unused so far, each one counted unread
+-	err = r.each(func(int) error {
+-		n.unknown++
+-		return r.each(func(int) error { return r.skip(1) })
+-	})
+-	if err != nil {
+-		return n, at("line sets", err)
+-	}
+-	nEdges, err := r.count()
+-	if err != nil {
+-		return n, at("edge count", err)
+-	}
+-	n.edges, n.tracks = nEdges, make([]int, nEdges)
+-	var prevA int64
+-	for k := 0; k < nEdges; k++ {
+-		a, e, err := twWalkEnds(r, &prevA)
+-		if err != nil {
+-			return n, err
+-		}
+-		fl, err := r.u()
+-		if err != nil {
+-			return n, at("edge", err)
+-		}
+-		if fl>>12 != 0 {
+-			n.unknown++
+-		}
+-		if fl>>5&7 >= twTrackKinds {
+-			n.unknown++
+-		}
+-		tracks, err := r.u()
+-		if err != nil {
+-			return n, at("edge", err)
+-		}
+-		if tracks == 0 || tracks > twMaxTracks {
+-			return n, at("edge", fmt.Errorf("%d tracks", tracks))
+-		}
+-		n.tracks[k] = int(tracks)
+-		built := fl&1 != 0
+-		joined := level >= 4 && fl>>8&1 != 0
+-		if level >= 4 && fl>>9&7 != 0 {
+-			n.unknown++
+-		}
+-		// the joins' bits unknown at each body level: 4 up from bit 4, 5 from bit 5, 6 from bit 6, 7 from bit 8
+-		unread := uint(4)
+-		switch {
+-		case level >= 7:
+-			unread = 8
+-		case level == 6:
+-			unread = 6
+-		case level == 5:
+-			unread = 5
+-		}
+-		for t := uint64(0); t < tracks; t++ {
+-			v, err := r.u()
+-			if err != nil {
+-				return n, at("track", err)
+-			}
+-			var j uint64
+-			if joined {
+-				if j, err = r.u(); err != nil {
+-					return n, at("track", err)
+-				}
+-				if level >= 7 {
+-					for end := uint(0); end < 2; end++ { // an end linked by hand, its link after
+-						if j>>(6+end)&1 != 0 {
+-							if err := r.skip(1); err != nil {
+-								return n, at("track", err)
+-							}
+-						}
+-					}
+-				}
+-			}
+-			if j>>unread != 0 || (level >= 5 && j>>4&1 != 0 && !built) {
+-				n.unknown++
+-			}
+-			if v>>2&3 != 0 { // a purpose
+-				n.unknown++
+-			}
+-			if v>>4&1 != 0 { // an offset profile: a base offset, then zones of four numbers
+-				n.unknown++
+-				if err := r.skip(1); err != nil {
+-					return n, at("track", err)
+-				}
+-				if err := r.each(func(int) error { return r.skip(4) }); err != nil {
+-					return n, at("track", err)
+-				}
+-			}
+-		}
+-		if err := twWalkPIs(r, nNodes, a, e, fl&4 != 0); err != nil {
+-			return n, err
+-		}
+-		if built {
+-			n.builtEdges++
+-		}
+-	}
+-	for _, p := range places {
+-		if p.bundle != 0 && (p.bundle > uint64(nEdges) || p.slot >= uint64(n.tracks[p.bundle-1])) {
+-			n.unknown++
+-		}
+-	}
+-	return n, nil
+-}
+-
+-// twWalkLine reads one line (save.rs decode_read): its name, colour and rates, trains, dwell, turnaround and cars,
+-// its stops, with n.picks each stop's stored stop points, its path, and with n.spans the return run it keeps.
+-func twWalkLine(r *twTrackReader, n *twNet) error {
+-	if err := r.s(); err != nil {
+-		return err
+-	}
+-	if err := r.skip(4); err != nil { // colour, three rates
+-		return err
+-	}
+-	alloc, err := r.u()
+-	if err != nil {
+-		return err
+-	}
+-	if alloc != 0 {
+-		if err := r.skip(3); err != nil {
+-			return err
+-		}
+-	}
+-	if err := r.skip(3); err != nil { // dwell, turnaround, cars
+-		return err
+-	}
+-	stops, err := r.count()
+-	if err != nil {
+-		return err
+-	}
+-	if err := r.skip(stops); err != nil {
+-		return err
+-	}
+-	if n.picks { // per stop 0 none stored, else 1 + their count (one each way at most), then those stations
+-		for k := 0; k < stops; k++ {
+-			c, err := r.u()
+-			if err != nil {
+-				return err
+-			}
+-			if c > 3 {
+-				n.unknown++
+-			} else if c > 1 {
+-				if err := r.skip(int(c) - 1); err != nil {
+-					return err
+-				}
+-			}
+-		}
+-	}
+-	if err := twWalkPath(r, n.spans); err != nil {
+-		return err
+-	}
+-	if n.spans {
+-		back, err := r.u()
+-		if err != nil {
+-			return err
+-		}
+-		if back == 1 {
+-			if err := r.each(func(int) error { return r.skip(1) }); err != nil {
+-				return err
+-			}
+-			return twWalkPath(r, true)
+-		}
+-	}
+-	return nil
+-}
+-
+-// twWalkPath reads a line's path: its count, then per entry the piece and direction, and with spans the track.
+-func twWalkPath(r *twTrackReader, spans bool) error {
+-	per := 1
+-	if spans {
+-		per = 2
+-	}
+-	return r.each(func(int) error { return r.skip(per) })
+-}
+diff --git a/trainworld_savecheck_test.go b/trainworld_savecheck_test.go
+index d93a5b8..8d1c10c 100644
+--- a/trainworld_savecheck_test.go
++++ b/trainworld_savecheck_test.go
+@@ -5,7 +5,6 @@ import (
+ 	"compress/gzip"
+ 	"encoding/binary"
+ 	"encoding/json"
+-	"math"
+ 	"os"
+ 	"path/filepath"
+ 	"regexp"
+@@ -16,183 +15,14 @@ import (
+ 
+ // ── a save as the game writes one ───────────────────────────────────────────
+ 
+-// twTrackW writes save.rs's encoding: varints, zigzag, strings.
+-type twTrackW struct{ b []byte }
++// The check reads no further than the network's first bytes.
++func twTrack() []byte { return []byte("TWT7 a network the server does not read") }
+ 
+-func (w *twTrackW) u(v uint64) *twTrackW {
+-	for v >= 0x80 {
+-		w.b = append(w.b, byte(v)|0x80)
+-		v >>= 7
+-	}
+-	w.b = append(w.b, byte(v))
+-	return w
+-}
+-func (w *twTrackW) i(v int64) *twTrackW    { return w.u(uint64(v<<1) ^ uint64(v>>63)) }
+-func (w *twTrackW) s(v string) *twTrackW   { w.u(uint64(len(v))); w.b = append(w.b, v...); return w }
+-func (w *twTrackW) tag(t string) *twTrackW { w.b = append(w.b, t...); return w }
+-
+-// twTrackParts is a small network: three nodes (two of them stations), two
+-// edges, one line, then the blocks in tail.
+-func twTrackParts(magic string, tail func(w *twTrackW)) []byte {
+-	w := &twTrackW{b: []byte(magic)}
+-	var f [8]byte
+-	binary.LittleEndian.PutUint64(f[:], math.Float64bits(-74.0))
+-	w.b = append(w.b, f[:]...)
+-	binary.LittleEndian.PutUint64(f[:], math.Float64bits(40.7))
+-	w.b = append(w.b, f[:]...)
+-	w.u(1)                                            // right-hand
+-	w.u(3)                                            // nodes
+-	w.i(1000).i(2000).i(0).u(2 | 4).u(8).s("Penn")    // a built station
+-	w.i(5000).i(0).i(1).u(0)                          // a plain node on level 1
+-	w.i(5000).i(-300).i(0).u(2).u(4).s("Jamaica")     // a planned station
+-	w.u(2)                                            // edges
+-	w.i(0).i(1).u(2 | 4).u(1).i(10).i(10).u(500).i(0) // 0-1, built, one PI
+-	w.i(1).i(1).u(1 | 8).u(0).u(1).i(3).i(4).i(1)     // 1-2, single track, drawn through one point
+-	w.u(1)                                            // lines
+-	w.s("Main").u(0xff0000).u(0).u(0).u(0).u(1).u(4).u(2).u(1).u(300).u(600).u(8)
+-	w.u(2).i(0).i(2)      // stops 0, 2
+-	w.u(2).i(0).i(1 << 1) // path: edge 0, then edge 1
+-	w.tag("LUI1").u(2).u(1).s("A")
+-	if tail != nil {
+-		tail(w)
+-	}
+-	return w.b
+-}
+-
+-func twTrack() []byte {
+-	return twTrackParts("TWT6", func(w *twTrackW) {
+-		w.tag("LHS1").u(1).u(0)
+-		w.tag("LRT1").u(1).u(0).u(1).u(2).u(3).u(0)
+-		w.tag("BLD1").u(1).s("Hall").u(2).i(1).i(2).i(3).i(4)
+-		w.tag("LBD1").u(1).i(3).u(1).i(4).u(1).i(5) // 1 built station, 1 built edge, 1 built line
+-		w.tag("LSL1").u(1).u(0).u(80)
+-		w.tag("LTW1").u(1).u(0).u(1)
+-		w.tag("LPS1").u(1).u(0).u(60)
+-	})
+-}
+-
+-// tw7 sets what twTrack7 writes: TWT7's body at a body level, with the parts a test breaks.
+-type tw7 struct {
+-	level     uint64 // the body level
+-	nodeFlags uint64 // the first node's flags (0)
+-	nodeLevel int64  // the first node's level (0)
+-	st2       uint64 // the second station's node, as a delta (2)
+-	plat2     uint64 // the second platform's station, as a delta (1)
+-	plat1     uint64 // the first platform's flags (2: on a track)
+-	tracks    uint64 // the first bundle's track count (2)
+-	end2      int64  // the first bundle's second end, as a delta from its first (1)
+-	join0     uint64 // the first track's joins, with the bundle's joins bit set (1)
+-	picks     uint64 // the second stop's stored picks (2: one station)
+-	sets      bool   // a line set
+-	both      bool   // the first station has a platform on each side (body level 3 up), which LPX1 needs
+-}
+-
+-func twTrack7Opts(level uint64) tw7 {
+-	return tw7{level: level, st2: 2, plat2: 1, plat1: 2, tracks: 2, end2: 1, join0: 1, picks: 2}
+-}
+-
+-// twTrack7 is a small TWT7 network as save.rs body writes it at body level o.level: three nodes, two stations with a
+-// platform each, two bundles (a double with joins and a single with a drawn-through point), one line, then the blocks in tail.
+-func twTrack7(o tw7, tail func(w *twTrackW)) []byte {
+-	w := &twTrackW{b: []byte("TWT7")}
+-	var f [8]byte
+-	binary.LittleEndian.PutUint64(f[:], math.Float64bits(-74.0))
+-	w.b = append(w.b, f[:]...)
+-	binary.LittleEndian.PutUint64(f[:], math.Float64bits(40.7))
+-	w.b = append(w.b, f[:]...)
+-	L := o.level
+-	w.u(L).u(2).u(1) // body level, frame, right-hand
+-	w.u(3)
+-	w.i(1000).i(2000).i(o.nodeLevel).u(o.nodeFlags)
+-	w.i(5000).i(0).i(1).u(0)
+-	w.i(5000).i(-300).i(0).u(0)
+-	w.u(2) // stations
+-	w.u(0).u(1).u(8)
+-	if L < 3 {
+-		w.u(300)
+-	}
+-	w.s("Penn")
+-	w.u(o.st2).u(0).u(4)
+-	if L < 3 {
+-		w.u(300)
+-	}
+-	w.s("Jamaica")
+-	if L >= 3 {
+-		if o.both {
+-			w.u(3) // platforms
+-		} else {
+-			w.u(2)
+-		}
+-		w.u(0).u(o.plat1)
+-		if o.plat1&2 != 0 {
+-			w.u(1).u(0).u(500) // bundle 1, slot 0, 500 mm along it
+-		}
+-		w.u(8)
+-		if o.both {
+-			w.u(0).u(1).u(8) // against the first station's axis, as long
+-		}
+-		w.u(o.plat2).u(0).u(8)
+-	}
+-	if o.sets {
+-		w.u(1).u(2).u(0).u(1)
+-	} else {
+-		w.u(0)
+-	}
+-	w.u(2) // bundles
+-	joined := L >= 4
+-	fl := uint64(1)
+-	if joined {
+-		fl |= 1 << 8
+-	}
+-	w.i(0).i(o.end2).u(fl).u(o.tracks)
+-	for k := uint64(0); k < o.tracks; k++ {
+-		w.u(1 | (k+1)%2<<5)
+-		if joined {
+-			j := uint64(0)
+-			if k == 0 {
+-				j = o.join0
+-				if L >= 7 {
+-					j |= 1 << 6
+-				}
+-			}
+-			w.u(j)
+-			if k == 0 && L >= 7 {
+-				w.u(5) // the link
+-			}
+-		}
+-	}
+-	w.u(1).i(10).i(10).u(500).i(0) // a PI
+-	w.i(1).i(1).u(1 | 4).u(1).u(3) // a single track, drawn through one point
+-	w.u(0).u(1).i(3).i(4).i(1)
+-	w.u(1) // lines
+-	w.s("Main").u(0xff0000).u(0).u(0).u(0).u(1).u(4).u(2).u(1).u(300).u(600).u(8)
+-	w.u(2).i(0).i(2) // stops
+-	if L >= 3 {
+-		w.u(1).u(o.picks)
+-		for k := uint64(1); k < o.picks && k < 4; k++ {
+-			w.u(0)
+-		}
+-	}
+-	w.u(2).i(0)
+-	if L >= 2 {
+-		w.u(1)
+-	}
+-	w.i(1 << 1)
+-	if L >= 2 {
+-		w.u(0)
+-	}
+-	if L >= 2 {
+-		w.u(1).u(2).i(0).i(2).u(1).i(0).u(1) // a kept return run
+-	}
+-	w.tag("LUI1").u(2).u(1).s("A")
+-	if tail != nil {
+-		tail(w)
+-	}
+-	return w.b
+-}
++// Any level: the server copies it and compares it, no more.
++const twTestLevel = 80
+ 
+ func twHeader(extra map[string]any) map[string]any {
+-	h := map[string]any{"game": "anitabuilder", "format": 1, "city": "nyc", "region": "northeast", "clock": 3*86400 + 7*3600, "cash": 9000, "level": twSaveLevel}
++	h := map[string]any{"game": "anitabuilder", "format": 1, "city": "nyc", "region": "northeast", "clock": 3*86400 + 7*3600, "cash": 9000, "level": twTestLevel}
+ 	for k, v := range extra {
+ 		if v == nil {
+ 			delete(h, k)
+@@ -231,9 +61,9 @@ func twSave(body string) []byte {
+ 	return twGz(twSaveRaw(twHeader(map[string]any{"note": body}), twTrack()))
+ }
+ 
+-// twNewerSave is whole but newer than this check reads (a higher save level).
++// twNewerSave is whole but of a format this check does not know.
+ func twNewerSave(body string) []byte {
+-	return twGz(twSaveRaw(twHeader(map[string]any{"note": body, "level": twSaveLevel + 1}), twTrack()))
++	return twGz(twSaveRaw(twHeader(map[string]any{"note": body, "format": twSaveFormat + 1}), twTrack()))
+ }
+ 
+ // twDamagedSave is a save cut short, as Safari's compressor left Jordan's.
+@@ -247,12 +77,7 @@ func twDamagedSave(body string) []byte {
+ func TestTwSaveCheckCases(t *testing.T) {
+ 	good := twSaveRaw(twHeader(nil), twTrack())
+ 	gzOf := func(b []byte) []byte { return twGz(b) }
+-	withTail := func(tail func(w *twTrackW)) []byte {
+-		return twGz(twSaveRaw(twHeader(nil), twTrackParts("TWT6", tail)))
+-	}
+ 	whole := gzOf(good)
+-	badLUI := twTrackParts("TWT6", nil)
+-	badLUI[bytes.LastIndex(badLUI, []byte("LUI1"))+5] = 3 // three symbols for one line
+ 	cases := []struct {
+ 		name   string
+ 		save   []byte
+@@ -261,15 +86,7 @@ func TestTwSaveCheckCases(t *testing.T) {
+ 	}{
+ 		{"a good save", whole, twVerdictOK, ""},
+ 		{"zero padding after the stream", append(append([]byte{}, whole...), 0, 0, 0, 0), twVerdictOK, ""},
+-		{"TWT4 and TWT5 networks", gzOf(twSaveRaw(twHeader(nil), twTrackParts("TWT4", nil))), twVerdictOK, ""},
+ 		{"no level (a save from before levels)", gzOf(twSaveRaw(twHeader(map[string]any{"level": nil}), twTrack())), twVerdictOK, ""},
+-		{"a planned bus route and LBS2", withTail(func(w *twTrackW) {
+-			w.tag("LBS2").u(1).u(0).u(0).u(2).i(1).i(1).u(0).i(2).i(2).u(1)
+-			w.tag("LBD1").u(1).i(3).u(1).i(4).u(0) // the bus line is planned: no line days
+-		}), twVerdictOK, ""},
+-		{"a damaged LBD1 block costs only the days", withTail(func(w *twTrackW) {
+-			w.tag("LBD1").u(7).i(3)
+-		}), twVerdictOK, ""},
+ 
+ 		{"truncated gzip", whole[:len(whole)-12], twVerdictBad, "truncated"},
+ 		{"bad CRC", flip(whole, len(whole)-8), twVerdictBad, "checksum"},
+@@ -291,215 +108,12 @@ func TestTwSaveCheckCases(t *testing.T) {
+ 		{"negative clock", gzOf(twSaveRaw(twHeader(map[string]any{"clock": -5}), twTrack())), twVerdictBad, "clock"},
+ 		{"no network", gzOf(twSaveRaw(twHeader(nil), nil)), twVerdictBad, "no network"},
+ 		{"not a network", gzOf(twSaveRaw(twHeader(nil), []byte("PNG and then some"))), twVerdictBad, "TWT"},
+-		{"network cut short", gzOf(good[:len(good)-40]), twVerdictBad, "network"},
+-		{"network shorter than its frame", gzOf(twSaveRaw(twHeader(nil), []byte("TWT6\x00\x01"))), twVerdictBad, "frame"},
+-		{"an edge to no node", gzOf(twSaveRaw(twHeader(nil), func() []byte {
+-			b := twTrackParts("TWT6", nil)
+-			i := bytes.Index(b, []byte("Jamaica")) + len("Jamaica") + 1 // the edge count, then edge 0's first end
+-			b[i] = 40                                                   // zigzag 20: node 20
+-			return b
+-		}())), twVerdictBad, "names no node"},
+-		{"LUI1 symbols not the lines", gzOf(twSaveRaw(twHeader(nil), badLUI)), twVerdictBad, "LUI1"},
+-		{"eras after the network", gzOf(twSaveRaw(twHeader(nil), append(append(twTrack(), "eras!"...), 5, 0, 0, 0, 'E', 'R', 'A', '2'))), twVerdictOK, ""},
+-		{"LWE1 with counts set by hand, settled rates and a kept line", withTail(func(w *twTrackW) {
+-			w.tag("LWE1").u(2).u(0).u(40).u(1).u(3).u(2).u(1).u(0).u(55).u(0)
+-			w.u(1).u(1).u(0).u(0x3f800000).u(0x3f000000).u(0).u(1).u(0).u(2).u(15).u(600).u(3)
+-		}), twVerdictOK, ""},
+-		{"LWE1 with counts and the headways stepped to", withTail(func(w *twTrackW) {
+-			w.tag("LWE1").u(1).u(0).u(40).u(2).u(3).u(2).u(1).u(600).u(900).u(1200).u(0)
+-		}), twVerdictOK, ""},
+-		{"LWE1 cut inside a line's headways", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(2).u(3).u(2).u(1).u(600) }), twVerdictBad, "LWE1"},
+-		{"LWE1 with weekends not settled", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(0).u(0) }), twVerdictOK, ""},
+-		{"LWE1 cut inside a line's counts", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(1).u(3) }), twVerdictBad, "LWE1"},
+-		{"LWE1 cut before the settled flag", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(0) }), twVerdictBad, "LWE1"},
+-		{"LWE1 cut inside the rates", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(0).u(1).u(1).u(0).u(1) }), twVerdictBad, "LWE1"},
+-		{"LWE1 cut inside the kept lines", withTail(func(w *twTrackW) { w.tag("LWE1").u(1).u(0).u(40).u(0).u(1).u(0).u(1).u(1).u(1).u(1).u(0) }), twVerdictBad, "LWE1"},
+-		{"LOS1 with two one-way stops on a line", withTail(func(w *twTrackW) {
+-			w.tag("LOS1").u(1).u(0).u(2).u(0).u(1).u(2).u(2)
+-		}), twVerdictOK, ""},
+-		{"LOS1 with no lines", withTail(func(w *twTrackW) { w.tag("LOS1").u(0) }), twVerdictOK, ""},
+-		{"LOS1 cut before the line count", withTail(func(w *twTrackW) { w.tag("LOS1") }), twVerdictBad, "LOS1"},
+-		{"LOS1 cut before a line's index", withTail(func(w *twTrackW) { w.tag("LOS1").u(1) }), twVerdictBad, "LOS1"},
+-		{"LOS1 cut before a line's stop count", withTail(func(w *twTrackW) { w.tag("LOS1").u(1).u(0) }), twVerdictBad, "LOS1"},
+-		{"LOS1 cut inside a stop", withTail(func(w *twTrackW) { w.tag("LOS1").u(1).u(0).u(2).u(0).u(1).u(2) }), twVerdictBad, "LOS1"},
+-		{"LOS1 cut before a stop's side", withTail(func(w *twTrackW) { w.tag("LOS1").u(1).u(0).u(1).u(0) }), twVerdictBad, "LOS1"},
+-		{"LOS1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LOS1").u(1).u(9).u(1).u(0).u(1) }), twVerdictBad, "LOS1"},
+-		{"LOS1 with a side past 2", withTail(func(w *twTrackW) { w.tag("LOS1").u(1).u(0).u(1).u(0).u(3) }), twVerdictBad, "LOS1"},
+-		{"LOS1 after LWE1", withTail(func(w *twTrackW) {
+-			w.tag("LWE1").u(1).u(0).u(40).u(0).u(0)
+-			w.tag("LOS1").u(1).u(0).u(1).u(0).u(2)
+-		}), twVerdictOK, ""},
+-		{"eras ERA3 after the network", gzOf(twSaveRaw(twHeader(nil), append(append(twTrack(), "eras!"...), 5, 0, 0, 0, 'E', 'R', 'A', '3'))), twVerdictOK, ""},
+-		{"LPD1 with four rows and no slots worked out", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(4).u(1).u(0).u(5).u(0).u(0)
+-		}), twVerdictOK, ""},
+-		{"LPD1 with a midday slot, rated lines and a kept line, after LOS1", withTail(func(w *twTrackW) {
+-			w.tag("LOS1").u(0)
+-			w.tag("LPD1").u(4).u(1).u(0).u(4)
+-			w.u(1).u(0).u(1).u(2).u(3).u(4).u(0).u(0).u(0).u(0) // the line's own midday and afternoon figures
+-			w.u(1)                                              // midday worked out
+-			w.u(1).u(0x3f800000).u(0x3f000000).u(0)             // one line: phase, split, pace
+-			w.u(2)                                              // two kinds of day
+-			w.u(1).u(0).u(0x41200000).u(0)                      // weekdays: one rated line (index, midday rate), no kept lines
+-			w.u(0).u(0)                                         // weekends: none of either
+-		}), twVerdictOK, ""},
+-		{"LPD1 with both slots and a kept line", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(5).u(0).u(0).u(3)
+-			w.u(1).u(0x3f800000).u(0x3f000000).u(0).u(0x3f800000).u(0x3f000000).u(0)
+-			w.u(1)
+-			w.u(1).u(0).u(0x41200000).u(0x41200000)
+-			w.u(1).u(0).u(1).u(600).u(7).u(2)
+-		}), twVerdictOK, ""},
+-		{"LPD1 cut before the game's rows", withTail(func(w *twTrackW) { w.tag("LPD1") }), twVerdictBad, "LPD1"},
+-		{"LPD1 cut inside a line's own rows", withTail(func(w *twTrackW) { w.tag("LPD1").u(4).u(2).u(0).u(5) }), twVerdictBad, "LPD1"},
+-		{"LPD1 cut inside the figures of a line of four rows", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(4).u(0).u(1).u(0).u(1).u(2).u(3)
+-		}), twVerdictBad, "LPD1"},
+-		{"LPD1 cut before the slot mask", withTail(func(w *twTrackW) { w.tag("LPD1").u(4).u(0).u(0) }), twVerdictBad, "LPD1"},
+-		{"LPD1 cut before the lines' phases", withTail(func(w *twTrackW) { w.tag("LPD1").u(4).u(0).u(0).u(1) }), twVerdictBad, "LPD1"},
+-		{"LPD1 cut inside a line's phase, split and pace", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(5).u(0).u(0).u(3).u(1).u(1).u(2).u(3).u(4).u(5)
+-		}), twVerdictBad, "LPD1"},
+-		{"LPD1 cut before the kinds of day", withTail(func(w *twTrackW) { w.tag("LPD1").u(4).u(0).u(0).u(1).u(1).u(1).u(2).u(3) }), twVerdictBad, "LPD1"},
+-		{"LPD1 cut inside the rated lines", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(5).u(0).u(0).u(3).u(0).u(1).u(1).u(0).u(1)
+-		}), twVerdictBad, "LPD1"},
+-		{"LPD1 cut inside the kept lines", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(4).u(0).u(0).u(1).u(0).u(1).u(0).u(1).u(0).u(1).u(600)
+-		}), twVerdictBad, "LPD1"},
+-		{"eras ERA4 after the network", gzOf(twSaveRaw(twHeader(nil), append(append(twTrack(), "eras!"...), 5, 0, 0, 0, 'E', 'R', 'A', '4'))), twVerdictOK, ""},
+-		{"LHR1 with the game's hours only", withTail(func(w *twTrackW) { w.tag("LHR1").u(6).u(10).u(16).u(19).u(22).u(0) }), twVerdictOK, ""},
+-		{"LHR1 with a line's own hours, after LPD1", withTail(func(w *twTrackW) {
+-			w.tag("LPD1").u(3).u(0).u(0).u(0)
+-			w.tag("LHR1").u(6).u(10).u(16).u(19).u(22).u(1).u(0).u(5).u(9).u(15).u(20).u(23)
+-		}), twVerdictOK, ""},
+-		{"LHR1 cut before the game's hours", withTail(func(w *twTrackW) { w.tag("LHR1") }), twVerdictBad, "LHR1"},
+-		{"LHR1 cut inside the game's hours", withTail(func(w *twTrackW) { w.tag("LHR1").u(6).u(10).u(16) }), twVerdictBad, "LHR1"},
+-		{"LHR1 cut before the line count", withTail(func(w *twTrackW) { w.tag("LHR1").u(6).u(10).u(16).u(19).u(22) }), twVerdictBad, "LHR1"},
+-		{"LHR1 cut inside a line's five", withTail(func(w *twTrackW) {
+-			w.tag("LHR1").u(6).u(10).u(16).u(19).u(22).u(1).u(0).u(5).u(9)
+-		}), twVerdictBad, "LHR1"},
+-		{"LFZ1 with two zoned stations, after LHR1", withTail(func(w *twTrackW) {
+-			w.tag("LHR1").u(6).u(10).u(16).u(19).u(22).u(0)
+-			w.tag("LFZ1").u(2).u(0).u(2).u(2).u(3<<8 | 2)
+-		}), twVerdictOK, ""},
+-		{"LFZ1 cut before the count", withTail(func(w *twTrackW) { w.tag("LFZ1") }), twVerdictBad, "LFZ1"},
+-		{"LFZ1 cut before a station's code", withTail(func(w *twTrackW) { w.tag("LFZ1").u(1).u(0) }), twVerdictBad, "LFZ1"},
+-		{"LFZ1 cut before the second station", withTail(func(w *twTrackW) { w.tag("LFZ1").u(2).u(0).u(2) }), twVerdictBad, "LFZ1"},
+-		{"LFZ1 naming a node that is not there", withTail(func(w *twTrackW) { w.tag("LFZ1").u(1).u(3).u(2) }), twVerdictBad, "LFZ1"},
+-		{"LSN1 and LFD1 after LFZ1", withTail(func(w *twTrackW) {
+-			w.tag("LHR1").u(6).u(10).u(16).u(19).u(22).u(0)
+-			w.tag("LFZ1").u(1).u(0).u(2)
+-			w.tag("LSN1").u(1).u(1).s("Union")
+-			w.tag("LFD1").u(2).u(0).u(1)
+-		}), twVerdictOK, ""},
+-		{"LSN1 naming a node that is not there", withTail(func(w *twTrackW) { w.tag("LSN1").u(1).u(3).s("x") }), twVerdictBad, "LSN1"},
+-		{"LSN1 cut before the name", withTail(func(w *twTrackW) { w.tag("LSN1").u(1).u(0) }), twVerdictBad, "LSN1"},
+-		{"LFD1 cut before the second line", withTail(func(w *twTrackW) { w.tag("LFD1").u(2).u(0) }), twVerdictBad, "LFD1"},
+-		{"LGN1 after LFD1, two groups in others", withTail(func(w *twTrackW) {
+-			w.tag("LFD1").u(1).u(0)
+-			w.tag("LGN1").u(2).u(1).u(2).s("Lexington").s("").u(0).u(2).u(3).s("").s("IRT").u(0xee352e + 1)
+-		}), twVerdictOK, ""},
+-		{"LGN1 cut before the outer group's bullet", withTail(func(w *twTrackW) { w.tag("LGN1").u(1).u(1).u(2).s("x") }), twVerdictBad, "LGN1"},
+-		{"LRA1 after LGN1, two ramped edges", withTail(func(w *twTrackW) {
+-			w.tag("LGN1").u(1).u(1).u(2).s("Lexington").s("").u(0)
+-			w.tag("LRA1").u(2).u(0).u(200).u(1).u(400)
+-		}), twVerdictOK, ""},
+-		{"LRA1 cut before the second edge's metres", withTail(func(w *twTrackW) { w.tag("LRA1").u(2).u(0).u(200).u(1) }), twVerdictBad, "LRA1"},
+-		{"LRA1 cut before the count", withTail(func(w *twTrackW) { w.tag("LRA1") }), twVerdictBad, "LRA1"},
+-		{"LRA1 naming an edge that is not there", withTail(func(w *twTrackW) { w.tag("LRA1").u(1).u(2).u(200) }), twVerdictBad, "LRA1"},
+-		{"LWP1 after LRA1, one line with two slots", withTail(func(w *twTrackW) {
+-			w.tag("LRA1").u(1).u(0).u(200)
+-			w.tag("LWP1").u(0b101).u(1).u(0).u(1).u(2).u(3).u(4).u(5).u(6)
+-		}), twVerdictOK, ""},
+-		{"LWP1 with no line running other rates", withTail(func(w *twTrackW) { w.tag("LWP1").u(0b1).u(0) }), twVerdictOK, ""},
+-		{"LWP1 cut before the mask", withTail(func(w *twTrackW) { w.tag("LWP1") }), twVerdictBad, "LWP1"},
+-		{"LWP1 cut before the line count", withTail(func(w *twTrackW) { w.tag("LWP1").u(1) }), twVerdictBad, "LWP1"},
+-		{"LWP1 cut inside a line's values", withTail(func(w *twTrackW) { w.tag("LWP1").u(0b11).u(1).u(0).u(1).u(2).u(3).u(4) }), twVerdictBad, "LWP1"},
+-		{"LWP1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LWP1").u(1).u(1).u(1).u(1).u(1).u(1) }), twVerdictBad, "LWP1"},
+-		{"LFB1 after LWP1, two ferry lines' boats", withTail(func(w *twTrackW) {
+-			w.tag("LWP1").u(0b1).u(0)
+-			w.tag("LFB1").u(2).u(0).u(0).u(0).u(2)
+-		}), twVerdictOK, ""},
+-		{"LFB1 cut before the second line's boat", withTail(func(w *twTrackW) { w.tag("LFB1").u(2).u(0).u(0).u(0) }), twVerdictBad, "LFB1"},
+-		{"LFB1 cut before the count", withTail(func(w *twTrackW) { w.tag("LFB1") }), twVerdictBad, "LFB1"},
+-		{"LFB1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LFB1").u(1).u(1).u(0) }), twVerdictBad, "LFB1"},
+-		{"LBR1 after LFB1, two BRT lines", withTail(func(w *twTrackW) {
+-			w.tag("LWP1").u(0b1).u(0)
+-			w.tag("LFB1").u(0)
+-			w.tag("LBR1").u(2).u(0).u(0)
+-		}), twVerdictOK, ""},
+-		{"LBR1 cut inside the list", withTail(func(w *twTrackW) { w.tag("LBR1").u(2).u(0) }), twVerdictBad, "LBR1"},
+-		{"LBR1 cut before the count", withTail(func(w *twTrackW) { w.tag("LBR1") }), twVerdictBad, "LBR1"},
+-		{"LBR1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LBR1").u(1).u(1) }), twVerdictBad, "LBR1"},
+-		{"LBT1 and LBQ1 after LBR1", withTail(func(w *twTrackW) {
+-			w.tag("LWP1").u(0b1).u(0)
+-			w.tag("LFB1").u(0)
+-			w.tag("LBR1").u(1).u(0)
+-			w.tag("LBT1").u(1).u(0).u(1078530011)
+-			w.tag("LBQ1").u(1).u(0)
+-		}), twVerdictOK, ""},
+-		{"LBT1 cut before the heading", withTail(func(w *twTrackW) { w.tag("LBT1").u(1).u(0) }), twVerdictBad, "LBT1"},
+-		{"LBT1 cut before the count", withTail(func(w *twTrackW) { w.tag("LBT1") }), twVerdictBad, "LBT1"},
+-		{"LBT1 naming a node that is not there", withTail(func(w *twTrackW) { w.tag("LBT1").u(1).u(100000).u(0) }), twVerdictBad, "LBT1"},
+-		{"LBQ1 cut inside the list", withTail(func(w *twTrackW) { w.tag("LBQ1").u(2).u(0) }), twVerdictBad, "LBQ1"},
+-		{"LBQ1 cut before the count", withTail(func(w *twTrackW) { w.tag("LBQ1") }), twVerdictBad, "LBQ1"},
+-		{"LBQ1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LBQ1").u(1).u(1) }), twVerdictBad, "LBQ1"},
+-		{"LBO1 after LBQ1", withTail(func(w *twTrackW) {
+-			w.tag("LWP1").u(0b1).u(0)
+-			w.tag("LFB1").u(0)
+-			w.tag("LBR1").u(1).u(0)
+-			w.tag("LBT1").u(1).u(0).u(1078530011)
+-			w.tag("LBQ1").u(1).u(0)
+-			w.tag("LBO1").u(1).u(0).u(2).u(0).u(1).u(2).u(2)
+-		}), twVerdictOK, ""},
+-		{"LBE1 after LBO1", withTail(func(w *twTrackW) {
+-			w.tag("LBE1").u(1).u(0).u(2).i(5).i(-3).i(1).i(1)
+-		}), twVerdictOK, ""},
+-		{"LBK1 and LAP1 after LBE1", withTail(func(w *twTrackW) {
+-			w.tag("LBE1").u(1).u(0).u(2).i(5).i(-3).i(1).i(1)
+-			w.tag("LBK1").u(2).i(10).i(20).s("Elm St").u(2).u(0).u(0).u(1).u(1).i(5).i(5).s("").u(1).u(0).u(2)
+-			w.tag("LAP1").u(1).u(0).u(2)
+-		}), twVerdictOK, ""},
+-		{"LBK1 alone", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("").u(0) }), twVerdictOK, ""},
+-		{"LBK1 cut inside the connections", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(2).u(0).u(0) }), twVerdictBad, "LBK1"},
+-		{"LBK1 linking a node that is no station", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(1).u(0).u(1) }), twVerdictBad, "LBK1"},
+-		{"LBK1 linking a node that is not there", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(1).u(0).u(9) }), twVerdictBad, "LBK1"},
+-		{"LBK1 linking a kept stop that is not there", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(1).u(1).u(1) }), twVerdictBad, "LBK1"},
+-		{"LBK1 linking itself", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(1).u(1).u(0) }), twVerdictBad, "LBK1"},
+-		{"LBK1 with a kind that is neither", withTail(func(w *twTrackW) { w.tag("LBK1").u(1).i(10).i(20).s("A").u(1).u(2).u(0) }), twVerdictBad, "LBK1"},
+-		{"LAF1 after LAP1", withTail(func(w *twTrackW) {
+-			w.tag("LAP1").u(0)
+-			w.tag("LAF1").u(2).u(0).u(3)
+-		}), twVerdictOK, ""},
+-		{"LAF1 cut inside the indexes", withTail(func(w *twTrackW) { w.tag("LAF1").u(2).u(0) }), twVerdictBad, "LAF1"},
+-		{"LOF1 after LAF1", withTail(func(w *twTrackW) {
+-			w.tag("LAF1").u(1).u(0)
+-			w.tag("LOF1").u(2).u(0).u(1).u(1065353216).u(1).u(2).u(3212836864)
+-		}), twVerdictOK, ""},
+-		{"LOF1 with a weekend row", withTail(func(w *twTrackW) {
+-			w.tag("LAF1").u(1).u(0)
+-			w.tag("LOF1").u(2).u(0).u(1).u(1065353216).u(1).u(6).u(3212836864).u(1065353216)
+-		}), twVerdictOK, ""},
+-		{"LOF1 cut inside a weekend row's phase", withTail(func(w *twTrackW) { w.tag("LOF1").u(1).u(0).u(6).u(1065353216) }), twVerdictBad, "LOF1"},
+-		{"LOF1 cut inside a row", withTail(func(w *twTrackW) { w.tag("LOF1").u(2).u(0).u(1).u(1065353216).u(1) }), twVerdictBad, "LOF1"},
+-		{"LAP1 cut inside a pair", withTail(func(w *twTrackW) { w.tag("LAP1").u(1).u(0) }), twVerdictBad, "LAP1"},
+-		{"LAP1 naming a node that is no station", withTail(func(w *twTrackW) { w.tag("LAP1").u(1).u(0).u(1) }), twVerdictBad, "LAP1"},
+-		{"LAP1 naming a node that is not there", withTail(func(w *twTrackW) { w.tag("LAP1").u(1).u(0).u(7) }), twVerdictBad, "LAP1"},
+-		{"LBE1 cut inside the stops", withTail(func(w *twTrackW) { w.tag("LBE1").u(1).u(0).u(2).i(5).i(-3).i(1) }), twVerdictBad, "LBE1"},
+-		{"LBE1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LBE1").u(1).u(1).u(0) }), twVerdictBad, "LBE1"},
+-		{"LBO1 cut inside a line", withTail(func(w *twTrackW) { w.tag("LBO1").u(1).u(0).u(2).u(0).u(1) }), twVerdictBad, "LBO1"},
+-		{"LBO1 cut before the count", withTail(func(w *twTrackW) { w.tag("LBO1") }), twVerdictBad, "LBO1"},
+-		{"LBO1 naming a line that is not there", withTail(func(w *twTrackW) { w.tag("LBO1").u(1).u(1).u(1).u(0).u(1) }), twVerdictBad, "LBO1"},
+-		{"LBO1 with a kind that is neither", withTail(func(w *twTrackW) { w.tag("LBO1").u(1).u(0).u(1).u(0).u(3) }), twVerdictBad, "LBO1"},
+-		{"a save of the level before", gzOf(twSaveRaw(twHeader(map[string]any{"level": twSaveLevel - 1}), twTrack())), twVerdictOK, ""},
+-		{"LTW1 of an unknown kind", withTail(func(w *twTrackW) { w.tag("LTW1").u(1).u(0).u(9) }), twVerdictBad, "LTW1"},
++		{"a level that is not whole", gzOf(twSaveRaw(twHeader(map[string]any{"level": 1.5}), twTrack())), twVerdictBad, "level"},
+ 
+ 		{"a newer save format", gzOf(twSaveRaw(twHeader(map[string]any{"format": 2}), []byte("TWT9 whatever comes"))), twVerdictNew, "format 2"},
+-		{"a newer save level", gzOf(twSaveRaw(twHeader(map[string]any{"level": twSaveLevel + 3}), []byte("TWT6 bytes this check cannot read"))), twVerdictNew, "level"},
+-		{"a retired network", gzOf(twSaveRaw(twHeader(nil), []byte("TWT3 old bytes"))), twVerdictNew, "retired"},
+-		{"a newer network", gzOf(twSaveRaw(twHeader(nil), []byte("TWT8 new bytes"))), twVerdictNew, "TWT8"},
+-		{"a block this check does not know", withTail(func(w *twTrackW) { w.tag("LZZ9").u(3) }), twVerdictNew, "does not read"},
++		{"a newer magic", gzOf(append([]byte("TWG2"), "whatever comes"...)), twVerdictNew, "TWG2"},
++		{"a retired network", gzOf(twSaveRaw(twHeader(nil), []byte("TWT3 old bytes"))), twVerdictOK, ""},
++		{"a newer network", gzOf(twSaveRaw(twHeader(nil), []byte("TWT8 new bytes"))), twVerdictOK, ""},
+ 	}
+ 	for _, c := range cases {
+ 		v := twCheckGameSave(c.save)
+@@ -507,7 +121,7 @@ func TestTwSaveCheckCases(t *testing.T) {
+ 			t.Errorf("%s: %+v, want %s (%q)", c.name, v, c.status, c.reason)
+ 		}
+ 	}
+-	if v := twCheckGameSave(whole); v.Day != 3 || v.Track != "TWT6" || v.Level != twSaveLevel || v.RawBytes != int64(len(good)) {
++	if v := twCheckGameSave(whole); v.Day != 3 || v.Track != "TWT7" || v.Level != twTestLevel || v.RawBytes != int64(len(good)) {
+ 		t.Errorf("good save's facts: %+v", v)
+ 	}
+ }
+@@ -533,13 +147,13 @@ func TestTwSaveCheckUnpackLimit(t *testing.T) {
+ 	}
+ }
+ 
+-// The real saves in the maps repo (Anita's own, no player's) read to their end,
++// The real saves in the maps repo (Anita's own, no player's) are intact,
+ // and cut or damaged copies of them do not pass. Skipped where the repo is not
+ // beside this one.
+ func TestTwSaveCheckRealSaves(t *testing.T) {
+ 	var files []string
+ 	pats := []string{"../maps/trainworld/*.save", "../maps/trainworld/checks/fixtures/*.save"}
+-	// TW_SAVE_FILES: more patterns, separated by ";" (resaved TWT7 files outside the repo, say)
++	// TW_SAVE_FILES: more patterns, separated by ";" (saves outside the repo)
+ 	if more := os.Getenv("TW_SAVE_FILES"); more != "" {
+ 		pats = append(pats, strings.Split(more, ";")...)
+ 	}
+@@ -574,246 +188,18 @@ func TestTwSaveCheckRealSaves(t *testing.T) {
+ 				t.Errorf("%s with byte %d changed: %+v", name, at, v)
+ 			}
+ 		}
+-		// whole gzip around a network cut short: only the structural read catches it
+-		zr, _ := gzip.NewReader(bytes.NewReader(b))
+-		var raw bytes.Buffer
+-		raw.ReadFrom(zr)
+-		r := raw.Bytes()
+-		n := int(binary.LittleEndian.Uint32(r[4:8]))
+-		track := r[8+n:]
+-		// cut inside the base network: damaged. Cut near the end, the cut can land in the
+-		// trains' eras after the last block, which read as bytes the decoder leaves
+-		// (unverified: kept, never pinned)
+-		if v := twCheckGameSave(twGz(r[:8+n+len(track)/2])); v.Status != twVerdictBad {
+-			t.Errorf("%s with its network cut to half: %+v", name, v)
+-		}
+-		// (a small network can be cut exactly between two blocks, which is a whole save)
+-		if v := twCheckGameSave(twGz(r[:8+n+len(track)*9/10])); v.Status == twVerdictOK && len(track) > 1000 {
+-			t.Errorf("%s with its network cut to 9/10: %+v", name, v)
+-		}
+ 	}
+ }
+ 
+-// When the game raises its save level or adds a block, this check must learn
+-// them, or every new save is "unverified" and no recovery copy moves on. Every
+-// other number it copies from the game is compared too: a range the game widens
+-// without a new save level (T-4866: track levels -30 to +30, T-4711) would make
+-// its saves "corrupt" here, refused as damaged.
+-func TestTwSaveCheckFollowsTheGame(t *testing.T) {
+-	// TW_SAVE_RS points at another save.rs (a game tree not yet landed in maps)
+-	path := os.Getenv("TW_SAVE_RS")
+-	if path == "" {
+-		path = "../maps/trainworld/sim/src/track/save.rs"
+-	}
+-	src, err := os.ReadFile(path)
++// The two marks the check does know are the game's (saveFile.ts).
++func TestTwSaveMagicAndFormatFollowTheGame(t *testing.T) {
++	src, err := os.ReadFile("../maps/trainworld/app/src/workers/saveFile.ts")
+ 	if err != nil {
+ 		t.Skip("no maps repo beside this one")
+ 	}
+-	m := regexp.MustCompile(`pub const LEVEL: u32 = (\d+);`).FindSubmatch(src)
+-	if m == nil {
+-		t.Fatal("save.rs has no LEVEL")
+-	}
+-	if level, _ := strconv.Atoi(string(m[1])); level != twSaveLevel {
+-		t.Errorf("save.rs LEVEL is %d, twSaveLevel %d: teach twWalkTrack what changed, then raise it", level, twSaveLevel)
+-	}
+-	bm := regexp.MustCompile(`pub const BLOCKS:[^=]*= \[([^\]]*)\]`).FindSubmatch(src)
+-	if bm == nil {
+-		t.Fatal("save.rs has no BLOCKS")
+-	}
+-	var blocks []string
+-	for _, q := range regexp.MustCompile(`b"(\w{4})"`).FindAllSubmatch(bm[1], -1) {
+-		blocks = append(blocks, string(q[1]))
+-	}
+-	if strings.Join(blocks, " ") != strings.Join(twTrackBlocks, " ") {
+-		t.Errorf("save.rs BLOCKS %v, twTrackBlocks %v", blocks, twTrackBlocks)
+-	}
+-	dir := filepath.Dir(path)
+-	for _, c := range []struct {
+-		file, name string
+-		ours       int
+-	}{
+-		{"save.rs", "BODY_LEVEL", twMaxBodyLevel},
+-		{"tracks.rs", "MAX_TRACKS", twMaxTracks},
+-		{"params.rs", "TRACK_KINDS", twTrackKinds},
+-		{"params.rs", "SLOTS", twSlots},
+-		{"params.rs", "MIN_LEVEL", twMinLevel},
+-		{"params.rs", "MAX_LEVEL", twMaxLevel},
+-		{"net.rs", "DAY_UNKNOWN", twDayUnknown},
+-		{"params.rs", "DAY_ROWS", twDayRows},
+-	} {
+-		src, err := os.ReadFile(filepath.Join(dir, c.file))
+-		if err != nil {
+-			t.Errorf("%s: %v", c.file, err)
+-			continue
+-		}
+-		m := regexp.MustCompile(`(?m)^pub const ` + c.name + `: [^=]+= (-?\d+);`).FindSubmatch(src)
+-		if m == nil {
+-			t.Errorf("%s has no %s", c.file, c.name)
+-			continue
+-		}
+-		if v, _ := strconv.Atoi(string(m[1])); v != c.ours {
+-			t.Errorf("%s %s is %d, this check's copy %d: teach the walk what it allows, then change the copy", c.file, c.name, v, c.ours)
+-		}
+-	}
+-}
+-
+-// TWT7 (the track rework's network, T-4026): every body level reads whole, a body level the check does not know is
+-// unverified, and the parts a layout depends on are checked.
+-func TestTwSaveCheckTwt7(t *testing.T) {
+-	save := func(track []byte) []byte { return twGz(twSaveRaw(twHeader(nil), track)) }
+-	with := func(level uint64, f func(o *tw7)) []byte {
+-		o := twTrack7Opts(level)
+-		if f != nil {
+-			f(&o)
+-		}
+-		return save(twTrack7(o, nil))
+-	}
+-	lbn := func(w *twTrackW) { w.tag("LBN1").u(2).u(1).u(0).u(0).u(1).u(1).u(0) }
+-	// after LBN1 as the game writes them: a moved train (line, run, with another, kind of day, key, seconds' f32 bits)
+-	// and auto-space on line 0; station node 2 joined to node 0's station; node 0's extra platforms across it and on
+-	// bundle 1's second track
+-	secs := uint64(math.Float32bits(30))
+-	move := func(line, run, with, row uint64, key float64, s uint64) func(w *twTrackW) {
+-		return func(w *twTrackW) {
+-			lbn(w)
+-			w.tag("LMV1").u(1).u(line).u(run).u(with).u(row).u(math.Float64bits(key)).u(s).u(1).u(0)
++	for pat, want := range map[string]string{`SAVE_MAGIC = ['"](\w+)['"]`: twSaveMagic, `SAVE_FORMAT = (\d+)`: strconv.Itoa(twSaveFormat)} {
++		if m := regexp.MustCompile(pat).FindSubmatch(src); m == nil || string(m[1]) != want {
++			t.Errorf("saveFile.ts %s: %q, this check has %q", pat, m, want)
+ 		}
+ 	}
+-	lsj := func(i, f uint64) func(w *twTrackW) {
+-		return func(w *twTrackW) { lbn(w); w.tag("LSJ1").u(1).u(i).u(f) }
+-	}
+-	lpf := func(line uint64, picks ...[3]uint64) func(w *twTrackW) {
+-		return func(w *twTrackW) {
+-			lbn(w)
+-			w.tag("LPF1").u(1).u(line).u(uint64(len(picks)))
+-			for _, p := range picks {
+-				w.u(p[0]).u(p[1]).u(p[2])
+-			}
+-		}
+-	}
+-	lpx := func(node uint64, places ...[3]uint64) func(w *twTrackW) {
+-		return func(w *twTrackW) {
+-			lbn(w)
+-			w.tag("LPX1").u(1).u(node).u(uint64(len(places)))
+-			for _, p := range places {
+-				w.u(p[0]).u(p[1]).u(p[2])
+-			}
+-		}
+-	}
+-	both := twTrack7Opts(7)
+-	both.both = true
+-	tail := func(o tw7, f func(w *twTrackW)) []byte { return save(twTrack7(o, f)) }
+-	across, second := [3]uint64{0, 2, 0}, [3]uint64{1, 1, 700}
+-	cases := []struct {
+-		name   string
+-		save   []byte
+-		status string
+-		reason string
+-	}{
+-		{"body level 1", with(1, nil), twVerdictOK, ""},
+-		{"body level 2", with(2, nil), twVerdictOK, ""},
+-		{"body level 3", with(3, nil), twVerdictOK, ""},
+-		{"body level 4, joins", with(4, nil), twVerdictOK, ""},
+-		{"body level 5", with(5, nil), twVerdictOK, ""},
+-		{"body level 6", with(6, nil), twVerdictOK, ""},
+-		{"body level 7, a link", with(7, nil), twVerdictOK, ""},
+-		{"LBN1 after the blocks", save(twTrack7(twTrack7Opts(7), lbn)), twVerdictOK, ""},
+-		{"LBN1 cut inside a bundle", save(twTrack7(twTrack7Opts(7), func(w *twTrackW) { w.tag("LBN1").u(1).u(2).u(0).u(0) })), twVerdictBad, "LBN1"},
+-		{"LBN1 cut before the count", save(twTrack7(twTrack7Opts(7), func(w *twTrackW) { w.tag("LBN1") })), twVerdictBad, "LBN1"},
+-		{"LBN1 after LOF1", save(twTrack7(twTrack7Opts(7), func(w *twTrackW) {
+-			w.tag("LOF1").u(1).u(0).u(1).u(1065353216)
+-			lbn(w)
+-		})), twVerdictOK, ""},
+-		{"a stored pick of both stations", with(7, func(o *tw7) { o.picks = 3 }), twVerdictOK, ""},
+-		{"stored picks past 2 are a newer game's", with(7, func(o *tw7) { o.picks = 4 }), twVerdictNew, "does not read"},
+-		{"a platform beside the node, not on a track", with(7, func(o *tw7) { o.plat1 = 0 }), twVerdictOK, ""},
+-		{"a platform's later-stage field is read past", with(7, func(o *tw7) { o.plat1 = 2 | 4 }), twVerdictBad, "network"}, // the field's bytes are not there
+-		{"a track's later-stage bit is unread", with(7, func(o *tw7) { o.join0 = 1 << 8 }), twVerdictNew, "does not read"},
+-		{"a join bit of body level 6 is unread at 5", with(5, func(o *tw7) { o.join0 = 1 << 5 }), twVerdictNew, "does not read"},
+-		{"a join bit of body level 6 is read at 6", with(6, func(o *tw7) { o.join0 = 1 << 5 }), twVerdictOK, ""},
+-		{"a node flag no build writes is unread", with(7, func(o *tw7) { o.nodeFlags = 2 }), twVerdictNew, "does not read"},
+-		{"a line set is unread", with(7, func(o *tw7) { o.sets = true }), twVerdictNew, "does not read"},
+-		{"body level 8 is a newer layout", with(8, nil), twVerdictNew, "body level 8"},
+-		{"a bundle to no node", with(7, func(o *tw7) { o.end2 = 20 }), twVerdictBad, "names no node"},
+-		{"a bundle from a node to itself", with(7, func(o *tw7) { o.end2 = 0 }), twVerdictBad, "itself"},
+-		{"a bundle of no tracks", with(7, func(o *tw7) { o.tracks = 0 }), twVerdictBad, "0 tracks"},
+-		{"a bundle of 17 tracks", with(7, func(o *tw7) { o.tracks = 17 }), twVerdictBad, "17 tracks"},
+-		{"a bundle of 16 tracks", with(7, func(o *tw7) { o.tracks = 16 }), twVerdictOK, ""},
+-		{"a station on a node that is not there", with(7, func(o *tw7) { o.st2 = 3 }), twVerdictBad, "station"},
+-		{"a platform of a station that is not there", with(7, func(o *tw7) { o.plat2 = 2 }), twVerdictBad, "platform"},
+-		{"a platform in the same station twice", with(7, func(o *tw7) { o.plat2 = 0; o.plat1 = 0 }), twVerdictNew, "does not read"},
+-		{"a node on level -20 (T-4866, as a Helsinki save has)", with(7, func(o *tw7) { o.nodeLevel = -20 }), twVerdictOK, ""},
+-		{"a node on level 30", with(7, func(o *tw7) { o.nodeLevel = 30 }), twVerdictOK, ""},
+-		{"a node on level 31", with(7, func(o *tw7) { o.nodeLevel = 31 }), twVerdictBad, "level"},
+-		{"a moved train after LBN1", tail(both, move(0, 1, 1, 1, 3600, secs)), twVerdictOK, ""},
+-		{"auto-space alone", tail(both, func(w *twTrackW) { lbn(w); w.tag("LMV1").u(0).u(1).u(0) }), twVerdictOK, ""},
+-		{"a moved train on a line not there", tail(both, move(1, 0, 0, 0, 3600, secs)), twVerdictBad, "LMV1"},
+-		{"a moved train on run 2", tail(both, move(0, 2, 0, 0, 3600, secs)), twVerdictBad, "LMV1"},
+-		{"a move with another of kind 2", tail(both, move(0, 0, 2, 0, 3600, secs)), twVerdictBad, "LMV1"},
+-		{"a move on a third kind of day", tail(both, move(0, 0, 0, 2, 3600, secs)), twVerdictBad, "LMV1"},
+-		{"a move keyed past a day", tail(both, move(0, 0, 0, 0, 86401, secs)), twVerdictBad, "LMV1"},
+-		{"a move keyed NaN", tail(both, move(0, 0, 0, 0, math.NaN(), secs)), twVerdictBad, "LMV1"},
+-		{"a move of infinite seconds", tail(both, move(0, 0, 0, 0, 3600, uint64(math.Float32bits(float32(math.Inf(1)))))), twVerdictBad, "LMV1"},
+-		{"a move's seconds past f32 bits", tail(both, move(0, 0, 0, 0, 3600, 1<<32)), twVerdictBad, "LMV1"},
+-		{"auto-space on a line not there", tail(both, func(w *twTrackW) { lbn(w); w.tag("LMV1").u(0).u(1).u(1) }), twVerdictBad, "LMV1"},
+-		{"LMV1 cut inside a move", tail(both, func(w *twTrackW) { lbn(w); w.tag("LMV1").u(1).u(0).u(0) }), twVerdictBad, "LMV1"},
+-		{"LMV1 before LBN1 leaves LBN1 unread", tail(both, func(w *twTrackW) { w.tag("LMV1").u(0).u(1).u(0); lbn(w) }), twVerdictNew, "does not read"},
+-		{"a station's second stop node", tail(both, lsj(2, 0)), twVerdictOK, ""},
+-		{"a stop node joined to a plain node", tail(both, lsj(2, 1)), twVerdictNew, "does not read"},
+-		{"a plain node joined to a station", tail(both, lsj(1, 0)), twVerdictNew, "does not read"},
+-		{"a stop node joined to itself", tail(both, lsj(0, 0)), twVerdictNew, "does not read"},
+-		{"a stop node not there", tail(both, lsj(7, 0)), twVerdictNew, "does not read"},
+-		{"LSJ1 cut inside a pair", tail(both, func(w *twTrackW) { lbn(w); w.tag("LSJ1").u(1).u(2) }), twVerdictBad, "LSJ1"},
+-		{"extra platforms", tail(both, lpx(0, across, second)), twVerdictOK, ""},
+-		{"extra platforms after the others", tail(both, func(w *twTrackW) {
+-			move(0, 1, 1, 1, 3600, secs)(w)
+-			w.tag("LSJ1").u(1).u(2).u(0)
+-			w.tag("LPX1").u(1).u(0).u(1).u(1).u(1).u(700)
+-		}), twVerdictOK, ""},
+-		{"extra platforms at a station with one side", tail(twTrack7Opts(7), lpx(0, across)), twVerdictNew, "does not read"},
+-		{"extra platforms at a plain node", tail(both, lpx(1, across)), twVerdictNew, "does not read"},
+-		{"an extra platform on a track not there", tail(both, lpx(0, [3]uint64{2, 1, 0})), twVerdictNew, "does not read"},
+-		{"an extra platform on a bundle not there", tail(both, lpx(0, [3]uint64{3, 0, 0})), twVerdictNew, "does not read"},
+-		{"no extra platform", tail(both, lpx(0)), twVerdictNew, "does not read"},
+-		{"LPX1 cut inside a place", tail(both, func(w *twTrackW) { lbn(w); w.tag("LPX1").u(1).u(0).u(1).u(1) }), twVerdictBad, "LPX1"},
+-		{"a line's platform picks (T-4771)", tail(both, lpf(0, [3]uint64{0, 0, 1}, [3]uint64{1, 1, 0})), twVerdictOK, ""},
+-		{"picks after the extra platforms", tail(both, func(w *twTrackW) {
+-			lpx(0, across, second)(w)
+-			w.tag("LPF1").u(1).u(0).u(1).u(0).u(1).u(0)
+-		}), twVerdictOK, ""},
+-		{"picks of a line not there", tail(both, lpf(1, [3]uint64{0, 0, 0})), twVerdictBad, "LPF1"},
+-		{"a pick on side 2", tail(both, lpf(0, [3]uint64{0, 2, 0})), twVerdictNew, "does not read"},
+-		{"LPF1 cut inside a pick", tail(both, func(w *twTrackW) { lbn(w); w.tag("LPF1").u(1).u(0).u(1).u(0).u(1) }), twVerdictBad, "LPF1"},
+-		{"the network cut inside the nodes", save(twTrack7(twTrack7Opts(7), nil)[:40]), twVerdictBad, "network"},
+-	}
+-	for _, c := range cases {
+-		v := twCheckGameSave(c.save)
+-		if v.Status != c.status || !strings.Contains(v.Reason, c.reason) {
+-			t.Errorf("%s: %+v, want %s (%q)", c.name, v, c.status, c.reason)
+-		}
+-	}
+-	// every cut of a whole network is damaged (or whole, where it falls between two blocks)
+-	whole := twTrack7(both, func(w *twTrackW) {
+-		move(0, 1, 1, 1, 3600, secs)(w)
+-		w.tag("LSJ1").u(1).u(2).u(0)
+-		w.tag("LPX1").u(1).u(0).u(2).u(0).u(2).u(0).u(1).u(1).u(700)
+-		w.tag("LPF1").u(1).u(0).u(1).u(1).u(0).u(2)
+-	})
+-	between := func(rest []byte) bool {
+-		for _, t := range []string{"LUI1", "LBN1", "LMV1", "LSJ1", "LPX1", "LPF1"} {
+-			if bytes.HasPrefix(rest, []byte(t)) {
+-				return true
+-			}
+-		}
+-		return false
+-	}
+-	for cut := 20; cut < len(whole); cut++ {
+-		v := twCheckGameSave(save(whole[:cut]))
+-		if v.Status == twVerdictOK && !between(whole[cut:]) {
+-			t.Errorf("a network cut at %d of %d reads whole: %+v", cut, len(whole), v)
+-		}
+-	}
+-	if v := twCheckGameSave(save(whole)); v.Track != "TWT7" || v.Status != twVerdictOK {
+-		t.Errorf("the whole network: %+v", v)
+-	}
+ }
+diff --git a/trainworld_scan.go b/trainworld_scan.go
+index 1f245e9..0c9baf4 100644
+--- a/trainworld_scan.go
++++ b/trainworld_scan.go
+@@ -14,7 +14,7 @@ import (
+ )
+ 
+ // ---------------------------------------------------------------------------
+-// The recurring scan of stored saves (T-3395 stage 3). Saves are checked in full
++// The recurring scan of stored saves (T-3395 stage 3). Saves are checked
+ // when they arrive (trainworld_savecheck.go); this goes back over every revision
+ // already on the box, once a day, with the same check, so a copy that was stored
+ // before the check, or that rotted since, is found before a player needs it.
+@@ -33,12 +33,13 @@ import (
+ //     looked at on disk, so after the first pass a run reads only new revs and
+ //     revs checked by an older version of the check.
+ //
+-// What it does: records check/checkV on each rev; pins a game that has no pinned
+-// copy (its newest intact rev); copies a corrupt rev into the quarantine, marked
+-// as found by the scan, when the quarantine has room without pushing anything
+-// out and the rev is not the game's only stored copy. It never deletes, repairs,
+-// moves or replaces a rev, and a game whose only copy is damaged is only
+-// recorded.
++// What it does: records check/checkV on each rev; moves each game's pin to its
++// newest intact rev, as an upload does, deleting the replaced pin's own file when
++// nothing else holds it; copies a corrupt rev into the quarantine, marked as
++// found by the scan, when the quarantine has room without pushing anything out
++// and the rev is not the game's only stored copy. It never deletes, repairs or
++// replaces a current rev or a backup, and a game whose only copy is damaged is
++// only recorded.
+ //
+ // What it writes: scans/state.json (the cursor, the damage seen so far) and one
+ // report per run, scans/<date>.json: coverage, the check's version, unreadable
+@@ -491,7 +492,7 @@ func (r *scanRun) scanGame(acct, gid string) bool {
+ 		r.scanRev(acct, gid, c)
+ 	}
+ 	r.rep.Run.Games++
+-	r.pinIfNone(acct, gid)
++	r.pinNewest(acct, gid)
+ 	return true
+ }
+ 
+@@ -538,8 +539,8 @@ func (r *scanRun) scanRev(acct, gid string, c scanRev) {
+ 	// pass: damage that keeps a file's size is found there.
+ 	pinned := g.Pinned != nil && g.Pinned.Rev == c.rev
+ 	// A rev recorded corrupt is read again too, so a file that was mended is seen,
+-	// and so is one stored unverified, which a server taught the newer game since
+-	// can now settle.
++	// and so is one stored unverified, which a server that has since learned its
++	// version mark can now settle.
+ 	skip := err == nil && !pinned && c.check != "" && c.check != twVerdictBad && c.check != twVerdictNew && c.checkV == twSaveCheckV && info.Size() == c.bytes
+ 	if err == nil && !skip {
+ 		data, err = os.ReadFile(path)
+@@ -684,11 +685,9 @@ func (r *scanRun) quarantine(acct, gid string, g *twGameMeta, c scanRev, data []
+ 	r.rep.Run.Quarantined++
+ }
+ 
+-// pinIfNone pins the newest intact rev of a game that has no pinned copy, or
+-// whose pinned copy is damaged or missing from disk. A
+-// pinned file is one the index already keeps (the rev is current or a backup),
+-// so this adds no bytes.
+-func (r *scanRun) pinIfNone(acct, gid string) {
++// pinNewest keeps a game's pin on its newest intact rev whose file is there.
++// With none, a pin not known damaged stays.
++func (r *scanRun) pinNewest(acct, gid string) {
+ 	s := r.s
+ 	s.gamesMu.Lock()
+ 	defer s.gamesMu.Unlock()
+@@ -701,20 +700,26 @@ func (r *scanRun) pinIfNone(acct, gid string) {
+ 		_, err := os.Stat(filepath.Join(s.gamesDir(acct), twGameFile(gid, rev, "save")))
+ 		return err == nil
+ 	}
+-	if p := g.Pinned; p != nil && !(p.Check == twVerdictBad && p.CheckV == twSaveCheckV) && have(p.Rev) {
+-		return
+-	}
+-	// No pin, or its file is damaged or gone: pin the newest intact rev whose file is there.
+ 	for _, c := range revsOf(g) {
+-		if c.check == twVerdictOK && c.checkV == twSaveCheckV && have(c.rev) {
+-			g.Pinned = &twGameBackup{Rev: c.rev, SavedAt: s.savedAtOf(g, c.rev), Bytes: c.bytes, Writer: c.writer, Check: c.check, CheckV: c.checkV}
+-			if err := s.writeGamesIndex(acct, ix, s.now().Unix()); err != nil {
+-				log.Printf("[trainworld] save scan: pin of %s not written: %v", acct, err)
+-				return
+-			}
+-			r.rep.Run.Pinned++
++		if c.check != twVerdictOK || c.checkV != twSaveCheckV || !have(c.rev) {
++			continue
++		}
++		if g.Pinned != nil && g.Pinned.Rev == c.rev {
+ 			return
+ 		}
++		before := ix.usage()
++		g.Pinned = &twGameBackup{Rev: c.rev, SavedAt: s.savedAtOf(g, c.rev), Bytes: c.bytes, Writer: c.writer, Check: c.check, CheckV: c.checkV}
++		if err := s.writeGamesIndex(acct, ix, s.now().Unix()); err != nil {
++			log.Printf("[trainworld] save scan: pin of %s not written: %v", acct, err)
++			return
++		}
++		s.removeLeftovers(acct, gid, g.files(gid))
++		s.addGamesUsed(ix.usage() - before)
++		r.rep.Run.Pinned++
++		return
++	}
++	if p := g.Pinned; p != nil && !(p.Check == twVerdictBad && p.CheckV == twSaveCheckV) && have(p.Rev) {
++		return
+ 	}
+ 	r.rep.Run.NoIntact++
+ 	addItem(&r.rep.NoIntact, twScanItem{Account: acct, Game: gid})
+diff --git a/trainworld_scan_test.go b/trainworld_scan_test.go
+index 5fd49b3..2548677 100644
+--- a/trainworld_scan_test.go
++++ b/trainworld_scan_test.go
+@@ -603,6 +603,31 @@ func TestTwScanRechecksUnverifiedFromAnOlderCheck(t *testing.T) {
+ 	}
+ }
+ 
++// A pin left behind its game (unverified saves from a server that lagged the
++// game) moves to the newest intact rev, and its own file goes.
++func TestTwScanMovesAnOldPinToTheNewest(t *testing.T) {
++	e := scanFixture(t)
++	tok, acct := e.n.signin("alice")
++	e.twoRevs(tok, gid1, "Paris")
++	ix := e.index(acct)
++	g := ix.Games[gid1]
++	old := g.Backups[0]
++	g.Pinned, g.Backups = &old, nil
++	g.Check, g.CheckV = twVerdictNew, twSaveCheckV-1
++	e.saveIndex(acct, ix)
++
++	rep := e.run()
++	if p := e.index(acct).Games[gid1].Pinned; p == nil || p.Rev != 2 || rep.Run.Pinned != 1 {
++		t.Fatalf("pin %+v, report %+v", p, rep.Run)
++	}
++	if !sameFiles(gameFiles(t, e.s, acct), "index.json", gid1+".r2.save") {
++		t.Fatalf("game files: %v", gameFiles(t, e.s, acct))
++	}
++	if again := newTwServer(e.s.dir, nil); again.gamesUsed != e.s.gamesUsed {
++		t.Fatalf("store count %d, a restart counts %d", e.s.gamesUsed, again.gamesUsed)
++	}
++}
++
+ // Damage that keeps a file's size is found at the pinned copy on every pass.
+ func TestTwScanReadsThePinnedCopyEveryPass(t *testing.T) {
+ 	e := scanFixture(t)

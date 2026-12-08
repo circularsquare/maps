@@ -646,7 +646,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station
+- T-5674 [P1] {L:track-rework} Writers decide which run stops at a station (taking, 2026-12-08, agent t5674n)
   - Context: autofill lists a station in a run only where a platform serves that way; one stale-split rule for edits and reloads. Flagged, about 75 minutes. plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md stage 84-2b
   - Goal: One rule for which run stops at a station
 - T-5675 [P1] {L:track-rework} {after:T-5674} Readers work from the runs
@@ -685,7 +685,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine
+- T-5833 [P1] {L:track-rework} Both directions of each line sent as one spine (taking, 2026-12-08, agent t5833r)
   - Context: Landing L1a of notes/T-5833-plan.md. line_polylines sends both spines in full, each row with its start and end node; one reversal helper for both route_search.rs sites; I5 joins spine rows by node; LINE_STRIDE and lineEntryRows change in the same landing. The map is unchanged. Opus, about 70-90 minutes.
   - Goal: The sim sends every line's two directions as unbroken spines, joined by node
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
@@ -749,8 +749,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
 - T-5840 [P1] {L:accounts-server} Server save check follows the game's save format again
-  - Context: Audit 12-08 (pass1-chunk4, T-5214): the server save check is at save level 68 while the game is at 80, so saves from today's build would be 'unverified'. T-5214's 12-02 update to 68 sits uncommitted in shonei-server, never deployed. A hand-kept copy that drifts: plan a model that can't. Deploy waits for her word.
+  - Context: Deploy shonei-server 78f488d on her daytime word, so saves from today's game are verified and recovery copies move again
   - Goal: Saves from the game as it is pass the server check, and a save-format change can't leave the check behind unnoticed.
+- T-5868 [P3] {L:accounts-server} Shared saves use the same outer-shape check
+  - Context: T-5840 (12-08) made the server check only a save's outer shape; twCheckSharedSave (shonei-server trainworld_community.go:478) still keeps its own copy of the rule.
+  - Goal: One function checks uploaded and shared saves
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -769,9 +772,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5850 [P2] {L:checks} Resume notes collect earlier findings by task id
   - Context: Left from T-5845 (its notes' Not done section; close audit 12-08 evening): a resumed worker gets only the orchestrator's typed note; claude_agent.py and gemini_agent.py resume could add the same by-id collection brief.py now does.
   - Goal: A resumed worker sees reviews and diagnoses filed since its last run without retyped paths.
-- T-5867 [P1] {L:checks} A stopped Neon run can be resumed
-  - Context: Her 12-08 ~17:53: "a stopped neon run loses its conversation. that needs to be fixed." gemini_agent.py stop ends the run and resume then fails with no conversation, so a spinning Neon worker costs a whole new run (handoff Only a person knows, t5777). Tooling freeze lifted by her ask.
-  - Goal: gemini_agent.py resume picks up a stopped Neon worker in its own conversation, as claude_agent.py does
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -814,7 +814,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: Split from T-4053 (her 12-06): the combined re-solve with T-5547 counts and T-5548 factors, then the check against published counts.
   - Goal: Those crossings within 25% of published counts.
   - Other: notes/T-4053.md
-- T-5849 [P1] {L:borders} Count the game's trips per person by distance band
+- T-5849 [P1] {L:borders} Count the game's trips per person by distance band (taking, 2026-12-08, agent t5849)
   - Context: T-5548 now fits all trips by distance to travel surveys (her 12-08). The game needs a native tool counting trips per resident per day by straight-line distance band and trip kind.
   - Goal: One command gives a pack's trips per resident per day in bands 0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100-300, 300+ km, by kind.
   - Other: notes/T-5548-plan.md

@@ -1,0 +1,16 @@
+VERDICT: simplest
+Note on 1: simplest (on the edge: opening near places' market packs within `near_km` = 250 km keeps border-zone pairs accurate across the 20-50 and 50-100 km edges).
+2. edit time ok (native-only CLI and readers, no WASM export, nothing on the game's edit path).
+3. derived state: none (computed on demand from packs; existing `DemandApi::len_base` `OnceCell` is already cleared by `refresh_walk` at [readers.rs:191](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api/readers.rs#L191)).
+4. visible: as asked (nothing visible to the player; native tool only).
+5. gaps: none (all readers of bins, `len_base`, `lens`, residents' split, `zone_row_each`, `zone_summary`, and both `market-rows.json` world-JSON copies at [demand_mem.rs:122-125](file:///C:/Users/anita/projects/maps/trainworld/sim/src/bin/demand_mem.rs#L122-L125) and [tests.rs:2125-2132](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/tests.rs#L2125-L2132) are accounted for; done command is correctly assigned to the orchestrator and worker runs allowed `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test --demand` per [worker_allowlist.py:18,146,395-396](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py#L18) and [agent_cargo.py:439-440,866](file:///C:/Users/anita/projects/maps/trainworld/tools/agent_cargo.py#L439-L440); no callers/tests break; fixtures verified at [everyday/tests.rs:1149](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/everyday/tests.rs#L1149) and [t2216.rs:16-36](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/t2216.rs#L16-L36)).
+
+Earlier findings from [T-5849-check.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5849-check.md) — all nine confirmed fixed in [T-5849-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-5849-plan.md):
+- `LEGS_OF_LONG` (2×) added to open-zone and closed-place longer trips ([market.rs:425-432,626-678](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market.rs#L425-L432)).
+- Closed-place distance changed from planar `gid_xy` to `pr(a.place, j).km` ([market.rs:232,426](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market.rs#L232)).
+- Closed-place fallback (`comp_of_gid[w] != u32::MAX` else `pr(a.place, gid_place[w]).km`) added for `commutes`/`everyday` rows ([intercity.rs:1067-1083](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity.rs#L1067-L1083)).
+- Market outings (2×) and `leaving_by` ([market.rs:498](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/market.rs#L498), 1.0× resident legs) fixed; `outing_lengths()` is weekday-only.
+- Worker test command (`agent_cargo.py test --demand`) vs orchestrator landing done command separated; second world-JSON copy ([tests.rs:2122-2132](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/tests.rs#L2122-L2132)), near `.market.json` load folder (pack's own folder), and 4-place `world_packs()` fixture ([t2216.rs:16-36](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/intercity/t2216.rs#L16-L36)) all fixed.
+- No blocking findings remain before launch.
+
+PASS

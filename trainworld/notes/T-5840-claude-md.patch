@@ -1,0 +1,27 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index edf3f1087..d332b2d31 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -243,15 +243,13 @@ game's dev servers).
+   gave way never forks; `force` skips both and keeps the copy it wrote over as a backup.
+   Before all of them, force or not, a PUT from a build of a lower save level than the one
+   that sent the current rev is 409 `newer` (T-4014: meta `level`, else the save's header).
+-  Every upload gets the full check first (`trainworld_savecheck.go`, T-3395: gzip to its
+-  end with the trailer, the header, the network read block by block as `save.rs` does): corrupt
+-  is refused 422 `damaged` with the bytes kept in `<account>/quarantine/` (outside the index
+-  and rotation, deleted with the game or account); a newer form is stored as `unverified`. Each
+-  game's newest `intact` rev is `pinned` and kept whatever backups do; a PUT with no room for
+-  it is "full". When the game raises `save.rs` LEVEL, raise `twSaveLevel` and teach the walker
+-  the new block (`TestTwSaveCheckFollowsTheGame` fails until then; `TW_SAVE_RS` points it at another tree's
+-  `save.rs`). The track rework's TWT7 network has its own counter, `BODY_LEVEL`: raise `twMaxBodyLevel`
+-  and add the layout change as a branch on level in `twWalkBody7`, as `read_body` has it (T-4026). Games survive a
++  Every upload is checked first (`trainworld_savecheck.go`, T-3395): only the save's outer
++  shape (gzip to its end with the trailer, the header, a network starting `TWT`), so a game
++  save-format change needs no server change (T-5840); don't read further into a save here.
++  Corrupt is refused 422 `damaged` with the bytes kept in `<account>/quarantine/` (outside the
++  index and rotation, deleted with the game or account); an unknown `TWG` digit or header
++  `format` is stored as `unverified`. Each game's newest `intact` rev is `pinned` (uploads and
++  the daily scan keep it so) and kept whatever backups do; a PUT with no room for it is "full". Games survive a
+   broken `players.json`. Lock order: `gamesMu` before `ioMu`. Backups are three a game: one
+   recent (made at most every 30 min), a day and a week one, cascaded (T-1830, T-3251). Caps:
+   4 MB a save (128 MB unpacked), 50 games and 128 MB an account, 16 GB in all with an alert at 8 GB. A DELETE tombstones

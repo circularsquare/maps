@@ -1,84 +1,171 @@
-I couldn't save this plan to the plan file (writing files is turned off in this session), so the plan is all here.
+# T-5840 plan: the server save check stops following the game's save format
 
-# T-5840 plan: the server save check follows the game's save format again
+## Simplest model and invariant (Anita approved 12-08 ~16:00: "ok cool for server save check")
+- **Model.** The server checks only the outer shape of a save, which no save level changes:
+  - gzip read to its end, with CRC and length, and only zero padding after it;
+  - the 128 MB cap;
+  - `TWG1` and a header length that fits;
+  - a UTF-8 JSON header naming `anitabuilder`, with a whole-number `format`, a finite `clock` of 0 or more, and `level` if present;
+  - network bytes starting `TWT`.
 
-## Where things stand
-- **On the server:** the save check committed and deployed is at save level 49 (commit 4fc77cb, deployed 11-30).
-- **Uncommitted in shonei-server:** T-5214's update to level 68, about 800 lines added and 90 removed.
-- **The game is at level 80:** `save-levels/BASE` says 59, plus 21 `.level` files, all added 12-01 to 12-08.
-- **What the check is:** `trainworld_savecheck.go` re-reads every save with a hand-written copy of save.rs's reader, about 1,900 lines covering 61 blocks.
+  This is trainworld_savecheck.go:105-181 today. `level` stays read because the rule that an older build never writes over a newer build's copy uses it (trainworld_games.go:1059-1066, :1206).
+- **Invariant.** The server calls a save corrupt only for bytes no game build writes: gzip damage, a header that is not the game's, or a network that doesn't start `TWT`. A version mark it doesn't know is "unverified": stored, never refused, never pinned. That means a `TWG` digit other than 1, or a header `format` other than 1. Nothing on the server names a save level or a block, so a game landing never needs a server change.
+- **Pin rule.** A game's pinned copy is its newest intact rev that is on disk. Uploads already keep it that way (trainworld_games.go:1088-1089). The nightly scan will now do the same.
+- **Why now:**
+  - Every save since about 12-01 is "unverified", so pins are stuck on level-49 revs.
+  - deploy.ps1:44-46 runs `go test` before every deploy. TestTwSaveCheckFollowsTheGame reads ../maps master (level 80), so every shonei-server deploy fails today, whatever it is for.
 
-## 1. What it protects, and what a stale check does
-- **Why it exists:** T-3395 (Jordan's saves). A browser's compressor cut gzip streams short, and the old server kept them. The server pins each game's newest "intact" rev as a recovery copy that backups can never push out.
-- **A stale check doesn't block uploads.** A save above the server's level is stored as "unverified" and never pinned (trainworld_games.go:1087-1094). Since about 12-01 every pin has stayed on the last level-49 rev. The recovery copies are days old and still take account space. Players see nothing until they need a restore.
-- **It has already gone wrong worse than that.** In T-4866 (11-29) a copied game constant (track levels -3 to 3) made the check call real saves corrupt. The server answered 422 `damaged`, refused the upload and quarantined the bytes.
-- **What the walk catches that nothing else does** (docs/architecture.md:1123): "a network cut inside a whole gzip sent from the main thread". Uploads from the clock worker already run the game's own reader before sending (`checkSave`).
+## What the player will see
+Nothing on screen changes. The account's recovery copy (the "Last undamaged copy" offered when the account's copy is damaged) moves from a days-old save to the newest one. For a game that is still played, this happens at its next upload. For a game nobody opens, it happens within a few nights of the scan. Retired networks (TWT2, TWT3) and newer ones (TWT8) now count as intact.
 
-## 2. Simplest model: the server checks only the outer shape
-I'd drop the network walk. The server keeps checking only the outside of the save, the part that never changes with save levels:
-- gzip to its end, with the CRC-32 and length trailer, and only zero padding after it;
-- the 128 MB cap;
-- `TWG1` and a header length that fits;
-- a UTF-8 JSON header naming `anitabuilder`, with a whole-number `format` and a finite `clock`;
-- `level` if present;
-- network bytes starting `TWT`.
+One case is lost, and Anita approved losing it: a save with a bad network written by a game bug, uploaded from the start menu, is accepted and can become the recovery copy.
 
-That is already lines 105-181. Community shares are checked the same way (`twCheckSharedSave`, trainworld_community.go:478; docs/trainworld-api.md:577: "Everything inside is the game's to check"). The format then lives in one place, save.rs. The game is its only reader and already checks saves before upload. Nothing on the server changes when LEVEL changes, so there is no server deploy per save level.
+## Plan check findings (notes/T-5840-check.md), checked against the code
+All seven findings are right; I found none wrong.
+- **Worker permissions:** right.
+  - `claude_allow` (tools/worker_allowlist.py:249-258) starts only python, node and git.
+  - Writing to a file with `>` is refused (:395-396).
+  - DECISIONS.md and CLAUDE.md are bookkeeping files (tools/twpaths.py:37-39).
+- **`twNewerSave` and the `twSaveLevel` callers:** right.
+  - `twNewerSave` is at trainworld_savecheck_test.go:316-318.
+  - Four recovery tests need its "unverified" verdict (trainworld_games_recovery_test.go:178, 278, 321, 328, 349).
+  - `twHeader` uses `twSaveLevel` (savecheck_test.go:276). trainworld_games_test.go:372 uses it; :355 does not.
+- **Real-save network cuts and the `TWG` digit:** right. The cuts are savecheck_test.go:658-674. Step 2 never changed savecheck.go:138-140.
+- **`pinIfNone`:** right.
+  - It returns early on any sound pin (trainworld_scan.go:704).
+  - Moving a pin must also delete the old pin's own file and adjust the byte count, as `handleGameDelete` does (trainworld_games.go:1309-1323).
+- **Fixtures, the player paragraph and the stale first line:** right. All fixed below.
+- **Missed by both the plan and the check:**
+  - checks/t3395-saves.mjs reads `twSaveLevel` from shonei-server HEAD (:96). It also expects the server to refuse a network cut inside a whole gzip (`NETCUT` at :58-61, used at :213 and :227-232). Both break.
+  - deploy.ps1:51 builds the working tree, so other sessions' uncommitted .go edits would ship.
 
-Why not the other options:
-- **The game generates a JSON table for the server:** it would cover only the block names and constants. Each block's contents still need hand-written Go. Each level still needs a server deploy, which waits for her word and never runs overnight, at about 3 levels a day. The drift stays.
-- **Check known tags without reading each block's contents:** not possible today. Blocks carry no length, and an unknown block stops the reader (save.rs:291), so the next tag can't be found without reading the block. It would need a save-format change.
-- **A landing gate that runs the server test:** it finds drift but fixes none. Every save-level landing would wait on Go work in the other repo plus a deploy, or the gate would get ignored.
+## Who does what: I recommend the split, with no new permission
+- **Worker** (Sonnet, a maps tree):
+  - Edits the Go code in a clone of shonei-server inside its scratch folder, which it may already write.
+  - Edits the maps files in its own tree.
+  - Writes the shonei-server CLAUDE.md text and the DECISIONS.md entry in its report.
+- **Orchestrator:**
+  - Makes the clone.
+  - Runs `go vet ./...` and `go test ./...` in the clone and resumes the worker with the output until both pass.
+  - Then applies the change in shonei-server, runs the tests there and commits.
+- **Why not new rules:**
+  - The worker would need `go`, plus writes in C:/Users/anita/projects/shonei-server. That folder is the live working copy, which other sessions edit and deploy.ps1 builds from.
+  - After this task, maps workers rarely touch server Go, so a standing rule would cover a one-off.
+  - The cost of the split is one or two go-test round trips of about 5 minutes each.
+- **If wanted later, the smallest rule:** allow `go -C <own scratch>/srv (vet|test) ./...` and nothing else. That is a Bash rule plus a go branch in `claude_refusal` that refuses `-exec`, `-toolexec`, `-o`, `-c` and `-overlay`. It adds no write paths. It needs the separate review before it goes in.
 
-**What we give up:** if a game bug writes a cut-short network and the slot is uploaded from the start menu, that save becomes the pin. The game's loader still calls it damaged, and the local good copy (`backup:<slot>:good`) is still there. I'd accept that.
+## Changes in shonei-server (made in the clone)
+- **trainworld_savecheck.go, `twCheckGameSaveBytes`:**
+  - Keep :105-181.
+  - Before :138, a `TWG` start with another digit gives "unverified" (reason "save magic TWGn").
+  - After the header, `format` other than 1 gives "unverified". Any network starting `TWT` is intact.
+  - `twSaveCheckV` goes from 3 to 4. Rewrite the comment at the top. The signature stays the same.
+- **Readers of the check** (all use only Status and Level, none change):
+  - trainworld_games.go:981 (PUT), :1206 (`revLevelLocked`), :1227 (`findIntactLocked`);
+  - trainworld_restore.go:274 and :313;
+  - trainworld_scan.go:574;
+  - the game reads only the verdict words (app/src/workers/cloud.ts:53).
+- **trainworld_scan.go, `pinIfNone`:** rename it `pinNewest` (its one caller is :494).
+  - Find the newest rev that is intact at the current check version and has its file on disk.
+  - If that rev is already the pin, return.
+  - If there is no such rev, keep today's rule: keep a sound pin, otherwise count NoIntact.
+  - Otherwise:
+    1. Note `ix.usage()`.
+    2. Set the pin and write the index.
+    3. Call `s.removeLeftovers(acct, gid, g.files(gid))`.
+    4. Call `s.addGamesUsed(ix.usage() - before)`.
+  - Rewrite :36-41, which says the scan "never deletes or moves". The new text says the scan moves the pin and deletes the replaced pin's own file.
+- **trainworld_savecheck_test.go:**
+  - `twTrack()` becomes a fixed byte slice starting `TWT7`.
+  - `twHeader`'s level becomes a local constant.
+  - `twNewerSave` sets `"format": twSaveFormat + 1`.
+  - TestTwSaveCheckCases: keep the cases at :343-374 except the `twTrackParts` and `withTail` ones. Keep :579. Cases :581-582 now expect intact. Add a TWG2 case that expects unverified. :591 checks the new network.
+  - TestTwSaveCheckRealSaves: drop :658-674.
+  - Delete TestTwSaveCheckFollowsTheGame, TestTwSaveCheckTwt7 and their writer helpers.
+  - Add TestTwSaveMagicAndFormatFollowTheGame, about 15 lines. It compares `SAVE_MAGIC` and `SAVE_FORMAT` in ../maps/trainworld/app/src/workers/saveFile.ts:27-28 with `twSaveMagic` and `twSaveFormat`, and skips when the maps repo isn't beside shonei-server.
+  - Drop the imports that become unused (regexp, strconv, math). Go refuses to compile with them.
+- **trainworld_games_test.go:372:** use a local constant.
+- **trainworld_games_recovery_test.go:** delete the "network cut" case at :95. Remove the meta level line at :231, since a format-2 save keeps the same level.
+- **trainworld_scan_test.go:** add TestTwScanMovesAnOldPinToTheNewest.
+  - Setup: `twoRevs`, then set the index so rev 1 is the pin as a file of its own (no backups) and rev 2 is "unverified" at the old check version.
+  - After one scan run: the pin is rev 2, gid1.r1.save is gone, and `s.gamesUsed` equals a restart's count (`newTwServer(s.dir, nil)`, as at recovery_test.go:214-223).
+- **docs/trainworld-api.md:208-229:**
+  - The check reads up to the `TWT` network start.
+  - "unverified" means only an unknown `format` or `TWG` digit.
+  - The scan moves the pin to the newest intact rev.
+- **CLAUDE.md:246-255:** the orchestrator writes it into the clone from the worker's report. It says the check is outer shape only and drops the paragraph "When the game raises save.rs LEVEL ... (T-4026)".
 
-**Verdicts after the change:**
-- The server gives intact, corrupt or too-big.
-- "unverified" is left only for a header `format` other than 1, or a `TWG` magic with another digit. Today a new magic would be called "corrupt", which is the same kind of trap as T-4866.
-- The word stays in the API because stored records use it.
-- `twSaveCheckV` goes from 3 to 4, so the 04:00 scan reads every rev again and the stuck pins move to current revs.
+## Changes in maps (the worker's tree, except DECISIONS.md)
+- **checks/t3395-saves.mjs:**
+  - `NETCUT` becomes a whole gzip whose network does not start `TWT`. The main thread passes it and the server refuses it.
+  - `atLevel` and `PAST_LEVEL` become one copy with `"format": 2`, which the server stores as unverified.
+  - The report text changes to match.
+- **docs/architecture.md:**
+  - :811: drop the `twSaveLevel` clause.
+  - :1123-1124: the 422 example becomes "a network that does not start TWT".
+- **trainworld/DECISIONS.md** (the orchestrator writes it from the worker's report):
+  - why the walk went;
+  - Fable's "network decoded here" upload flag, as the follow-up if a writer bug ever ships.
 
-## 3. Steps
-1. Save the uncommitted level-68 diff as `trainworld/notes/T-5214-savecheck-68.patch`, as was done for `T-4866-savecheck.patch`. The new version replaces it, so it never gets committed, and nothing is lost.
-2. In `trainworld_savecheck.go`:
-   - Keep the outer-shape logic in `twCheckGameSaveBytes`, and keep recording `Track` (the first 4 network bytes).
-   - Delete `twWithoutEras`, the byte reader, `twNet`, every `twWalk*`, `twFaceValid`, `twOnlyValid`, `twTrackBlocks`, `twSaveLevel`, `twMaxBodyLevel` and the copied game constants.
-   - Rewrite the comment at the top.
-   - The function signature stays the same, so trainworld_games.go and the scan code don't change.
-3. Tests:
-   - Keep the outer-shape cases: truncated, CRC, length, damaged deflate, padding, two members, header failures, the cap, a newer format, and a new `TWG` magic giving "unverified".
-   - Keep the real local saves coming out intact.
-   - Remove the walk tests and `TestTwSaveCheckFollowsTheGame`. A compare of format and magic against saveFile.ts can stay if it fits in 20 lines.
-   - Fix the callers. trainworld_games_test.go:355 and :372 and trainworld_games_recovery_test.go:231 use `twSaveLevel`; give them a local constant. The "network cut" case at recovery_test.go:95 is now intact, so delete it. `twTrack()` shrinks to a small fixed byte slice.
-   - These test files are outside the save check files the brief allowed, but they stop compiling without these edits.
-4. Run `go test ./...` in shonei-server.
-5. Docs:
-   - shonei-server CLAUDE.md:246-255: drop "When the game raises save.rs LEVEL...".
-   - docs/trainworld-api.md:206-218: the verdict list.
-   - maps trainworld/docs/architecture.md:811 and :1123.
-   - One DECISIONS.md entry on why the walk went.
-6. Commit (the orchestrator, in shonei-server, explicit paths). CLAUDE.md and docs/trainworld-api.md also hold other sessions' uncommitted edits (CLAUDE.md:226, api.md:121 and :141). Stage only our edits with `git apply --cached` on a patch of them, never the whole file.
-7. Deploy with the publish skill's shonei-server job, on her word and never overnight, then push.
+## Deleted
+- **From trainworld_savecheck.go** (2,216 lines down to about 230): `twWithoutEras`, `twTrackReader`, `twNet`, every `twWalk*`, `twFaceValid`, `twOnlyValid`, `twTrackBlocks`, `twSaveLevel`, `twMaxBodyLevel`, `errTwNewerBody` and the copied game constants (:54-63).
+- **From the tests:** about 700 lines of walk cases and helpers.
+- **The uncommitted level-68 walk** is never committed. It is kept as notes/T-5214-savecheck-68.patch.
 
-A possible follow-up, kept separate because it is a different file: have `twCheckSharedSave` call the same outer-shape function, so the rule lives in one place.
+## Edit time and derived state
+- **Edit time:** no game code changes. Uploads and the nightly scan do less work, since there is no network walk.
+- **Derived state:** nothing new. The pin and the store's byte count already exist. The scan now keeps them right the same way PUT and delete already do.
 
-## 4. Files and time
-- **shonei-server:** trainworld_savecheck.go (2,216 lines down to about 250), trainworld_savecheck_test.go, trainworld_games_test.go, trainworld_games_recovery_test.go, CLAUDE.md, docs/trainworld-api.md.
-- **maps:** trainworld/docs/architecture.md, trainworld/DECISIONS.md, notes/T-5214-savecheck-68.patch.
-- **Time:** one Sonnet worker, about 35-45 minutes. It is mostly deleting code and adjusting tests, with `go test` as the check. T-4866's save-check agent took 16 minutes for a smaller edit.
+## Done command and fixtures
+- **Done command:** `go vet ./... && go test ./...` in C:/Users/anita/projects/shonei-server. This is the orchestrator's to run, since no worker may run go.
+- **In the clone:** the orchestrator sets `TW_SAVE_FILES=C:/Users/anita/projects/maps/trainworld/*.save;C:/Users/anita/projects/maps/trainworld/checks/fixtures/*.save`, because ../maps is not beside the clone.
+- **The worker's own checks:**
+  - `node --check trainworld/checks/t3395-saves.mjs`
+  - `node trainworld/checks/gates.mjs --change delete`
+- **Fixtures:**
+  - shonei-server testdata/level19/*.save;
+  - ../maps/trainworld/*.save (T-007-real-nyc.save);
+  - ../maps/trainworld/checks/fixtures/*.save;
+  - t3395-saves.mjs uses `REAL_SAVE`.
 
-Ask Anita: should the server stop reading the network inside a save? The game already checks it before upload. The one case we lose: a game bug that writes a cut-short network, uploaded from the start menu, would become the recovery copy. I'd accept that. This goes with the deploy ask.
+## Steps
+1. **Orchestrator, before launch:**
+   - Run `git -C C:/Users/anita/projects/shonei-server status --short`.
+   - Save T-5214's diff of its .go files to notes/T-5214-savecheck-68.patch, and confirm `git apply --cached --check` passes on it.
+   - Restore only those files to HEAD.
+2. **Orchestrator, make the clone and launch:**
+   - Run `git clone -q --shared --no-checkout C:/Users/anita/projects/shonei-server <scratch>/srv`.
+   - Then run `git -C <scratch>/srv checkout HEAD -- . ":!tools" ":!deploy"`, which leaves out the scripts that reach the server box.
+   - Launch the worker.
+3. **Worker:** makes the changes above and stops with "ready for go test". The orchestrator runs go vet and go test in the clone and resumes the worker with the output. Repeat until both pass.
+4. **Orchestrator, apply and land:**
+   1. Write `git -C <scratch>/srv diff` to notes/T-5840-server.patch and `git apply` it in shonei-server.
+   2. Apply the CLAUDE.md and docs/trainworld-api.md hunks with `git apply --cached` and then `git apply`. Those two files hold other sessions' uncommitted edits (CLAUDE.md:226, api.md:121 and :141).
+   3. Run the done command and commit with explicit paths.
+   4. Land the maps tree and write the DECISIONS.md entry.
+   5. Run t3395-saves.mjs once. It builds the new HEAD and takes about 9 minutes.
+   6. Delete the clone.
+5. **Deploy, on Anita's word and in the daytime:**
+   - First confirm `git status --short` in shonei-server shows no uncommitted .go file, since deploy.ps1:51 builds the working tree.
+   - Then run the publish skill's shonei-server job and push.
 
-VERDICT: simplest PASS - outer shape only; the format lives once, in save.rs, and the server never has to follow it
-VERDICT: edit time ok PASS - one deletion now, no work per save level after it
-VERDICT: derived state PASS - removes the hand-kept second reader instead of adding a generator or a gate
-VERDICT: visible PASS - recovery copies become current again; no UI or text change
-VERDICT: gaps PASS - one accepted gap (a game bug's save uploaded from the start menu), named for Anita
+Follow-up, filed as its own P3 task: have `twCheckSharedSave` (trainworld_community.go:478) call the same outer-shape function.
 
-**For you**
+## Files, budget, estimate
+- **shonei-server:** trainworld_savecheck.go, trainworld_savecheck_test.go, trainworld_scan.go, trainworld_scan_test.go, trainworld_games_test.go, trainworld_games_recovery_test.go, docs/trainworld-api.md, CLAUDE.md.
+- **maps:** trainworld/checks/t3395-saves.mjs, trainworld/docs/architecture.md, trainworld/DECISIONS.md, trainworld/notes/T-5214-savecheck-68.patch, trainworld/notes/T-5840-server.patch.
+- **Budget row** (server Go; the closest row is "App logic"):
+  - go vet and go test, run by the orchestrator;
+  - `node --check` and the gates, run by the worker;
+  - one t3395-saves.mjs run at landing;
+  - no game run and no benchmarks.
+- **Estimate:**
+  - Worker: about 50 minutes. T-4866's save-check agent took 16 minutes for a smaller edit. This one is mostly deletion, plus the pin fix and two go-test round trips.
+  - Orchestrator: about 30 minutes, for steps 1, 2 and 4, including the 9-minute check.
+  - That fits in one task.
 
-Questions
-- Should the shonei-server save check stop reading the network inside a save? The game already checks it before upload, and server updates stop with it. One case is lost: a game bug that writes a cut-short save, uploaded from the start menu, would become the recovery copy. I'd accept that. A yes here goes with the deploy ask (her word, never overnight).
-
-## Her go (12-08 ~16:00) and Fable's fix
-She approved the outer-shape model ("ok cool for server save check"); the deploy is a separate yes. Fable (artifacts/trainworld/review/t5840-fable-review-2026-12-08.md): add the 3-line pinIfNone fix (trainworld_scan.go:704) so stuck pins move; the header level stays read; confirm what ships (shonei-server holds other sessions' uncommitted edits).
+VERDICT: simplest PASS - outer shape only; the format lives once, in save.rs, and the pin rule is kept where the pin is already stored
+VERDICT: edit time ok PASS - no game code changes; uploads and the nightly scan do less work
+VERDICT: derived state: none PASS - no new cache or copy; the scan keeps the existing pin and byte count right the way PUT and delete already do
+VERDICT: visible: as asked PASS - recovery copies become current again; no screen or text change
+VERDICT: gaps: none PASS - every reader of the check, twSaveLevel and the pin is listed with its change, including checks/t3395-saves.mjs; the one accepted gap was approved 12-08
