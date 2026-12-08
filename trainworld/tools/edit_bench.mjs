@@ -3,10 +3,11 @@
 // pinned, so two builds can be compared and two runs of one build agree. Every edit-speed task reports its numbers
 // before and after. How to read it: notes/T-4139.md.
 //
-//   node trainworld/tools/edit_bench.mjs [--url http://localhost:6158/] [--save asia|nyc|<file>[,..]] [--runs 3]
+//   node trainworld/tools/edit_bench.mjs [--url http://localhost:PORT/] [--save asia|nyc|<file>[,..]] [--runs 3]
 //        [--calculating] [--no-ledger] [--label L] [--compare <hash or run id>] [--only a,b] [--cores 4]
 //        [--baseline]
 //
+//   Without --url it times this tree's own app, on a Vite it starts on a free port and stops at the end.
 //   Inside .tw-trees/<name>/ --runs defaults to 1, the save to nyc, and a run is diffed against master's stored lines
 //   (editbench/baseline.json) by itself, a lone sample against the baseline's first (T-4293). Only the main tree writes
 //   the baseline, with --baseline (replaces the file with this run's lines). A run with more than 4 other cores claimed at its start
@@ -877,7 +878,7 @@ async function main() {
     for (const [, r] of linesOf(rows, h)) log(r.save.padEnd(5), r.pass.padEnd(5), r.action.padEnd(36), String(r.median).padStart(7), 'p90', String(r.p90).padStart(7), 'n', r.n, r.loaded ? 'loaded' : '');
     return;
   }
-  const url = String(opt('url', 'http://localhost:6158/'));
+  let url = String(opt('url', ''));
   const saveNames = String(opt('save', TREE_NAME ? 'nyc' : 'asia,nyc')).split(',');
   refuseReferenceInTree(opt('baseline', false) && '--baseline');
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
@@ -906,7 +907,15 @@ async function main() {
   const since = Math.floor(Date.now() / 1000);
   const RUN = hash + '@' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '-' + process.pid;
   const all = [];
+  let vite = null;
   try {
+    // started after the WASM build, so it serves what was just built
+    if (!url) {
+      const { pickFreePort, startVite } = await import('../checks/lib.mjs');
+      vite = await startVite(await pickFreePort());
+      url = vite.url;
+    }
+    log('timing ' + url + (vite ? ', this tree\'s own Vite' : ''));
     for (const sn of saveNames) {
       const file = SAVES[sn] ?? resolve(sn);
       if (!existsSync(file)) throw new Error('no save ' + file);
@@ -953,7 +962,7 @@ async function main() {
       }
     }
     noise.sample();
-  } finally { release(name); drop(); }
+  } finally { vite?.child.kill(); release(name); drop(); }
   const noisy = noise.stamp();
   if (noisy) { log('\nNOISY: ' + noisy + ' other cores were claimed during the run (limit 4): report these numbers as noisy and stop'); for (const r of all) r.noisy = noisy; }
   if (TREE_NAME) for (const r of all) r.tree = TREE_NAME;

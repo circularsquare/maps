@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { readdir, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -177,6 +178,25 @@ export const acrossLine = async (page, [lng, lat], km = 2) => {
   const r = await buildLine(page, [-1, 0, 1].map((k) => [lng + k * dLng, lat]), { trains: [6, 4, 3], wait: { route: 300, station: 150, settle: 300 } });
   return r?.line ?? null;
 };
+
+function portFree(port) {
+  return new Promise((resolve) => {
+    const s = createServer();
+    s.once('error', () => resolve(false));
+    s.once('listening', () => s.close(() => resolve(true)));
+    s.listen(port, '127.0.0.1');
+  });
+}
+
+/** a port nobody is listening on, from the agents' 6100-6199 */
+export async function pickFreePort() {
+  const start = Math.floor(Math.random() * 100);
+  for (let i = 0; i < 100; i++) {
+    const p = 6100 + ((start + i) % 100);
+    if (await portFree(p)) return p;
+  }
+  throw new Error('no free port in 6100-6199');
+}
 
 /** this check's own Vite (dev-nowatch.mjs) on `port`; `child.kill()` stops it */
 export async function startVite(port) {

@@ -3,9 +3,8 @@
 //   node trainworld/checks/boot-smoke.mjs [url | --port <port>] [--city nyc] [--timeout 45] [--json]
 // Without a URL or --port, starts its own dev-nowatch.mjs on a free port in 6100-6199 and stops it on exit.
 // Exit 1: the app failed to boot. Exit MACHINE_EXIT: no cores, browser or dev server, or a timeout with no app error.
-import { createServer } from 'node:net';
 import { MACHINE_EXIT } from './cores.mjs';
-import { collectErrors, launchChrome, startVite } from './lib.mjs';
+import { collectErrors, launchChrome, pickFreePort, startVite } from './lib.mjs';
 import { STATE } from './lib/reads.mjs';
 
 function parseArgs(argv) {
@@ -20,24 +19,6 @@ function parseArgs(argv) {
     else if (/^\d+$/.test(a)) opt.port = Number(a);
   }
   return opt;
-}
-
-function portFree(port) {
-  return new Promise((resolve) => {
-    const s = createServer();
-    s.once('error', () => resolve(false));
-    s.once('listening', () => s.close(() => resolve(true)));
-    s.listen(port, '127.0.0.1');
-  });
-}
-
-async function pickFreePort() {
-  const start = Math.floor(Math.random() * 100);
-  for (let i = 0; i < 100; i++) {
-    const p = 6100 + ((start + i) % 100);
-    if (await portFree(p)) return p;
-  }
-  throw new Error('no free port in 6100-6199');
 }
 
 const opt = parseArgs(process.argv.slice(2));
