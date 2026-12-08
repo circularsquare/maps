@@ -1158,6 +1158,104 @@ fn t5722_preexisting_turnout_on_far_piece_allows_nearby_edit() {
     assert_eq!(r, 0, "unrelated edit 100 m away must be accepted: {}", a.issues());
 }
 
+/// T-5771 (T-5722 L3): a passing loop split by a plain joint past its platform end stays priced as one loop, and
+/// `Kept` invalidates it across the split when track beyond the far piece changes.
+#[test]
+fn t5771_loop_split_past_platform_stays_priced_as_one_loop() {
+    use crate::track::loops::on_loop;
+    use crate::track::wasm::test_util::scenes::{piece_near, single_loop};
+    const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 6.0, 4.0];
+    let s = single_loop();
+    let mut a = s.a;
+    let st = s.loop_station;
+    assert!(on_loop(&a.w.net, st, true) && on_loop(&a.w.net, st, false), "unsplit loop");
+    assert_eq!(a.w.net.priced_tracks(st as usize, 2, true), 1);
+    assert!(a.w.net.one_platform(st));
+    let (t0, b0) = a.w.net.total_and_built_cost();
+    assert!(a.kept_check(&HOURS).is_empty(), "initial kept_check");
+
+    // Loop is 2950..3050 around the 60 m platform (2970..3030); split at 3040, 10 m past the platform end.
+    assert_eq!(a.add_point(s.loop_piece, 3040.0, 0.0), 0, "{}", a.issues());
+    let joint = node_near(&a, 3040.0, 0.0);
+    assert_eq!(a.w.net.node_ports[joint as usize].n, 2, "plain joint past the platform");
+    assert!(on_loop(&a.w.net, st, true) && on_loop(&a.w.net, st, false), "split loop stays a loop");
+    assert_eq!(a.w.net.priced_tracks(st as usize, 2, true), 1);
+    assert_eq!(a.w.net.priced_tracks(st as usize, 2, false), 1);
+    assert!(a.w.net.one_platform(st), "split loop keeps one-platform upkeep");
+    let (t1, b1) = a.w.net.total_and_built_cost();
+    assert!((t1 - t0).abs() < 1e-6 && (b1 - b0).abs() < 1e-6, "split must not change loop cost: ({t0}, {b0}) -> ({t1}, {b1})");
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after split: {d}");
+
+    // Blueprint double branch off the far end of the split piece leaves built price/upkeep unchanged, while blueprint stops being a loop.
+    let far_piece = piece_near(&a, 3045.0, 0.0);
+    let far_end = if a.w.net.end_node(far_piece, 0) == joint { a.w.net.end_node(far_piece, 1) } else { a.w.net.end_node(far_piece, 0) };
+    let ext = [1.0, far_end as f64, 0.0, 0.0, 0.0, 0.0, 0.0, a.w.net.node_x[far_end as usize], 500.0, 0.0];
+    assert_eq!(a.add_route(&ext, &[], 2, false), 0, "{}", a.issues());
+    assert!(on_loop(&a.w.net, st, true), "built loop unaffected by blueprint double off far end");
+    assert!(!on_loop(&a.w.net, st, false), "blueprint sees double beyond far end");
+    assert!(a.w.net.one_platform(st), "built upkeep stays one-platform until Construct");
+    let (_, b2) = a.w.net.total_and_built_cost();
+    assert!((b2 - b1).abs() < 1e-6, "built cost must not move: {b1} -> {b2}");
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after blueprint branch: {d}");
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(!on_loop(&a.w.net, st, true), "constructed double beyond far end ends the loop");
+    assert!(!a.w.net.one_platform(st), "upkeep updates once constructed");
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after construct: {d}");
+}
+
+/// T-5771 (review findings 1 & 3): two stations on a 710 m double-track loop split into four pieces (240 + 60 + 400 + 10 m)
+/// both see the full loop, and an edit 470 m past the first station's piece invalidates its kept price and upkeep.
+#[test]
+fn t5771_two_station_split_loop_agrees_and_invalidates_kept() {
+    use crate::track::loops::on_loop;
+    use crate::track::wasm::test_util::api_rich;
+    use crate::track::wasm::test_util::scenes::{piece_near, station_named};
+    const HOURS: [f64; 5] = [4.0, 6.0, 4.0, 6.0, 4.0];
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 710.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 710.0, 0.0));
+    assert_eq!(a.add_route(&[1.0, n0 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -1000.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1710.0, 0.0, 0.0], &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_near(&a, 120.0, 0.0), 120.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_near(&a, 500.0, 0.0), 500.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (st_a, st_b) = (station_named(&a, "A"), station_named(&a, "B"));
+    for x in [240.0, 300.0, 700.0] {
+        assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "split at {x}: {}", a.issues());
+    }
+    for (name, st) in [("A", st_a), ("B", st_b)] {
+        assert!(on_loop(&a.w.net, st, true) && on_loop(&a.w.net, st, false), "{name} must be on the split loop");
+        assert_eq!(a.w.net.priced_tracks(st as usize, 2, true), 1, "{name} priced as 1 track");
+        assert!(a.w.net.one_platform(st), "{name} keeps one-platform upkeep");
+    }
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after splits: {d}");
+
+    // Blueprint double branch at x = 710 (470 m past A's piece end, beyond NEAR_REACH_M = 400 m).
+    let (_, b0) = a.w.net.total_and_built_cost();
+    let ext = [1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 710.0, 500.0, 0.0];
+    assert_eq!(a.add_route(&ext, &[], 2, false), 0, "{}", a.issues());
+    for (name, st) in [("A", st_a), ("B", st_b)] {
+        assert!(on_loop(&a.w.net, st, true), "{name} stays a loop as built");
+        assert!(!on_loop(&a.w.net, st, false), "{name} leaves loop in blueprint");
+    }
+    let (_, b1) = a.w.net.total_and_built_cost();
+    assert!((b1 - b0).abs() < 1e-6, "built cost unchanged: {b0} -> {b1}");
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after blueprint branch 470 m away: {d}");
+
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    for (name, st) in [("A", st_a), ("B", st_b)] {
+        assert!(!on_loop(&a.w.net, st, true) && !a.w.net.one_platform(st), "{name} no longer a loop once built");
+    }
+    let d = a.kept_check(&HOURS);
+    assert!(d.is_empty(), "kept_check after construct 470 m away: {d}");
+}
+
 /// T-5602: a built station on the offset single, 100 m from the joint, its loop only drawn, as an old save holds it:
 /// loading lays the loop lined up with the double and joins the joint under its platform, so the loop is kept.
 #[test]

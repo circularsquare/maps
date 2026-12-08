@@ -734,6 +734,9 @@ impl Network {
     /// is one by what lies beyond it (`loops::on_loop`), and its built price reads the constructed network alone.
     fn beside_planned(&self, n: usize) -> bool {
         let pieces: Vec<u32> = match self.anchor_of(n as u32) {
+            Some((e, _)) if self.edge_ok(e) && (self.edge_tracks[e as usize] == 2 || self.built_tracks(e) == 2) => {
+                crate::track::loops::loop_run(self, e, false)
+            }
             Some((e, _)) => vec![e],
             None => self.node_ports[n].ends().iter().map(|&c| c >> 1).collect(),
         };
