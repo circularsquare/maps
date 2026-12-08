@@ -7,7 +7,7 @@
 
 import { BAND_STRIDE } from "./bandConstants";
 import { levelsCode } from "./levelCode";
-import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_PLACEMENT, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { F_MEMBER } from "./strokeSlots";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { platformPoints, platformShape, PLATFORM_POINTS, shapeFromPoints, spanBox, spanFlags, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
@@ -227,7 +227,9 @@ export function joinStrokes(parts: Strokes[]): Strokes {
 /** T-4145: the line and track strokes drawn ahead of network `n`: the lines' (`aheadStrokes`), and the network's own
  * strokes on edges with a new look, redrawn with it (a line drawn ahead takes the look on its own strokes) */
 export function aheadParts(n: NetworkBuffers, m: AheadModel): { lines: Strokes | null; track: Strokes | null } {
-  const lineParts: Strokes[] = [], trackParts: Strokes[] = [...m.track];
+  // a stroke set handed over from a tool's ghost keeps F_PLACEMENT, which outside the ghost's own pass the shader draws
+  // as a white track edged in ink (the pick's band): it reads as built track
+  const lineParts: Strokes[] = [], trackParts: Strokes[] = m.track.map((s) => ({ ...s, flags: s.flags.map((f) => f & ~F_PLACEMENT) }));
   if (m.lines.size) lineParts.push(aheadStrokes(n, m.lines));
   if (m.edges.size) {
     for (const [s, isLine] of [[n.lines, true], [n.track, false]] as const) {

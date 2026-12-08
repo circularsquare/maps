@@ -464,10 +464,11 @@ void main() {
   else if (u_by_speed == 1) {
     ${SPEED_BLEND}
   }
-  // T-3130: a ghost has no profit (its edge id, all ones, read as -1 found the texture's zero: deep red)
+  // T-3130: a ghost has no profit. Nor has a stroke with no edge yet (all ones, read as -1, would find the texture's
+  // zero: deep red)
   else if (u_by_profit == 1 && !placement) {
     int ei = int(a_edge);
-    float pv = ei < u_profit_n ? texelFetch(u_profit, ivec2(ei % ${TEX_W}, ei / ${TEX_W}), 0).x : 1e30;
+    float pv = ei >= 0 && ei < u_profit_n ? texelFetch(u_profit, ivec2(ei % ${TEX_W}, ei / ${TEX_W}), 0).x : 1e30;
     if (pv > 1e29) v_color = u_track;
     else {
       ${PROFIT_BLEND}
