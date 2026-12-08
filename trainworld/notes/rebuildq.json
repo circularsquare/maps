@@ -146,10 +146,7 @@
       "kind": "rebuild",
       "when": "any",
       "id": "t4686-ph-build",
-      "asked": {
-        "on": "2026-11-29",
-        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
-      },
+      "hold": "superseded (maps-a4 12-08 10:02): its 94 gated rows plus t4686-ph-relax, t4686-ph-rest and t4686-ph-join (done 05:28) shipped all 98 PH rows, Iligan included; never run again",
       "what": "every PH row of its joint unit built on today's code and gated, no join (T-5056's 64 new zone rows and Malita, the 30 shipped PH rows and dag and tot, T-3033's takers), so t4686-ph-join solves all of PH once",
       "cmd": [
         "{py}",
