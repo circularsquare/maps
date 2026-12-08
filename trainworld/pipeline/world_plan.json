@@ -8520,7 +8520,7 @@
    "order": 91,
    "id": "mai",
    "name": "Manila",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -8673,7 +8673,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:25:38",
     "gated": "2026-12-08T01:26:18",
-    "shipped": "2026-11-22T01:11:19",
+    "shipped": "2026-12-08T05:20:29",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 133.6,
@@ -8688,7 +8688,8 @@
       "top_cell_jobs 52529.2578125",
       "top_school_cell_pupils 6000.00048828125"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_cell_jobs": "Makati's business district (56,000 jobs in its densest cell), real"
@@ -21942,7 +21943,7 @@
    "order": 241,
    "id": "ceb",
    "name": "Cebu City",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -22012,7 +22013,7 @@
     "run_batch": "20261207-231913",
     "built": "2026-12-07T23:55:07",
     "gated": "2026-12-07T23:57:40",
-    "shipped": "2026-11-03T01:41:57",
+    "shipped": "2026-12-08T05:20:30",
     "steps": {
      "build": 87.5,
      "stations": 1.0,
@@ -22025,7 +22026,8 @@
      "warn": [
       "top_school_cell_pupils 6000.0"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -30430,7 +30432,7 @@
    "order": 347,
    "id": "dav",
    "name": "Davao City",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -30483,7 +30485,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:21:54",
     "gated": "2026-12-08T01:26:10",
-    "shipped": "2026-11-03T01:41:57",
+    "shipped": "2026-12-08T05:20:31",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 47.5,
@@ -30498,7 +30500,8 @@
       "pop_vs_fua 1.5824950407436171",
       "top_zone_jobs_share 0.11883674157910354"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "pop_vs_fua": "Davao City is one municipality of 2,400 km2 reaching far past its FUA"
@@ -137116,7 +137119,7 @@
    "id": "smg",
    "name": "San Miguel",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137190,7 +137193,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:24:06",
     "gated": "2026-12-08T01:26:14",
-    "shipped": "2026-11-22T01:11:20",
+    "shipped": "2026-12-08T05:20:32",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 68.9,
@@ -137202,7 +137205,8 @@
     },
     "gate": {
      "warn": []
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137210,7 +137214,7 @@
    "id": "lpa",
    "name": "Lipa City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137263,7 +137267,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:32:51",
     "gated": "2026-12-08T01:26:35",
-    "shipped": "2026-11-22T01:11:21",
+    "shipped": "2026-12-08T05:20:32",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.1,
@@ -137275,7 +137279,8 @@
     },
     "gate": {
      "warn": []
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137283,7 +137288,7 @@
    "id": "spb",
    "name": "San Pablo City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137340,7 +137345,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:32:00",
     "gated": "2026-12-08T01:26:34",
-    "shipped": "2026-11-22T01:11:21",
+    "shipped": "2026-12-08T05:20:33",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.6,
@@ -137355,7 +137360,8 @@
       "top_zone_jobs_share 0.16677861331104338",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137363,7 +137369,7 @@
    "id": "nab",
    "name": "Nasugbu",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137433,7 +137439,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:25:00",
     "gated": "2026-12-08T01:26:16",
-    "shipped": "2026-11-22T01:11:22",
+    "shipped": "2026-12-08T05:20:34",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.2,
@@ -137445,7 +137451,8 @@
     },
     "gate": {
      "warn": []
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137453,7 +137460,7 @@
    "id": "tna",
    "name": "Tanay",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137527,7 +137534,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:26:30",
     "gated": "2026-12-08T01:26:21",
-    "shipped": "2026-11-22T01:11:23",
+    "shipped": "2026-12-08T05:20:35",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.0,
@@ -137541,7 +137548,8 @@
      "warn": [
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137549,7 +137557,7 @@
    "id": "kpa",
    "name": "Kapatagan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137613,7 +137621,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:27:17",
     "gated": "2026-12-08T01:26:23",
-    "shipped": "2026-11-03T01:42:16",
+    "shipped": "2026-12-08T05:20:35",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.3,
@@ -137627,7 +137635,8 @@
      "warn": [
       "top_zone_jobs_share 0.1532024399616344"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137635,7 +137644,7 @@
    "id": "ler",
    "name": "Lemery",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137697,7 +137706,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:28:55",
     "gated": "2026-12-08T01:26:26",
-    "shipped": "2026-11-22T01:11:23",
+    "shipped": "2026-12-08T05:20:36",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.1,
@@ -137712,7 +137721,8 @@
       "top_zone_jobs_share 0.14735333537729992",
       "fleet_range 2"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -137720,7 +137730,7 @@
    "id": "ctg",
    "name": "City of Balanga",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -137782,7 +137792,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:29:32",
     "gated": "2026-12-08T01:26:27",
-    "shipped": "2026-11-22T01:11:24",
+    "shipped": "2026-12-08T05:20:37",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.7,
@@ -137796,7 +137806,8 @@
      "warn": [
       "top_zone_jobs_share 0.10595592456113086"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -426634,7 +426645,7 @@
    "id": "cyt",
    "name": "City of Tarlac",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -426721,7 +426732,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:36"
+    "gated": "2026-12-08T01:26:36",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:38"
    }
   },
   {
@@ -426729,7 +426742,7 @@
    "id": "dgu",
    "name": "Dagupan City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -426824,7 +426837,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:37"
+    "gated": "2026-12-08T01:26:37",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:39"
    }
   },
   {
@@ -426832,7 +426847,7 @@
    "id": "cby",
    "name": "Cabanatuan City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -426924,7 +426939,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:37"
+    "gated": "2026-12-08T01:26:37",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:39"
    }
   },
   {
@@ -426932,7 +426949,7 @@
    "id": "gel",
    "name": "General Santos City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -426984,7 +427001,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:21:51",
     "gated": "2026-12-08T01:26:11",
-    "shipped": "2026-11-03T01:42:00",
+    "shipped": "2026-12-08T05:20:40",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.4,
@@ -426999,7 +427016,8 @@
       "top_zone_jobs_share 0.15255238083813563",
       "drive_factor_median 2.0518667734879767"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -427007,7 +427025,7 @@
    "id": "cgy",
    "name": "Cagayan de Oro City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427093,7 +427111,9 @@
       "drive_factor_median 2.0200555277086965"
      ]
     },
-    "gated": "2026-12-08T01:26:38"
+    "gated": "2026-12-08T01:26:38",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:41"
    }
   },
   {
@@ -427101,7 +427121,7 @@
    "id": "cya",
    "name": "City of Tagum",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427186,7 +427206,9 @@
       "top_zone_jobs_share 0.10423628622899436"
      ]
     },
-    "gated": "2026-12-08T01:26:39"
+    "gated": "2026-12-08T01:26:39",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:41"
    }
   },
   {
@@ -427194,7 +427216,7 @@
    "id": "pty",
    "name": "Puerto Princesa City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427289,7 +427311,9 @@
       "top_zone_jobs_share 0.15718746746529455"
      ]
     },
-    "gated": "2026-12-08T01:26:46"
+    "gated": "2026-12-08T01:26:46",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:42"
    }
   },
   {
@@ -427297,7 +427321,7 @@
    "id": "cys",
    "name": "City of Santiago",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427400,7 +427424,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:40"
+    "gated": "2026-12-08T01:26:40",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:43"
    }
   },
   {
@@ -427408,7 +427434,7 @@
    "id": "pgd",
    "name": "Pagadian City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427521,7 +427547,9 @@
       "top_zone_jobs_share 0.11487668187721829"
      ]
     },
-    "gated": "2026-12-08T01:26:40"
+    "gated": "2026-12-08T01:26:40",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:44"
    }
   },
   {
@@ -427529,7 +427557,7 @@
    "id": "jol",
    "name": "Jolo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427636,7 +427664,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:41"
+    "gated": "2026-12-08T01:26:41",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:44"
    }
   },
   {
@@ -427644,7 +427674,7 @@
    "id": "bco",
    "name": "Bacolod City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427696,7 +427726,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:21:50",
     "gated": "2026-12-08T01:26:12",
-    "shipped": "2026-11-03T01:42:01",
+    "shipped": "2026-12-08T05:20:45",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 41.1,
@@ -427710,7 +427740,8 @@
      "warn": [
       "top_zone_jobs_share 0.1629077768189611"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -427718,7 +427749,7 @@
    "id": "cyv",
    "name": "City of Valencia",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427797,7 +427828,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:42"
+    "gated": "2026-12-08T01:26:42",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:46"
    }
   },
   {
@@ -427805,7 +427838,7 @@
    "id": "mrw",
    "name": "Marawi City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -427919,7 +427952,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:27:15",
     "gated": "2026-12-08T01:26:23",
-    "shipped": "2026-11-03T05:17:18",
+    "shipped": "2026-12-08T05:20:46",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.1,
@@ -427937,7 +427970,8 @@
       "road_snap_median_m 1161.6",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by municipality (USCB, T-2053): 1,149,319, where the plan's GHSL 2025 has 632,359"
@@ -427948,7 +427982,7 @@
    "id": "bgc",
    "name": "Baguio City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428065,7 +428099,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:43"
+    "gated": "2026-12-08T01:26:43",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:47"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -428076,7 +428112,7 @@
    "id": "orm",
    "name": "Ormoc City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428186,7 +428222,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:44"
+    "gated": "2026-12-08T01:26:44",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:48"
    }
   },
   {
@@ -428194,7 +428232,7 @@
    "id": "tot",
    "name": "Toledo City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428269,7 +428307,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:23:06",
     "gated": "2026-12-08T01:26:13",
-    "shipped": "2026-11-03T01:42:02",
+    "shipped": "2026-12-08T05:20:49",
     "steps": {
      "build": 48.4,
      "stations": 1.3,
@@ -428280,7 +428318,8 @@
     },
     "gate": {
      "warn": []
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -428288,7 +428327,7 @@
    "id": "zmb",
    "name": "Zamboanga City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428346,7 +428385,9 @@
       "drive_factor_median 2.0518667734879767"
      ]
     },
-    "gated": "2026-12-08T01:26:44"
+    "gated": "2026-12-08T01:26:44",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:49"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -428357,7 +428398,7 @@
    "id": "btu",
    "name": "Butuan City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428456,7 +428497,9 @@
       "top_zone_jobs_share 0.1127648624473596"
      ]
     },
-    "gated": "2026-12-08T01:26:45"
+    "gated": "2026-12-08T01:26:45",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:50"
    }
   },
   {
@@ -428464,7 +428507,7 @@
    "id": "lop",
    "name": "Lopez",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428552,7 +428595,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:22:57",
     "gated": "2026-12-08T01:26:12",
-    "shipped": "2026-11-03T01:42:01",
+    "shipped": "2026-12-08T05:20:51",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 40.1,
@@ -428567,7 +428610,8 @@
       "drive_factor_median 2.0518667734879767",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -428575,7 +428619,7 @@
    "id": "cyb",
    "name": "City of Bayugan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428666,7 +428710,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:47"
+    "gated": "2026-12-08T01:26:47",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:52"
    }
   },
   {
@@ -428674,7 +428720,7 @@
    "id": "tge",
    "name": "Tuguegarao City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428782,7 +428828,9 @@
       "drive_factor_median 2.1503379159523"
      ]
     },
-    "gated": "2026-12-08T01:26:47"
+    "gated": "2026-12-08T01:26:47",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:52"
    }
   },
   {
@@ -428790,7 +428838,7 @@
    "id": "cyu",
    "name": "City of Urdaneta",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428875,7 +428923,9 @@
       "top_zone_jobs_share 0.10316261712341011"
      ]
     },
-    "gated": "2026-12-08T01:26:48"
+    "gated": "2026-12-08T01:26:48",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:53"
    }
   },
   {
@@ -428883,7 +428933,7 @@
    "id": "lty",
    "name": "Lucena City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -428954,7 +429004,9 @@
       "top_zone_jobs_share 0.13016306577060904"
      ]
     },
-    "gated": "2026-12-08T01:26:58"
+    "gated": "2026-12-08T01:26:58",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:54"
    }
   },
   {
@@ -428962,7 +429014,7 @@
    "id": "dil",
    "name": "Dipolog City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429059,7 +429111,9 @@
       "top_zone_jobs_share 0.20013649514843374"
      ]
     },
-    "gated": "2026-12-08T01:26:58"
+    "gated": "2026-12-08T01:26:58",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:55"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -429070,7 +429124,7 @@
    "id": "klb",
    "name": "Kalibo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429178,7 +429232,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:24:35",
     "gated": "2026-12-08T01:26:15",
-    "shipped": "2026-11-03T01:42:05",
+    "shipped": "2026-12-08T05:20:56",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 76.2,
@@ -429193,7 +429247,8 @@
       "top_zone_jobs_share 0.127165869905903",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -429201,7 +429256,7 @@
    "id": "ngc",
    "name": "Naga City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429294,7 +429349,9 @@
       "top_zone_jobs_share 0.1705622682898614"
      ]
     },
-    "gated": "2026-12-08T01:26:49"
+    "gated": "2026-12-08T01:26:49",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:56"
    }
   },
   {
@@ -429302,7 +429359,7 @@
    "id": "cyk",
    "name": "City of Koronadal",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429379,7 +429436,9 @@
       "top_zone_jobs_share 0.1613449652021262"
      ]
     },
-    "gated": "2026-12-08T01:26:50"
+    "gated": "2026-12-08T01:26:50",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:57"
    }
   },
   {
@@ -429387,7 +429446,7 @@
    "id": "oto",
    "name": "Sibalom",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429472,7 +429531,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:51"
+    "gated": "2026-12-08T01:26:51",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:58"
    }
   },
   {
@@ -429480,7 +429541,7 @@
    "id": "tcb",
    "name": "Tacloban City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429578,7 +429639,9 @@
       "fleet_range 2"
      ]
     },
-    "gated": "2026-12-08T01:26:51"
+    "gated": "2026-12-08T01:26:51",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:20:59"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -429589,7 +429652,7 @@
    "id": "cyc",
    "name": "City of Calapan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429676,7 +429739,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:52"
+    "gated": "2026-12-08T01:26:52",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:00"
    }
   },
   {
@@ -429684,7 +429749,7 @@
    "id": "cyx",
    "name": "City of Tabaco",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429759,7 +429824,9 @@
       "top_zone_jobs_share 0.1321637624836074"
      ]
     },
-    "gated": "2026-12-08T01:26:53"
+    "gated": "2026-12-08T01:26:53",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:01"
    }
   },
   {
@@ -429767,7 +429834,7 @@
    "id": "cyg",
    "name": "City of Catbalogan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429891,7 +429958,9 @@
       "fleet_range 2"
      ]
     },
-    "gated": "2026-12-08T01:26:54"
+    "gated": "2026-12-08T01:26:54",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:01"
    }
   },
   {
@@ -429899,7 +429968,7 @@
    "id": "cyp",
    "name": "City of Passi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -429990,7 +430059,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:54"
+    "gated": "2026-12-08T01:26:54",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:02"
    }
   },
   {
@@ -429998,7 +430069,7 @@
    "id": "ssy",
    "name": "San Carlos City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430073,7 +430144,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:55"
+    "gated": "2026-12-08T01:26:55",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:03"
    }
   },
   {
@@ -430081,7 +430154,7 @@
    "id": "vga",
    "name": "Vigan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430233,7 +430306,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:56"
+    "gated": "2026-12-08T01:26:56",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:04"
    }
   },
   {
@@ -430241,7 +430316,7 @@
    "id": "bgy",
    "name": "Bago City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430314,7 +430389,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:26:57"
+    "gated": "2026-12-08T01:26:57",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:04"
    }
   },
   {
@@ -430322,7 +430399,7 @@
    "id": "rxs",
    "name": "Roxas City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430434,7 +430511,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:26:59"
+    "gated": "2026-12-08T01:26:59",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:05"
    }
   },
   {
@@ -430442,7 +430521,7 @@
    "id": "cfm",
    "name": "City of Masbate",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430540,7 +430619,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:00"
+    "gated": "2026-12-08T01:27:00",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:06"
    }
   },
   {
@@ -430548,7 +430629,7 @@
    "id": "dtx",
    "name": "Daet",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430628,7 +430709,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:01"
+    "gated": "2026-12-08T01:27:01",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:06"
    }
   },
   {
@@ -430636,7 +430719,7 @@
    "id": "iln",
    "name": "Iligan City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430720,7 +430803,9 @@
       "drive_factor_median 2.0200555277086965"
      ]
     },
-    "gated": "2026-12-08T01:27:01"
+    "gated": "2026-12-08T01:27:01",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:07"
    }
   },
   {
@@ -430728,7 +430813,7 @@
    "id": "dtu",
    "name": "Datu Odin Sinsuat",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430827,7 +430912,9 @@
       "pop_vs_ghsl_other 2.1670342810524272"
      ]
     },
-    "gated": "2026-12-08T01:27:02"
+    "gated": "2026-12-08T01:27:02",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:08"
    }
   },
   {
@@ -430835,7 +430922,7 @@
    "id": "ctf",
    "name": "City of Mati",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -430897,7 +430984,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:24:02",
     "gated": "2026-12-08T01:26:16",
-    "shipped": "2026-11-03T01:42:07",
+    "shipped": "2026-12-08T05:21:09",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.8,
@@ -430911,7 +430998,8 @@
      "warn": [
       "drive_factor_median 2.1503379159523"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -430919,7 +431007,7 @@
    "id": "ilc",
    "name": "Iloilo City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431012,7 +431100,9 @@
       "top_zone_jobs_share 0.17475530183696428"
      ]
     },
-    "gated": "2026-12-08T01:27:03"
+    "gated": "2026-12-08T01:27:03",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:09"
    }
   },
   {
@@ -431020,7 +431110,7 @@
    "id": "bts",
    "name": "Batangas City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431083,7 +431173,9 @@
       "top_zone_jobs_share 0.1561724493976241"
      ]
     },
-    "gated": "2026-12-08T01:27:04"
+    "gated": "2026-12-08T01:27:04",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:10"
    }
   },
   {
@@ -431091,7 +431183,7 @@
    "id": "msp",
    "name": "Midsayap",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431159,7 +431251,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:05"
+    "gated": "2026-12-08T01:27:05",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:11"
    }
   },
   {
@@ -431167,7 +431261,7 @@
    "id": "lay",
    "name": "Virac",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431245,7 +431339,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:25:24",
     "gated": "2026-12-08T01:26:17",
-    "shipped": "2026-11-03T01:42:09",
+    "shipped": "2026-12-08T05:21:11",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 56.7,
@@ -431261,7 +431355,8 @@
       "drive_factor_median 2.0200555277086965",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -431269,7 +431364,7 @@
    "id": "ctw",
    "name": "City of Kidapawan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431338,7 +431433,9 @@
       "top_zone_jobs_share 0.11200596358026056"
      ]
     },
-    "gated": "2026-12-08T01:27:06"
+    "gated": "2026-12-08T01:27:06",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:12"
    }
   },
   {
@@ -431346,7 +431443,7 @@
    "id": "cct",
    "name": "Cotabato City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431415,7 +431512,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:07"
+    "gated": "2026-12-08T01:27:07",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:13"
    },
    "gate_relax": {
     "top_zone_jobs_share": "PH successors (T-4686): top zone jobs share 0.20-0.23 accepted, orchestrator call 12-07, told Anita"
@@ -431426,7 +431525,7 @@
    "id": "sui",
    "name": "Surigao City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431522,7 +431621,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:34:18",
     "gated": "2026-12-08T01:26:30",
-    "shipped": "2026-11-03T01:42:12",
+    "shipped": "2026-12-08T05:21:13",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 188.8,
@@ -431537,7 +431636,8 @@
       "top_zone_jobs_share 0.2620244126378639",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -431548,7 +431648,7 @@
    "id": "cyy",
    "name": "City of Baybay",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431635,7 +431735,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:07"
+    "gated": "2026-12-08T01:27:07",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:14"
    }
   },
   {
@@ -431643,7 +431745,7 @@
    "id": "oza",
    "name": "Ozamis City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431715,7 +431817,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:25:27",
     "gated": "2026-12-08T01:26:19",
-    "shipped": "2026-11-03T01:42:10",
+    "shipped": "2026-12-08T05:21:15",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.5,
@@ -431731,7 +431833,8 @@
       "drive_factor_median 2.0200555277086965",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -431742,7 +431845,7 @@
    "id": "ilt",
    "name": "Ilagan City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431821,7 +431924,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:27:08"
+    "gated": "2026-12-08T01:27:08",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:16"
    }
   },
   {
@@ -431829,7 +431934,7 @@
    "id": "cdi",
    "name": "Cadiz City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -431881,7 +431986,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:26:51",
     "gated": "2026-12-08T01:26:22",
-    "shipped": "2026-11-03T01:42:15",
+    "shipped": "2026-12-08T05:21:17",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.7,
@@ -431893,7 +431998,8 @@
     },
     "gate": {
      "warn": []
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -431901,7 +432007,7 @@
    "id": "tgr",
    "name": "Tagbilaran City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432001,7 +432107,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:09"
+    "gated": "2026-12-08T01:27:09",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:18"
    }
   },
   {
@@ -432009,7 +432117,7 @@
    "id": "lez",
    "name": "Legazpi City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432106,7 +432214,9 @@
       "top_zone_jobs_share 0.14626627579163853"
      ]
     },
-    "gated": "2026-12-08T01:27:09"
+    "gated": "2026-12-08T01:27:09",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:18"
    }
   },
   {
@@ -432114,7 +432224,7 @@
    "id": "cyi",
    "name": "Calbayog City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432204,7 +432314,9 @@
       "fleet_range 2"
      ]
     },
-    "gated": "2026-12-08T01:27:10"
+    "gated": "2026-12-08T01:27:10",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:19"
    }
   },
   {
@@ -432212,7 +432324,7 @@
    "id": "loy",
    "name": "Laoag City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432296,7 +432408,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:25:45",
     "gated": "2026-12-08T01:26:20",
-    "shipped": "2026-11-03T01:42:12",
+    "shipped": "2026-12-08T05:21:20",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.2,
@@ -432310,7 +432422,8 @@
      "warn": [
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -432318,7 +432431,7 @@
    "id": "ctd",
    "name": "City of Digos",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432376,7 +432489,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:26:09",
     "gated": "2026-12-08T01:26:20",
-    "shipped": "2026-11-03T01:42:12",
+    "shipped": "2026-12-08T05:21:21",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.1,
@@ -432390,7 +432503,8 @@
      "warn": [
       "top_zone_jobs_share 0.19233777542784936"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -432398,7 +432512,7 @@
    "id": "cts",
    "name": "City of San Fernando",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432474,7 +432588,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:37:02",
     "gated": "2026-12-08T01:26:31",
-    "shipped": "2026-11-03T01:42:13",
+    "shipped": "2026-12-08T05:21:21",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.3,
@@ -432489,7 +432603,8 @@
       "drive_factor_median 2.0518667734879767",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -432497,7 +432612,7 @@
    "id": "cyw",
    "name": "City of Bayawan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432566,7 +432681,9 @@
       "drive_factor_median 2.1503379159523"
      ]
     },
-    "gated": "2026-12-08T01:27:11"
+    "gated": "2026-12-08T01:27:11",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:22"
    }
   },
   {
@@ -432574,7 +432691,7 @@
    "id": "cyn",
    "name": "City of Maasin",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432673,7 +432790,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:12"
+    "gated": "2026-12-08T01:27:12",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:23"
    }
   },
   {
@@ -432681,7 +432800,7 @@
    "id": "uby",
    "name": "Ubay",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432772,7 +432891,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:12"
+    "gated": "2026-12-08T01:27:12",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:24"
    }
   },
   {
@@ -432780,7 +432901,7 @@
    "id": "cft",
    "name": "City of Tacurong",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432853,7 +432974,9 @@
       "top_zone_jobs_share 0.11944112914079283"
      ]
     },
-    "gated": "2026-12-08T01:27:13"
+    "gated": "2026-12-08T01:27:13",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:24"
    }
   },
   {
@@ -432861,7 +432984,7 @@
    "id": "git",
    "name": "Gingoog City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -432958,7 +433081,9 @@
       "drive_factor_median 2.0200555277086965"
      ]
     },
-    "gated": "2026-12-08T01:27:14"
+    "gated": "2026-12-08T01:27:14",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:25"
    }
   },
   {
@@ -432966,7 +433091,7 @@
    "id": "sse",
    "name": "San Jose",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433037,7 +433162,9 @@
       "top_zone_jobs_share 0.15415514174585004"
      ]
     },
-    "gated": "2026-12-08T01:27:15"
+    "gated": "2026-12-08T01:27:15",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:26"
    }
   },
   {
@@ -433045,7 +433172,7 @@
    "id": "api",
    "name": "Aparri",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433128,7 +433255,9 @@
       "fleet_range 2"
      ]
     },
-    "gated": "2026-12-08T01:27:15"
+    "gated": "2026-12-08T01:27:15",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:27"
    }
   },
   {
@@ -433136,7 +433265,7 @@
    "id": "ola",
    "name": "Olongapo City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433200,7 +433329,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:16"
+    "gated": "2026-12-08T01:27:16",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:27"
    }
   },
   {
@@ -433208,7 +433339,7 @@
    "id": "irg",
    "name": "Iriga City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433285,7 +433416,9 @@
       "top_zone_jobs_share 0.10937979778566201"
      ]
     },
-    "gated": "2026-12-08T01:27:17"
+    "gated": "2026-12-08T01:27:17",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:28"
    }
   },
   {
@@ -433293,7 +433426,7 @@
    "id": "ctl",
    "name": "City of Kabankalan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433343,7 +433476,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:28:48",
     "gated": "2026-12-08T01:26:26",
-    "shipped": "2026-11-03T01:42:22",
+    "shipped": "2026-12-08T05:21:29",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.0,
@@ -433357,7 +433490,8 @@
      "warn": [
       "top_zone_jobs_share 0.12019818719844423"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -433365,7 +433499,7 @@
    "id": "dum",
    "name": "Dumaguete City",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433421,7 +433555,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:27:56",
     "gated": "2026-12-08T01:26:25",
-    "shipped": "2026-11-03T01:42:21",
+    "shipped": "2026-12-08T05:21:30",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.7,
@@ -433437,7 +433571,8 @@
       "drive_factor_median 2.184200810815618",
       "fleet_range 2"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -433448,7 +433583,7 @@
    "id": "ipl",
    "name": "Ipil",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433533,7 +433668,9 @@
     "gate": {
      "warn": []
     },
-    "gated": "2026-12-08T01:27:17"
+    "gated": "2026-12-08T01:27:17",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:31"
    }
   },
   {
@@ -433541,7 +433678,7 @@
    "id": "byb",
    "name": "Bayombong",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433619,7 +433756,9 @@
       "drive_factor_median 2.117000016612675"
      ]
     },
-    "gated": "2026-12-08T01:27:18"
+    "gated": "2026-12-08T01:27:18",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:31"
    }
   },
   {
@@ -433627,7 +433766,7 @@
    "id": "cfa",
    "name": "City of Alaminos",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433698,7 +433837,9 @@
       "top_zone_jobs_share 0.15425506448631618"
      ]
     },
-    "gated": "2026-12-08T01:27:19"
+    "gated": "2026-12-08T01:27:19",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:32"
    }
   },
   {
@@ -433706,7 +433847,7 @@
    "id": "pqu",
    "name": "Paniqui",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433778,7 +433919,9 @@
       "fleet_range 2"
      ]
     },
-    "gated": "2026-12-08T01:27:19"
+    "gated": "2026-12-08T01:27:19",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:33"
    }
   },
   {
@@ -433786,7 +433929,7 @@
    "id": "pmb",
    "name": "Palimbang",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433851,7 +433994,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:20"
+    "gated": "2026-12-08T01:27:20",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:34"
    }
   },
   {
@@ -433859,7 +434004,7 @@
    "id": "ctn",
    "name": "City of Panabo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433903,7 +434048,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:28:07",
     "gated": "2026-12-08T01:26:24",
-    "shipped": "2026-11-03T01:42:19",
+    "shipped": "2026-12-08T05:21:34",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.7,
@@ -433918,7 +434063,8 @@
       "top_zone_jobs_share 0.15371119651258602",
       "fleet_range 1"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -433926,7 +434072,7 @@
    "id": "cyh",
    "name": "City of Guihulngan",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -433993,7 +434139,9 @@
       "fleet_range 1"
      ]
     },
-    "gated": "2026-12-08T01:27:21"
+    "gated": "2026-12-08T01:27:21",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:35"
    }
   },
   {
@@ -434001,7 +434149,7 @@
    "id": "sjt",
    "name": "Siasi",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434087,7 +434235,9 @@
     },
     "parked": "2026-12-08T01:24:46",
     "ran_on": "711ee9d86bdd10c2",
-    "gated": "2026-12-08T04:13:42"
+    "gated": "2026-12-08T04:13:42",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:36"
    },
    "gate_relax": {
     "pop_vs_plan": "the pack holds the 2020 census by municipality (USCB): 605,637, where the plan has 314,378; as pti and mrw (T-4686)",
@@ -434099,7 +434249,7 @@
    "id": "dag",
    "name": "Dalaguete",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434160,7 +434310,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:29:52",
     "gated": "2026-12-08T01:26:28",
-    "shipped": "2026-11-03T01:42:24",
+    "shipped": "2026-12-08T05:21:37",
     "steps": {
      "build": 33.4,
      "stations": 1.6,
@@ -434174,7 +434324,8 @@
       "top_zone_jobs_share 0.11508615095498897",
       "fleet_range 2"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -434182,7 +434333,7 @@
    "id": "mli",
    "name": "Malita",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434232,7 +434383,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:30:29",
     "gated": "2026-12-08T01:26:29",
-    "shipped": "2026-11-03T01:42:25",
+    "shipped": "2026-12-08T05:21:37",
     "rebuilt_from": "built",
     "steps": {
      "build": 36.0,
@@ -434247,7 +434398,8 @@
       "top_zone_jobs_share 0.21584306380899762",
       "drive_factor_median 2.289022796332201"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -434258,7 +434410,7 @@
    "id": "brl",
    "name": "Barili",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434306,7 +434458,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:30:35",
     "gated": "2026-12-08T01:26:30",
-    "shipped": "2026-11-03T01:42:25",
+    "shipped": "2026-12-08T05:21:38",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.9,
@@ -434321,7 +434473,8 @@
       "top_zone_jobs_share 0.12748872903088693",
       "fleet_range 3"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -434329,7 +434482,7 @@
    "id": "tlb",
    "name": "Talibon",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434391,7 +434544,9 @@
     },
     "parked": "2026-12-08T01:24:47",
     "ran_on": "422702309cd2d20e",
-    "gated": "2026-12-08T04:13:43"
+    "gated": "2026-12-08T04:13:43",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:39"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's (T-4686)"
@@ -434402,7 +434557,7 @@
    "id": "siq",
    "name": "Siquijor",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434452,7 +434607,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:31:04",
     "gated": "2026-12-08T01:26:32",
-    "shipped": "2026-11-03T01:42:26",
+    "shipped": "2026-12-08T05:21:40",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -434467,7 +434622,8 @@
       "top_zone_jobs_share 0.11126848444792156",
       "fleet_range 2"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    }
   },
   {
@@ -434475,7 +434631,7 @@
    "id": "pll",
    "name": "Polillo",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434523,7 +434679,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:31:17",
     "gated": "2026-12-08T01:26:33",
-    "shipped": "2026-11-03T01:42:26",
+    "shipped": "2026-12-08T05:21:40",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.6,
@@ -434541,7 +434697,8 @@
       "road_snap_median_m 1505.2",
       "fleet_range 4"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -434552,7 +434709,7 @@
    "id": "sfe",
    "name": "San Fernando",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434596,7 +434753,7 @@
     "run_batch": "20261207-235814",
     "built": "2026-12-08T00:36:50",
     "gated": "2026-12-08T01:26:33",
-    "shipped": "2026-11-03T01:42:27",
+    "shipped": "2026-12-08T05:21:41",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.7,
@@ -434611,7 +434768,8 @@
       "top_zone_jobs_share 0.2465208207687114",
       "fleet_range 3"
      ]
-    }
+    },
+    "claim": "20261208-041446"
    },
    "gate_relax": {
     "top_zone_jobs_share": "one-town zone whose town holds a fifth to a quarter of its jobs (0.20-0.29), as Indonesia's"
@@ -434622,7 +434780,7 @@
    "id": "mpn",
    "name": "Mapun",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434678,7 +434836,9 @@
       "fleet_range 5"
      ]
     },
-    "gated": "2026-12-08T01:27:22"
+    "gated": "2026-12-08T01:27:22",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:42"
    }
   },
   {
@@ -434686,7 +434846,7 @@
    "id": "bsc",
    "name": "Basco",
    "kind": "zone",
-   "status": "gated",
+   "status": "shipped",
    "region": "world",
    "countries": [
     "PHL"
@@ -434761,7 +434921,9 @@
     },
     "parked": "2026-12-08T01:24:49",
     "ran_on": "a547fc9d2877802a",
-    "gated": "2026-12-08T04:13:44"
+    "gated": "2026-12-08T04:13:44",
+    "claim": "20261208-041446",
+    "shipped": "2026-12-08T05:21:43"
    },
    "gate_relax": {
     "drive_factor_median": "T-4686 / T-5718: Basco's outer islands (Batanes, Babuyan) have no roads of their own and snap across the sea to Batan's (factor median about 34); the shipped small-island rule, accepted for bsc, orchestrator call 12-07",
