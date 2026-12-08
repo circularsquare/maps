@@ -1,9 +1,1 @@
-[
-  {
-    "id": "a-2026-12-07-12",
-    "title": "Closed-route hover wording",
-    "text": "The trip panel now says trips instead of legs everywhere (landed, 16 languages). One hover keeps \"legs\" because there it means the walks and rides inside one route: \"Click to see its legs and effective time\". Change it to \"Click to see walks, rides and effective time\"? (Neon also suggested \"steps\", which can read like walking.)",
-    "since": "2026-12-07",
-    "by": "maps-3c"
-  }
-]
+[]

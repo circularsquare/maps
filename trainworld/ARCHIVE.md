@@ -1,6 +1,24 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5749 [P1] {L:track-rework} Clicking a drag point without moving it reshapes the track (2026-12-07): No-op commits are true no-ops in sim and worker; a moved auto corner keeps at least its pre-edit radius (her 12-07), may widen to 160. Opus review PASS WITH FIXES, fixed; 1591 tests pass.
+- T-5706 [P3] {L:track-rework} Pasting an old clip skips the station turn (2026-12-07): closed without code: Covered by T-5481 design, landing 3.
+- T-5498 [P2] {L:track-rework} Keep broken line stops editable and fix insert order (2026-12-07): closed without code: P17 done; the leftover insert-order bug is part of T-5537.
+- T-5666 [P1] {L:track-rework} Loop laps in the full-loop router (2026-12-07): closed without code: Stage a landed; the rest (balloon kind, design test g) is in T-5695.
+- T-5600 [P1] {L:track-rework} Station direction prep, mirror helper, old save fixture (2026-12-07): closed without code: Stages 1-3 landed or moved (T-5654, T-5655, T-5656); the rest is T-5481.
+- T-5758 [P1] {L:checks} Only one tree at a time changes the save format (2026-12-07): closed without code: Folded into T-5761 (one overlap check for every case).
+- T-5750 [P1] {L:map-look} Lines on single track stay thinner than on double (2026-12-07): Single-track strokes 0.71x, double 1.24x, as on live; no zoom easing for built strokes.
+- T-5756 [P1] {L:checks} World plan gap fill buffers each unit once (2026-12-07): fill_gaps buffers each unit once; Bolivia bit-equal; Neon PASS WITH FIXES, fixed.
+- T-5759 [P2] {L:checks} Landings build the sim faster than a publish build (2026-12-07): closed without code: Anita 12-07: she asked for the rationale, not a task.
+- T-5729 [P1] {L:track-rework} A balloon line's kind is stored on the line (2026-12-07): Loop kind stored on the line (LineData::balloon, LBL1 block, level 78); Network::loop_kind and its ~30 path checks deleted. Opus review PASS WITH FIXES, fixes in; full tests 1590 pass.
+- T-5744 [P1] {L:checks} Worker command rules cut to about 30, one Python check (2026-12-07): Worker rules cut to 44 allow; per-script policy in the hook, fail-closed; catastrophe-review gaps in worker tooling fixed; main-tree proposals 1-5 in notes/T-5744.md.
+- T-5748 [P1] {L:map-look} Selection fades everything else exactly, with no mark (2026-12-07): Pick shown by fade alone, exact to the single track or stretch; stations and blueprints fade; looks A/B/C removed.
+- T-5746 [P2] {L:checks} Recurring checks file themselves as tasks when due (2026-12-07): Recurring checks file themselves: tools/recurring.py table, the hourly watchdog files due ones as tasks; docs point at it.
+- T-5724 [P1] {L:track-simplify} Edits mark the track they lay as they lay it (2026-12-07): Op::Laid marks on every track-laying path; laid_by deleted; Neon PASS WITH FIXES applied; full suite 1587 passed.
+- T-5742 [P1] {L:map-look} A selected stretch of track fades everything else (2026-12-07): every pick fades the rest; look A (thin dark line), B and C kept for a swap by letter.
+- T-5656 [P2] {L:track-rework} A platform's side is saved against its own track (2026-12-07): piece-frame faces, one swap on reversed join, save level 77 converts old saves once; 28 compass conversions deleted; NYC figures identical; Neon PASS.
+- T-5743 [P1] {L:checks} Workers may run compile-only builds; the write guard tightened (2026-12-07): compile-only cargo for workers; latched worker mode; BOOKKEEPING barred; devnull allowed; -S refused.
+- T-5741 [P1] {L:checks} A worker's bare python is the guarded venv python (2026-12-07): venv first on PATH; bare python allowed; Carbon's two checks covered by tests.
 - T-5739 [P1] {L:checks} The review starts as soon as the code is written (2026-12-07): brief line for sim/loading work; gemini_agent.py resume; shared resume code.
 - T-5717 [P2] {L:checks} Each worktree gets its own data work folder (2026-12-07): agent-tree.mjs linkTree; old trees keep the single link until removed.
 - T-5736 [P1] {L:world-tooling} Queue jobs show done only when their output shipped (2026-12-07): Run.end exit rule, problem/note split, pack_gate park exit.

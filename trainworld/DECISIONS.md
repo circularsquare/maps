@@ -19,7 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
-- 2026-12-07 (Anita, T-5749): Dragging a curve's corner never makes the curve slower than it was before the drag; a drag still widens it for a faster Build tab speed. No click threshold on drag points: a press that moves nothing is a no-op in the sim instead. Was: a moved corner was laid for the Build tab's speed, so a few pixels' nudge took a 126 km/h curve to 75.
+- 2026-12-07 (Anita, T-5749): Dragging a curve's corner never makes the curve slower than it was before the drag; a drag may still widen it on its own, up to 160 km/h, even when the Build tab is slower (her "yeah can let it widen"). No click threshold on drag points: a press that moves nothing is a no-op in the sim instead. Was: a moved corner was laid for the Build tab's speed, so a few pixels' nudge took a 126 km/h curve to 75.
 - 2026-12-07 (Anita): Master need not keep working after every stage of a chain when keeping it working slows the chain down; stages that exist only to bridge the gap may merge, and 8800 waits for the chain to come back to a working state. Replaces the 11-29 "each slice keeps master working" part.
 - 2026-12-07 (Anita): A balloon line runs one way around its loop, as on live; running one balloon line both ways with two sets of trains is a later task after 0.5 (players ask for it).
 - 2026-12-07 (Anita): Old saves keep only what the live (published) game has: anything that exists only on 8800 or unpublished builds needs no conversion, since only she has those saves. One-direction stops are on live, so they are kept. Don't ask again.
@@ -582,6 +582,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-07 (Anita): Every nontrivial task gets a fresh simplest-model plan before it goes into Up next, and work starts only from Up next ("the standard procedure pretty much, for any nontrivial change"). Planning happens before the first code run, not after a failed one; Up next is kept deep so a free slot never waits for a plan.
+- 2026-12-07 (Anita): No failure ends a worker's session: a refused test run, a failing test, a guard or a check tells the worker what happened and lets it fix and go on in the same session ("please like never introduce this again"). Only the run's time limit and her or the orchestrator's stop end one. Was: the T-5577 rerun refusal and others ended the session, so every case went through the orchestrator to resume.
 - 2026-12-07 (T-5727, T-5717): Workers and tests are kept off shared files at the boundary (a venv Python write guard, a tree-own data/work) instead of by command lists; workers run only the venv python. notes/T-5727.md
 - 2026-12-07 (T-5736): A queue job is done only when its command shipped what it asked for: commands exit non-zero otherwise, and a freeze refused only for other zones is a note. notes/T-5736.md
 - 2026-12-06 (Anita): Stop repeating unanswered asks in every message (supersedes 12-05 T-5502 repeat rule); track them in `notes/asks.json` and when Anita asks for a summary, present every unanswered item in plain English with full context as if she has little prior context.

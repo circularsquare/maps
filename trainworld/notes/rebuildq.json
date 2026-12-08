@@ -1,6 +1,354 @@
 {
   "jobs": [
     {
+      "id": "t2426-ferries",
+      "task": "T-2426",
+      "what": "the routed drives table built again with untagged ferries of 50 km or more as car ferries (Dalian - Yantai 925 -> 645 min, Algiers - Madrid 1644 -> 1546 min), every place re-searched",
+      "kind": "rebuild",
+      "after": [
+        "t4710-ferries"
+      ],
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/market_drives.py",
+        "build",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs"
+      ],
+      "when": "any",
+      "est_min": 120,
+      "note": "the ferry cells' hash is part of the recipe, so landing T-2426 makes any join's market_drives step re-search every place: run soon after landing; fetches the ferry list again from QLever (about 28 MB), no Overpass call; known error: Sochi coast hydrofoils count as car ferries (2-5% off drives via Abkhazia); notes/T-2426.md; T-5725 12-07: failed 15:43 only on the slope tif (slope60.npy was gone); slope60.npy is back in data/built/market_drives. Runs before t5725-es-market: the drives cache went in the wipe, so this re-searches every place (about 120 min), longer than a join's 60 min drives step (DRIVES_S)"
+    },
+    {
+      "id": "t5725-es-market",
+      "task": "T-5725",
+      "what": "Spain's failed market step again (join --market-only on its 12-07 join's 74 ids: the val-es members, their neighbours, mad and bar), so the market packs take the 14:25 val-es solve, then the drives step, corridors and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--market-only",
+        "--from-log",
+        "artifacts/trainworld/world_run/20261207-111241/join.market.log",
+        "--jobs",
+        "{cores}"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t2426-ferries"
+      ],
+      "est_min": 60,
+      "note": "T-5725: the joint and cross-everyday files are rebuilt (18:00) and pairs_gone is empty for all 74 ids (checked 18:29); the dry check found 53 market packs that change (the 41 val-es members and 12 neighbours: PT 6, FR 4, MA 2), every change on a pair with a Spanish end, which is what this step should write; nothing newer than val-es' 14:25 files. After t2426-ferries so its drives step only routes Spain's moved places"
+    },
+    {
+      "id": "t4686-ph-bsc",
+      "task": "T-4686",
+      "what": "Basco (bsc) gets gate_relax {drive_factor_median} in world_plan.json under the plan lock (its outer islands have no roads and snap across the sea), before the PH build",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "artifacts/trainworld/scratch/orchestrator/set_bsc_relax.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 1,
+      "note": "idempotent; notes/T-5718.md \"Left: Basco\"; waits for the plan lock itself if lifted early; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t3033-ph-w1",
+      "task": "T-3033",
+      "what": "ceb built again after the unit moves (the giver first) and gated, no join: t4686-ph-build takes the takers dag and tot, and t4686-ph-join solves all of PH once",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ceb",
+        "--rebuild",
+        "T-3033",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-ph-plan"
+      ],
+      "est_min": 30,
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so dag and tot must build after ceb is gated; T-5725 12-07: --no-join added, since a join now needs every PH member rebuilt (res9); exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "task": "T-4686",
+      "kind": "rebuild",
+      "when": "any",
+      "id": "t4686-ph-build",
+      "asked": {
+        "on": "2026-11-29",
+        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
+      },
+      "what": "every PH row of its joint unit built on today's code and gated, no join (T-5056's 64 new zone rows and Malita, the 30 shipped PH rows and dag and tot, T-3033's takers), so t4686-ph-join solves all of PH once",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,mli,bco,brl,cdi,ctd,ctf,ctg,ctl,ctn,cts,dag,dav,dum,gel,klb,kpa,lay,ler,lop,loy,lpa,mai,mrw,nab,oza,pll,sfe,siq,smg,spb,sui,tna,tot",
+        "--rebuild",
+        "T-4686",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "after": [
+        "t4686-ph-retire",
+        "t5056-ph-edit",
+        "t3033-ph-w1",
+        "t4686-ph-bsc"
+      ],
+      "est_min": 300,
+      "note": "T-5725 12-07: widened for res9 (a join needs every member's res-9 copy, gone in the wipe): 97 rows, PH's unit less ceb (t3033-ph-w1, gated first) and ang (parks on pop_vs_fua 1.50, Angeles 1.98M against its FUA: left out so the run can end clean; needs a relax call before it is built). mpn parked on the drive_tables crash T-5718 fixed. bsc passes by t4686-ph-bsc's relax; bgc zmb dil tcb cct by PH-relax.json. --rebuild backs up PH first; exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t4686-ph-join",
+      "task": "T-4686",
+      "what": "PH's joint solve for every gated PH row (ceb and the t4686-ph-build rows) at once, then the market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "join",
+        "--countries",
+        "PH",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "when": "any",
+      "after": [
+        "t4686-ph-build"
+      ],
+      "est_min": 120,
+      "note": "T-5725 12-07: replaces t3033-ph-w2 (dag and tot now build in t4686-ph-build); the runs before it end with their rows gated (--no-join)"
+    },
+    {
+      "id": "t4647-uz",
+      "task": "T-4647",
+      "what": "Uzbekistan's 36 rows built again on the agency's 2025 figures by district and city (admin_totals UZ), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "tas,srv,adj,dba,ure,ynk,nmn,sjk,sjl,kby,sxa,kge,kci,ckc,gij,ksp,kbz,trm,bva,ttk,frg,bdt,pyk,nuk,atx,bdv,kca,psd,kku,urt,kcb,sjm,akn,cbv,pse,kcc",
+        "--retry-unchanged",
+        "world_field.npz is back in data/built (T-5725); these rows parked only on its loss at register",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4647-uz-plan"
+      ],
+      "est_min": 180,
+      "note": "Tashkent 4.58M -> 4.76M people, Sergeli back to its figure; pse has a pop_vs_plan relax (1.50x); exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t2108-nz",
+      "task": "T-2108",
+      "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "auc,hml,weg,cri,dun,whn",
+        "--rebuild",
+        "T-2108",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6394"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 40,
+      "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t4823-th",
+      "task": "T-4823",
+      "what": "Thailand's 67 rows built again on the 2010 census's shares by amphoe within each province (admin_totals TH), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ban,mug,muh,mut,mup,muu,muw,hty,mub,meg,mno,mep,mnu,meb,kln,phx,mnh,mna,mnk,mnm,wan,mnb,bng,mnp,mne,mnx,mnl,mni,caj,mgs,mga,knt,mgm,kbi,muy,tug,swa,mgc,mgp,mgr,mgt,mgk,mgh,mgl,mge,phi,mgu,mew,mgo,thl,mgi,mgx,phk,mgb,mkh,mtr,mlm,mso,msn,mud,bnp,mph,mnd,snp,mpe,nog,mpr",
+        "--rebuild",
+        "T-4823",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "after": [
+        "t4823-th-plan"
+      ],
+      "est_min": 330,
+      "note": "packs 70.77M -> 70.72M people; bnp (Ban Phaeo) 378k -> 192k with a pop_vs_plan relax, the other 66 rows within 15% (61 within 10%); notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t4823-vn",
+      "task": "T-4823",
+      "what": "Vietnam's 93 rows built again on the 2019 census by district (admin_totals VN), then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "hoc,hao,can,ann,ple,rah,hiu,thn,thg,qun,cma,din,cup,btr,buo,nha,pha,dox,thc,thb,tcu,dax,hux,hot,hia,vun,cmo,log,kim,lao,ung,lyh,bcl,dau,quy,nah,tuy,cmk,bot,lea,hox,vih,qux,bua,diq,tho,vac,huy,xua,kea,sog,baq,dai,huu,phu,myx,quo,bvi,kou,kya,hlo,cib,thh,tht,thx,trp,eah,cnl,cmg,phr,cog,tox,kro,thy,hug,trg,cil,boc,laa,cut,lng,cba,duc,lax,dib,cuu,hip,lpt,tah,thm,goc,phc,yen",
+        "--rebuild",
+        "T-4823",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "after": [
+        "t4823-vn-plan"
+      ],
+      "est_min": 450,
+      "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
+    },
+    {
+      "id": "t4876-kyp",
+      "task": "T-4876",
+      "what": "Kýpros built again on today's code so ECN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kyp",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 60,
+      "need_gb": 0.5,
+      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): the first row build to lift once pid 8768 (state.pkl) ends and frees the plan lock, alone and before the other plan-lock holds: one row, no joint group, and CYP reads no state.pkl (no plan_units), so it proves a row build end to end (build, gate, register, market step, freeze) on the restored inputs in about an hour; Cyprus is one pack with no joint group"
+    },
+    {
       "id": "t4686-ph-succ",
       "asked": {
         "on": "2026-11-29",
@@ -113,6 +461,8 @@
         "run",
         "--rows",
         "khd",
+        "--retry-unchanged",
+        "khd parked only on the missing state.pkl (T-5725); run once it is back in data/built",
         "--jobs",
         "{cores}",
         "--port",
@@ -131,7 +481,8 @@
       ],
       "need_gb": 2,
       "est_min": 150,
-      "note": "khd is planned after the plan job, so a plain run builds it; Neon 12-07: a plain run makes no pre-T5657 backup, so there is no automatic undo; the water mask steps to 50 m (~1.5-2 GB); notes/T-5657.md"
+      "note": "khd is planned after the plan job, so a plain run builds it; Neon 12-07: a plain run makes no pre-T5657 backup, so there is no automatic undo; the water mask steps to 50 m (~1.5-2 GB); notes/T-5657.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): RUS builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); and res9: khd joins Russia's unit of 173 packs, none with a res-9 copy, so it needs all of them in --rows (roughly 3-5 h on 4 cores: about 90 min of builds, a 173-member solve, the join); orchestrator call whether to fold t2297-ru, t3033-ru and t4876-mos-ru into that one Russia rebuild"
     },
     {
       "id": "t4405-tyo",
@@ -214,7 +565,8 @@
       "when": "night",
       "need_gb": 4,
       "est_min": 240,
-      "note": "hand-pack chain as t1933-us; old tyo caches deleted 12-07 11:35 by maps-7f; the build fetches N03_13 and the island census meshes itself; tyo water mask stays 25 m (Neon: ~2.5-3.5 GB peak); afterwards japan.py outline tyo shows Izu to Aogashima and the Bonins, nothing south of 26.4 N"
+      "note": "hand-pack chain as t1933-us; old tyo caches deleted 12-07 11:35 by maps-7f; the build fetches N03_13 and the island census meshes itself; tyo water mask stays 25 m (Neon: ~2.5-3.5 GB peak); afterwards japan.py outline tyo shows Izu to Aogashima and the Bonins, nothing south of 26.4 N",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 41 (group, members); 40 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4710-ferries",
@@ -240,31 +592,6 @@
       "when": "any",
       "est_min": 120,
       "note": "the ferry list is part of the recipe, so landing T-4710 makes any join's market_drives step re-search all 5,027 places inside its limit: run this soon after landing; fetches car_ferries.tsv again (QLever, qlever.dev) and car_ferries_extra.json (Overpass); notes/T-4710.md"
-    },
-    {
-      "id": "t2426-ferries",
-      "task": "T-2426",
-      "what": "the routed drives table built again with untagged ferries of 50 km or more as car ferries (Dalian - Yantai 925 -> 645 min, Algiers - Madrid 1644 -> 1546 min), every place re-searched",
-      "kind": "rebuild",
-      "after": [
-        "t4710-ferries"
-      ],
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/market_drives.py",
-        "build",
-        "--jobs",
-        "{cores}"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs"
-      ],
-      "when": "any",
-      "est_min": 120,
-      "note": "the ferry cells' hash is part of the recipe, so landing T-2426 makes any join's market_drives step re-search every place: run soon after landing; fetches the ferry list again from QLever (about 28 MB), no Overpass call; known error: Sochi coast hydrofoils count as car ferries (2-5% off drives via Abkhazia); notes/T-2426.md"
     },
     {
       "id": "market-check",
@@ -697,77 +1024,6 @@
       "note": "airport jobs within 3 km: MAD 27.0k -> 53.0k, BCN 23.7k -> 46.0k; backup ES and neighbours about 1.7 GB. --rebuild dropped 12-07: the 12-06 09:55 run left mad and bar built (its gate Vite failed, fixed by T-5534), which --rebuild refuses; a plain run takes them at the gate. Its ES backup: data/work/pre-T4659/20261206-095528"
     },
     {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-ph-build",
-      "hold": "orchestrator 12-07 15:28: wait for T-5718 (roadless-zones: no-road zones like Mapun crashed drive_tables) to land; then release",
-      "asked": {
-        "on": "2026-11-29",
-        "words": "the iligan region (the one southwest of cagayan de oro) looks a little wonky, it also kinda looks like two mostly disconnected halves. i generally kinda like the full regrouping tho."
-      },
-      "what": "PH's 64 new zone rows, Angeles (which takes Floridablanca) and Malita (which takes Sarangani) built (T-5056), then the join for PH and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "api,bgc,bgy,bsc,bts,btu,byb,cby,cct,cfa,cfm,cft,cgy,ctw,cya,cyb,cyc,cyg,cyh,cyi,cyk,cyn,cyp,cys,cyt,cyu,cyv,cyw,cyx,cyy,dgu,dil,dtu,dtx,git,ilc,iln,ilt,ipl,irg,jol,lez,lty,mpn,msp,ngc,ola,orm,oto,pgd,pmb,pqu,pty,rxs,sjt,sse,ssy,tcb,tge,tgr,tlb,uby,vga,zmb,ang,mli",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-ph-retire",
-        "t5056-ph-edit"
-      ],
-      "est_min": 720,
-      "note": "rough: about 10 min a row at 4 cores, as AU's earlier estimate; backup is the retire job's (data/work/pre-T4686/packs, Angeles's and Malita's packs included); exit 3 names the restore.py undo. --rows is PH.json's 72 rows less the eight t5056-ph-edit retires, plus ang and mli; bgc zmb dil tcb cct pass by gate_relax at top_zone_jobs_share 0.20-0.23 (orchestrator call 12-07, in the plan rows via notes/T-4686/PH-relax.json); mpn and ang still park"
-    },
-    {
-      "task": "T-4686",
-      "kind": "rebuild",
-      "when": "any",
-      "id": "t4686-au-build",
-      "hold": "orchestrator 12-07 15:28: wait for T-5718 (roadless-zones: no-road zones like Mapun crashed drive_tables) to land; then release",
-      "what": "AU's 9 changed zone rows built (gte,ppi,rop,tov,unn,why,wox new; dbb and grs rebuilt), then the join for AU and a freeze",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "dbb,grs,gte,ppi,rop,tov,unn,why,wox",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "after": [
-        "t4686-au-retire"
-      ],
-      "est_min": 100,
-      "note": "backup is the retire job's; exit 3 names the restore.py undo. unn gives units to dbb and grs but has no pack on disk, so one run in any order is safe"
-    },
-    {
       "id": "t4647-uz-plan",
       "task": "T-4647",
       "what": "the UZB rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
@@ -787,38 +1043,6 @@
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
-    },
-    {
-      "id": "t4647-uz",
-      "task": "T-4647",
-      "what": "Uzbekistan's 36 rows built again on the agency's 2025 figures by district and city (admin_totals UZ), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "tas,srv,adj,dba,ure,ynk,nmn,sjk,sjl,kby,sxa,kge,kci,ckc,gij,ksp,kbz,trm,bva,ttk,frg,bdt,pyk,nuk,atx,bdv,kca,psd,kku,urt,kcb,sjm,akn,cbv,pse,kcc",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t4647-uz-plan"
-      ],
-      "est_min": 180,
-      "note": "Tashkent 4.58M -> 4.76M people, Sergeli back to its figure; pse has a pop_vs_plan relax (1.50x); exit 3 names the restore.py undo"
     },
     {
       "id": "t4656-iq-plan",
@@ -865,7 +1089,7 @@
     {
       "id": "t5609-iq",
       "task": "T-5609",
-      "what": "Iraq's 8 rows T-4656 parked built again (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes), then the join and a freeze",
+      "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -873,9 +1097,9 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "bag,bas,aln,kir,akx,arf,toz,aam",
+        "bag,bas,aln,kir,akx,arf,toz,aam,aas,afl,ahd,ahi,ahs,aht,aki,akl,akm,alh,alw,aly,amh,aqn,aqr,ard,asi,asm,azu,bcj,cmm,duo,erb,hlb,kal,mou,sqa,tke,tlf,zak,dbb,grs,gte,ppi,rop,tov,unn,why,wox,ade,bri,cer,frs,gol,grb,lab,mel,mtb,pom,sun,syd,tow",
         "--rebuild",
-        "T-4656",
+        "T-5725",
         "--jobs",
         "{cores}",
         "--port",
@@ -893,8 +1117,9 @@
       "after": [
         "t5609-iq-plan"
       ],
-      "est_min": 90,
-      "note": "replaces t4656-iq (its 30 other rows shipped on 12-06); the 8 are parked (5 stay parked, 3 planned by the plan edit), both of which --rebuild takes; exit 3 names the restore.py undo"
+      "est_min": 240,
+      "note": "T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md)"
     },
     {
       "id": "t4656-kw-plan",
@@ -1074,7 +1299,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "cas",
+        "cas,agd,aha,azi,bci,bie,bsl,cht,chu,elj,elk,err,eso,fez,fig,fqu,gem,ket,kmi,kor,lau,lrc,mae,mek,ndo,ouj,rab,sbw,sef,sfx,sii,sir,tae,tih,ton,trt,tto,tza",
         "--rebuild",
         "T-4656",
         "--jobs",
@@ -1094,8 +1319,9 @@
       "after": [
         "t4656-ma-plan"
       ],
-      "est_min": 60,
-      "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch"
+      "est_min": 120,
+      "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch; T-5725 12-07: widened to the 37 other MA members of cas-ma for res9 (each rebuilt on today's code)",
+      "hold": "T-5725 12-07 (maps-17 subagent): MAR builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md)"
     },
     {
       "id": "t4823-kg-plan",
@@ -1150,7 +1376,8 @@
         "t4823-kg-plan"
       ],
       "est_min": 45,
-      "note": "packs 6.25M -> 6.74M people (the census 6.94M); Karakol 40k -> 79k, Tup 147k -> 71k, Bishkek 1.27M -> 1.12M in its OSM outline; no relax needed; notes/T-4823.md"
+      "note": "packs 6.25M -> 6.74M people (the census 6.94M); Karakol 40k -> 79k, Tup 147k -> 71k, Bishkek 1.27M -> 1.12M in its OSM outline; no relax needed; notes/T-4823.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): KGZ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); Kyrgyzstan is whole (6 of 6), no widening"
     },
     {
       "id": "t4823-th-plan",
@@ -1174,40 +1401,6 @@
       "note": "sets the rows planned; the rebuild job after it takes them"
     },
     {
-      "id": "t4823-th",
-      "task": "T-4823",
-      "what": "Thailand's 67 rows built again on the 2010 census's shares by amphoe within each province (admin_totals TH), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "ban,mug,muh,mut,mup,muu,muw,hty,mub,meg,mno,mep,mnu,meb,kln,phx,mnh,mna,mnk,mnm,wan,mnb,bng,mnp,mne,mnx,mnl,mni,caj,mgs,mga,knt,mgm,kbi,muy,tug,swa,mgc,mgp,mgr,mgt,mgk,mgh,mgl,mge,phi,mgu,mew,mgo,thl,mgi,mgx,phk,mgb,mkh,mtr,mlm,mso,msn,mud,bnp,mph,mnd,snp,mpe,nog,mpr",
-        "--rebuild",
-        "T-4823",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "night",
-      "after": [
-        "t4823-th-plan"
-      ],
-      "est_min": 330,
-      "note": "packs 70.77M -> 70.72M people; bnp (Ban Phaeo) 378k -> 192k with a pop_vs_plan relax, the other 66 rows within 15% (61 within 10%); notes/T-4823.md"
-    },
-    {
       "id": "t4823-vn-plan",
       "task": "T-4823",
       "what": "the VNM rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
@@ -1227,40 +1420,6 @@
       "after": [],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them"
-    },
-    {
-      "id": "t4823-vn",
-      "task": "T-4823",
-      "what": "Vietnam's 93 rows built again on the 2019 census by district (admin_totals VN), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "hoc,hao,can,ann,ple,rah,hiu,thn,thg,qun,cma,din,cup,btr,buo,nha,pha,dox,thc,thb,tcu,dax,hux,hot,hia,vun,cmo,log,kim,lao,ung,lyh,bcl,dau,quy,nah,tuy,cmk,bot,lea,hox,vih,qux,bua,diq,tho,vac,huy,xua,kea,sog,baq,dai,huu,phu,myx,quo,bvi,kou,kya,hlo,cib,thh,tht,thx,trp,eah,cnl,cmg,phr,cog,tox,kro,thy,hug,trg,cil,boc,laa,cut,lng,cba,duc,lax,dib,cuu,hip,lpt,tah,thm,goc,phc,yen",
-        "--rebuild",
-        "T-4823",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "night",
-      "after": [
-        "t4823-vn-plan"
-      ],
-      "est_min": 450,
-      "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md"
     },
     {
       "id": "t2984-il-ps",
@@ -1513,7 +1672,8 @@
         "t3033-sa-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 22 (group, members); 21 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-sa-w2",
@@ -1699,7 +1859,8 @@
         "t3033-cn-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-cn-w2",
@@ -1858,7 +2019,8 @@
         "t3033-id-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 144 (group, members); 143 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-id-w2",
@@ -2100,7 +2262,8 @@
         "t3033-in-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 71 (group, members); 70 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-in-w2",
@@ -2191,7 +2354,8 @@
         "t3033-pk-plan"
       ],
       "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
+      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 196 (group, members); 195 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-pk-w2",
@@ -2250,74 +2414,6 @@
       ],
       "est_min": 2,
       "note": "moves whole units between rows and sets every touched row planned; the wave jobs after it rebuild them"
-    },
-    {
-      "id": "t3033-ph-w1",
-      "task": "T-3033",
-      "what": "ceb built again after the unit moves (wave 1 of 2), then the join for PHL and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "ceb",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ph-plan"
-      ],
-      "est_min": 30,
-      "note": "givers first: a build cuts every pack outline on disk out of its own, so a taker built before its giver would lose the moved units; exit 3 names the restore.py undo"
-    },
-    {
-      "id": "t3033-ph-w2",
-      "task": "T-3033",
-      "what": "dag, tot built again after the unit moves (wave 2 of 2), then the join for PHL and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "dag,tot",
-        "--rebuild",
-        "T-3033",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "after": [
-        "t3033-ph-w1"
-      ],
-      "est_min": 30,
-      "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
     },
     {
       "id": "t3033-bd-plan",
@@ -2439,7 +2535,8 @@
         "t3501-air"
       ],
       "est_min": 40,
-      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); decoupled from held t3033-ru-w2 (different RUS regions, packs tag serialises them); exit 3 names the restore.py undo"
+      "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); decoupled from held t3033-ru-w2 (different RUS regions, packs tag serialises them); exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 172 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-ru-k2-w2",
@@ -2752,7 +2849,8 @@
       "when": "night",
       "est_min": 300,
       "note": "world_run backs up CN,IN,KP,LA,MM,MN,RU,TH,TW,VN itself (1955 packs, about 7 GB, into data/work/pre-T1765/); exit 3 names restore.py",
-      "need_gb": 7
+      "need_gb": 7,
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 7, 1, 13, 1, 16, 1, 17, 1, 18, 1, 20, 1, 21, 1, 22, 1, 24, 1, 27, 1, 29, 1, 30, 1, 33, 1, 40, 1, 41, 1, 49, 1, 53, 1, 56 (group, members); 584 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t1375-ca-replan",
@@ -3016,7 +3114,7 @@
       ],
       "when": "any",
       "after": [
-        "t3033-ph-w2"
+        "t4686-ph-join"
       ],
       "est_min": 2,
       "note": "sets the rows planned; the rebuild job after it takes them",
@@ -3075,7 +3173,7 @@
         "t2106-id-east",
         "t3434-id",
         "t3033-bd-w2",
-        "t3033-ph-w2",
+        "t4686-ph-join",
         "t4686-ph-build"
       ],
       "est_min": 2,
@@ -3169,37 +3267,6 @@
       "hold": "orchestrator: cut --ids to the packs t1193-stale still lists STALE (the joins before it may clear some), then lift"
     },
     {
-      "id": "t2108-nz",
-      "task": "T-2108",
-      "what": "New Zealand's 6 packs (auc hml weg cri dun whn) built again with jobs from Stats NZ's 2025 employee counts by SA2 (admin_totals NZ jobs), then the join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "auc,hml,weg,cri,dun,whn",
-        "--rebuild",
-        "T-2108",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6394"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 40,
-      "note": "jobs change, people stay on the 2023 census; exit 3 names the restore.py undo; afterwards `admin_totals.py jobs NZ` reads the built packs against the dry figures in notes/T-2108.md"
-    },
-    {
       "id": "t2107-kh-plan",
       "task": "T-2107",
       "what": "Cambodia's 5 rows' plan edit for their census hook (module admin_totals, archetype C), right before their rebuild",
@@ -3254,7 +3321,8 @@
         "t2107-kh-plan"
       ],
       "est_min": 60,
-      "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo"
+      "note": "3.46M -> 3.44M people over the 5 rows (sip 0.86, prs 1.19, ruk 0.83, bnl 0.79, khs 1.12); bnl has a pop_vs_plan relax; world_run backs up KH,LA,TH,VN (192 packs, 1.4 GB) into data/work/pre-T2107/ and downloads asia/cambodia again; exit 3 names the restore.py undo",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 21 (group, members); 16 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md); fold with t5571-kh (knd into phn) into one Cambodia rebuild of every row once plan_edit.py can run"
     },
     {
       "id": "t2297-ru-plan",
@@ -3321,7 +3389,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "rio,beo,rec,for,bra,sal,cur,poo,goi,cam,mau,bee,nit,vit,naa,sax,sau,joa,mao,loa,cav,soo,pic,cru,jue,cra,cbo,ter,buu,ara,div,imp,arj,psf,cdx,soc,cxi,soa,agl,cmd,mnt,ube,tim,joi,mrn,mss,fei,jui,arp,smi,bax,lih,ipa,pet,mab,gni,vii,srm,abt,pia,jud,cpi,flr,cbx,tef,doa,bab,uba,pam,jux,rie,caz,vin,alo,prt,urg,our,vax,ubr,cco,itb,cca,poe,ted,rib,bac,jip,phe,jna,umu,igt,txx,stt,pel,chx,mcp,cpd,pts,mrl,frc,fro,prx,sox,bev,pnb,cbd,see,jeq,itj,saw,rix,rod,nof,sou,iti,tns,voa,itp,rus,itu,snz,ptd,scr,pou,cst,pul,pgu,pig,gri,cbf,pgo,tat,gns,itx,goa,pox,arg,srt,ccr,ctv,bed,aap,sje,lat,mce,arq,ito,brg,pod,ptg,ril,cpo,sbn,gpu,mcb,lzi,lir,bav,cni,cla,brs,dem,mnc,alt,muc,cmb,crz,itm,brn,fom,ini,and,sfl,sro,tbt,sot,bbx",
+        "rio,beo,rec,for,bra,sal,cur,poo,goi,cam,mau,bee,nit,vit,naa,sax,sau,joa,mao,loa,cav,soo,pic,cru,jue,cra,cbo,ter,buu,ara,div,imp,arj,psf,cdx,soc,cxi,soa,agl,cmd,mnt,ube,tim,joi,mrn,mss,fei,jui,arp,smi,bax,lih,ipa,pet,mab,gni,vii,srm,abt,pia,jud,cpi,flr,cbx,tef,doa,bab,uba,pam,jux,rie,caz,vin,alo,prt,urg,our,vax,ubr,cco,itb,cca,poe,ted,rib,bac,jip,phe,jna,umu,igt,txx,stt,pel,chx,mcp,cpd,pts,mrl,frc,fro,prx,sox,bev,pnb,cbd,see,jeq,itj,saw,rix,rod,nof,sou,iti,tns,voa,itp,rus,itu,snz,ptd,scr,pou,cst,pul,pgu,pig,gri,cbf,pgo,tat,gns,itx,goa,pox,arg,srt,ccr,ctv,bed,aap,sje,lat,mce,arq,ito,brg,pod,ptg,ril,cpo,sbn,gpu,mcb,lzi,lir,bav,cni,cla,brs,dem,mnc,alt,muc,cmb,crz,itm,brn,fom,ini,and,sfl,sro,tbt,sot,bbx,sao",
         "--rebuild",
         "T-3747",
         "--origins",
@@ -3341,7 +3409,8 @@
       "backup": false,
       "when": "night",
       "est_min": 480,
-      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
+      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file.",
+      "hold": "T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt)"
     },
     {
       "id": "t4065-pull",
@@ -3375,7 +3444,8 @@
         "t3501-air"
       ],
       "est_min": 60,
-      "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs."
+      "note": "notes/T-4065.md. The table is already in the tree; this only carries it into the packs (market step with --full, since the table reaches every zone file's normalisers; no gate, packs themselves unchanged). Best last in the queue: rerun pipeline/market_pull.py first if rows were added or moved since (Manila, Hokkaido-style redraws), then this job again. A rebuild that runs market_zones before this already reads the new table for its own packs.",
+      "hold": "T-5725 12-07 (maps-17 subagent): light_pass.id_lists skips every pack with no res-9 copy (all but Spain's since the 13:50 wipe) without saying so, so this would rewrite almost nothing; hold until res9 is back for the countries it should touch (T-5725)"
     },
     {
       "id": "t2869-jak",
@@ -3427,7 +3497,8 @@
         "plan"
       ],
       "est_min": 1,
-      "note": "refuses if hma is not a shipped zone row; hold lifted 11-30 after Anita's approval"
+      "note": "refuses if hma is not a shipped zone row; hold lifted 11-30 after Anita's approval",
+      "hold": "T-5725 12-07 (maps-17 subagent): stays adjacent to t4687-pe-replan, a world_plan.py zones replan, which fails with extents.geojson gone (T-5725); lift both once extents are rebuilt"
     },
     {
       "id": "t4687-pe-replan",
@@ -3584,7 +3655,8 @@
       "backup": false,
       "when": "any",
       "est_min": 120,
-      "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md"
+      "note": "both centres lay in a neighbour's outline (mwh in meu's, mso in hpa's across the Moei), so the gate's jump to the centre would fail; about 1 core-min a build; exit 3 names the restore.py undo; Tabatinga (tbt) takes its centre through t3747-br; notes/T-4366.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 67, 1, 196 (group, members); 261 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4722-spikes",
@@ -3696,7 +3768,8 @@
       "when": "any",
       "est_min": 140,
       "need_gb": 1.5,
-      "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md"
+      "note": "hand tier 0 pack (plan status built, so --rebuild refuses it); jobs short near ICN: 83.3k against AIRPORT_STAFF 94,000 (10.7k today; 59.3k at 800/Mpax); rebuildq hard-links data/packs into data/work/pre-T4876/packs first; world_run.py join --reseam takes the packs lock, runs Korea's solve unit, market, drives, corridors, freeze and run_commit; notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 24 (group, members); 23 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-riy-sa",
@@ -3728,7 +3801,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 0.8,
-      "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 32,141 (before, packs today: RUH 5937/30080; DMM 2242/10240); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 22 (group, members); 20 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-xia-cn-shaanxi",
@@ -3760,7 +3834,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 29,316 (before, packs today: XIY 11865/38828; UYN 132/2485); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 20 (group, members); 18 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-kun-cn-yunnan",
@@ -3792,7 +3867,8 @@
       "when": "any",
       "est_min": 105,
       "need_gb": 5.8,
-      "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 26,870 (before, packs today: KMG 16708/39765; LJG 3091/6905); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 30 (group, members); 28 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-mil-it",
@@ -3824,7 +3900,8 @@
       "when": "any",
       "est_min": 120,
       "need_gb": 1.4,
-      "note": "jobs short of the staff figure near the airport: 25,644 (before, packs today: MXP 7620/25108; VCE 1325/9480); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 25,644 (before, packs today: MXP 7620/25108; VCE 1325/9480); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 56 (group, members); 54 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-yic-cn-hubei",
@@ -3856,7 +3933,8 @@
       "when": "any",
       "est_min": 105,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 21,092 (before, packs today: WUH 4565/25071; SHS 415/1001); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-ath-gr",
@@ -3888,7 +3966,8 @@
       "when": "any",
       "est_min": 120,
       "need_gb": 0.9,
-      "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 20,469 (before, packs today: ATH 5310/20459; RHO 710/4434; CHQ 791/2387); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 11 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-sto-se",
@@ -3920,7 +3999,8 @@
       "when": "any",
       "est_min": 145,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 19,441 (before, packs today: ARN 6230/20514; GOT 2418/5337; NYO 452/1837; MMX 727/1580); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 19,441 (before, packs today: ARN 6230/20514; GOT 2418/5337; NYO 452/1837; MMX 727/1580); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 7 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-tor-ca",
@@ -3985,7 +4065,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 18,511 (before, packs today: MEL 11951/29707; NTL 205/960); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 18,511 (before, packs today: MEL 11951/29707; NTL 205/960); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): folded into t5609-iq (the Iraq and Australia batch rebuilds mel and cer on today's code); drop once that ships"
     },
     {
       "id": "t4876-mos-ru",
@@ -4017,7 +4098,8 @@
       "when": "any",
       "est_min": 275,
       "need_gb": 4.9,
-      "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 167 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-asy-eg",
@@ -4049,7 +4131,8 @@
       "when": "any",
       "est_min": 125,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 16,027 (before, packs today: HRG 1255/9140; RMF 254/2254; SSH 1096/7237); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 73 (group, members); 71 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-trd-no",
@@ -4081,7 +4164,8 @@
       "when": "any",
       "est_min": 70,
       "need_gb": 1.4,
-      "note": "jobs short of the staff figure near the airport: 13,236 (before, packs today: OSL 9638/22874); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 13,236 (before, packs today: OSL 9638/22874); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 10 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-lan-cn-gansu",
@@ -4113,7 +4197,8 @@
       "when": "any",
       "est_min": 95,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 11,787 (before, packs today: LHW 3085/14188; DNH 345/1028); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 14 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-chc-cn-jilin",
@@ -4145,7 +4230,8 @@
       "when": "any",
       "est_min": 70,
       "need_gb": 3.7,
-      "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 11,186 (before, packs today: CGQ 3021/14207); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 13 (group, members); 12 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-ank-tr",
@@ -4240,7 +4326,8 @@
       "when": "any",
       "est_min": 70,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 10,533 (before, packs today: PRG 3667/14200); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 10,533 (before, packs today: PRG 3667/14200); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 11 (group, members); 10 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-alm-kz",
@@ -4272,7 +4359,8 @@
       "when": "any",
       "est_min": 130,
       "need_gb": 3.9,
-      "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 9,918 (before, packs today: ALA 4252/9141; NQZ 2358/6652; SCO 88/824); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 28 (group, members); 25 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-buc-ro",
@@ -4304,7 +4392,8 @@
       "when": "any",
       "est_min": 75,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 8,960 (before, packs today: OTP 4641/13601); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 8,960 (before, packs today: OTP 4641/13601); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 21 (group, members); 20 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-lon-gb",
@@ -4336,7 +4425,8 @@
       "when": "any",
       "est_min": 120,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 8,500 (before, packs today: BRS 2013/7168; BFS 1678/5023); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 8,500 (before, packs today: BRS 2013/7168; BFS 1678/5023); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 62 (group, members); 60 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-shi-cn-jingjinji",
@@ -4368,7 +4458,8 @@
       "when": "any",
       "est_min": 90,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 8,495 (before, packs today: SJW 1117/9611); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 49 (group, members); 48 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-shn-cn-guangdong",
@@ -4400,7 +4491,8 @@
       "when": "any",
       "est_min": 85,
       "need_gb": 3.1,
-      "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 7,314 (before, packs today: ZUH 3289/10602); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-nac-cn-jiangxi",
@@ -4432,7 +4524,8 @@
       "when": "any",
       "est_min": 80,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 7,179 (before, packs today: KHN 2370/9549); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 27 (group, members); 26 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-yin-cn-ningxia",
@@ -4464,7 +4557,8 @@
       "when": "any",
       "est_min": 65,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 7,144 (before, packs today: INC 745/7888); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-jin-cn-shandong",
@@ -4496,7 +4590,8 @@
       "when": "any",
       "est_min": 115,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 6,216 (before, packs today: YNT 1101/6429; DOY 153/1041); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 53 (group, members); 51 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-hoc-vn",
@@ -4528,7 +4623,8 @@
       "when": "any",
       "est_min": 110,
       "need_gb": 3.5,
-      "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 6,142 (before, packs today: CXR 1858/8000); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 93 (group, members); 92 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-gra",
@@ -4560,39 +4656,8 @@
       "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 4,393 (before, packs today: FUE 1116/5510); notes/T-4876.md"
-    },
-    {
-      "id": "t4876-kyp",
-      "task": "T-4876",
-      "what": "Kýpros built again on today's code so ECN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "kyp",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 60,
-      "need_gb": 0.5,
-      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 4,393 (before, packs today: FUE 1116/5510); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 3, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-mum-in-maharashtra",
@@ -4624,7 +4689,8 @@
       "when": "any",
       "est_min": 95,
       "need_gb": 2.5,
-      "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 3,332 (before, packs today: GOX 970/4301); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 60 (group, members); 59 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-mad-es",
@@ -4656,7 +4722,8 @@
       "when": "any",
       "est_min": 135,
       "need_gb": 1.2,
-      "note": "jobs short of the staff figure near the airport: 3,176 (before, packs today: SCQ 807/2323; OVD 567/1641; RMU 287/873); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 3,176 (before, packs today: SCQ 807/2323; OVD 567/1641; RMU 287/873); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): every world run claims its rows under the plan lock, held by pid 8768 (world_plan.py row tor rebuilding state.pkl, hours more); lift when it ends; its unit (val-es) has every res-9 copy (Spain rebuilt 12-07), no widening"
     },
     {
       "id": "t4876-amt-ec",
@@ -4688,7 +4755,8 @@
       "when": "any",
       "est_min": 75,
       "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 2,974 (before, packs today: UIO 1056/4030); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-bao-cn-innermongolia",
@@ -4720,7 +4788,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 3.7,
-      "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 2,714 (before, packs today: DSN 725/2561; XIL 71/949); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-war-pl",
@@ -4752,7 +4821,8 @@
       "when": "any",
       "est_min": 85,
       "need_gb": 2,
-      "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 2,156 (before, packs today: KTW 2082/4238); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 44 (group, members); 43 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-tun-tn",
@@ -4784,7 +4854,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 0.7,
-      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 2,021 (before, packs today: DJE 495/1575; NBE 222/1163); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 16 (group, members); 14 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-cor-ar",
@@ -4816,7 +4887,8 @@
       "when": "any",
       "est_min": 110,
       "need_gb": 2.2,
-      "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 2,000 (before, packs today: BRC 52/1248; IGR 67/871); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 39 (group, members); 37 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-san-cl",
@@ -4848,7 +4920,8 @@
       "when": "any",
       "est_min": 100,
       "need_gb": 0.9,
-      "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,917 (before, packs today: ANF 225/1522; IQQ 337/957); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 0, 15 (group, members); 13 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-psh-xk",
@@ -4880,7 +4953,8 @@
       "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,848 (before, packs today: PRN 1418/3266); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,848 (before, packs today: PRN 1418/3266); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-pri-hr",
@@ -4912,7 +4986,8 @@
       "when": "any",
       "est_min": 70,
       "need_gb": 0.8,
-      "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,653 (before, packs today: DBV 664/2317); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 6 (group, members); 5 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-ahw-ir",
@@ -4944,7 +5019,8 @@
       "when": "any",
       "est_min": 105,
       "need_gb": 1.3,
-      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,480 (before, packs today: IFN 25/1505); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 84 (group, members); 83 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-lnc",
@@ -4976,7 +5052,8 @@
       "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,240 (before, packs today: HBA 985/2225); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 9, 2 (group, members); 1 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-kta-my",
@@ -5008,7 +5085,8 @@
       "when": "any",
       "est_min": 70,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,188 (before, packs today: TWU 278/1466); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 10, 8 (group, members); 7 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-bse-il",
@@ -5040,7 +5118,8 @@
       "when": "any",
       "est_min": 65,
       "need_gb": 0.6,
-      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 1,094 (before, packs today: ETM 133/1227); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 4 (group, members); 3 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-chg-cn-sichuan",
@@ -5072,7 +5151,8 @@
       "when": "any",
       "est_min": 85,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 973 (before, packs today: YBP 700/1673); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 40 (group, members); 39 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-uru-cn-xinjiang",
@@ -5104,7 +5184,8 @@
       "when": "any",
       "est_min": 75,
       "need_gb": 3,
-      "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 701 (before, packs today: HMI 168/869); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 18 (group, members); 17 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-bit",
@@ -5136,7 +5217,8 @@
       "when": "any",
       "est_min": 60,
       "need_gb": 1,
-      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md"
+      "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): every world run claims its rows under the plan lock, held by pid 8768 (world_plan.py row tor rebuilding state.pkl, hours more); lift when it ends; Bintulu has no joint group"
     },
     {
       "id": "t3375-ua-plan",
@@ -5157,7 +5239,8 @@
       ],
       "when": "any",
       "est_min": 5,
-      "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)"
+      "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)",
+      "hold": "T-5725 12-07 (maps-17 subagent): world_plan.py zones needs extents.geojson, gone since the 13:50 wipe (T-5725); lift once extents are rebuilt (and t3375-kyi then needs Ukraine's unit widened, 29 members without res-9)"
     },
     {
       "id": "t3375-kyi",
@@ -5214,7 +5297,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets mun and rse planned; the rebuild job after it takes them"
+      "note": "sets mun and rse planned; the rebuild job after it takes them",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-de-w1",
@@ -5303,7 +5387,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets dop and ben planned; the two builds after it"
+      "note": "sets dop and ben planned; the two builds after it",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-in-w1",
@@ -5392,7 +5477,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets bdh and var planned; the two builds after it"
+      "note": "sets bdh and var planned; the two builds after it",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-in-vns-w1",
@@ -5481,7 +5567,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets wae and sac planned; the two builds after it"
+      "note": "sets wae and sac planned; the two builds after it",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-bo-w1",
@@ -5570,7 +5657,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "sets txl and isl planned; the two builds after it"
+      "note": "sets txl and isl planned; the two builds after it",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-pk-w1",
@@ -5659,7 +5747,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "retires fii into hef in the plan, sets hef planned"
+      "note": "retires fii into hef in the plan, sets hef planned",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-cn-hfe-ret",
@@ -5742,7 +5831,8 @@
       "when": "any",
       "after": [],
       "est_min": 2,
-      "note": "retires knd into phn in the plan, sets phn planned"
+      "note": "retires knd into phn in the plan, sets phn planned",
+      "hold": "T-5725 12-07 (maps-17 subagent): plan_edit.py reads state.pkl and extents.geojson from data/work/worldplan: extents.geojson is gone (T-5725) and state.pkl is still building; hold until both are back and the kit points at data/built; its builds then need their units widened for res9"
     },
     {
       "id": "t5571-kh-ret",
@@ -5831,7 +5921,7 @@
         "--packs",
         "tyo,spk,fuk,ngo,osa,hij,sdj,aom,iwt,akt,ygt,fks,tcg,gnm,nig,tym,isk,fki,yns,ngn,szo,shg,wky,ttr,smn,oky,ymg,tks,kgw,ehm,kch,sag,ngs,kmm,oit,mzk,kgs,oka,kmk,tkc,osh",
         "--fixed",
-        "cno,uls,pog,jij,geo,dae,khd,bus,sne,too",
+        "cno,uls,pog,jij,geo,dae,bus,sne,too",
         "--dry",
         "--admin1",
         "1.0",
@@ -6026,7 +6116,7 @@
         "--packs",
         "rot,ams,utr,kop,twe,noe,nox,ove,zui,nro,ane,wed,vew,zul,flv,nrf",
         "--fixed",
-        "dor,fra,col,ham,han,bru,ant,lie,dus,lil,pas,mol,som,ais,ems,obr,get,hss,leu,tuh,lum,trb,eat,vix,met,kle,pab,crr,ktj,nmu,bge,reb,stn,bif,bmx,aui,guh,sdx,hid,lne,clp,bkn,bdz,myn,wer,stc,ssx,sbr,gix,fud,maf,mrt,eak",
+        "dor,fra,col,ham,han,bru,ant,lie,dus,lil,pas,mol,som,ais,ems,obr,get,hss,leu,tuh,lum,trb,eat,vix,kle,pab,crr,ktj,nmu,bge,reb,stn,bif,bmx,aui,guh,sdx,hid,lne,clp,bkn,bdz,myn,wer,stc,ssx,sbr,gix,fud,maf,mrt,eak",
         "--dry",
         "--admin1",
         "1.0",
