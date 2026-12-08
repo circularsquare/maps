@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5842 [P2] {L:checks} Close audit (2026-12-08): closed without code: The 17:00 evening close audit covered it (artifacts/trainworld/review/close-audit-2026-12-08-evening.md); the recurring sweep is replaced by T-5851's close check on every landing.
 - T-5864 [P2] {L:world-tooling} Rerunning a rebuild keeps rows already rebuilt for it (2026-12-08): closed without code: Her 12-08: just check the flags before a rerun; no tool change.
 - T-5851 [P1] {L:checks} Neon close check on every landing before archiving (2026-12-08): close_check.py runs before the merge in finish; tasks.py done --close-check writes the answer; recurring close-audit removed; 20 tests.
 - T-5843 [P1] {L:track-drawing} Branch ring at a node agrees with the nearby piece (2026-12-08): closed without code: Merged into T-5856 (T-5837's snap-reach landing, same trackSnap.ts functions).

@@ -97,3 +97,7 @@ VERDICT: visible: the chip and one-way clicks offer only stations of the complex
 VERDICT: gaps: none beyond the overtake settle and T-5674's validator fix landing as planned
 
 No call here is Anita's. The visible change follows the rule T-5674 already accepted (R23, E11), so the orchestrator tells her after landing.
+
+
+## Grown by T-5674's design round (12-08 17:33)
+artifacts/trainworld/review/t5674-design3-2026-12-08.md points 2-4: T-5675 also moves the readers T-5674's review named onto run_nodes (paths.rs:393, lines.rs:707 and :1402, vias.rs:255, service/build.rs:126, autofill_in's match_run), then turns forward-run stand-ins on at non-leg stations and rewrites t4909 (tap on a node a run already stands at takes the stop out; swap_in keeps a test only where it still applies, else deleted). About 120 minutes, one landing. Re-check this plan before launch.

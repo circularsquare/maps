@@ -760,9 +760,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5842 [P2] {L:checks} Close audit
-  - Context: Read-only, by Neon (gemini_audit.py), outside the Claude orchestrator: for every ARCHIVE.md line dated since the previous close-audit filing (notes/recurring.json), compare its outcome with the task's newest worker report and notes/T-x.md, and check one claim per task against master by grep. First run: artifacts/trainworld/review/audit-2026-12-08/pass1-summary.md covers everything before.
-  - Goal: artifacts/trainworld/review/close-audit-<date>.md: one line per mismatch, or "no mismatches". Mismatches go to Anita in the orchestrator's next message; each gets a fix task or an archive rewording.
 - T-5844 [P3] {L:checks} Tree removal keeps branch commits undone in the working copy
   - Context: Fable audit of T-5841 finding 3 (artifacts/trainworld/review/t5841-fable-audit-2026-12-08.md): remove compares the working copy to the merge base, so a commit on the tree's branch later overwritten in the working copy counts as nothing and goes with branch -D. Older behaviour, every file.
   - Goal: A tree whose branch holds commits not on master is never removed without --force.
