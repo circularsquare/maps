@@ -3,7 +3,7 @@
 //! `realsave`, which lays its bundles by the same run rule (`lay_bundles`).
 
 use super::geom;
-use super::net::{entry_part, path_dir, path_edge, path_key, path_part, Bundle, EdgeData, Network, PathEntry, RoutedBack, Tracks};
+use super::net::{entry_part, path_dir, path_edge, path_key, path_part, Bundle, EdgeData, Network, PathEntry, Tracks};
 use super::world::Op;
 use std::collections::{HashMap, HashSet};
 
@@ -480,22 +480,21 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
         if !net.line_ok(l) {
             continue;
         }
-        let back = net.line_back.get(l as usize).cloned().flatten();
-        let own = over(net.line_path(l));
-        let back_over = back.as_ref().is_some_and(|b| over(&b.path));
+        let Some(mut d) = net.line_data(l) else { continue };
+        let own = over(&d.path);
+        let back_over = d.back.as_ref().is_some_and(|b| over(&b.path));
         if !own && !back_over {
             continue;
         }
         if own {
-            if let Some(mut d) = net.line_data(l) {
-                d.path = remap(&d.path);
-                ops.push(Op::Line { id: l, data: Some(d) });
+            d.path = remap(&d.path);
+        }
+        if back_over {
+            if let Some(b) = &mut d.back {
+                b.path = remap(&b.path);
             }
         }
-        // a line set again drops its kept return: put back, with its path in parts where it ran over the pieces
-        if let Some(b) = back {
-            ops.push(Op::Back { id: l, back: Some(RoutedBack { stops: b.stops.clone(), path: remap(&b.path) }) });
-        }
+        ops.push(Op::Line { id: l, data: Some(d) });
     }
     // T-4771: and the line picks at those anchors, as `unjoin_near` renames them
     super::world::plats_renamed(net, &mut ops, |a, side, k| match renamed.iter().find(|x| x.0 == a) {

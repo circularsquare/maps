@@ -118,7 +118,9 @@ fn t3961_chain_of_stations_with_flipped_pieces() {
     // line 1 keeps the return it was given (`line_back`): the pieces' entries become parts as the path's do
     for w in [&mut split, &mut cut] {
         let (stops, path) = w.net.back_run(1).expect("a way back");
-        w.apply(Op::Back { id: 1, back: Some(RoutedBack { stops, path }) }).unwrap();
+        let mut d = w.net.line_data(1).unwrap();
+        d.back = Some(RoutedBack { stops, path });
+        w.apply(Op::Line { id: 1, data: Some(d) }).unwrap();
         assert!(w.net.kept_back(1).is_some());
     }
     // the lines are made on the pieces and joined by the load, as an old save's

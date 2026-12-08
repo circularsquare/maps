@@ -395,7 +395,9 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     assert_eq!(a.w.net.kept_back(l), Some(&kept));
     // T-3954: a stale kept return that no longer runs is rejected by `kept_back` until unsketched.
     let stale = crate::track::net::RoutedBack { stops: kept.stops.clone(), path: vec![kept.path[0]] };
-    let inv = a.w.sketch(Op::Back { id: l, back: Some(stale) }, false).unwrap();
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.back = Some(stale);
+    let inv = a.w.sketch(Op::Line { id: l, data: Some(d) }, false).unwrap();
     assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.kept_back(l).is_none());
     a.w.unsketch(inv);
     assert_eq!(a.w.net.kept_back(l), Some(&kept));

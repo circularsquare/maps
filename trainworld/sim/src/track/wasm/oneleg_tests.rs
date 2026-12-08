@@ -629,6 +629,7 @@ fn t3651_side_platforms_beside_passing_tracks() {
             let mut d = a.w.net.line_data(l).unwrap();
             d.path = a.w.net.route_hops_plain(&bad).unwrap();
             d.stops = bad.to_vec();
+            d.back = None;
             assert!(a.w.net.set_line(l, Some(d)).is_ok());
             assert_eq!(a.w.net.line_stops(l), &bad[..], "{what}: the save holds the broken order");
             let mut b = api(right_hand);
@@ -1076,8 +1077,8 @@ fn t5420_cycle_routed_return_kept_on_one_way_legs() {
             let mut d = a.w.net.line_data(l).unwrap();
             let Some(back) = super::crossovers::CycleInput::on_track(&a.w.net, l, &mut d) else { continue };
             assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &d.path, d.rules(l), &stand_in_of(&a.w.net, l)), "{what}");
-            let ops = vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back.clone()) }];
-            assert_eq!(a.run(Op::Batch(ops)), 0, "{what}: {}", a.issues());
+            d.back = Some(back.clone());
+            assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{what}: {}", a.issues());
             assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");
             // another line's edit at the same end station reroutes the lines there
             let o = new_line(&mut a, &[stops[0], stops[stops.len() - 1]]);

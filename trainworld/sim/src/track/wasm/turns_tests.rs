@@ -279,7 +279,7 @@ fn t5415_same_choice_every_entry() {
     assert!(!edit.is_empty());
 
     let d = a.w.net.line_data(0).unwrap();
-    assert!(a.validate_line_turnbacks_dry(0, d, None, vec![], false, EditKind::Add).is_ok(), "{}", a.issues());
+    assert!(a.validate_line_turnbacks_dry(0, d, vec![], false, EditKind::Add).is_ok(), "{}", a.issues());
     assert_eq!(places(&a), edit, "the dry run lays nothing more");
 
     let (mut bare, _, _) = double_line(false, 0);

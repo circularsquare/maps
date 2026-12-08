@@ -582,6 +582,7 @@ impl TrackWorld {
             let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
             if path != d.path {
                 d.path = path;
+                d.back = None;
                 rekeyed |= self.net.set_line(l, Some(d)).is_ok();
             }
         }
@@ -606,14 +607,15 @@ impl TrackWorld {
             if let Some(mut d) = net.line_data(l) {
                 if !once && !net.cycle_lenient {
                     if let Some(back) = super::net::CycleInput::on_track(net, l, &mut d) {
+                        d.back = Some(back);
                         ops.push(Op::Line { id: l, data: Some(d) });
-                        ops.push(Op::Back { id: l, back: Some(back) });
                         moved.push(l);
                         continue;
                     }
                 }
                 if let Some(path) = net.route_hops(stops, rules).ok().filter(|p| once || net.back_path_of(stops, p, rules).is_some()) {
                     d.path = path;
+                    d.back = None;
                     ops.push(Op::Line { id: l, data: Some(d) });
                     moved.push(l);
                     continue;

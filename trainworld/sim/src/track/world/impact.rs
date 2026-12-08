@@ -92,10 +92,9 @@ pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bo
 
 /// `op` as it is about to apply to `net`.
 pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
-    fn walk<'a>(net: &Network, op: &'a Op, info: &mut OpInfo, pieces: &mut Vec<u32>, at: &mut Vec<u32>, sets: &mut Vec<(u32, Option<&'a LineData>)>, backs: &mut Vec<(u32, bool)>) {
+    fn walk<'a>(net: &Network, op: &'a Op, info: &mut OpInfo, pieces: &mut Vec<u32>, at: &mut Vec<u32>, sets: &mut Vec<(u32, Option<&'a LineData>)>) {
         match op {
             Op::Line { id, data } => sets.push((*id, data.as_ref())),
-            Op::Back { id, back } => backs.push((*id, back.is_none())),
             Op::Edge { id, data } => {
                 info.track_or_station = true;
                 pieces.push(*id);
@@ -113,21 +112,23 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
             Op::Station { node, .. } => { info.track_or_station = true; at.push(*node); }
             Op::Split { edge, new_edge, .. } => { info.track_or_station = true; info.new_edges.push(*new_edge); info.hosts.push(*edge); pieces.extend([*edge, *new_edge]); }
             Op::Conns { .. } => { info.track_or_station = true; info.adds_track = true; }
-            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, info, pieces, at, sets, backs)),
+            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, info, pieces, at, sets)),
             _ => {}
         }
     }
     let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![] };
-    let (mut pieces, mut at, mut sets, mut backs) = (vec![], vec![], vec![], vec![]);
-    walk(net, op, &mut info, &mut pieces, &mut at, &mut sets, &mut backs);
+    let (mut pieces, mut at, mut sets) = (vec![], vec![], vec![]);
+    walk(net, op, &mut info, &mut pieces, &mut at, &mut sets);
     at.extend(net.anchors_covering(&pieces));
-    let mut carried = vec![];
     for (l, d) in sets {
-        if d.is_some_and(|d| follows(net, l, d, &pieces, &at)) { carried.push(l) } else { info.lines.push(l) }
-    }
-    // (a return set alone is the player's; one set with a carried line is carried too, as `clear_lines` cuts both)
-    for (l, dropped) in backs {
-        if !carried.contains(&l) { info.lines.push(l) } else if dropped { info.unkept.push(l) }
+        match d {
+            Some(d) if follows(net, l, d, &pieces, &at) => {
+                if net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some() && d.back.is_none() {
+                    info.unkept.push(l);
+                }
+            }
+            _ => info.lines.push(l),
+        }
     }
     for v in [&mut info.lines, &mut info.new_edges, &mut info.laid, &mut info.unkept] { v.sort_unstable(); v.dedup(); }
     info
@@ -137,10 +138,11 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
 /// joins): its path changed only on `pieces` the op lays or removes, its stops' sides and platforms only at stations
 /// the op sets or that stand on those pieces (`at`), so a platform the player picks is their edit.
 fn follows(net: &Network, l: u32, d: &LineData, pieces: &[u32], at: &[u32]) -> bool {
+    if pieces.is_empty() && at.is_empty() { return false; }
     let Some(now) = net.line_ok(l).then(|| net.line_data(l)).flatten() else { return false };
     let kept = |p: &[PathEntry]| { let mut v: Vec<PathEntry> = p.iter().filter(|&&p| !pieces.contains(&path_edge(p))).map(|&p| with_part(p, 0)).collect(); v.dedup(); v };
     let bare = |x: &LineData| {
-        let mut b = LineData { path: vec![], ..x.clone() };
+        let mut b = LineData { path: vec![], back: None, ..x.clone() };
         b.plats.iter_mut().filter(|p| at.contains(&p.0)).for_each(|p| (p.1, p.2) = (0, 0));
         b.ones.iter_mut().filter(|o| at.contains(&o.0)).for_each(|o| o.1 = 0);
         b.runs.iter_mut().flatten().filter(|s| at.contains(&s.node)).for_each(|s| (s.side, s.place) = (0, None));
@@ -279,10 +281,11 @@ impl TrackWorld {
                 let reroute = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
                 if d.runs != old_runs {
                     d.sync_views(net);
+                    d.back = back;
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });
-                    ops.push(Op::Back { id: l, back });
-                } else if back != net.line_back[l as usize] {
-                    ops.push(Op::Back { id: l, back });
+                } else if back != d.back {
+                    d.back = back;
+                    ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
                 if !reroute { continue; }
@@ -303,9 +306,8 @@ impl TrackWorld {
             if !d.exact && (d.runs[0].is_empty() || d.stops.iter().any(|&st| split_stale(net, &d.runs, st))) {
                 d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&runs[0]));
             }
-            let back = CycleInput::apply_runs(net, l, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, l, &mut d, runs);
             ops.push(Op::Line { id: l, data: Some(d) });
-            ops.push(Op::Back { id: l, back });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
         }

@@ -186,7 +186,9 @@ fn t5426_tallinn_line_runs() {
     let cy = cycle(&a, &[p, pu], false).expect("lent turn at Suur-Paala");
     assert_eq!(a.w.net.line_path(l), &cy.runs[0][..], "run 0 round the loop");
     let back = RoutedBack { stops: vec![pu, p], path: cy.runs[1].clone() };
-    a.w.apply(Op::Back { id: l, back: Some(back) }).unwrap();
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.back = Some(back);
+    a.w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
     let net = &a.w.net;
     let kept = net.back_path(l).expect("the kept return");
     assert_eq!(net.path_reversals(&kept).into_iter().map(|k| net.path_nodes(kept[k - 1]).1).collect::<Vec<_>>(), [s]);

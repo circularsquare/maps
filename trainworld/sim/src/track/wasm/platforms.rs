@@ -418,18 +418,18 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
 
 /// A simple line's edit routed stop to stop as before T-5416 (`edited_stops`; `run_line_turnbacks` lays the turnbacks and
 /// finds the return), its runs filled again on that route (a leg's station goes to the run along its leg).
-fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Option<Op>)> {
+fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
     let mut ld = d.clone();
     ld.sync_views(net);
     let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(id)).filter(|x| !x.1.is_empty())?;
     ld.runs = autofill_with_path(net, &ld.runs, &s, ld.one_way, Some(&p));
     ld.path = p;
     super::lines::settle_on_path(net, id, &mut ld);
-    let had_back = net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
-    Some((ld, had_back.then_some(Op::Back { id, back: None })))
+    ld.back = None;
+    Some(ld)
 }
 
-/// `d` routed on the track there is, with the `Op::Back` going with it: a simple line stop to stop (`route_simple`, else
+/// `d` routed on the track there is, with its kept return in `d.back`: a simple line stop to stop (`route_simple`, else
 /// each run on its own, else its cycle); a line with Pinned platforms by its cycle first, as its runs are its own.
 /// How often run path `p` reverses between its ends: a turn at either end, once, after it passes its last stop's node or
 /// before it last leaves its first stop's node, is its turnaround there (on to a track end or through a turnback), not
@@ -449,7 +449,7 @@ fn mid_run_reversals(net: &Network, p: &[PathEntry]) -> usize {
 /// a run more often than it does now (as `route_search::turned`): a way that turns back at track ends to keep the other
 /// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
 /// a reversal (a branch), which the player asked for by adding it.
-fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Option<Op>)> {
+fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
     let turns = |p: &[PathEntry]| mid_run_reversals(net, p);
     let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
     let moved = net.line_data(id).is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
@@ -457,7 +457,7 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Opt
     let fits = |rs: &[Vec<PathEntry>; 2]| !moved || turns(&rs[0]) + turns(&rs[1]) <= now;
     let cycle = || CycleInput::route(net, id, d).filter(fits);
     let simple = routes_simply(d);
-    if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten().filter(|(ld, _)| !moved || turns(&ld.path) <= now) {
+    if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten().filter(|ld| !moved || turns(&ld.path) <= now) {
         return Some(r);
     }
     let runs = if simple {
@@ -468,22 +468,18 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Opt
     };
     runs.map(|rs| {
         let mut ld = d.clone();
-        let back = settle_routed(net, id, &mut ld, rs);
-        (ld, back)
+        settle_routed(net, id, &mut ld, rs);
+        ld
     })
 }
 
-/// `d` written on its routed runs `[r0, r1]` (`CycleInput::apply_runs`), and the `Op::Back` going with it: run 1 kept
+/// `d` written on its routed runs `[r0, r1]` (`CycleInput::apply_runs`), setting `d.back`: run 1 kept
 /// as routed where the line's runs are its own (exact, a Pinned return stop, asymmetric), else left to
 /// `run_line_turnbacks` to find, dropping any return run the line had.
-fn settle_routed(net: &Network, id: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<Op> {
+fn settle_routed(net: &Network, id: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) {
     let back = CycleInput::apply_runs(net, id, d, runs);
     let keep = back.is_some() && (d.exact || d.runs[1].iter().any(RunStop::is_pinned) || simple_asymmetric(net, &d.runs, &d.path, d.one_way));
-    if keep {
-        return Some(Op::Back { id, back });
-    }
-    let had_back = net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
-    had_back.then_some(Op::Back { id, back: None })
+    d.back = if keep { back } else { None };
 }
 
 /// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back
@@ -497,13 +493,10 @@ fn turns_back_past_end(net: &Network, p: &[PathEntry]) -> bool {
     back.iter().all(|&e| path_key(e) == path_key(last)) && back.windows(2).any(|w| net.turns_back(w[0], w[1]))
 }
 
-/// `turns_back_past_end` for either run of line `id` routed as `d` (its return in `extra`) that ends at a station new
+/// `turns_back_past_end` for either run of line `id` routed as `d` (its return in `d.back`) that ends at a station new
 /// to the line: an end it had is left to turn as it does.
-pub(super) fn runs_turn_back_past_end(net: &Network, id: u32, d: &LineData, extra: Option<&Op>) -> bool {
-    let back = match extra {
-        Some(Op::Back { back: Some(b), .. }) => b.path.as_slice(),
-        _ => &[],
-    };
+pub(super) fn runs_turn_back_past_end(net: &Network, id: u32, d: &LineData) -> bool {
+    let back = d.back.as_ref().map_or(&[][..], |b| b.path.as_slice());
     let old = net.line_data(id).map(|o| o.runs).unwrap_or_default();
     let fresh = |p: &[PathEntry]| p.last().is_some_and(|&e| !old.iter().flatten().any(|s| s.node == net.path_nodes(e).1));
     [d.path.as_slice(), back].into_iter().any(|p| fresh(p) && turns_back_past_end(net, p))
@@ -518,22 +511,18 @@ impl TrackApi {
         }
     }
 
-    /// T-5416 §2.3: plan `[Op::Line, Op::Back]` for a removal against the current (possibly sketched) network.
+    /// T-5416 §2.3: plan `Op::Line` for a removal against the current (possibly sketched) network.
     /// Routes each run stop to stop (`route_runs`), else its cheapest cycle (`route_cycle`); if unroutable or < 2 stops,
     /// leaves the line not running (`path = []`, `back = None`). Never refuses and never commits.
     pub(super) fn plan_removal_ops(&self, id: u32, mut d: LineData) -> Vec<Op> {
         let net = &self.w.net;
-        let had_back = net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
-        if let Some((ld, back)) = route_on_track(net, id, &d) {
-            return [Op::Line { id, data: Some(ld) }].into_iter().chain(back).collect();
+        if let Some(ld) = route_on_track(net, id, &d) {
+            return vec![Op::Line { id, data: Some(ld) }];
         }
         d.path = vec![];
+        d.back = None;
         d.sync_views(net);
-        let mut ops = vec![Op::Line { id, data: Some(d) }];
-        if had_back {
-            ops.push(Op::Back { id, back: None });
-        }
-        ops
+        vec![Op::Line { id, data: Some(d) }]
     }
 
     /// T-5416 §2: the single commit path for every rail stop edit (`Real` or `Dry`).
@@ -583,30 +572,23 @@ impl TrackApi {
             if let Some(inv) = pre_inv {
                 self.w.unsketch(inv);
             }
-            let mut d_routed = None;
-            let mut extra_back = None;
-            for op in &ops {
-                match op {
-                    Op::Line { data: Some(ld), .. } => d_routed = Some(ld.clone()),
-                    Op::Back { .. } => extra_back = Some(op.clone()),
-                    _ => {}
-                }
-            }
+            let d_routed = ops.iter().rev().find_map(|op| match op {
+                Op::Line { data: Some(ld), .. } => Some(ld.clone()),
+                _ => None,
+            });
             if let Some(mut ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
                 super::lines::label_new_loop(&self.w.net, id, &mut ld);
-                let r = self.run_line_turnbacks_kind(id, ld, extra_back, pre_ops.clone(), true, EditKind::Removal);
+                let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), true, EditKind::Removal);
                 if r == 0 {
                     return Ok(0);
                 }
             }
             // Fallback: commit not-running line so removal never refuses.
             d.path = vec![];
+            d.back = None;
             d.sync_views(&self.w.net);
             let mut all = pre_ops;
             all.push(Op::Line { id, data: Some(d) });
-            if self.w.net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some() {
-                all.push(Op::Back { id, back: None });
-            }
             let op = if all.len() == 1 { all.pop().unwrap() } else { Op::Batch(all) };
             let _ = self.run(op);
             return Ok(0);
@@ -617,6 +599,7 @@ impl TrackApi {
         let one_station = d.runs[0].first().is_none_or(|a| d.runs[1].iter().all(|s| s.node == a.node));
         if d.runs[0].len() < 2 && d.runs[1].len() < 2 && one_station {
             d.path = vec![];
+            d.back = None;
             d.sync_views(&self.w.net);
             return match mode {
                 Commit::Dry => Ok(0),
@@ -633,24 +616,22 @@ impl TrackApi {
         // lays the turnbacks and lane changes, and the planner is asked where that meets a one-track stop or no way back.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let routed_existing = route_on_track(&self.w.net, id, &d).filter(|(ld, extra)| !runs_turn_back_past_end(&self.w.net, id, ld, extra.as_ref()));
+        let routed_existing = route_on_track(&self.w.net, id, &d).filter(|ld| !runs_turn_back_past_end(&self.w.net, id, ld));
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
-        let mut drop_back = false;
         let mut refused = None;
-        if let Some((mut ld, extra)) = routed_existing {
+        if let Some(mut ld) = routed_existing {
             super::lines::label_new_loop(&self.w.net, id, &mut ld);
-            drop_back = matches!(extra, Some(Op::Back { .. }));
             match mode {
-                Commit::Dry => match self.validate_line_turnbacks_dry(id, ld, extra, pre_ops.clone(), allow_dup, EditKind::Add) {
+                Commit::Dry => match self.validate_line_turnbacks_dry(id, ld, pre_ops.clone(), allow_dup, EditKind::Add) {
                     Ok(()) => return Ok(0),
                     Err(Issue::OneTrackStop { .. } | Issue::NoWayBack { .. }) => {}
                     Err(why) => return Err(reach_of(why)),
                 },
                 Commit::Real => {
                     let before_hops = self.snapshot_line_hops(id);
-                    let r = self.run_line_turnbacks_kind(id, ld, extra, pre_ops.clone(), allow_dup, EditKind::Add);
+                    let r = self.run_line_turnbacks_kind(id, ld, pre_ops.clone(), allow_dup, EditKind::Add);
                     if r == 0 {
                         self.check_detour_offer(id, &before_hops);
                         return Ok(0);
@@ -665,7 +646,7 @@ impl TrackApi {
 
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
         let pre_inv = sketch_pre(self).ok().flatten();
-        let edit = PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back, allow_dup };
+        let edit = PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, allow_dup };
         let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
@@ -997,7 +978,7 @@ impl TrackApi {
             for (rr, i) in std::iter::once((r, far)).chain(end_twin(moved, r, far)).chain(end_twin(moved, r, idx)) {
                 freed[rr][i].pin = Pin::Auto;
             }
-            route_on_track(net, id, &with(&freed)).map(|(ld, _)| ld.runs)
+            route_on_track(net, id, &with(&freed)).map(|ld| ld.runs)
         });
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);

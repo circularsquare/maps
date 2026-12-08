@@ -777,3 +777,25 @@ fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
     let (_, own_e, back_e) = run_row_edges(&t.line_run_rows(l_two));
     assert!(own_e.contains(&pass) && back_e.contains(&straight));
 }
+
+/// T-5660: adding a waypoint on an exact line's return run clears its stale kept return rather than preserving it.
+#[test]
+fn t5660_return_via_drops_stale_kept_return() {
+    let (mut a, l, _, far) = detour_line();
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let b0 = a.w.net.line_back[l as usize].clone().expect("setup: line has kept return");
+    assert!(!b0.path.iter().any(|&p| path_edge(p) == far), "setup: B0 does not use detour");
+    assert!(a.runs_join(l) && !a.placed_turnbacks.is_empty(), "setup: turnbacks already laid");
+    let mut tb_before: Vec<(u32, u32)> = a.placed_turnbacks.keys().copied().collect();
+    tb_before.sort_unstable();
+    assert_eq!(a.add_line_via_at(l, far, 0, 0.5, 1, 0, -1, -1), 0, "{}", a.issues());
+    let mut tb_after: Vec<(u32, u32)> = a.placed_turnbacks.keys().copied().collect();
+    tb_after.sort_unstable();
+    assert_eq!(tb_after, tb_before, "funnel commits without laying new turnbacks");
+    assert_ne!(a.w.net.line_back[l as usize].as_ref(), Some(&b0), "stale kept return dropped");
+    assert!(!on(&a, l, far), "forward stays direct");
+    let (_, back) = a.w.net.back_run(l).expect("return run");
+    assert!(back.iter().any(|&p| path_edge(p) == far), "return passes detour");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&b0), "undo restores original kept return");
+}

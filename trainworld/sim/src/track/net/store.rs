@@ -629,6 +629,7 @@ impl Network {
                 exact: self.line_exact[i],
                 runs: self.line_runs[i].clone(),
                 vias: self.line_vias[i].clone(),
+                back: self.line_back[i].clone(),
                 ones: self.line_ones[i].clone(),
                 picks: self.line_picks[i].clone(),
                 plats: self.line_plats[i].clone(),

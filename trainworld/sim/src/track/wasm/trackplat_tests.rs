@@ -51,11 +51,8 @@ fn set_line(a: &mut TrackApi, like: u32, stops: &[u32], path: impl FnOnce(&Track
     d.stops = stops.to_vec();
     d.path = path;
     let back_stops: Vec<u32> = stops.iter().rev().copied().collect();
-    let ops = vec![
-        Op::Line { id, data: Some(d) },
-        Op::Back { id, back: Some(crate::track::net::RoutedBack { stops: back_stops, path: back }) },
-    ];
-    (id, a.run(Op::Batch(ops)))
+    d.back = Some(crate::track::net::RoutedBack { stops: back_stops, path: back });
+    (id, a.run(Op::Line { id, data: Some(d) }))
 }
 
 /// W to E east and E to W back: line `like`'s path and back (its turnbacks by W and E keeping the cycle), `key` /

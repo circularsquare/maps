@@ -269,15 +269,14 @@ impl TrackWorld {
                 continue;
             }
             let back_over = |b: &Option<RoutedBack>| b.as_ref().is_some_and(|b| over(&b.path, &[]));
-            let (mut ld, back) = match last_line(prior, l) {
+            let mut ld = match last_line(prior, l) {
                 Some(Some(ld)) => {
-                    let back = last_back(prior, l).cloned().flatten();
-                    if !over(&ld.path, &ld.vias) && !back_over(&back) {
+                    if !over(&ld.path, &ld.vias) && !back_over(&ld.back) {
                         continue;
                     }
-                    (ld.clone(), back)
+                    ld.clone()
                 }
-                None if over(net.line_path(l), net.line_vias(l)) || back_over(&net.line_back[l as usize]) => (net.line_data(l)?, net.line_back[l as usize].clone()),
+                None if over(net.line_path(l), net.line_vias(l)) || back_over(&net.line_back[l as usize]) => net.line_data(l)?,
                 _ => continue,
             };
             // T-4929: its waypoints on those pieces go along with them, at the same place on their track
@@ -288,11 +287,10 @@ impl TrackWorld {
                 }
             }
             ld.path = joined_path(&ld.path);
-            ops.push(Op::Line { id: l, data: Some(ld) });
-            // (setting the line drops its kept return: it goes along with the path, T-5417)
-            if let Some(b) = back {
-                ops.push(Op::Back { id: l, back: Some(RoutedBack { path: joined_path(&b.path), ..b }) });
+            if let Some(b) = &mut ld.back {
+                b.path = joined_path(&b.path);
             }
+            ops.push(Op::Line { id: l, data: Some(ld) });
         }
         // T-4771: a line's platform pick at one of those anchors names its track as the platforms now do, its side along
         // the joined edge

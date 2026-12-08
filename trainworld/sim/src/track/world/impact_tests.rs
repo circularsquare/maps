@@ -163,7 +163,8 @@ fn line4_fixture() -> (TrackApi, u32, u32, u32) {
     let [r0, r1] = cy.runs;
     d.path = r0;
     let bk = RoutedBack { stops: vec![se, sw], path: r1 };
-    assert_eq!(a.run_free(Op::Batch(vec![Op::Line { id: l4, data: Some(d) }, Op::Back { id: l4, back: Some(bk) }]), false), 0, "{}", a.issue_text());
+    d.back = Some(bk);
+    assert_eq!(a.run_free(Op::Line { id: l4, data: Some(d) }, false), 0, "{}", a.issue_text());
     (a, sw, se, l4)
 }
 
@@ -545,8 +546,7 @@ fn t5417_kept_line_run0_frozen() {
     assert_eq!(a.add_line_via_at(l, arc, 0, len / 2.0, 0, 0, -1, -1), 0, "{}", a.issue_text());
     let mut d = a.w.net.line_data(l).unwrap();
     d.vias.clear();
-    let back = a.w.net.line_back[l as usize].clone();
-    assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back }])), 0, "{}", a.issue_text());
+    assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issue_text());
     let path = a.w.net.line_path(l).to_vec();
     assert!(path.iter().any(|&p| path_edge(p) == arc) && a.w.net.check_line(l).is_ok(), "L runs the long way, valid");
     let sd = a.w.net.station_data(sw);
@@ -784,7 +784,7 @@ fn t5583_kept_return_back_before_routing_again() {
     let n = &a.w.net;
     let was = Frozen::capture(n, &op_info(n, &Op::Batch(vec![])), false);
     let (ops, _) = a.w.rederive_ops(&[(l, Why::Kept)], &was);
-    assert!(matches!(ops.first(), Some(Op::Back { id, back }) if *id == l && *back == keep), "{ops:?}");
+    assert!(matches!(ops.first(), Some(Op::Line { id, data: Some(d) }) if *id == l && d.back == keep), "{ops:?}");
 }
 
 /// T-5583: an exact line (the player's own route) is left as it is when an edit touches it, an Auto stop of it off

@@ -103,9 +103,9 @@ impl TrackApi {
         let _ = self.lay_input(&inp, false, MidRun::Lay, &mut laid);
         let fits = !laid.singles.is_empty();
         let edit = PendingLineEdit::Detour { id, data: d, via_xys };
-        let verified = fits.then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld, extra)| {
+        let verified = fits.then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
-            self.w.sketch(Op::Batch([Op::Line { id: lid, data: Some(ld) }].into_iter().chain(extra).collect()), true).ok()
+            self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
         let after = verified.as_ref().and_then(|_| CycleInput::line(&self.w.net, id)).and_then(|inp| self.w.net.route_cycle(&inp.runs(), None));
         let saved_s = after.map_or(0.0, |a| now.cost_s - a.cost_s);

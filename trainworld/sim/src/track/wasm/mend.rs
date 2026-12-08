@@ -5,7 +5,6 @@
 
 use super::*;
 use super::crossovers::{Laid, MidRun};
-use crate::track::net::RoutedBack;
 use crate::track::runs::RunStop;
 
 /// What the last load's mend did.
@@ -47,7 +46,7 @@ impl SavedFleet {
 }
 
 /// A line's data and kept return as they stood, and whether it passed the strict check then.
-pub(super) type LineWas = (LineData, Option<RoutedBack>, bool);
+pub(super) type LineWas = (LineData, bool);
 
 /// The stops of `d` the player pinned, as pinned.
 fn pins(d: &LineData) -> Vec<RunStop> {
@@ -122,11 +121,11 @@ impl TrackApi {
         keep
     }
 
-    /// Each line's data, kept return and strict standing before the load's repairs (`reroute_against_ways`,
+    /// Each line's data and strict standing before the load's repairs (`reroute_against_ways`,
     /// `stop_every_pass`, `straighten_legs`), for `undo_worse`.
     pub(super) fn lines_before_repairs(&self) -> Vec<Option<LineWas>> {
         let net = &self.w.net;
-        (0..net.line_count() as u32).map(|l| net.line_data(l).map(|d| (d, net.line_back[l as usize].clone(), !net.line_broken[l as usize]))).collect()
+        (0..net.line_count() as u32).map(|l| net.line_data(l).map(|d| (d, !net.line_broken[l as usize]))).collect()
     }
 
     /// A repair keeps a line only where it is no more broken than before and its pinned stops are
@@ -134,11 +133,10 @@ impl TrackApi {
     pub(super) fn undo_worse(&mut self, was: &[Option<LineWas>], changed: &[u32]) -> bool {
         let mut any = false;
         for &l in changed {
-            let Some(Some((d, back, ran))) = was.get(l as usize) else { continue };
+            let Some(Some((d, ran))) = was.get(l as usize) else { continue };
             let net = &self.w.net;
             let worse = (*ran && net.line_broken[l as usize]) || net.line_data(l).is_some_and(|now| pins(&now) != pins(d));
             if worse && self.w.net.set_line(l, Some(d.clone())).is_ok() {
-                let _ = self.w.net.set_back(l, back.clone());
                 any = true;
             }
         }

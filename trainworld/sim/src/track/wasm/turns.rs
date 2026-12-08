@@ -290,11 +290,12 @@ impl TrackApi {
             return false;
         }
         let Some(back) = CycleInput::on_track(&self.w.net, l, &mut d) else { return false };
-        let ops = vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }];
-        let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return false };
+        d.back = Some(back);
+        let op = Op::Line { id: l, data: Some(d) };
+        let Ok(inv) = self.w.sketch(op.clone(), false) else { return false };
         if let Some(out) = out {
             out.sketched.push(inv);
-            out.ops.extend(ops);
+            out.ops.push(op);
         }
         true
     }

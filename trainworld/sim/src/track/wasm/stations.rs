@@ -992,36 +992,21 @@ impl TrackApi {
                 Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),
                 _ => None,
             });
-            let earlier_back = prior.iter().rev().find_map(|o| match o {
-                Op::Back { id, back } if *id == l => Some(back.clone()),
-                _ => None,
-            });
-            let fwd_d = earlier_line.or_else(|| net.line_data(l));
-            let back = earlier_back.unwrap_or_else(|| net.line_back.get(l as usize).cloned().flatten());
-            let fwd_over = fwd_d.as_ref().is_some_and(|d| over(&d.path));
-            let back_over = back.as_ref().is_some_and(|b| over(&b.path));
+            let Some(mut d) = earlier_line.or_else(|| net.line_data(l)) else { continue };
+            let fwd_over = over(&d.path);
+            let back_over = d.back.as_ref().is_some_and(|b| over(&b.path));
             if !fwd_over && !back_over {
                 continue;
             }
-            let mut restore_plats = None;
             if fwd_over {
-                if let Some(mut d) = fwd_d {
-                    d.path = net.cut_path(&d.path, e, k);
-                    if d.exact && back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
-                        restore_plats = Some(d.clone());
-                    }
-                    line_ops.push(Op::Line { id: l, data: Some(d) });
-                }
+                d.path = net.cut_path(&d.path, e, k);
             }
-            if let Some(mut b) = back {
-                if back_over {
+            if back_over {
+                if let Some(b) = &mut d.back {
                     b.path = net.cut_path(&b.path, e, k);
                 }
-                line_ops.push(Op::Back { id: l, back: Some(b) });
             }
-            if let Some(d) = restore_plats {
-                line_ops.push(Op::Line { id: l, data: Some(d) });
-            }
+            line_ops.push(Op::Line { id: l, data: Some(d) });
         }
         Ok((nd, data, line_ops))
     }

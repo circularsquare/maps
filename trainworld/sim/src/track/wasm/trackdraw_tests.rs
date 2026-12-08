@@ -50,15 +50,14 @@ pub(super) fn four_tracks() -> (TrackApi, [u32; 2], [u32; 3]) {
                 *p = entry(path_edge(*p), k as u8, path_dir(*p));
             }
         }
-        let mut back = a.w.net.line_back[l as usize].clone();
-        if let Some(b) = &mut back {
+        if let Some(b) = &mut d.back {
             for p in b.path.iter_mut() {
                 if quads.contains(&path_edge(*p)) {
                     *p = entry(path_edge(*p), ret_k, path_dir(*p));
                 }
             }
         }
-        assert_eq!(a.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back }])), 0, "{}", a.issues());
+        assert_eq!(a.run(Op::Line { id: l, data: Some(d) }), 0, "{}", a.issues());
         l
     });
     (a, quads, lines)

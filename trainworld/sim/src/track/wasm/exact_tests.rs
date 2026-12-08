@@ -17,7 +17,8 @@ fn set_exact_back_stops(t: &mut TrackApi, id: u32, back_stops: &[u32]) -> u32 {
     for rs in &mut d.runs[1] {
         rs.pin = crate::track::runs::Pin::Pinned;
     }
-    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
+    d.back = Some(back);
+    t.run(Op::Line { id, data: Some(d) })
 }
 
 /// Test helper replacing the deleted `TrackApi::set_exact_runs`.
@@ -35,7 +36,8 @@ fn set_exact_runs(t: &mut TrackApi, id: u32, fwd_stops: &[u32], back_stops: &[u3
             rs.pin = crate::track::runs::Pin::Pinned;
         }
     }
-    t.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
+    d.back = Some(back);
+    t.run(Op::Line { id, data: Some(d) })
 }
 
 /// `stop_order_tests::detour`: A - JA, a direct stretch to JB (10 km) and a long way round through X1 and X2, JB - B.
@@ -1372,7 +1374,8 @@ fn t5244_stage2_strict_exact_aim_and_undo() {
     d.runs[0].remove(1);
     d.runs[1].remove(1);
     let back = crate::track::net::CycleInput::on_track(&t.w.net, l, &mut d).expect("cycle on track");
-    assert_eq!(t.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }])), 0, "{}", t.issues());
+    d.back = Some(back);
+    assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issues());
     assert_eq!(t.w.net.line_stops(l), &[a, c], "d.stops synced to exact_stops[0]");
     assert_eq!(t.w.net.line_runs(l)[0].len(), 2);
     assert_eq!(t.undo(), 0, "{}", t.issues());
@@ -1414,7 +1417,7 @@ fn t5244_stage2_no_duplicate_platform_funnel() {
     assert!(exact_stops_has_new_dup(&a.w.net, &base, &dup_r0), "duplicate platform in run 0 detected");
     let mut d_dup = a.w.net.line_data(l).unwrap();
     d_dup.runs = dup_r0;
-    assert_ne!(a.run_line_turnbacks_inner(l, d_dup, None, vec![], false), 0, "funnel refuses duplicate same-platform stop");
+    assert_ne!(a.run_line_turnbacks_inner(l, d_dup, vec![], false), 0, "funnel refuses duplicate same-platform stop");
 
     // Duplicate same platform across run 0 and run 1 at an interior through station is also refused.
     let mut dup_across = base.clone();

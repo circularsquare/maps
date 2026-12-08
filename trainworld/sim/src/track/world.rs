@@ -40,7 +40,7 @@ impl Price {
         Price { pieces: Box::new(move |_| charge), stations: Box::new(|_| 0.0) }
     }
 }
-pub(crate) use ops::{edge_set_in, last_back, last_line,last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
+pub(crate) use ops::{edge_set_in, last_line, last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
 pub use settle::{auto_trains, clamp_auto, fleet_for, SETTLE_UPDATES};
@@ -63,8 +63,6 @@ pub enum Op {
     Edge { id: u32, data: Option<EdgeData> },
     Station { node: u32, data: Option<StationData> },
     Line { id: u32, data: Option<LineData> },
-    /// T-3954: keep `back` as a line's routed return run (`Network::line_back`), or none.
-    Back { id: u32, back: Option<RoutedBack> },
     TrainCounts { id: u32, trains: Option<[u32; ROWS]>, tph: [f32; ROWS] },
     /// T-625: set a line's headways in seconds per level (`None`: counts set by hand) with the
     /// counts it starts from; the settle then keeps the counts to the headways.

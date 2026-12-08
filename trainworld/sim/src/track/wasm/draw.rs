@@ -260,19 +260,18 @@ impl TrackApi {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };
-            let back = net.line_back.get(l as usize).cloned().flatten();
             let stops = d.stops.contains(&m);
-            if !stops && !over(&d.path) && !back.as_ref().is_some_and(|b| over(&b.path)) {
+            if !stops && !over(&d.path) && !d.back.as_ref().is_some_and(|b| over(&b.path)) {
                 continue;
             }
             if flipped {
                 d.ones_flipped(|n| n == m);
             }
             d.path = net.cut_path(&d.path, w, k);
-            out.push(Op::Line { id: l, data: Some(d) });
-            if let Some(b) = back {
-                out.push(Op::Back { id: l, back: Some(crate::track::net::RoutedBack { stops: b.stops.clone(), path: net.cut_path(&b.path, w, k) }) });
+            if let Some(b) = &mut d.back {
+                b.path = net.cut_path(&b.path, w, k);
             }
+            out.push(Op::Line { id: l, data: Some(d) });
         }
         Ok(out)
     }

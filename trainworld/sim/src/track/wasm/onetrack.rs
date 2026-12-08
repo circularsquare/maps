@@ -260,11 +260,7 @@ impl TrackApi {
                     d.sync_views(net);
                     crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()]);
                     if d.runs != old_runs {
-                        let kept = net.line_back[l as usize].clone();
                         ops.push(Op::Line { id: l, data: Some(d) });
-                        if let Some(b) = kept {
-                            ops.push(Op::Back { id: l, back: Some(b) });
-                        }
                     }
                     continue;
                 }
@@ -290,21 +286,16 @@ impl TrackApi {
             // If an Auto stop at `node` made the line unroutable or fail `check_route_back` (e.g. `OneTrackStop`
             // after removing its only serving platform), drop it and re-plan.
             let plan_bad = {
-                let mut ld_opt = None;
-                let mut bk_opt = None;
-                for op in &planned {
-                    match op {
-                        Op::Line { data: Some(ld), .. } => ld_opt = Some(ld),
-                        Op::Back { back, .. } => bk_opt = back.as_ref(),
-                        _ => {}
-                    }
-                }
+                let ld_opt = planned.iter().rev().find_map(|op| match op {
+                    Op::Line { data: Some(ld), .. } => Some(ld),
+                    _ => None,
+                });
                 match ld_opt {
                     None => true,
                     Some(ld) if ld.path.is_empty() => true,
                     Some(ld) => {
                         let once = ld.one_way && crate::track::runs::exact_closed(&ld.runs[0]);
-                        net.check_route_back(l, &ld.stops, &ld.path, once, bk_opt, ld.rules(net.rule_line(l)), &ld.picks).is_err()
+                        net.check_route_back(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(net.rule_line(l)), &ld.picks).is_err()
                     }
                 }
             };

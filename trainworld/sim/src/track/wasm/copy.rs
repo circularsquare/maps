@@ -368,15 +368,13 @@ impl TrackApi {
             (d.group, d.group_look, d.day) = (0, Default::default(), 0);
             d.group_name.clear();
             d.outer.clear();
-            ops.push(Op::Line { id, data: Some(d) });
             // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
-            if let Some(b) = src.kept_back(l) {
+            d.back = src.kept_back(l).and_then(|b| {
                 let stops: Option<Vec<u32>> = b.stops.iter().map(|n| want.stations.contains(n).then(|| ids.node[n])).collect();
                 let path: Option<Vec<PathEntry>> = b.path.iter().map(|&p| picked.contains(&path_edge(p)).then(|| with_piece(p, ids.edge[&path_edge(p)]))).collect();
-                if let (Some(stops), Some(path)) = (stops, path) {
-                    ops.push(Op::Back { id, back: Some(RoutedBack { stops, path }) });
-                }
-            }
+                Some(RoutedBack { stops: stops?, path: path? })
+            });
+            ops.push(Op::Line { id, data: Some(d) });
         }
         for &[a, b] in &want.links {
             let (a, b) = (ids.node[&a], ids.node[&b]);

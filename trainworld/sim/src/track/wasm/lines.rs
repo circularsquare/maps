@@ -41,14 +41,14 @@ impl TrackApi {
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let make_data = |net: &Network, stops: Vec<u32>, path: Vec<PathEntry>, name: String| {
             let runs = crate::track::runs::autofill_with_path(net, &[vec![], vec![]], &stops, false, (!path.is_empty()).then_some(path.as_slice()));
-            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![] };
+            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
             // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
             d.x = Extra::of_high(&d);
             d
         };
         let Some((stops, path)) = edited_stops(&self.w.net, stops, false, StopRules::NONE) else {
             let cand = make_data(&self.w.net, distinct_stops(stops), vec![], name);
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false, allow_dup: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -57,7 +57,7 @@ impl TrackApi {
         let mut d = make_data(&self.w.net, stops, path, name);
         settle_on_path(&self.w.net, id, &mut d);
         label_new_loop(&self.w.net, id, &mut d);
-        self.run_line_or_offer(id, d, None, None, None)
+        self.run_line_or_offer(id, d, None, None)
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
@@ -83,12 +83,8 @@ impl TrackApi {
                         s.pin = crate::track::runs::Pin::Pinned;
                     }
                 }
-                let kept_back = self.w.net.kept_back(id).cloned();
-                if let Some(back) = kept_back {
-                    let _ = self.w.apply(Op::Batch(vec![Op::Line { id, data: Some(ld) }, Op::Back { id, back: Some(back) }]));
-                } else {
-                    let _ = self.w.apply(Op::Line { id, data: Some(ld) });
-                }
+                ld.back = self.w.net.kept_back(id).cloned();
+                let _ = self.w.apply(Op::Line { id, data: Some(ld) });
             }
         }
         r
@@ -105,12 +101,13 @@ impl TrackApi {
         if let Some((order, path)) = edited_stops(&self.w.net, stops, true, d.rules(id)) {
             d.runs = crate::track::runs::autofill_with_path(&self.w.net, &d.runs, &order, d.one_way, Some(&path));
             d.path = path;
+            d.back = None;
             settle_on_path(&self.w.net, id, &mut d);
             label_new_loop(&self.w.net, id, &mut d);
-            return self.run_line_turnbacks_inner(id, d, None, vec![], true);
+            return self.run_line_turnbacks_inner(id, d, vec![], true);
         }
         d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, stops, d.one_way);
-        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back: false, allow_dup: true });
+        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, allow_dup: true });
         if let Some(code) = self.finish_placer(id, outcome) {
             return code;
         }
@@ -148,10 +145,11 @@ impl TrackApi {
                 if let Some(p) = hint {
                     d.path = p;
                 }
+                d.back = None;
             }
         }
         settle_on_path(&self.w.net, id, &mut d);
-        self.run_line_turnbacks(id, d, None)
+        self.run_line_turnbacks(id, d)
     }
     /// T-3889: whether a line with these stops runs trams (a tram stop among them), so a new line
     /// starts with the tram's defaults.
@@ -191,13 +189,8 @@ impl TrackApi {
         if !on && !d.hand && super::legs::straightened(&self.w.net, id).is_some() {
             d.hand = true;
         }
-        // Keep any live `line_back` alongside `Op::Line` (since `Op::Line` clears `line_back` whenever `runs` changes).
-        let kept_back = self.w.net.kept_back(id).cloned();
-        if let Some(back) = kept_back {
-            self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
-        } else {
-            self.run(Op::Line { id, data: Some(d) })
-        }
+        d.back = self.w.net.kept_back(id).cloned();
+        self.run(Op::Line { id, data: Some(d) })
     }
     /// T-3980, T-5244, T-5416: a rail line's stops as stop points in running order, out and back, seven numbers each:
     /// `[run, place, node, stops_here, side, plat_place, pin]` (pin: 0 Auto, 1 Pinned). Emitted directly from `d.runs`
@@ -397,10 +390,6 @@ impl TrackApi {
             ops.push(Op::Line { id: source, data: Some(s) });
         }
         ops.push(Op::Line { id, data: Some(d) });
-        // (the copy runs the source's track, so its kept return too: a re-derived one may miss the turnbacks)
-        if let Some(back) = self.w.net.line_back[source as usize].clone() {
-            ops.push(Op::Back { id, back: Some(back) });
-        }
         let r = self.run(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) });
         if r == 0 { self.w.net.next_line_number = self.w.net.next_line_number.saturating_add(1); }
         r
@@ -878,7 +867,8 @@ impl TrackApi {
         d.path = t.path;
         d.one_way = true;
         d.balloon = t.balloon;
-        self.run_line_turnbacks(id, d, None)
+        d.back = None;
+        self.run_line_turnbacks(id, d)
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start
     /// coming back (a circle's closing stop off, a turned line's way back).
@@ -905,10 +895,14 @@ impl TrackApi {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
         if d.bus.is_none() && d.ferry.is_none() && crate::track::runs::exact_closed(&d.runs[0]) {
+            let old_r1 = d.runs[1].clone();
             if on {
                 d.runs[1].clear();
             } else if d.runs[1].is_empty() {
                 d.runs[1] = d.runs[0].iter().rev().map(|s| crate::track::runs::RunStop::auto(s.serves)).collect();
+            }
+            if d.runs[1] != old_r1 || on {
+                d.back = None;
             }
         }
         self.run(Op::Line { id, data: Some(d) })
@@ -1045,7 +1039,7 @@ impl TrackApi {
             if let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) {
                 let mut cand = d;
                 cand.runs = crate::track::runs::autofill(&self.w.net, &cand.runs, &stops, cand.one_way);
-                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false, allow_dup: false });
+                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, allow_dup: false });
                 if let Some(code) = self.finish_placer(id, outcome) {
                     return code;
                 }
@@ -1083,23 +1077,22 @@ impl TrackApi {
 
     /// T-3975: run a rail line edit via `run_line_turnbacks`; if it fails with `OneTrackStop` or `NoWayBack`,
     /// try planning crossovers before returning the original refusal.
-    pub(super) fn run_line_or_offer(&mut self, id: u32, d: LineData, extra: Option<Op>, pick: Option<(u32, u8, u8)>, force: Option<(u32, bool)>) -> u32 {
-        self.run_line_or_offer_pre(id, d, extra, pick, None, force, vec![])
+    pub(super) fn run_line_or_offer(&mut self, id: u32, d: LineData, pick: Option<(u32, u8, u8)>, force: Option<(u32, bool)>) -> u32 {
+        self.run_line_or_offer_pre(id, d, pick, None, force, vec![])
     }
 
     /// T-5140: `run_line_or_offer` with prerequisite flexible track-way ops (`pre_ops`) committed atomically.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn run_line_or_offer_pre(&mut self, id: u32, d: LineData, extra: Option<Op>, pick: Option<(u32, u8, u8)>, req_side: Option<(u32, u8)>, force: Option<(u32, bool)>, pre_ops: Vec<Op>) -> u32 {
-        let drop_back = matches!(extra, Some(Op::Back { .. }));
+    pub(super) fn run_line_or_offer_pre(&mut self, id: u32, d: LineData, pick: Option<(u32, u8, u8)>, req_side: Option<(u32, u8)>, force: Option<(u32, bool)>, pre_ops: Vec<Op>) -> u32 {
         let d_backup = d.clone();
-        let r = self.run_line_turnbacks_pre(id, d, extra, pre_ops.clone());
+        let r = self.run_line_turnbacks_pre(id, d, pre_ops.clone());
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
             let pre_inv = if pre_ops.is_empty() {
                 None
             } else {
                 self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
             };
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, req_side, force, drop_back, allow_dup: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, req_side, force, allow_dup: false });
             if let Some(offer) = self.crossover_offer.as_mut() {
                 offer.pre_ops = pre_ops;
             }

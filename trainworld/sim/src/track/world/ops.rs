@@ -39,15 +39,6 @@ pub(crate) fn last_line(ops: &[Op], l: u32) -> Option<&Option<LineData>> {
     })
 }
 
-/// The kept return the last op in `ops` setting line `l`'s return gives it, as `last_line`.
-pub(crate) fn last_back(ops: &[Op], l: u32) -> Option<&Option<RoutedBack>> {
-    ops.iter().rev().find_map(|o| match o {
-        Op::Back { id, back } if *id == l => Some(back),
-        Op::Batch(v) => last_back(v, l),
-        _ => None,
-    })
-}
-
 /// T-5418: whether an op in `ops` (inside batches too) writes or removes piece `e`.
 pub(crate) fn edge_set_in(ops: &[Op], e: u32) -> bool {
     ops.iter().any(|o| match o {
@@ -168,15 +159,14 @@ impl Turned {
 }
 
 /// T-5655 (F2 of artifacts/trainworld/review/T-5600-fable-review.md): the ops turning everything stored by the axis of
-/// each node in `turned` (`Turned`): its slots, and each line stopping there on a side in its own `Op::Line`, its kept
-/// return re-pushed after it, as `via_ops` writes a line.
+/// each node in `turned` (`Turned`): its slots, and each line stopping there on a side in its own `Op::Line`, keeping
+/// its return run as `via_ops` writes a line.
 pub(super) fn turned_ops(net: &Network, turned: &[Turned]) -> Vec<Op> {
     let mut ops: Vec<Op> = turned.iter().filter_map(|t| t.station(net)).collect();
     let stops_at = |l: u32| net.line_runs(l).iter().flatten().any(|s| turned.iter().any(|t| t.node == s.node));
     for (l, mut d) in (0..net.line_count() as u32).filter(|&l| stops_at(l)).filter_map(|l| Some((l, net.line_data(l)?))) {
         if turned.iter().fold(false, |any, t| t.runs(&mut d.runs) | any) {
             ops.push(Op::Line { id: l, data: Some(d) });
-            ops.extend(net.line_back[l as usize].clone().map(|b| Op::Back { id: l, back: Some(b) }));
         }
     }
     ops
@@ -719,8 +709,6 @@ impl TrackWorld {
             }
             Op::Line { id, data } => {
                 let gone = data.is_none();
-                // T-3954: a return run the line kept goes back with it
-                let kept = self.net.line_back.get(id as usize).cloned().flatten();
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
                 // keeps each in the other direction; the undo gives them back
                 let was_moves = self.net.stored_moves(id as usize);
@@ -752,17 +740,7 @@ impl TrackWorld {
                     None
                 };
                 let old = self.net.set_line(id, data)?;
-                let inv = if kept.is_some() && self.net.line_back.get(id as usize).cloned().flatten() != kept {
-                    let mut v = vec![Op::Line { id, data: old.clone() }, Op::Back { id, back: kept }];
-                    // T-5197: restoring `old` before `Op::Back` tidies `line_plats` without `kept.stops`; re-apply `old`
-                    // once `line_back` is back so exact asymmetric lines keep return-only platform picks across undo.
-                    if old.as_ref().is_some_and(|o| o.exact && o.plats.iter().any(|p| !o.stops.contains(&p.0))) {
-                        v.push(Op::Line { id, data: old });
-                    }
-                    Op::Batch(v)
-                } else {
-                    Op::Line { id, data: old }
-                };
+                let inv = Op::Line { id, data: old };
                 // T-3742: a line removed holds none of its rows; its undo holds them again
                 let held = if gone { super::nudge::release(&mut self.net, id) } else { vec![] };
                 let mut back = vec![inv];
@@ -806,7 +784,6 @@ impl TrackWorld {
                 self.set_moves(line as usize, moves);
                 Op::MoveTrain { line, moves: was }
             }
-            Op::Back { id, back } => Op::Back { id, back: n.set_back(id, back)? },
             Op::AutoSpace { id, on } => {
                 if !n.line_ok(id) {
                     return Err(Issue::NoSuchLine { line: id });
@@ -974,34 +951,24 @@ impl TrackWorld {
                 };
                 for l in (0..n.line_count() as u32).filter(|&l| n.line_ok(l)) {
                     let fwd_uses = n.line_path(l).iter().any(|&p| path_edge(p) == edge);
-                    let back = n.line_back.get(l as usize).and_then(|b| b.as_ref());
-                    let back_uses = back.is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));
+                    let back_uses = n.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.path.iter().any(|&p| path_edge(p) == edge));
                     if !fwd_uses && !back_uses {
                         continue;
                     }
-                    let mut restore_plats = None;
-                    let vias_move = n.line_vias(l).iter().any(|v| v.piece == edge && v.s as f64 >= len1);
-                    if fwd_uses || vias_move {
-                        let mut d = n.line_data(l).unwrap();
-                        if fwd_uses {
-                            d.path = split_path(&d.path);
-                        }
-                        // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
-                        for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
-                            (v.piece, v.s) = (new_edge, v.s - len1 as f32);
-                        }
-                        if d.exact && back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
-                            restore_plats = Some(d.clone());
-                        }
-                        ops.push(Op::Line { id: l, data: Some(d) });
+                    let mut d = n.line_data(l).unwrap();
+                    if fwd_uses {
+                        d.path = split_path(&d.path);
                     }
-                    if let Some(b) = back {
-                        let path = if back_uses { split_path(&b.path) } else { b.path.clone() };
-                        ops.push(Op::Back { id: l, back: Some(RoutedBack { stops: b.stops.clone(), path }) });
+                    // T-4929 / T-5417: waypoints past where it fell go to the second half (run 0 or run 1)
+                    for v in d.vias.iter_mut().filter(|v| v.piece == edge && v.s as f64 >= len1) {
+                        (v.piece, v.s) = (new_edge, v.s - len1 as f32);
                     }
-                    if let Some(d) = restore_plats {
-                        ops.push(Op::Line { id: l, data: Some(d) });
+                    if back_uses {
+                        if let Some(b) = &mut d.back {
+                            b.path = split_path(&b.path);
+                        }
                     }
+                    ops.push(Op::Line { id: l, data: Some(d) });
                 }
                 match self.apply_raw(Op::Batch(ops)) {
                     Ok(inv2) => Op::Batch(vec![inv2, inv]),

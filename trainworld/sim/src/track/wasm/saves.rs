@@ -50,6 +50,7 @@ fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
         let mut d = net.line_data(l).unwrap();
         if stops.len() != d.stops.len() || net.branch_end(&d).is_some() {
             d.stops = stops;
+            d.back = None;
             if net.set_line(l, Some(d)).is_ok() {
                 changed.push(l);
             }
@@ -73,8 +74,8 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
         let mut d = net.line_data(l).unwrap();
         if !once && !net.cycle_lenient {
             if let Some(back) = crate::track::net::CycleInput::on_track(net, l, &mut d) {
+                d.back = Some(back);
                 if net.set_line(l, Some(d)).is_ok() {
-                    let _ = net.set_back(l, Some(back));
                     changed.push(l);
                 }
                 continue;
@@ -82,6 +83,7 @@ fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
         d.path = path;
+        d.back = None;
         if net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }

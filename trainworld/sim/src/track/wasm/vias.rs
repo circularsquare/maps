@@ -78,9 +78,9 @@ impl TrackApi {
                 let via_xy = self.w.net.via_xy(&placed);
                 let prev_matches = self.count_matching_vias(id, replace, placed.key, via_xy);
                 let tb_before = self.placed_turnbacks.clone();
-                (d.vias, d.path) = (vias, path);
+                (d.vias, d.path, d.back) = (vias, path, None);
                 let d_backup = d.clone();
-                let r = self.run_line_turnbacks(id, d, None);
+                let r = self.run_line_turnbacks(id, d);
                 if r == 0 {
                     return self.verify_via_placed(id, placed.key, via_xy, prev_matches, tb_before);
                 }
@@ -160,10 +160,11 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         d.vias.remove(k as usize);
+        d.back = None;
         if let Some(path) = self.w.net.route(&d.stops, d.rules(id)) {
             d.path = path;
         }
-        self.run_line_turnbacks(id, d, None)
+        self.run_line_turnbacks(id, d)
     }
 
     /// T-4929, T-4984, T-5175: line `id`'s waypoints in running order, six numbers each: the piece, its track's slot,

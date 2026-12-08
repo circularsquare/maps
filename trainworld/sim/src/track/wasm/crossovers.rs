@@ -1859,41 +1859,41 @@ impl TrackApi {
         Some((ops, vec![single], (single, single_id)))
     }
 
-    /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line` + optional extra op such as `Op::Back`),
+    /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line`),
     /// laying as blueprints the crossovers each line of it needs for its cheapest cycle and Terminal scissors
     /// (`turns.rs`), writing its runs as that cycle where they did not join, and removing blueprint turnbacks no line
     /// uses any more, in one undoable edit without charging construction. Refuses with `NoRoomForCrossovers` where a
     /// crossover the line needs finds no room and it closed a cycle before.
     /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
     /// slower) and stores a detour crossover offer when one fits.
-    pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData, extra: Option<Op>) -> u32 {
-        self.run_line_turnbacks_pre(id, d, extra, vec![])
+    pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData) -> u32 {
+        self.run_line_turnbacks_pre(id, d, vec![])
     }
 
     /// T-5140 / T-5055: `run_line_turnbacks` with prerequisite track-way ops (`pre_ops`) committed atomically in the same undoable batch.
-    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
+    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>) -> u32 {
         let is_rail = d.bus.is_none() && d.ferry.is_none();
         let before_hops = if is_rail { self.snapshot_line_hops(id) } else { HashSet::new() };
-        let r = self.run_line_turnbacks_inner(id, d, extra, pre_ops, false);
+        let r = self.run_line_turnbacks_inner(id, d, pre_ops, false);
         if r == 0 && is_rail {
             self.check_detour_offer(id, &before_hops);
         }
         r
     }
 
-    pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
-        self.run_line_turnbacks_kind(id, d, extra, pre_ops, allow_dup, EditKind::Add)
+    pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
+        self.run_line_turnbacks_kind(id, d, pre_ops, allow_dup, EditKind::Add)
     }
 
-    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> u32 {
-        match self.run_line_turnbacks_core(id, d, extra, pre_ops, allow_dup, kind, false) {
+    pub(super) fn run_line_turnbacks_kind(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> u32 {
+        match self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, false) {
             Ok(r) => r,
             Err(issue) => self.refuse(issue),
         }
     }
 
     /// With turnbacks off nothing is laid, but a line whose edit as sent has no way back still runs the cheapest
-    /// cycle the track there is closes (a loop, a stub, a crossover laid before): `Op::Line` + its kept return.
+    /// cycle the track there is closes (a loop, a stub, a crossover laid before): `Op::Line` with its kept return.
     fn cycle_on_track(&mut self, id: u32, base_op: Op) -> Op {
         let Op::Line { data: Some(d), .. } = &base_op else { return base_op };
         let no_way_back = |v: &[Issue]| v.iter().any(|i| matches!(i, Issue::NoWayBack { .. }));
@@ -1905,17 +1905,20 @@ impl TrackApi {
             d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &d.stops, d.one_way);
         }
         match CycleInput::on_track(&self.w.net, id, &mut d) {
-            Some(back) => Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]),
+            Some(back) => {
+                d.back = Some(back);
+                Op::Line { id, data: Some(d) }
+            }
             None => base_op,
         }
     }
 
     /// T-5348 / T-5416: read-only dry-run of `run_line_turnbacks_core` without mutating world state, `placed_turnbacks`, or `issues`.
-    pub(super) fn validate_line_turnbacks_dry(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<(), Issue> {
-        self.run_line_turnbacks_core(id, d, extra, pre_ops, allow_dup, kind, true).map(|_| ())
+    pub(super) fn validate_line_turnbacks_dry(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind) -> Result<(), Issue> {
+        self.run_line_turnbacks_core(id, d, pre_ops, allow_dup, kind, true).map(|_| ())
     }
 
-    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, dry_run: bool) -> Result<u32, Issue> {
+    fn run_line_turnbacks_core(&mut self, id: u32, mut d: LineData, pre_ops: Vec<Op>, allow_dup: bool, kind: EditKind, dry_run: bool) -> Result<u32, Issue> {
         let pre_inv = if pre_ops.is_empty() {
             None
         } else {
@@ -1942,9 +1945,6 @@ impl TrackApi {
         let had_pre = !pre_ops.is_empty();
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
-        if let Some(op) = extra {
-            base_ops.push(op);
-        }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         let removal = kind == EditKind::Removal;
         let broken = |w: &crate::track::world::TrackWorld| !removal && w.net.line_ok(id) && w.net.line_exact[id as usize] && w.net.line_broken[id as usize];
@@ -2268,7 +2268,6 @@ pub(super) enum PendingLineEdit {
         pick: Option<(u32, u8, u8)>,
         req_side: Option<(u32, u8)>,
         force: Option<(u32, bool)>,
-        drop_back: bool,
         allow_dup: bool,
     },
     Via {
@@ -2375,11 +2374,10 @@ pub(super) enum EditKind {
 }
 
 /// Build and route `LineData` for `edit` on the current (sketched or live) network using `route_cycle` + `settle_auto`.
-fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData, Option<Op>)> {
+fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData)> {
     match edit {
-        PendingLineEdit::Line { id, data, drop_back, allow_dup, .. } => {
+        PendingLineEdit::Line { id, data, allow_dup, .. } => {
             let mut d = data.clone();
-            let had_back = net.line_back.get(*id as usize).and_then(|b| b.as_ref()).is_some();
             // a simple line routes stop to stop, as its edits do (`run_line_turnbacks` lays its turnbacks); only where
             // that finds no way (or does not close a strict cycle) is the cycle search taken
             if super::platforms::routes_simply(&d) {
@@ -2389,27 +2387,26 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     d.path = p;
                     super::lines::settle_on_path(net, *id, &mut d);
                     super::lines::label_new_loop(net, *id, &mut d);
-                    if !super::platforms::runs_turn_back_past_end(net, *id, &d, None) {
+                    d.back = None;
+                    if !super::platforms::runs_turn_back_past_end(net, *id, &d) {
                         let strict = !net.cycle_lenient && !net.line_runs_once(*id) && !d.one_way && !super::closed(&d.stops) && !net.path_reversals(&d.path).is_empty();
-                        let cycle = if strict { CycleInput::on_track(net, *id, &mut d) } else { None };
-                        let back = cycle.map(|b| Op::Back { id: *id, back: Some(b) }).or_else(|| (*drop_back || had_back).then_some(Op::Back { id: *id, back: None }));
-                        return Some((*id, d, back));
+                        d.back = if strict { CycleInput::on_track(net, *id, &mut d) } else { None };
+                        return Some((*id, d));
                     }
                     d = data.clone();
                 }
             }
             let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();
             let runs = CycleInput::route(net, *id, &d)?;
-            let back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
             super::lines::label_new_loop(net, *id, &mut d);
             if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_runs, &d.runs) {
                 return None;
             }
-            let extra = (back.is_some() || *drop_back || had_back).then(|| Op::Back { id: *id, back });
-            if super::platforms::runs_turn_back_past_end(net, *id, &d, extra.as_ref()) {
+            if super::platforms::runs_turn_back_past_end(net, *id, &d) {
                 return None;
             }
-            Some((*id, d, extra))
+            Some((*id, d))
         }
         PendingLineEdit::Via { id, data, via, xy } => {
             let mut d = data.clone();
@@ -2449,7 +2446,8 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 return None;
             }
             d.path = path;
-            Some((*id, d, None))
+            d.back = None;
+            Some((*id, d))
         }
         PendingLineEdit::Detour { id, data, via_xys } => {
             let mut d = data.clone();
@@ -2478,8 +2476,8 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 }
             }
             let runs = CycleInput::route(net, *id, &d)?;
-            let back = CycleInput::apply_runs(net, *id, &mut d, runs);
-            Some((*id, d, Some(Op::Back { id: *id, back })))
+            d.back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            Some((*id, d))
         }
     }
 }
@@ -2513,10 +2511,9 @@ impl TrackApi {
         let inp = if via { inp.without_plats() } else { inp };
         let mut laid = Laid::default();
         let res = self.lay_input(&inp, false, MidRun::Lay, &mut laid);
-        let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld, extra)| {
+        let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld)| {
             self.w.net.fit_kind(lid, &mut ld);
-            let op = Op::Batch([Op::Line { id: lid, data: Some(ld) }].into_iter().chain(extra).collect());
-            self.w.sketch(op, true).ok()
+            self.w.sketch(Op::Line { id: lid, data: Some(ld) }, true).ok()
         });
         let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         if let Some(inv) = verified.as_ref() {
@@ -2596,19 +2593,18 @@ impl TrackApi {
                 laid.placed.pop();
             }
         }
-        let Some((id, mut d, extra)) = build_pending_line(&self.w.net, &offer.edit) else { return abort(self, laid) };
+        let Some((id, mut d)) = build_pending_line(&self.w.net, &offer.edit) else { return abort(self, laid) };
         self.w.net.fit_kind(id, &mut d);
-        let line_ops: Vec<Op> = [Op::Line { id, data: Some(d) }].into_iter().chain(extra).collect();
+        let line_op = Op::Line { id, data: Some(d) };
         if self.turnbacks_enabled() {
             let old_xos = if self.w.net.line_ok(id) { self.line_crossovers(id) } else { vec![] };
-            let base = if line_ops.len() == 1 { line_ops[0].clone() } else { Op::Batch(line_ops.clone()) };
-            let Ok(inv) = self.w.sketch(base, false) else { return abort(self, laid) };
+            let Ok(inv) = self.w.sketch(line_op.clone(), false) else { return abort(self, laid) };
             laid.sketched.push(inv);
-            laid.ops.extend(line_ops);
+            laid.ops.push(line_op);
             let _ = self.lay_line(id, false, MidRun::UntilClosed, false, &mut laid);
             self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
-            laid.ops.extend(line_ops);
+            laid.ops.push(line_op);
         }
         self.unsketch_laid(&mut laid);
         let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_exact[line as usize] && w.net.line_broken[line as usize];

@@ -134,11 +134,10 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             None
         };
         let line_picks_saved = line_picks.clone();
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![], back })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load, and preserve decoded picks.
         net.line_runs[id as usize] = [vec![], vec![]];
         net.line_picks[id as usize] = line_picks_saved;
-        net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
     net.trim_only_sets(n_lines as u32).map_err(|e| format!("{e:?}"))?;
@@ -1946,5 +1945,6 @@ pub(super) fn fold_manual(net: &mut Network, l: u32) {
     d.path.truncate(m / 2);
     d.hand = false;
     d.one_way = false;
+    d.back = None;
     let _ = net.set_line(l, Some(d));
 }

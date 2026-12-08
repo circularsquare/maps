@@ -1070,19 +1070,15 @@ fn a_flat_crossing_is_held_per_track_on_a_wide_piece() {
     };
     wide_keys(&mut ld0.path, 0, 2);
     wide_keys(&mut bk0, 0, 2);
-    w.apply(Op::Batch(vec![
-        Op::Line { id: e0, data: Some(ld0.clone()) },
-        Op::Back { id: e0, back: Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk0.clone() }) },
-    ])).unwrap();
+    ld0.back = Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk0.clone() });
+    w.apply(Op::Line { id: e0, data: Some(ld0.clone()) }).unwrap();
     let e1 = w.net.alloc_line();
     let mut ld1 = ld0;
     let mut bk1 = bk0;
     wide_keys(&mut ld1.path, 1, 3);
     wide_keys(&mut bk1, 1, 3);
-    w.apply(Op::Batch(vec![
-        Op::Line { id: e1, data: Some(ld1) },
-        Op::Back { id: e1, back: Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk1 }) },
-    ])).unwrap();
+    ld1.back = Some(super::super::net::RoutedBack { stops: vec![s2, s1], path: bk1 });
+    w.apply(Op::Line { id: e1, data: Some(ld1) }).unwrap();
     let north = super::super::tests::line(&mut w, &[c, d], [6.0, 6.0, 6.0]);
     let cap = &w.svc.cap;
     let held = |edge: u32| -> Vec<Vec<u32>> {

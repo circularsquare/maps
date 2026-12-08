@@ -277,27 +277,21 @@ impl TrackWorld {
         lines.dedup();
         let mut ops = vec![];
         for l in lines.into_iter().filter(|&l| net.line_ok(l)) {
-            let path = net.line_path(l);
-            let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
-            let fwd_changed = new != path;
-            let back = net.line_back.get(l as usize).and_then(|b| b.as_ref());
-            let mut restore_plats = None;
+            let Some(mut d) = net.line_data(l) else { continue };
+            let new: Vec<PathEntry> = d.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+            let fwd_changed = new != d.path;
             if fwd_changed {
-                if let Some(mut d) = net.line_data(l) {
-                    d.path = new;
-                    if d.exact && back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
-                        restore_plats = Some(d.clone());
-                    }
-                    ops.push(Op::Line { id: l, data: Some(d) });
-                }
+                d.path = new;
             }
-            if let Some(b) = back {
+            let mut back_changed = false;
+            if let Some(b) = &mut d.back {
                 let bnew: Vec<PathEntry> = b.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
-                if bnew != b.path || fwd_changed {
-                    ops.push(Op::Back { id: l, back: Some(super::net::RoutedBack { stops: b.stops.clone(), path: bnew }) });
+                if bnew != b.path {
+                    b.path = bnew;
+                    back_changed = true;
                 }
             }
-            if let Some(d) = restore_plats {
+            if fwd_changed || back_changed {
                 ops.push(Op::Line { id: l, data: Some(d) });
             }
         }
@@ -318,12 +312,8 @@ impl TrackWorld {
                 continue;
             }
             let Some(mut d) = net.line_data(l) else { continue };
-            let kept = net.line_back[l as usize].clone();
             d.vias = now;
             ops.push(Op::Line { id: l, data: Some(d) });
-            if let Some(b) = kept {
-                ops.push(Op::Back { id: l, back: Some(b) });
-            }
         }
         ops
     }

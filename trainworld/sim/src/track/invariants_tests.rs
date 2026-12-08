@@ -511,7 +511,8 @@ fn t5540_run1_only_piece_edit_rebuilds_line() {
     for rs in &mut d.runs[1] {
         rs.pin = super::runs::Pin::Pinned;
     }
-    assert_eq!(t.run(Op::Batch(vec![Op::Line { id: l, data: Some(d) }, Op::Back { id: l, back: Some(back) }])), 0, "{}", t.issue_text());
+    d.back = Some(back);
+    assert_eq!(t.run(Op::Line { id: l, data: Some(d) }), 0, "{}", t.issue_text());
     // (the line's own turnbacks are laid as blueprints: built, it runs A to B rather than its built stretch)
     assert_eq!(t.construct_all(), 0, "{}", t.issue_text());
     t.w.settle_owed();

@@ -627,6 +627,8 @@ pub struct LineData {
     /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
     /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
     pub vias: Vec<super::vias::Via>,
+    /// Kept return run (`Network::line_back`), stored once in the line record so every change and undo goes through `Op::Line`.
+    pub back: Option<RoutedBack>,
 }
 
 pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop, stops_closed};
@@ -648,7 +650,7 @@ impl LineData {
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
         let bare = |d: &LineData| {
-            let mut b = LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], ..d.clone() };
+            let mut b = LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, runs: [vec![], vec![]], vias: vec![], back: None, ..d.clone() };
             if let Some(r) = b.bus.as_mut() {
                 r.only.clear();
             }
@@ -1104,8 +1106,7 @@ pub struct Touch {
     pub schedules: Vec<u32>,
     /// T-3521: lines whose weekend setting changed (`set_weekend`), which settle only the weekends
     pub weekend: Vec<u32>,
-    /// T-3954: lines whose kept return run changed (`set_back`): rebuilt, but not lines the player set, so not
-    /// checked as an edit of them
+    /// T-3954: lines whose kept return run changed in `set_line`
     pub backs: Vec<u32>,
     pub paths_changed: bool,
     /// T-3378: a busway was added, changed or removed, so every bus line is timed again
@@ -1275,7 +1276,7 @@ pub struct Network {
     /// T-3954 (05-sim section 6): per rail line, its return run where the partner lookup fails, routed once and kept
     /// (`Network::back_run`) until an edit touches the line, a stop of it, or a piece either run runs over; None where
     /// the return is the lookup, or none was found (then it is looked for again after every edit). Saved with the
-    /// line; set by `Op::Back` so an undo puts it back as it was.
+    /// line; stored as `LineData::back` so an undo puts it back with the line.
     pub line_back: Vec<Option<RoutedBack>>,
     pub line_one_way: Vec<bool>,
     /// T-5729: `LineData::balloon`.

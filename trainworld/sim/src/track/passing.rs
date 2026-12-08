@@ -468,8 +468,8 @@ impl TrackWorld {
                 let Ok(path) = net.route_hops_t(&d.stops, d.rules(l), net.stops_tram(&d.stops)) else { continue };
                 d.path = path;
             }
+            d.back = back;
             ops.push(Op::Line { id: l, data: Some(d) });
-            ops.push(Op::Back { id: l, back });
         }
         ops
     }

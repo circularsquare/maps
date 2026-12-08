@@ -202,7 +202,7 @@ pub(super) fn straighten_legs(net: &mut Network, changed: &mut Vec<u32>) {
         }
         let Some((stops, path)) = straightened(net, l) else { continue };
         let mut d = net.line_data(l).unwrap();
-        (d.stops, d.path) = (stops, path);
+        (d.stops, d.path, d.back) = (stops, path, None);
         if net.set_line(l, Some(d)).is_ok() {
             changed.push(l);
         }
