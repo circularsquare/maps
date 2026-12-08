@@ -1,14 +1,12 @@
-"""Unit tests for board-agent quiet detection (T-4948: no-task agents, descriptions, prompts, handoffs, Gemini logs).
+"""Unit tests for board-agent quiet detection (T-4948: no-task agents, descriptions, prompts, Gemini logs).
 
 Run from the maps root:
     venv\\Scripts\\python.exe -m unittest trainworld/tools/test_quiet.py
 """
 import io
 import json
-import os
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -22,7 +20,6 @@ for p in (str(TOOLS), str(TW / "board"), str(MAPS)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import claude2  # noqa: E402
 import reports  # noqa: E402
 import tasks  # noqa: E402
 import watch  # noqa: E402
@@ -32,29 +29,14 @@ def _iso_ago(minutes):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _write_transcript(proj_dir, sid, aid, desc, prompt, age_min, spawn_depth=1, content_list=False):
-    sub = Path(proj_dir) / "maps-proj" / sid / "subagents"
-    sub.mkdir(parents=True, exist_ok=True)
-    meta = sub / f"agent-{aid}.meta.json"
-    jsonl = sub / f"agent-{aid}.jsonl"
-    meta.write_text(json.dumps({"description": desc, "spawnDepth": spawn_depth}), encoding="utf-8")
-    content = [{"type": "text", "text": prompt}] if content_list else prompt
-    jsonl.write_text(json.dumps({"type": "user", "message": {"content": content}}) + "\n", encoding="utf-8")
-    ts = time.time() - age_min * 60
-    os.utime(jsonl, (ts, ts))
-    return jsonl
-
-
-def _make_root(tmp, agents, orchestrator="ec380b06 (maps-c9)", handoff_text=None):
+def _make_root(tmp, agents):
     tw = Path(tmp) / "trainworld"
     (tw / "notes").mkdir(parents=True, exist_ok=True)
     (tw / "TASKS.md").write_text("# Tasks\n", encoding="utf-8")
     (tw / "LINES.md").write_text("- workflow | Workflow\n", encoding="utf-8")
     (tw / "ARCHIVE.md").write_text("New entries go at the top, under this line.\n", encoding="utf-8")
-    board = {"orchestrator": orchestrator, "agents": agents, "upnext": []}
+    board = {"orchestrator": "ec380b06 (maps-c9)", "agents": agents, "upnext": []}
     (tw / "notes" / "board-live.json").write_text(json.dumps(board), encoding="utf-8")
-    if handoff_text is not None:
-        (tw / "notes" / "handoff.md").write_text(handoff_text, encoding="utf-8")
     return tasks.Root(str(tw)), board
 
 
@@ -80,108 +62,38 @@ class AgentKeysTests(unittest.TestCase):
 
 
 class QuietMinutesTests(unittest.TestCase):
-    def test_no_task_space_description_is_alive(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ag = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(60)}
-            r, board = _make_root(tmp, [ag])
-            proj = Path(tmp) / "projects"
-            _write_transcript(proj, "ec380b06-1111", "a1", "purpose-fix T-3973 review fixes", "Fix findings.", age_min=2)
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                m = tasks.quiet_minutes(r, ag, board)
-            self.assertIsNotNone(m)
-            self.assertLess(m, 5)
-
-    def test_no_task_prompt_fallback_and_windows_path(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ag = {"name": "links-fix", "task": "", "tree": "links-fix", "started": _iso_ago(60)}
-            r, board = _make_root(tmp, [ag])
-            proj = Path(tmp) / "projects"
-            _write_transcript(
-                proj, "ec380b06-1111", "a2", "review fixes for archived task",
-                r"Work only in C:\Users\anita\projects\maps\.tw-trees\links-fix.",
-                age_min=3, content_list=True,
-            )
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                m = tasks.quiet_minutes(r, ag, board)
-            self.assertIsNotNone(m)
-            self.assertLess(m, 5)
-
-    def test_previous_orchestrator_session_after_takeover(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ag = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(60)}
-            handoff = (
-                "Orchestrator: session eb16a892-2222 (maps-d2)\n"
-                "Previous: session ec380b06-1111 (maps-c9)\n"
-            )
-            r, board = _make_root(tmp, [ag], orchestrator="eb16a892 (maps-d2)", handoff_text=handoff)
-            proj = Path(tmp) / "projects"
-            _write_transcript(proj, "ec380b06-1111", "a3", "purpose-fix T-3973 review fixes", "Fix it.", age_min=1)
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                m = tasks.quiet_minutes(r, ag, board)
-            self.assertIsNotNone(m)
-            self.assertLess(m, 5)
-
-    def test_spawn_depth_helper_ignored(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ag = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(60)}
-            r, board = _make_root(tmp, [ag])
-            proj = Path(tmp) / "projects"
-            _write_transcript(proj, "ec380b06-1111", "a4", "purpose-fix: helper", "sub-helper", age_min=1, spawn_depth=2)
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                m = tasks.quiet_minutes(r, ag, board)
-            self.assertGreater(m, tasks.STALE_MIN)
-
-    def test_dead_agent_still_flagged_despite_other_live_agents(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dead = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(70)}
-            live = {"name": "purpose-fix-2", "task": "", "tree": "purpose-fix-2", "started": _iso_ago(70)}
-            r, board = _make_root(tmp, [dead, live])
-            proj = Path(tmp) / "projects"
-            _write_transcript(proj, "ec380b06-1111", "a5", "purpose-fix T-3973 review fixes", "old", age_min=55)
-            _write_transcript(proj, "ec380b06-1111", "a6", "purpose-fix-2 T-3973 review fixes", "active", age_min=2)
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                self.assertGreater(tasks.quiet_minutes(r, dead, board), tasks.STALE_MIN)
-                self.assertLess(tasks.quiet_minutes(r, live, board), 5)
-
     def test_gemini_agent_log_keeps_live_and_avoids_prefix_collision(self):
         with tempfile.TemporaryDirectory() as tmp:
             dead = {"name": "audit", "task": "", "tree": "audit", "started": _iso_ago(60)}
             live = {"name": "audit-2", "task": "", "tree": "audit-2", "started": _iso_ago(60)}
-            r, board = _make_root(tmp, [dead, live])
+            r, _ = _make_root(tmp, [dead, live])
             runs = Path(tmp) / "artifacts" / "trainworld" / "gemini" / "agents"
             d_live = runs / "audit-2-20261130-171300"
             d_live.mkdir(parents=True)
             (d_live / "state.json").write_text(json.dumps({"name": "audit-2", "tree": "audit-2"}), encoding="utf-8")
             (d_live / "agy.log").write_text("active\n", encoding="utf-8")
-            with mock.patch.object(claude2, "project_dirs", return_value=[]):
-                self.assertLess(tasks.quiet_minutes(r, live, board), 5)
-                self.assertGreater(tasks.quiet_minutes(r, dead, board), tasks.STALE_MIN)
+            self.assertLess(tasks.quiet_minutes(r, live), 5)
+            self.assertGreater(tasks.quiet_minutes(r, dead), tasks.STALE_MIN)
 
     def test_check_and_watch_integration(self):
         with tempfile.TemporaryDirectory() as tmp:
-            live = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(60)}
+            live = {"name": "purpose-fix", "task": "", "tree": "purpose-fix", "started": _iso_ago(2)}
             stale = {"name": "stale-fix", "task": "", "tree": "stale-fix", "started": _iso_ago(60)}
-            r, board = _make_root(tmp, [live, stale])
-            proj = Path(tmp) / "projects"
-            _write_transcript(proj, "ec380b06-1111", "a7", "purpose-fix T-3973 review fixes", "working", age_min=2)
-            _write_transcript(proj, "ec380b06-1111", "a8", "stale-fix T-3973 review fixes", "stopped", age_min=55)
+            r, _ = _make_root(tmp, [live, stale])
 
-            with mock.patch.object(claude2, "project_dirs", return_value=[str(proj)]):
-                # 1. tasks.py check
-                buf = io.StringIO()
-                with redirect_stdout(buf):
-                    code = tasks.cmd_check(r, mock.MagicMock())
-                out = buf.getvalue()
-                self.assertEqual(code, 1)
-                self.assertNotIn("purpose-fix", out)
-                self.assertIn("stale-fix", out)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = tasks.cmd_check(r, mock.MagicMock())
+            out = buf.getvalue()
+            self.assertEqual(code, 1)
+            self.assertNotIn("purpose-fix", out)
+            self.assertIn("stale-fix", out)
 
-                # 2. board/watch.py quiet_lines
-                with mock.patch.object(watch, "tw", return_value=Path(r.root)):
-                    lines = watch.quiet_lines(set())
-                self.assertEqual(len(lines), 1)
-                self.assertIn("stale-fix", lines[0])
-                self.assertNotIn("purpose-fix", lines[0])
+            with mock.patch.object(watch, "tw", return_value=Path(r.root)):
+                lines = watch.quiet_lines(set())
+            self.assertEqual(len(lines), 1)
+            self.assertIn("stale-fix", lines[0])
+            self.assertNotIn("purpose-fix", lines[0])
 
     def test_reports_board_agents_uses_shared_keys(self):
         with tempfile.TemporaryDirectory() as tmp:

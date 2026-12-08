@@ -264,7 +264,7 @@ def file_asks(root, rec, by):
         title = " ".join(ASK_ANITA.sub("", body).strip(" :-*").split()[:8]) or f"{rec.get('task') or rec['id']} question"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            asks.cmd_add(store, argparse.Namespace(title=title, text=text, by=by))
+            asks.cmd_add(store, argparse.Namespace(title=title, text=text, by=by, new=True))
         added.append(buf.getvalue().split(":")[0].strip())
         have.add(text)
     return added

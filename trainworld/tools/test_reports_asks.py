@@ -10,12 +10,14 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import asks  # noqa: E402
 import reports  # noqa: E402
 
 REPORT = "\n".join([f"line {i}" for i in range(1, 41)] + ["Ask Anita: keep the old fare table for ferries?",
@@ -73,6 +75,18 @@ class AnitaAsks(unittest.TestCase):
         self.assertIn(self.rec["id"], asks[0]["text"])
         _, out = self.cli("show", "T-7", "--file-asks", "--by", "orch")
         self.assertIn("no new asks to file", out)
+
+    def test_add_refuses_a_repeat_and_shows_her_answer(self):
+        s = asks.Store(str(self.root))
+        add = lambda title, new=False: asks.cmd_add(s, SimpleNamespace(title=title, text="?", by="o", new=new))
+        with redirect_stdout(Out()) as buf:
+            add("Retry limit for agents")
+            asks.cmd_answer(s, SimpleNamespace(id=s.logged()[-1]["id"], note="keep 3", by=""))
+            self.assertEqual(add("the retry-limit counter"), 1)
+            self.assertEqual(add("a new tram colour"), 0)
+            self.assertEqual(add("retry-limit counter again", new=True), 0)
+        self.assertIn("Retry limit for agents: keep 3\ndifferent question? rerun with --new", buf.getvalue())
+        self.assertEqual(len(s.asks()), 2)
 
 
 if __name__ == "__main__":

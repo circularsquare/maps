@@ -1,5 +1,6 @@
 r"""Open asks by command (T-3667). Run from the maps root:
-  venv\Scripts\python.exe trainworld/tools/asks.py add --title "few words" --text "the whole question" --by <name>
+  venv\Scripts\python.exe trainworld/tools/asks.py add --title "few words" --text "the whole question" --by <name> [--new]
+add prints earlier asks on the same subject with her answers, and refuses (exit 1) unless --new says it is a new question.
   venv\Scripts\python.exe trainworld/tools/asks.py answer <id> --note "what she said, or why it closed" [--by <name>]
   venv\Scripts\python.exe trainworld/tools/asks.py list [--full]
 notes/asks.json is the board's list of asks that are not tasks: [{id, title, text, since, by}], oldest first.
@@ -20,6 +21,8 @@ from filelock import FileLock
 import twpaths  # noqa: E402
 
 ID =re.compile(r"^a-(\d{4}-\d{2}-\d{2})-(\d+)$")
+LONG_WORD = re.compile(r"[a-z]{5,}")
+TASK_ID = re.compile(r"T-\d+")
 
 
 class Store:
@@ -79,9 +82,26 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def asked_before(s, title, text):
+    """Earlier asks on the same subject, newest 5, each with her answer: a shared task id in the title or text, or two
+    shared title words of 5+ letters."""
+    log = s.logged()
+    notes = {e.get("id"): e.get("note", "") for e in log if e.get("event") == "answer"}
+    words, tids = set(LONG_WORD.findall(title.lower())), set(TASK_ID.findall(f"{title} {text}"))
+    hits = [e for e in log if e.get("event") == "add" and (
+        tids & set(TASK_ID.findall(f"{e.get('title', '')} {e.get('text', '')}"))
+        or len(words & set(LONG_WORD.findall(e.get("title", "").lower()))) >= 2)]
+    return [f"  {e.get('id')} ({e.get('since', '')}) {e.get('title', '')}: {notes.get(e.get('id')) or 'still open'}"
+            for e in reversed(hits[-5:])]
+
+
 def cmd_add(s, a):
     with locked(s.lock):
         asks = s.asks()
+        before = asked_before(s, a.title, a.text)
+        if before and not a.new:
+            print("Asked before:\n" + "\n".join(before) + "\ndifferent question? rerun with --new")
+            return 1
         day = date.today().isoformat()
         aid = s.next_id(asks, day)
         entry = {"id": aid, "title": a.title.strip(), "text": a.text.strip(), "since": day, "by": a.by}
@@ -89,6 +109,8 @@ def cmd_add(s, a):
         s.append({"event": "add", "at": now(), **entry})
         s.save(asks)
     print(f"{aid}: added ({len(asks)} open)")
+    if before:
+        print("Asked before:\n" + "\n".join(before))
     return 0
 
 
@@ -135,6 +157,7 @@ def main():
     p.add_argument("--title", required=True)
     p.add_argument("--text", required=True)
     p.add_argument("--by", required=True)
+    p.add_argument("--new", action="store_true")
     p = sub.add_parser("answer")
     p.add_argument("id")
     p.add_argument("--note", required=True)

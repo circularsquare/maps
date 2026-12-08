@@ -43,7 +43,7 @@ line's last open task, drops the agent from board-live.json when it has no other
 agent reports read (tools/reports.py). close --declined (closed on her no) also dismisses the player-request groups whose
 match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
-ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no transcript write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
+ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
 anything; older long DECISIONS.md entries are one uncounted line (DECISIONS_LEGACY_BEFORE), listed with check --all.
 --root <dir> runs on another copy of trainworld/ (for testing)."""
 import argparse
@@ -74,7 +74,7 @@ DECISION_WORDS = 50  # a DECISIONS.md entry, counted after its "- " (T-4120)
 # entry can't hide a new one.
 DECISIONS_LEGACY_BEFORE = "2026-12-05"
 TITLE_WORDS = 10  # a task title, without its tags and taking mark; the board lays cards out for it
-STALE_MIN = 45  # a board agent whose tree files and transcript both stay unchanged this many minutes is quiet (check, the board watch); one reading code touches no files, hence the transcript
+STALE_MIN = 45  # a board agent whose tree files and run log both stay unchanged this many minutes is quiet (check, the board watch)
 PARTIAL_SUBJECT = re.compile(r"^(T-\d+) (?:parts?|stages?)\b", re.I)   # a commit that did part of a task (T-4666)
 PARTIAL_DAYS = 1  # check flags an open task whose partial landing is older than this and whose text was not edited since
 # The agent count (her 12-06, "1-7"): the board watch's idle line asks for another agent while fewer than TARGET_AGENTS
@@ -313,6 +313,7 @@ def start_candidates(r):
 
 
 PLAN_NAMES = ("{}-plan.md", "{}-check.md", "{}-design*")
+PLAN_VERDICT = re.compile(r"^\W*VERDICT:\s*simplest\W*$", re.M | re.I)
 PLAN_FIELD = re.compile(r"\bPlan: *(\S+?)[.,;)]*(?=\s|$)")
 PLANNED_PATH = re.compile(r"(?<![\w/.-])(?:trainworld/)?(?:app|sim|tools|checks|board|pipeline|docs|wiki|mcp|changelog)/[\w./-]*\w\.\w+")
 
@@ -338,10 +339,12 @@ def plan_files(r, tid, block):
 
 
 def plan_problem(r, tid):
-    """Why tid has no plan, or None."""
-    if plan_files(r, tid, task_block(r, tid)):
-        return None
-    return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
+    """Why tid has no checked plan, or None: a plan file, and the plan check's verdict line in one of them."""
+    if not plan_files(r, tid, task_block(r, tid)):
+        return f"no plan (notes/{tid}-plan.md, -check.md, -design*, or \"Plan: <path>\" in its block)"
+    if not any(PLAN_VERDICT.search(text) for text in plan_texts(r, tid)):
+        return f"plan not checked: no verdict line \"VERDICT: simplest\" (the plan check, --out notes/{tid}-check.md)"
+    return None
 
 
 def warn_old_plan(r, ids):
@@ -360,15 +363,20 @@ def world_task(rest):
     return bool(tags) and all(t.strip() in WORLD_LINES for t in tags)
 
 
-def planned_paths(r, tid):
-    """The repo files tid's plan names, as trainworld/... paths: what the launch would declare with --files."""
-    out = {}
+def plan_texts(r, tid):
+    """The text of each readable file of tid's plan."""
     for p in plan_files(r, tid, task_block(r, tid)):
         try:
             with open(p, encoding="utf-8", errors="replace") as f:
-                text = f.read()
+                yield f.read()
         except OSError:
             continue
+
+
+def planned_paths(r, tid):
+    """The repo files tid's plan names, as trainworld/... paths: what the launch would declare with --files."""
+    out = {}
+    for text in plan_texts(r, tid):
         for m in PLANNED_PATH.findall(text):
             out.setdefault(m if m.startswith("trainworld/") else "trainworld/" + m, None)
     return list(out)
@@ -963,9 +971,6 @@ def finish(r, a, how):
     return 0
 
 
-SESSION_LINE = re.compile(r"^(?:Orchestrator|Previous):\s*session\s+([0-9a-f-]{8,})", re.M)
-
-
 def agent_keys(desc, prompt=""):
     """Candidate board agent names/trees for a transcript from its .meta.json description and (optional) first prompt:
       - description before ':' ("<name>: ..."), its first token ("<name> T-1 ..."), or after "in-flight:" / "T-1"
@@ -991,101 +996,6 @@ def agent_keys(desc, prompt=""):
             if m:
                 keys.add(m.group(1).rstrip("."))
     return keys
-
-
-def first_prompt_head(path, max_lines=10):
-    """First user prompt text from the top of a subagent .jsonl transcript (reads at most max_lines lines)."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for _ in range(max_lines):
-                line = f.readline()
-                if not line:
-                    break
-                try:
-                    e = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(e, dict) or e.get("type") != "user":
-                    continue
-                c = (e.get("message") or {}).get("content")
-                if isinstance(c, str) and c.strip():
-                    return c
-                if isinstance(c, list):
-                    text = " ".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text").strip()
-                    if text:
-                        return text
-    except OSError:
-        pass
-    return ""
-
-
-def orchestrator_sessions(r, board):
-    """Session id prefixes to search for subagent transcripts: board-live.json's orchestrator plus handoff.md's
-    Orchestrator and Previous sessions (so an agent started before a takeover is still matched)."""
-    sids = []
-    sid = (board.get("orchestrator") or "").split(" ")[0].strip()
-    if sid:
-        sids.append(sid)
-    try:
-        with open(r.handoff, encoding="utf-8", errors="replace") as f:
-            for m in SESSION_LINE.finditer(f.read()):
-                s = m.group(1).strip()
-                if s and not any(s.startswith(x) or x.startswith(s) for x in sids):
-                    sids.append(s)
-    except OSError:
-        pass
-    return sids
-
-
-def transcripts_mtime(r, board, ag, project_dirs=None):
-    """Newest write time (epoch s) of the orchestrator sessions' subagent transcripts belonging to board agent ag
-    (matched by description, first prompt's --agent/.tw-trees/agent name, or sole board agent on its task), or None."""
-    if isinstance(ag, str):
-        ag = {"name": ag}
-    sids = orchestrator_sessions(r, board)
-    if not sids:
-        return None
-    if project_dirs is None:
-        sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # the maps root, where claude2.py is
-        try:
-            import claude2
-            project_dirs = claude2.project_dirs()
-        except ImportError:
-            return None
-    names = {x for x in (ag.get("name"), ag.get("tree")) if x}
-    board_agents = board.get("agents") or []
-    sole_tasks = {
-        t for t in re.findall(r"T-\d+", str(ag.get("task") or ""))
-        if sum(1 for a in board_agents if t in re.findall(r"T-\d+", str(a.get("task") or ""))) <= 1
-    }
-    newest = None
-    seen_meta = set()
-    for d in project_dirs:
-        for sid in sids:
-            for meta in glob.glob(os.path.join(d, "*", glob.escape(sid) + "*", "subagents", "agent-*.meta.json")):
-                if meta in seen_meta:
-                    continue
-                seen_meta.add(meta)
-                try:
-                    with open(meta, encoding="utf-8") as f:
-                        info = json.load(f)
-                    if int(info.get("spawnDepth") or 1) > 1:
-                        continue
-                    desc = info.get("description", "")
-                    path = meta[: -len(".meta.json")] + ".jsonl"
-                    m = os.path.getmtime(path)
-                except (OSError, ValueError):
-                    continue
-                if newest is not None and m <= newest:
-                    continue
-                matched = bool(names & agent_keys(desc))
-                if not matched and sole_tasks and (sole_tasks & set(re.findall(r"T-\d+", desc))):
-                    matched = True
-                if not matched:
-                    matched = bool(names & agent_keys(desc, first_prompt_head(path)))
-                if matched:
-                    newest = m
-    return newest
 
 
 def gemini_mtime(r, ag):
@@ -1155,16 +1065,15 @@ def tree_mtime(r, ag):
     return newest
 
 
-def quiet_minutes(r, ag, board=None):
-    """Minutes since a board agent last showed life: its start, its transcript/output, or a file changed in its tree.
+def quiet_minutes(r, ag):
+    """Minutes since a board agent last showed life: its start, its Gemini run log, or a file changed in its tree.
     None when none of them can be read. The tree costs a git call (about 0.5 s), so it is asked only when the start and
-    transcript/output are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
+    log are already older than STALE_MIN; an agent that is not quiet gets their age, an upper bound of the true one."""
     try:
         started = datetime.strptime(ag.get("started", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         started = None
-    b = board or r.board()
-    seen = [x for x in (started, transcripts_mtime(r, b, ag), gemini_mtime(r, ag)) if x is not None]
+    seen = [x for x in (started, gemini_mtime(r, ag)) if x is not None]
     if not seen or (time.time() - max(seen)) / 60 > STALE_MIN:
         seen += [x for x in (tree_mtime(r, ag),) if x is not None]
     return (time.time() - max(seen)) / 60 if seen else None
@@ -1292,11 +1201,10 @@ def cmd_check(r, a):
     for name, ag in agents.items():
         if ag.get("task") and not taken.get(name):   # a launched agent may have no task
             problems.append(f"board-live.json: agent '{name}' ({ag.get('task')}) has no task marked taking")
-    board = r.board()
     for name, ag in agents.items():
-        quiet = quiet_minutes(r, ag, board)
+        quiet = quiet_minutes(r, ag)
         if quiet is not None and quiet > STALE_MIN:
-            problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no transcript for {int(quiet)} min; if it has finished, tasks.py release {name}")
+            problems.append(f"board-live.json: agent '{name}' changed no file in its tree and wrote no log for {int(quiet)} min; if it has finished, tasks.py release {name}")
     if os.path.exists(r.handoff):
         n = len(read(r.handoff)[0].split("\n"))
         if n > HANDOFF_LINES:

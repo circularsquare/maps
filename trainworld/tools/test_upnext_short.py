@@ -47,7 +47,7 @@ class UpnextShort(unittest.TestCase):
     def add(self, *ids, trivial=None):
         return self.run_cmd(tasks.cmd_upnext, action="add", ids=list(ids), at=None, trivial=trivial)
 
-    def plan(self, tid, text="Change trainworld/tools/tasks.py."):
+    def plan(self, tid, text="Change trainworld/tools/tasks.py.\nVERDICT: simplest\n"):
         Path(self.r.root, "notes", f"{tid}-plan.md").write_text(text, encoding="utf-8")
 
     def test_watch_idle_below_target_only(self):
@@ -114,7 +114,9 @@ class UpnextShort(unittest.TestCase):
         Path(self.r.root, "TASKS.md").write_text(TASKS_MD + "  - Context: Left: stage 3. Plan: notes/elsewhere.md.\n",
                                                  encoding="utf-8")
         self.assertIsNotNone(tasks.plan_problem(self.r, "T-2"))
-        Path(self.r.root, "notes", "elsewhere.md").write_text("plan", encoding="utf-8")
+        Path(self.r.root, "notes", "elsewhere.md").write_text("Is this the simplest model?", encoding="utf-8")
+        self.assertIn("not checked", tasks.plan_problem(self.r, "T-2"))
+        Path(self.r.root, "notes", "elsewhere.md").write_text("plan\nVERDICT: simplest\n", encoding="utf-8")
         self.assertIsNone(tasks.plan_problem(self.r, "T-2"))
 
     def test_upnext_short(self):

@@ -18,7 +18,7 @@ It also prints a "disk:" line when free space on the drive falls under 30 GB, ag
 back (checked every 5 minutes; tools/ops/disk.py), chiming for Anita with a Windows notification as it falls.
 It also prints a "busy:" line when the core claims stay at 12 or more for over 20 minutes in a row (checked every
 minute, at most once an hour; T-4213), so the orchestrator holds back new agents and benchmark runs.
-It also prints a "quiet:" line once for each board agent whose tree files and transcript have both stayed unchanged
+It also prints a "quiet:" line once for each board agent whose tree files and run log have both stayed unchanged
 for 45 minutes (tasks.py quiet_minutes, T-4665; checked every 5 minutes), and again only after it was active in between.
 Beside it, a "spinning:" line when a board agent's current run has run one agent_cargo.py test filter 3 times in a row
 without a pass (its tree's target/agent-cargo-runs.jsonl, tasks.py spinning), and again at the 6th (refused) or for another
@@ -213,10 +213,10 @@ def quiet_lines(told):
         return []
     quiet = {}
     for ag in board.get("agents") or []:
-        m = tasks.quiet_minutes(r, ag, board)
+        m = tasks.quiet_minutes(r, ag)
         if m is not None and m > tasks.STALE_MIN:
             quiet[ag["name"]] = (ag.get("task"), int(m))
-    out = [f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no transcript for {m} min; "
+    out = [f"quiet: {n} ({t or 'no task'}) changed no file in its tree and wrote no log for {m} min; "
            f"stuck or finished? (tasks.py release {n} if finished)" for n, (t, m) in quiet.items() if n not in told]
     told.intersection_update(quiet)
     told.update(quiet)
