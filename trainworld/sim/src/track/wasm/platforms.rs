@@ -429,7 +429,7 @@ pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(Line
 /// `d` routed on the track there is, with its routed return in `d.back` whenever it closes the cycle with run 0.
 /// Simple lines split leg stops (`simple_split`), then take the one chain (`CycleInput::route` -> `route_runs`).
 /// An edit that only moves the line's platforms (the same stops in the same order) never makes it reverse partway along
-/// a run more often than it does now (as `route_search::turned`): a way that turns back at track ends to keep the other
+/// a run more often than it does now (as `route_search::turn_offers`): a way that turns back at track ends to keep the other
 /// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
 /// a reversal (a branch), which the player asked for by adding it.
 fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
@@ -451,6 +451,11 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
         ld.back = CycleInput::apply_runs(net, id, &mut ld, rs);
         ld
     })
+}
+
+/// `route_on_track` with the turn-back-past-end filter `commit_line_in` applies: shared with loop offers (R36).
+pub(super) fn route_existing(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
+    route_on_track(net, id, d).filter(|ld| !runs_turn_back_past_end(net, id, ld))
 }
 
 /// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back
@@ -583,7 +588,7 @@ impl TrackApi {
         // `run_line_turnbacks` lays turnbacks and lane changes, and the planner is asked on OneTrackStop / NoWayBack.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
-        let routed_existing = route_on_track(&self.w.net, id, &d).filter(|ld| !runs_turn_back_past_end(&self.w.net, id, ld));
+        let routed_existing = route_existing(&self.w.net, id, &d);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }

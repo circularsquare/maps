@@ -22,6 +22,15 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
     (h[0] != 0.0 || h[1] != 0.0).then_some(h)
 }
 
+/// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
+pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
+    let mut d = net.line_data(id)?;
+    let (order, hint) = edited_stops(net, stops, d.keeps_order(), d.rules(id)).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
+    let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
+    d.runs = crate::track::runs::autofill_with_path(net, &old_runs, &order, d.one_way, hint.as_deref());
+    Some(d)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- lines
@@ -37,14 +46,11 @@ impl TrackApi {
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let Some(d) = set_stops_data(&self.w.net, id, stops) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let (order, hint) = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules(id)).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
         let exact = d.exact;
-        let old_runs = if exact { [vec![], vec![]] } else { d.runs.clone() };
-        d.runs = crate::track::runs::autofill_with_path(&self.w.net, &old_runs, &order, d.one_way, hint.as_deref());
         let r = self.commit_stop_edit(id, d, false, Some(stops));
         if r == 0 && exact {
             if let Some(mut ld) = self.w.net.line_data(id) {
@@ -754,6 +760,7 @@ impl TrackApi {
         if !net.line_ok(line) {
             return vec![];
         }
+        memo.tram |= net.line_tram(line);
         let Some(line_d) = net.line_data(line) else { return vec![] };
         let stops = net.line_stops(line);
         let old = net.line_path(line);
@@ -761,8 +768,9 @@ impl TrackApi {
         let reach = reachable_from(net, stops);
         let base_tram = net.stops_tram(stops);
         let mut one_way_cache: Option<(Vec<bool>, bool)> = None;
-        let turn_at: Vec<u32> = turns(net, line, memo).into_iter().map(|t| t.branch).collect();
-        let unturn_at = unturn_branch(net, line, memo);
+        let turn_at: Vec<u32> = turn_offers(net, line).into_iter().map(|t| t.branch).collect();
+        let unturn_at = unturn_at(net, line);
+        let can_close = close_offer(net, line);
         let mut out = vec![];
         for n in 0..net.node_count() as u32 {
             if !net.node_ok(n) || net.platform_len(n) == 0 {
@@ -774,7 +782,7 @@ impl TrackApi {
                 (7.0, -1.0)
             } else if stops.first() == Some(&n) && closed(stops) {
                 (6.0, -1.0)
-            } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && close_path(net, line, memo).is_some() {
+            } else if (stops.first() == Some(&n) || stops.last() == Some(&n)) && can_close {
                 (5.0, -1.0)
             } else if turn_at.contains(&n) {
                 (7.0, -1.0)
@@ -815,15 +823,12 @@ impl TrackApi {
     /// T-3021: turn the end of a line whose stop before the branch is `station` round the loop
     /// there (`stop_tiers`' tier 7), run one way: one edit, one undo.
     pub fn turn_end(&mut self, id: u32, station: u32) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        let Some(t) = turns(&self.w.net, id, &mut HopMemo::new()).into_iter().find(|t| t.branch == station) else {
+        if !self.w.net.line_ok(id) {
+            return self.refuse(Issue::NoSuchLine { line: id });
+        }
+        let Some(d) = turn_offers(&self.w.net, id).into_iter().find(|t| t.branch == station).and_then(|t| turn_data(&self.w.net, id, &t)) else {
             return self.refuse(Issue::LinePath { line: id });
         };
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &t.stops, true);
-        d.path = t.path;
-        d.one_way = true;
-        d.loop_kind = if t.balloon { LoopKind::Balloon } else { LoopKind::Circle };
-        d.back = None;
         self.commit_line_in(id, d, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real, true)
             .unwrap_or_else(|why| self.refuse_reach(id, why))
     }

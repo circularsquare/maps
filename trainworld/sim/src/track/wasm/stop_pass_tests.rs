@@ -77,7 +77,7 @@ fn one_way_at(a: &TrackApi, id: u32) -> Vec<u32> {
 /// Right clicks on every end the line offers to turn round a loop (`turn_end`), first offered first.
 fn turn_all(a: &mut TrackApi, id: u32) {
     for _ in 0..2 {
-        let Some(t) = turns(&a.w.net, id, &mut HopMemo::new()).into_iter().next() else { return };
+        let Some(t) = turn_offers(&a.w.net, id).into_iter().next() else { return };
         assert_eq!(a.turn_end(id, t.branch), 0, "{}", a.issues());
         build(a);
     }

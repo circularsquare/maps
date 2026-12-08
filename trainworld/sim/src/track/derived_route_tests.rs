@@ -322,7 +322,7 @@ fn barbell_stem(stem: u8) -> TrackWorld {
 }
 
 /// The loop tools and related lines at an anchor: a line ending at the station is turned round the loop past it
-/// (`turn_end`: `turn_last`, `every_pass`), and the lines related to a line stopping there see the other line's stop
+/// (`turn_end`: `turn_offers`, `every_pass`), and the lines related to a line stopping there see the other line's stop
 /// there, as at the split station.
 #[test]
 fn t4036_loop_tools_and_related_at_anchor_as_split() {

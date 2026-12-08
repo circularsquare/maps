@@ -1289,7 +1289,7 @@ export class StopMarkers {
   }
 
   /** T-4223: why a right click on station `id` makes no loop: at an end of an open line the track would make its
-   * trains reverse (`close_path`), elsewhere only the ends close one */
+   * trains reverse (`close_offer`), elsewhere only the ends close one */
   private noLoopWhy(id: string): string {
     const s = this.line ? planStopsOf(this.line) : [];
     if (s.length < 2 || this.closedLine()) return t("stopMarkers.noLoop");

@@ -212,3 +212,52 @@ fn a_slower_end_loop_is_not_offered() {
     assert_ne!(a.turn_end(id, m), 0);
 }
 
+/// T-5682 (R36): loop markers (`stop_tiers` tiers 7, 5, 8) agree with their clicks (`turn_end`, `set_stops` closing
+/// into a circle, `open_loop`) on `teardrop_tail`.
+#[test]
+fn t5682_loop_marker_parity_on_teardrop_tail() {
+    let mut s = super::test_util::scenes::teardrop_tail();
+    let id = s.a.new_line_id();
+    let open = [s.first, s.mid, s.k];
+    assert_eq!(s.a.set_line_with_trains(id, &open, 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    // Premise: `loop_back` from run 0's last entry finds a way round back onto run 0.
+    let p0 = s.a.w.net.line_path(id);
+    assert!(s.a.w.net.loop_back(p0, true, p0.len() + 1, 1e6, false).is_some(), "premise: teardrop_tail has a loop back onto run 0");
+
+    let tiers: Vec<(u32, u8)> = s.a.stop_tiers(id).chunks_exact(3).map(|c| (c[0] as u32, c[1] as u8)).collect();
+    assert!(!tiers.is_empty());
+    let mut closed_stops = open.to_vec();
+    closed_stops.push(open[0]);
+    for &(n, tier) in &tiers {
+        let turn_ok = s.a.turn_end(id, n) == 0;
+        if turn_ok {
+            assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+        }
+        assert_eq!(tier == 7, turn_ok, "station {n}: tier {tier} vs turn_end {turn_ok}");
+
+        if n == open[0] || n == *open.last().unwrap() {
+            let mut circle = false;
+            if s.a.set_stops(id, &closed_stops) == 0 {
+                circle = s.a.line_loop(id) == 1;
+                assert_eq!(s.a.undo(), 0, "{}", s.a.issues());
+            }
+            assert_eq!(tier == 5, circle, "end station {n}: tier {tier} vs close circle {circle}");
+        } else {
+            assert_ne!(tier, 5, "non-end station {n} offered tier 5");
+        }
+    }
+
+    assert_eq!(tier_of(&s.a, id, s.mid), 7);
+    assert_eq!(s.a.turn_end(id, s.mid), 0, "{}", s.a.issues());
+    if s.a.blueprint_cost() > 0.0 {
+        assert_eq!(s.a.construct_all(), 0, "{}", s.a.issues());
+    }
+    assert_eq!(s.a.line_loop(id), 2);
+    assert_eq!(tier_of(&s.a, id, s.mid), 8, "tier 8 at Mid after turning");
+    assert_eq!(s.a.open_loop(id), 0, "{}", s.a.issues());
+    assert_eq!(s.a.w.net.line_stops(id), &open);
+}
+
