@@ -37,6 +37,8 @@ GROUP_GAP_KM = 50.0
 # joint_gravity's cut for pairs across packs: a neighbouring country's pack this near takes part in a
 # country's solve, held at its factors (T-786)
 CUT_KM = 150.0
+SOLVE_STEPS = 100  # joint solve step cap (T-5817)
+SETTLED = 0.005  # a joint solve's max column error above this is reported as not settled (T-5817)
 # solve regions balanced with no fixed neighbours (T-998): Xinjiang's columns never settle while any of
 # the huge packs around it (Golmud, Lhasa, Shigatse, Zhangye, Alxa) is held at its own factors; its few commutes with them
 # come from their regions' solves
@@ -102,10 +104,17 @@ def solve_group(ids, name, root=ROOT, work=None, dry=False, fixed=(), new=(), ho
         extra += ["--fixed", ",".join(fixed)]
         if hold_report:
             extra += ["--hold-report", str(hold_report)] + (["--new", ",".join(new)] if new else [])
-    # the best step is kept, so a solve that stalls (Japan's columns at about 8e-4 from step ~90, in
-    # Okinawa's outlying islands, notes/T-463.md) only spends time; Xinjiang alone settles at step 249 (T-998)
-    simbin.run(ROOT, "joint_gravity", ["--root", str(root), "--threads", os.environ.get("OMP_NUM_THREADS", "3"), "--max-iters", "300",
-               "--packs", ",".join(ids), "--out", str(out), "--report", str(work / f"{name}.joint_report.json"), *extra])
+    # the best step is kept; tol 1e-8 is never met, and Japan's between-pack total at 100 steps is within
+    # 0.005% of 300 (T-5817, notes/T-5817.md), so the cap is SOLVE_STEPS and a solve still off by more than
+    # SETTLED (a column error, about her 12-08 "half a percent") says so
+    report = work / f"{name}.joint_report.json"
+    simbin.run(ROOT, "joint_gravity", ["--root", str(root), "--threads", os.environ.get("OMP_NUM_THREADS", "3"), "--max-iters", str(SOLVE_STEPS),
+               "--packs", ",".join(ids), "--out", str(out), "--report", str(report), *extra])
+    r = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
+    err = r.get("max_error")
+    if err is not None:
+        print(f"  {name}: {r.get('iterations')} steps, max error {err:.1e}" +
+              (f"; WARN not settled (over {SETTLED:.1%}): solve again with more steps before trusting pair figures" if err > SETTLED else ""), flush=True)
     if not dry:
         files = joint_files(work)
         for p, f in files.items():
