@@ -133,8 +133,10 @@ country), long trips, the app.
 1. The total ratio is 0.75-1.00.
 2. **By distance band** of the two packs' centres (0-50, 50-100, 100-150 km), each band's ratio is 0.6-1.25. This is
    the shape test: the 12-06 finding was the right total with too few commuters near the line and too many far.
-3. **Player line**: no pair among the country's 20 largest census pairs is above 1.5 times its census, and the
-   country's biggest metro's own mean commute (its header's `mean_trip_km`) moves under 5%.
+3. **Player line** (her 12-08 16:55): no pair among the country's 20 largest census pairs, both directions counted
+   together, is above 2 times its census; and the country's commuters by distance between home and work (all of them,
+   inside zones and across: 0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100+ km) each hold a share within 20% of the census's.
+   One-way flow into cities is second order (her 12-08).
 4. Every pack passes the gate's `mean_commute_km` check (`checks/pack_gate.py:696, 716`).
 
 Outcomes:
