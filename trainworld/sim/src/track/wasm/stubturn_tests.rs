@@ -3,14 +3,8 @@
 
 use super::*;
 use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
-pub(crate) use crate::track::wasm::test_util::api_no_auto as api;
-use crate::track::wasm::test_util::free;
-
-/// The piece of 2+ tracks under (x, 0).
-pub(crate) fn edge_at(a: &TrackApi, x: f64) -> u32 {
-    let n = &a.w.net;
-    (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && n.project(e, x, 0.0).1 < 1.0).expect("a double under x")
-}
+pub(crate) use crate::track::wasm::test_util::{api_no_auto as api, draw_xo, edge_at};
+use crate::track::wasm::test_util::{free, scenes};
 
 pub(crate) fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
@@ -21,24 +15,13 @@ pub(crate) fn node_near(a: &TrackApi, x: f64) -> u32 {
 /// A straight double (0, 0) to (`len`, 0); its tracks one way each (right-hand: the south one, y -2, eastbound) unless
 /// `two_way`.
 pub(crate) fn double(len: f64, two_way: bool) -> TrackApi {
-    let mut a = api();
-    assert_eq!(a.add_route(&[free(0.0, 0.0), free(len, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let mut a = scenes::straight(2, len, &[]).a;
+    a.set_auto_crossovers(false);
     if two_way {
         let e = edge_at(&a, 1.0);
         assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     }
     a
-}
-
-/// A crossover drawn by hand from the track at (x0, y0) to the one at (x1, y1) (y 2 the north track, -2 the south): its
-/// single.
-pub(crate) fn draw_xo(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) -> u32 {
-    let (e0, e1) = (edge_at(a, x0), edge_at(a, x1));
-    a.set_route_join(&[x0, y0, x1, y1]);
-    assert_eq!(a.add_route(&[[2.0, e0 as f64, x0, y0, 0.0], [2.0, e1 as f64, x1, y1, 0.0]].concat(), &[], 1, false), 0, "{}", a.issues());
-    let n = &a.w.net;
-    let at = |e: u32, x: f64| [n.edge_a[e as usize], n.edge_b[e as usize]].iter().any(|&k| (n.node_x[k as usize] - x).abs() < 5.0);
-    (0..n.edge_count() as u32).find(|&e| n.is_crossover_single(e) && at(e, x0) && at(e, x1)).expect("the drawn crossover")
 }
 
 /// A station across the double at x (an anchor): its node.

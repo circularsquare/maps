@@ -4,32 +4,16 @@
 use super::*;
 use crate::track::net::PlatformAt;
 use crate::track::save::{decode_read, encode};
-use crate::track::wasm::test_util::{api_rich as api, ones_at, plat_of};
+use crate::track::wasm::test_util::{api_rich as api, draw_xo, ones_at, plat_of, scenes};
 use crate::track::wasm::{PlatReach, TrackApi};
-
-const TEMPLATE_SIDE: u8 = 0;
 
 fn has_offer(t: &TrackApi) -> bool {
     !t.crossover_offer_info().is_empty()
 }
 
 fn corridor(tracks: u8, xs: &[(f64, &str)]) -> (TrackApi, Vec<u32>) {
-    let mut t = api();
-    let max_x = xs.last().map_or(3000.0, |x| x.0 + 600.0);
-    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, max_x, 0.0, 0.0], &[], tracks, false), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-    for &(x, name) in xs {
-        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, tracks, x, 0.0), 0, "{}", t.issue_text());
-    }
-    let nodes = xs
-        .iter()
-        .map(|&(_, name)| {
-            (0..t.w.net.node_count() as u32)
-                .find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == name)
-                .unwrap()
-        })
-        .collect();
-    (t, nodes)
+    let s = scenes::straight(tracks, xs[xs.len() - 1].0 + 600.0, xs);
+    (s.a, s.stations)
 }
 
 #[test]
@@ -383,19 +367,12 @@ fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
 /// corridor). Checks its end C, run 1's first stop: one stop with run 0's last, standing where run 0 arrives, the only
 /// platform of C lit. `one_y`: C has one platform, on the track nearer that y. Returns run 1's path and C's stop.
 pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi, u32, Vec<u32>, Vec<PathEntry>, RunStop) {
-    let mut t = api();
-    t.set_auto_crossovers(true);
-    let xs = [500.0, 1500.0, 2500.0];
-    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, xs[2] + tail, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-    let mut st = vec![];
-    for (i, &x) in xs.iter().enumerate() {
-        let name = format!("S{i}");
-        let (count, py) = if i == 2 { one_y.map_or((2, 0.0), |y| (1, y)) } else { (2, 0.0) };
-        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.clone(), TEMPLATE_SIDE, count, x, py), 0, "{}", t.issue_text());
-        st.push((0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == name).unwrap());
-    }
-    t.lay_test_crossover(e, xo);
+    let scenes::Straight { a: mut t, stations: mut st } = scenes::straight(2, 2500.0 + tail, &[(500.0, "S0"), (1500.0, "S1")]);
+    let (count, py) = one_y.map_or((2, 0.0), |y| (1, y));
+    let e = scenes::piece_near(&t, 2500.0, 0.0);
+    assert_eq!(t.add_station_as(3, e, 2500.0, 0.0, 120, "S2".into(), scenes::TEMPLATE_SIDE, count, 2500.0, py), 0, "{}", t.issue_text());
+    st.push(scenes::station_named(&t, "S2"));
+    draw_xo(&mut t, xo[0], 2.0, xo[1], -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issue_text());
     assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issue_text());

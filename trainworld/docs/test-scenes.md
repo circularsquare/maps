@@ -13,7 +13,8 @@ its own setup.
   and at the end each scene line must run (not broken) and pass I1 (its cycle closes) and I2 (its stops are where its
   trains stand), with nothing noted (I0, I3, I4). The rules: `track/invariants.rs`. A scene the tools refuse, or that
   breaks a rule, fails naming the step.
-- **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on.
+- **Built, with money no object** (`api_rich`), right-hand running, auto crossovers on. `straight` alone is left as a
+  blueprint, for the test to finish (lines, crossovers, construct).
 - **Named handles**: each scene returns a struct with the api (`a`) and its stations, lines, joint nodes and pieces.
   Piece handles are looked up after building (a Terminal's scissors split the piece it lays on); a test that edits
   the scene looks pieces up again (`piece_near`, `station_named`, `node_near`).
@@ -28,15 +29,18 @@ its own setup.
 | `eased_joint()` | Double drawn at 12 m spacing 0..1500 meets a double at 4 m 1500..3000 (T-5418's 12 m meets 4 m joint); a single leaves the 4 m double's end into a 150 m curve to (3500, 400). Wide (600) and Narrow (2400), 120 m. Line L: Wide, Narrow | `wide`, `narrow`, `line`, `taper`, `single_joint` (inline nodes), `wide_piece`, `narrow_piece`, `single` | Lateral eases and stored offsets across joints, single meeting double, tight curves |
 | `y_junction()` | Double trunk 0..5000; a double branch leaves it at 2500 for (4500, 2000). Trunk (600), Main (4400), Branch (4150, 1650), 120 m. Line M: Trunk, Main; line B: Trunk, Branch | `trunk`, `main`, `branch`, `main_line`, `branch_line`, `junction`, `trunk_piece`, `main_piece`, `branch_piece` | Junctions, two lines sharing a trunk, branch routing |
 | `four_track()` | Four tracks 0..4000, one piece. A (500), B (2000), C (3500), 120 m, two island platforms across all four tracks. Line Local: A, B, C; line Express: A, C | `st_a`, `st_b`, `st_c`, `local`, `express`, `main` (piece under B) | Multi-track pieces, island platforms, two lines on one corridor |
-| `single_curve()` | A single from (2180, 1040) into a 150 m curve (corner (1620, 0)) to `joint` (1500, 0), where a double drawn on from it runs to 0, its end eased onto the single. Double (600, 120 m); Loop (1900, 520), two 60 m platforms on the passing loop the station tool lays; End (2124, 936), one 60 m platform, trains reversing. Line L: Double, Loop, End | `double`, `loop_station`, `end`, `line`, `joint`, `double_piece`, `single` (the single leaving `joint`, the curve on it), `loop_piece` | A two-way single meeting a double at an eased end, stations and loops near a joint, tight curves on single track |
+| `single_off_double(curve)` / `single_curve()` (a 150 m curve) | A single to `joint` (1500, 0), where a double drawn on from it runs to 0, its end eased onto the single. With a curve radius the single comes from (2180, 1040) through a curve (corner (1620, 0)); with `None` it runs straight from (2800, 0). Double (600, 120 m); Loop ((1900, 520), straight (2200, 0)), two 60 m platforms on the passing loop the station tool lays; End ((2124, 936), straight (2680, 0)), one 60 m platform, trains reversing. Line L: Double, Loop, End | `double`, `loop_station`, `end`, `line`, `joint`, `double_piece`, `single` (the single leaving `joint`, the curve on it), `loop_piece` | A two-way single meeting a double at an eased end, stations and loops near a joint, tight curves on single track |
 | `node_station()` | Doubles W (0) - X (2000) - M (4000) - Y (6000) - E (8000) and a single X - Y bowed 400 m north, so X and Y are junctions. West, Mid and East, 200 m, placed with the station tool on the nodes W, M and E. Line L: West, Mid, East, keeping its return. Then Add a track on X - M - Y: Mid stands on a node of three tracks, its axis east, its platforms by slot on slots 1 and 2 (the two southern tracks) | `west`, `mid`, `east`, `line`, `x`, `y` (junctions), `xm`, `my` (the three-track pieces) | A station on a node rather than inside a piece: its axis, slots and stop sides (T-5600); `piece_between` finds a piece by its nodes |
 | `teardrop_tail()` / `teardrop_tail_len(stem_len)` | A single tail 0..400 meets a double drawn on from it at `tail_joint`; the double runs `stem_len` (default 3600 m, `junction` at 4000) to `junction`, where two straight double legs leave east by (+1000, ±400), joined by a double arc around through K (`junction + 2000`, 0). First (700), Mid (2400), K, 120 m, no Terminal. No line pre-built; tests add the line they need (e.g. `First, Mid, K` or a balloon lap) | `first`, `mid`, `k`, `tail_end`, `tail_joint`, `junction`, `stem` (double under Mid), `loop_out`, `loop_back` (the legs) | Balloon loops: a lap turning on track behind its first stop, laps going around both ways, long-stem `no_partway`, loop marker parity |
+| `straight(tracks, len, stations)` / `straight_on(api, ..)` (another running side) | `tracks` west to east 0..`len`; a 120 m station at each `(x, name)`, side platforms on 1 or 2 tracks, islands across more. Not built, no line | `stations` (in the order given) | A plain corridor with the test's own stations, lines and crossovers |
+
+A crossover on a straight double is drawn as the player draws it, `draw_xo` (`tests/util.rs`).
 
 Each has a test in `scenes.rs` (`scene_tests::scene_<name>`) showing it builds, passes the rule checks and keeps its
 handles: `python trainworld/tools/agent_cargo.py test scene_tests`.
 
 The order a scene is laid in is the player's: a single drawn off a double's end joins one of its tracks (a line onto
-it is refused), so `single_curve` draws the single first and the double on from it; and a station on a single with
+it is refused), so `single_off_double` draws the single first and the double on from it; and a station on a single with
 no other station and a bare end sees one-way track and gets one platform, so a loop station goes after the end one.
 
 A test's empty world comes from the same file's start helpers (`api_bare`, `api_rich`, `api_rich_side`, `api_no_xo`,

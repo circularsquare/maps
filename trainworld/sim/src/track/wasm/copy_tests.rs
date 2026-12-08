@@ -121,17 +121,8 @@ fn line_runs(a: &TrackApi, l: u32) -> bool {
 /// T-5458: a constructed double corridor W (0, 0) to E (6000, 0) with three stations placed inside it as anchors
 /// (800, 3000, 5200) and a line over them whose turnback crossovers split the corridor; the line and its stations.
 fn anchored_corridor() -> (TrackApi, u32, Vec<u32>) {
-    let mut a = TrackApi::new(-73.985, 40.758, true);
-    a.set_auto_crossovers(true);
-    a.set_cash(1e9);
-    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
-    let piece = edges(&a)[0];
-    for (x, name) in [(800.0, "W"), (3000.0, "M"), (5200.0, "E")] {
-        assert_eq!(a.add_station(3, piece, x, 0.0, 120, name.into()), 0, "{name}: {}", a.issues());
-    }
-    let mut st: Vec<u32> = stations(&a);
-    st.sort_by(|&p, &q| a.w.net.anchor_of(p).unwrap().1.total_cmp(&a.w.net.anchor_of(q).unwrap().1));
-    assert_eq!(st.len(), 3);
+    let stations = [(800.0, "W"), (3000.0, "M"), (5200.0, "E")];
+    let crate::track::wasm::test_util::scenes::Straight { mut a, stations: st } = crate::track::wasm::test_util::scenes::straight(2, 6000.0, &stations);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());

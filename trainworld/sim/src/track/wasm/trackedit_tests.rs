@@ -2,7 +2,7 @@
 //! one track of a double removed.
 
 use super::*;
-use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near};
+use crate::track::wasm::test_util::{api_hand as api, at_node, ends, free, node_near, scenes};
 
 fn edge_near(a: &TrackApi, x: f64, y: f64) -> u32 {
     let n = &a.w.net;
@@ -40,8 +40,7 @@ fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
 
 /// A double's loose end at (6000, 0), its far end at (0, 0).
 fn double_end(right_hand: bool) -> (TrackApi, u32) {
-    let mut a = api(right_hand);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+    let a = scenes::straight_on(api(right_hand), 2, 6000.0, &[]).a;
     let n = node_near(&a, 6000.0, 0.0);
     (a, n)
 }

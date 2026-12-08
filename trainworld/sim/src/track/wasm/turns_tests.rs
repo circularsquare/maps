@@ -1,7 +1,7 @@
 //! T-5420: a line's crossovers (`turns.rs`) paid for on finalizing, and laid loading a save from before them.
 
 use super::*;
-use crate::track::wasm::test_util::{api_rich as api, free};
+use crate::track::wasm::test_util::{api_rich as api, draw_xo, edge_at, free, scenes};
 
 fn node_near(a: &TrackApi, x: f64) -> u32 {
     let n = &a.w.net;
@@ -16,14 +16,9 @@ fn singles(a: &TrackApi) -> Vec<u32> {
 
 /// A double (0, 0) to (4000, 0) with stations W at 800 and E at 3200.
 fn double(auto: bool) -> (TrackApi, u32, u32) {
-    let mut a = api();
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 4000.0, &[(800.0, "W"), (3200.0, "E")]);
     a.set_auto_crossovers(auto);
-    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
-    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
-    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
-    (a, w, es)
+    (a, stations[0], stations[1])
 }
 
 fn add_line(a: &mut TrackApi, l: u32, w: u32, es: u32) {
@@ -109,19 +104,6 @@ fn t5420_old_save_lays_free_built_turnbacks_only() {
 
 fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
     [2.0, e as f64, x, y, 0.0]
-}
-
-fn edge_at(a: &TrackApi, x: f64) -> u32 {
-    let n = &a.w.net;
-    (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && n.project(e, x, 0.0).1 < 1.0).expect("a double under x")
-}
-
-/// A crossover drawn by hand from the track at (x0, y0) to the one at (x1, y1) (y 2 north, -2 south).
-#[track_caller]
-fn draw_xo(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
-    let (e0, e1) = (edge_at(a, x0), edge_at(a, x1));
-    a.set_route_join(&[x0, y0, x1, y1]);
-    assert_eq!(a.add_route(&[on(e0, x0, y0), on(e1, x1, y1)].concat(), &[], 1, false), 0, "{}", a.issues());
 }
 
 fn mid_x(a: &TrackApi, s: u32) -> f64 {

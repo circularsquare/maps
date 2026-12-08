@@ -484,12 +484,3 @@ fn a_flying_junction_keeps_its_track_double() {
     assert!(tracks_of(&a, &at_j).iter().all(|&t| t == 2));
 }
 
-impl TrackApi {
-    /// T-5467 helper for `runs_tests`, here because `plan_crossover` is private to `wasm`: lay a crossover from slot 0
-    /// to slot 1 of double-track `edge` between chainages `at`.
-    pub(crate) fn lay_test_crossover(&mut self, edge: u32, at: [f64; 2]) {
-        let plan = self.plan_crossover(edge, at, [0, 1], 3, false).expect("test crossover");
-        assert_eq!(self.run(Op::Batch(plan.ops)), 0, "{}", self.issues());
-    }
-}
-

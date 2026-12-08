@@ -250,16 +250,8 @@ fn off_keeps_nothing() {
 /// I1 on a double-track line that turns on crossovers laid past each end: the cycle closes through them, nothing breaks.
 #[test]
 fn i1_quiet_on_crossover_turnbacks() {
-    let mut t = api();
-    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2700.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issue_text());
-    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
-    let mut st = vec![];
-    for (i, x) in [500.0, 1500.0, 2500.0].into_iter().enumerate() {
-        let name = format!("S{i}");
-        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.clone(), 0, 2, x, 0.0), 0, "{}", t.issue_text());
-        st.push((0..t.w.net.node_count() as u32).find(|&n| t.w.net.is_station(n) && t.w.net.station_name(n) == name).unwrap());
-    }
-    t.lay_test_crossover(e, [2580.0, 2650.0]);
+    let scenes::Straight { a: mut t, stations: st } = scenes::straight(2, 2700.0, &[(500.0, "S0"), (1500.0, "S1"), (2500.0, "S2")]);
+    super::wasm::test_util::draw_xo(&mut t, 2580.0, 2.0, 2650.0, -2.0);
     let l = t.new_line_id();
     assert_eq!(t.set_line_with_trains(l, &st, 4, 2, 1, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", t.issue_text());
     assert_ne!(t.w.net.leave_side(t.w.net.back_path(l).unwrap()[0]), t.w.net.arrive_side(*t.w.net.line_path(l).last().unwrap()), "turns on the crossover past S2, not in place");

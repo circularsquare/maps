@@ -2304,7 +2304,18 @@ fn t5724_laid_ends_meet_after_passing_tracks_and_a_lengthened_loop() {
 /// node.
 #[test]
 fn t5578_station_loop_on_a_curve_off_a_double_meets_at_every_end() {
-    t5578_curve_loop(false);
+    t5578_loop(Some(150.0), false);
+}
+
+/// T-5578 (R4, R6): as above on a single running straight on (`single_off_double(None)`), laid and then lengthened.
+#[test]
+fn t5578_station_loop_on_a_straight_single_off_a_double_meets_at_every_end() {
+    t5578_loop(None, false);
+}
+
+#[test]
+fn t5578_loop_lengthened_on_a_straight_single_off_a_double_meets_at_every_end() {
+    t5578_loop(None, true);
 }
 
 /// T-5578 (R4, R6): as above, then each loop lengthened to 120 m (`extend_loop_op`): every end still meets. A 120 m
@@ -2314,13 +2325,13 @@ fn t5578_station_loop_on_a_curve_off_a_double_meets_at_every_end() {
 /// lengthening is refused (`PlatformJoint`).
 #[test]
 fn t5578_loop_lengthened_on_a_curve_off_a_double_meets_at_every_end() {
-    t5578_curve_loop(true);
+    t5578_loop(Some(150.0), true);
 }
 
-fn t5578_curve_loop(lengthen: bool) {
+fn t5578_loop(curve: Option<f64>, lengthen: bool) {
     use crate::track::params::PLATFORM_MIN;
     use crate::track::wasm::stations::TEMPLATE_SIDE;
-    use crate::track::wasm::test_util::scenes::{single_curve, station_named};
+    use crate::track::wasm::test_util::scenes::{single_off_double, station_named};
     let meets = |a: &TrackApi, label: &str| {
         let all: Vec<u32> = (0..a.w.net.edge_count() as u32).collect();
         let owed = a.w.net.end_eases(&crate::track::ends::LaidEnds::of(&all));
@@ -2329,7 +2340,7 @@ fn t5578_curve_loop(lengthen: bool) {
     let (mut looped, mut lengthened, mut refused) = (0, 0, vec![]);
     for s in [40.0, 50.0, 60.0, 80.0] {
         let label = format!("station {s} m from the joint");
-        let sc = single_curve();
+        let sc = single_off_double(curve);
         let (mut a, e) = (sc.a, sc.single);
         meets(&a, &format!("{label}, before"));
         let len = a.w.net.edge_len[e as usize];
