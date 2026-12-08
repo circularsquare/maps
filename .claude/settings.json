@@ -1,4 +1,5 @@
 {
+  "autoMemoryDirectory": "C:\\Users\\anita\\.claude\\projects\\c--Users-anita-projects-maps\\memory",
   "permissions": {
     "allow": [
       "PowerShell(git commit * -- serve.py)",
@@ -71,14 +72,14 @@
       "Bash(venv\\Scripts\\python.exe 'C:/Users/anita/projects/maps/cores.py':*)",
       "Bash(git -C 'C:/Users/anita/projects/maps' commit:*)",
       "Bash(git -C 'C:/Users/anita/projects/maps' add:*)",
-      "Bash(git -C 'C:/Users/anita/projects/maps' push origin master:*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps' push origin master)",
       "Bash(git -C 'C:/Users/anita/projects/maps' status:*)",
       "Bash(git -C 'C:/Users/anita/projects/maps' diff:*)",
       "Bash(git -C 'C:/Users/anita/projects/maps' log:*)",
       "Bash(git -C 'C:/Users/anita/projects/maps' show:*)",
       "Bash(git -C C:/Users/anita/projects/maps commit:*)",
       "Bash(git -C C:/Users/anita/projects/maps add:*)",
-      "Bash(git -C C:/Users/anita/projects/maps push origin master:*)",
+      "Bash(git -C C:/Users/anita/projects/maps push origin master)",
       "Bash(git -C C:/Users/anita/projects/maps status:*)",
       "Bash(git -C C:/Users/anita/projects/maps diff:*)",
       "Bash(git -C C:/Users/anita/projects/maps log:*)",
@@ -87,8 +88,22 @@
       "Bash(git -C 'C:/Users/anita/projects/shonei-server' add:*)",
       "Bash(git -C C:/Users/anita/projects/shonei-server commit:*)",
       "Bash(git -C C:/Users/anita/projects/shonei-server add:*)",
-      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/:*)",
-      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/:*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* status*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* diff*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* log*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* show*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* rev-parse*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* add*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* rebase --continue*)",
+      "Bash(git -C 'C:/Users/anita/projects/maps/.tw-trees/* worktree list*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* status*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* diff*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* log*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* show*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* rev-parse*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* add*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* rebase --continue*)",
+      "Bash(git -C C:/Users/anita/projects/maps/.tw-trees/* worktree list*)",
       "Bash(node trainworld/checks/agent-tree.mjs:*)",
       "PowerShell(Get-CimInstance *)",
       "PowerShell(Get-Process *)",
@@ -104,6 +119,52 @@
       "Bash(node --check *)",
       "Bash(claude --version)",
       "Bash(where *)"
+    ],
+    "deny": [
+      "Bash(git worktree remove*)",
+      "Bash(git * worktree remove*)",
+      "Bash(git push*--force*)",
+      "Bash(git * push*--force*)",
+      "Bash(git push* -f*)",
+      "Bash(git * push* -f*)",
+      "Bash(git push* +*)",
+      "Bash(git * push* +*)",
+      "Bash(git reset*--hard*)",
+      "Bash(git * reset*--hard*)",
+      "Bash(git branch*-D*)",
+      "Bash(git * branch*-D*)",
+      "Bash(git update-ref*)",
+      "Bash(git * update-ref*)",
+      "Bash(git stash drop*)",
+      "Bash(git * stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git * stash clear*)",
+      "Bash(git clean -*)",
+      "Bash(git * clean -*)",
+      "Bash(git filter-branch*)",
+      "Bash(git * filter-branch*)",
+      "PowerShell(git worktree remove*)",
+      "PowerShell(git * worktree remove*)",
+      "PowerShell(git push*--force*)",
+      "PowerShell(git * push*--force*)",
+      "PowerShell(git push* -f*)",
+      "PowerShell(git * push* -f*)",
+      "PowerShell(git push* +*)",
+      "PowerShell(git * push* +*)",
+      "PowerShell(git reset*--hard*)",
+      "PowerShell(git * reset*--hard*)",
+      "PowerShell(git branch*-D*)",
+      "PowerShell(git * branch*-D*)",
+      "PowerShell(git update-ref*)",
+      "PowerShell(git * update-ref*)",
+      "PowerShell(git stash drop*)",
+      "PowerShell(git * stash drop*)",
+      "PowerShell(git stash clear*)",
+      "PowerShell(git * stash clear*)",
+      "PowerShell(git clean -*)",
+      "PowerShell(git * clean -*)",
+      "PowerShell(git filter-branch*)",
+      "PowerShell(git * filter-branch*)"
     ],
     "additionalDirectories": [
       "C:\\Users\\anita\\projects",
@@ -168,11 +229,21 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|PowerShell",
         "hooks": [
           {
             "type": "command",
             "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/trainworld/tools/ops/tree_guard.py",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/.claude/hooks/orchestrator.py code-guard",
             "timeout": 10
           }
         ]
@@ -184,6 +255,17 @@
           {
             "type": "command",
             "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/.claude/hooks/orchestrator.py reply-nudge",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/anita/projects/maps/venv/Scripts/python.exe C:/Users/anita/projects/maps/.claude/hooks/orchestrator.py prompt",
             "timeout": 10
           }
         ]

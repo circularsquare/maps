@@ -79,8 +79,7 @@ new standing process.
 
 ## Doc rules
 
-- **The spec says what is true now.** Rewrite the affected text; never append "Update:" or leave a section a later
-  one contradicts. A section past ~150 lines moves to `docs/<area>.md`. A small UI tweak changes a doc only if a
+- **The spec says what is true now.** Rewrite the affected text; never leave a section a later one contradicts. A small UI tweak changes a doc only if a
   rule changed. A rule a wiki page states changes that page too.
 - **Touch only the section your change touches.** Read sections, not whole files.
 - **Docs hold current rules**: the rule and its deciding numbers. Measurements and how a figure was reached go in
@@ -106,8 +105,7 @@ new standing process.
   on the way is a new task.
 - **A new rule pays its way** (her 12-07): fix a mistake that happened twice at the highest level that works: architecture first (one owner for each piece of state, one supported way), then a type, lint or check whose error names the fix, then a test, and a written rule last, only for judgement calls, since nothing fails when an agent skips one. Drop a rule once its mistake can't happen. Say in your report what you folded or removed.
 - **Shared files**: re-read right before editing, small edits, never rewrite TASKS, DECISIONS or ARCHIVE wholesale.
-  Never edit docs with PowerShell 5.1 Get-Content/Set-Content (it garbles non-ASCII): use Edit.
-- **notes/** is the agents': move, merge, delete. Check outputs and screenshots go in `../artifacts/trainworld/`. A
+ - **notes/** is the agents': move, merge, delete. Check outputs and screenshots go in `../artifacts/trainworld/`. A
   notes link that doesn't resolve is in `notes/archive/<band>/`.
 - **Data register**: a task that uses, finds or rules out a source updates that country's cell in
   `docs/data-register.md`.
@@ -130,9 +128,7 @@ new standing process.
   Add a function to the WASM interface in Rust before any app code calls it.
 - **CPU**: claim by hand (`python cores.py claim`) for the pipeline and scripts that launch their own browser; Playwright checks and `agent_cargo.py` claim for themselves. A page's demand workers take about a core each: cap them to your claim.
 - **Data runs, packs, joins, AWS**: read the rules at the top of `docs/world-run.md` first.
-- **Shell**: nothing may open a window on her screen: a process you start from code gets `windowsHide:
-  true` (Node) or `creationflags=subprocess.CREATE_NO_WINDOW` (Python), never `DETACHED_PROCESS` (with no console,
-  the venv's python.exe and every console program under it each open a window; her 11-25).
+- **Shell**: nothing may open a window on her screen (her 11-25; gates.mjs checks the flags).
 - **One copy per rule**: don't repeat the same choice in several places. A list, format or table used in more than one place sits behind one source of truth
   (a table the typecheck checks, a shared helper, `--json` output); a hand-synced second copy is a slip. Where copies already exist and your task adds
   to them, name them in your report; the code health review files the fold.
