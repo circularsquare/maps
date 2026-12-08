@@ -28,6 +28,7 @@
 
 use super::*;
 use crate::track::compile::TrackId;
+use crate::track::runs::{stand_at, Stand};
 use crate::track::vias::HopVia;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -248,6 +249,20 @@ pub struct CycleRuns<'a> {
     pub lap: LapRules,
 }
 
+impl CycleRuns<'_> {
+    /// Whether `node` matches any mid stop (excluding ends) of run `r` by its `node` or, for an Auto stop in `exact`,
+    /// its `serves` station.
+    fn is_mid_stop(&self, r: usize, node: u32) -> bool {
+        let stops = self.runs[r];
+        if stops.len() <= 2 {
+            return false;
+        }
+        stops[1..stops.len() - 1].iter().enumerate().any(|(j, &s)| {
+            s == node || self.exact[r].get(j + 1).is_some_and(|rs| rs.node == s && rs.stand().serves == node)
+        })
+    }
+}
+
 /// Which kind of lap a loop line's search may return (`Network::lap_kind` says which a lap is).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LapMode {
@@ -449,8 +464,15 @@ impl<'a> Pass<'a> {
                 layers.extend(c.vias[r].iter().filter(|v| v.0 + 1 == i && net.hop_via_live(v.1)).map(|v| Layer::Via(net.via_target(v.1))));
                 let at = c.exact[r].get(i).filter(|x| x.node == s);
                 let (serves, pinned, pref) = match at {
-                    Some(rs) if rs.is_pinned() || (hard && rs.side < 2 && rs.place.is_some()) => (s, (rs.side < 2).then_some((rs.side, rs.place)), None),
-                    Some(rs) => (rs.serves, None, (prefs && rs.side < 2).then_some((rs.side, rs.place))),
+                    Some(rs) => {
+                        let st = rs.stand();
+                        if hard && !rs.is_pinned() && rs.side < 2 && rs.place.is_some() {
+                            (s, Some((rs.side, rs.place)), None)
+                        } else {
+                            let pref = (!rs.is_pinned() && prefs && rs.side < 2).then_some((rs.side, rs.place));
+                            (st.serves, st.pinned, pref)
+                        }
+                    }
                     None => (s, None, None),
                 };
                 layers.push(Layer::Stop { node: s, serves, pinned, pref });
@@ -703,29 +725,13 @@ impl<'a> Pass<'a> {
     /// for a stand-in) with a tiny penalty for moving off their current `(side, place)`.
     fn stops(&self, st: PathEntry, layer: Layer) -> Option<f64> {
         let Layer::Stop { node, serves, pinned, pref } = layer else { return None };
-        let net = self.net;
-        let arr = net.path_nodes(st).1;
-        if arr != node && arr != serves {
-            return None;
-        }
-        let (side, t) = (net.arrive_side(st)?, net.entry_track(st)?);
-        if net.stop_point(arr, side, t).is_none() {
-            return None;
-        }
-        if let Some((p_side, p_place)) = pinned {
-            if arr != node || side != p_side {
-                return None;
-            }
-            if p_place.is_some_and(|pl| net.arrive_place(arr, side, t).is_some_and(|x| x != pl)) {
-                return None;
-            }
+        let (arr, side, place) = stand_at(self.net, &Stand { node, serves, pinned }, st)?;
+        if pinned.is_some() {
             return Some(0.0);
         }
-        let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| {
-            side == pr_s && pr_pl.is_none_or(|pl| net.arrive_place(arr, side, t).is_none_or(|x| x == pl))
-        });
+        let matches_pref = pref.is_none_or(|(pr_s, pr_pl)| side == pr_s && pr_pl.is_none_or(|pl| place.is_none_or(|x| x == pl)));
         // (no platform of its own here: gentle tie-break toward the aimed platform, smaller than crossover differences)
-        let unaimed = if pref.is_none_or(|p| p.1.is_none()) && !net.aimed_platform(arr, side, st, self.c.line) { 1.5 } else { 0.0 };
+        let unaimed = if pref.is_none_or(|p| p.1.is_none()) && !self.net.aimed_platform(arr, side, st, self.c.line) { 1.5 } else { 0.0 };
         if serves != node {
             Some(if arr == serves { unaimed } else if matches_pref { 0.01 + unaimed } else { AUTO_MOVE_TIE_S })
         } else {
@@ -966,7 +972,7 @@ impl Network {
             .filter(|(cy, _)| self.lap_kind(c.runs[0], &cy.runs[0]) == LoopKind::Balloon);
         match (circle, balloon) {
             (Some(o), Some(b)) => {
-                let key = |cy: &Cycle, is_b: bool| (self.lap_price(c, c.runs[0], &cy.runs[0], is_b).1, cy.cost_s - if is_b { c.turn_s.terminus_s } else { 0.0 });
+                let key = |cy: &Cycle, is_b: bool| (self.lap_price(c, 0, &cy.runs[0], is_b).1, cy.cost_s - if is_b { c.turn_s.terminus_s } else { 0.0 });
                 let (ko, kb) = (key(&o.0, false), key(&b.0, true));
                 Some(if kb.0 < ko.0 || (kb.0 == ko.0 && kb.1 < ko.1) { (b.0, b.1, true) } else { (o.0, o.1, false) })
             }
@@ -1049,7 +1055,7 @@ impl Network {
                             LapMode::Circle => false,
                             LapMode::Either => self.lap_kind(c.runs[r], &runs[r]) == LoopKind::Balloon,
                         };
-                        self.lap_price(c, c.runs[r], &runs[r], balloon).0
+                        self.lap_price(c, r, &runs[r], balloon).0
                     })
                     .sum(),
             );
@@ -1073,7 +1079,7 @@ impl Network {
                 let node = self.path_nodes(p).1;
                 let r = usize::from(i >= n0);
                 let k = if r == 0 { i + 1 } else { i + 1 - n0 };
-                let is_mid_stop = c.runs[r].len() > 2 && c.runs[r][1..c.runs[r].len() - 1].contains(&node);
+                let is_mid_stop = c.is_mid_stop(r, node);
                 if is_mid_stop {
                     cost += c.turn_s.dwell_s + TURN_MIN_S;
                 } else if !et[r].contains(&k) {
@@ -1089,8 +1095,8 @@ impl Network {
     /// costs `TURN_MIN_S`), or, where it cannot turn a train (`turnless`), lent once to a turn point on a stretch
     /// touching it. A circle lap stands none. A reversal at another stop costs the dwell and `TURN_MIN_S`, any other
     /// `TURN_MIN_S`. With the cost, how many times the lap reverses partway: every reversal but the run end's turn.
-    fn lap_price(&self, c: &CycleRuns, stops: &[u32], lap: &[PathEntry], balloon: bool) -> (f64, usize) {
-        let mid = &stops[1..stops.len() - 1];
+    fn lap_price(&self, c: &CycleRuns, r: usize, lap: &[PathEntry], balloon: bool) -> (f64, usize) {
+        let stops = c.runs[r];
         let kind = if balloon { LoopKind::Balloon } else { LoopKind::Circle };
         let end_turns = self.end_turns(stops, lap, kind, lap.last().copied());
         let mut cost: f64 = lap.iter().map(|&p| self.entry_time(p)).sum::<f64>() + if balloon { c.turn_s.terminus_s } else { 0.0 };
@@ -1105,7 +1111,7 @@ impl Network {
             let node = self.path_nodes(p).1;
             cost += if i + 1 == lap.len() && balloon {
                 0.0
-            } else if mid.contains(&node) {
+            } else if c.is_mid_stop(r, node) {
                 c.turn_s.dwell_s + TURN_MIN_S
             } else if end_turns.contains(&(i + 1)) {
                 0.0

@@ -31,12 +31,50 @@ pub struct RunStop {
     pub serves: u32,
 }
 
+/// Where a stop may stand: its `node`, its `serves` station (`== node` when pinned or not a stand-in),
+/// and its hard `(side, place)` constraint when pinned or held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stand {
+    pub node: u32,
+    pub serves: u32,
+    pub pinned: Option<(u8, Option<u8>)>,
+}
+
+/// R24: whether a train arriving on `entry` may stand at `stand`, returning `(node, side, place)` where it stands.
+pub fn stand_at(net: &Network, stand: &Stand, entry: PathEntry) -> Option<(u32, u8, Option<u8>)> {
+    let arr = net.path_nodes(entry).1;
+    if arr != stand.node && arr != stand.serves {
+        return None;
+    }
+    let (side, t) = (net.arrive_side(entry)?, net.entry_track(entry)?);
+    if net.stop_point(arr, side, t).is_none() {
+        return None;
+    }
+    let place = net.arrive_place(arr, side, t);
+    if let Some((p_side, p_place)) = stand.pinned {
+        if arr != stand.node || side != p_side {
+            return None;
+        }
+        if p_place.is_some_and(|pl| place.is_some_and(|x| x != pl)) {
+            return None;
+        }
+    }
+    Some((arr, side, place))
+}
+
 impl RunStop {
     pub fn auto(node: u32) -> Self { Self { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves: node } }
     pub fn pinned(node: u32, side: u8, place: Option<u8>) -> Self { Self { node, side, place, pin: Pin::Pinned, serves: node } }
     pub fn is_pinned(&self) -> bool { self.pin == Pin::Pinned }
     pub fn same_plat(&self, o: &Self) -> bool { (self.node, self.side, self.place) == (o.node, o.side, o.place) }
     pub fn plat_key(&self) -> (u32, u8, Option<u8>) { (self.node, self.side, self.place) }
+    pub fn stand(&self) -> Stand {
+        Stand {
+            node: self.node,
+            serves: if self.is_pinned() { self.node } else { self.serves },
+            pinned: (self.is_pinned() && self.side < 2).then_some((self.side, self.place)),
+        }
+    }
 }
 
 /// Per-run stop lists: 0 out, 1 back; run 1 empty on a one-way line or closed loop.
@@ -514,44 +552,17 @@ pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]
         let mut pi = 0usize;
         for k in 1..m {
             let s = &mut run[k];
+            let stand = s.stand();
             let hit = if k + 1 == m {
                 let p = *path.last().unwrap();
-                let arr = net.path_nodes(p).1;
-                (arr == s.node || (!s.is_pinned() && arr == s.serves)).then_some((path.len() - 1, p, arr))
+                stand_at(net, &stand, p).map(|at| (path.len() - 1, at))
             } else {
-                (pi..path.len()).find_map(|idx| {
-                    let p = path[idx];
-                    let arr = net.path_nodes(p).1;
-                    if !(arr == s.node || (!s.is_pinned() && arr == s.serves)) {
-                        return None;
-                    }
-                    let (side, t) = (net.arrive_side(p)?, net.entry_track(p)?);
-                    if net.stop_point(arr, side, t).is_none() {
-                        return None;
-                    }
-                    if s.is_pinned() && s.side < 2 {
-                        if s.side != side {
-                            return None;
-                        }
-                        if let Some(pl) = s.place {
-                            if net.arrive_place(arr, side, t).is_some_and(|x| x != pl) {
-                                return None;
-                            }
-                        }
-                    }
-                    Some((idx, p, arr))
-                })
+                (pi..path.len()).find_map(|idx| stand_at(net, &stand, path[idx]).map(|at| (idx, at)))
             };
-            if let Some((idx, p, arr)) = hit {
+            if let Some((idx, (node, side, place))) = hit {
                 pi = idx + 1;
                 if !s.is_pinned() {
-                    let side = net.arrive_side(p).unwrap_or(EXACT_ONLY);
-                    let place = if net.by_track(arr) && side < 2 {
-                        net.entry_track(p).and_then(|t| net.arrive_place(arr, side, t))
-                    } else {
-                        None
-                    };
-                    s.node = arr;
+                    s.node = node;
                     s.side = side;
                     s.place = place;
                 }

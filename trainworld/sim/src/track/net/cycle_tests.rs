@@ -394,3 +394,99 @@ fn t5788_teardrop_no_partway_goes_around() {
     assert!(around_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "no_partway goes around the loop: {around:?}");
     assert!(free.cost_s < around.cost_s, "turning at Mid ({}) beats the 12 km loop ({})", free.cost_s, around.cost_s);
 }
+
+/// T-5672: `stand_at` is the single R24 stop test shared by `Pass::stops` and `settle_auto`, and `cycle_cost` /
+/// `lap_price` price a stand-in mid stop's reversal at its `serves` station the same way the router does.
+#[test]
+fn t5672_stand_at_unifies_router_settle_and_cost() {
+    use crate::track::runs::{settle_auto, stand_at, Pin, RunStop, Stand, EXACT_ONLY};
+
+    // 1. Open line with Auto and Pinned stops: `stand_at` matches `Pass::stops` and `settle_auto` without moving routes.
+    let (mut a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
+    let mid = station(&mut a, 1900.0, "M");
+    let net = &a.w.net;
+    let out_stops = [w, mid, e];
+    let back_stops = [e, mid, w];
+    let mut exact = [
+        vec![RunStop::auto(w), RunStop::auto(mid), RunStop::auto(e)],
+        vec![RunStop::auto(e), RunStop::auto(mid), RunStop::auto(w)],
+    ];
+    let route = |ex: &[Vec<RunStop>; 2]| {
+        let cr = CycleRuns {
+            runs: [&out_stops, &back_stops],
+            vias: [&[], &[]],
+            one_way: false,
+            tram: false,
+            line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&ex[0], &ex[1]],
+            fresh: &[],
+            lap: LapRules::default(),
+        };
+        let cy = net.route_cycle(&cr, None).expect("open line routes");
+        assert!((net.cycle_cost(&cr, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "open cycle_cost matches router");
+        cy
+    };
+    let cy = route(&exact);
+    settle_auto(net, &mut exact, &cy.runs, false);
+
+    // Every settled stop after index 0 matches what `stand_at` answers on the routed path.
+    let mid_entry = cy.runs[0].iter().copied().find(|&p| net.path_nodes(p).1 == mid).expect("run 0 passes M");
+    let expected = stand_at(net, &RunStop::auto(mid).stand(), mid_entry).expect("Auto stop stands at M");
+    assert_eq!(exact[0][1].plat_key(), expected);
+
+    // Stand-in Auto stop accepts `serves`; Pinned stop accepts only its own `node` and `side`.
+    let stand_in = Stand { node: e, serves: mid, pinned: None };
+    assert_eq!(stand_at(net, &stand_in, mid_entry), Some(expected));
+    let wrong_side = 1 - expected.1;
+    assert_eq!(stand_at(net, &Stand { node: mid, serves: mid, pinned: Some((wrong_side, None)) }, mid_entry), None);
+    assert_eq!(stand_at(net, &Stand { node: e, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), None);
+    assert_eq!(stand_at(net, &Stand { node: mid, serves: mid, pinned: Some((expected.1, expected.2)) }, mid_entry), Some(expected));
+
+    // Pinned stop is never rewritten by `settle_auto` and routes identically when pinned to its settled platform.
+    exact[0][1].pin = Pin::Pinned;
+    let cy_pin = route(&exact);
+    assert_eq!(cy_pin.runs, cy.runs, "pinning to the settled platform moves no route");
+    assert!((cy_pin.cost_s - cy.cost_s).abs() < 1e-6);
+
+    // 2. Stand-in mid stop reversing at `serves` (`s.mid` served by stand-in `s.k`): router and `cycle_cost`/`lap_price`
+    //    agree on dwell + TURN_MIN_S, and `settle_auto` settles the Auto stop onto `s.mid`.
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
+    draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
+    let tnet = &s.a.w.net;
+    let lap_stops = [s.first, s.k, s.first];
+    let mut lap_exact = [
+        vec![
+            RunStop::auto(s.first),
+            RunStop { node: s.k, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves: s.mid },
+            RunStop::auto(s.first),
+        ],
+        vec![],
+    ];
+    let cy_lap = {
+        let cr_lap = CycleRuns {
+            runs: [&lap_stops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&lap_exact[0], &[]],
+            fresh: &[],
+            lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+        };
+        let cy_lap = tnet.route_cycle(&cr_lap, None).expect("stand-in balloon routes");
+        assert!(
+            cy_lap.runs[0].windows(2).any(|w| tnet.turns_back(w[0], w[1]) && tnet.path_nodes(w[0]).1 == s.mid),
+            "balloon reverses at serves (Mid): {cy_lap:?}"
+        );
+        assert!(
+            (tnet.cycle_cost(&cr_lap, &cy_lap.runs).unwrap() - cy_lap.cost_s).abs() < 1e-6,
+            "cycle_cost matches router when stand-in mid stop reverses at serves"
+        );
+        cy_lap
+    };
+    settle_auto(tnet, &mut lap_exact, &cy_lap.runs, true);
+    assert_eq!(lap_exact[0][1].node, s.mid, "settle_auto settles stand-in onto serves (Mid)");
+    assert_eq!(lap_exact[0][1].serves, s.mid);
+}
