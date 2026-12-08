@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-07 (Anita, T-5749): Dragging a curve's corner never makes the curve slower than it was before the drag; a drag still widens it for a faster Build tab speed. No click threshold on drag points: a press that moves nothing is a no-op in the sim instead. Was: a moved corner was laid for the Build tab's speed, so a few pixels' nudge took a 126 km/h curve to 75.
 - 2026-12-07 (Anita): Master need not keep working after every stage of a chain when keeping it working slows the chain down; stages that exist only to bridge the gap may merge, and 8800 waits for the chain to come back to a working state. Replaces the 11-29 "each slice keeps master working" part.
 - 2026-12-07 (Anita): A balloon line runs one way around its loop, as on live; running one balloon line both ways with two sets of trains is a later task after 0.5 (players ask for it).
 - 2026-12-07 (Anita): Old saves keep only what the live (published) game has: anything that exists only on 8800 or unpublished builds needs no conversion, since only she has those saves. One-direction stops are on live, so they are kept. Don't ask again.
