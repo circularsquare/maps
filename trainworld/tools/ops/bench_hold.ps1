@@ -1,8 +1,11 @@
 # Core hold for a timing run (T-4603, her 11-28): the run gets cores of its own instead of waiting for a quiet machine.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 [-Cores 4] [-Timeout 1800] -Run "<command line>"
 #   e.g. ... bench_hold.ps1 -Run "node trainworld/tools/perf_bench.mjs run <dist> --label x --saves nyc"
-#   ... bench_hold.ps1 -Restore      put every affinity back from the state file (after a hold that was killed hard)
+#   ... bench_hold.ps1 -Restore      put every affinity back from the state files (after a hold that was killed hard)
+# One hold at a time, from any tree: a second one waits for the first, naming it, and after -Timeout s exits 2.
 # What it does, in order:
+#  0. opens benchhold/hold.lock for itself until it ends (Windows closes it if the hold is killed), then puts back what
+#     a killed hold left moved.
 #  1. picks the top whole physical cores (an SMT sibling pair counts as one core, so no outside thread shares a held
 #     core's other half), never physical core 0 (logical 0-1, hers). -Cores counts logical processors (default 4 = 2
 #     physical cores, the size the stored numbers were taken on); an odd number rounds up to whole cores.
@@ -23,7 +26,22 @@ $ErrorActionPreference = 'SilentlyContinue'
 $maps = Split-Path (Split-Path (Split-Path $PSScriptRoot))
 $outDir = Join-Path $maps 'artifacts/trainworld/benchhold'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$stateFile = Join-Path $outDir 'state.json'
+$stateFile = Join-Path $outDir "state-$PID.json"
+$lockFile = Join-Path $outDir 'hold.lock'
+
+# Two holds would take the same cores, push each other's run off them and release each other's claim. The lock is an open
+# handle, not the file's presence, so a dead hold never leaves it taken. Null when another hold kept it for $seconds.
+function Lock-Hold([int]$seconds) {
+  $until = (Get-Date).AddSeconds($seconds)
+  $said = $false
+  while ($true) {
+    try { return [IO.File]::Open($lockFile, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read) } catch {}
+    $who = ([string](Get-Content -Raw $lockFile)).Trim()
+    if ((Get-Date) -ge $until) { [Console]::WriteLine("another bench hold is running ($who): nothing done"); return $null }
+    if (-not $said) { [Console]::WriteLine("waiting for the bench hold that is running ($who)"); $said = $true }
+    Start-Sleep -Seconds 3
+  }
+}
 
 # Terminal hosts and claude.exe always end on every core at AboveNormal (T-4623, what reserve_cores.ps1 -All keeps): a
 # stored mask can be a narrowed one (another hold's, or an old pin), and her typing path must never keep it.
@@ -36,20 +54,26 @@ function Reset-Terminals {
     } catch {}
   }
 }
+# Only under the lock, so every state file is this hold's or a dead one's.
 function Restore-State {
-  if (-not (Test-Path $stateFile)) { Reset-Terminals; return 0 }
   $n = 0
-  foreach ($e in (Get-Content -Raw $stateFile | ConvertFrom-Json)) {
-    try {
-      $p = Get-Process -Id $e.id -ErrorAction Stop
-      if ($p.StartTime.Ticks -eq [int64]$e.start) { $p.ProcessorAffinity = [IntPtr][int64]$e.aff; $n++ }
-    } catch {}
+  foreach ($f in (Get-ChildItem -Path $outDir -Filter 'state*.json')) {
+    foreach ($e in (Get-Content -Raw $f.FullName | ConvertFrom-Json)) {
+      try {
+        $p = Get-Process -Id $e.id -ErrorAction Stop
+        if ($p.StartTime.Ticks -eq [int64]$e.start) { $p.ProcessorAffinity = [IntPtr][int64]$e.aff; $n++ }
+      } catch {}
+    }
+    Remove-Item $f.FullName -ErrorAction SilentlyContinue
   }
-  Remove-Item $stateFile -ErrorAction SilentlyContinue
   Reset-Terminals
   return $n
 }
-if ($Restore) { Write-Output ("restored {0}" -f (Restore-State)); exit 0 }
+if ($Restore) {
+  $lock = Lock-Hold 0
+  if (-not $lock) { exit 2 }
+  Write-Output ("restored {0}" -f (Restore-State)); $lock.Dispose(); exit 0
+}
 if (-not $Run) { Write-Output 'no -Run "<command line>" given'; exit 1 }
 $Cmd = @($Run)
 
@@ -65,11 +89,19 @@ $held = @($held | Sort-Object)
 $holdMask = [int64]0; foreach ($h in $held) { $holdMask = $holdMask -bor ([int64]1 -shl $h) }
 Write-Output ("hold: {0} physical cores = logical {1} (mask 0x{2:X})" -f $k, ($held -join ','), $holdMask)
 
+$deadline = (Get-Date).AddSeconds($Timeout)   # one wait for the other hold and the ledger together
+$lock = Lock-Hold $Timeout
+if (-not $lock) { exit 2 }
+$owner = [Text.Encoding]::UTF8.GetBytes("pid $PID since $((Get-Date).ToString('HH:mm:ss')) in ${maps}: $Run")
+$lock.SetLength(0); $lock.Write($owner, 0, $owner.Length); $lock.Flush()
+$null = Restore-State
+
 # ledger claim (the number printed last is what was granted; all of it is needed)
-$claimOut = & python (Join-Path $maps 'cores.py') claim $held.Count $Name --pid $PID --timeout $Timeout "bench hold: $($Cmd -join ' ')" 2>&1
+$left = [Math]::Max(0, [int]($deadline - (Get-Date)).TotalSeconds)
+$claimOut = & python (Join-Path $maps 'cores.py') claim $held.Count $Name --pid $PID --timeout $left "bench hold: $($Cmd -join ' ')" 2>&1
 if ($LASTEXITCODE -ne 0 -or ([string]($claimOut | Select-Object -Last 1)).Trim() -ne [string]$held.Count) {
   & python (Join-Path $maps 'cores.py') release $Name | Out-Null
-  Write-Output ("ledger would not give {0} cores: {1}" -f $held.Count, ($claimOut -join ' | ')); exit 2
+  Write-Output ("ledger would not give {0} cores: {1}" -f $held.Count, ($claimOut -join ' | ')); $lock.Dispose(); exit 2
 }
 
 $allMask = ([int64]1 -shl $n) - 1
@@ -143,5 +175,6 @@ try {
   ($sum | ConvertTo-Json) | Set-Content -Path $f
   Write-Output ("hold summary: {0}" -f $f)
   Write-Output ($sum | ConvertTo-Json -Compress)
+  $lock.Dispose()
 }
 exit $exit

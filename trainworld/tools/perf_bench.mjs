@@ -33,7 +33,7 @@ import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendF
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join, resolve, basename, delimiter } from 'node:path';
-import { HERE, TREE, MAPS, TREE_NAME, refuseBaselineInTree, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
+import { HERE, TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
 import { PANS, PLACES, points } from '../checks/lib/memory.mjs';
 
@@ -692,12 +692,12 @@ async function measure(dist, names, runs, name) {
 }
 
 async function main() {
-  refuseBaselineInTree(opt('baseline', false));
+  refuseReferenceInTree((opt('baseline', false) && '--baseline') || ((cmd === 'published' || opt('published', false)) && 'published'));
   if (cmd === 'trend' || args.includes('--trend')) { trend(); return; }
   if (cmd === 'prune') { pruneDists(Number(opt('days', DIST_KEEP_DAYS))); return; }
   if (cmd === 'build') {
     if (!pos[0]) throw new Error('build <commit | tree folder> [--label L]');
-    build(pos[0], opt('label', basename(pos[0]).replace(/[^\w.-]/g, '').slice(0, 20) || 'build'));
+    build(pos[0], opt('label', basename(resolve(pos[0])).replace(/[^\w.-]/g, '').slice(0, 20) || 'build'));
     return;
   }
   EDIT_TRIPS = !!opt('edit-trips', false);

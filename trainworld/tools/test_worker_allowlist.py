@@ -212,7 +212,7 @@ class SharedRules(Rooted):
         c = claude_agent.worker_settings("mine")["permissions"]
         bash = [r for r in c["allow"] if r.startswith("Bash(")]
         self.assertEqual([r for r in bash if not r.endswith(":*)") or "*" in r[:-3]], [])
-        self.assertLessEqual(len(bash), 40)
+        self.assertLessEqual(len(bash), 41)
         self.assertLessEqual(len(c["deny"]), 150)
         self.assertFalse([r for r in bash if r.startswith(("Bash(python3", "Bash(py:", "Bash(py "))])
         for py in ("venv/Scripts/python.exe", "venv\\Scripts\\python.exe", "python", f"{twpaths.maps().as_posix()}/{wl.VENV_PY}"):
@@ -391,6 +391,38 @@ class SharedRules(Rooted):
                     "timeout 60s python -S trainworld/tools/x.py", "cd .."):   # wrapper words Claude Code may drop
             self.assertIsNotNone(wl.claude_refusal(cmd, deny, "mine"), cmd)
         self.assertIsNone(wl.claude_refusal(f"timeout 60 git apply -3 {patch}", deny, "mine"))
+
+    def test_benchmarks_run_under_the_hold_from_the_own_tree(self):
+        both, none = {"gemini": True, "claude": True}, {"gemini": False, "claude": False}
+        hold = "powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1"
+        edit, perf = "node trainworld/tools/edit_bench.mjs", "node trainworld/tools/perf_bench.mjs"
+        dist = f"{twpaths.maps().as_posix()}/artifacts/trainworld/perfbench/dist/mine"
+        for cmd in (f'{hold} -Run "{edit}"', f'{hold} -Cores 4 -Run "{edit} --url http://localhost:6210/ --save nyc"',
+                    f'{hold} -Run "{edit} --compare abc12345+changes"', f'{hold} -Timeout 600 -Run "{perf} build . --label mine"',
+                    f'{hold} -Run "{perf} build . --label mine-before"', f'{hold} -Run "{perf} run {dist} --label mine --saves nyc"',
+                    f'{hold} -Run "{perf} compare {dist} {dist}-before --runs 1"',
+                    f"{edit} --show", f"{edit} --show abc12345@20261208101112-42"):
+            self.assertEqual(wl.verdict(cmd, "mine"), both, cmd)
+        refused = [f'{hold} -Run "{edit} --baseline"', f'{hold} -Run "{perf} run {dist} --label mine --baseline"',
+                   f'{hold} -Run "{perf} run {dist} --published v1.2.3"', f'{hold} -Run "{edit} --shots trainworld/data/x"',
+                   f'{hold} -Run "{perf} run {dist} --label a/../../x"', f'{hold} -Run "{perf} prune --days 0"',
+                   f'{hold} -Run "{perf} published mine v1.2.3"', f'{hold} -Run "{perf} build ."',
+                   f'{hold} -Run "{perf} build . --label other"', f'{hold} -Run "{perf} build . --label mine2"',
+                   f'{hold} -Run "{perf} build master --label mine"', f'{hold} -Run "{edit} --url http://localhost:8800/"',
+                   f'{hold} -Run "{edit} & del x"', f'{hold} -Run "{edit} > x"', f'{hold} -Run "{edit}" -Name other',
+                   f'{hold} -Run "{edit}" -Restore', f"{hold} -Restore", f'{hold} -Run "node trainworld/tools/fps_bench.mjs"',
+                   f'{hold} -Run "{edit}" trainworld/tools/ops/snap8800.py', edit, f"{edit} --compare abc12345",
+                   f"{edit} --show --baseline", f"{perf} run {dist}", f'{hold.replace("bench_hold", "reserve_cores")} -Run "{edit}"',
+                   f'{hold}x -Run "{edit}"', "powershell -Command ls",
+                   f'powershell -File trainworld/tools/ops/bench_hold.ps1 -Run "{edit}"']
+        for cmd in refused:
+            self.assertEqual(wl.verdict(cmd, "mine"), none, cmd)
+        self.assertEqual(wl.verdict(f'{hold} -Run "{edit}"'), none)   # no tree
+        # the denies hold on their own, whatever a global grant allows
+        deny = gemini_agent.settings("mine")["permissions"]["deny"]
+        for cmd in [f"python trainworld/tools/ops/{s}" for s in ("", "bench", "bench_hold.ps", "bench_hold.ps10", "x.py")] + [
+                edit, f"{edit} --compare x", f"{edit} --show --baseline", f"{perf} run x", "node --check x/perf_bench.mjs"]:
+            self.assertFalse(wl.agy_ok(cmd, [r"command(regex:.*)"], deny), cmd)
 
     def test_figure_diff_writes_where_the_write_guard_lets_python_write(self):
         """save_net.py is a checks/ script under the venv's write guard; demand_mem (Rust) writes --lines and --meta, so

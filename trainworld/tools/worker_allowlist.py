@@ -12,8 +12,8 @@ These rules guard against a worker's accidents, not malice (Anita 12-07). A work
     to the tree here: node and vite-node run a relative path or the own scratch folder, no "..", ruff only checks
     trainworld/ paths with no output or cache option, git apply only where the patch says and never into them; and the
     shell's own writes are refused: a > into a file, sort -o, rg --pre.
-  - the orchestrator's jobs, by name: its scripts and benchmarks (REFUSED_SCRIPTS), tools/ops and tools/aws, cores.py but claim or
-    release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
+  - the orchestrator's jobs, by name: its scripts (REFUSED_SCRIPTS), the benchmarks but in the forms bench_forms names,
+    tools/ops (but bench_hold.ps1 in those forms) and tools/aws, cores.py but claim or release under the own tree's name, agent_cargo.py's shared-seed and other-tree forms, and pipeline scripts but their
     tests and PIPELINE_READS (the rest start world builds, whose native programs write packs outside the write guard).
     AWS, raw cargo, 8800, smoke, commits and pushes are the runners' own deny rules (claude_agent.worker_deny_rules,
     agy_session.backstop_rules); agent-tree.mjs refuses all but rebase|continue <own tree> itself (workerRefusal), and
@@ -23,6 +23,7 @@ import re
 import sys
 from pathlib import Path
 
+import agy_session
 import twpaths   # the maps root the rules name, asked at each use
 
 TW = Path(__file__).resolve().parent.parent
@@ -57,6 +58,13 @@ PIPELINE_READS = {
 # whose country scripts download into data/raw with curl, outside the write guard.
 PY_DIRS = ("board", "checks")
 PY_MODULES = ("unittest", "pytest", "py_compile")   # python -m; ruff check too, by _ruff_refusal
+# A worker times its own tree with these, under the core hold (T-5809); every other form of them is refused (bench_forms).
+BENCHES = ("edit_bench.mjs", "perf_bench.mjs")
+BENCH_HOLD = "bench_hold.ps1"
+_BENCH_WORD = r"[A-Za-z0-9_.,:=/\\+@-]+"   # nothing that cmd /c, which runs bench_hold's -Run, reads as more than text
+# What no bench run takes: --baseline and --published set the numbers every tree is judged against, --shots writes into
+# any folder, and ".." in a label would put a run's files elsewhere.
+BENCH_DENY = r'(.*[ "])?node .*(edit|perf)_bench\.mjs.*( --(baseline|published|shots)\b|\.\.).*'
 # The board, inbox, agents and handoff are the orchestrator's; deploy, queue and cleanup scripts act outside the tree, and
 # the benchmarks and the save converter write the shared ledgers, baselines and saves.
 REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py", "agent_tokens.py",
@@ -64,7 +72,7 @@ REFUSED_SCRIPTS = ("tasks.py", "handoff.py", "reports.py", "asks.py", "tell.py",
                    "claude_play.py", "chain.py", "rebuildq.py", "scratch_sweep.py", "deploy.py", "r2_purge.py",
                    "restart_serve.py", "serve.py", "brief.py", "verdict.py", "packzip.py", "keep_assets.py",
                    "snap_wasm.py", "setbuilt.py", "restore.py", "export.py",
-                   "perf_bench.mjs", "edit_bench.mjs", "fps_bench.mjs", "convert_legacy_saves.mjs")
+                   *BENCHES, "fps_bench.mjs", "convert_legacy_saves.mjs")
 REFUSED_DIRS = ("ops", "aws")
 # A refused name or folder is refused only where it is run, after an interpreter: reading or grepping tasks.py is fine.
 _AGY_RUNNER = r"(.*[ /\\])?(python3?|py|python\.exe|node|powershell|pwsh)(\.exe)?['\"]?( -[A-Za-z]+)* (.*[ /\\])?"
@@ -170,14 +178,29 @@ def _agy_py(sep):
 
 
 def agy_allow(sep, arg, tree=None):
-    """The venv's python on py_runs or ruff check on tree paths with no option, and node on one .mjs in the worker's own
-    scratch folder."""
+    """The venv's python on py_runs or ruff check on tree paths with no option, node on one .mjs in the worker's own
+    scratch folder, and bench_forms."""
     out = [r"command(regex:%s %s( %s*)?)" % (_agy_py(sep), py_runs(tree, sep), arg),
            r"command(regex:%s -m ruff check( trainworld(%s%s)*)*)" % (_agy_py(sep), sep, _SEG)]
     if tree:
         dirs = "|".join(_path_lit(d, sep) for d in scratch_run_dirs(tree))
         out.append(r"command(regex:node (%s)(%s%s)*\.mjs( %s*)?)" % (dirs, sep, _SEG, arg))
-    return out
+    return out + ["command(regex:%s)" % f for f in bench_forms(sep, tree)]
+
+
+def bench_forms(sep, tree):
+    """The whole commands that run a benchmark script, as regexes, less BENCH_DENY. Under the core hold: edit_bench, or
+    perf_bench run, compare or a build of the own tree. A build empties its label's dist folder, which every tree shares,
+    so the label starts with the tree's name. Without the hold: edit_bench --show, which only prints (--compare starts a
+    run). None with no tree: the paths are from a tree's root."""
+    if not tree:
+        return []
+    tools = "trainworld%stools%s" % (sep, sep)
+    perf = r"perf_bench\.mjs ((run|compare)( %s)+|build \. --label %s(-[A-Za-z0-9_-]+)?)" % (_BENCH_WORD, _lit(tree))
+    run = r"node %s(edit_bench\.mjs( %s)*|%s)" % (tools, _BENCH_WORD, perf)
+    hold = r"powershell -NoProfile -ExecutionPolicy Bypass -File %sops%s%s" % (tools, sep, _lit(BENCH_HOLD))
+    return ['%s( -(Cores [1-8]|Timeout [0-9]+))* -Run "%s"' % (hold, run),
+            r"node %sedit_bench\.mjs --show( [A-Za-z0-9_.@+-]+)?" % tools]
 
 
 _AGY_WORD = r"[^ \t;&|<>$`\"'(){}\r\n]+"   # one unquoted word
@@ -203,10 +226,16 @@ def agy_write(tree):
 
 
 def agy_deny():
-    """tools/ops and tools/aws are in agy_session.backstop_rules already."""
+    """tools/ops and tools/aws are in agy_session.backstop_rules already. A bench is not denied by name, as that would
+    beat bench_forms through powershell; node is denied on one directly, but for edit_bench --show."""
     # agent_cargo's forms with quotes anywhere in the word ("cargo", ca""rgo), as a shell drops them
     words = "|".join(_QUOTES.join(map(_lit, w)) for w in AGENT_CARGO_REFUSED)
-    return [r"command(regex:%s(%s).*)" % (_AGY_RUNNER, "|".join(map(_lit, REFUSED_SCRIPTS))),
+    names = "|".join(_lit(s) for s in REFUSED_SCRIPTS if s not in BENCHES)
+    node = r"(.*[/\\])?node(\.exe)?['\"]?( -[^ ]+)* [^ ]*"
+    return [r"command(regex:%s(%s).*)" % (_AGY_RUNNER, names),
+            r"command(regex:%sperf_bench\.mjs.*)" % node,
+            r"command(regex:%sedit_bench\.mjs['\"]?( %s)?)" % (node, agy_session.other_than("--show")),
+            "command(regex:%s)" % BENCH_DENY,
             r"command(regex:.*agent_cargo\.py +%s(%s)\b.*)" % (_QUOTES, words),
             r"command(regex:%s)" % _PY_NO_SITE]
 
@@ -225,6 +254,7 @@ def claude_allow(tree=None):
     if tree:
         d = scratch_dir(tree)
         out += [f"Edit(/{_bash_path(d)}/**)", f"Write(/{_bash_path(d)}/**)"]   # //c/... is an absolute path in a rule
+        out.append(f"Bash(powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}:*)")
     return out
 
 
@@ -252,6 +282,11 @@ def prompt_lines(tree=None):
                    f"{twpaths.maps().as_posix()}/{VENV_PY} [-I] {scratch_dir(tree)}/<name>.py [args] or node "
                    f"{scratch_dir(tree)}/<name>.mjs [args] runs a script you wrote in it, for a read-only "
                    "reproduction of a failing build step on real data")
+        hold = f"powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/{BENCH_HOLD}"
+        out += [f'{hold} [-Cores 4] -Run "node trainworld/tools/edit_bench.mjs ..." (or perf_bench.mjs run | compare ..., '
+                f"or perf_bench.mjs build . --label {tree}[-name]), only the benchmarks your brief asks for; never "
+                "--baseline, --published or --shots",
+                "node trainworld/tools/edit_bench.mjs --show [run id]   (prints a stored run)"]
     return out
 
 
@@ -423,10 +458,10 @@ def _patch_refusal(path):
 _WRAPPERS = r"^(((timeout|time|nice|nohup|stdbuf|env|command|exec|builtin)( -\S+| [0-9.]+[a-z]?)*|[a-z_][a-z0-9_]*=\S*) )+"
 
 
-def _programs():
+def _programs(tree):
     """The programs worker-settings.json lets a Claude worker start (shell form): the first word of each Bash rule."""
     import claude_agent   # imports this module; loaded already wherever claude_refusal runs
-    return {_shell_form(r[5:-1].split(":*")[0]).split(" ")[0] for r in claude_agent.worker_allow_rules() if r.startswith("Bash(")}
+    return {_shell_form(r[5:-1].split(":*")[0]).split(" ")[0] for r in claude_agent.worker_allow_rules(tree) if r.startswith("Bash(")}
 
 
 def claude_refusal(cmd, deny, tree=None):
@@ -438,23 +473,29 @@ def claude_refusal(cmd, deny, tree=None):
     if why:
         return f"refused: {why} in a worker command ({cmd})"
     rules = [_claude_rule_regex(_shell_form(r[5:-1])) for r in deny if r.startswith("Bash(") and not r.startswith("Bash(git")]
-    programs = _programs()
+    programs = _programs(tree)
     for raw in parts:
         full = _shell_form(raw)
         part = re.sub(_WRAPPERS, "", full)
         if part.split(" ")[0] not in programs:
             return f"refused: {part.split(' ')[0]} is not a program a worker runs ({full})"
-        why = _part_refusal(full, part, tree, rules)
+        why = _part_refusal(raw, full, part, tree, rules)
         if why:
             return f"refused: {why} ({full})"
     return None
 
 
-def _part_refusal(full, part, tree, rules):
+def _part_refusal(raw, full, part, tree, rules):
     if part.startswith("git "):
         return _git_refusal(part, tree)
-    if any(r.fullmatch(f) for r in rules for f in (full, part)) or _RUN_REFUSED.search(part):
+    denied = any(r.fullmatch(f) for r in rules for f in (full, part))
+    # a benchmark is matched as typed, quotes and case kept
+    if not denied and any(re.fullmatch(f, raw) for f in bench_forms("/", tree)) and not re.fullmatch(BENCH_DENY, raw):
+        return None
+    if denied or _RUN_REFUSED.search(part):
         return "the orchestrator's, not a worker's"
+    if part.startswith("powershell"):
+        return f"powershell runs only {BENCH_HOLD} on a benchmark"
     if re.match(_PY_RUN, part):
         return _python_refusal(part, tree)
     if re.match(r"(\S*/)?node(\.exe)? |npx vite-node ", part):

@@ -44,7 +44,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
-import { TREE, MAPS, TREE_NAME, refuseBaselineInTree, noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
+import { TREE, MAPS, TREE_NAME, refuseReferenceInTree,noiseWatch, claim, release, median, r1, sleep } from './bench_gate.mjs';
 
 const LEDGER = join(MAPS, 'trainworld', 'notes', 'edit-ledger.jsonl');
 const HOME = join(MAPS, 'artifacts', 'trainworld', 'editbench');
@@ -891,7 +891,7 @@ async function main() {
   }
   const url = String(opt('url', 'http://localhost:6158/'));
   const saveNames = String(opt('save', TREE_NAME ? 'nyc' : 'asia,nyc')).split(',');
-  refuseBaselineInTree(opt('baseline', false));
+  refuseReferenceInTree(opt('baseline', false) && '--baseline');
   const runs = Number(opt('runs', TREE_NAME ? 1 : 3));
   const only = opt('only', null) ? String(opt('only')).split(',') : null;
   const passes = opt('calculating', false) === 'only' ? ['calc'] : opt('calculating', false) ? ['quiet', 'calc'] : ['quiet'];

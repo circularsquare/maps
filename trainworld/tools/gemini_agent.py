@@ -46,8 +46,8 @@ What the agent can do (agy 1.5 on Windows 10, which has no terminal sandbox):
 - Commands: only those matching an allow rule in settings.json of its run (git status/diff/log/show/blame/ls-files/
   grep, Get-ChildItem, the typecheck, node trainworld/checks/<x>.mjs, and the Python commands in worker_allowlist.py,
   shared with claude_agent.py), one per call, no chaining or redirection. Anything else is refused by agy, and deny
-  rules (agy_session.backstop_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops,
-  tools/aws, smoke, 8800) also beat the global grants in ~/.gemini/config/config.json. agent-tree.mjs is not denied
+  rules (agy_session.backstop_rules: git commit, push, stash, reset, checkout and the like, aws, taskkill, tools/ops
+  but bench_hold.ps1, tools/aws, smoke, 8800) also beat the global grants in ~/.gemini/config/config.json. agent-tree.mjs is not denied
   there (a worker rebases its own tree), and a global grant allows it whole, so agent-tree.mjs itself refuses every
   form but rebase|continue <own tree> in a worker run (workerRefusal, TW_WORKER_RUN). Refused in the git
   reads too (T-4404, also as abbreviations and with quotes inside): -O / --open-files-in-pager (runs a program),
@@ -133,7 +133,8 @@ def settings(tree=None):
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % twpaths.maps().as_posix(),
             ],
-            "deny": agy_session.backstop_rules(agent_tree=False) + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
+            "deny": agy_session.backstop_rules(agent_tree=False, ops_run=worker_allowlist.BENCH_HOLD)
+                    + git_rm_guard.agy_deny_rules() + [r"command(regex:cargo( .*)?)"]
                     + worker_allowlist.agy_deny()
                     + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },

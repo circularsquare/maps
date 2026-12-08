@@ -9,10 +9,10 @@ export const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+$/, '');
 export const TREE_NAME = TREE === MAPS ? null : basename(TREE);
 export const NOISY_OTHERS = 4;
 
-/** --baseline replaces master's stored numbers, which every tree's run is diffed against: the main tree's only */
-export function refuseBaselineInTree(baseline) {
-  if (!TREE_NAME || !baseline) return;
-  console.error('REFUSED in tree ' + TREE_NAME + ': --baseline is the orchestrator\'s, on master');
+/** `asked` (--baseline, published) sets the stored numbers every tree's run is judged against: the main tree's only */
+export function refuseReferenceInTree(asked) {
+  if (!TREE_NAME || !asked) return;
+  console.error('REFUSED in tree ' + TREE_NAME + ': ' + asked + ' is the orchestrator\'s, on master');
   process.exit(2);
 }
 
