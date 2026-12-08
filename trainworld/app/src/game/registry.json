@@ -35738,6 +35738,10 @@
       {
         "name": "Karakul",
         "regionName": "Karakul region"
+      },
+      {
+        "name": "Cebu City",
+        "regionName": "Cebu City region"
       }
     ],
     "rule": {
@@ -77414,31 +77418,6 @@
       "place": 4504,
       "country": "PH",
       "localTrips": 276472.0,
-      "realm": "visayas"
-    },
-    {
-      "id": "ceb",
-      "name": "Cebu City",
-      "origin": {
-        "lon": 123.8849,
-        "lat": 10.2885
-      },
-      "center": [
-        123.8849,
-        10.2885
-      ],
-      "zoom": 11.2,
-      "utcOffset": 8,
-      "market": -1,
-      "box": [
-        123.331,
-        9.408,
-        124.093,
-        11.006
-      ],
-      "place": 4509,
-      "country": "PH",
-      "localTrips": 10123724.0,
       "realm": "visayas"
     },
     {
@@ -160818,6 +160797,29 @@
       "country": "ES",
       "realm": "iberia",
       "localTrips": 17343703.0
+    },
+    {
+      "id": "ceb",
+      "name": "Cebu City",
+      "origin": {
+        "lon": 123.8849,
+        "lat": 10.2885
+      },
+      "center": [
+        123.8849,
+        10.2885
+      ],
+      "zoom": 11.2,
+      "utcOffset": 8,
+      "market": -1,
+      "box": [
+        123.454,
+        9.815,
+        124.093,
+        11.082
+      ],
+      "place": 8930,
+      "country": "PH"
     }
   ]
 }
