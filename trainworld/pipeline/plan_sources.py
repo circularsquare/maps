@@ -505,6 +505,11 @@ def left_out(iso, g):
     return bool(g.intersects(held)) and g.intersection(held).area > share * g.area
 
 
+def taken_by_other(iso):
+    """Whether another country takes the units of `iso` it holds on the ground (DE_FACTO_TAKE)."""
+    return any(iso in v for v in DE_FACTO_TAKE.values())
+
+
 def taken_units(st, iso):
     """Copies, as `iso`'s, of the plan state's units of the countries DE_FACTO_TAKE names for it that de_facto
     gives to another side (T-2344)."""
@@ -663,38 +668,46 @@ def far_parts(g, pop=None):
 def gb_units(meta, iso, adm):
     """[(shapeID, name, Mollweide geometry)] of a geoBoundaries level: each unit on its own side of
     the de facto lines (de_facto), and the country's land the file leaves out (Qingdao's and Nanshan's
-    old centres in China's ADM3) added to the unit it shares the longest border with. Cached beside
-    the file."""
+    old centres in China's ADM3) added to the unit it shares the longest border with; after them, as
+    drawn, the units de_facto gives a side that takes them (DE_FACTO_TAKE), so the state holds them for
+    taken_units (T-5776: Crimea's councils, which Russia's rows hold). Cached beside the file."""
     r = gb_level(meta, iso, adm)
     path = fetch(f"{iso}_{adm}.geojson", r["simplifiedGeometryGeoJSON"], "geoboundaries")
-    cache = path.with_suffix(f".{GB_CACHE}{'s2' if iso in GB_SPLIT_FAR else ''}.pkl")
+    cache = path.with_suffix(f".{GB_CACHE}{'s2' if iso in GB_SPLIT_FAR else ''}{'t' if taken_by_other(iso) else ''}.pkl")
     # a newer NE_REPLACE outline on one of its de facto sides (or its own) redraws its units' lines too (T-4364)
     stamp = max([p.stat().st_mtime for c, p in NE_REPLACE.items() if p.exists() and (c == iso or c in DE_FACTO.get(iso, {}))],
                 default=0.0)
     if cache.exists() and cache.stat().st_mtime >= max(path.stat().st_mtime, stamp):
         return absorb(iso, pickle.loads(cache.read_bytes()))
-    gj = json.loads(path.read_text(encoding="utf-8"))
-    out = []
-    pop = Pop() if iso in GB_SPLIT_FAR else None
-    for f in gj["features"]:
-        p = f["properties"]
-        if f["geometry"] is None:
-            continue
-        g = polygonal(to_moll(shape(f["geometry"])))
-        b = g.bounds
-        if g.is_empty or b[2] - b[0] > 2.0e7:  # wrapped across the antimeridian; far from any metro
-            continue
-        g = de_facto(iso, g)
-        if g is None or g.is_empty:
-            continue
-        uid = p.get("shapeID") or f"{iso}-{adm}-{len(out)}"
-        for k, piece in enumerate(far_parts(g, pop) if pop is not None else [g]):
-            out.append((uid if k == 0 else f"{uid}~{k}", p.get("shapeName") or "", piece))
-    out = fill_gaps(iso, out)
+    own, given = gb_read(iso, path, Pop() if iso in GB_SPLIT_FAR else None)
+    # the given units lie on the other side's land, so the gaps of this side's own land are filled without them
+    out = fill_gaps(iso, own) + (given if taken_by_other(iso) else [])
     tmp = cache.with_suffix(".part")
     tmp.write_bytes(pickle.dumps(out))
     os.replace(tmp, cache)
     return absorb(iso, out)
+
+
+def gb_read(iso, path, pop=None, skip=()):
+    """([(shapeID, name, Mollweide geometry)] on the de facto lines, [the same, as drawn, of the units de_facto
+    gives another side]) of a geoBoundaries file, with GB_SPLIT_FAR's far parts apart (`pop`: a Pop, for those);
+    features whose shapeID is in `skip` left out unread (not in GB_SPLIT_FAR's files)."""
+    gj = json.loads(path.read_text(encoding="utf-8"))
+    own, given = [], []
+    for f in gj["features"]:
+        if f["geometry"] is None or (iso not in GB_SPLIT_FAR and f["properties"].get("shapeID") in skip):
+            continue
+        g = polygonal(to_moll(shape(f["geometry"])))
+        if g.is_empty or g.bounds[2] - g.bounds[0] > 2.0e7:  # wrapped across the antimeridian; far from any metro
+            continue
+        cut = de_facto(iso, g)
+        if cut is not None and cut.is_empty:
+            continue
+        to, g = (given, g) if cut is None else (own, cut)
+        uid = f["properties"].get("shapeID") or f"{iso}-{path.stem.split('_')[-1]}-{len(own) + len(given)}"
+        for k, piece in enumerate(far_parts(g, pop) if iso in GB_SPLIT_FAR else [g]):
+            to.append((uid if k == 0 else f"{uid}~{k}", f["properties"].get("shapeName") or "", piece))
+    return own, given
 
 
 def gb_file_units(iso, adm, pop=None, skip=(), url=None):
@@ -703,23 +716,9 @@ def gb_file_units(iso, adm, pop=None, skip=(), url=None):
     Canada's ADM3, T-1239) or its cache; features whose shapeID is in `skip` left out unread (not in GB_SPLIT_FAR's
     files)."""
     path = fetch(f"{iso}_{adm}.geojson", url, "geoboundaries") if url else RAW / "geoboundaries" / f"{iso}_{adm}.geojson"
-    gj = json.loads(path.read_text(encoding="utf-8"))
     if iso in GB_SPLIT_FAR and pop is None:
         pop = Pop()
-    out = []
-    for f in gj["features"]:
-        if f["geometry"] is None or (iso not in GB_SPLIT_FAR and f["properties"].get("shapeID") in skip):
-            continue
-        g = polygonal(to_moll(shape(f["geometry"])))
-        if g.is_empty or g.bounds[2] - g.bounds[0] > 2.0e7:
-            continue
-        g = de_facto(iso, g)
-        if g is None or g.is_empty:
-            continue
-        uid = f["properties"].get("shapeID") or f"{iso}-{adm}-{len(out)}"
-        for k, piece in enumerate(far_parts(g, pop) if iso in GB_SPLIT_FAR else [g]):
-            out.append((uid if k == 0 else f"{uid}~{k}", f["properties"].get("shapeName") or "", piece))
-    return out
+    return gb_read(iso, path, pop, skip)[0]
 
 
 def state_lost(st, iso, have, pop=None):
@@ -760,7 +759,11 @@ def state_units(iso):
     de facto lines): the units a `plan_units` rule zones on (T-1191), so its rows build on them too
     (T-1239: Canada's geoBoundaries read afresh puts the Great Lakes into shore units, and fill_gaps
     on it took over 90 minutes a row)."""
-    st = load_state()
+    return units_of_state(load_state(), iso)
+
+
+def units_of_state(st, iso, lost=True):
+    """state_units of plan state `st`; `lost` False: without state_lost's units from the file."""
     out = []
     for u in st["units"]:
         if u.iso == iso:
@@ -769,8 +772,29 @@ def state_units(iso):
                 out.append((u.id, u.name, g))
     # the lost units after ABSORB: another unit in its list moves its Voronoi ties (STRtree order), and so the
     # shipped units' desert pieces (22 km2 between Kharga and Paris, T-3660)
-    out = absorb(iso, out) + state_lost(st, iso, out) + [(u.id, u.name, u.geom) for u in taken_units(st, iso)]
+    out = absorb(iso, out) + (state_lost(st, iso, out) if lost else []) + [
+        (u.id, u.name, u.geom) for u in taken_units(st, iso)]
     return corridor_units(iso, out)[0]
+
+
+def unresolved(st, isos=None):
+    """{iso: [unit ids]} the plan's rows hold of a `plan_units` country (its rows build on state_units) that plan state
+    `st` itself does not give, state_lost's rescue from the file not counted, as a fresh state is the one it stands in
+    for (T-5776: a rebuilt state lost Crimea's councils and 28 first-level units shipped rows hold); `isos`: only those
+    countries. Other countries' rows build on their files read afresh (osm_units.gb_source), not on the state."""
+    held = collections.defaultdict(set)
+    if not OUT.exists():
+        return {}
+    for r in json.loads(OUT.read_text(encoding="utf-8"))["metros"]:
+        for iso, ids in (r.get("units") or {}).items():
+            if ZONE_RULES.get(iso, {}).get("plan_units") and (isos is None or iso in isos):
+                held[iso] |= set(ids)
+    out = {}
+    for iso in sorted(held):
+        lack = held[iso] - {uid for uid, _, _ in units_of_state(st, iso, lost=False)}
+        if lack:
+            out[iso] = sorted(lack)
+    return out
 
 
 def corridor_units(iso, units):
@@ -926,33 +950,69 @@ def country_units(iso, meta, nuts, pop, need, whole=None):
             r = np.array([u[2].representative_point().coords[0] for u in lv])
             shapely.prepare(g)
             return [lv[k] for k in np.nonzero(contains_xy(g, r[:, 0], r[:, 1]))[0]]
+
+        def take(lvs, dec):
+            """(units, their levels) of `lvs` ({level: units}): each first-level unit's own at its level in `dec`
+            ({first-level id: level}, the chosen level where absent), then T-2695's."""
+            out, at = [], []
+            for top in lvs["ADM1"]:
+                a = dec.get(top[0], chosen)
+                got = [top] if a == "ADM1" else reps_in(lvs[a], top[2])
+                out += got
+                at += [a] * len(got)
+            # T-2695: a unit whose representative point lies in no first-level unit (a coastal unit against a
+            # simplified first-level coast) was in no unit: Avellaneda, Ushuaia and 11 of Buenos Aires's comunas,
+            # Brazil's Guaruja. Each unit of the chosen level that the units taken leave half of is taken too
+            ids, tree = {u[0] for u in out}, STRtree([u[2] for u in out])
+            for u in lvs[chosen]:
+                if u[0] in ids:
+                    continue
+                near = tree.query(u[2], predicate="intersects")
+                if not len(near) or u[2].difference(union_all([out[i][2] for i in near])).area >= 0.5 * u[2].area:
+                    out.append(u)
+                    at.append(chosen)
+            return out, at
         # where the chosen level misses part of a first-level unit (Moscow has no ADM2 in
         # geoBoundaries), that unit takes the finest level covering 90% of its people
         raw, own, filled = [], [], 0
         if coarse and coarse[0] == "ADM1":
-            l1 = labs["ADM1"]
-            tot1 = np.bincount(l1[l1 >= 0], weights=p[l1 >= 0], minlength=len(levels["ADM1"]))
-            finer = [a for a in adms if a >= chosen][:1] + [a for a in reversed(coarse)]
-            for k, top in enumerate(levels["ADM1"]):
-                for a in finer:
-                    m = (l1 == k) & (labs[a] >= 0)
-                    if a == "ADM1" or p[m].sum() >= 0.9 * tot1[k]:
-                        got = [top] if a == "ADM1" else reps_in(levels[a], top[2])
-                        raw += got
-                        own += [a] * len(got)
-                        filled += len(got) if a != chosen else 0
-                        break
-            # T-2695: a unit whose representative point lies in no first-level unit (a coastal unit against a
-            # simplified first-level coast) was in no unit: Avellaneda, Ushuaia and 11 of Buenos Aires's comunas,
-            # Brazil's Guaruja. Each unit of the chosen level that the units taken leave half of is taken too
-            taken_ids, tree = {u[0] for u in raw}, STRtree([u[2] for u in raw])
-            for u in levels[chosen]:
-                if u[0] in taken_ids:
-                    continue
-                near = tree.query(u[2], predicate="intersects")
-                if not len(near) or u[2].difference(union_all([raw[i][2] for i in near])).area >= 0.5 * u[2].area:
-                    raw.append(u)
-                    own.append(chosen)
+            # T-5776: decided on the units as each file draws them: the land fill_gaps glues on would pass a level that
+            # leaves a first-level unit out (Uruguay's departments glued onto Tambores, Moscow city onto Naro-Fominsky)
+            # and stay glued to a neighbour of a unit taken whole
+            drawn, given = {}, set()
+            for a in [a for a in adms if a <= chosen]:
+                mine, gv = gb_read(iso, RAW / "geoboundaries" / f"{iso}_{a}.geojson", pop)
+                gv = gv if taken_by_other(iso) else []
+                given |= {u[0] for u in gv}
+                drawn[a] = mine + gv
+            dlab = {a: assign_pixels(lv, x, y, p) for a, lv in drawn.items()}
+            l1 = dlab["ADM1"]
+            tot1 = np.bincount(l1[l1 >= 0], weights=p[l1 >= 0], minlength=len(drawn["ADM1"]))
+            dec = {}
+            for k, top in enumerate(drawn["ADM1"]):
+                dec[top[0]] = next(a for a in [chosen] + coarse[::-1]
+                                   if a == "ADM1" or p[(l1 == k) & (dlab[a] >= 0)].sum() >= 0.9 * tot1[k])
+            if all(a == chosen for a in dec.values()):  # the cached glued units, as they are
+                raw, own = take(levels, dec)
+            else:  # the units taken glued once, together, so no glue lies under a unit taken whole
+                raw, own = take(drawn, dec)
+                # where two files draw the same land, the finer file's unit holds it (Saudi Arabia's ADM2 file draws
+                # 39,666 km2 of the Eastern Region's desert in Najran's Sharurah)
+                tree = STRtree([u[2] for u in raw])
+                for k, (uid, nm, g) in enumerate(raw):
+                    over = [raw[j][2] for j in tree.query(g, predicate="intersects") if own[j] > own[k]]
+                    if over:
+                        raw[k] = (uid, nm, polygonal(g.difference(union_all(over))))
+                own = [a for a, u in zip(own, raw) if not u[2].is_empty]
+                raw = [u for u in raw if not u[2].is_empty]
+                mine = [k for k, u in enumerate(raw) if u[0] not in given]
+                for k, u in zip(mine, fill_gaps(iso, [raw[k] for k in mine])):
+                    raw[k] = u
+                # ABSORB after the gap fill, as gb_units: its desert beyond reach stays in no unit (T-2965)
+                at = {u[0]: a for u, a in zip(raw, own)}
+                raw = absorb(iso, raw)
+                own = [at[u[0]] for u in raw]
+                filled = sum(a != chosen for a in own)
         else:
             raw, own = list(levels[chosen]), [chosen] * len(levels[chosen])
         # parents: the coarser levels' units holding each unit's representative point

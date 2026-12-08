@@ -126,6 +126,7 @@ from plan_sources import (  # noqa: E402
     to_ll as to_ll,
     to_moll as to_moll,
     ucdb as ucdb,
+    unresolved as unresolved,
 )
 from plan_zones import (  # noqa: E402
     FAR_SHARE as FAR_SHARE,
@@ -955,6 +956,10 @@ def main(argv):
         st["pop"] = Pop()
     else:
         st = build()
+        lack = unresolved(st)
+        if lack:
+            raise SystemExit("state.pkl not written: rows hold units this state lacks (T-5776): " + "; ".join(
+                f"{iso} {len(ids)} ({', '.join(ids[:5])}{' ...' if len(ids) > 5 else ''})" for iso, ids in lack.items()))
         WORK.mkdir(parents=True, exist_ok=True)
         cache.write_bytes(pickle.dumps({k: v for k, v in st.items() if k != "pop"}))
     if argv and argv[0] == "row":

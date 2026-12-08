@@ -439,14 +439,17 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   - **Units.** NUTS-3 2024 in Europe, ITL3 in the UK, Census 2020 counties in the US and Puerto
     Rico; elsewhere geoBoundaries gbOpen at the finest
     of ADM2-4 where the median person's unit holds 20,000 people or more. A first-level unit that
-    level misses a tenth of the people of takes the finest level covering it (Moscow). A unit of the chosen level that
+    level misses a tenth of the people of takes the finest level covering it (Moscow), decided on the units as the
+    files draw them; a country with such a unit then has its land no unit covers added once, to the units taken
+    together, so none of a neighbour's added land lies under it (T-5776: Uruguay's departments). A unit of the chosen level that
     the units taken leave half of is taken too (a coastal unit whose point lies outside the simplified first-level
     coast: Buenos Aires's comunas, T-2695). Units a file draws round its others (Egypt's "Zemam Out", each
     governorate's desert outside its farmland) are split among them, each piece within 40 km of one to the nearest,
     the desert beyond in no unit (`ABSORB`, T-2965). No
     geoBoundaries at all: the territory whole (Hong Kong, Macau). Zones take units on the de facto lines: a unit
-    held by another side goes to it (`DE_FACTO_TAKE`, Crimea to Russia) or is left out (`LEFT_OUT`, occupied
-    Ukraine; docs/zones.md 2). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
+    held by another side goes to it (`DE_FACTO_TAKE`, Crimea to Russia: the plan state keeps such units as drawn,
+    under the file's country) or is left out (`LEFT_OUT`, occupied Ukraine; docs/zones.md 2). `world_plan.py
+    --fresh` refuses to write a state that lacks a unit a `plan_units` country's rows hold (T-5776). A line drawn from a file (`LINES`: Israel and Palestine on COD-AB's Green Line) bounds
     the built outlines themselves (`osm_units.line_cut`), since a build's outline is OSM's relations, not the extent.
   - **Extent.** A unit is in when half its people live in the metro's area, the larger share
     winning. A unit with half its people in an existing pack is taken, and an extent is cut along

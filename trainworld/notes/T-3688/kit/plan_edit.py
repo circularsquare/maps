@@ -20,7 +20,7 @@ planned, and zone-names.json entries. One JSON spec a task:
 Waves: a row that takes units from another row is built after it (a build cuts every pack outline on disk out
 of its own, osm_units.cut_packs, so a taker built first would lose the moved units to the giver's old outline);
 retired rows give nothing, since their files leave data/packs before the builds. People are the plan state's
-unit people (data/work/worldplan/state.pkl), bbox and extracts as world_plan's own joined rows (T-3287). A touched
+unit people (data/built/worldplan/state.pkl), bbox and extracts as world_plan's own joined rows (T-3287). A touched
 row whose origin lies off its land and on another country's or nearer another row's units gets a new one
 (moved_origin; "set" may give it).
 """
@@ -39,8 +39,8 @@ sys.path.insert(0, os.path.join(TW, "pipeline"))
 import shared_lock  # noqa: E402
 
 PLAN = os.path.join(TW, "pipeline", "world_plan.json")
-EXT = os.path.join(TW, "data", "work", "worldplan", "extents.geojson")
-STATE = os.path.join(TW, "data", "work", "worldplan", "state.pkl")
+EXT = os.path.join(TW, "data", "built", "worldplan", "extents.geojson")
+STATE = os.path.join(TW, "data", "built", "worldplan", "state.pkl")
 NAMES = os.path.join(TW, "app", "src", "game", "zone-names.json")
 PACKS = os.path.join(TW, "data", "packs")
 TOUCH_M = 500.0  # units this close are one piece (world_plan.TOUCH_M)
