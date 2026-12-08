@@ -137,7 +137,7 @@ fn t5414_cycle_invariants() {
     a.auto_turnbacks = false;
     let m = double_at(&mut a, 0.0);
     assert_ne!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "refused: no turn");
-    assert!(a.issues().contains("NoWayBack"), "{}", a.issues());
+    assert!(a.issues().contains("NeedCrossovers"), "{}", a.issues());
     a.set_auto_crossovers(true);
     assert_eq!(a.set_line_with_trains(0, &m, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(0) && a.w.net.check_line(0).is_ok());

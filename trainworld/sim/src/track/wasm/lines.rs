@@ -39,25 +39,12 @@ impl TrackApi {
     /// Add a line with a whole-line fleet at each demand level.
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
-        let make_data = |net: &Network, stops: Vec<u32>, path: Vec<PathEntry>, name: String| {
-            let runs = crate::track::runs::autofill_with_path(net, &[vec![], vec![]], &stops, false, (!path.is_empty()).then_some(path.as_slice()));
-            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
-            // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
-            d.x = Extra::of_high(&d);
-            d
-        };
-        let Some((stops, path)) = edited_stops(&self.w.net, stops, false, StopRules::NONE) else {
-            let cand = make_data(&self.w.net, distinct_stops(stops), vec![], name);
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, allow_dup: false });
-            if let Some(code) = self.finish_placer(id, outcome) {
-                return code;
-            }
-            return self.no_route(id, stops);
-        };
-        let mut d = make_data(&self.w.net, stops, path, name);
-        settle_on_path(&self.w.net, id, &mut d);
-        label_new_loop(&self.w.net, id, &mut d);
-        self.run_line_or_offer(id, d, None, None)
+        let (order, hint) = edited_stops(&self.w.net, stops, false, StopRules::NONE).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
+        let runs = crate::track::runs::autofill_with_path(&self.w.net, &[vec![], vec![]], &order, false, hint.as_deref());
+        let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if order.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops: order, path: vec![], dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![], back: None };
+        // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
+        d.x = Extra::of_high(&d);
+        self.commit_stop_edit(id, d, false, Some(stops))
     }
     /// Change a line's stops, keeping everything else; the path is found again.
     pub fn set_stops(&mut self, id: u32, stops: &[u32]) -> u32 {
@@ -65,18 +52,12 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let edited = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules(id));
-        let (order, hint) = match edited {
-            Some((s, p)) => (s, Some(p)),
-            None => (distinct_stops(stops), None),
-        };
-        let old_runs = if d.exact { [vec![], vec![]] } else { d.runs.clone() };
+        let (order, hint) = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules(id)).map_or_else(|| (distinct_stops(stops), None), |(s, p)| (s, Some(p)));
+        let exact = d.exact;
+        let old_runs = if exact { [vec![], vec![]] } else { d.runs.clone() };
         d.runs = crate::track::runs::autofill_with_path(&self.w.net, &old_runs, &order, d.one_way, hint.as_deref());
-        let r = match self.commit_runs(id, d.runs, vec![], crossovers::EditKind::Add, false, super::platforms::Commit::Real) {
-            Ok(code) => code,
-            Err(_) => self.no_route(id, stops),
-        };
-        if r == 0 && d.exact {
+        let r = self.commit_stop_edit(id, d, false, Some(stops));
+        if r == 0 && exact {
             if let Some(mut ld) = self.w.net.line_data(id) {
                 for run in &mut ld.runs {
                     for s in run {
@@ -97,20 +78,9 @@ impl TrackApi {
             return self.refuse(Issue::LinePath { line: id });
         }
         d.hand = true;
-        if let Some((order, path)) = edited_stops(&self.w.net, stops, true, d.rules(id)) {
-            d.runs = crate::track::runs::autofill_with_path(&self.w.net, &d.runs, &order, d.one_way, Some(&path));
-            d.path = path;
-            d.back = None;
-            settle_on_path(&self.w.net, id, &mut d);
-            label_new_loop(&self.w.net, id, &mut d);
-            return self.run_line_turnbacks_inner(id, d, vec![], true);
-        }
-        d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, stops, d.one_way);
-        let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, allow_dup: true });
-        if let Some(code) = self.finish_placer(id, outcome) {
-            return code;
-        }
-        self.no_route(id, stops)
+        let (order, hint) = edited_stops(&self.w.net, stops, true, d.rules(id)).map_or_else(|| (stops.to_vec(), None), |(s, p)| (s, Some(p)));
+        d.runs = crate::track::runs::autofill_with_path(&self.w.net, &d.runs, &order, d.one_way, hint.as_deref());
+        self.commit_stop_edit(id, d, true, Some(stops))
     }
     /// T-2895: back to the game's own order. An open line's stops, each station once, go in again
     /// one at a time as clicks would add them, and that order is taken when its route costs less
@@ -141,11 +111,8 @@ impl TrackApi {
             };
             if let Some((order, hint)) = new_order {
                 d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &order, d.one_way, hint.as_deref());
-                if let Some(p) = hint {
-                    d.path = p;
-                }
-                d.back = None;
             }
+            return self.commit_stop_edit(id, d, false, None);
         }
         settle_on_path(&self.w.net, id, &mut d);
         self.run_line_turnbacks(id, d)
@@ -1032,7 +999,7 @@ impl TrackApi {
             if let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) {
                 let mut cand = d;
                 cand.runs = crate::track::runs::autofill(&self.w.net, &cand.runs, &stops, cand.one_way);
-                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, allow_dup: false });
+                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, allow_dup: false });
                 if let Some(code) = self.finish_placer(id, outcome) {
                     return code;
                 }
@@ -1068,35 +1035,12 @@ impl TrackApi {
         }
     }
 
-    /// T-3975: run a rail line edit via `run_line_turnbacks`; if it fails with `OneTrackStop` or `NoWayBack`,
-    /// try planning crossovers before returning the original refusal.
-    pub(super) fn run_line_or_offer(&mut self, id: u32, d: LineData, pick: Option<(u32, u8, u8)>, force: Option<(u32, bool)>) -> u32 {
-        self.run_line_or_offer_pre(id, d, pick, None, force, vec![])
-    }
-
-    /// T-5140: `run_line_or_offer` with prerequisite flexible track-way ops (`pre_ops`) committed atomically.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn run_line_or_offer_pre(&mut self, id: u32, d: LineData, pick: Option<(u32, u8, u8)>, req_side: Option<(u32, u8)>, force: Option<(u32, bool)>, pre_ops: Vec<Op>) -> u32 {
-        let d_backup = d.clone();
-        let r = self.run_line_turnbacks_pre(id, d, pre_ops.clone());
-        if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
-            let pre_inv = if pre_ops.is_empty() {
-                None
-            } else {
-                self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
-            };
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, req_side, force, allow_dup: false });
-            if let Some(offer) = self.crossover_offer.as_mut() {
-                offer.pre_ops = pre_ops;
-            }
-            if let Some(inv) = pre_inv {
-                self.w.unsketch(inv);
-            }
-            if let Some(code) = self.finish_placer(id, outcome) {
-                return code;
-            }
+    fn commit_stop_edit(&mut self, id: u32, d: LineData, allow_dup: bool, stops: Option<&[u32]>) -> u32 {
+        match self.commit_line(id, d, vec![], crossovers::EditKind::Add, allow_dup, super::platforms::Commit::Real) {
+            Ok(code) => code,
+            Err(super::platforms::PlatReach::NoRoom(from, to)) => self.refuse(Issue::NoRoomForCrossovers { line: id, from, to }),
+            Err(_) => if let Some(s) = stops { self.no_route(id, s) } else { self.refuse(Issue::LinePath { line: id }) },
         }
-        r
     }
 
     /// T-3889: the refusal for `stops` that have no route as line `id`'s: `TramTrack` where they are
@@ -1107,6 +1051,9 @@ impl TrackApi {
         let kept_off = !net.stops_tram(stops) && stops.first().is_some_and(|&a| stops[1..].iter().any(|&b| net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)));
         if kept_off {
             return self.refuse(Issue::TramTrack { line: id });
+        }
+        if stops.len() >= 2 && self.w.net.route(stops, StopRules::NONE).is_some() {
+            return self.refuse(Issue::NoWayBack { line: id });
         }
         if stops.len() >= 2 && stops[1..].iter().any(|&b| self.one_way_blocks(&[stops[0]], b)) {
             return self.refuse(Issue::OneWayReach { line: id });

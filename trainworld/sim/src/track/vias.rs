@@ -235,6 +235,7 @@ impl Network {
                     (0..n_hops)
                         .filter(|&k| pair(k) == (b, a))
                         .min_by_key(|&k| k.abs_diff(mirror))
+                        .or_else(|| (0..n_hops).filter(|&k| pair(k) == (a, b)).min_by_key(|&k| k.abs_diff(mirror)))
                         .or_else(|| {
                             (mirror < n_hops && {
                                 let (p0, p1) = pair(mirror);

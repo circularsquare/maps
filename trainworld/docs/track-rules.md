@@ -89,7 +89,7 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 |---|---|---|---|---|
 | R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. | rule | `net/cycle.rs` `CycleRuns`; `(target: T-5484)` one list | I1, I2 |
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
-| R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `(target: T-5472)`; today `net/cycle.rs` `route_cycle` | I1 |
+| R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` (open lines); loops `(target: T-5667)` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
 | R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected. | rule | `runs.rs` `is_pinned` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |

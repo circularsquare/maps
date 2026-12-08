@@ -183,3 +183,76 @@ fn a_loop_that_only_goes_out_and_back_ends_where_it_turns() {
     assert_eq!(api.set_stops(id, &[a, m, k, m, a]), 0, "{}", api.issues());
     assert_eq!((api.w.net.line_stops(id), api.line_loop(id)), (&[a, m, k, m, a][..], 2));
 }
+
+/// T-5661: an open simple line on double track with stub ends routes through `CycleInput::route` and stores its
+/// closing return in `line_back`; undo restores the old line record.
+#[test]
+fn open_simple_add_stop_stores_cycle_return_and_undoes() {
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.west, s.mid], 6, 4, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", s.a.issues());
+    let before = s.a.w.net.line_data(id).unwrap();
+    assert_eq!(s.a.add_stop(id, s.east), 0, "{}", s.a.issues());
+    let back = s.a.w.net.line_back[id as usize].as_ref().expect("add_stop stores return");
+    assert_eq!(s.a.w.net.cycle_gap(&[s.a.w.net.line_path(id), &back.path]), None);
+    assert_eq!(back.path.len(), 6, "straight return west through Mid, not a detour");
+    assert!(s.a.w.net.path_reversals(&back.path).is_empty());
+    let ld = s.a.w.net.line_data(id).unwrap();
+    let routed = crate::track::net::CycleInput::route(&s.a.w.net, id, &ld).expect("cycle route");
+    assert_eq!(back.path, routed[1]);
+    assert_eq!(s.a.undo(), 0);
+    assert_eq!(s.a.w.net.line_data(id), Some(before));
+}
+
+/// T-5661: `CycleInput::apply_runs` stores `None` (not a Broken return) when run 1 does not join run 0.
+#[test]
+fn apply_runs_drops_non_joining_return() {
+    let s = crate::track::wasm::test_util::scenes::double_line();
+    let mut ld = s.a.w.net.line_data(s.line).unwrap();
+    let p0 = ld.path.clone();
+    // Run 1 = run 0's own path (eastbound again): does not close a cycle with run 0.
+    assert!(s.a.w.net.cycle_gap(&[&p0, &p0]).is_some());
+    let back = crate::track::net::CycleInput::apply_runs(&s.a.w.net, s.line, &mut ld, [p0.clone(), p0]);
+    assert!(back.is_none());
+}
+
+/// T-5661: a platform click on a leg station of a simple open line still puts it in the run along its leg.
+#[test]
+fn platform_click_on_leg_station_of_simple_line_puts_it_in_its_leg_run() {
+    use crate::track::wasm::test_util::{at_node, ends, free, node_near};
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    let j0 = s.east_end;
+    assert_eq!(s.a.add_route(&ends(free(5000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", s.a.issues());
+    let j1 = node_near(&s.a, 5000.0, 0.0);
+    for y in [40.0, -40.0] {
+        assert_eq!(s.a.add_route(&ends(at_node(&s.a, j0), at_node(&s.a, j1)), &[4000.0, y, 0.0, 0.0], 1, false), 0, "{}", s.a.issues());
+    }
+    let legs: Vec<u32> = (0..s.a.w.net.edge_count() as u32)
+        .filter(|&e| s.a.w.net.edge_ok(e) && s.a.w.net.edge_tracks[e as usize] == 1 && (s.a.w.net.edge_a[e as usize] == j0 || s.a.w.net.edge_b[e as usize] == j0))
+        .collect();
+    assert_eq!(legs.len(), 2);
+    for (i, &e) in legs.iter().enumerate() {
+        let east_is_1 = s.a.w.net.node_x[s.a.w.net.edge_a[e as usize] as usize] < s.a.w.net.node_x[s.a.w.net.edge_b[e as usize] as usize];
+        let want_east = i == 0;
+        let way = if east_is_1 == want_east { 1 } else { 2 };
+        assert_eq!(s.a.set_edge_oneway(e, way), 0, "{}", s.a.issues());
+    }
+    let far_e = crate::track::wasm::test_util::scenes::piece_near(&s.a, 5500.0, 0.0);
+    let (far_s, _) = s.a.w.net.project(far_e, 5500.0, 0.0);
+    let (fx, fy, _) = crate::track::geom::pos_at(s.a.w.net.edge_pieces(far_e), far_s);
+    assert_eq!(s.a.add_station(2, far_e, fx, fy, 120, "Far".into()), 0, "{}", s.a.issues());
+    let far = node_near(&s.a, fx, fy);
+    let west_leg = legs[1];
+    let (ls, _) = s.a.w.net.project(west_leg, 4000.0, 0.0);
+    let (lx, ly, _) = crate::track::geom::pos_at(s.a.w.net.edge_pieces(west_leg), ls);
+    assert_eq!(s.a.add_station(2, west_leg, lx, ly, 120, "Leg".into()), 0, "{}", s.a.issues());
+    let leg_st = node_near(&s.a, lx, ly);
+    let id = s.a.new_line_id();
+    assert_eq!(s.a.set_line_with_trains(id, &[s.west, far], 6, 4, 2, 30.0, 180.0, 0, 0, "LegL".into()), 0, "{}", s.a.issues());
+    assert_eq!(s.a.platform_stop(id, leg_st, 2, 255), 0, "{}", s.a.issues());
+    let runs = s.a.w.net.line_runs(id);
+    assert!(!runs[0].iter().any(|x| x.node == leg_st), "leg station must not be in eastbound run 0: {runs:?}");
+    assert!(runs[1].iter().any(|x| x.node == leg_st), "leg station must be in westbound run 1: {runs:?}");
+    let back = s.a.w.net.line_back[id as usize].as_ref().expect("stored return");
+    assert_eq!(s.a.w.net.cycle_gap(&[s.a.w.net.line_path(id), &back.path]), None);
+}

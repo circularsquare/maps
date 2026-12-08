@@ -5,7 +5,7 @@ use super::crossovers::{CycleInput, EditKind, PendingLineEdit, PlacerOutcome};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{Arrived, Candidates, PathEntry, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
-use crate::track::runs::{Pin, RunStop, Runs, autofill_with_path, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at, simple_asymmetric};
+use crate::track::runs::{Pin, RunStop, Runs, autofill_with_path, exact_closed, exact_stops_has_new_dup, has_plat, matches_plat, remove_at};
 
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
@@ -363,10 +363,9 @@ fn reach_of(why: Issue) -> PlatReach {
     }
 }
 
-/// T-5416: each of `d`'s runs routed stop to stop on the track there is (no turning moves between the runs, which
-/// `run_line_turnbacks` lays), as master routed a stop edit, each stop on the platform it has (`plats`, so an existing
-/// route stays put; `route_cycle` moves it where that has no route); None where a run has no route or the runs share
-/// no ends. `no_plats`: free to take any platform (scoring a click's candidates).
+/// Per-run stop-to-stop fallback when no cycle closes on existing track: hands `lay_line` / `write_cycle_runs` runs
+/// to lay turnback crossovers for, keeping each stop's platform (`plats`) unless `no_plats` is set.
+/// None where a run has no route or the runs share no ends.
 fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[Vec<PathEntry>; 2]> {
     if d.runs[0].len() < 2 {
         return None;
@@ -413,21 +412,25 @@ pub(super) fn routes_simply(d: &LineData) -> bool {
     !d.exact && (0..2).all(|r| d.runs[r].iter().all(|s| !s.is_pinned() || (s.place.is_none() && !d.runs[1 - r].iter().any(|x| x.serves == s.serves))))
 }
 
-/// A simple line's edit routed stop to stop as before T-5416 (`edited_stops`; `run_line_turnbacks` lays the turnbacks and
-/// finds the return), its runs filled again on that route (a leg's station goes to the run along its leg).
-fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
+/// Order stops and split leg stations into the run along their leg (`edited_stops` + `autofill_with_path`), returning
+/// the updated line and the stop-to-stop path (which open lines discard after splitting).
+pub(super) fn simple_split(net: &Network, id: u32, d: &LineData) -> Option<(LineData, Vec<PathEntry>)> {
     let mut ld = d.clone();
     ld.sync_views(net);
     let (s, p) = super::lines::edited_stops(net, &ld.stops, ld.keeps_order(), ld.rules(id)).filter(|x| !x.1.is_empty())?;
     ld.runs = autofill_with_path(net, &ld.runs, &s, ld.one_way, Some(&p));
+    Some((ld, p))
+}
+
+/// A simple loop's edit routed stop to stop (`simple_split` + `settle_on_path`; loops stay here until T-5667).
+pub(super) fn route_simple(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
+    let (mut ld, p) = simple_split(net, id, d)?;
     ld.path = p;
     super::lines::settle_on_path(net, id, &mut ld);
     ld.back = None;
     Some(ld)
 }
 
-/// `d` routed on the track there is, with its kept return in `d.back`: a simple line stop to stop (`route_simple`, else
-/// each run on its own, else its cycle); a line with Pinned platforms by its cycle first, as its runs are its own.
 /// How often run path `p` reverses between its ends: a turn at either end, once, after it passes its last stop's node or
 /// before it last leaves its first stop's node, is its turnaround there (on to a track end or through a turnback), not
 /// a reversal partway.
@@ -442,6 +445,9 @@ fn mid_run_reversals(net: &Network, p: &[PathEntry]) -> usize {
     rev.len() - at_start as usize - at_end as usize
 }
 
+/// `d` routed on the track there is, with its routed return in `d.back` whenever it closes the cycle with run 0.
+/// Open simple lines split leg stops (`simple_split`), then take the one chain (`CycleInput::route` -> `route_runs`);
+/// closed simple loops keep `route_simple` first until T-5667.
 /// An edit that only moves the line's platforms (the same stops in the same order) never makes it reverse partway along
 /// a run more often than it does now (as `route_search::turned`): a way that turns back at track ends to keep the other
 /// stops' platforms is no route for it, so they move along instead or the edit asks for crossovers. A new stop may need
@@ -450,33 +456,24 @@ fn route_on_track(net: &Network, id: u32, d: &LineData) -> Option<LineData> {
     let turns = |p: &[PathEntry]| mid_run_reversals(net, p);
     let nodes = |runs: &Runs| runs.each_ref().map(|r| r.iter().map(|s| s.node).collect::<Vec<u32>>());
     let moved = net.line_data(id).is_some_and(|o| nodes(&o.runs) == nodes(&d.runs));
-    let now = turns(net.line_path(id)) + net.back_run(id).map_or(0, |b| turns(&b.1));
+    let now = if moved { turns(net.line_path(id)) + net.back_run(id).map_or(0, |b| turns(&b.1)) } else { 0 };
     let fits = |rs: &[Vec<PathEntry>; 2]| !moved || turns(&rs[0]) + turns(&rs[1]) <= now;
-    let cycle = || CycleInput::route(net, id, d).filter(fits);
     let simple = routes_simply(d);
-    if let Some(r) = simple.then(|| route_simple(net, id, d)).flatten().filter(|ld| !moved || turns(&ld.path) <= now) {
-        return Some(r);
+    let is_loop = exact_closed(&d.runs[0]);
+    if simple && is_loop {
+        if let Some(r) = route_simple(net, id, d).filter(|ld| !moved || turns(&ld.path) <= now) {
+            return Some(r);
+        }
     }
-    let runs = if simple {
-        route_runs(net, id, d, false).filter(fits).or_else(cycle)
-    } else {
-        // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
-        cycle().or_else(|| route_runs(net, id, d, false).filter(fits)).or_else(|| route_runs(net, id, d, true).filter(fits))
-    };
+    let split = if simple && !is_loop { simple_split(net, id, d).map(|(ld, _)| ld) } else { None };
+    let base = split.as_ref().unwrap_or(d);
+    // Auto stops held where they are first, then free (notes/T-5416.md §1.5 B5)
+    let runs = CycleInput::route(net, id, base).filter(fits).or_else(|| route_runs(net, id, base, false).filter(fits)).or_else(|| route_runs(net, id, base, true).filter(fits));
     runs.map(|rs| {
-        let mut ld = d.clone();
-        settle_routed(net, id, &mut ld, rs);
+        let mut ld = base.clone();
+        ld.back = CycleInput::apply_runs(net, id, &mut ld, rs);
         ld
     })
-}
-
-/// `d` written on its routed runs `[r0, r1]` (`CycleInput::apply_runs`), setting `d.back`: run 1 kept
-/// as routed where the line's runs are its own (exact, a Pinned return stop, asymmetric), else left to
-/// `run_line_turnbacks` to find, dropping any return run the line had.
-fn settle_routed(net: &Network, id: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) {
-    let back = CycleInput::apply_runs(net, id, d, runs);
-    let keep = back.is_some() && (d.exact || d.runs[1].iter().any(RunStop::is_pinned) || simple_asymmetric(net, &d.runs, &d.path, d.one_way));
-    d.back = if keep { back } else { None };
 }
 
 /// Whether run path `p` passes the station it ends at and comes back to it on the track it passed it on, turning back
@@ -609,8 +606,8 @@ impl TrackApi {
             };
         }
 
-        // EditKind::Add: each run stop to stop on existing track, else its cheapest cycle there; `run_line_turnbacks`
-        // lays the turnbacks and lane changes, and the planner is asked where that meets a one-track stop or no way back.
+        // EditKind::Add: cheapest cycle on existing track (`route_on_track`, falling back to per-run `route_runs`);
+        // `run_line_turnbacks` lays turnbacks and lane changes, and the planner is asked on OneTrackStop / NoWayBack.
         let sketch_pre = |this: &mut Self| if pre_ops.is_empty() { Ok(None) } else { this.w.sketch(Op::Batch(pre_ops.clone()), false).map(Some) };
         let Ok(pre_inv) = sketch_pre(self) else { return Err(PlatReach::NoRoute) };
         let routed_existing = route_on_track(&self.w.net, id, &d).filter(|ld| !runs_turn_back_past_end(&self.w.net, id, ld));
@@ -643,7 +640,7 @@ impl TrackApi {
 
         // Needs crossovers: plan through `plan_crossovers_for_edit_inner` while `pre_ops` is sketched.
         let pre_inv = sketch_pre(self).ok().flatten();
-        let edit = PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, allow_dup };
+        let edit = PendingLineEdit::Line { id, data: d, allow_dup };
         let (outcome, offer_opt) = self.plan_crossovers_for_edit_inner(edit);
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);

@@ -71,7 +71,7 @@ impl TrackApi {
         let rules = d.rules(id);
         out.extend(split_run_hops(net, &d.stops, &d.path, rules));
         if !(closed(&d.stops) && d.one_way) {
-            if let Some((back_stops, back_path)) = net.back_run_with(&d.stops, &d.path, rules, &d.picks) {
+            if let Some((back_stops, back_path)) = net.back_run(id) {
                 out.extend(split_run_hops(net, &back_stops, &back_path, rules.for_run(1)));
             }
         }

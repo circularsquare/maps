@@ -272,9 +272,22 @@ pub fn autofill(net: &Network, old: &Runs, order: &[u32], one_way: bool) -> Runs
 pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: bool, path_hint: Option<&[PathEntry]>) -> Runs {
     let old_closed = exact_closed(&old[0]);
     let new_closed = stops_closed(order);
-    let mut used0 = vec![false; old[0].len()];
-    let mut used1 = vec![false; old[1].len()];
-    let pick_from = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool| -> RunStop {
+    let had_r1 = !old[1].is_empty();
+    let flipped = !old_closed && !new_closed && had_r1 && {
+        let pos: Vec<usize> = old[0].iter().filter_map(|s| order.iter().position(|&x| x == s.serves)).collect();
+        pos.windows(2).filter(|w| w[0] > w[1]).count() > pos.windows(2).filter(|w| w[0] < w[1]).count()
+    };
+    let (old0, old1) = if flipped { (&old[1], &old[0]) } else { (&old[0], &old[1]) };
+    let mut used0 = vec![false; old0.len()];
+    let mut used1 = vec![false; old1.len()];
+    let keep_role = |old_run: &[RunStop], j: usize, new_end: bool| -> RunStop {
+        let mut rs = old_run[j];
+        if !old_closed && !new_closed && !rs.is_pinned() && (j == 0 || j + 1 == old_run.len()) != new_end {
+            (rs.side, rs.place) = (EXACT_ONLY, None);
+        }
+        rs
+    };
+    let pick_from = |old_run: &[RunStop], used: &mut [bool], node: u32, serves: u32, closing_match: bool, new_end: bool| -> RunStop {
         let found = if closing_match {
             let last = old_run.len().saturating_sub(1);
             (!old_run.is_empty() && !used[last] && old_run[last].serves == serves && old_run[last].node == node).then_some(last)
@@ -285,7 +298,7 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
         };
         if let Some(j) = found {
             used[j] = true;
-            old_run[j]
+            keep_role(old_run, j, new_end)
         } else {
             RunStop { node, side: EXACT_ONLY, place: None, pin: Pin::Auto, serves }
         }
@@ -294,14 +307,13 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
     if (one_way && new_closed) || order.len() < 2 {
         let mut r0 = Vec::with_capacity(order.len());
         for (idx, &st) in order.iter().enumerate() {
-            r0.push(pick_from(&old[0], &mut used0, st, st, new_closed && idx + 1 == order.len() && old_closed));
+            r0.push(pick_from(old0, &mut used0, st, st, new_closed && idx + 1 == order.len() && old_closed, idx == 0 || idx + 1 == order.len()));
         }
         return [r0, vec![]];
     }
 
-    let had_r1 = !old[1].is_empty();
-    let in_old_r0 = |st: u32| old[0].iter().any(|s| s.serves == st);
-    let in_old_r1 = |st: u32| old[1].iter().any(|s| s.serves == st);
+    let in_old_r0 = |st: u32| old0.iter().any(|s| s.serves == st);
+    let in_old_r1 = |st: u32| old1.iter().any(|s| s.serves == st);
     let is_end = |st: u32| order.first() == Some(&st) || order.last() == Some(&st);
     // A station stays out of a run only where the player made it a one-way stop (the kept stop is Pinned) or its
     // track forces it now; a split the track forced once is worked out again (notes/T-5416.md §1.2).
@@ -313,8 +325,9 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
     // `way_stops` so each run visits only its reachable leg and gets opposite-leg stand-ins (T-3565, T-3960, T-4748).
     if order.iter().any(|&st| one_way_by_track(net, st)) {
         let mut old_ones: Vec<(u32, u8)> = vec![];
-        for (r, s) in old[0].iter().map(|s| (0, s)).chain(old[1].iter().map(|s| (1, s))) {
-            if s.side < 2 && player_one(&old[r], &old[1 - r], s.serves) && !old_ones.iter().any(|x| x.0 == s.serves) {
+        for (r, s) in old0.iter().map(|s| (0, s)).chain(old1.iter().map(|s| (1, s))) {
+            let (run, other) = if r == 0 { (old0, old1) } else { (old1, old0) };
+            if s.side < 2 && player_one(run, other, s.serves) && !old_ones.iter().any(|x| x.0 == s.serves) {
                 old_ones.push((s.serves, s.side));
             }
         }
@@ -336,7 +349,7 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
             }
         };
         if let Some(path0) = path0_opt {
-            let old_ends = [old[0].first().map(|s| s.serves), old[0].last().map(|s| s.serves)];
+            let old_ends = [old0.first().map(|s| s.serves), old0.last().map(|s| s.serves)];
             let fresh = |st: u32| {
                 let was_in = in_old_r0(st) || in_old_r1(st);
                 let was_end = old_ends[0] == Some(st) || old_ends[1] == Some(st);
@@ -406,12 +419,13 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
                     let r0: Vec<RunStop> = r0_nodes
                         .iter()
                         .enumerate()
-                        .map(|(idx, &n)| pick_from(&old[0], &mut used0, n, serves_of(n), new_closed && idx + 1 == r0_nodes.len() && old_closed))
+                        .map(|(idx, &n)| pick_from(old0, &mut used0, n, serves_of(n), new_closed && idx + 1 == r0_nodes.len() && old_closed, idx == 0 || idx + 1 == r0_nodes.len()))
                         .collect();
                     let r1: Vec<RunStop> = r1_nodes
                         .iter()
                         .rev()
-                        .map(|&n| pick_from(&old[1], &mut used1, n, serves_of(n), false))
+                        .enumerate()
+                        .map(|(idx, &n)| pick_from(old1, &mut used1, n, serves_of(n), false, idx == 0 || idx + 1 == r1_nodes.len()))
                         .collect();
                     return [r0, r1];
                 }
@@ -421,17 +435,17 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
 
     let mut r0 = Vec::with_capacity(order.len());
     for (idx, &st) in order.iter().enumerate() {
-        if player_one(&old[1], &old[0], st) {
+        if player_one(old1, old0, st) {
             continue;
         }
-        r0.push(pick_from(&old[0], &mut used0, st, st, new_closed && idx + 1 == order.len() && old_closed));
+        r0.push(pick_from(old0, &mut used0, st, st, new_closed && idx + 1 == order.len() && old_closed, idx == 0 || idx + 1 == order.len()));
     }
     let mut r1 = Vec::with_capacity(order.len());
-    for &st in order.iter().rev() {
-        if let Some(j) = (0..old[1].len()).find(|&j| !used1[j] && old[1][j].serves == st) {
+    for (idx, &st) in order.iter().rev().enumerate() {
+        if let Some(j) = (0..old1.len()).find(|&j| !used1[j] && old1[j].serves == st) {
             used1[j] = true;
-            r1.push(old[1][j]);
-        } else if player_one(&old[0], &old[1], st) || (had_r1 && in_old_r0(st) && !is_end(st) && one_way_by_track(net, st)) {
+            r1.push(keep_role(old1, j, idx == 0 || idx + 1 == order.len()));
+        } else if player_one(old0, old1, st) || (had_r1 && in_old_r0(st) && !is_end(st) && one_way_by_track(net, st)) {
             continue;
         } else {
             r1.push(RunStop::auto(st));

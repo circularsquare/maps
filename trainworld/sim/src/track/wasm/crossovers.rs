@@ -1856,14 +1856,9 @@ impl TrackApi {
     /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
     /// slower) and stores a detour crossover offer when one fits.
     pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData) -> u32 {
-        self.run_line_turnbacks_pre(id, d, vec![])
-    }
-
-    /// T-5140 / T-5055: `run_line_turnbacks` with prerequisite track-way ops (`pre_ops`) committed atomically in the same undoable batch.
-    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, d: LineData, pre_ops: Vec<Op>) -> u32 {
         let is_rail = d.bus.is_none() && d.ferry.is_none();
         let before_hops = if is_rail { self.snapshot_line_hops(id) } else { HashSet::new() };
-        let r = self.run_line_turnbacks_inner(id, d, pre_ops, false);
+        let r = self.run_line_turnbacks_inner(id, d, vec![], false);
         if r == 0 && is_rail {
             self.check_detour_offer(id, &before_hops);
         }
@@ -2253,9 +2248,6 @@ pub(super) enum PendingLineEdit {
     Line {
         id: u32,
         data: LineData,
-        pick: Option<(u32, u8, u8)>,
-        req_side: Option<(u32, u8)>,
-        force: Option<(u32, bool)>,
         allow_dup: bool,
     },
     Via {
@@ -2364,24 +2356,18 @@ pub(super) enum EditKind {
 /// Build and route `LineData` for `edit` on the current (sketched or live) network using `route_cycle` + `settle_auto`.
 fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData)> {
     match edit {
-        PendingLineEdit::Line { id, data, allow_dup, .. } => {
+        PendingLineEdit::Line { id, data, allow_dup } => {
             let mut d = data.clone();
-            // a simple line routes stop to stop, as its edits do (`run_line_turnbacks` lays its turnbacks); only where
-            // that finds no way (or does not close a strict cycle) is the cycle search taken
             if super::platforms::routes_simply(&d) {
-                d.sync_views(net);
-                if let Some((s, p)) = super::lines::edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id)) {
-                    d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &s, d.one_way, Some(&p));
-                    d.path = p;
-                    super::lines::settle_on_path(net, *id, &mut d);
-                    super::lines::label_new_loop(net, *id, &mut d);
-                    d.back = None;
-                    if !super::platforms::runs_turn_back_past_end(net, *id, &d) {
-                        let strict = !net.cycle_lenient && !net.line_runs_once(*id) && !d.one_way && !super::closed(&d.stops) && !net.path_reversals(&d.path).is_empty();
-                        d.back = if strict { CycleInput::on_track(net, *id, &mut d) } else { None };
-                        return Some((*id, d));
+                if crate::track::runs::exact_closed(&d.runs[0]) {
+                    if let Some(mut ld) = super::platforms::route_simple(net, *id, &d) {
+                        super::lines::label_new_loop(net, *id, &mut ld);
+                        if !super::platforms::runs_turn_back_past_end(net, *id, &ld) {
+                            return Some((*id, ld));
+                        }
                     }
-                    d = data.clone();
+                } else if let Some((ld, _)) = super::platforms::simple_split(net, *id, &d) {
+                    d = ld;
                 }
             }
             let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();

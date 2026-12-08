@@ -114,7 +114,7 @@ impl CycleInput {
     }
 
     /// Settle routed runs `[r0, r1]` onto `d` (any cleared first exact stop, Auto stops, `d.path` and views) and build
-    /// the stored return when run 1 is non-empty.
+    /// the stored return when run 1 is non-empty and closes the cycle with run 0 (`cycle_gap` None).
     pub fn apply_runs(net: &Network, l: u32, d: &mut LineData, runs: [Vec<PathEntry>; 2]) -> Option<RoutedBack> {
         let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]]);
         net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
@@ -125,7 +125,8 @@ impl CycleInput {
         let [r0, r1] = runs;
         d.path = r0;
         d.sync_views(net);
-        (!r1.is_empty()).then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
+        (!r1.is_empty() && net.cycle_gap(&[&d.path, &r1]).is_none())
+            .then(|| RoutedBack { stops: d.routed_back_stops(net, l), path: r1 })
     }
 
     /// Line `l`'s runs as `d` names them, routed as its cheapest cycle on existing track (`route_cycle`); writes nothing.

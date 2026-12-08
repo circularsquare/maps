@@ -297,6 +297,9 @@ fn t4772_a_feeder_deleted_moves_a_line_to_the_platform_it_reaches() {
     let pick = |a: &TrackApi, l: u32| plat_of(&a.w.net,l).iter().find(|p| p.0 == s && p.1 == 0).map(|p| p.2);
     let l1 = line(&mut a, &[w, s, e]);
     let l2 = line(&mut a, &[w, s, e]);
+    assert_eq!(a.platform_stop(l2, s, 0, east as u32), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l2, true), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l2, false), 0, "{}", a.issues());
     assert!(runs(&a, l1) && runs(&a, l2));
     assert_eq!((pick(&a, l1), pick(&a, l2)), (Some(old), Some(east)), "one line on each eastbound platform: {:?} {:?}", plat_of(&a.w.net,l1), plat_of(&a.w.net,l2));
     assert!(a.w.net.line_path(l2).iter().any(|&p| path_edge(p) == feeder), "the second line comes in over the single");
