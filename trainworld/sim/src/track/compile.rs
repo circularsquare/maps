@@ -58,8 +58,6 @@ pub struct Track {
     pub linked: [bool; 2],
     /// T-4826: the ids of its track ends (`TrackRec::end`).
     pub end: [u32; 2],
-    /// T-3973: `TrackRec::only`.
-    pub only: u16,
 }
 
 impl Track {
@@ -69,7 +67,7 @@ impl Track {
     }
 }
 
-const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2], only: 0 };
+const NO_TRACK: Track = Track { piece: u32::MAX, key: 0, way: 0, off: 0.0, partner: None, loose: [false; 2], linked: [false; 2], end: [0; 2] };
 
 /// One track's end at a node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -207,63 +205,6 @@ impl Network {
         let want = if path_dir(p) == 0 { WAY_AB } else { WAY_BA };
         let key = path_key(p);
         self.piece_tracks(path_edge(p)).find(|&t| self.dg.tracks[t.0 as usize].key == key).filter(|t| self.dg.tracks[t.0 as usize].way & want != 0)
-    }
-
-    /// T-3973: set `lines` (line ids) as the `TrackRec::only` that names them; none is 0, any line. Sets are only ever added.
-    pub fn only_id(&mut self, lines: &[u32]) -> u16 {
-        let mut set = lines.to_vec();
-        set.sort_unstable();
-        set.dedup();
-        if set.is_empty() {
-            return 0;
-        }
-        let k = self.only_sets.iter().position(|s| *s == set).unwrap_or_else(|| {
-            self.only_sets.push(set);
-            self.only_sets.len() - 1
-        });
-        u16::try_from(k + 1).unwrap_or(u16::MAX)
-    }
-
-    /// T-3973: takes every line from `n_lines` up out of the sets (a damaged save names lines it does not hold; the id would
-    /// open a track to the next line made), and a track left with a set of none is open to any line again.
-    pub fn trim_only_sets(&mut self, n_lines: u32) -> Result<(), super::net::Issue> {
-        let mut emptied: Vec<u16> = vec![];
-        for (k, set) in self.only_sets.iter_mut().enumerate().filter(|(_, s)| s.last().is_some_and(|&l| l >= n_lines)) {
-            set.retain(|&l| l < n_lines);
-            if set.is_empty() {
-                emptied.push(k as u16 + 1);
-            }
-        }
-        if emptied.is_empty() {
-            return Ok(());
-        }
-        let held: Vec<u32> = (0..self.edge_count() as u32).filter(|&e| self.edge_ok(e) && self.edge_recs[e as usize].recs().iter().any(|t| emptied.contains(&t.only))).collect();
-        for e in held {
-            let mut d = self.edge_data(e).ok_or(super::net::Issue::NoSuchEdge { edge: e })?;
-            d.tracks.recs_mut().iter_mut().filter(|t| emptied.contains(&t.only)).for_each(|t| t.only = 0);
-            self.set_edge(e, Some(d))?;
-        }
-        Ok(())
-    }
-
-    /// T-3973: the lines purpose `only` names, none for 0 (any line).
-    pub fn only_lines(&self, only: u16) -> &[u32] {
-        (only as usize).checked_sub(1).and_then(|k| self.only_sets.get(k)).map_or(&[], |s| &s[..])
-    }
-
-    /// T-3973: whether a path entry's track is open to line `line` (None: a line that does not exist yet): any line, or
-    /// one its purpose names. One test while no track has a purpose.
-    pub fn open_to(&self, p: PathEntry, line: Option<u32>) -> bool {
-        self.key_open_to(path_edge(p), path_key(p), line)
-    }
-
-    /// `open_to` for the track keyed `key` of piece `e`.
-    pub fn key_open_to(&self, e: u32, key: u8, line: Option<u32>) -> bool {
-        if self.only_sets.is_empty() {
-            return true;
-        }
-        let only = self.piece_tracks(e).map(|t| &self.dg.tracks[t.0 as usize]).find(|t| t.key == key).map_or(0, |t| t.only);
-        only == 0 || line.is_some_and(|l| self.only_lines(only).binary_search(&l).is_ok())
     }
 
     /// The entry of track `t` running `dir`.
@@ -566,7 +507,7 @@ impl Network {
                     };
                     // (T-4727: a base offset of its own, else its slot's)
                     let off = r.off.map_or(off, |c| c as f32 / 100.0);
-                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end, only: r.only }
+                    Track { piece: e, key: r.key, way, off, partner, loose: r.join.map(|j| j == Join::Loose), linked: r.join.map(Join::is_link), end: r.end }
                 }
                 None => NO_TRACK,
             };
@@ -957,25 +898,14 @@ impl Network {
     /// trains if they have the option"). Passing tracks and a quad fed by doubles at both ends pass; two tracks side by side
     /// with no turnout between them do not.
     pub fn passes_beside(&self, x: crate::track::derived::DEntry) -> bool {
-        self.passes_beside_for(x, None)
-    }
-
-    /// T-4858: `passes_beside` for a specific faster line `line` (when `Some`, the bypass track must be open to `line`
-    /// under T-3973 track purpose).
-    pub fn passes_beside_for(&self, x: crate::track::derived::DEntry, line: Option<u32>) -> bool {
         let (e, t0, dir) = (self.d_piece(x.edge()), self.d_track(x.edge()), x.dir());
-        self.passes_beside_track_for(e, t0, dir, false, line)
+        self.passes_beside_track(e, t0, dir, false)
     }
 
     /// Whether track `t0` on piece `e` running `dir` (0 = a->b, 1 = b->a) has another track of `e` running the same way
     /// that parts behind and meets ahead within `PASS_REACH` nodes; `include_planned` counts tracks still in the
     /// blueprint on a constructed piece.
     pub fn passes_beside_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
-        self.passes_beside_track_for(e, t0, dir, include_planned, None)
-    }
-
-    /// `passes_beside_track`, optionally checking track purpose (`only`) for `line` on the passing track.
-    pub fn passes_beside_track_for(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool, line: Option<u32>) -> bool {
         if !self.edge_ok(e) {
             return false;
         }
@@ -984,15 +914,6 @@ impl Network {
             let tr = self.track(t);
             tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
         };
-        let open = |t: TrackId| {
-            line.map_or(true, |l| {
-                if self.only_sets.is_empty() {
-                    return true;
-                }
-                let only = self.track(t).only;
-                only == 0 || self.only_lines(only).binary_search(&l).is_ok()
-            })
-        };
         if !laid(t0) {
             return false;
         }
@@ -1000,7 +921,7 @@ impl Network {
             let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
             for _ in 0..PASS_REACH {
                 let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
-                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0) && open(x.0)).collect();
+                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
                 if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
                     return true;
                 }
@@ -1013,7 +934,7 @@ impl Network {
             }
             false
         };
-        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && open(t1) && meet(false, t1) && meet(true, t1))
+        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && meet(false, t1) && meet(true, t1))
     }
 
     /// T-3972: whether station `n` already has passing tracks (every way run at the station has a track that

@@ -140,9 +140,6 @@ export type EditOp =
   /** T-4038: track `slots[k]` of piece `edges[k]` run `ways[k]` (1 a to b, 2 b to a, 3 both, 0 its default), spread
    * to the junctions as "oneWays" is, refused as it is */
   | { op: "trackWays"; edges: EdgeId[]; slots: number[]; ways: (0 | 1 | 2 | 3)[] }
-  /** T-3973: track `slots[k]` of piece `edges[k]` open only to the lines `lines` (sim line ids), or to any line (`any`);
-   * lines on it that are not among them are rerouted, refused (`PurposeLine`) naming one with no other way */
-  | { op: "trackPurpose"; edges: EdgeId[]; slots: number[]; lines: number[]; any: boolean }
   /** T-3405: a speed limit on pieces of track, km/h, 0 for none; free */
   | { op: "pieceLimit"; edges: EdgeId[]; kmh: number }
   /** a station's platform; a `name` other than the one it shows renames it as `renameStation` does */
@@ -607,7 +604,6 @@ export type ToClock =
         | { what: "oneWays"; edges: number[]; dirs: number[] }
         | { what: "oneWayReach"; edges: number[] }
         | { what: "trackWays"; edges: number[]; slots: number[]; ways: number[] }
-        | { what: "trackPurpose"; edges: number[]; slots: number[]; lines: number[]; any: boolean }
         | { what: "trackWayReach"; edges: number[]; slots: number[] }
         | { what: "traceTrack"; edge: number; slot: number }
         | { what: "lineAccount"; line: number; day: number }

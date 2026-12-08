@@ -93,7 +93,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         | PlatformsThere { node } | IslandHere { node } | OneTrackJoined { node } | StationClear { node, .. } => (vec![], vec![node], vec![]),
         PassageTooLong { a, b } => (vec![], vec![a, b], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
-        | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayReach { line } | OneWayNoWay { line } | PurposeLine { line } | OneTrackStop { line, .. } | LineSchedule { line }
+        | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayReach { line } | OneWayNoWay { line } | OneTrackStop { line, .. } | LineSchedule { line }
         | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } | CrossoverInUse { line } | ExactStopInUse { line, .. }
         | StationInUse { line, .. } => (vec![], vec![], vec![line]),
         _ => (vec![], vec![], vec![]),
@@ -315,8 +315,6 @@ impl TrackApi {
                     *i = *end_ids.entry(*i).or_insert(n);
                 }
             }
-            // T-3973: a purpose names the source game's lines
-            d.tracks.recs_mut().iter_mut().for_each(|t| t.only = 0);
             ops.extend(Op::lay(id, d));
         }
         // and each pasted node's pairs of them

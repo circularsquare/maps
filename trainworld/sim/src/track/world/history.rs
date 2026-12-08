@@ -413,7 +413,6 @@ impl TrackWorld {
                 | Issue::StopsOffPath { line }
                 | Issue::NoWayBack { line }
                 | Issue::OneTrackStop { line, .. }
-                | Issue::PurposeLine { line }
                 | Issue::TramTrack { line }
                 | Issue::PortStop { line } => lines.push(line),
                 _ => {}

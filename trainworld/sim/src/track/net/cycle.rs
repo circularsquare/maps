@@ -456,7 +456,7 @@ impl<'a> Pass<'a> {
     }
 
     fn barred(&self, p: PathEntry) -> bool {
-        self.net.edge_barred(path_edge(p), self.c.tram) || !self.net.open_to(p, self.c.line) || self.mirror.contains(&self.net.path_nodes(p))
+        self.net.edge_barred(path_edge(p), self.c.tram) || self.mirror.contains(&self.net.path_nodes(p))
     }
 
     /// `k` moved on past the waypoints entry `p` runs over.

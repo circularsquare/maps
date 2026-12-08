@@ -9,7 +9,7 @@ use super::super::params::*;
 use super::{
     daily_saveable, ease_valid, edge_kind_bits, face_saveable, file_tracks, keyed_piece, one_way_default, plat_slot,
     push_valid, put_place, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6,
-    MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
+    MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP, SET_BIT, SET_BODY_LEVEL,
 };
 
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
@@ -1397,44 +1397,12 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         }
         w.u(len as u64);
     }
-    // line sets (T-3973, from `PURPOSE_BODY_LEVEL`): the purposes the tracks hold, each as the dense indexes of its live lines; a set
-    // with none left reads as any line
-    let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
-    let mut line_ix = vec![u32::MAX; net.line_count()];
-    for (i, &l) in lines.iter().enumerate() {
-        line_ix[l as usize] = i as u32;
-    }
-    let mut used: Vec<u16> = edges.iter().flat_map(|&e| net.edge_recs[e as usize].recs().iter().map(|t| t.only).filter(|&o| o != 0 && level as u64 >= PURPOSE_BODY_LEVEL)).collect();
-    used.dedup();
-    used.sort_unstable();
-    used.dedup();
-    let mut table: Vec<Vec<u32>> = vec![];
-    let mut place: Vec<(u16, u64)> = vec![];
-    for o in used {
-        let mut set: Vec<u32> = net.only_lines(o).iter().filter_map(|&l| line_ix.get(l as usize).copied().filter(|&i| i != u32::MAX)).collect();
-        set.sort_unstable();
-        if set.is_empty() {
-            place.push((o, 0));
-        } else {
-            // two ids that name the same live lines (a line since removed) share an entry
-            let k = table.iter().position(|t| *t == set).unwrap_or_else(|| {
-                table.push(set);
-                table.len() - 1
-            });
-            place.push((o, k as u64 + 1));
-        }
-    }
-    w.u(table.len() as u64);
-    for set in &table {
-        w.u(set.len() as u64);
-        for &i in set {
-            w.u(i as u64);
-        }
-    }
+    // line sets (track purposes, retired): none
+    w.u(0);
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
     // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow,
     // 9 auto-placed blueprint turnback crossover (T-5049); below body
-    // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
+    // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (always 0,
     // any line), an offset profile in bit 4 (body level 12: single track's base offset, its cm and no spread zones after
     // the joins), and its partner's slot + 1 above (0 none), then with bit 8 its joins and (body level 5) in bit 4 whether
     // it is still in the blueprint on a constructed bundle; then PIs and drawn-through points as TWT6's
@@ -1458,11 +1426,7 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {
-            let set = place.iter().find(|p| p.0 == t.only).map_or(0, |p| p.1);
-            w.u(way as u64 | ((set != 0) as u64) << 2 | (offset(t).is_some() as u64) << 4 | partner.map_or(0, |p| p as u64 + 1) << 5);
-            if set != 0 {
-                w.u(set - 1);
-            }
+            w.u(way as u64 | (offset(t).is_some() as u64) << 4 | partner.map_or(0, |p| p as u64 + 1) << 5);
             if joined {
                 let linked = |end: usize| t.join[end].is_link() as u64;
                 let id = |end: usize| (ids && t.end[end] != 0) as u64;

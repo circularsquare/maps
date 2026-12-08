@@ -88,7 +88,7 @@ export const SEE = {
       moreTracks,
     };
   },
-  /** T-5151: the selection bar (.blueprint-bar) for picked track/stations: buttons, track picture, purpose lines, limit */
+  /** T-5151: the selection bar (.blueprint-bar) for picked track/stations: buttons, track picture, limit */
   blueprintBar: () => {
     const bar = document.querySelector('.blueprint-bar');
     if (!bar) return null;
@@ -110,11 +110,6 @@ export const SEE = {
       disabled: b.disabled,
       tip: b.getAttribute('data-tip') ?? null,
     }));
-    const purposeOn = buttons.find((b) => b.label === 'Only for chosen lines')?.pressed ?? false;
-    const purposeLines = [...bar.querySelectorAll('.purpose-lines button')].map((b) => ({
-      name: txt(b),
-      pressed: b.getAttribute('aria-pressed') === 'true',
-    }));
     const lim = bar.querySelector('.bp-limit');
     const limit = lim ? {
       on: lim.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed') === 'true',
@@ -129,7 +124,6 @@ export const SEE = {
       buttons,
       tracks,
       addSide,
-      purpose: { on: purposeOn, lines: purposeLines },
       limit,
       addTrack: addTrack ? { disabled: addTrack.disabled, tip: addTrack.tip } : null,
       rebuild: rebuild ? { disabled: rebuild.disabled, tip: rebuild.tip } : null,
@@ -294,7 +288,6 @@ export const STATE = {
     hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
     lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
     oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
-    purpose: e.purpose ? [...e.purpose] : null,
     offsets: e.offsets ? [...e.offsets] : null,
     plannedSlots: e.plannedSlots ?? null,
   })),

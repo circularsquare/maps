@@ -182,7 +182,7 @@ fn fallback_route(net: &Network, l: u32, d: &LineData) -> Option<(Vec<PathEntry>
         return None;
     }
     let try_rules = |rules: StopRules| -> Option<(Vec<PathEntry>, Option<RoutedBack>)> {
-        let fwd_ok = !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.dir_ok(p) && net.open_to(p, rules.line))
+        let fwd_ok = !d.path.is_empty() && d.path.iter().all(|&p| net.edge_ok(path_edge(p)) && net.dir_ok(p))
             && net.check_route(l, &d.stops, &d.path, once || net.runs_once(l, &d.stops, &d.path)).is_ok();
         let path = if fwd_ok { d.path.clone() } else if pinned && !d.runs[0].is_empty() {
             net.route_exact_hops(&d.runs[0], rules, tram, super::net::Arrived::None).ok()?
@@ -225,7 +225,7 @@ impl TrackWorld {
                 if allow_mend { affected.push((l, Why::Broken)); }
             } else {
                 let partner_brk = net.line_back[l as usize].is_none() && !net.line_runs_once(l) && !net.line_path(l).is_empty()
-                    && net.line_path(l).iter().any(|&p| net.partner_entry(p).map_or(true, |q| !net.dir_ok(q) || !net.open_to(q, net.line_rules(l).line)));
+                    && net.line_path(l).iter().any(|&p| net.partner_entry(p).map_or(true, |q| !net.dir_ok(q)));
                 let stale = !net.line_exact[l as usize] && !net.line_path(l).is_empty() && !net.exact_asymmetric(l)
                     && net.line_stops(l).iter().any(|&st| nodes.binary_search(&st).is_ok() && split_stale(net, net.line_runs(l), st));
                 let unkept = info.unkept.binary_search(&l).is_ok() && net.line_back[l as usize].is_none();

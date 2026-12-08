@@ -112,7 +112,6 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in
 - `oneway.rs`: one-way single-track flag
 - `platforms.rs`: per-platform stop toggles
 - `platpic.rs`: station platform picture data
-- `purpose.rs`: per-track line purpose restrictions
 - `rebuild.rs`: level/type/count rebuild planner
 - `related.rs`: related-lines diagram routes
 - `route.rs`: draw-tool route layout, joins, bundles

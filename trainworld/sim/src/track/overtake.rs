@@ -41,12 +41,7 @@ const MEMO: usize = 16;
 /// another track its way parts from its own before the station and meets it after, so a train that does not stop takes
 /// it). Overtakes read the tracks; nothing is marked.
 pub fn passing_at(net: &Network, n: u32, x: DEntry) -> bool {
-    passing_at_for(net, n, x, None)
-}
-
-/// T-4858: `passing_at` for a specific faster line `fast` (checking T-3973 track purpose on the bypass track).
-pub fn passing_at_for(net: &Network, n: u32, x: DEntry, fast: Option<u32>) -> bool {
-    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside_for(x, fast)
+    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside(x)
 }
 
 /// A place along a stretch where either run stops, or its end.
@@ -160,7 +155,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                 points.push(Point {
                     slow: times(sr, sr.node_s[j + 1], s0, ss.is_some()),
                     fast: times(fr, fr.node_s[k + 1], f0, fs.is_some()),
-                    passing: ss.is_some() && passing_at_for(net, node, sr.segs[j], Some(fast.0)),
+                    passing: ss.is_some() && passing_at(net, node, sr.segs[j]),
                     stop: ss.map_or(-1, |x| x as i32),
                     node,
                     at: sr.node_s[j + 1],
@@ -249,7 +244,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
                 points.push(Point {
                     slow: times(sr, sr.node_s[d.s1], s0, ss.is_some()),
                     fast: times(fr, fr.node_s[d.f1], f0, fs.is_some()),
-                    passing: ss.is_some() && passing_at_for(net, node, sr.segs[d.s1 - 1], Some(fast.0)),
+                    passing: ss.is_some() && passing_at(net, node, sr.segs[d.s1 - 1]),
                     stop: ss.map_or(-1, |x| x as i32),
                     node,
                     at: sr.node_s[d.s1],
@@ -271,7 +266,7 @@ pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr
         points.push(Point {
             slow: times(sr, sr.node_s[j], s0, ss.is_some()),
             fast: times(fr, fr.node_s[k], f0, fs.is_some()),
-            passing: ss.is_some() && passing_at_for(net, node, sr.segs[j - 1], Some(fast.0)),
+            passing: ss.is_some() && passing_at(net, node, sr.segs[j - 1]),
             stop: ss.map_or(-1, |x| x as i32),
             node,
             at: sr.node_s[j],

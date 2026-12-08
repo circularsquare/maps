@@ -400,33 +400,6 @@ export function actions(d) {
       return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },
 
-    /** T-5151: Set "Only for chosen lines" in `.blueprint-bar`: null/false/[] opens to all lines; string[] picks exactly those line names */
-    async setOnlyFor(lines) {
-      const b0 = await state('bonks');
-      let bar = await see('blueprintBar');
-      if (!bar) throw new Error('setOnlyFor wants track picked (.blueprint-bar open)');
-      const clear = !lines || (Array.isArray(lines) && !lines.length);
-      if (clear) {
-        if (bar.purpose.on) await d.control({ name: 'Only for chosen lines', within: '.blueprint-bar' });
-      } else {
-        const want = new Set(lines);
-        if (!bar.purpose.on) {
-          await d.control({ name: 'Only for chosen lines', within: '.blueprint-bar' });
-          bar = await until(d, () => see('blueprintBar'), (b) => b?.purpose?.on, { timeout: 4000, what: 'purpose lines to open' });
-        }
-        // turn wanted lines ON before turning unwanted lines OFF so the toggle never empties and auto-closes
-        for (const l of bar.purpose.lines) {
-          if (want.has(l.name) && !l.pressed) { await d.control({ name: l.name, within: '.blueprint-bar .purpose-lines' }); await d.sleep(100); }
-        }
-        bar = await see('blueprintBar');
-        for (const l of bar.purpose.lines) {
-          if (!want.has(l.name) && l.pressed) { await d.control({ name: l.name, within: '.blueprint-bar .purpose-lines' }); await d.sleep(100); }
-        }
-      }
-      await d.sleep(200);
-      return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
-    },
-
     /** T-5151: Make picked track single (1) or double (2) in `.blueprint-bar`; clicks Rebuild on built track when `rebuild` is true */
     async makeTracks(n, { rebuild = true, timeout = 8000 } = {}) {
       if (n !== 1 && n !== 2) throw new Error(`makeTracks wants 1 or 2, got ${n}`);

@@ -156,8 +156,6 @@ mod stop_pass_tests;
 mod stop_order_tests;
 #[path = "oneway_tests.rs"]
 mod oneway_tests;
-#[path = "purpose_tests.rs"]
-mod purpose_tests;
 /// T-3835: a loop its track takes round only one way runs one way.
 #[path = "loop_way_tests.rs"]
 mod loop_way_tests;

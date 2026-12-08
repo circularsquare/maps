@@ -212,9 +212,6 @@ export interface ClockEdge {
   planned?: number[];
   /** the same tracks' slots, from the left looking a to b (`ways`' order) */
   plannedSlots?: number[];
-  /** T-3973: its tracks open only to some lines (`TrackApi::track_purposes`), per track its slot, how many lines and
-   * those lines' sim ids, one after another. Absent: every track is open to any line */
-  purpose?: number[];
   /** T-4067: its track ends that connect to nothing across their node (`TrackApi::loose_track_ends`), per track in
    * `offsets`' order: 1 at a, 2 at b. Absent: none */
   loose?: number[];

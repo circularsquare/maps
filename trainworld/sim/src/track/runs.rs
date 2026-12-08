@@ -637,7 +637,7 @@ impl LineData {
         if self.exact || self.path.is_empty() || self.stops.is_empty() || self.asymmetric(net) {
             self.runs[1].iter().map(|s| s.node).collect()
         } else {
-            net.back_way_stops(&self.stops, &self.path, self.rules(net.rule_line(id)), &self.picks)
+            net.back_way_stops(&self.stops, &self.path, self.rules(id), &self.picks)
         }
     }
 }

@@ -298,18 +298,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   route that makes a junction of a plain joint between double and single track also gives that single
   end the track beside it. Splits keep each outer end's join on its half, joined pieces keep their
   outer ends', and a piece that stops being single loses its joins.
-- **Track purpose** (T-3973, notes/T-3973.md): each track is open to any line or only to a set of lines
-  (`TrackRec::only`: 0 any, k the set `Network::only_sets[k - 1]`, sorted sim line ids; sets are only ever added, so an
-  id an undo holds stays right). A hop's search treats a track open only to other lines as tram track is treated by a
-  train (`Network::open_to`, the line in `StopRules::line` and `HopEnds::line`; a line in no set, a new one, is barred
-  from every such track). The return run is held to it too: the partner lookup,
-  a kept return (`kept_back`), the routed return and `loop_back`; `check_route` refuses a path on a closed track
-  (`Issue::PurposeLine`). `set_tracks_purpose` sets the tracks named, spread to no others, and moves the lines on them
-  as a way change does (`way_lines`; refused naming a line with no other way); `remove_line` takes the line out of every
-  set in the same undoable edit, a set left empty meaning any line. Pieces join (`unjoin_near`) only where their
-  tracks have the same purpose slot by slot; a paste clears it. Saves: TWT7 body level 9 writes the sets (dense
-  line indexes) and a track's purpose 1 with its set after the track's varint. Pick platforms lists no platform on a
-  track closed to the line.
+- **No track purpose** (T-5501, retiring T-3973): every track is open to every line. Saves from TWT7 body level 9 may
+  hold line sets and a track's purpose 1 with its set after the track's varint; a load reads past them and drops them,
+  and a save writes no sets and purpose 0.
 - **Where tracks are drawn** (T-3955, `track/drawn.rs`, `TrackApi::track_rows`): every track at its own offset from
   its piece's centre line, and at each end at the offset where it meets the tracks it connects to across the node,
   from the compile's moves and the end's join, so the map works out nothing at nodes. Single track whose end has a
@@ -978,9 +969,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
-    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside_for`,
-    `overtake::passing_at_for`: another constructed track of the station's piece allowed to the faster line by track
-    purpose runs the stopping train's way, parting from its own before the station and meeting it again after, through
+    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside`,
+    `overtake::passing_at`: another constructed track of the station's piece runs the stopping train's way, parting from its own before the station and meeting it again after, through
     joints up to 4 nodes each way including branch/crossover joints; `capacity::stretches` and `overtake::plan` also
     bridge hand-drawn separate passing sidings and two-piece quad detours up to 8 segments / 5 km where the slower run
     stops inside and rejoins the same track, T-4858). Straightest-first move ordering within each port keeps through

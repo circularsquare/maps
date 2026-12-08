@@ -299,6 +299,26 @@ fn fields_for_later_stages_count_as_unread() {
         r.1
     }
     assert_eq!(edit(&tweak(first_track, 2 << 2)), Ok(1), "a purpose no build writes");
+    // T-5501: an old save's track purpose (one line set, the first track open only to set `k`) is read past and dropped
+    fn line_sets(b: &[u8]) -> usize {
+        let mut r = R(b, 20);
+        stations_end(&mut r);
+        for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); }
+        r.1
+    }
+    let purpose = |k: u8| {
+        move |w: &mut W, n: &Network, a: &[u32], b: &[u32], c: &[u32]| {
+            body(w, n, a, b, c);
+            let t = first_track(&w.0);
+            w.0[t] |= 1 << 2;
+            w.0.insert(t + 1, k);
+            let s = line_sets(&w.0);
+            assert_eq!(w.0[s], 0, "no line sets written");
+            w.0.splice(s..s + 1, [1, 1, 0]);
+        }
+    };
+    assert_eq!(edit(&purpose(0)), Ok(0), "an old save's purpose loads and is dropped");
+    assert_eq!(edit(&purpose(1)), Ok(1), "a purpose naming no set");
     assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "a double's track made two-way, still paired: partners the rule would change");
     // T-4031: joins of its own after the first track's varint (bit 5): loose is held, left or right on a double
     // is not yet
@@ -772,8 +792,7 @@ fn saves_from_before_the_boarding_only_block_load() {
 }
 
 /// T-5476: old `LTW2` twin saves decode with 0 unread, fold per-share counts/headways/tph back into
-/// whole-line values on the parent (leaving `n == 1` unscaled), drop twin slots and strip them from
-/// `only_sets`, clear saved-rate flags when rescaled, and re-save as plain lines without `LTW1`/`LTW2`.
+/// whole-line values on the parent (leaving `n == 1` unscaled), drop twin slots, clear saved-rate flags when rescaled, and re-save as plain lines without `LTW1`/`LTW2`.
 #[test]
 fn ltw2_twin_saves_fold_into_plain_lines() {
     let mut net = decode(&sample()).unwrap();
@@ -791,11 +810,6 @@ fn ltw2_twin_saves_fold_into_plain_lines() {
     let mut p3 = p0.clone();
     p3.name = "Alone".into();
     net.set_line(alone, Some(p3)).unwrap();
-    // Put twin slot `s1` into an edge track's `only_sets` so we verify it is stripped on decode.
-    let only_idx = net.only_id(&[s1]);
-    let mut ed = net.edge_data(0).unwrap();
-    ed.tracks.recs_mut()[0].only = only_idx;
-    net.set_edge(0, Some(ed)).unwrap();
     net.rates_settled = true;
     net.rest_solved = true;
     net.line_tph[0] = net.rows_in([6.0, 4.0, 2.0], 0.0);
@@ -828,8 +842,6 @@ fn ltw2_twin_saves_fold_into_plain_lines() {
     assert_eq!(back.line_trains[alone as usize], Some([2, 2, 1]), "n == 1 line unscaled");
     assert!(!back.rates_from_save && !back.pace_from_save);
     assert!(back.settle_kept.is_empty() && back.settle_kept_rest.is_empty());
-    assert!(back.only_sets.iter().all(|set| !set.contains(&s1)), "dropped twin stripped from only_sets");
-    assert_eq!(back.edge_recs[0].recs()[0].only, 0, "emptied only_set cleared on track");
 
     // Re-encoding emits plain lines with no LTW1/LTW2 and 0 unread.
     let resaved = encode(&back);

@@ -211,7 +211,7 @@ fn t4772_two_lines_end_on_two_platforms_of_a_four_track_terminal() {
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     station(&mut a, w);
     let t = anchor_on_every_track(&mut a, q, 1600.0);
@@ -245,7 +245,7 @@ fn t4772_a_loop_from_an_aa_anchor_closes_on_its_own_platform() {
     use crate::track::tracks::TrackRec;
     let mut w = world();
     let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 1500.0, 3000.0, 0)];
-    let aa = Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    let aa = Tracks::from_recs((0..2).map(|s| TrackRec { key: s, way: WAY_AB, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     let e = [
         edge_with(&mut w, n[0], n[1], &[], 0, aa, true).unwrap(),
         single(&mut w, n[1], n[2], &[(5000.0, 0.0), (5000.0, 3000.0)], 0).unwrap(),
@@ -284,7 +284,7 @@ fn quad_stations(mids: &[f64]) -> (TrackApi, u32, Vec<u32>) {
     let (w, end) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     let q = piece(&a, j, end);
     let mut d = a.w.net.edge_data(q).unwrap();
-    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     assert_eq!(a.run(Op::Edge { id: q, data: Some(d) }), 0, "{}", a.issues());
     station(&mut a, w);
     let anchors = mids.iter().map(|&m| anchor_on_every_track(&mut a, q, m)).collect();
@@ -583,7 +583,7 @@ fn t5280_long_line_stop_tiers_and_platform_reach_match() {
         let n1 = node_near(&a, x1, 0.0);
         let e = piece(&a, n0, n1);
         let mut d = a.w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         stations.push(anchor_on_every_track(&mut a, e, 600.0));
         stations.push(anchor_on_every_track(&mut a, e, 1400.0));

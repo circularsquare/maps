@@ -319,7 +319,7 @@ impl Network {
 
     /// T-4031..T-4775: whether the pieces `d` (its end `end`) and `od` (its end `which`), meeting there, are one track in
     /// every respect a join keeps: both alike in state, offset and count, kind and limit and ramp, running the same ways
-    /// (T-3094, T-4033, set by the player T-4775), with the same tracks in the blueprint (T-4085), purpose (T-3973) and
+    /// (T-3094, T-4033, set by the player T-4775), with the same tracks in the blueprint (T-4085) and
     /// base offsets (T-4727), no track apart at the joint (T-4031, T-4067). Stored eases are not compared: a split cuts
     /// each track's profile and a join concatenates it (`joined_eases`), so eased pieces join as any others do (T-5427).
     fn alike_across(&self, d: &EdgeData, end: usize, od: &EdgeData, which: usize) -> bool {
@@ -327,7 +327,7 @@ impl Network {
         let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
         let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
         let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
-        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.only, r.set, r.off)).collect::<Vec<_>>();
+        let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.set, r.off)).collect::<Vec<_>>();
         let ways = |t: &Tracks| t.ways(self.right_hand);
         let unlike = (od.tracks.n() > 1 && ways(&along) != ways(&d.tracks)) || per(&along) != per(&d.tracks);
         let apart = d.tracks.apart_at(end) || od.tracks.apart_at(which);

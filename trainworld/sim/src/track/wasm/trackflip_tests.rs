@@ -604,7 +604,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         let (xm, my) = (piece(&a, x, m, 4), piece(&a, m, y, 4));
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
-            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
         let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3), PlatformAt::Slot(1), PlatformAt::Slot(2)]);
@@ -640,7 +640,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         let (xm, my) = (piece(&a, x, m, 4), piece(&a, m, y, 4));
         for e in [xm, my] {
             let mut d = a.w.net.edge_data(e).unwrap();
-            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
         let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)]);
@@ -677,7 +677,7 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     let (xm, my) = (piece(&a, x, m, 3), piece(&a, m, y, 3));
     for e in [xm, my] {
         let mut d = a.w.net.edge_data(e).unwrap();
-        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
     let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(2), PlatformAt::Slot(1)]);
@@ -713,7 +713,7 @@ fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
     assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 3, false), 0, "{}", b.issues());
     let e = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 3);
     let mut d = b.w.net.edge_data(e).unwrap();
-    d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None }).collect());
     assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
     let s = anchor(&mut b, e, 2000.0, 0, PlatformsAt((0..3).map(|k| PlatformAt::On { piece: e, key: k, mid: 2000.0, face: 0 }).collect()));
     assert_eq!(b.w.net.node_platforms(s).count(), 3);

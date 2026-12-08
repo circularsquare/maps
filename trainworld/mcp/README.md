@@ -65,7 +65,7 @@ When running outside Anita's `maps` repo (no `cores.py` ledger), set `TW_NOPIN=1
 
 - **Session & cities**: `list_cities`, `new_game`, `close_game`
 - **Camera & tabs**: `camera`, `open_tab`
-- **Track & station building (including 0.5 track rework)**: `pick_tool`, `draw_track`, `draw_crossover`, `place_station`, `construct`, `pick_track`, `pick_slot`, `add_track`, `set_direction`, `set_only_for`, `make_tracks`, `split_track`, `move_node`, `platform_edge`, `station_upgrade`
+- **Track & station building (including 0.5 track rework)**: `pick_tool`, `draw_track`, `draw_crossover`, `place_station`, `construct`, `pick_track`, `pick_slot`, `add_track`, `set_direction`, `make_tracks`, `split_track`, `move_node`, `platform_edge`, `station_upgrade`
 - **Lines & service**: `new_line`, `open_line`, `set_trains`, `edit_stops`, `add_waypoint`, `remove_waypoint`, `add_exact_stop`
 - **Direct input (guarded)**: `select_at`, `hover`, `press`, `click`, `type_text`, `key`
 - **Clock & waiting**: `clock`, `wait_days`, `wait_demand`

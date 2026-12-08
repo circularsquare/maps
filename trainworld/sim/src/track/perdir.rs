@@ -873,9 +873,8 @@ impl Network {
         // a loose end (T-4067: or one linked by hand) must be a move or a turn its node holds (only such steps are
         // asked: old saves have no such end, so their returns stay as they were)
         let loose = |p: PathEntry| self.track_of(p).is_some_and(|t| self.track(t).apart());
-        // (T-3973: and every entry on a track open to the line)
         let back: Option<Vec<PathEntry>> = path.iter().rev().map(|&p| self.partner_entry(p)).collect::<Option<Vec<PathEntry>>>().filter(|b| {
-            b.iter().all(|&p| self.open_to(p, rules.line)) && b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
+            b.windows(2).all(|w| path_edge(w[0]) == path_edge(w[1]) || !(loose(w[0]) || loose(w[1])) || self.move_ok(w[0], w[1]) || self.turn_ok(w[0], w[1]))
         });
         // T-3651: a one-way station off the forward path is the way back's to stop at, so the forward
         // path run backward (the same track) will not do
@@ -925,7 +924,7 @@ impl Network {
     /// T-4772 (b2): a line's return run over `stops` and `path` is its path's partners (`partner_back`): every entry
     /// has one, and where the line has platform picks or return-run waypoints, the lookup satisfies them.
     pub fn partner_return(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
-        path.iter().all(|&p| self.partner_entry(p).is_some_and(|q| self.open_to(q, rules.line)))
+        path.iter().all(|&p| self.partner_entry(p).is_some())
             && ((rules.plats.is_empty() && !rules.vias.iter().any(|v| v.run == 1)) || self.partner_back(stops, path, rules, picks).is_ok())
     }
 

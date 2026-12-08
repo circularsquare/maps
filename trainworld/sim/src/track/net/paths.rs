@@ -539,8 +539,7 @@ impl Network {
     /// a one-way platform (`way_beside`).
     pub fn back_watch(&self, edges: &[u32]) -> Vec<u32> {
         let over = |l: u32| self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()));
-        // T-3973: a track closed to a line by its purpose leaves a partner as one-way track does
-        let any_one_way = self.any_one_way() || !self.only_sets.is_empty();
+        let any_one_way = self.any_one_way();
         (0..self.line_count() as u32)
             .filter(|&l| {
                 self.line_ok(l)
@@ -548,7 +547,7 @@ impl Network {
                     && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
                     && (over(l)
                         || (any_one_way
-                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).map_or(true, |q| !self.open_to(q, self.line_rules(l).line)))) || self.way_beside(l))
+                            && ((self.line_back[l as usize].is_none() && self.line_path(l).iter().any(|&p| self.partner_entry(p).is_none())) || self.way_beside(l))
                             // (a loop set to run one way needs no return)
                             && !(self.set_once(l, self.line_stops(l), self.line_path(l)) && self.stretch_set_once(l))))
             })
@@ -651,8 +650,7 @@ impl Network {
         self.find_hop_in(from, to, arrived, want, tram, ends, Mode::Strict)
     }
 
-    /// T-3975: `find_hop` over the relaxed graph (virtual same-piece track hops at `S_time + CROSSOVER_PENALTY_S`,
-    /// skipping purpose-barred tracks) with strict platform aim (`Aim::new_strict`).
+    /// T-3975: `find_hop` over the relaxed graph (virtual same-piece track hops at `S_time + CROSSOVER_PENALTY_S`) with strict platform aim (`Aim::new_strict`).
     #[allow(clippy::too_many_arguments)]
     pub fn find_hop_relaxed(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, must_stop: bool) -> Option<(Vec<PathEntry>, u8)> {
         self.find_hop_in(from, to, arrived, want, tram, ends, Mode::Relaxed { must_stop })
@@ -733,7 +731,7 @@ impl Network {
                 }
                 // T-5049: relaxed, a virtual crossover on the same piece, part and way onto the nearest track serving `to`
                 if let Some(d) = self.entry_d(st).filter(|_| mode.relaxed()) {
-                    let best = self.virtual_hops(st, d, false, |p| self.edge_barred(path_edge(p), tram) || !self.open_to(p, ends.line))
+                    let best = self.virtual_hops(st, d, false, |p| self.edge_barred(path_edge(p), tram))
                         .filter(|&(st2, _, _)| mode.aim(self, to, want, ends.to).takes(self, side, st2))
                         .min_by(|a, b| a.2.total_cmp(&b.2));
                     if let Some((st2, _, _)) = best {
@@ -846,11 +844,9 @@ impl Network {
 
     #[allow(clippy::too_many_arguments)]
     fn search_hop_in(&self, relaxed: bool, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], from_side: Option<u8>, line: Option<u32>, turn: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
-        // (T-3973: and a track open only to other lines, as tram track is barred to a train: `line` None is a line in no set;
-        // T-5175: and directed segments already traversed in earlier waypoint sub-legs of this hop)
+        // (T-5175: and directed segments already traversed in earlier waypoint sub-legs of this hop)
         let barred = |p: PathEntry| {
             self.edge_barred(path_edge(p), tram)
-                || !self.open_to(p, line)
                 || avoid.is_some_and(|a| a.contains(&(path_edge(p), path_part(p), path_dir(p))))
         };
         let mut s = Search::new(self);
@@ -1319,9 +1315,9 @@ impl Network {
     /// into the path's node list where it rejoins. `back`: headed back toward the path's start (the
     /// train leaves node k over `path[k - 1]` the other way, k >= 1, the latest k where several
     /// fit); else carrying on along `path[k]` (a balloon's first pass, k <= `limit`, the earliest).
-    /// Over tram track only for a tram line (`tram`, T-3889), and over a track open only to some lines only for line `line`.
-    pub fn loop_back(&self, path: &[PathEntry], back: bool, limit: usize, budget: f64, tram: bool, line: Option<u32>) -> Option<(Vec<PathEntry>, usize)> {
-        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram) || !self.open_to(p, line);
+    /// Over tram track only for a tram line (`tram`, T-3889).
+    pub fn loop_back(&self, path: &[PathEntry], back: bool, limit: usize, budget: f64, tram: bool) -> Option<(Vec<PathEntry>, usize)> {
+        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram);
         let &last = path.last()?;
         let mut nodes = vec![self.path_nodes(path[0]).0];
         nodes.extend(path.iter().map(|&p| self.path_nodes(p).1));

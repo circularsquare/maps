@@ -140,7 +140,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         net.line_picks[id as usize] = line_picks_saved;
     }
     net.next_line_number = n_lines as u32 + 1;
-    net.trim_only_sets(n_lines as u32).map_err(|e| format!("{e:?}"))?;
     if r.0.get(r.1..r.1 + 4) == Some(b"LUI1") {
         r.1 += 4;
         net.next_line_number = (r.u32()?).max(1);
@@ -1337,25 +1336,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 }
                 let _ = net.set_line(s, None);
             }
-            let mut emptied: Vec<u16> = vec![];
-            for (k, set) in net.only_sets.iter_mut().enumerate() {
-                let had = !set.is_empty();
-                set.retain(|l| !dropped.contains(l));
-                if had && set.is_empty() {
-                    emptied.push(k as u16 + 1);
-                }
-            }
-            if !emptied.is_empty() {
-                let held: Vec<u32> = (0..net.edge_count() as u32)
-                    .filter(|&e| net.edge_ok(e) && net.edge_recs[e as usize].recs().iter().any(|t| emptied.contains(&t.only)))
-                    .collect();
-                for e in held {
-                    if let Some(mut d) = net.edge_data(e) {
-                        d.tracks.recs_mut().iter_mut().filter(|t| emptied.contains(&t.only)).for_each(|t| t.only = 0);
-                        let _ = net.set_edge(e, Some(d));
-                    }
-                }
-            }
         }
     }
     for l in manual {
@@ -1593,15 +1573,15 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
     for (node, d) in stations {
         net.set_station(node as u32, Some(d)).map_err(|e| format!("{e:?}"))?;
     }
-    // T-3973 (from `PURPOSE_BODY_LEVEL`): the line sets, each a purpose a track may hold; before it none are written
-    let mut purposes: Vec<u16> = vec![];
+    // T-3973 (from `PURPOSE_BODY_LEVEL`): the line sets, each a purpose a track may hold; before it none are written.
+    // T-5501: purposes are retired, so the sets are read past and dropped
+    let mut n_purposes = 0;
     for _ in 0..r.u()? {
-        let mut set = vec![];
         for _ in 0..r.u()? {
-            set.push(r.u32()?);
+            r.u32()?;
         }
         if level >= PURPOSE_BODY_LEVEL {
-            purposes.push(net.only_id(&set));
+            n_purposes += 1;
         } else {
             *unknown += 1;
         }
@@ -1623,7 +1603,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             *unknown += 1;
             TrackKind::Regular
         });
-        let (mut read, mut joins, mut planned, mut held, mut ids, mut onlys, mut sets, mut offs) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+        let (mut read, mut joins, mut planned, mut held, mut ids, mut sets, mut offs) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
         // body level 4 (T-4031): with the bundle's flag bit 8, each track's joins follow its varint; before, single
         // track's two were in the flags' bits 8-11. Body level 5 (T-4085): their bit 4, the track still in the blueprint;
         // body level 6 (T-4520): their bit 5, a constructed track held running both ways; body level 7 (T-4067): bits 6
@@ -1634,11 +1614,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         for _ in 0..r.u()? {
             let v = r.u()?;
             let purpose = level >= PURPOSE_BODY_LEVEL && v >> 2 & 3 == 1;
-            let only = if purpose { r.ux()? } else { 0 };
-            onlys.push(purposes.get(only).copied().filter(|_| purpose).unwrap_or_else(|| {
-                *unknown += purpose as usize;
-                0
-            }));
+            if purpose && r.ux()? >= n_purposes {
+                *unknown += 1;
+            }
             let j = if joined { r.u()? } else { 0 };
             let mut ends = [join_in(j & 3, unknown), join_in(j >> 2 & 3, unknown)];
             let mut end_ids = [0u32; 2];
@@ -1709,8 +1687,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else if level >= 4 && fl >> 10 & 3 != 0 {
             *unknown += 1;
         }
-        for ((((((t, j), &p), &h), i), &o), &st) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&onlys).zip(&sets) {
-            t.only = o;
+        for (((((t, j), &p), &h), i), &st) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&sets) {
             // (the set flag is read on 3+ tracks alone, `TrackRec::set`)
             t.set = st && n >= 3;
             t.join = *j;

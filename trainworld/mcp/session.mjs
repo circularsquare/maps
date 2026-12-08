@@ -536,11 +536,6 @@ export class McpPlaySession {
     return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
   }
 
-  async setOnlyFor({ lines }) {
-    const res = await this.g.act.setOnlyFor(lines ?? []);
-    return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };
-  }
-
   async makeTracks({ tracks, rebuild = true }) {
     const res = await this.g.act.makeTracks(Number(tracks), { rebuild: rebuild !== false });
     return { ok: res.ok, bar: res.bar, feedback: res.feedback, knock: (res.bonks?.knocks ?? 0) > 0 };

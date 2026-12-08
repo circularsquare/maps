@@ -79,7 +79,6 @@ impl Network {
             edge_kind: vec![],
             edge_sep: vec![],
             edge_recs: vec![],
-            only_sets: vec![],
             edge_limit: vec![],
             edge_ramp: vec![],
             edge_bundle: vec![],
@@ -982,12 +981,7 @@ impl Network {
     }
     /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
-        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(self.rule_line(l)), run: 0 }
-    }
-    /// T-3973: the line whose track purposes line `l` runs by. For `LineData::rules`,
-    /// which takes the id its caller decided.
-    pub fn rule_line(&self, l: u32) -> u32 {
-        l
+        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(l), run: 0 }
     }
     /// T-4771: a line's platform picks (`LineData::plats`).
     pub fn line_plats(&self, l: u32) -> &[(u32, u8, u8)] {

@@ -68,16 +68,13 @@ fn buffer_side(net: &Network, s: u32) -> Option<u8> {
     (p.n == 1 && net.by_track(s) && net.side_places(s, p.side[0]).len() > 1).then_some(p.side[0])
 }
 
-/// T-5140: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) for `open_line` in Exact stops
-/// mode: either its track already carries `side`, or it is a flexible multi-track slot not purpose-barred and not
-/// manually locked one-way (`TrackRec::set` on 3+ tracks).
-fn place_flexible(net: &Network, s: u32, side: u8, place: u8, open_line: Option<u32>) -> bool {
+/// T-5140: whether platform `place` of `by_track` station `s` can serve `side` (0 or 1) in Exact stops mode: either its
+/// track already carries `side`, or it is a flexible multi-track slot not manually locked one-way (`TrackRec::set` on
+/// 3+ tracks).
+fn place_flexible(net: &Network, s: u32, side: u8, place: u8) -> bool {
     let Some((e, slot, bit)) = net.place_track(s, side, place) else { return false };
     let recs = net.edge_recs[e as usize].recs();
     let Some(rec) = recs.get(slot) else { return false };
-    if !net.key_open_to(e, rec.key, open_line) {
-        return false;
-    }
     if net.slot_ways(e).get(slot).copied().unwrap_or(0) & bit != 0 {
         return true;
     }
@@ -86,8 +83,8 @@ fn place_flexible(net: &Network, s: u32, side: u8, place: u8, open_line: Option<
 }
 
 /// T-5140: all platform places at `by_track` station `s` shown for `side` (0 or 1) on an exact line.
-fn exact_places_for_side(net: &Network, s: u32, side: u8, open_line: Option<u32>) -> Vec<u8> {
-    net.station_places(s).into_iter().filter(|&p| place_flexible(net, s, side, p, open_line)).collect()
+fn exact_places_for_side(net: &Network, s: u32, side: u8) -> Vec<u8> {
+    net.station_places(s).into_iter().filter(|&p| place_flexible(net, s, side, p)).collect()
 }
 
 /// T-5140: trace track `slot` of multi-track piece `e` along its corridor, walking through both plain 2-port joints
@@ -176,7 +173,7 @@ impl TrackApi {
         }
         let mut out = vec![];
         for s in 0..net.node_count() as u32 {
-            station_platforms(net, line, &d, s, &mut out);
+            station_platforms(net, &d, s, &mut out);
         }
         out
     }
@@ -191,7 +188,7 @@ impl TrackApi {
                 return vec![];
             }
             let mut buf = vec![];
-            station_platforms(net, line, &d, station, &mut buf);
+            station_platforms(net, &d, station, &mut buf);
             buf
         };
         let mut out = Vec::with_capacity(rows.len() / 6 * 5);
@@ -321,7 +318,7 @@ impl TrackApi {
             return self.refuse(Issue::StopTwice { line: id, node: station });
         }
         let way_ops = if side_u8 < 2 && place_opt.is_some() {
-            self.flex_way_ops_for(id, station, side_u8, place_opt.unwrap())
+            self.flex_way_ops_for(station, side_u8, place_opt.unwrap())
         } else {
             vec![]
         };
@@ -389,7 +386,7 @@ fn route_runs(net: &Network, id: u32, d: &LineData, no_plats: bool) -> Option<[V
     let nodes = |r: usize| -> Vec<u32> { ld.runs[r].iter().map(|s| s.node).collect() };
     let (r0_nodes, r1_nodes) = (nodes(0), nodes(1));
     let tram = net.stops_tram(&r0_nodes) || net.stops_tram(&r1_nodes) || net.path_tram(&ld.path);
-    let base = ld.rules(net.rule_line(id));
+    let base = ld.rules(id);
     let rules = if no_plats { StopRules { plats: &[], ..base } } else { base };
     let route = |r: usize, n: &[u32], arrived: Arrived| {
         if ld.runs[r].iter().any(RunStop::is_pinned) {
@@ -697,11 +694,10 @@ impl TrackApi {
             return Err(PlatReach::Tram);
         }
         let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
-        let open = self.w.net.line_rules(id).line;
         let first_place = (side < 2 && self.w.net.by_track(station))
             .then(|| {
                 if d.exact {
-                    exact_places_for_side(&self.w.net, station, side, open).first().copied()
+                    exact_places_for_side(&self.w.net, station, side).first().copied()
                 } else {
                     self.w.net.side_places(station, side).first().copied()
                 }
@@ -737,7 +733,7 @@ impl TrackApi {
         }
 
         let pre_ops = if side < 2 && place_opt.is_some() {
-            self.flex_way_ops_for(id, station, side, place_opt.unwrap())
+            self.flex_way_ops_for(station, side, place_opt.unwrap())
         } else {
             vec![]
         };
@@ -1040,10 +1036,9 @@ impl TrackApi {
 
     /// T-5140: compute track-way ops along `track_trace` when a click targets a flexible track at
     /// `(station, side, place)` whose current way lacks `side`.
-    fn flex_way_ops_for(&mut self, id: u32, station: u32, side: u8, place: u8) -> Vec<Op> {
+    fn flex_way_ops_for(&mut self, station: u32, side: u8, place: u8) -> Vec<Op> {
         let net = &self.w.net;
-        let open = net.line_rules(id).line;
-        if !place_flexible(net, station, side, place, open) {
+        if !place_flexible(net, station, side, place) {
             return vec![];
         }
         let Some((edge, slot, want_bit)) = net.place_track(station, side, place) else { return vec![] };
@@ -1098,14 +1093,13 @@ impl TrackApi {
     }
 }
 
-fn station_platforms(net: &Network, line: u32, d: &LineData, s: u32, out: &mut Vec<f64>) {
+fn station_platforms(net: &Network, d: &LineData, s: u32, out: &mut Vec<f64>) {
     let n = d.stops.len();
     for &side in platform_sides_for(net, s, d.exact) {
         let Some(h) = heading(net, s, side) else { continue };
         let row = |on: bool, place: f64, across: f64| [s as f64, side as f64, h, if on { 1.0 } else { 0.0 }, place, across];
-        let open = net.line_rules(line).line;
         if d.exact && side < 2 && net.by_track(s) {
-            let places = exact_places_for_side(net, s, side, open);
+            let places = exact_places_for_side(net, s, side);
             if places.is_empty() {
                 continue;
             }
@@ -1121,11 +1115,6 @@ fn station_platforms(net: &Network, line: u32, d: &LineData, s: u32, out: &mut V
             platform_on(d, s, side)
         };
         let places = if side < 2 { net.side_places(s, side) } else { vec![] };
-        let all = places.len();
-        let places: Vec<_> = places.into_iter().filter(|&p| net.place_open_to(s, side, p, open)).collect();
-        if all > 0 && places.is_empty() {
-            continue;
-        }
         if places.len() < 2 {
             let at = places.first().map_or_else(
                 || match side {

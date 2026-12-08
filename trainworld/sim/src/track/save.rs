@@ -238,7 +238,8 @@ const MAGIC_TWT7: &[u8; 4] = b"TWT7";
 /// Level 9 (T-3973): the line sets are filled in. Each is a track's purpose, "Only for" its lines: its count, then its
 /// lines as the dense indexes the lines are written under (a line no longer there left out). A track open only to a set
 /// writes purpose 1 in bits 2-3 of its varint (the way word, not the joins') and the set's place in the table after it,
-/// before its joins; purpose 0 is any line, as levels 1 to 8 hold every track.
+/// before its joins; purpose 0 is any line, as levels 1 to 8 hold every track. T-5501: purposes are retired; a load
+/// reads past the sets and a track's set place and drops them, and a save writes no sets and purpose 0.
 /// Level 10 (T-4754): node and vertex levels are in fifths of a level (`Lv`); levels 1 to 9 hold whole levels.
 /// Level 11 (T-4775): a track whose way is the player's (`TrackRec::set`) sets bit 10 of its joins (`SET_BIT`); below it
 /// none is, and a load pins the ways of 3+ tracks as they ran then (`pin_old_bundle_ways`).
@@ -256,9 +257,8 @@ const FIFTHS_BODY: u32 = 10;
 const CONNS_BODY_LEVEL: u32 = 8;
 const CONNS_ID_BIT: u32 = 8;
 const _: () = assert!(BODY_LEVEL >= CONNS_BODY_LEVEL);
-/// The body level that holds track purposes (T-3973: the line-set table and purpose 1 in a track's varint), its own constant
-/// like the one above: reading and writing key on it nowhere else, and another change taking body level 9 first moves this to
-/// the next level by changing it (and `BODY_LEVEL`).
+/// The body level from which a save may hold track purposes (T-3973: the line-set table and purpose 1 in a track's
+/// varint), which a load reads past (T-5501).
 const PURPOSE_BODY_LEVEL: u64 = 9;
 const _: () = assert!(BODY_LEVEL as u64 >= PURPOSE_BODY_LEVEL);
 /// The body level that holds a track's set way (T-4775) and its bit in the track's joins, their own constants like the two
@@ -473,7 +473,7 @@ fn tracks_in(read: &[(u8, Option<u8>)], right_hand: bool, unknown: &mut usize) -
             if way == 0 || partner.is_some_and(|p| p as usize >= n) {
                 *unknown += 1;
             }
-            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }
+            TrackRec { key: s as u8, way, partner: partner.filter(|&p| (p as usize) < n), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None }
         })
         .collect();
     let mut t = Tracks::from_recs(recs.clone());

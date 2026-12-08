@@ -502,7 +502,7 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     use crate::track::tracks::{Join, TrackRec};
     let mut w = world();
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 2000.0, 0.0, 0)).collect();
-    let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None };
+    let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: false, off: None };
     let e0 = w.net.alloc_edge();
     w.apply(Op::Edge { id: e0, data: Some(EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
     let e1 = w.net.alloc_edge();
@@ -529,7 +529,7 @@ fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
         let mut w = world();
         let n0 = node(&mut w, 0.0, 0.0, 0);
         let n1 = node(&mut w, 6000.0, 0.0, 0);
-        let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None };
+        let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None };
         let e = w.net.alloc_edge();
         let tracks = Tracks::from_recs(vec![rec(0, ways[0], Some(3)), rec(1, ways[1], Some(2)), rec(2, ways[2], Some(1)), rec(3, ways[3], Some(0))]);
         w.apply(Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
@@ -582,7 +582,7 @@ fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
     use crate::track::tracks::{Join, TrackRec};
     let mut w = world();
     let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 3000.0, 0.0, 0)).collect();
-    let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None };
+    let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, set: true, off: None };
     for (u, v) in [(n[0], n[1]), (n[1], n[2])] {
         let e = w.net.alloc_edge();
         let tracks = Tracks::from_recs(vec![rec(0, WAY_AB, Some(3)), rec(1, WAY_AB, Some(2)), rec(2, WAY_BA, Some(1)), rec(3, WAY_BA, Some(0))]);
@@ -746,35 +746,6 @@ fn t4858_hand_drawn_separate_siding_overtakes_as_drawn() {
     assert!(has_wait, "separate-piece passing siding at b_side must produce a passing wait resource");
     let waits: f64 = w.svc.lines[_local as usize].runs[0].stop_holds[HIGH].iter().sum();
     assert!(waits > 30.0, "local should wait on separate passing siding for express, got {waits:.1} s");
-}
-
-/// T-4858 (Row 24: track purpose): overtakes respect `TrackRec::only` — restricting the inner track to express and
-/// outer to local keeps passing working, while restricting the bypass track away from the express prevents passing.
-#[test]
-fn t4858_track_purpose_respected_by_overtakes() {
-    let (mut w, n, local, express) = shinkansen();
-    set_passing(&mut w, &[n[2]], true);
-    let mut a = crate::track::wasm::TrackApi::of_world(w);
-    let pieces: Vec<u32> = a.w.net.node_ports[n[2] as usize].ends().iter().map(|&c| c >> 1).collect();
-    // Case 1: outer tracks = Only for Local, inner tracks = Only for Express (Row 24)
-    let (mut es, mut slots_l, mut slots_e) = (vec![], vec![], vec![]);
-    for &e in &pieces {
-        let recs = a.w.net.edge_recs[e as usize].recs();
-        assert_eq!(recs.len(), 4);
-        es.extend([e, e]);
-        slots_l.extend([0u8, 3u8]);
-        slots_e.extend([1u8, 2u8]);
-    }
-    assert_eq!(a.set_tracks_purpose(&es, &slots_l, &[local], false), 0, "{}", a.issue_text());
-    assert_eq!(a.set_tracks_purpose(&es, &slots_e, &[express], false), 0, "{}", a.issue_text());
-    assert!((0..a.w.svc.cap.res.len()).any(|r| a.w.svc.cap.wire_kind(r) == 13 && a.w.svc.cap.res[r].node == n[2]), "dedicated express/local tracks at passing station still overtake");
-    // Case 2: unlock inner tracks first, then restrict outer tracks to a third dummy line (not express) -> no bypass for express
-    let other = line(&mut a.w, &[n[0], n[1]], [2.0, 0.0, 0.0]);
-    assert_eq!(a.set_tracks_purpose(&es, &slots_e, &[], true), 0, "{}", a.issue_text());
-    assert_eq!(a.set_tracks_purpose(&es, &slots_l, &[other], false), 0, "{}", a.issue_text());
-    let run = &a.w.svc.lines[local as usize].runs[0];
-    let k = run.nodes.iter().position(|&x| x == n[2]).unwrap();
-    assert!(!passing_at_for(&a.w.net, n[2], run.segs[k - 1], Some(express)), "express cannot pass via a track barred to it by purpose");
 }
 
 /// T-4858: a passing station with a branch spur meeting the adjacent cut joint still counts as passable.

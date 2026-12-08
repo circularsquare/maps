@@ -39,7 +39,6 @@ const QUERY_HANDLERS: QueryHandlers = {
   oneWays: (a, q) => new Float64Array(a.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs))),
   oneWayReach: (a, q) => new Float64Array(a.oneway_reach(new Uint32Array(q.edges))),
   trackWays: (a, q) => new Float64Array(a.track_way_effects(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint8Array(q.ways))),
-  trackPurpose: (a, q) => new Float64Array(a.track_purpose_effects(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint32Array(q.lines), q.any)),
   trackWayReach: (a, q) => new Float64Array(a.track_way_reach(new Uint32Array(q.edges), new Uint8Array(q.slots))),
   traceTrack: (a, q) => new Float64Array(a.trace_track(q.edge, q.slot)),
   lineAccount: (a, q) => a.line_account(q.line, q.day),

@@ -498,20 +498,9 @@ impl Network {
         out
     }
 
-    /// Whether the station platform `(station, side, place)` itself still exists, serves `side`, and is open to `open`.
-    pub fn exact_plat_exists(&self, (st, side, place): (u32, u8, u8), open: Option<u32>) -> bool {
-        self.node_ok(st) && self.is_station(st) && self.side_places(st, side).contains(&place) && self.place_open_to(st, side, place, open)
-    }
-
-    /// T-3973, T-5445: whether platform `place` of station `n`, reached from `side`, is on a track open to `open`
-    /// (`key_open_to`): an anchor's key on its piece, a by-track node station's slot on the piece trains arrive by.
-    /// Open where the track can't be found.
-    pub fn place_open_to(&self, n: u32, side: u8, place: u8, open: Option<u32>) -> bool {
-        if let Some((e, _)) = self.anchor_of(n) {
-            return self.key_open_to(e, place, open);
-        }
-        let Some((e, slot, _)) = self.place_track(n, side, place) else { return true };
-        self.edge_recs[e as usize].recs().get(slot).map_or(true, |r| self.key_open_to(e, r.key, open))
+    /// Whether the station platform `(station, side, place)` itself still exists and serves `side`.
+    pub fn exact_plat_exists(&self, (st, side, place): (u32, u8, u8)) -> bool {
+        self.node_ok(st) && self.is_station(st) && self.side_places(st, side).contains(&place)
     }
 
     /// T-5140: the track of platform `place` of by-track station `s` that trains arriving from `side` (0 or 1) stop on,
@@ -532,12 +521,6 @@ impl Network {
         let as_is = (p.side[k] == 1) == (c & 1 == 0);
         let slot = if as_is { place as usize } else { n.checked_sub(1 + place as usize)? };
         (slot < n).then_some((e, slot, if c & 1 == 0 { WAY_BA } else { WAY_AB }))
-    }
-
-    /// T-4897, T-5202: whether an exact line's stored stop point `(station, side, place)` holds: the platform still
-    /// serves that side, open to the line (`open`), and the line's runs stop there (`places`).
-    pub fn exact_plat_held(&self, x: (u32, u8, u8), open: Option<u32>, places: &[(u32, u8, u8)]) -> bool {
-        self.exact_plat_exists(x, open) && places.contains(&x)
     }
 
     /// T-4772 / T-5416 §1.6: write each rail line's picked `(side, place)` into its Auto `RunStop`s and sync `line_plats`.

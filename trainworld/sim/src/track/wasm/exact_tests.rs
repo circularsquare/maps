@@ -709,17 +709,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ex.undo(), 0);
     assert_eq!(ex.save(), before, "state restored after undo");
 
-    // 2. T-5417: Restricting the exact line's picked track's purpose succeeds and reports Broken
-    let other = ex.new_line_id();
-    assert_eq!(ex.set_line_with_trains(other, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Other".into()), 0, "{}", ex.issues());
-    let before_p = ex.save();
-    assert_eq!(ex.set_tracks_purpose(&[e_mid], &[picked_slot], &[other], false), 0, "purpose barring exact line succeeds: {}", ex.issues());
-    assert!(ex.line_broken(l));
-    assert_eq!(ex.edit_impact(), vec![l as f64, 1.0, 0.0], "reports Broken");
-    assert_eq!(ex.undo(), 0);
-    assert_eq!(ex.save(), before_p, "state restored after undo");
-
-    // 3. T-5417: Deleting the exact line's picked mid-line track succeeds and reports Broken
+    // 2. T-5417: Deleting the exact line's picked mid-line track succeeds and reports Broken
     let before_d = ex.save();
     assert_eq!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's mid-line track succeeds: {}", ex.issues());
     assert!(ex.line_broken(l));
@@ -727,7 +717,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ex.undo(), 0);
     assert_eq!(ex.save(), before_d, "state restored after undo");
 
-    // 4. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
+    // 3. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
     let used_keys: Vec<u8> = plat_of(&ex.w.net,l).iter().map(|x| x.2).collect();
     let unused_slot = ex.w.net.edge_recs[e_mid as usize]
         .recs()
@@ -748,7 +738,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(sm.set_tracks_way(&[e_mid_s], &[slot_s], &[2]), 0, "simple line reroutes to other eastbound track: {}", sm.issues());
     assert!(!sm.line_broken(ls));
 
-    // 6. Split one-way legs with stored stand-in pick (N -> S): exact line refuses flipping S's leg or removing S,
+    // 4. Split one-way legs with stored stand-in pick (N -> S): exact line refuses flipping S's leg or removing S,
     // while a simple line lets remove_station(S) drop the pick via pick_ops.
     let (mut pe, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
     let me = super::oneleg_tests::new_line(&mut pe, &[e0, n, e1]);
@@ -776,7 +766,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ps.remove_station(ss), 0, "simple line drops stand-in pick when station removed: {}", ps.issues());
     assert!(stand_in_of(&ps.w.net,ms).is_empty());
 
-    // 7. T-5249: 2-track station switched to 1-track succeeds on both exact and simple lines, with undo intact.
+    // 5. T-5249: 2-track station switched to 1-track succeeds on both exact and simple lines, with undo intact.
     let make_two = |exact: bool| -> (TrackApi, u32, u32) {
         let mut w = world();
         let a_n = node(&mut w, 0.0, 0.0, 0);

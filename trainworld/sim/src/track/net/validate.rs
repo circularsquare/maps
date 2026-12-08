@@ -325,16 +325,15 @@ impl Network {
         Ok(res)
     }
 
-    /// T-5416 / T-5417: whether every Pinned stop of line `l` still has its platform, open to it. A Pinned stop is never
-    /// moved: one whose platform is closed or gone (but not deleted, which drops the stop) leaves the line broken.
+    /// T-5416 / T-5417: whether every Pinned stop of line `l` still has its platform. A Pinned stop is never moved: one
+    /// whose platform is gone (but not deleted, which drops the stop) leaves the line broken.
     pub(crate) fn pinned_open(&self, l: u32) -> bool {
-        let open = self.line_rules(l).line;
         // a run's first stop is where it leaves from, which on a one-way track no train arrives at from that side
         let ok = |k: usize, rs: &crate::track::runs::RunStop, pl: u8| {
             if k == 0 {
-                self.station_places(rs.node).contains(&pl) && self.is_station(rs.node) &&self.place_open_to(rs.node, rs.side, pl, open)
+                self.station_places(rs.node).contains(&pl) && self.is_station(rs.node)
             } else {
-                self.exact_plat_exists((rs.node, rs.side, pl), open)
+                self.exact_plat_exists((rs.node, rs.side, pl))
             }
         };
         self.line_runs(l).iter().all(|run| {
@@ -342,10 +341,10 @@ impl Network {
         })
     }
 
-    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs (T-3973: and on no track closed to it): one an edit broke counts for nothing
+    /// T-3954: the return run line `l` keeps (`line_back`), while it still runs: one an edit broke counts for nothing
     /// (the line's return is then worked out, as before it was kept) until `TrackWorld::back_ops` replaces it.
     pub fn kept_back(&self, l: u32) -> Option<&RoutedBack> {
-        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b) && b.path.iter().all(|&p| self.open_to(p, self.line_rules(l).line)))
+        self.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|b| self.kept_back_runs(b) && self.kept_back_stops(l, b))
     }
 
     /// T-3954: a kept return run (`line_back`) still runs: every entry on live track its way (and the part it names
@@ -417,10 +416,6 @@ impl Network {
             if !self.edge_ok(path_edge(p)) || self.entry_d(p).is_none() || self.edge_busway(path_edge(p)) {
                 return Err(Issue::LinePath { line: l });
             }
-        }
-        // T-3973: and on no track open only to other lines
-        if path.iter().any(|&p| !self.open_to(p, rules.line)) {
-            return Err(Issue::PurposeLine { line: l });
         }
         if self.path_tram(path) && !self.stops_tram(stops) {
             return Err(Issue::TramTrack { line: l });

@@ -3,7 +3,7 @@
 
 import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
 import { selection, tool } from "../../game/ui";
-import { t, tList, tSeries } from "../../i18n";
+import { t, tSeries } from "../../i18n";
 import { world } from "../../game/world";
 import { sortLines } from "../../game/placeLineOrder";
 import { createLine } from "../../game/lineActions";
@@ -50,7 +50,6 @@ export function TrackInspector({ edge }: { edge: number }) {
       <div class="sub muted">
         {tSeries([distance(e.lengthM), ...(four && kind === "double" ? [] : [e.kind === 4 ? t("trackInspector.kindBusway") : t("trackInspector.kind", { kind })]), lv])}
       </div>
-      <OnlyFor rows={whole} />
       <Built built={e.built} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
       {!e.built && e.off && <p class="muted" data-tip={t("trackInspector.disabledTip")}>{t("trackInspector.disabled")}</p>}
@@ -109,27 +108,6 @@ function LinesHere({ e, lines }: { e?: TrackEdge; lines: readonly LineInput[] })
   );
 }
 
-/** The lines (their sim numbers) track `slot` of `e` is open only to; null: open to any line. */
-function purposeOf(e: TrackEdge, slot: number): number[] | null {
-  const p = e.purpose;
-  for (let k = 0; p && k + 1 < p.length; k += 2 + p[k + 1]) if (p[k] === slot) return p.slice(k + 2, k + 2 + p[k + 1]);
-  return null;
-}
-
-/** T-3973: "Only for Line 4 and Line 5" where some of the tracks shown (`tracks`, else all of `rows`') are open only to some lines. */
-function OnlyFor({ rows, tracks }: { rows: readonly TrackEdge[]; tracks?: readonly OneTrack[] }) {
-  const w = world.value;
-  if (!w) return null;
-  const nums = new Set<number>();
-  for (const x of rows) {
-    for (let s = 0; s < x.tracks; s++) {
-      if (!tracks || tracks.some((o) => o.edge === x.id && o.slot === s)) purposeOf(x, s)?.forEach((n) => nums.add(n));
-    }
-  }
-  if (!nums.size) return null;
-  return <div class="sub muted">{t("trackInspector.onlyFor", { lines: tList(w.save.lines.filter((l) => nums.has(l.num)).map((l) => l.name)) })}</div>;
-}
-
 /** T-3956: the panel of one track of a piece of two or more: "Eastbound track", "Part of double track" (or of more), its
  * length and level; T-3957: a traced track's whole length, its levels and slowest curve over all its pieces. Price
  * and upkeep stay the pieces', shown on the whole pick. */
@@ -155,7 +133,6 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
         <span class="name">{title}</span>
       </div>
       <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
-      <OnlyFor rows={rows} tracks={tracks} />
       {/* T-4847: a track added to constructed track is blueprint until Construct */}
       <Built built={rows.every((x) => trackBuilt(x, tracks.find((o) => o.edge === x.id)?.slot))} />
       {movePlan && <MovePlanActions root={movePlan.root} />}

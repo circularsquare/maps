@@ -22,7 +22,7 @@
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
 //                        act.press(lngLat), act.hover(p), act.drag(a, b), act.key(k), act.tool(...) (1-16 tracks,
 //                        spacing, station kind/template/tracks, select/delete modes), drawTrack, drawCrossover,
-//                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection, setOnlyFor,
+//                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection,
 //                        makeTracks, splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
 //                        addExactStop, platformEdge, stationUpgrade; see.panel(), see.blueprintBar(),
 //                        see.platformPicture(), see.upgrades(), see.exactStops(), see.tags(), see.feedback(),

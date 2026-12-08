@@ -254,7 +254,7 @@ impl TrackApi {
             if pinned_ok && super::platforms::routes_simply(&d) && !d.path.is_empty() {
                 let once = d.one_way || net.runs_once(l, &d.stops, &d.path);
                 let back = net.line_back[l as usize].as_ref();
-                if net.check_route_back(l, &d.stops, &d.path, once, back, d.rules(net.rule_line(l)), &d.picks).is_ok() {
+                if net.check_route_back(l, &d.stops, &d.path, once, back, d.rules(l), &d.picks).is_ok() {
                     let old_runs = d.runs.clone();
                     d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                     d.sync_views(net);
@@ -295,7 +295,7 @@ impl TrackApi {
                     Some(ld) if ld.path.is_empty() => true,
                     Some(ld) => {
                         let once = ld.one_way && crate::track::runs::exact_closed(&ld.runs[0]);
-                        net.check_route_back(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(net.rule_line(l)), &ld.picks).is_err()
+                        net.check_route_back(l, &ld.stops, &ld.path, once, ld.back.as_ref(), ld.rules(l), &ld.picks).is_err()
                     }
                 }
             };

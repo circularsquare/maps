@@ -135,7 +135,7 @@ fn passing_tracks(net: &Network, e: u32, d: &EdgeData, planned: bool) -> (Tracks
     for (w, on_left) in sides(&run, rh) {
         let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none() && !keys.contains(k)).unwrap_or(0);
         keys.push(key);
-        let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, only: 0, set: false, off: None };
+        let rec = TrackRec { key, way: w, partner: None, join: [Join::Auto; 2], end: [0; 2], planned, held: false, set: false, off: None };
         if on_left {
             recs.insert(0, rec);
             all.insert(0, w);

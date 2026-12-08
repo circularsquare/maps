@@ -157,8 +157,6 @@ export interface TrackEdge {
   ways?: number[];
   /** T-4085: on constructed track, the slots of its tracks still in the blueprint (`ClockEdge.plannedSlots`) */
   plannedSlots?: number[];
-  /** T-3973: its tracks open only to some lines (`ClockEdge.purpose`); absent none */
-  purpose?: number[];
   /** T-4067: its track ends connected to nothing across their node (`ClockEdge.loose`); absent none */
   loose?: number[];
   /** T-4775: on 3+ tracks, the slots whose way the player set (`ClockEdge.setSlots`); absent none */

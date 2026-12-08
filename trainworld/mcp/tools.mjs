@@ -243,19 +243,6 @@ export const TOOLS = [
     run: (s, a) => s.setDirection(a),
   },
   {
-    name: 'set_only_for',
-    description: 'Restrict selected track to chosen line names ("Only for chosen lines"), or pass [] to allow all lines.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        lines: { type: 'array', items: { type: 'string' }, description: 'Line names to allow, or [] to clear.' },
-      },
-      required: ['lines'],
-      additionalProperties: false,
-    },
-    run: (s, a) => s.setOnlyFor(a),
-  },
-  {
     name: 'make_tracks',
     description: 'Convert selected track to single (1) or double (2) track in the selection bar.',
     inputSchema: {

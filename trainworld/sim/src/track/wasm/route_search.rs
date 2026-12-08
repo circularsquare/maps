@@ -283,8 +283,8 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], way_ba
         return None;
     }
     let old = round_guess(net, line, stops, path, crate::track::net::stops_loop_kind(stops, net.line_balloon(line)));
-    let (round, pk) = net.loop_back(path, true, path.len() + 1, old, net.line_tram(line), net.line_rules(line).line)?;
-    // the turn as found: out, round the loop, back the way it came (a fresh route may turn back at a turnback instead)
+    let (round, pk) = net.loop_back(path, true, path.len() + 1, old, net.line_tram(line))?;
+    //the turn as found: out, round the loop, back the way it came (a fresh route may turn back at a turnback instead)
     let mut found = path.to_vec();
     let last = round.last().copied();
     found.extend(round);
@@ -328,7 +328,7 @@ fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo:
     let sn = net.stop_nodes_for(path, stops);
     let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
     let old = round_guess(net, line, stops, path, crate::track::net::stops_loop_kind(stops, net.line_balloon(line)));
-    let (round, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old, net.line_tram(line), net.line_rules(line).line)?;
+    let (round, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old, net.line_tram(line))?;
     let k = sn.at[k];
     let f = (1..n).find(|&i| at[i] > k)?;
     let mut new: Vec<u32> = (f..n).filter(|&i| at[i] > k).map(|i| stops[i]).collect();
