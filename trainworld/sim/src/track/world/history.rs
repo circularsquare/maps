@@ -60,7 +60,7 @@ impl TrackWorld {
 
     /// `apply_paid` with the track's charge set by `price` on the edited network, not the rise in
     /// built value (T-3059: a rebuild pays the full new price).
-    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<Price>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_priced(&mut self, op: Op, cash: f64, final_: bool, extra: &dyn Fn(&TrackWorld) -> f64, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let (r, inv) = self.commit_priced(op, price).map_err(ChargeError::Issues)?;
@@ -95,7 +95,7 @@ impl TrackWorld {
     }
 
     /// `apply_off_history` with the track's charge set by `price` on the edited network (`apply_priced`'s).
-    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<Price>) -> Result<(EditResult, f64), ChargeError> {
+    pub fn apply_off_history_priced(&mut self, op: Op, cash: f64, extra: &dyn Fn(&TrackWorld) -> f64, with_edit: bool, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, f64), ChargeError> {
         self.settle_owed_here();
         let phases = self.phases();
         let again = op.clone();
@@ -120,22 +120,13 @@ impl TrackWorld {
         Ok((r, x))
     }
 
-    /// `commit`, its charge set by `price` where given, read around the edit's platform join (`read_around_join`).
-    fn commit_priced(&mut self, op: Op, price: Option<Price>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
-        let Some(price) = price else { return self.commit(op) };
-        let (r, charge, _) = self.priced_around(price, |_| vec![], |w| w.commit(op));
-        r.map(|(mut r, inv)| {
-            r.charge = charge;
-            (r, inv)
-        })
-    }
-
-    /// `edit`, and `price` read around its platform join: its pieces' charge plus its stations', then what `also` read
-    /// (with the pieces).
-    pub(crate) fn priced_around<T>(&mut self, price: Price, also: impl Fn(&TrackWorld) -> Vec<f64> + 'static, edit: impl FnOnce(&mut Self) -> T) -> (T, f64, Vec<f64>) {
-        let Price { pieces, stations } = price;
-        let (out, got) = self.read_around_join(move |w| [vec![pieces(w)], also(w)].concat(), move |w| vec![stations(w)], edit);
-        (out, got[0] + got[got.len() - 1], got[1..got.len() - 1].to_vec())
+    /// `commit`, its charge set by `price` where given, read on the edited network.
+    fn commit_priced(&mut self, op: Op, price: Option<&dyn Fn(&TrackWorld) -> f64>) -> Result<(EditResult, (Op, Rates)), Vec<Issue>> {
+        let (mut r, inv) = self.commit(op)?;
+        if let Some(p) = price {
+            r.charge = p(self);
+        }
+        Ok((r, inv))
     }
 
     /// Undo (or redo) and pay `extra` as `apply_paid` does: undoing a line's removal can need
@@ -267,8 +258,8 @@ impl TrackWorld {
         let held = self.held_spreads(&op);
         let mp_before = self.move_plan_before(&op);
         let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
-        let (r, crossings) = self.read_before_join(move |w| flat_crossings_of(&w.net, pairs.as_deref()), |w| w.apply_checked_inner(op, true, Some(false)));
-        let (inv, t, der, _) = r?;
+        let (inv, t, der, _) = self.apply_checked_inner(op, true, Some(false))?;
+        let crossings = flat_crossings_of(&self.net, pairs.as_deref());
         let (edges, nodes) = if can_partial && t.spread_edges.is_empty() && t.stations.is_empty() {
             self.trial_cost_scope(&t, &der)
         } else {
@@ -1044,8 +1035,8 @@ impl TrackWorld {
         let mp_before = self.move_plan_before(&op);
         let ahead = service.then(|| self.ahead(Some(&op)));
         let pairs = mp_before.as_ref().map(|b| b.old_crossings_built.keys().copied().collect::<Vec<_>>());
-        let (r, crossings) = self.read_before_join(move |w| flat_crossings_of(&w.net, pairs.as_deref()), |w| w.apply_checked(op, checked));
-        let (inv, t, der, rows) = r?;
+        let (inv, t, der, rows) = self.apply_checked(op, checked)?;
+        let crossings = flat_crossings_of(&self.net, pairs.as_deref());
         self.impact = if checked { rows } else { vec![] };
         let dirty = match ahead {
             Some(a) => self.services_after(&t, der, &a),

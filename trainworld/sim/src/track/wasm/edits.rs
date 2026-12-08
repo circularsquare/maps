@@ -273,11 +273,10 @@ impl TrackApi {
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let fixed = crate::track::world::Price::fixed(charge);
         let r = if self.join && !final_ {
-            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(fixed))
+            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(&|_| charge))
         } else {
-            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(fixed))
+            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(&|_| charge))
         };
         self.settle(r, Some(&before))
     }

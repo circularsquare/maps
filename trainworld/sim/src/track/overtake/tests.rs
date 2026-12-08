@@ -733,7 +733,14 @@ fn t4858_hand_drawn_separate_siding_overtakes_as_drawn() {
     }
     let side_e = edge_at(&a, 30_000.0, -400.0);
     assert_eq!(a.add_station(2, side_e, 30_000.0, -400.0, 200, "Siding".into()), 0, "{}", a.issue_text());
-    let b_side = node_near(&a.w.net, 30_000.0, -400.0);
+    let b_side = (0..a.w.net.node_count() as u32)
+        .filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0)
+        .min_by(|&p, &q| {
+            (a.w.net.node_x[p as usize] - 30_000.0)
+                .hypot(a.w.net.node_y[p as usize] + 400.0)
+                .total_cmp(&(a.w.net.node_x[q as usize] - 30_000.0).hypot(a.w.net.node_y[q as usize] + 400.0))
+        })
+        .unwrap();
     local_stops.insert(3, b_side);
     local_stops.push(ng);
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());

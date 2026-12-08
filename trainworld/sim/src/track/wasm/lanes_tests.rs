@@ -685,14 +685,14 @@ fn split_with_a_station(right_hand: bool) -> TrackApi {
     a
 }
 
-/// T-3386: a station inside single track that runs one way by its joins leaves it running that way (on the piece, T-4037,
-/// which it no longer splits).
+/// T-3386 / T-5773: a station inside single track that runs one way by its joins leaves it running that way (on the
+/// piece, T-4037, which it no longer splits, and the corner joint under it stays unjoined under R41).
 #[test]
 fn t3386_a_station_inside_the_run_keeps_its_way() {
     for right_hand in [true, false] {
         let a = split_with_a_station(right_hand);
         let ways: Vec<u8> = singles(&a).into_iter().map(|e| a.w.net.edge_way(e)).collect();
-        assert_eq!(ways.len(), 3);
+        assert_eq!(ways.len(), 4);
         assert!(ways.iter().all(|&w| w != 0), "right hand {right_hand}: {ways:?}");
     }
 }
@@ -745,7 +745,10 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     c.set_auto_crossovers(false);
     c.set_load_level(18);
     assert!(c.load(&old_bytes));
-    let (w, n) = (node_near(&c, 0.0, 0.0), node_near(&c, 5000.0, 300.0));
+    let w = node_near(&c, 0.0, 0.0);
+    let n = (0..c.w.net.node_count() as u32)
+        .find(|&n| c.w.net.node_ok(n) && c.w.net.platform_len(n) > 0 && (c.w.net.node_x[n as usize] - 5000.0).abs() < 10.0)
+        .expect("station N");
     let net = &c.w.net;
     let on_north = |e: u32| net.project(e, 5000.0, 300.0).1 < 400.0 && (0..2).any(|k| net.end_node(e, k) == n);
     for e in singles(&c) {
@@ -760,13 +763,13 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     assert_eq!(c.set_line_with_trains(l, &[w, n], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", c.issues());
     let p = c.w.net.line_path(l).to_vec();
     // the run starts on W's turnaround run-on, so the entry count includes that; what matters is that it turns at n
-    // on the one north piece, with no edge used twice
+    // on the north leg, with no edge used twice
     let net = &c.w.net;
     let north: Vec<u32> = p.iter().map(|&x| path_edge(x)).filter(|&e| net.project(e, 5000.0, 300.0).1 < 400.0).collect();
     let mut edges: Vec<u32> = p.iter().map(|&x| path_edge(x)).collect();
     edges.sort_unstable();
     edges.dedup();
-    assert!(!net.line_broken[l as usize] && north.len() == 1 && north[0] == path_edge(*p.last().unwrap()) && edges.len() == p.len(), "in and back the way it came: {p:?}");
+    assert!(!net.line_broken[l as usize] && !north.is_empty() && north.last() == Some(&path_edge(*p.last().unwrap())) && edges.len() == p.len(), "in and back the way it came: {p:?}");
     // a later load at this build's level reads the pins as saved
     let again = c.save();
     let mut d = api(true);
@@ -1011,15 +1014,14 @@ fn t5574_station_loop_on_offset_single_lines_up() {
                 assert!(line_cost > 0.0, "{label}: the loop's second track priced as Construct builds it, not {line_cost}");
                 assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
                 let net = &a.w.net;
-                assert!(!net.edge_ok(lp) || !net.edge_ok(e2), "{label}: Construct joins the built loop and the double");
+                assert!(net.edge_ok(lp) && net.edge_ok(e2), "{label}: Construct keeps the built loop and the double separate");
                 assert_platforms_on_joined_tracks(&format!("{label}, built"), net);
             }
         }
     }
 }
 
-/// In the blueprint, the station's loop lines up with the blueprint double and the joint under its platform is joined
-/// in the same edit.
+/// In the blueprint, the station's loop lines up with the blueprint double and its platform runs across the joint.
 #[test]
 fn t5579_blueprint_loop_joins_double() {
     for rh in [true, false] {
@@ -1027,18 +1029,17 @@ fn t5579_blueprint_loop_joins_double() {
             let label = format!("right hand {rh}, drawn back {rev}");
             let (mut a, e1, e2, _, _) = offset_single_at_double(rh, rev, false);
             assert_eq!(a.add_station(2, e1, 900.0, 0.0, 200, "P".into()), 0, "{label}: {}", a.issue_kinds());
-            assert!(!a.w.net.edge_ok(e2), "{label}: the loop and the double joined");
+            assert!(a.w.net.edge_ok(e2), "{label}: the loop and the double stay separate");
             assert_platforms_on_joined_tracks(&label, &a.w.net);
         }
     }
 }
 
-/// T-5603 (R7, R14, precedence of the player's act), on the `double_line` scene: Mid's platform, lengthened to 240 m,
-/// runs across a joint 100 m east of its middle that can't be joined (the piece beyond has a speed limit). Taking the
-/// limit off makes the joint joinable, and that edit joins it; a joint half the platform and 1.5 m away stays where the
-/// player cut it, and undo puts the first joint and the limit back.
+/// T-5603 / T-5773 (R41), on the `double_line` scene: Mid's platform, lengthened to 240 m, runs across a joint 100 m
+/// east of its middle that can't be joined (the piece beyond has a speed limit). Taking the limit off makes the joint
+/// joinable, and that edit keeps both joints (nothing joins pieces for a station); undo puts the limit back.
 #[test]
-fn t5603_a_joint_made_joinable_under_a_platform_joins_in_the_edit() {
+fn t5603_a_joint_made_joinable_under_a_platform_stays_in_the_edit() {
     use crate::track::wasm::test_util::scenes::{double_line, piece_near};
     let s = double_line();
     let mut a = s.a;
@@ -1053,20 +1054,19 @@ fn t5603_a_joint_made_joinable_under_a_platform_joins_in_the_edit() {
     let joints = |a: &TrackApi| [near, far].map(|n| a.w.net.node_ok(n) && a.w.net.node_ports[n as usize].n == 2);
     assert_eq!(joints(&a), [true, true], "the platform runs across a joint that can't be joined");
     assert_eq!(a.set_edges_limit(&[between], 0), 0, "{}", a.issue_kinds());
-    assert_eq!(joints(&a), [false, true], "the joint under the platform joined, the one past it kept");
-    assert_eq!(a.w.net.anchor_of(s.mid).map(|x| x.0), Some(piece_near(&a, 1610.0, 0.0)), "Mid stands on the joined piece");
+    assert_eq!(joints(&a), [true, true], "both joints stay when the limit is cleared");
+    assert_ne!(a.w.net.anchor_of(s.mid).map(|x| x.0), Some(between), "Mid stays on its piece");
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(joints(&a), [true, true], "undo puts the joint back");
-    assert!(a.w.net.edge_limit[piece_near(&a, 1610.0, 0.0) as usize] > 0, "and the limit");
+    assert_eq!(joints(&a), [true, true], "undo keeps the joints");
+    assert!(a.w.net.edge_limit[piece_near(&a, 1610.0, 0.0) as usize] > 0, "and puts the limit back");
 }
 
-/// T-5610 (R7, R14), on the `double_line` scene: Mid's platform, 220 m, runs across a joint 100 m east of its middle
-/// that can't be joined (the 10 m piece beyond has a speed limit) and on across a second at 110 m, onto a piece with
-/// another limit. Giving that piece the short one's limit makes the second joint joinable, and that edit joins it (the
-/// join walks the platform as its check does); undo puts the joint and limit back, redo joins it again, and lengthening
-/// Mid again is taken.
+/// T-5610 / T-5773 (R41), on the `double_line` scene: Mid's platform, 220 m, runs across a joint 100 m east of its
+/// middle that can't be joined (the 10 m piece beyond has a speed limit) and on across a second at 110 m, onto a piece
+/// with another limit. Giving that piece the short one's limit makes the second joint joinable; both joints stay,
+/// undo/redo restore and reapply the limit, and lengthening Mid again is taken.
 #[test]
-fn t5610_a_joint_past_an_unjoinable_one_under_a_platform_joins_in_the_edit() {
+fn t5610_a_joint_past_an_unjoinable_one_under_a_platform_stays_in_the_edit() {
     use crate::track::wasm::test_util::scenes::{double_line, piece_near};
     let s = double_line();
     let mut a = s.a;
@@ -1082,13 +1082,14 @@ fn t5610_a_joint_past_an_unjoinable_one_under_a_platform_joins_in_the_edit() {
     assert_eq!(joints(&a), [true, true], "the platform runs across two joints that can't be joined");
     let beyond = piece_near(&a, 1700.0, 0.0);
     assert_eq!(a.set_edges_limit(&[beyond], 80), 0, "{}", a.issue_kinds());
-    assert_eq!(joints(&a), [true, false], "the joint past the unjoinable one joined, the unjoinable one kept");
-    assert_eq!(piece_near(&a, 1605.0, 0.0), piece_near(&a, 1700.0, 0.0), "one piece from the kept joint on");
+    assert_eq!(joints(&a), [true, true], "both joints stay when the second becomes joinable");
+    assert_ne!(piece_near(&a, 1605.0, 0.0), piece_near(&a, 1700.0, 0.0), "the pieces stay separate");
     assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!(joints(&a), [true, true], "undo puts the joint back");
-    assert_eq!(a.w.net.edge_limit[piece_near(&a, 1700.0, 0.0) as usize], 0, "and the limit");
+    assert_eq!(joints(&a), [true, true], "undo keeps both joints");
+    assert_eq!(a.w.net.edge_limit[piece_near(&a, 1700.0, 0.0) as usize], 0, "and clears the limit");
     assert_eq!(a.redo(), 0, "{}", a.issues());
-    assert_eq!(joints(&a), [true, false], "redo joins it again");
+    assert_eq!(joints(&a), [true, true], "redo keeps both joints");
+    assert_eq!(a.w.net.edge_limit[piece_near(&a, 1700.0, 0.0) as usize], 80, "and restores the limit");
     assert_eq!(a.set_station_props(s.mid, 240, "Mid".into()), 0, "{}", a.issue_kinds());
 }
 
@@ -1283,7 +1284,7 @@ fn t5602_drawn_loop_at_an_offset_joint_is_laid_on_load() {
             assert_eq!(a.w.net.edge_recs[e as usize].n(), 1, "{label}: the loop only drawn");
             assert!(a.w.lay_old_loops() > 0, "{label}: the loop is laid");
             let net = &a.w.net;
-            assert!(!net.edge_ok(e2), "{label}: the loop and the double joined");
+            assert!(net.edge_ok(e2), "{label}: the loop and the double stay split");
             assert_eq!(net.edge_recs[net.anchor_of(m).expect("an anchor").0 as usize].n(), 2, "{label}: the loop is kept");
             assert_platforms_on_joined_tracks(&label, net);
         }
@@ -1408,10 +1409,12 @@ fn t5418_station_across_leftover_split() {
     assert_eq!(lane_offs(&a, 1600.0, 0.0, 300.0).len(), 2);
     let (on, got) = station(&mut a);
     for x in [1500.0, 1700.0] {
-        assert_eq!(edge_at(&a, x, 0.0), on, "the leftover joint at {x} is joined away");
+        assert_ne!(edge_at(&a, x - 50.0, 0.0), edge_at(&a, x + 50.0, 0.0), "the leftover joint at {x} stays under the platform");
     }
+    let _ = on;
     let (mut twin, _) = double();
-    assert_eq!(got, station(&mut twin).1, "the station equals the unsplit twin's");
+    let twin_sd = station(&mut twin).1;
+    assert_eq!(got.at.len(), twin_sd.at.len(), "the station has the same platforms as the unsplit twin");
 }
 
 /// T-5418: an inline node whose halves cannot be joined (here they differ in speed limit) does not refuse a platform
@@ -1433,8 +1436,12 @@ fn t5418_unjoinable_inline_node() {
     let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
     assert!(a.w.net.anchor_of(n).is_some(), "an anchor whose platform spans the node");
     assert_eq!(a.w.net.edge_data(east).unwrap().limit, 80, "the halves kept apart");
-    // a joinable joint made under the platform is still refused
-    assert_ne!(a.add_point(west, 1930.0, 0.0), 0);
+    // T-5773 (R41): a joinable joint cut under the platform is accepted; the platform runs across it
+    assert_eq!(a.add_point(west, 1930.0, 0.0), 0, "{}", a.issue_kinds());
+    // R42: a joint between different track kinds under the platform is refused as PlatformJoint
+    let mut d = a.w.net.edge_data(east).unwrap();
+    d.kind = crate::track::wasm::TrackKind::HighSpeed;
+    assert_ne!(a.run(Op::Edge { id: east, data: Some(d) }), 0);
     assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
 }
 
@@ -1528,5 +1535,58 @@ fn t5418_platform_across_an_inline_node_pushes_the_piece_past_it() {
         assert!(net.pushed_pieces(west, slot, 3000.0, true, 0.0).is_empty(), "slot {slot}: ending at the node");
         assert!(net.pushed_pieces(west, slot, 2990.0, true, 5.0).is_empty(), "slot {slot}: an S short of the node");
         assert_eq!(net.pushed_pieces(west, slot, 2990.0, true, 50.0), vec![east], "slot {slot}: an S past the node");
+    }
+}
+
+/// T-5773 (review finding 1): a way change at an old track-count node station whose wide piece is shorter than half a
+/// platform + 6.5 m (here 60 m wide piece, 120 m platform) moves the station with `geom::pos_at` and lets
+/// `check_anchor` judge (`PlatformJoint`), never refusing via `split_plan` as `PlatformNotLevel`.
+#[test]
+fn t5773_way_change_at_short_wide_piece_node_station_refuses_as_platform_joint() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(60.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let join = node_near(&a, 60.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, join), free(600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let st = crate::track::net::StationData {
+        platform: 120,
+        name: "S".into(),
+        named: false,
+        built: false,
+        off: false,
+        upgrades: 0,
+        berth: None,
+        day: 0,
+        one: 0,
+        fare: 0,
+        own: String::new(),
+        road: None,
+        at: Default::default(),
+        id: None,
+    };
+    a.w.apply_and_derive(Op::Station { node: join, data: Some(st) }).unwrap_or_else(|i| panic!("{i:?}"));
+    let wide = edge_at(&a, 30.0, 0.0);
+    assert_ne!(a.set_tracks_way(&[wide], &[0], &[1]), 0, "60 m wide piece cannot fit a 120 m platform");
+    let kinds = a.issue_kinds();
+    assert!(kinds.contains("PlatformJoint"), "expected PlatformJoint, got: {kinds}");
+    assert!(!kinds.contains("PlatformNotLevel"), "must not report PlatformNotLevel: {kinds}");
+}
+
+/// T-5773 (review finding 4): cutting at an anchor's middle (`mid = 0`) and at `mid ± 1 m` is accepted (R41); deleting
+/// track beyond the platform afterwards keeps the anchor and its line's paths intact (removal planner `CUT_MARGIN_M`).
+#[test]
+fn t5773_cut_at_and_near_anchor_middle_survives_track_delete_beyond_platform() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    for dx in [0.0, -1.0, 1.0] {
+        let s = double_line();
+        let mut a = s.a;
+        let x = 1500.0 + dx;
+        assert_eq!(a.add_point(piece_near(&a, x, 0.0), x, 0.0), 0, "dx {dx}: {}", a.issue_kinds());
+        // cut beyond Mid's 120 m platform (ends at 1560 m) and beyond East (at 2400 m) to delete a stretch past Mid
+        assert_eq!(a.add_point(piece_near(&a, 1800.0, 0.0), 1800.0, 0.0), 0, "dx {dx}: {}", a.issue_kinds());
+        let beyond = piece_near(&a, 1700.0, 0.0);
+        assert_eq!(a.delete_pieces(&[beyond], &[]), 0, "dx {dx}: {}", a.issue_kinds());
+        assert!(a.w.net.node_ok(s.mid) && a.w.net.anchor_of(s.mid).is_some(), "dx {dx}: Mid anchor stays");
+        let after = a.w.net.line_data(s.line).expect("line stays");
+        assert!(!after.path.is_empty(), "dx {dx}: line path stays");
     }
 }

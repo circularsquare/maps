@@ -298,14 +298,6 @@ impl TrackApi {
             if s <= SPLIT_ROOM || s >= len - SPLIT_ROOM {
                 return Err(Issue::SplitPoint { edge: id });
             }
-            for m in net.stops_cut_on(id) {
-                if let Some((_, mid)) = net.anchor_of(m) {
-                    let half = net.platform_len(m) as f64 / 2.0;
-                    if s >= mid - half - 1.0 && s <= mid + half + 1.0 {
-                        return Err(Issue::PlatformJoint { node: m });
-                    }
-                }
-            }
             let (px, py, _) = geom::pos_at(net.edge_pieces(id), s);
             let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(id), s));
             let verts = vertices_of(net, &d, &[]);

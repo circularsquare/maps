@@ -144,7 +144,7 @@ fn her_r5_a_taken_waypoint_is_placed() {
 
 /// P1, her 12-07: a station "snaps away from where our cursor is ... near track joints".
 #[test]
-#[ignore = "T-5773: P1"]
+#[ignore = "waiting on Anita's call on the refused-click room slide (notes/T-5773-check.md §3b): eased_joint's taper is a 4 m jog refused by R42"]
 fn her_p1_station_stays_where_clicked_near_a_joint() {
     let s = scenes::eased_joint();
     let mut a = s.a;

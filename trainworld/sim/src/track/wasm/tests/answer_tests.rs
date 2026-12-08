@@ -302,14 +302,13 @@ fn reads_after_a_station_at_a_joint_of_running_track_answer_before_the_settle() 
     let _ = a.take_changed_lines();
     assert_eq!(station_at(&mut a, 3000.0, 0.0), 0, "{}", a.issues());
     assert!(a.owes(), "answered before its services");
-    assert!(a.w.svc.lines[l as usize].stale(&a.w.net), "its runs name track the station took away");
+    // R41: placing a station at a joint keeps both pieces separate, so the line's runs stay valid
+    assert!(!a.w.svc.lines[l as usize].stale(&a.w.net), "its runs still name live pieces");
     let _ = a.take_changed_lines();
-    let none = vec![u32::MAX; a.w.net.node_count()];
-    assert!(a.line_stretch_speeds(l).is_empty() && a.line_related(l, &none).is_empty());
     assert!(a.w.net.lines_on_edge(u32::MAX).is_empty());
     assert!(a.settle_owed());
     assert!(!a.w.svc.lines[l as usize].stale(&a.w.net));
-    assert!(!a.line_stretch_speeds(l).is_empty(), "its speeds again once its services are worked out");
+    assert!(!a.line_stretch_speeds(l).is_empty(), "its speeds once its services are worked out");
 }
 
 /// T-4442 (her 11-27 yes): stations clicked on a running line's track one after another are owed together, the later

@@ -147,7 +147,7 @@ fn stations_go_anywhere_on_a_curve() {
 /// T-244: a station placed next to a joint joins the two pieces again first, so the platform
 /// has room; the track and the lines over it are as they were.
 #[test]
-fn a_station_next_to_a_joint_joins_the_pieces() {
+fn a_station_next_to_a_joint_runs_across_it() {
     let (ends, pis) = stroke(&|_| 0);
     let mut a = api();
     a.set_auto_crossovers(false);
@@ -165,8 +165,8 @@ fn a_station_next_to_a_joint_joins_the_pieces() {
     let len = a.w.net.edge_len[edges[1] as usize];
     let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(edges[1]), len - 30.0);
     assert_eq!(a.add_station(2, edges[1], x, y, 200, "Middle".into()), 0, "{}", a.issues());
-    assert!(!a.w.net.node_ok(j), "the joint went");
-    assert_eq!(live_edges(&a).len(), edges.len() - 1, "two pieces joined, the station on them");
+    assert!(a.w.net.node_ok(j), "R41: the joint stays");
+    assert_eq!(live_edges(&a).len(), edges.len(), "R41: pieces stay separate under the platform");
     let (b, e) = one_edge(&pis);
     same_track(&a, &b, e, 0.005);
     assert!(!a.w.net.line_broken[id as usize]);
@@ -442,11 +442,11 @@ fn high_speed_track_costs_half_again_and_is_saved() {
     assert!(a.issue_kinds().contains("Alongside"), "{}", a.issue_kinds());
 }
 
-/// T-817 b1: a split keeps high-speed track high speed; two high-speed pieces join under a
-/// platform as double track does, but never with ordinary track, which still meets it at a
-/// plain node.
+/// T-817 b1 / T-5773 (R41, R42): a split keeps high-speed track high speed; a platform runs across a joint between
+/// two high-speed pieces (keeping them separate, R41), but never across a joint with ordinary track (refused as
+/// `PlatformJoint`, R42).
 #[test]
-fn high_speed_track_survives_split_and_join() {
+fn high_speed_track_platform_runs_across_same_kind_joint() {
     for second in [true, false] {
         let mut a = api();
         a.set_route_hsr(true);
@@ -463,10 +463,10 @@ fn high_speed_track_survives_split_and_join() {
         let r = a.add_station(2, e, 960.0, 0.0, 200, "P".into());
         if second {
             assert_eq!(r, 0, "{}", a.issues());
-            assert_eq!(live_edges(&a).len(), 1, "joined, the station on the joined piece");
+            assert_eq!(live_edges(&a).len(), 2, "R41: both high-speed pieces stay separate under the platform");
             assert_eq!(a.hsr_edges(), live_edges(&a), "both halves high speed");
         } else {
-            assert_ne!(r, 0, "high-speed and ordinary track are not joined");
+            assert_ne!(r, 0, "R42: platform cannot cross high-speed to ordinary joint");
             assert!(a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
             // a station clear of the joint splitting the high-speed piece (as stations did before T-4037): two high-speed halves
             let e = edge_under(&a, 400.0, 0.0);

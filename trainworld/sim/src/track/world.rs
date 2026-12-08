@@ -25,21 +25,6 @@ mod reroute;
 mod settle;
 
 pub use impact::{to_triples as impact_triples, Impact, LineImpact};
-use join::PreJoinRead;
-
-/// An edit's track charge set by its caller (`TrackWorld::apply_priced`): `pieces`, read before the edit's platform
-/// join, plus `stations`, read after its spread updates (`TrackWorld::read_around_join`).
-pub struct Price {
-    pub pieces: Box<dyn Fn(&TrackWorld) -> f64>,
-    pub stations: Box<dyn Fn(&TrackWorld) -> f64>,
-}
-
-impl Price {
-    /// A charge known before the edit.
-    pub fn fixed(charge: f64) -> Price {
-        Price { pieces: Box::new(move |_| charge), stations: Box::new(|_| 0.0) }
-    }
-}
 pub(crate) use ops::{edge_set_in, last_line, last_line_mut, merge_dirty, ones_flipped, ones_flipped_after, plats_renamed, plats_renamed_after};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use reroute::{merge_derived, same_issue};
@@ -413,8 +398,6 @@ pub struct TrackWorld {
     pub(crate) impact: Vec<LineImpact>,
     /// T-5417: one-shot flag set around `add_route` when the route is a player-drawn crossover.
     pub(crate) manual_xo: bool,
-    /// T-5603: the reads of the edit under way made on it just before its platform join step (`read_before_join`).
-    pub(crate) pre_join: Vec<PreJoinRead>,
     /// Tests: whether edits and drop assert the rule checks (`invariants_tests.rs`; off for a test that breaks them on purpose).
     #[cfg(test)]
     pub(crate) invariants: bool,

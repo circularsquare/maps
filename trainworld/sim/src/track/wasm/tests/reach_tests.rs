@@ -221,7 +221,7 @@ fn a_platform_lengthens_past_a_clicked_node() {
     let before = count(&a);
     assert_eq!(a.set_station_props(n, 400, "S".into()), 0, "{}", a.issues());
     assert_eq!(a.w.net.platform_len(n), 400);
-    assert!(count(&a) < before, "the pieces under the platform were joined");
+    assert_eq!(count(&a), before, "R41: the platform lengthens across the clicked node while keeping pieces separate");
     assert_eq!(a.undo(), 0);
     assert_eq!((a.w.net.platform_len(n), count(&a)), (60, before));
     // a loose end stops it: 100 m from the start, 400 m needs 200 each way

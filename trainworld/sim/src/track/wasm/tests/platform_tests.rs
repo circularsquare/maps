@@ -144,10 +144,10 @@ fn a_joint_with_a_ramp_beside_it_is_merged_under_a_platform() {
     never(&joint_scan(&|_, _, _| {}, [-1, 0, 0], [2, 2]));
 }
 
-/// Joining pieces for a platform leaves the heights as they were: the ramp stays where it was
-/// drawn, whichever piece it is on.
+/// R41: a platform placed across a joint keeps both pieces separate and leaves the heights as they were: the ramp stays
+/// where it was drawn, whichever piece it is on.
 #[test]
-fn joining_pieces_for_a_platform_keeps_the_ramps_where_they_were() {
+fn a_platform_across_a_joint_keeps_the_ramps_where_they_were() {
     for levels in [[0, 0, -1], [-1, 0, 0], [-1, -1, 0], [0, -1, -1]] {
         let mut a = api();
         let mut ends = free_at(0.0, 0.0, levels[0]);
@@ -160,7 +160,7 @@ fn joining_pieces_for_a_platform_keeps_the_ramps_where_they_were() {
         let before = heights(&a);
         let e = edge_under(&a, 960.0, 0.0);
         assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "P".into()), 0, "{levels:?}: {}", a.issues());
-        assert!(live_edges(&a).len() == 1, "the joint went, the station on the joined piece: {}", live_edges(&a).len());
+        assert_eq!(live_edges(&a).len(), 2, "R41: the pieces stay separate under the platform");
         same_heights(&before, &heights(&a), &format!("{levels:?}"));
     }
 }
@@ -290,9 +290,9 @@ fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
         assert_eq!(a.add_station(2, e, 960.0, 0.0, 200, "Middle".into()), 0, "{levels:?}: {}", a.issues());
         // (its services worked out after its answer, as the clock worker does before its state: T-4272)
         a.settle_owed();
-        assert!(!a.w.net.node_ok(joint), "{levels:?}: the joint went");
+        assert!(a.w.net.node_ok(joint), "{levels:?}: R41: the joint stays");
         let now = live_edges(&a);
-        assert_eq!(now.len(), pieces_before.len() - 1, "joined, the station on the joined piece");
+        assert_eq!(now.len(), pieces_before.len(), "R41: pieces stay separate under the platform");
         assert!(now.iter().all(|&e| a.w.net.edge_built[e as usize]), "still constructed");
         assert!((now.iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>() - len).abs() < 1e-6);
         let l = a.w.net.line_path(id).to_vec();

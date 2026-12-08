@@ -2040,15 +2040,15 @@ fn t5427_reverse(a: &mut TrackApi, e: u32) {
 /// every record bitwise and redoing them gives the joined records again.
 #[test]
 fn t5427_eased_split_then_join_is_the_piece() {
-    let mut seed = 0x5427u64;
-    let mut rnd = move || {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (seed >> 33) as f64 / (1u64 << 31) as f64
-    };
     let live = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<u32>>();
     let ending_at = |a: &TrackApi, n: u32| live(a).into_iter().find_map(|e| (0..2).find(|&k| a.w.net.end_node(e, k) == n).map(|k| (e, k as usize)));
     let (mut eased_joins, mut flipped_joins, mut runs_joined) = (0, 0, 0);
     for case in 0..40 {
+        let mut seed = 0x5427u64 ^ ((case as u64) << 16);
+        let mut rnd = move || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as f64 / (1u64 << 31) as f64
+        };
         let kind = case % 5;
         let (mut a, focus) = t5418_scene(kind);
         let (pieces, snap) = (live(&a).len(), snapshot_rails(&a.w.net, 2.0));
@@ -2064,7 +2064,7 @@ fn t5427_eased_split_then_join_is_the_piece() {
         let label = format!("case {case} (scene {kind})");
         // halves the splits made, drawn the other way (none by a platform, whose sides go by the piece's direction)
         let net = &a.w.net;
-        let clear = |e: u32| net.stops_cut_on(e).next().is_none() && (0..2).all(|k| net.platform_len(net.end_node(e, k)) == 0);
+        let clear = |e: u32| net.platforms_on(e, 0.0).is_empty() && (0..2).all(|k| net.platform_len(net.end_node(e, k)) == 0);
         let turn: Vec<u32> = live(&a).into_iter().filter(|&e| !edges0.contains(&e) && clear(e)).filter(|_| rnd() < 0.5).collect();
         for e in turn {
             t5427_reverse(&mut a, e);
@@ -2148,10 +2148,10 @@ fn t5427_overfull_joint_is_not_joinable() {
         a.set_station_one(&[500.0, 0.0]);
         assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
         assert!(!a.issue_kinds().contains("PlatformJoint"), "{per} records: {}", a.issue_kinds());
-        // (by place: the station's own nodes may take the joint's id)
+        // R41: station placement never joins pieces, so the joint stays in both cases while `joint_joinable`/`unjoin_near` above distinguish `fits`
         let net = &a.w.net;
         let joint = (0..net.node_count() as u32).any(|m| net.node_ok(m) && net.node_ports[m as usize].n == 2 && (net.node_x[m as usize] - 500.0).hypot(net.node_y[m as usize]) < 1.0);
-        assert_eq!(joint, !fits, "{per} records: the joint is joined away only where the records fit");
+        assert!(joint, "{per} records: the joint stays under the platform (R41)");
     }
 }
 

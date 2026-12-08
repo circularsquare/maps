@@ -339,8 +339,8 @@ fn t4765_an_aa_anchor_takes_passing_tracks() {
     assert_eq!(a.w.net.node_platforms(s).count(), 3, "a platform on it");
 }
 
-/// T-4765: a one-track anchor on the A A double near M, its platform on the track `anchor_at` would not pick, its
-/// platform lengthened over the joint (X - M and M - Y joined): the platform stays on its track.
+/// T-4765 / T-5773 (R41): a one-track anchor on the A A double near M, its platform on the track `anchor_at` would not
+/// pick, its platform lengthened across the joint M (pieces stay separate): the platform stays on its track.
 #[test]
 fn t4765_a_lengthened_anchor_keeps_its_track() {
     use crate::track::net::{PlatformAt, PlatformsAt};
@@ -353,8 +353,9 @@ fn t4765_a_lengthened_anchor_keeps_its_track() {
     };
     let key = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).find(|&k| k != laid).unwrap();
     let s = anchor(&mut a, xm, mid, 1, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
+    let len_before = a.w.net.edge_len[xm as usize];
     assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
-    assert!(a.w.net.edge_len[xm as usize] > 3900.0, "joined over M");
+    assert!((a.w.net.edge_len[xm as usize] - len_before).abs() < 1e-6, "R41: xm stays unjoined across M");
     assert_eq!(a.w.net.station_data(s).unwrap().at, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
 }
 
@@ -496,7 +497,7 @@ fn t4877_add_a_track_up_to_a_station_where_the_count_changes_moves_it_onto_the_t
         assert_eq!(a.add_track(&[wx], 1), 0, "{}", a.issues());
         let (p, mid) = a.w.net.anchor_of(j).expect("J is an anchor now");
         assert_eq!(a.w.net.edge_tracks[p as usize], 3, "on the triple (rh {rh})");
-        assert!(mid > 100.0 && mid < a.w.net.edge_len[p as usize] - 100.0, "its platform on the piece: {mid}");
+        assert!(mid > 100.0 && a.w.net.validate(&[], &[j], &[]).is_empty(), "R41: platform stands clear of count-change joint and walks across plain joints: {mid}");
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.save(), before, "rh {rh}");
     }

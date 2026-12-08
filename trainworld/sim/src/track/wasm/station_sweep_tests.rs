@@ -229,11 +229,10 @@ fn kinked(y: f64) -> (TrackApi, [u32; 2]) {
     (a, e)
 }
 
-/// T-1964: a platform over a joint where two pieces meet at a slight angle (as drawing and
-/// splitting leave them, within the heading tolerance) joins them, as it does on the straight.
+/// T-1964 / T-5773 (R41): a platform over a joint where two pieces meet at a slight angle (within the heading
+/// tolerance) runs across the joint while keeping both pieces separate, so the track does not move.
 #[test]
-fn a_platform_over_a_slightly_bent_joint_joins_the_pieces() {
-    // 0.3, 0.75 and 1.45 m off the straight from (0, 0) to the far end: the last kept as a corner
+fn a_platform_over_a_slightly_bent_joint_runs_across_it() {
     for y in [0.6, 1.5, 2.9] {
         for x in [960.0, 1000.0, 1040.0] {
             let (mut a, e) = kinked(y);
@@ -241,13 +240,13 @@ fn a_platform_over_a_slightly_bent_joint_joins_the_pieces() {
             let on = if s < a.w.net.edge_len[e[0] as usize] - 1.0 { e[0] } else { e[1] };
             let got = a.add_station(2, on, x, 0.0, 200, "P".into());
             assert_eq!(got, 0, "y {y} at {x}: {}", a.issues());
-            assert_eq!(live(&a).len(), 1, "y {y} at {x}: one piece, the station on it (T-4037)");
-            // the track moved by no more than the joint was off the straight
+            assert_eq!(live(&a).len(), 2, "y {y} at {x}: R41 keeps both pieces separate under the platform");
+            // the track does not move at all
             for k in 0..=20 {
                 let px = 100.0 * k as f64;
                 let want = if px <= 1000.0 { 0.0 } else { y * (px - 1000.0) / 1000.0 };
                 let off = live(&a).iter().map(|&e| a.w.net.project(e, px, want).1).fold(f64::INFINITY, f64::min);
-                assert!(off < 1.0, "y {y} at {x}: track {off:.2} m off at x {px}");
+                assert!(off < 0.01, "y {y} at {x}: track {off:.2} m off at x {px}");
             }
         }
     }

@@ -130,12 +130,7 @@ impl TrackApi {
     /// change is (`way_lines`). T-4520: on constructed track that track runs both ways until Construct (held), so its
     /// lines stay where they are, and the refusal is the one the way change would give at Construct.
     pub(super) fn add_track_plan(&mut self, edges: &[u32], side: i32) -> Result<AddPlan, Issue> {
-        let (mut p, moves) = self.with_clear(|a, remap| {
-            // (a piece that joined another is picked by the one it joined, the side turned where it ran against it)
-            let turned = super::draw::remapped(edges.first().copied().unwrap_or(0), remap).1;
-            let edges: Vec<u32> = edges.iter().map(|&e| super::draw::remapped(e, remap).0).collect();
-            a.add_track_plan_on(&edges, if turned { -side } else { side })
-        })?;
+        let (mut p, moves) = self.with_clear(|a| a.add_track_plan_on(edges, side))?;
         p.ops.splice(0..0, moves);
         Ok(p)
     }

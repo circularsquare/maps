@@ -711,12 +711,8 @@ impl TrackApi {
                 made.push(n);
                 continue;
             }
-            // T-3412: within a split's reach of a bare end the platform runs back from it, so the joints
-            // within the whole platform go first, as for a station placed on that end
-            let reach = if self.bare_end_near(e, s) { st.platform as f64 + 2.0 } else { Network::platform_clear(st.platform) };
-            let (more, s) = self.w.unjoin_near_after(e, s, reach, &ops).unwrap_or((vec![], s));
             // within a split's reach of a bare end (T-3412), on it; near a joint stays where clicked (T-5787)
-            if let Some(n) = self.bare_end_at(e, &more, s) {
+            if let Some(n) = self.bare_end_at(e, s) {
                 match anchor.then(|| self.anchor_clear_of(n, &st, pick)).flatten() {
                     Some(Ok((node, placed))) => {
                         nodes.push(node);
@@ -738,7 +734,9 @@ impl TrackApi {
                     }
                 }
                 may_loop |= st.one == 0;
-                ops.extend(more);
+                if let Some((more, _)) = self.w.unjoin_near_after(e, s, st.platform as f64 + 2.0, &ops) {
+                    ops.extend(more);
+                }
                 ops.push(Op::Station { node: n, data: Some(st) });
                 made.push(n);
                 continue;
@@ -752,7 +750,6 @@ impl TrackApi {
                     }
                 }
                 may_loop |= st.one == 0 && self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2);
-                ops.extend(more);
                 let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
                 nodes.push(node);
                 edges.push(new_edge);
@@ -762,12 +759,11 @@ impl TrackApi {
             }
             let want = (!plats.is_empty()).then_some(plats);
             may_loop |= self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2) && (plats.is_empty() || plats.len() >= 2);
-            match self.anchor_ops(e, s, &st, &more, &[ops.as_slice(), more.as_slice()].concat(), pick, want) {
+            match self.anchor_ops(e, s, &st, &[], &ops, pick, want) {
                 Ok((node, placed)) => {
                     placed_spans.push((e, s, st.platform as f64));
                     nodes.push(node);
                     made.push(node);
-                    ops.extend(more);
                     ops.extend(placed);
                 }
                 Err(i) => {
@@ -893,7 +889,7 @@ impl TrackApi {
     ///   as a node's platforms there cannot be tied to tracks), or
     /// - `n` is a dead end (`p.n == 1`) of a multi-track piece placed with a template (`pick.room`), so its platforms keep
     ///   their faces and spread the tracks apart (T-5089 keeps the spread open to the dead end).
-    /// Pieces its platform stands over are joined first as for any station. The new node and the ops; None for any other node.
+    /// Dead-end stations join pieces back from the end first; 2-port stations do not. The new node and the ops; None for any other node.
     fn anchor_clear_of(&mut self, n: u32, st: &StationData, pick: Pick) -> Option<Result<(u32, Vec<Op>), Issue>> {
         let net = &self.w.net;
         if !net.node_ok(n) || net.platform_len(n) != 0 {
@@ -939,8 +935,7 @@ impl TrackApi {
             };
             (more, s)
         } else {
-            let s = if at_b { len - half - 3.0 } else { half + 3.0 }.clamp(0.0, len);
-            self.w.unjoin_near(w, s, Network::platform_clear(st.platform)).unwrap_or((vec![], s))
+            (vec![], if at_b { len - half - 3.0 } else { half + 3.0 }.clamp(0.0, len))
         };
         Some(self.anchor_ops(w, s, st, &more, &[], pick, None).map(|(node, placed)| (node, more.into_iter().chain(placed).collect())))
     }
@@ -1076,29 +1071,12 @@ impl TrackApi {
     }
 
     /// The bare end a station at chainage `s` of edge `e` goes on (T-3412): a loose track end within 5 m of the edge's
-    /// end after `joins` (`unjoin_near`'s ops, which may have made `e` longer). Plain joints and junctions never pull
-    /// the click (T-5787).
-    fn bare_end_at(&self, e: u32, joins: &[Op], s: f64) -> Option<u32> {
-        let net = &self.w.net;
-        let (mut a, mut b, mut len) = (net.edge_a[e as usize], net.edge_b[e as usize], net.edge_len[e as usize]);
-        for op in joins {
-            match op {
-                Op::Edge { id, data: Some(d) } if *id == e => (a, b) = (d.a, d.b),
-                Op::Edge { id, data: None } => len += net.edge_len[*id as usize],
-                _ => {}
-            }
-        }
-        let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return None };
-        let p = &net.node_ports[n as usize];
-        (p.n == 1 && a != b && net.platform_len(n) == 0).then_some(n)
-    }
-
-    /// T-3412: chainage `s` of edge `e` is within a split's 5 m of a bare end of track (no other piece, no station).
-    fn bare_end_near(&self, e: u32, s: f64) -> bool {
+    /// end. Plain joints and junctions never pull the click (T-5787).
+    fn bare_end_at(&self, e: u32, s: f64) -> Option<u32> {
         let net = &self.w.net;
         let (a, b, len) = (net.edge_a[e as usize], net.edge_b[e as usize], net.edge_len[e as usize]);
-        let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return false };
-        a != b && net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0
+        let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return None };
+        (a != b && net.node_ports[n as usize].n == 1 && net.platform_len(n) == 0).then_some(n)
     }
 
     /// The track beside edge `e` at chainage `s` (T-255, T-3949): `piece_beside`, or the node of that piece level with
@@ -1387,16 +1365,16 @@ impl TrackApi {
         self.run_unrecorded(Op::Batch(ops))
     }
 
-    /// `station` (an `Op::Station` on `node`) preceded by the joins a longer platform needs
-    /// (T-3286): the pieces of track that only meet at a clicked corner become one edge under the
-    /// platform's reach, as for a new station (`unjoin_near`); a junction, another station or a joint
-    /// that cannot be joined still stops it. T-4977: on a passing loop (`loops::on_loop`), extends
-    /// the loop's double track into the adjacent two-way single pieces in the same edit, keeping
-    /// `RUN_OUT_M` past each end of the platform. Also returns any fresh node and edge ids allocated,
-    /// for the caller to release if the edit fails or is a trial.
+    /// `station` (an `Op::Station` on `node`) preceded by any ops a longer platform needs:
+    /// - T-4977: on a passing loop (`loops::on_loop`), extends the loop's double track into the
+    ///   adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end of the
+    ///   platform.
+    /// - Anchors (on-piece stations) need no joins: their platforms walk across in-line joints (R41).
+    /// - Legacy node and bare-end stations still join pieces with `unjoin_near` until T-5481 moves them onto pieces.
+    /// Also returns any fresh node and edge ids allocated, for the caller to release if the edit fails or is a trial.
     fn lengthen_op(&mut self, node: u32, station: Op) -> (Op, (Vec<u32>, Vec<u32>)) {
         let none = (vec![], vec![]);
-        let Op::Station { node: sn, data: Some(mut d) } = station.clone() else { return (station, none) };
+        let Op::Station { node: sn, data: Some(d) } = station.clone() else { return (station, none) };
         if !self.w.net.node_alive[node as usize] || d.platform as f64 <= self.w.net.platform_len(node) as f64 {
             return (station, none);
         }
@@ -1406,14 +1384,12 @@ impl TrackApi {
             }
         }
         let net = &self.w.net;
+        if net.anchor_of(node).is_some() {
+            return (station, none);
+        }
         let p = net.node_ports[node as usize];
-        // T-4037: an anchor's platform reaches both ways along its piece from its middle
-        let anchor = net.anchor_of(node);
-        let reach = if p.n <= 1 && anchor.is_none() { d.platform as f64 + 2.0 } else { Network::platform_clear(d.platform) };
-        let places: Vec<(u32, f64)> = match anchor {
-            Some(a) => vec![a],
-            None => p.ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })).collect(),
-        };
+        let reach = if p.n <= 1 { d.platform as f64 + 2.0 } else { Network::platform_clear(d.platform) };
+        let places: Vec<(u32, f64)> = p.ends().iter().map(|&c| (c >> 1, if c & 1 == 0 { 0.0 } else { net.edge_len[(c >> 1) as usize] })).collect();
         let (mut seen, mut ops) = (vec![], vec![]);
         for (e, s) in places {
             if seen.contains(&e) {
@@ -1426,13 +1402,6 @@ impl TrackApi {
         }
         if ops.is_empty() {
             return (station, none);
-        }
-        // an anchor's platforms where the joins put them, each on its track (`unjoin_near` moves them with its piece)
-        if let Some(at) = ops.iter().rev().find_map(|o| match o {
-            Op::Station { node: m, data: Some(x) } if *m == node => Some(x.at.clone()),
-            _ => None,
-        }) {
-            d.at = at;
         }
         ops.push(Op::Station { node: sn, data: Some(d) });
         (Op::Batch(ops), none)

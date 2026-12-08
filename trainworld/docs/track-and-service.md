@@ -86,28 +86,18 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   in the middle of the leg between two corners, the shape unchanged. The delete tool, Construct for a clicked
   piece (in the selection bar) and the track inspector act on one piece, and removing a piece leaves its
   neighbours with track ends where it was. The joints are not drawn and cost nothing; trains pass
-  them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station placed
-  within half a platform of joints first joins the pieces there into one edge, joint after joint
-  until the platform has room (a long platform over several short segments; T-418), the shape
-  unchanged; lengthening a station's platform joins the same way (T-3286, `lengthen_op`), so a clicked
-  corner never stops it. Pieces that meet at a slight angle (up to the heading tolerance each way: a click
-  almost straight ahead of a track end draws a straight piece that far off) join too: the joint is dropped when it is within 1 m of the straight
-  between the corners either side, moving the track there by at most that, and otherwise stays as
-  a corner (T-1964). A joint between two different levels stays as a corner on the joined edge, since a
-  ramp is centred between corners; a cut through a leg whose ramp lies on a straight puts a corner
-  at each end of the ramp on its side (T-622), and any other ramp a cut would move (a curve's PI that held
-  it given the middle of its own part of the curve) is held by a corner either side of it, the curve cut
-  into curves of the same radius as a bridge's ramps are (T-4112), so a station does not move a ramp. Where
-  no corners can hold it (a cut within about a ramp's length of it on the same curve) it moves as before. Two
-  constructed pieces join as two blueprint ones do (T-624): the joined edge stays constructed, with
-  no charge and no refund, and lines, trains, levels and curve radii carry over unchanged. Joints that cannot be joined
-  (a different track count, high speed beside ordinary, constructed beside blueprint, blueprint switched on beside off, or where
-  the joined edge would lay a ramp elsewhere, since a ramp spreads into the legs beside it: T-1917) stay, and a platform that
-  reaches one is refused as "the end of a piece of track"; a station clicked within 5 m of one
-  goes on the joint itself (T-1964), and within 5 m of a bare end of track on that end, its platform
-  running back from it (T-3412); a junction stays refused. A platform may not reach a crossing
-  with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on a ramp
-  (a split on a ramp is refused as the platform's ramp).
+  them with no speed limit or delay (a track section runs on through a plain node, 6.2). A station
+  stays where it is clicked and nothing joins pieces for it: its platform runs on across any joint
+  where all its tracks continue in line onto one piece of the same kind and building state
+  (`docs/track-rules.md` R41), and lengthening a station's platform runs on across those joints the
+  same way. A joint it cannot run on across (a different track kind, constructed beside blueprint, a
+  sideways jog, a junction, or a track that ends there) stops the walk, and a platform that reaches
+  one is refused as "the end of a piece of track" (R42); a station clicked within 5 m of a bare end
+  of track goes on that end, its platform running back from it (T-3412). Bare-end and legacy node
+  stations still join pieces with `unjoin_near` and check joints without a walk until T-5481 moves
+  them onto pieces. A platform may not reach a
+  crossing with track on the same level (a flat crossing, 6.2), within 1 m of its ends, nor lie on
+  a ramp (a split on a ramp is refused as the platform's ramp).
 - **Reshaping blueprint track** (T-064, T-092, T-071): a selected stretch of blueprint track shows its PIs
   as squares on the map; dragging one previews the new shape with each curve's radius and speed
   (or why it cannot be built), letting go applies it as one undoable edit, Escape puts it back. The
@@ -362,8 +352,7 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   the tracks they served (T-4770, `way_station_ops`), so platforms stay on their tracks and serve the ways those run
   now. Where that cannot be (pieces of different track counts meet at the station) and a piece there would run two
   tracks one way, the station moves onto the piece with more tracks (the longer on a tie) as an anchor (T-4877,
-  `clear_station_ops`): it keeps its id, stands half a platform and 1.5 m from the joint, pieces its platform would
-  stand over join it first, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
+  `clear_station_ops`): it keeps its id, stands half a platform and 1.5 m from the joint, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
   station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
   served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /

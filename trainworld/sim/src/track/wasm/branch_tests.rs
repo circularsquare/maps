@@ -828,9 +828,9 @@ fn t5232_branch_bare_northern_tracks_beside_staggered_lower_station() {
         assert_eq!(b.undo(), 0, "{}", b.issues());
     }
 
-    // (c) Plain split (`add_point`) inside Lower's platform is still refused with PlatformJoint (same track count)
-    assert_ne!(b.add_point(eb, 1450.0, 0.0), 0, "plain split inside Lower's platform refused");
-    assert!(b.issue_kinds().contains("PlatformJoint"), "{}", b.issue_kinds());
+    // (c) R41: plain split (`add_point`) inside Lower's platform is accepted; the platform runs across the joint
+    assert_eq!(b.add_point(eb, 1450.0, 0.0), 0, "plain split inside Lower's platform accepted: {}", b.issue_kinds());
+    assert_eq!(b.undo(), 0, "{}", b.issues());
 
     // (d) Single-track branch off Lower's platform track 3 at s=1450 slides past Lower to ~1605 (+5 m)
     let bk3 = b.w.net.edge_recs[eb as usize].recs()[3].key;

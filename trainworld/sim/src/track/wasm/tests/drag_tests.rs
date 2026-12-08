@@ -251,12 +251,13 @@ fn add_point_to_blueprint() {
     assert!(a.issue_kinds().contains("SplitPoint"));
     assert_eq!((count(&a), nodes(&a)), (e0, n0));
 
-    // inside a station's platform: refused
+    // inside a station's platform (R41): accepted, platform runs across the joint, undo restores it
     assert_eq!(a.add_station(2, e, 4500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
     let (e1, n1) = (count(&a), nodes(&a));
     let on = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x) && a.w.net.edge_data(x).unwrap().b != a.w.net.edge_data(x).unwrap().a && a.w.net.project(x, 4550.0, 0.0).1.abs() < 1.0 && a.w.net.project(x, 4550.0, 0.0).0 > 1.0).unwrap();
-    assert_ne!(a.add_point(on, 4550.0, 0.0), 0, "a point inside a platform is refused");
-    assert!(a.issue_kinds().contains("PlatformJoint"));
+    assert_eq!(a.add_point(on, 4550.0, 0.0), 0, "R41: a point inside a platform is accepted: {}", a.issues());
+    assert_eq!((count(&a), nodes(&a)), (e1 + 1, n1 + 1));
+    assert_eq!(a.undo(), 0);
     assert_eq!((count(&a), nodes(&a)), (e1, n1));
 
     // constructed: splits cleanly in place (free, undoable, T-4864 M3)
@@ -326,11 +327,19 @@ fn t5656_a_reshape_across_north_south_keeps_platform_edges() {
     };
     let at_start = edges(&a);
     assert_eq!(at_start, (vec![(0, FACE_LEFT), (1, FACE_RIGHT)], 0), "K's edges face out");
+    // R41: the teardrop arc stays two pieces meeting at (6000, 0); moving the PI of K's half tilts the track under K
+    let pis0 = a.w.net.edge_data(arc).unwrap().pis;
+    let last = pis0.len() - 1;
+    let mut flat = Vec::with_capacity(pis0.len() * 4);
     for x in [6050.0, 5950.0] {
-        assert_eq!(a.set_edge_pis(arc, &[6000.0, 800.0, 400.0, 0.0, x, -800.0, 400.0, 0.0]), 0, "{}", a.issue_text());
+        flat.clear();
+        for (i, p) in pis0.iter().enumerate() {
+            flat.extend([if i == last { x } else { p.x }, p.y, p.radius, p.level.levels()]);
+        }
+        assert_eq!(a.set_edge_pis(arc, &flat), 0, "{}", a.issue_text());
         assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
         let th = geom::pos_at(a.w.net.edge_pieces(arc), a.w.net.anchor_of(k).unwrap().1).2;
-        assert_eq!(th.cos() > 0.0, x > 6000.0, "the track under K tilts {} of due south", if x > 6000.0 { "east" } else { "west" });
-        assert_eq!(edges(&a), at_start, "far corner at x = {x}");
+        assert_eq!(th.cos() > 0.0, (x > 6000.0) == (pis0[last].y < 0.0), "the track under K tilts across due south for PI x = {x}");
+        assert_eq!(edges(&a), at_start, "PI at x = {x}");
     }
 }

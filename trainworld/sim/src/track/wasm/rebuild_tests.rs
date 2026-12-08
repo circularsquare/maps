@@ -985,12 +985,12 @@ fn t5220_track_count_edits_beyond_two() {
     all_valid(&c);
 }
 
-/// T-5603, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m platform
-/// across a joint, rebuilt as regular, so the edit joins it to its neighbours. The quote and the charge are B's own
-/// price (and Mid's, where it stands on B), never the neighbours' the join took in or put B into: with Mid on its
-/// neighbour (B from 1600 to 1700 m) and on B (from 1400 to 1600 m).
+/// T-5603 / T-5773, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m
+/// platform across a joint, rebuilt as regular. B stays a separate piece (nothing joins for a station), and the quote
+/// and charge are B's own price (and Mid's, where it stands on B): with Mid on its neighbour (B from 1600 to 1700 m)
+/// and on B (from 1400 to 1600 m).
 #[test]
-fn t5603_a_rebuild_joined_under_a_platform_pays_for_the_piece_rebuilt() {
+fn t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt() {
     use crate::track::wasm::test_util::scenes::{double_line, piece_near};
     for (cuts, on_b) in [([1600.0, 1700.0], false), ([1400.0, 1600.0], true)] {
         let s = double_line();
@@ -1016,7 +1016,7 @@ fn t5603_a_rebuild_joined_under_a_platform_pays_for_the_piece_rebuilt() {
         assert_eq!((looks.len(), looks[0], looks[1]), (5, b as f64, TrackKind::Regular as u8 as f64), "B looks regular in the preview: {looks:?}");
         let cash = a.cash();
         assert_eq!(a.rebuild_pieces(&[b], &[], 99.0, 1, 0), 0, "{}", a.issue_kinds());
-        assert!(pieces(&a).len() < before, "Mid on B {on_b}: the rebuild joined B under the platform");
+        assert_eq!(pieces(&a).len(), before, "Mid on B {on_b}: the rebuild keeps B separate under the platform");
         let net = &a.w.net;
         let track = pieces(&a).into_iter().map(|e| net.edge_cost[e as usize]).sum::<f64>() - others;
         let own = track + if on_b { net.station_build_price(s.mid) } else { 0.0 };

@@ -89,7 +89,6 @@ impl TrackWorld {
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
         let laid = rerouted.then(|| marked(&op));
-        let cuts = if rerouted { super::join::cut_nodes(&op) } else { vec![] };
         let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, watch)?;
         // T-5474 (R4): the ends of the track the edit laid (T-5724: as the code laying it marked them) are stored where
         // they meet the rails across, in the same edit; undo and redo put back the records as they were
@@ -132,16 +131,6 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
-        // the joints left joinable under a platform join in the same edit, each applied before the next is looked for
-        // so joins on one piece, or on pieces an earlier join took in, compose; before spreads, which see the joined piece
-        if rerouted {
-            self.read_pre_join();
-        }
-        while let Some(ops) = rerouted.then(|| self.platform_join(&t, &der, &cuts)).flatten() {
-            let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) else { break };
-            merge_derived(&mut t, &mut der, t2, der2);
-            inv = Op::Batch(vec![inv2, inv]);
-        }
         // T-5170: compute and store station spreads ONLY on forward edits (`rerouted`) when platforms were placed or
         // edited (or track count changed on a piece already carrying a spread). Undo, redo, and rollbacks (`!rerouted`)
         // restore exact stored spreads via recorded `Op::Spread` ops without recalculating.
@@ -149,9 +138,6 @@ impl TrackWorld {
             Some(plan) => self.apply_spread_updates(plan, &followed_stations, true, &mut inv, &mut t, &mut der),
             None => vec![],
         };
-        if rerouted {
-            self.read_after_spreads();
-        }
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };

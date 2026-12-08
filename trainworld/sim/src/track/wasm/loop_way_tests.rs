@@ -124,7 +124,15 @@ fn a_loop_with_a_way_back_of_its_own_runs_both_ways() {
         let e = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap();
         let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
         assert_eq!(a.add_station(2, e, px, py, 120, "S".into()), 0, "{}", a.issues());
-        st.push(near(&a, px, py));
+        let st_node = (0..a.w.net.node_count() as u32)
+            .filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0)
+            .min_by(|&p, &q| {
+                (a.w.net.node_x[p as usize] - px)
+                    .hypot(a.w.net.node_y[p as usize] - py)
+                    .total_cmp(&(a.w.net.node_x[q as usize] - px).hypot(a.w.net.node_y[q as usize] - py))
+            })
+            .unwrap();
+        st.push(st_node);
     }
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[st[0], st[1], st[2], st[0]], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());

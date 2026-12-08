@@ -52,8 +52,17 @@ fn quad_track_and_twin_stations() {
         assert_eq!(named.len(), 1, "{name} alone");
         stops.push(named[0]);
     }
-    // and on a joint node of the drawn pair
-    let joint = (0..a.w.net.node_count() as u32).find(|&k| a.w.net.node_ok(k) && a.w.net.node_ports[k as usize].n == 2 && a.w.net.platform_len(k) == 0 && b.w.net.project(e, a.w.net.node_x[k as usize], a.w.net.node_y[k as usize]).1 < 0.5 && (1000.0..11000.0).contains(&a.w.net.node_x[k as usize])).unwrap();
+    // and on a joint node of the drawn pair clear of First and Last (R41 keeps the joint under First alive)
+    let joint = (0..a.w.net.node_count() as u32)
+        .find(|&k| {
+            a.w.net.node_ok(k)
+                && a.w.net.node_ports[k as usize].n == 2
+                && a.w.net.platform_len(k) == 0
+                && b.w.net.project(e, a.w.net.node_x[k as usize], a.w.net.node_y[k as usize]).1 < 0.5
+                && (1000.0..11000.0).contains(&a.w.net.node_x[k as usize])
+                && stops.iter().all(|&s| (a.w.net.node_x[k as usize] - a.w.net.node_x[s as usize]).hypot(a.w.net.node_y[k as usize] - a.w.net.node_y[s as usize]) > 250.0)
+        })
+        .unwrap();
     assert_eq!(a.add_station(1, joint, 0.0, 0.0, 200, "Joint".into()), 0, "{}", a.issues());
     assert_eq!((0..a.w.net.node_count() as u32).filter(|&k| a.w.net.node_ok(k) && a.w.net.platform_len(k) > 0 && a.w.net.station_name(k) == "Joint").count(), 1);
     assert_eq!(a.undo(), 0);

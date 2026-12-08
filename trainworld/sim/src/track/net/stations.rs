@@ -906,9 +906,9 @@ impl Network {
     }
 
     /// How far a station's platform reaches along each of its edges.
-    /// How near an anchor's middle, along its platform tracks, a plain joint may not lie, m: half its platform and
-    /// 1 m. `check_anchor` refuses one nearer (`PlatformJoint`), and every edit joins one nearer where it can
-    /// (`TrackWorld::platform_join`); a joint at this distance or farther stays as the player left it.
+    /// How near an anchor's middle, along its platform tracks, a joint that stops the platform walk may not lie, m:
+    /// half its platform and 1 m. `check_anchor` refuses one nearer (`PlatformJoint`); a joint at this distance or
+    /// farther stays as the player left it.
     pub fn platform_clear(platform: u16) -> f64 {
         platform as f64 / 2.0 + 1.0
     }
@@ -1408,7 +1408,7 @@ impl Network {
             return None;
         }
         let ports = self.node_ports[other as usize].n;
-        if ports < 2 || self.joint_joinable(cur_e, which as usize).is_some() {
+        if ports < 2 {
             return None;
         }
         let cur_recs = &self.edge_recs[cur_e as usize];

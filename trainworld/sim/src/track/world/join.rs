@@ -1,5 +1,4 @@
-//! Joining pieces across plain joints into one (T-244, T-418), and the join every forward edit ends with: no joint that
-//! can be joined is left within `Network::platform_clear` of an anchor's middle (R7, R14).
+//! Joining pieces across plain joints into one (T-244, T-418).
 
 use super::*;
 use crate::track::geom::Pi;
@@ -301,102 +300,5 @@ impl TrackWorld {
         ones_flipped_after(net, &mut ops, prior, |m| renamed.iter().any(|x| x.0 == m && x.1));
         debug_assert!(!ops.iter().any(|o| matches!(o, Op::Edge { id, .. } if taken(*id))), "a join writes or deletes a piece the batch already set");
         Some((ops, before))
-    }
-
-    /// The next join a forward edit (`apply_rerouted`) owes, or None: a joinable joint an anchor's platform walk
-    /// (`Network::platform_walk`, the stretch `check_anchor` checks) stops at, where the walk runs on, or stops at a
-    /// joint onto, a piece the edit laid (`der`) or one at a node it re-derived, or the edit set the anchor (`t`). Such
-    /// a joint reads as one the player put there (`check_anchor` refuses it as `PlatformJoint`): building a track,
-    /// laying a loop lined up with the double it meets, deleting a branch, matching a limit across one, lengthening or
-    /// loading can leave one. A joint at a node the edit itself cuts (`cuts`) is the player's act and stays, refused
-    /// where it lies under a platform (docs/track-rules.md precedence). The joins move no rail (R3), so undo and redo
-    /// replay them from the inverse.
-    pub(super) fn platform_join(&self, t: &net::Touch, der: &net::Derived, cuts: &[u32]) -> Option<Vec<Op>> {
-        let net = &self.net;
-        let mut pieces: Vec<u32> = der.edges.iter().copied().filter(|&e| net.edge_ok(e)).collect();
-        pieces.extend(der.nodes.iter().filter(|&&n| net.node_ok(n)).flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|c| c >> 1).collect::<Vec<_>>()));
-        pieces.sort_unstable();
-        pieces.dedup();
-        let touched = |p: u32| pieces.binary_search(&p).is_ok();
-        let mut anchors: Vec<u32> = net.anchors_near(&pieces).into_iter().chain(t.stations.iter().copied()).filter(|&m| net.node_ok(m)).collect();
-        anchors.sort_unstable();
-        anchors.dedup();
-        anchors.into_iter().find_map(|m| {
-            let (e, _) = net.anchor_of(m)?;
-            let sides = net.platform_walk(m)?;
-            let stops: Vec<_> = sides.iter().filter_map(|w| w.stop).filter_map(|s| Some((s, net.joint_joinable(s.piece, s.end as usize)?.0))).collect();
-            let near = t.stations.contains(&m) || touched(e) || sides.iter().flat_map(|w| &w.hops).any(|h| touched(h.piece)) || stops.iter().any(|&(_, o)| touched(o));
-            if !near {
-                return None;
-            }
-            // both ways at once where both stop on one piece, as a platform within one piece is joined
-            stops.iter().find_map(|&(first, _)| {
-                let mut gaps = [f64::INFINITY; 2];
-                for &(s, _) in stops.iter().filter(|x| x.0.piece == first.piece) {
-                    gaps[s.end as usize] = s.covered;
-                }
-                let (ops, _) = self.join_within(first.piece, gaps, Network::platform_clear(net.platform_len(m)), &[])?;
-                (!ops.iter().any(|o| matches!(o, Op::Node { id, data: None } if cuts.contains(id)))).then_some(ops)
-            })
-        })
-    }
-
-    /// `read_around_join` with nothing read of the edit's stations.
-    pub(crate) fn read_before_join<T>(&mut self, read: impl Fn(&TrackWorld) -> Vec<f64> + 'static, edit: impl FnOnce(&mut Self) -> T) -> (T, Vec<f64>) {
-        self.read_around_join(read, |_| vec![], edit)
-    }
-
-    /// `edit`, with `pieces` read on its forward edit just before the platform join step, and `stations` once its
-    /// stations' spreads are updated after the join (or both after `edit`, where it reached none); `pieces`' values
-    /// then `stations`'. Every price of an edit is read so: the join only merges identical track and moves no rail, so
-    /// it never changes what an edit costs, but a piece it takes into another loses its id; stations keep theirs, and a
-    /// station's spread is priced against its tracks as the edit left them.
-    pub(crate) fn read_around_join<T>(
-        &mut self,
-        pieces: impl Fn(&TrackWorld) -> Vec<f64> + 'static,
-        stations: impl Fn(&TrackWorld) -> Vec<f64> + 'static,
-        edit: impl FnOnce(&mut Self) -> T,
-    ) -> (T, Vec<f64>) {
-        self.pre_join.push(PreJoinRead { reads: [Box::new(pieces), Box::new(stations)], got: [None, None] });
-        let out = edit(self);
-        let r = self.pre_join.pop().expect("the read pushed above");
-        let [a, b] = r.got;
-        let a = a.unwrap_or_else(|| (r.reads[0])(self));
-        let b = b.unwrap_or_else(|| (r.reads[1])(self));
-        (out, [a, b].concat())
-    }
-
-    /// Before a forward edit's join step: the piece reads not made yet, made.
-    pub(super) fn read_pre_join(&mut self) {
-        self.read_stage(0);
-    }
-
-    /// After a forward edit's spread updates: the station reads not made yet, made.
-    pub(super) fn read_after_spreads(&mut self) {
-        self.read_stage(1);
-    }
-
-    /// The first such step of each `read_around_join` is its edit's; a retry after a rollback reaches the same state.
-    fn read_stage(&mut self, k: usize) {
-        let got: Vec<Option<Vec<f64>>> = self.pre_join.iter().map(|r| r.got[k].is_none().then(|| (r.reads[k])(self))).collect();
-        for (r, g) in self.pre_join.iter_mut().zip(got) {
-            r.got[k] = r.got[k].take().or(g);
-        }
-    }
-}
-
-/// The reads of an edit `TrackWorld::read_around_join` makes before its platform join (pieces) and after its spread
-/// updates (stations), and what each read.
-pub(crate) struct PreJoinRead {
-    reads: [Box<dyn Fn(&TrackWorld) -> Vec<f64>>; 2],
-    got: [Option<Vec<f64>>; 2],
-}
-
-/// The nodes `op` cuts pieces at (`Op::Split`): where the edit itself puts a joint.
-pub(super) fn cut_nodes(op: &Op) -> Vec<u32> {
-    match op {
-        Op::Split { node, .. } => vec![*node],
-        Op::Batch(v) => v.iter().flat_map(cut_nodes).collect(),
-        _ => vec![],
     }
 }

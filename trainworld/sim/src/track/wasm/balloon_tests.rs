@@ -433,7 +433,9 @@ fn t5788_balloon_first_stop_stands_at_arrival() {
     let mid2 = n_near(&a2, 2400.0, 0.0);
     let arc_e = super::test_util::scenes::piece_near(&a2, 6000.0, 0.0);
     assert_eq!(a2.add_station(2, arc_e, 6000.0, 0.0, 120, "K".into()), 0, "{}", a2.issue_text());
-    let k2 = n_near(&a2, 6000.0, 0.0);
+    let k2 = (0..a2.w.net.node_count() as u32)
+        .find(|&n| a2.w.net.node_ok(n) && a2.w.net.platform_len(n) > 0 && a2.w.net.station_name(n) == "K")
+        .unwrap();
     let stops2 = [f2, mid2, k2, mid2, f2];
     let (id2, lap2) = make_balloon(&mut a2, &stops2, "B2");
     let last2 = *lap2.last().unwrap();

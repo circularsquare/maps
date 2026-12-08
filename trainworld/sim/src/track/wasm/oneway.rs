@@ -533,17 +533,7 @@ impl TrackApi {
     /// (`Network::back_path_of`). A loop that runs one way only needs its path to avoid the flag.
     /// `set` is (piece, slot, way), single track only unless `tracks` (`spread_ways`); one op per piece.
     pub(super) fn oneway_plan(&mut self, set: &[(u32, u8, u8)], tracks: bool) -> Result<WayPlan, Issue> {
-        let ((op, rows), made) = self.with_clear(|a, remap| {
-            // (a piece that joined another is picked by the one it joined, its slot and way turned where it ran against it)
-            let set: Vec<(u32, u8, u8)> = set
-                .iter()
-                .map(|&(e, slot, way)| match super::draw::remapped(e, remap) {
-                    (k, true) if a.w.net.edge_ok(k) => (k, (a.w.net.edge_tracks[k as usize].max(1) - 1).saturating_sub(slot), if way == 1 || way == 2 { 3 - way } else { way }),
-                    (k, _) => (k, slot, way),
-                })
-                .collect();
-            a.oneway_plan_on(&set, tracks)
-        })?;
+        let ((op, rows), made) = self.with_clear(|a| a.oneway_plan_on(set, tracks))?;
         // T-4877: a station that could not stay where pieces of two track counts meet moves first (`with_clear`)
         let op = if made.is_empty() { op } else { Op::Batch(made.into_iter().chain([op]).collect()) };
         Ok((op, rows))
