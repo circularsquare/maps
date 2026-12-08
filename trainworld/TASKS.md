@@ -236,9 +236,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5804 [P2] {L:checks} One approved cleanup command for freeing disk
   - Context: Her 12-08, after the auto-mode check refused deleting a 58 GB helper worktree until she said yes: a preapproved list of cases where deleting is fine. Likely one tools/ops script that deletes only listed kinds (link-free scratch worktrees, dead trees' build folders, shipped raw downloads), checks links first, and is allowed in settings. Tooling freeze ends 12-14.
   - Goal: Freeing disk from known throwaway places never waits on a permission prompt or on her.
-- T-5811 [P2] {L:checks} One shared track picker for game checks (taking, 2026-12-08, agent b5811)
-  - Context: Click-miss count 12-08 (artifacts/trainworld/review/click-miss-count-2026-12-08.md): 14% of Gemini and 4% of Claude game-check calls miss, about 120 of them on map pieces (off screen, under a panel, a station instead of track). Where a track sits on screen is worked out twice: edit_bench.mjs EDGE_AT and checks/lib/reads.mjs trackPoint. Merge them into one read.
-  - Goal: Every game check and the bench aim at drawn track through one read that avoids stations and pans the point into view.
 - T-5813 [P1] {L:checks} Count whole-world scans per edit on the real NYC save
   - Context: Native Rust test in the normal suite: loads T-007-real-nyc.save, makes edit_bench's two slow stop edits and a full service build, counts calls of complex_of and the other whole-world functions, fails over a stored budget. Would have caught T-5669. Survey section 4. About 45-60 min.
   - Goal: An edit that starts scanning the whole world per stop fails the tests before it lands.
@@ -248,9 +245,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named
   - Context: About 90 failed Claude game calls 12-01 to 12-08 were probe-script bugs, the biggest waste in the click-miss count: window or location used outside the page, wrong helper names, bad screenshot paths (artifacts/trainworld/review/click-miss-count-2026-12-08.md).
   - Goal: play.mjs refuses such a script before running it, with an error naming the right helper or path.
-- T-5822 [P1] {L:checks} Helpers only via audit tools, ask repeats, one plan check
-  - Context: Fable workflow review 12-08 change 2 (artifacts/trainworld/review/workflow-review-fable-2026-12-08.md), her go 12-08: helpers start only through claude_audit.py or gemini_audit.py; asks.py add shows earlier answers on the same subject and refuses a near match; the design check and six before-go questions fold into the one plan check. Must delete more than it adds (tooling freeze).
-  - Goal: The read-only helper rule, the grep-before-asking rule and two pre-build gates are enforced by tools or gone.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -573,6 +567,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
+- T-5823 [P2] {L:track-drawing} Clicking raised track over a tunnel may pick the tunnel
+  - Context: Seen by T-5811's check 12-08: on NYC, pick.ts trackAt at points on pieces 130 (+3) and 163 (+2) answers the underground piece 262-264 below, while the station tool's snap gives the raised piece. If a Select click uses trackAt, a player clicking that raised track at zoom 13.5 selects the tunnel. Not yet tried in game: read-only check first.
+  - Goal: A click on drawn raised track selects that track.
 - T-5382 [P2] {L:memory} {after:core cleanup, her hold} Keep distant out-of-focus regions near constant memory
   - Context: Stage 0, Stage 6a (-276 MB), Stage 2 (tile cache slider), and Stage 1 (aux near-screen + R2 follow-ups, NYC after-pan verified -293 MB total / -120 MB GPU) landed. Next: Stages 3-5 opt-in ghosting after core cleanup.
   - Goal: Design and build distant-region memory shedding (starting with Stage 0 full memory breakdown reference doc and harness) so memory stays nearly flat as players build outside the active city.
@@ -699,10 +696,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station
   - Context: Her pad 12-08 10:00 (artifacts/trainworld/board/20261208-100007-36e9.png, Marble Hill): a train waiting for another at the platform stops with its front half inside the station, drawn over the other train, and its back half outside. Line trains-drawn (done 12-01) covers trains never drawn through each other.
   - Goal: A train held for an occupied platform waits wholly before the station, never drawn over the train inside.
-- T-5807 [P1] {L:track-rework} {after:T-5543 and T-5814} Auto stops stand at a complex station serving their way
-  - Context: Second landing of notes/T-5672-design-r2.md (stage 84-1b), its own task: complexes.rs (if members is missing), runs.rs, perdir.rs, net/cycle.rs; R23 reworded. Moves routes: NYC figure diff and one NYC edit_bench at landing. About 55 min.
-  - Goal: An Auto stop stands at another station of its complex serving the arriving way where its own station does not.
-- T-5814 [P1] {L:track-rework} Build station complexes once per edit and pass them in
+- T-5814 [P1] {L:track-rework} Build station complexes once per edit and pass them in (taking, 2026-12-08, agent eb5814)
   - Context: complex_of scans every station, building and link in the world; called in loops it caused T-5803 (19-21 s stop edits on NYC), and T-5674's plan reaches it again. Survey: artifacts/trainworld/review/edit-slowdown-survey-2026-12-08.md. About 60-90 min.
   - Goal: complex_of is one line over complexes(); callers needing many build the table once and pass it in; no stored copy to repair. Land before T-5674.
 - T-5821 [P2] {L:track-rework} Exact click on far platform skips the crossover offer

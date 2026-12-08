@@ -1,24 +1,26 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 04dc5f0a-4a8b-4314-ae70-863be0c425dd, name maps-5d, account 2 (claude2), since 2026-12-08 12:08
-Updated: 2026-12-08 12:08
+Orchestrator: session 717a5166-4ba3-477d-ae8a-9315593de04d, name maps-dc, account 2 (claude2), since 2026-12-08 14:06
+Updated: 2026-12-08 14:06
 
-## Next (maps-c8, 12-08 12:00, handing over)
-maps-5d 12:15 (maps-c8 done; T-5800 c443 and T-5809 25ebb995b landed): running b5803 (Sonnet bench worker on tree t5803, rebased; edit_bench orderStops,dropStop, bar ~1 s), t5808 (Neon, T-5808 her hover text; T-5801 after it, same capacity.rs), T-5674 plan helper -> notes/T-5674-plan.md (then Neon simplicity check). t5442 rebased (kept the tree's T-5442-plan.md over master's older one); its bench after b5803 (one at a time). After the benches: one board worker for figure diffs: T-5800 against live (plan section 6), T-5671, T-5672 (NYC). t5806 spinning on turn_tests fixture shapes; its notes give a premise per rerun, so left to its 90 min.
-maps-5d 12:47: her a-2026-12-08-7 answer: no jump, draw move 2 (T-5543's run past the switch and back). Don't land t5543 as built; Opus design check -> artifacts/trainworld/review/t5543-shunt-design-2026-12-08.md (model, size, order). Landed T-5673 (b08e733d6); landing t5803 then t5808; 8800 rebuild after both. Edit-time plan reviews: other plans done (T-5801 plan amended), track plans pending -> edittime-plans-track-2026-12-08.md. Filed T-5813 (scan-count test), T-5814 (store complexes once, before T-5674), T-5815 (held row layout one source).
-maps-5d 12:56: her "awesome yeah can do original design" (T-5543 path model, artifacts/trainworld/review/t5543-shunt-design-2026-12-08.md; DECISIONS Track). When t5543's current Neon round reports: Neon simplicity check (t5543-shunt-simplicity-2026-12-08.md) first, then rebuild in tree t5543 on the path model (one landing, ~140 min, Opus per the design's size; review at Code written). T-5442: Neon review running (artifacts/trainworld/gemini/t5442-review-2026-12-08.md), then land; split pieces -> T-5816. T-5813, T-5814 plans written, Neon checks running; T-5814 first in Up next.
-Rules in force: docs/orchestrator.md "Choosing what to start" (blocker first). Up next 4 planned, simplicity-checked tasks; tell her when short. A task is one landing; a second run means mis-sized: tell her. Helpers read-only (claude_audit.py --out); builds, benches, figure diffs are board workers (CLAUDE.md bench line; T-5809 gave workers bench_hold + edit_bench/perf_bench on their own tree). Route-moving landing: NYC figure diff (no line over 20%, average under 3%). Neon track build: Opus review at "Code written".
-1. Landing (logs in maps-c8 scratchpad): t5800 (T-5800 option C, land-t5800b.log, second try after fixing 3 full-suite failures), t5809 (T-5809, land-t5809.log). After T-5800: board worker for the trip-figure check against live (T-5800 plan "Checks"); launch T-5808 (her Turning hover text, in its block) and T-5801 (plan notes/T-5801-plan.md; shares capacity.rs).
-2. Bench workers (after T-5809 lands): t5803 (T-5803, ready; bench --only orderStops,dropStop; bar under ~1 s like 53dfc92e2's 812 ms; two earlier runs crashed at edit_bench PLACES 'stops' undefined: the worker disproved the panic premise, cause unknown: the bench worker reads its full output) and t5442 (T-5442 redone per Fable, artifacts/trainworld/review/t5442-fable-review-2026-12-08.md; bench --only deleteTracks,removePieces; bar first frame under ~250 ms with line colours kept: her 11:35 "no id not like line colors vanishing"). One bench at a time (bench_hold lock).
-3. t5543 Code written 12:05: Opus review running -> artifacts/trainworld/claude-reviews/t5543-code-written.md; resume t5543 with it. Running track: t5673 (T-5673 chain blocker, Neon, started 11:59; its one-line net/cycle.rs change and doc changes are in its notes/T-5673.md: fold in after t5543 lands), t5543 (T-5543, Neon, restarted 11:52; moves routes: NYC figure diff at landing; its doc changes in notes/T-5543.md). Then T-5807 (after T-5672 done, T-5803, T-5543), T-5674 next in chain (plan it).
-4. Running other: t5806 (T-5806, Opus, tests only).
-5. Owed figure diffs (board worker): T-5671 (5c270fc9b, method artifacts/trainworld/review/figdiff-t5670-2026-12-08.md), T-5672 (9d3f47997, slightly moves routes).
-6. 8800 still 88c155bc: held until T-5803 lands (her answer pending); then snap8800.py <master>.
-7. Click-miss count (her 12:00 "yea lets do taht count im curious"): read-only claude_audit -> artifacts/trainworld/review/click-miss-count-2026-12-08.md; tell her the numbers; share edit_bench's piece picker only if frequent.
-8. Leftovers: .tw-trees/bisect5803 (links inside; never delete recursively) + branch tw/bisect5803. Never `cd <tree> &&` in a REPL shell call.
-9. Background: board watch Monitor (dies with maps-c8); reserve_cores.ps1 in maps-88's tab (hers).
+## Next (maps-5d, 12-08 14:05, handing over at 511k)
+Rules in force: docs/orchestrator.md "Choosing what to start"; one plan check with verdict lines (T-5822, orchestrator-ref "Up next"): simplest, edit time, gaps, derived state, what the player sees. Plan only to keep Up next at 4 (her 13:47).
+1. Ready to land, in this order (watch's "land together" line; shared files paths.rs, build.rs, route_search.rs, tests.rs):
+   - t5814 (T-5814, Opus, report r-6d70bc5e): no stored complex table, complex_of over one complexes() scan, ComplexesOnce passed down, line_stretch reorder. Full suite passes. Open: loops over lines calling runs::autofill still build one table per line (its report lists callers): decide whether that is acceptable (once per line, as T-5803) or hoist; then a board worker runs edit_bench NYC (--only order) before landing. Neon review: artifacts/trainworld/gemini/t5814-review-2026-12-08.md (round 1 findings fixed).
+   - t5543 (T-5543, Opus t5543r3, report r-9ac66e2b): shunt past a switch on the path model (her "original design"); full suite 1663 pass; stale plan deleted in tree; DECISIONS line committed on master. Moves routes: NYC figure diff by a board worker at landing. Rebases over T-5814.
+2. Then: T-5801 (plan amended for edit time; shares capacity.rs/service.rs with t5543), T-5674 (check saved notes/T-5674-check.md; after T-5814), T-5807 (after T-5814), T-5813 (plan amended by Neon; re-check with the new verdict lines before Up next).
+3. Owed: T-5800 trip figures against live (plan notes/T-5800-plan.md section 6), board worker. T-5671/T-5672 NYC diffs done: 0 lines moved (artifacts/trainworld/review/figdiff-t5671-t5672-2026-12-08.md).
+4. 8800 = 909d07446 (rebuilt 13:13). She will test on 8800 later: the nine {after:her 8800 check} tasks (T-5126, T-5443, T-5278, T-5127, T-5348, T-5349, T-5401, T-5265, T-4501), stop order speed on NYC, the Turning hover. Rebuild 8800 after T-5814 and T-5543 land.
+5. Fable change 3 answered (docs/orchestrator.md "Her standing calls", first line; trial). T-5819, T-5820 wait for the tooling freeze end (12-14).
+6. New tasks filed this session: T-5813..T-5816, T-5818..T-5823 (T-5818, T-5811, T-5822 landed; T-5821 Exact-mode crossover offer, T-5823 raised track over tunnel: read-only checks first).
+7. Background: board watch Monitor (dies with maps-5d). Agent tool is refused to trainworld orchestrators now (T-5822 hook): helpers via claude_audit.py / gemini_audit.py.
+
+## Her words (2026-12-08, maps-dc)
+- ~14:22: "yes process questions should go to questions tab. i dont like rule changes batched once a day because sometimes the rule changes are pretty simple and seem like obvious improvements but sure lets try it out." -> docs/orchestrator.md "Her standing calls" first line; notes/rule-proposals.md is the daily list.
+- ~14:19: "hi am back. hows it going? and what should i test on 8800" -> status given; 8800 list (stop order speed, Turning hover, the nine {after:her 8800 check} tasks); told her 8800 rebuilds after T-5543 and T-5814 land, with notice.
 
 ## Her words (2026-12-08, maps-5d)
+- ~13:47: "yeah 40 plans is a lot. going forward we probably wanna have fewer plans. thanks :) will test on 8800 in a bit, am handling some life stuff" -> plan only to keep Up next at 4 (orchestrator.md "Choosing what to start" already says so); her 8800 test list (nine tasks + stop order + Turning hover) is with her.
 - ~13:35: "workers on tasks that move routes or capacity can run full test suite" -> trainworld/CLAUDE.md budget table, "Trip figures, sim" row. Fable advice for the orchestrator: thinking aloud is not a start (orchestrator.md step 2), "what the player will see" in T-5822's plan check, waiting claims quote tool output (memory). Open: Fable changes 2 (T-5822 going) and 3 (questions tab, once-a-day rule changes) unanswered.
 - ~13:15: "could we spawn a fable review for general workflow over the past 12 hours ..." -> artifacts/trainworld/review/workflow-review-fable-2026-12-08.md.
 - ~13:08: "yes i'd like to lift it for 5818 and 5811. i think itll help a lot" (tooling freeze) -> both launched; T-5818 landed. T-5819, T-5820 wait for 12-14.
@@ -94,7 +96,6 @@ Earlier sessions' words: notes/archive/handoff-words-2026-12-07.md.
 
 ## From the questions tab
 (Her read-only questions tab writes her decisions here, one line each; the orchestrator acts on each at its next wakeup and deletes it.)
-- 2026-12-08 12:51, her "yes please pass" to: keep the play.mjs cap at 10 (no raise), and file the toolbar/panel click-miss fix (~200 of Gemini's 315 misses: button not found, tool not in hand; likely the harness checks the tool is in hand before clicking and fails clearly) as its own task beside T-5811. Also check whether the play-count carries across a review resume (if so a resumed worker may have no calls left to check its fix, maybe T-5442's case) and tell her before changing anything.
 
 ## Her words (2026-12-07)
 - ~10:57 on T-5691's typical day: "dont want this to slow edits. would like it to happen as a low priority computation." -> worker resumed: compute it after the edit's answer, in idle time, cancellable.

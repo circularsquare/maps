@@ -202,3 +202,9 @@ Orchestrator call (maps-5d 12-08): building a station into a complex beside a on
 - serving_station reads complex_of only (never way_group); lands after T-5814, so that is a stored lookup.
 
 - Superseded by T-5814's redo (12-08): there is no stored complex table. serving_station takes the complexes table built once per autofill pass and passed in; never complex_of per stop.
+
+## After T-5814 (maps-dc 12-08)
+T-5814 passes station complexes down as a `ComplexesOnce` (filled the first time it is read; `complexes_in(cx)` in complexes.rs). `runs::autofill` still makes its own per call, and about a dozen callers call it inside a loop over lines (world/impact.rs, world/load.rs, net/cycle.rs, wasm/mend.rs, onetrack.rs, platforms.rs). This plan rebases on T-5814 and makes one `ComplexesOnce` per autofill pass in those loops, passed to `serving_station`, so the stale-test reload and stop edits build the table once (section on the stale test above). report r-6d70bc5e.
+
+## T-5807 folded in (maps-dc 12-08)
+T-5807 (Auto stops stand at a complex station serving their way) needs no router change once this writer stores the serving station in `RunStop.node` (step 4): notes/T-5807-plan.md. This landing also rewords R23 in docs/track-rules.md (text in that plan, section 3: "An Auto stop may move to another platform of its station when the track there changes, and stands at another station of its complex that serves the way its run arrives where its own station does not."; code column runs.rs autofill, perdir.rs serving_station; drop "(target: T-5484)") and adds its router-side claim to the new runs_tests.rs test (that plan, section 7). About 10 minutes more.
