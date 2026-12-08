@@ -60,12 +60,15 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: owner_cells ridge loop, window filters, and per-worker boundary cache landed byte-identical on Kanto and UK box trials. Left: cold full-world run for time and hash once packs lock is free.
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
-- T-5705 [P1] {L:world-tooling} One country mid-rebuild blocks every freeze
+- T-5705 [P1] {L:world-tooling} One country mid-rebuild blocks every freeze (taking, 2026-12-07, agent freeze-carry)
   - Context: Stages 1 and 2 landed 12-07 (shipped-zones record; publish refuses a freeze missing a zone or its intercity data). Left: stage 3, freezes carry pending zones internally so commits and 8800 keep moving (weigh T-5712 first). Plan: notes/T-5705.md.
   - Goal: A country that gates can freeze and ship while another is mid-rebuild, with no zone lost from the freeze
 - T-5712 [P2] {L:world-tooling} Keep a zone registered until its rebuild passes
   - Context: From the T-5705 Fable review: a run takes its rows out of the registry when it starts, so a failed or slow rebuild leaves the zone missing everywhere. Building under other names and swapping on a passed gate would keep the old zone live until then, and could make carrying unneeded. Weigh against T-5705 S3 before building.
   - Goal: A zone being rebuilt stays playable until its rebuild ships
+- T-5766 [P1] {L:world-tooling} Egypt's desert split retries Voronoi without snapping (taking, 2026-12-07, agent egypt-voronoi)
+  - Context: 12-07 the state.pkl rerun crashed on EGY: GEOS voronoi_polygons at tolerance 1.0 fails for 2 Zemam Out units (artifacts/trainworld/review/state-pkl-egy-crash-2026-12-07.md). Fix in plan_sources.py absorb: on GEOSException retry with tolerance 0. Changes no saved country.
+  - Goal: The world plan state rebuild gets through Egypt and finishes.
 - T-3754 [P3] {L:region-redraws} {after:the rebuild queue} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -206,12 +209,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5737 [P2] {L:checks} Real-network test saves live in data/built
   - Context: data/work/realnet (the real NYC and Japan saves that realnet.py builds, read by about 15 checks, calibration scripts and opt-in sim tests) was lost in the 13:50 wipe and, under T-5717, trees no longer see data/work. Move its path to data/built/realnet and rebuild it when a check next needs it. About 30 minutes.
   - Goal: Real-network checks and tests find their saves in every tree.
-- T-5738 [P1] {L:checks} Agent Rust test builds take half as long
-  - Context: Track workers spend 63% of their time compiling (artifacts/trainworld/review/track-worker-time-2026-12-07.md): each agent_cargo.py test run rebuilds the whole sim crate, 4-6 minutes, 6-7 times a run. Measure where the minutes go first, then pick the simplest cut. About 60 minutes for the measure.
-  - Goal: A typical track run drops from about 47 to about 33 minutes.
-- T-5745 [P2] {L:checks} Does Gemini's sandbox work on this machine
-  - Context: Carbon's step 6: our code says agy --sandbox does nothing on Windows 10, but the machine is Windows 11 (26300). Try it on one throwaway tree: reads through the data links, writes to the tree's git folder, a cargo build. Decides whether Gemini workers get a real boundary. About 20 minutes.
-  - Goal: We know whether Gemini workers can run in a real sandbox.
 - T-5747 [P3] {L:checks} Eight rules from the prune become checks in existing tools
   - Context: The 12-07 rule-file prune (artifacts/trainworld/review/rules-prune-2026-12-07.md, MAKE A CHECK rows) found 8 written rules a tool could enforce instead: doc_lint in gates for spec edits, PowerShell Get/Set-Content on .md, windowsHide, launches past MAX_AGENTS, Next's three lanes, agent names, JSON colon spacing, file overlap at launch. Each folds into a tool we have. About 60 minutes.
   - Goal: Each of those rules is checked by a tool, and its text can go.
@@ -236,15 +233,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5760 [P2] {L:checks} Queue check jobs match the registry and build frozen sim
   - Context: 12-07: t5548-jp-dry panicked because --fixed named khd, gone from the registry since 15:40; the job generator copied neighbours from old reports. These joint_gravity jobs also compile the live sim/ into the shared sim/target instead of rebuildq's frozen copy (pipeline/simbin.py does it right). artifacts/trainworld/review/jp-dry-failure-2026-12-07.md
   - Goal: rebuildq check refuses a job naming a pack the registry lacks, and every job builds from its frozen sim.
-- T-5761 [P1] {L:checks} One overlap check covers every tree and the main tree
-  - Context: Anita 12-07: handle file overlap in every case, a general fix. Seen 12-07: track trees clashed in shared save files despite disjoint declared files; tooling trees had no check; main-tree notes blocked a landing. Absorbs T-5758. notes/T-5761.md
-  - Goal: Two open trees, or a tree and the main tree's uncommitted files, never change the same file unnoticed: launch refuses, and a live clash is flagged within minutes.
-- T-5762 [P1] {L:checks} {after:T-5761} Landings build the sim light; 8800 and timing build full
+- T-5762 [P1] {L:checks} Landings build the sim light; 8800 and timing build full
   - Context: Anita 12-07: "can we maybe do the landing full optimization run only when we need to test somethig or i want 8800 rebuilt for my testing?" Each sim landing now rebuilds the main tree's WASM in the release profile, 10-25 min. Light build for landings; snap8800, perf_bench and edit_bench build full when asked.
   - Goal: A sim landing's WASM step takes a few minutes; 8800 and benchmarks still run the full build.
 - T-5763 [P1] {L:checks} Up next takes only tasks with a fresh simple plan
   - Context: Anita 12-07: plan and simplify a task when it goes into Up next, keep Up next deep so ready work never runs out; rule in docs/orchestrator.md. Also 12-07: 10 cores sat idle with nothing free in Up next; the watch's idle line should name the top Up next task whose files are free, with its launch line.
   - Goal: upnext add refuses a task without a plan file newer than its last dependency's landing; UPNEXT_MIN is larger; the watch asks for plans when Up next runs low.
+- T-5765 [P2] {L:checks} Gemini workers run inside agy's sandbox
+  - Context: T-5745 probe 12-07 (artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md): agy --sandbox works here; the OS refuses run-command writes outside the tree and granted paths. Needs grants for .tw-trees/_seed, the cores ledger, caches and temp, a probe of check, test, typecheck and play.mjs, and the wrong Windows 10 notes fixed.
+  - Goal: Gemini workers' commands can't write outside their tree and named folders by accident.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -761,7 +758,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5619 [P1] {L:track-simplify} {after:T-5667} Lines wrap onto their next run with no stored move
   - Context: Diagnosis 12-07 (notes/T-5619-diagnosis.md): I1 is right, check_line too lenient. 19 of 20 are a real writer gap: loop laps (balloons, teardrops) are routed stop to stop with no stored turn at the first stop. Fix the writer with the full-loop router after 72-3b, before 72-4a; 1 test needs allow_invariant_breaks.
   - Goal: Loop lines store a closed lap at their first stop; the 20 tests run again.
-- T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform (taking, 2026-12-07, agent platform-walk)
+- T-5722 [P1] {L:track-simplify} Allow a plain track joint under a platform
   - Context: Landing 1 done 12-07: passing tracks and loops follow a platform across joints. Left: drop the joinable-joint refusal and the gluing step (R41 and E8 become one row), draw a platform across all its pieces on the map, carry passing tracks across a joint in the run-out, revisit PLATFORM_HOPS. About 90 minutes.
   - Goal: No code glues track pieces together under stations; a station behaves the same on split or unsplit track.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward

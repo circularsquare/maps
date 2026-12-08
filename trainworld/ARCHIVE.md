@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5738 [P1] {L:checks} Agent Rust test builds take half as long (2026-12-07): lto off for agent builds (374 -> 275 s per real edit); Before rerun note; check-first brief line; opt-level 0 ruled out (tests 6x slower).
+- T-5745 [P2] {L:checks} Does Gemini's sandbox work on this machine (2026-12-07): agy --sandbox works on this Windows 11 machine (OS refuses run-command writes outside the tree and granted paths); workers need grants for .tw-trees/_seed, the cores ledger, caches and temp. artifacts/trainworld/review/agy-sandbox-probe-2026-12-07.md. Follow-up T-5765.
+- T-5761 [P1] {L:checks} One overlap check covers every tree and the main tree (2026-12-07): One owner per file across trees and the main tree; launch, watch and landing all ask checks/overlap.mjs; save files and other hotspots are one list.
 - T-5749 [P1] {L:track-rework} Clicking a drag point without moving it reshapes the track (2026-12-07): No-op commits are true no-ops in sim and worker; a moved auto corner keeps at least its pre-edit radius (her 12-07), may widen to 160. Opus review PASS WITH FIXES, fixed; 1591 tests pass.
 - T-5706 [P3] {L:track-rework} Pasting an old clip skips the station turn (2026-12-07): closed without code: Covered by T-5481 design, landing 3.
 - T-5498 [P2] {L:track-rework} Keep broken line stops editable and fix insert order (2026-12-07): closed without code: P17 done; the leftover insert-order bug is part of T-5537.

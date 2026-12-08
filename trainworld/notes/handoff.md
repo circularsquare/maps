@@ -1,16 +1,18 @@
 # Orchestrator handoff, trainworld
 
 Orchestrator: session c948025d-f6d8-42d1-ad84-e900b122fe0f, name maps-9e, account 1, since 2026-12-07 19:13
-Updated: 2026-12-07 20:53
+Updated: 2026-12-07 21:07
 
-## In flight (maps-9e, 20:53)
-- Landing now: corner-speed T-5749 (finish running, WASM rebuild). Then land overlap-check T-5761 (delete the main tree's untracked notes/T-5761.md first; tooling, no Neon needed).
-- platform-walk T-5722 L1: done, 1592 tests pass; edit_bench NYC mixed (undo 158->501 ms, delete line 229->503, remove built track 932->1838; piece/station builds faster): HELD. Opus speed diagnosis -> artifacts/trainworld/review/t5722-L1-speed-2026-12-07.md; real costs go back to the Neon worker (gemini_agent.py resume platform-walk), then one more edit_bench (budget 1 of 2 used), then land. Main tree's untracked notes/T-5722-design-2.md must be deleted before landing (tree has the copy; the main copy has her 20:08 no-nudge line at the top: make sure the tree copy gets it too).
-- worker-flow (Opus) T-5753/54/55 + three worker permissions (git add in own rebase, ruff on tools, cores.py claim): running; Neon review of the permission rules before landing.
-- T-5660 return chain stage 1: check done (notes/T-5660-check.md, untracked: commit before launch); launch after platform-walk lands (shares impact.rs, reroute.rs).
-- T-5763 (plan before Up next, tools) after T-5761 lands; T-5762 (light WASM at landing) after T-5761.
-- state.pkl rerun alive (pid 33340), past CAN/CHL at 20:37; wakeup set ~21:08 to check; when done: check data/built/worldplan/state.pkl, lift state-held queue jobs (IRQ incl. AU, MAR, KGZ, RUS khd, BRA; plan_edit jobs need extents.geojson too).
-- Queue: ferries running, then Spain market, ceb, PH build/join, UZ, NZ; TH/VN after 22:00; JP dry requeued (khd dropped), NL dry (met dropped). T-5760 filed.
+## In flight (maps-9e, 21:07)
+- Landed tonight (maps-9e): T-5746, T-5748, T-5744, T-5729, T-5756, T-5750, T-5749, T-5761 (overlap check), T-5738 (finishing its WASM rebuild, script #410). Queued in my REPL: worker-flow T-5753/54/55 lands right after (expect a rebase conflict with build-speed in agent_cargo.py/claude_agent.py/gemini_agent.py: resume worker-flow to resolve).
+- platform-walk T-5722 L1 (Neon): speed fixes A/B/C running (artifacts/trainworld/review/t5722-L1-speed-2026-12-07.md); then one more edit_bench (bench budget 1 of 2 used), then land (delete main tree's untracked notes/T-5722-design-2.md first; tree copy has her 20:08 no-snap line).
+- freeze-carry T-5705 stage 3 (Opus) running since 21:04 (notes/T-5705-check.md).
+- purpose-delete T-5501: parked, resume after platform-walk lands (needs validate.rs, corridor.rs, impact.rs).
+- T-5660 return chain stage 1: launch after platform-walk lands (check notes/T-5660-check.md, committed).
+- T-5751 opt-level timing: Agent-tool subagent a9b0477aa39b02f7e (touch-rebuild method), tree opt-timing.
+- Next tooling: T-5763 (plan before Up next, deep Up next, idle line names next free task), T-5762 (light WASM at landing), T-5728 (watch shared folders; watch.py free now), T-5757 (compile minutes per report), T-5752 (slow tests), T-5760 (queue jobs vs registry), T-5765 (Gemini sandbox, P2).
+- state.pkl rerun CRASHED 20:40 on EGY (GEOSException in voronoi_polygons, invalid LinearRing); Opus diagnosis -> artifacts/trainworld/review/state-pkl-egy-crash-2026-12-07.md; then fix + rerun (countries saved so far are skipped).
+- RECONSIDER WORKFLOW lines tonight: T-5722 run 3, T-5705 run 3: answered by plan-before-Up-next + design check rules (told her).
 
 ## Next
 Track (Neon builds, Opus reviews at "Code written", then the worker is resumed with the findings; up to 3 structural stages if file-disjoint, at most one moving routes):
@@ -30,6 +32,8 @@ World data (T-5725; notes/T-5725.md "Queue decisions"): state.pkl: old pid 8768 
 Model log: notes/model-compare.md until about 00:00, then a rough Neon vs Opus judgement for her.
 
 ## Her words (2026-12-07, maps-9e)
+- ~21:18: "lets also run the tooling prune. whenever you think is appropriate you can handoff" -> read-only prune audit (Opus) -> artifacts/trainworld/review/tooling-prune-2026-12-07.md; list to her before deleting; handover after worker-flow lands and the world-data setup is in.
+- ~21:16: "ok yeah we can split off world data into its own orchestrator. ok tooling freeze." -> DECISIONS Tooling 12-07 (both); world-data orchestrator set up by an Opus helper (docs and skill only); tooling freeze in docs/orchestrator.md Current settings.
 - ~21:03: "what are the 3 new worker permissions? what are they from? also wanna say that our goal for worker permissions is mostly just to stop agents from accidentally blowing things up. we odnt necessarily need to harden against malicious agents, cuz agents are not realyl malicious." -> DECISIONS Tooling 12-07; permission reviews ask "could a worker do this by accident", not adversarial bypasses.
 - ~21:00: "yeah those are great proposed changes. also im a bit concerned taht this standing instruction will make future agents just not admit. which would also be bad." -> memory reworded: admitting is required, the fix is added to it; "no fix worth it, because ..." is allowed.
 - ~20:58: "i dont like "my mistake" ... i dont want you to just apologize, i want you to suggest something that would improve this in the future ... don't wait for me to ask you" -> memory feedback_no_bare_apology; idle-cores fix: T-5763 (planned, deep Up next) + the watch's idle line names the top startable task whose files are free (added to T-5763).
