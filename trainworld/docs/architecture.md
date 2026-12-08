@@ -808,7 +808,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
   blocks) and two trees that do so never conflict. `sim/build.rs` counts them for `LEVEL`, `vite.config.ts` for the
   app's copy, `SAVE_LEVEL` in workers/saveFile.ts, so both threads judge a save without the track model. The levels
   of two trees that land one after the other come out in landing order; a tree's own saves are at its provisional
-  count until then. TWT7's `BODY_LEVEL` and the shonei-server check's `twSaveLevel` are still numbers in their files. A new top-level header field needs no raise:
+  count until then. TWT7's `BODY_LEVEL` is still a number in its file. A new top-level header field needs no raise:
   `headerUnread` treats a field missing from `HEADER_FIELDS` as unread in any save with a level.
   **A save from a newer build never opens** [T-3948, T-4014]: a newer header `format`, a level above
   this build's, an unknown header field (in a save with a level), a network magic past TWT7 (builds before the
@@ -1121,7 +1121,7 @@ all results are recomputed. Sizes: notes/T-040.md, notes/T-567.md.
     the network decode), whatever the server: a damaged copy is marked and never sent, with the note "This
     copy is damaged, so your account kept the last good one"; one that could not be checked waits for the
     next try. A 422 `damaged` (a server with `trainworldSaveCheck`, for damage only its check sees, such as
-    a network cut inside a whole gzip sent from the main thread) leaves the slot as it is: its record keeps
+    a network that does not start `TWT`, sent from the main thread) leaves the slot as it is: its record keeps
     the refused copy's `at` (`refused`) and the same note, that copy is never sent again, and the slot is
     checked here [T-3395].
   - **On load**: the start menu settles every slot it can lock before the worker starts

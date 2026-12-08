@@ -53,22 +53,19 @@ async function until(f, ms = 30000, step = 400) {
 // ---- the saves
 const REAL = new Uint8Array(readFileSync(REAL_SAVE));
 const DAMAGED = REAL.slice(0, Math.floor(REAL.length * 0.6));
-/** a whole gzip and header whose network is cut to 60%: the main thread's check (no track model) passes it,
- * the server's refuses it */
-const NETCUT = (() => {
+/** the real save, whole, with `fields` set in its header and its network passed through `net` */
+const remade = (fields, net = (t) => t) => {
   const raw = gunzipSync(REAL), n = raw.readUInt32LE(4);
-  return new Uint8Array(gzipSync(raw.subarray(0, 8 + n + Math.floor((raw.length - 8 - n) * 0.6))));
-})();
-/** the real save at save level `level`: past what the server's check reads, it is stored unverified and never pinned
- * (the browser only ever meets these copies cut short) */
-const atLevel = (level) => {
-  const raw = gunzipSync(REAL), n = raw.readUInt32LE(4);
-  const h = JSON.parse(raw.subarray(8, 8 + n).toString('utf8'));
-  h.level = level;
+  const h = { ...JSON.parse(raw.subarray(8, 8 + n).toString('utf8')), ...fields };
   const json = Buffer.from(JSON.stringify(h)), head = Buffer.alloc(8);
   head.write('TWG1', 0, 'latin1'); head.writeUInt32LE(json.length, 4);
-  return new Uint8Array(gzipSync(Buffer.concat([head, json, raw.subarray(8 + n)])));
+  return new Uint8Array(gzipSync(Buffer.concat([head, json, net(raw.subarray(8 + n))])));
 };
+/** a network that does not start TWT: the main thread's check (no track model) passes it, the server's refuses it */
+const NOTNET = remade({}, (t) => t.subarray(4));
+/** a header format the server's check does not know: stored unverified and never pinned (the browser only ever
+ * meets these copies cut short) */
+const NEWER = remade({ format: 2 });
 
 // ---- the server
 let server = null;
@@ -91,10 +88,6 @@ function buildServer(rev, name) {
 }
 const head = spawnSync('git', ['-C', src, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const exe = EXE ?? buildServer(head, 'shonei');
-/** one past the level the server's check reads (`twSaveLevel` at the server's HEAD); a fixed level went stale as the
- * server learned each new one */
-const PAST_LEVEL = Number(/twSaveLevel\s*=\s*(\d+)/.exec(spawnSync('git', ['-C', src, 'show', head + ':trainworld_savecheck.go'], { encoding: 'utf8' }).stdout)?.[1]) + 1;
-const LEVEL19 = atLevel(PAST_LEVEL);
 if (!OLD_EXE && OLD_REV) OLD_EXE = buildServer(OLD_REV, 'shonei-old');
 const run = join(dataDir, 'run');
 mkdirSync(run);
@@ -138,15 +131,15 @@ const NAMES = { [G1]: 'Refused upload', [G2]: 'Download check', [G3]: 'None left
 const r1 = await put(G1, REAL, 0, NAMES[G1]);
 report('a whole save goes up and is pinned', r1.status === 200 && r1.json?.check === 'intact', JSON.stringify(r1.json));
 await put(G2, REAL, 0, NAMES[G2]);
-const r2 = await put(G2, LEVEL19, 1, NAMES[G2]);
-report('a level ' + PAST_LEVEL + ' save is stored unverified', r2.status === 200 && r2.json?.check === 'unverified', JSON.stringify(r2.json));
+const r2 = await put(G2, NEWER, 1, NAMES[G2]);
+report('a newer-format save is stored unverified', r2.status === 200 && r2.json?.check === 'unverified', JSON.stringify(r2.json));
 cutStored(G2, 2);
-await put(G3, LEVEL19, 0, NAMES[G3]);
+await put(G3, NEWER, 0, NAMES[G3]);
 cutStored(G3, 1);
 await put(G4, REAL, 0, NAMES[G4]);
 await put(G7, REAL, 0, NAMES[G7]);
 await put(G5, REAL, 0, NAMES[G5]);
-await put(G5, LEVEL19, 1, NAMES[G5]);
+await put(G5, NEWER, 1, NAMES[G5]);
 cutStored(G5, 2);
 const before = await account();
 report('the account: G2 and G5 current revs cut, pinned at rev 1; G3 with no pin',
@@ -210,7 +203,7 @@ try {
   await inject(s, [
     // G1: written here after its last sync (a player change), its network damaged inside a whole gzip, which
     // only the server's check (or the clock worker's) sees
-    ['slot-g1', Array.from(NETCUT), NAMES[G1], now, now, { id: G1, acct: ACCT, rev: 1, syncedAt: t0, edit: t0 }],
+    ['slot-g1', Array.from(NOTNET), NAMES[G1], now, now, { id: G1, acct: ACCT, rev: 1, syncedAt: t0, edit: t0 }],
     // G7: the same, its gzip cut short as Safari's damaged autosaves: the check here stops it before any request
     ['slot-g7', Array.from(DAMAGED), NAMES[G7], now, now, { id: G7, acct: ACCT, rev: 1, syncedAt: t0, edit: t0 }],
     // G2: as last synced at rev 1; the account has a rev 2 whose file is damaged
@@ -224,7 +217,7 @@ try {
   await startMenu(s);
   const g1 = await until(async () => { const x = await storeOf(s, 'slot-g1'); return x.rec?.error ? x : null; }, 30000);
   console.log('      ' + await s.locator('.save-damaged').first().evaluate((e) => e.outerHTML).catch((e) => String(e)));
-  report('refused upload: the slot keeps its bytes', g1 && g1.bytes === NETCUT.length, JSON.stringify(g1 && { bytes: g1.bytes, damaged: g1.damaged }));
+  report('refused upload: the slot keeps its bytes', g1 && g1.bytes === NOTNET.length, JSON.stringify(g1 && { bytes: g1.bytes, damaged: g1.damaged }));
   report('refused upload: the sync record says why and which copy', g1?.rec?.error === 'This copy is damaged, so your account kept the last good one' && g1.rec.refused === g1.at && g1.rec.rev === 1, JSON.stringify(g1?.rec));
   const a1 = await gameOf(G1);
   report('refused upload: the account kept its copy', a1?.rev === 1 && a1?.pinned?.rev === 1, JSON.stringify({ rev: a1?.rev, pinned: a1?.pinned?.rev }));
