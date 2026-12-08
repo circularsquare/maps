@@ -29,19 +29,19 @@ impl TrackWorld {
     /// `apply_and_derive`, and where `rerouted`, re-derives only affected rail lines in one pass (T-5417).
     /// Load-time callers (`loops.rs`, `passing.rs`) do not auto-mend pre-existing broken lines.
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let (inv, t, der, _, _) = self.apply_rerouted_inner(op, rerouted, false, false, false)?;
+        let (inv, t, der, _, _) = self.apply_rerouted_inner(op, rerouted, false, false, false, None)?;
         Ok((inv, t, der))
     }
 
-    pub(super) fn apply_rerouted_checked(&mut self, op: Op, rerouted: bool, manual_xo: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
-        self.apply_rerouted_inner(op, rerouted, false, manual_xo, true)
+    pub(super) fn apply_rerouted_checked(&mut self, op: Op, rerouted: bool, manual_xo: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
+        self.apply_rerouted_inner(op, rerouted, false, manual_xo, true, pre_info)
     }
 
-    pub(super) fn apply_rerouted_trial(&mut self, op: Op, rerouted: bool, manual_xo: bool, mend: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
-        self.apply_rerouted_inner(op, rerouted, true, manual_xo, mend)
+    pub(super) fn apply_rerouted_trial(&mut self, op: Op, rerouted: bool, manual_xo: bool, mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
+        self.apply_rerouted_inner(op, rerouted, true, manual_xo, mend, pre_info)
     }
 
-    fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
+    fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool, manual_xo: bool, allow_mend: bool, pre_info: Option<impact::OpInfo>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>, Vec<LineImpact>), Vec<Issue>> {
         let watch = !trial || allow_mend;
         fn has_move_plan_op(op: &Op) -> bool {
             match op {
@@ -85,7 +85,7 @@ impl TrackWorld {
             None
         };
         let mut pre = rerouted.then(|| {
-            let info = impact::op_info(&self.net, &op);
+            let info = pre_info.unwrap_or_else(|| impact::op_info(&self.net, &op));
             (impact::Frozen::capture(&self.net, &info, manual_xo), info)
         });
         let laid = rerouted.then(|| marked(&op));

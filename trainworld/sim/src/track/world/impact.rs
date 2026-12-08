@@ -87,6 +87,7 @@ fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
 /// `laid`: the pieces there before that it grows, by a track or by joining a track end that had none (a passing loop
 /// doubled and joined up), not those it only re-sends. `hosts`: the pieces it splits. `unkept`: carried lines whose kept return the op drops (`outer_plat_ops` moving a stop to
 /// a passing platform), routed again as `Why::Kept` so the return follows the run's new places.
+#[derive(Clone)]
 pub(super) struct OpInfo { pub(super) lines: Vec<u32>, pub(super) adds_track: bool, pub(super) track_or_station: bool, pub(super) new_edges: Vec<u32>, pub(super) laid: Vec<u32>, pub(super) hosts: Vec<u32>, pub(super) unkept: Vec<u32> }
 
 /// `op` as it is about to apply to `net`.
@@ -119,7 +120,7 @@ pub(super) fn op_info(net: &Network, op: &Op) -> OpInfo {
     let mut info = OpInfo { lines: vec![], adds_track: false, track_or_station: false, new_edges: vec![], laid: vec![], hosts: vec![], unkept: vec![] };
     let (mut pieces, mut at, mut sets, mut backs) = (vec![], vec![], vec![], vec![]);
     walk(net, op, &mut info, &mut pieces, &mut at, &mut sets, &mut backs);
-    at.extend(pieces.iter().filter(|&&e| net.edge_ok(e)).flat_map(|&e| net.anchors_on(e)));
+    at.extend(net.anchors_covering(&pieces));
     let mut carried = vec![];
     for (l, d) in sets {
         if d.is_some_and(|d| follows(net, l, d, &pieces, &at)) { carried.push(l) } else { info.lines.push(l) }

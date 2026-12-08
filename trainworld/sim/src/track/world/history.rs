@@ -307,13 +307,19 @@ impl TrackWorld {
         edges.sort_unstable();
         edges.dedup();
         let mut nodes: Vec<u32> = t.nodes.iter().chain(&der.nodes).copied().collect();
+        let mut scope: Vec<u32> = edges.clone();
+        for &n in &nodes {
+            if self.net.node_ok(n) {
+                scope.extend(self.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+            }
+        }
         for &e in &edges {
             if self.net.edge_ok(e) {
                 nodes.push(self.net.edge_a[e as usize]);
                 nodes.push(self.net.edge_b[e as usize]);
-                nodes.extend(self.net.anchors_on(e));
             }
         }
+        nodes.extend(self.net.anchors_touching(&scope));
         nodes.sort_unstable();
         nodes.dedup();
         (edges, nodes)
@@ -373,34 +379,103 @@ impl TrackWorld {
         out
     }
 
+    /// Re-check only the edges, nodes and lines named in `issues` on the current network (used after undoing a
+    /// refused sketch to drop pre-existing problems without re-checking the full edit scope).
+    #[cfg(feature = "track-api")]
+    fn recheck_issues(&self, issues: &[Issue]) -> Vec<Issue> {
+        let (mut edges, mut nodes, mut lines) = (vec![], vec![], vec![]);
+        for i in issues {
+            match *i {
+                Issue::Geom { edge, .. } | Issue::GroundOverWater { edge, .. } | Issue::WaterTooLong { edge } | Issue::Tracks { edge } => edges.push(edge),
+                Issue::Crossing { e1, e2, .. } => edges.extend([e1, e2]),
+                Issue::NodeHeading { node, .. }
+                | Issue::BuswayJoin { node }
+                | Issue::BuswayStation { node }
+                | Issue::StationFamily { node }
+                | Issue::NodeOneSided { node }
+                | Issue::NotAtPort { node }
+                | Issue::PortBerth { node }
+                | Issue::NotAtBrtStation { node }
+                | Issue::PlatformLength { node }
+                | Issue::StationJunction { node }
+                | Issue::PlatformStation { node }
+                | Issue::PlatformJoint { node }
+                | Issue::PlatformJunction { node }
+                | Issue::PlatformTooLong { node }
+                | Issue::PlatformNotLevel { node }
+                | Issue::PlatformCrossing { node }
+                | Issue::StationGroundOverWater { node }
+                | Issue::PlatformOffTrack { node } => nodes.push(node),
+                Issue::LinePath { line }
+                | Issue::LineStops { line }
+                | Issue::StopNotStation { line, .. }
+                | Issue::StopTwice { line, .. }
+                | Issue::StopsOffPath { line }
+                | Issue::NoWayBack { line }
+                | Issue::OneTrackStop { line, .. }
+                | Issue::PurposeLine { line }
+                | Issue::TramTrack { line }
+                | Issue::PortStop { line } => lines.push(line),
+                _ => {}
+            }
+        }
+        for v in [&mut edges, &mut nodes, &mut lines] {
+            v.sort_unstable();
+            v.dedup();
+        }
+        edges.retain(|&e| self.net.edge_ok(e));
+        nodes.retain(|&n| self.net.node_ok(n));
+        lines.retain(|&l| self.net.line_ok(l));
+        if edges.is_empty() && nodes.is_empty() && lines.is_empty() {
+            return vec![];
+        }
+        self.net.validate_only(&edges, &nodes, &lines)
+    }
+
     /// Apply an edit with no services, undo or (unless `checked`) checks, to plan a follow-on edit
     /// against the edited track (T-733). Returns the inverse, for `unsketch`; a checked sketch
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
+        let again = checked.then(|| op.clone());
         let (inv, t, der) = self.apply_and_derive_trial(op)?;
         let issues = if checked { self.check(&t, &der, None) } else { vec![] };
         if issues.is_empty() {
             return Ok(inv);
         }
         self.unsketch(inv);
-        Err(issues)
+        let before = self.recheck_issues(&issues);
+        let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
+        if !added.is_empty() {
+            return Err(added);
+        }
+        self.apply_and_derive_trial(again.unwrap()).map(|(inv, _, _)| inv)
     }
     /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
     /// trials (e.g. bulk legacy station upgrade) validate against previously accepted spreads.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+        let again = op.clone();
         let plan = super::ops::plan_spread_edits(&self.net, &op);
         let (mut inv, mut t, mut der) = self.apply_and_derive_trial(op)?;
-        let mut issues = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
-        if issues.is_empty() {
-            issues = self.check(&t, &der, None);
+        let spread_issues = self.apply_spread_updates(plan.clone(), &[], true, &mut inv, &mut t, &mut der);
+        if !spread_issues.is_empty() {
+            self.unsketch(inv);
+            return Err(spread_issues);
         }
+        let issues = self.check(&t, &der, None);
         if issues.is_empty() {
             return Ok(inv);
         }
         self.unsketch(inv);
-        Err(issues)
+        let before = self.recheck_issues(&issues);
+        let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
+        if !added.is_empty() {
+            return Err(added);
+        }
+        let (mut inv, mut t, mut der) = self.apply_and_derive_trial(again)?;
+        let _ = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
+        Ok(inv)
     }
     /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
     #[cfg(feature = "track-api")]
@@ -884,11 +959,15 @@ impl TrackWorld {
                 cand_stations.push(n);
             }
         }
-        for &e in &applied_edges {
-            for m in net.anchors_on(e) {
-                if net.station_built(m) {
-                    cand_stations.push(m);
-                }
+        let mut scope_edges: Vec<u32> = applied_edges.clone();
+        for &n in &applied_nodes {
+            if net.node_ok(n) {
+                scope_edges.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+            }
+        }
+        for m in net.anchors_touching(&scope_edges) {
+            if net.station_built(m) {
+                cand_stations.push(m);
             }
         }
         cand_stations.sort_unstable();
@@ -1036,14 +1115,15 @@ impl TrackWorld {
     fn apply_checked_core(&mut self, op: Op, checked: bool, trial: Option<bool>) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
         let (mend, trial) = (trial.unwrap_or(true), trial.is_some());
         let manual_xo = if trial { false } else { std::mem::take(&mut self.manual_xo) };
-        let op_lines = impact::op_info(&self.net, &op).lines;
+        let info = checked.then(|| impact::op_info(&self.net, &op));
+        let op_lines = info.as_ref().map(|i| i.lines.clone());
         let again = op.clone();
         let (inv, t, der, spread_issues, rows) = if trial {
-            self.apply_rerouted_trial(op, checked, manual_xo, mend)?
+            self.apply_rerouted_trial(op, checked, manual_xo, mend, info.clone())?
         } else {
-            self.apply_rerouted_checked(op, checked, manual_xo)?
+            self.apply_rerouted_checked(op, checked, manual_xo, info.clone())?
         };
-        let mut issues = if checked { self.check(&t, &der, Some(&op_lines)) } else { vec![] };
+        let mut issues = if checked { self.check(&t, &der, op_lines.as_deref()) } else { vec![] };
         if checked {
             issues.extend(spread_issues);
         }
@@ -1055,15 +1135,15 @@ impl TrackWorld {
         let watch = !trial || mend;
         let der2 = if watch { self.net.derive(&t2) } else { self.net.derive_trial(&t2) };
         self.note_lines_with(&t2, &der2, watch);
-        let before = self.check(&t, &der, Some(&op_lines));
+        let before = self.check(&t, &der, op_lines.as_deref());
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
         if !added.is_empty() {
             return Err(added);
         }
         if trial {
-            self.apply_rerouted_trial(again, checked, manual_xo, mend).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
+            self.apply_rerouted_trial(again, checked, manual_xo, mend, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
         } else {
-            self.apply_rerouted_checked(again, checked, manual_xo).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
+            self.apply_rerouted_checked(again, checked, manual_xo, info).map(|(inv, t, der, _, rows)| (inv, t, der, rows))
         }
     }
 

@@ -18,17 +18,60 @@ impl Network {
                 out.push(Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap: c.kind == CrossKind::Overlap });
             }
         }
+        // T-4035 / T-5722: build one platform-cover index for anchors in reach so `check_anchor` checks overlaps from
+        // the map (1 Dijkstra + A walks) and skips anchors whose walk misses `scope`.
+        let mut scope: Vec<u32> = edges.to_vec();
         for &n in nodes {
             if self.node_ok(n) {
-                self.check_node(n, &mut out);
+                scope.extend(self.node_ports[n as usize].ends().iter().map(|&c| c >> 1));
+                if let Some((pe, _)) = self.anchor_of(n) {
+                    scope.push(pe);
+                }
             }
         }
-        // T-4035: an anchor whose piece an edit changed or removed
-        for &e in edges {
-            for n in self.anchors_on(e) {
-                if self.node_ok(n) && !nodes.contains(&n) {
-                    self.check_node(n, &mut out);
+        let near = self.anchors_near(&scope);
+        let idx = self.platform_index(&near);
+        for &n in nodes {
+            if self.node_ok(n) {
+                self.check_node_with(n, Some(&idx), &mut out);
+            }
+        }
+        if !near.is_empty() {
+            let scope_set: std::collections::HashSet<u32> = scope.into_iter().collect();
+            for &n in &near {
+                if self.node_ok(n) && !nodes.contains(&n) && idx.touches(self, n, &scope_set) {
+                    self.check_node_with(n, Some(&idx), &mut out);
                 }
+            }
+        }
+        for &l in lines {
+            if self.line_ok(l) && !self.line_broken[l as usize] {
+                if let Err(i) = self.check_line(l) {
+                    out.push(i);
+                }
+            }
+        }
+        out
+    }
+
+    /// Validate only the named edges, nodes and lines, without `anchors_near` fan-out (for checking whether a refused
+    /// sketch's specific issues were already present).
+    #[cfg(feature = "track-api")]
+    pub(crate) fn validate_only(&self, edges: &[u32], nodes: &[u32], lines: &[u32]) -> Vec<Issue> {
+        let mut out = vec![];
+        for &e in edges {
+            if self.edge_ok(e) {
+                self.check_edge(e, &mut out);
+            }
+        }
+        for c in &self.crossings {
+            if !matches!(c.kind, CrossKind::Flat(_)) && (edges.binary_search(&c.e1).is_ok() || edges.binary_search(&c.e2).is_ok()) {
+                out.push(Issue::Crossing { e1: c.e1, e2: c.e2, x: c.x, y: c.y, overlap: c.kind == CrossKind::Overlap });
+            }
+        }
+        for &n in nodes {
+            if self.node_ok(n) {
+                self.check_node_with(n, None, &mut out);
             }
         }
         for &l in lines {
@@ -207,7 +250,7 @@ impl Network {
         best
     }
 
-    pub(super) fn check_node(&self, n: u32, out: &mut Vec<Issue>) {
+    pub(super) fn check_node_with(&self, n: u32, idx: Option<&stations::PlatformIndex>, out: &mut Vec<Issue>) {
         let i = n as usize;
         if !self.inside_world(self.node_x[i], self.node_y[i]) {
             out.push(Issue::OutsideWorld { x: self.node_x[i], y: self.node_y[i] });
@@ -254,7 +297,7 @@ impl Network {
             }
         }
         if self.platform_len(i as u32) > 0 {
-            self.check_station(n, out);
+            self.check_station(n, idx, out);
             // T-4033, T-4035: where platforms go by the node's axis (`stop_point` by the side a train comes from) no
             // piece there runs two tracks one way; where they name their tracks by slot, the pieces there have the
             // same tracks, each slot carried on as itself, and the slot is there

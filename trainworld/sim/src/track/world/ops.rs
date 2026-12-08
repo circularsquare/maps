@@ -1127,7 +1127,7 @@ impl TrackWorld {
 }
 
 /// T-5170: pre-edit classification of which stations in an `Op` had platform edits vs pure track/join-carry ops.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct SpreadPlan {
     laid_validate: Vec<u32>,
     planned_validate: Vec<u32>,

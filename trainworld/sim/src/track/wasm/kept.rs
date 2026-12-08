@@ -539,6 +539,8 @@ impl Kept {
         if self.n.len() < n.node_alive.len() {
             self.n.resize(n.node_alive.len(), NodeK::default());
         }
+        // an anchor station reads every piece its platform could reach
+        nodes.extend(n.anchors_touching(&edges));
         // the edges' parts, their ends before and after named
         for &e in &edges {
             let (i, now) = (e as usize, edge_now(n, e as usize));
@@ -551,8 +553,6 @@ impl Kept {
                     beside_node(n, v, &[], &mut nodes);
                 }
             }
-            // an anchor station reads its piece (its tracks, kind and level)
-            nodes.extend(n.anchors_on(e));
             if now == was {
                 continue;
             }

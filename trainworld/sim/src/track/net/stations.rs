@@ -924,7 +924,7 @@ impl Network {
         }
     }
 
-    pub(super) fn check_station(&self, n: u32, out: &mut Vec<Issue>) {
+    pub(super) fn check_station(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>) {
         let i = n as usize;
         if let Some(b) = self.station_berth(i as u32) {
             // a port's landing is on the shore, which the coarse masks may call water
@@ -952,7 +952,7 @@ impl Network {
         }
         let p = self.node_ports[i];
         if p.n == 0 && self.by_track(n) {
-            self.check_anchor(n, out);
+            self.check_anchor(n, idx, out);
             self.check_ground_water(n, out);
             return;
         }
@@ -1005,7 +1005,7 @@ impl Network {
     /// T-4035: an anchor's platforms: on one live piece, one middle, each its own track of the piece, the whole
     /// length on the piece clear of the stations at its ends and of other anchors' platforms, level, with no flat
     /// crossing. (No tool places one yet, so the issues are the station tool's: `Tracks` for a track not there.)
-    fn check_anchor(&self, n: u32, out: &mut Vec<Issue>) {
+    fn check_anchor(&self, n: u32, idx: Option<&PlatformIndex>, out: &mut Vec<Issue>) {
         let ps: Vec<PlatformAt> = self.node_platforms(n).filter_map(|x| x.1.at()).collect();
         let Some(PlatformAt::On { piece: e, mid, .. }) = ps.first().copied() else {
             out.push(Issue::PlatformTooLong { node: n });
@@ -1024,36 +1024,21 @@ impl Network {
         }
         // T-5170: station spreads are computed and validated only on platform edits (`TrackWorld::apply_rerouted`),
         // never re-validated by unrelated track edits touching this piece.
-        let half = self.platform_len(n) as f64 / 2.0;
-        let (a, b) = (mid - half, mid + half);
-        let len = self.edge_len[e as usize];
         let mut uniq_keys = keys.clone();
         uniq_keys.sort_unstable();
         uniq_keys.dedup();
-        for side in self.platform_walk(n).into_iter().flatten() {
-            for hop in &side.hops {
-                let (next_e, next_w, covered) = (hop.piece, hop.end, hop.covered);
-                let next_len = self.edge_len[next_e as usize];
-                if let Some((na, nb)) = hop.span(next_len, half) {
-                    if geom::on_ramp(self.edge_vert(next_e), na, nb) {
-                        out.push(Issue::PlatformNotLevel { node: n });
-                    }
-                    for x in &self.crossings {
-                        let s = if x.e1 == next_e { x.s1 } else if x.e2 == next_e { x.s2 } else { continue };
-                        if s >= na - 1.0 && s <= nb + 1.0 {
-                            out.push(Issue::PlatformCrossing { node: n });
-                        }
-                    }
-                }
-                for m in self.anchors_on(next_e).filter(|&m| m != n) {
-                    let Some((_, mm)) = self.anchor_of(m) else { continue };
-                    let shares = self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key, .. }) if piece == next_e && hop.keys.contains(&key)));
-                    let dist = covered + if next_w == 0 { mm } else { next_len - mm };
-                    if shares && dist < half + self.platform_len(m) as f64 / 2.0 {
-                        out.push(Issue::PlatformStation { node: n });
-                    }
-                }
+        let owned;
+        let (sides, covers): (&[PlatformSide; 2], &[PlatformCover]) = match idx.and_then(|x| x.walks.get(&n)) {
+            Some((s, c)) => (s, c),
+            None => {
+                let half = self.platform_len(n) as f64 / 2.0;
+                let Some(s) = self.platform_walk_from(e, mid, &uniq_keys, Self::platform_clear(self.platform_len(n))) else { return };
+                let c = self.cover_from(e, mid, half, uniq_keys.clone(), &s);
+                owned = (s, c);
+                (&owned.0, &owned.1)
             }
+        };
+        for side in sides {
             let Some(stop) = side.stop else { continue };
             let other = self.end_node(stop.piece, stop.end);
             let ports = self.node_ports[other as usize].n;
@@ -1067,21 +1052,33 @@ impl Network {
                 Issue::PlatformTooLong { node: n }
             });
         }
-        for m in self.anchors_on(e).filter(|&m| m != n) {
-            let Some((_, mm)) = self.anchor_of(m) else { continue };
-            // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
-            let shares = self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key)));
-            if shares && (mm - mid).abs() < half + self.platform_len(m) as f64 / 2.0 {
-                out.push(Issue::PlatformStation { node: n });
+        for span in covers {
+            if geom::on_ramp(self.edge_vert(span.piece), span.from, span.to) {
+                out.push(Issue::PlatformNotLevel { node: n });
             }
-        }
-        if geom::on_ramp(self.edge_vert(e), a.max(0.0), b.min(len)) {
-            out.push(Issue::PlatformNotLevel { node: n });
-        }
-        for x in &self.crossings {
-            let s = if x.e1 == e { x.s1 } else if x.e2 == e { x.s2 } else { continue };
-            if s >= a - 1.0 && s <= b + 1.0 {
-                out.push(Issue::PlatformCrossing { node: n });
+            for x in &self.crossings {
+                let s = if x.e1 == span.piece { x.s1 } else if x.e2 == span.piece { x.s2 } else { continue };
+                if s >= span.from - 1.0 && s <= span.to + 1.0 {
+                    out.push(Issue::PlatformCrossing { node: n });
+                }
+            }
+            // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
+            if let Some(idx) = idx {
+                for &(other, ofrom, oto, ref okeys) in idx.on_piece(span.piece) {
+                    if other != n && okeys.iter().any(|k| span.keys.contains(k)) && span.from < oto && ofrom < span.to {
+                        out.push(Issue::PlatformStation { node: n });
+                    }
+                }
+            } else {
+                for other in self.platforms_on(span.piece) {
+                    if other.node == n || !other.keys.iter().any(|k| span.keys.contains(k)) {
+                        continue;
+                    }
+                    let oh = self.platform_len(other.node) as f64 / 2.0;
+                    if span.from < other.mid + oh && other.mid - oh < span.to {
+                        out.push(Issue::PlatformStation { node: n });
+                    }
+                }
             }
         }
         // T-5294: refuse placing an anchor platform on a crossover host piece if a crossover single spanning
@@ -1123,35 +1120,41 @@ impl Network {
         }
     }
 
-    /// The stretch anchor `n`'s platform tracks run along each way from its middle (side 0 toward its piece's a end):
-    /// across each joint they continue over (`anchor_continues_across`, at most `PLATFORM_HOPS`) while that joint lies nearer than
-    /// `platform_clear` (plus the platform reach of a station there), and the joint it stops at nearer than that.
-    /// `check_anchor` refuses the stop; `TrackWorld::platform_join` joins it where it can, so the two never disagree on
-    /// which joints a platform reaches. None where `n` is not an anchor.
-    pub(crate) fn platform_walk(&self, n: u32) -> Option<[PlatformSide; 2]> {
-        let (e, mid) = self.anchor_of(n)?;
+    fn anchor_keys(&self, n: u32, e: u32) -> Vec<u8> {
         let mut keys: Vec<u8> = self.node_platforms(n).filter_map(|x| match x.1.at() {
             Some(PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
             _ => None,
         }).collect();
         keys.sort_unstable();
         keys.dedup();
-        let clear = Self::platform_clear(self.platform_len(n));
-        let len = self.edge_len[e as usize];
-        Some([(0u32, mid), (1, len - mid)].map(|(which, avail)| {
-            let (mut cur_e, mut cur_w, mut cur_keys, mut covered) = (e, which, keys.clone(), avail);
+        keys
+    }
+
+    /// The stretch a platform starting at chainage `s` on `piece` (on tracks `keys`, reaching `reach` m each way) runs
+    /// along (side 0 toward `piece`'s a end): across each joint its tracks continue over (`anchor_continues_across`)
+    /// while that joint lies nearer than `reach` (plus the platform reach of a station there), and the joint it stops
+    /// at nearer than that. None where `piece` is not live.
+    pub(crate) fn platform_walk_from(&self, piece: u32, s: f64, keys: &[u8], reach: f64) -> Option<[PlatformSide; 2]> {
+        if !self.edge_ok(piece) {
+            return None;
+        }
+        let len = self.edge_len[piece as usize];
+        Some([(0u32, s), (1, len - s)].map(|(which, avail)| {
+            let (mut cur_e, mut cur_w, mut cur_keys, mut covered) = (piece, which, keys.to_vec(), avail);
             let mut hops = vec![];
+            let mut seen = vec![piece];
             loop {
                 let other = self.end_node(cur_e, cur_w);
-                let reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
-                if covered >= clear + reach {
+                let station_reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
+                if covered >= reach + station_reach {
                     return PlatformSide { hops, stop: None };
                 }
-                match (hops.len() < PLATFORM_HOPS).then(|| self.anchor_continues_across(cur_e, cur_w, &cur_keys)).flatten() {
-                    Some((piece, end, next_keys)) => {
-                        hops.push(PlatformHop { piece, end, covered, keys: next_keys.clone() });
-                        covered += self.edge_len[piece as usize];
-                        (cur_e, cur_w, cur_keys) = (piece, 1 - end, next_keys);
+                match self.anchor_continues_across(cur_e, cur_w, &cur_keys).filter(|(p, _, _)| !seen.contains(p)) {
+                    Some((next_e, end, next_keys)) => {
+                        seen.push(next_e);
+                        hops.push(PlatformHop { piece: next_e, end, covered, keys: next_keys.clone() });
+                        covered += self.edge_len[next_e as usize];
+                        (cur_e, cur_w, cur_keys) = (next_e, 1 - end, next_keys);
                     }
                     None => return PlatformSide { hops, stop: Some(PlatformStop { piece: cur_e, end: cur_w, covered }) },
                 }
@@ -1159,25 +1162,188 @@ impl Network {
         }))
     }
 
-    /// The anchors whose `platform_walk` can run on onto, or stop at a joint onto, one of `pieces`: those on a piece
-    /// within `PLATFORM_HOPS + 1` joints of one (its hops, then the piece across its stop). An edit looks only at the
-    /// stations near what it touched, so its cost does not grow with the world.
-    pub(crate) fn anchors_near(&self, pieces: &[u32]) -> Vec<u32> {
-        self.pieces_near(pieces).into_iter().flat_map(|e| self.anchors_on(e)).collect()
+    /// The stretch anchor `n`'s platform tracks run along each way from its middle (`platform_walk_from`). None where
+    /// `n` is not an anchor.
+    pub(crate) fn platform_walk(&self, n: u32) -> Option<[PlatformSide; 2]> {
+        let (e, mid) = self.anchor_of(n)?;
+        let keys = self.anchor_keys(n, e);
+        self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n)))
     }
 
-    /// `pieces` and the live pieces within `PLATFORM_HOPS + 1` joints of one (`anchors_near`).
-    pub(crate) fn pieces_near(&self, pieces: &[u32]) -> std::collections::HashSet<u32> {
-        let mut seen: std::collections::HashSet<u32> = pieces.iter().copied().collect();
-        let mut ring: Vec<u32> = seen.iter().copied().collect();
-        for _ in 0..=PLATFORM_HOPS {
-            let mut next = vec![];
-            for &e in &ring {
-                for n in [0, 1].map(|end| self.end_node(e, end)).into_iter().filter(|&n| self.node_ok(n)) {
-                    next.extend(self.node_ports[n as usize].ends().iter().map(|c| c >> 1).filter(|&p| self.edge_ok(p) && seen.insert(p)));
+    fn cover_from(&self, e: u32, mid: f64, half: f64, keys: Vec<u8>, sides: &[PlatformSide; 2]) -> Vec<PlatformCover> {
+        let len = self.edge_len[e as usize];
+        let mut out = vec![PlatformCover { piece: e, from: (mid - half).max(0.0), to: (mid + half).min(len), keys }];
+        for side in sides {
+            for hop in &side.hops {
+                if let Some((from, to)) = hop.span(self.edge_len[hop.piece as usize], half) {
+                    out.push(PlatformCover { piece: hop.piece, from, to, keys: hop.keys.clone() });
                 }
             }
-            ring = next;
+        }
+        out
+    }
+
+    /// Build a per-piece platform cover index once for `anchors` (1 walk each) so `validate` checks overlaps in O(1)
+    /// and skips anchors whose walk misses the edited scope.
+    pub(super) fn platform_index(&self, anchors: &[u32]) -> PlatformIndex {
+        use std::collections::HashMap;
+        let mut walks = HashMap::with_capacity(anchors.len());
+        let mut by_piece: HashMap<u32, Vec<(u32, f64, f64, Vec<u8>)>> = HashMap::new();
+        for &n in anchors {
+            let Some((e, mid)) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e)) else { continue };
+            let keys = self.anchor_keys(n, e);
+            let half = self.platform_len(n) as f64 / 2.0;
+            let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n))) else { continue };
+            let covers = self.cover_from(e, mid, half, keys, &sides);
+            for c in &covers {
+                by_piece.entry(c.piece).or_default().push((n, c.from, c.to, c.keys.clone()));
+            }
+            walks.insert(n, (sides, covers));
+        }
+        PlatformIndex { walks, by_piece }
+    }
+
+    /// Anchors whose platform walk covers or stops at a joint incident to at least one piece in `pieces` (1 Dijkstra +
+    /// at most 1 walk per nearby anchor).
+    pub(crate) fn anchors_touching(&self, pieces: &[u32]) -> Vec<u32> {
+        if pieces.is_empty() {
+            return vec![];
+        }
+        let set: std::collections::HashSet<u32> = pieces.iter().copied().collect();
+        self.anchors_near(pieces)
+            .into_iter()
+            .filter(|&n| {
+                let Some((e, _)) = self.anchor_of(n) else { return false };
+                if set.contains(&e) {
+                    return true;
+                }
+                self.platform_walk(n).is_some_and(|sides| self.walk_touches(&sides, &set))
+            })
+            .collect()
+    }
+
+    /// Anchors whose platform stands on at least one piece in `pieces` (1 Dijkstra + at most 1 walk per nearby anchor).
+    pub(crate) fn anchors_covering(&self, pieces: &[u32]) -> Vec<u32> {
+        if pieces.is_empty() {
+            return vec![];
+        }
+        let set: std::collections::HashSet<u32> = pieces.iter().copied().collect();
+        self.anchors_near(pieces)
+            .into_iter()
+            .filter(|&n| {
+                let Some((e, _)) = self.anchor_of(n) else { return false };
+                if set.contains(&e) {
+                    return true;
+                }
+                let half = self.platform_len(n) as f64 / 2.0;
+                self.platform_walk(n).is_some_and(|sides| sides.into_iter().flat_map(|s| s.hops).any(|h| set.contains(&h.piece) && h.covered < half))
+            })
+            .collect()
+    }
+
+    fn walk_touches(&self, sides: &[PlatformSide; 2], scope: &std::collections::HashSet<u32>) -> bool {
+        sides.iter().any(|s| {
+            s.hops.iter().any(|h| scope.contains(&h.piece))
+                || s.stop.is_some_and(|st| {
+                    let other = self.end_node(st.piece, st.end);
+                    self.node_ok(other) && self.node_ports[other as usize].ends().iter().any(|&c| scope.contains(&(c >> 1)))
+                })
+        })
+    }
+
+    /// Every piece anchor `n`'s platform stands on: its stretch `[from, to]` from end a (m) and its track keys there.
+    /// Empty where `n` is not an anchor.
+    #[allow(dead_code)] // L2/L4 callers
+    pub(crate) fn platform_cover(&self, n: u32) -> Vec<PlatformCover> {
+        let Some((e, mid)) = self.anchor_of(n).filter(|&(e, _)| self.edge_ok(e)) else { return vec![] };
+        let keys = self.anchor_keys(n, e);
+        let half = self.platform_len(n) as f64 / 2.0;
+        let Some(sides) = self.platform_walk_from(e, mid, &keys, Self::platform_clear(self.platform_len(n))) else { return vec![] };
+        self.cover_from(e, mid, half, keys, &sides)
+    }
+
+    /// Every anchor whose platform stands on piece `e`, with its middle in `e`'s chainage (may lie off `e`) and its
+    /// track keys on `e`.
+    pub(crate) fn platforms_on(&self, e: u32) -> Vec<PlatformOn> {
+        if !self.edge_ok(e) {
+            return vec![];
+        }
+        let len = self.edge_len[e as usize];
+        let mut out = vec![];
+        for n in self.anchors_near(&[e]) {
+            let Some((pe, mid)) = self.anchor_of(n) else { continue };
+            if pe == e {
+                out.push(PlatformOn { node: n, mid, keys: self.anchor_keys(n, e) });
+                continue;
+            }
+            let half = self.platform_len(n) as f64 / 2.0;
+            let Some(sides) = self.platform_walk(n) else { continue };
+            for hop in sides.into_iter().flat_map(|s| s.hops) {
+                if hop.piece == e && hop.covered < half {
+                    let mid_on_e = if hop.end == 0 { -hop.covered } else { len + hop.covered };
+                    out.push(PlatformOn { node: n, mid: mid_on_e, keys: hop.keys });
+                    break;
+                }
+            }
+        }
+        out.sort_by(|a, b| a.mid.total_cmp(&b.mid).then(a.node.cmp(&b.node)));
+        out
+    }
+
+    /// The anchors whose `platform_walk` can run on onto, or stop at a joint onto, one of `pieces`: those on a piece
+    /// within `NEAR_REACH_M` along the track of one. An edit looks only at the stations near what it touched, so its
+    /// cost does not grow with the world.
+    pub(crate) fn anchors_near(&self, pieces: &[u32]) -> Vec<u32> {
+        if pieces.is_empty() {
+            return vec![];
+        }
+        let mut out: Vec<u32> = self.pieces_near(pieces).into_iter().flat_map(|e| self.anchors_on(e)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// `pieces` and every live piece reachable within `NEAR_REACH_M` along the track from their ends (`anchors_near`).
+    pub(crate) fn pieces_near(&self, pieces: &[u32]) -> std::collections::HashSet<u32> {
+        use std::cmp::Reverse;
+        use std::collections::{BinaryHeap, HashMap, HashSet};
+        let mut seen: HashSet<u32> = pieces.iter().copied().collect();
+        if seen.is_empty() {
+            return seen;
+        }
+        let mut best: HashMap<u32, f64> = HashMap::new();
+        let mut heap: BinaryHeap<Reverse<(u64, u32)>> = BinaryHeap::new();
+        for &e in &seen {
+            if (e as usize) >= self.edge_a.len() {
+                continue;
+            }
+            for end in [0, 1] {
+                let n = self.end_node(e, end);
+                if self.node_ok(n) && best.insert(n, 0.0).is_none() {
+                    heap.push(Reverse((0.0f64.to_bits(), n)));
+                }
+            }
+        }
+        while let Some(Reverse((bits, n))) = heap.pop() {
+            let d = f64::from_bits(bits);
+            if best.get(&n).is_some_and(|&b| d > b) {
+                continue;
+            }
+            for &c in self.node_ports[n as usize].ends() {
+                let (p, w) = (c >> 1, c & 1);
+                if !self.edge_ok(p) {
+                    continue;
+                }
+                seen.insert(p);
+                let nd = d + self.edge_len[p as usize];
+                if nd <= NEAR_REACH_M {
+                    let m = self.end_node(p, 1 - w);
+                    if self.node_ok(m) && best.get(&m).map_or(true, |&b| nd < b) {
+                        best.insert(m, nd);
+                        heap.push(Reverse((nd.to_bits(), m)));
+                    }
+                }
+            }
         }
         seen
     }
@@ -1196,77 +1362,44 @@ impl Network {
         std::iter::once((e, ((mid - out).max(0.0), (mid + out).min(len)))).chain(hops).collect()
     }
 
-    /// T-5232: whether all of an anchor's platform tracks (`cur_keys`) on `cur_e` continue cleanly 1-to-1 across
-    /// `end_node(cur_e, which)` onto a single peer piece of the same kind/state with no turnout or flat crossing on
-    /// those tracks, when the node only exists because of other tracks (a bare-track branch or track-count change).
+    /// Whether all of a platform's tracks (`cur_keys`) on `cur_e` continue 1-to-1 in line across `end_node(cur_e, which)`
+    /// onto one peer piece of the same kind and building state, with no turnout, crossover or flat crossing on them.
     fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
         let other = self.end_node(cur_e, which);
-        if self.platform_len(other) > 0 {
+        if self.platform_len(other) > 0 || cur_keys.is_empty() {
             return None;
         }
         let ports = self.node_ports[other as usize].n;
-        if ports < 2 || cur_keys.is_empty() {
+        if ports < 2 || self.joint_joinable(cur_e, which as usize).is_some() {
             return None;
         }
         let cur_recs = &self.edge_recs[cur_e as usize];
-        // T-5418: a platform runs on across an inline node (T-5410: split track is the same track) where the two pieces
-        // cannot be joined, as a crossover's leftover split. Every edit joins each joint it can under a platform
-        // (`TrackWorld::platform_join`), so one left joinable there was cut on purpose (`add_point`); built beside
-        // blueprint is two stages of work, and another kind or a track still in the blueprint another track.
-        if let Some((o, w)) = self.inline_other(cur_e, which as usize) {
-            let alike = self.edge_built[cur_e as usize] == self.edge_built[o as usize] && self.edge_kind[cur_e as usize] == self.edge_kind[o as usize];
-            if !alike || self.joint_joinable(cur_e, which as usize).is_some() {
-                return None;
-            }
-            // Each platform track runs on along the track the joint carries it onto (`joint_slot`), only where that one
-            // lies in line with it (eases aside, which converge at any joint) and is as built: a platform across a
-            // joint whose tracks jog sideways is refused.
-            let sign = f64::from(2 * i8::from(which as usize != w) - 1);
-            let on = |&key: &u8| {
-                let slot = cur_recs.slot_of(key)? as usize;
-                let r = self.edge_recs[o as usize].recs()[self.joint_slot(cur_e, which as usize, o, w, slot)?];
-                let in_line = (self.track_own(cur_e, key) - sign * self.track_own(o, r.key)).abs() < 0.05;
-                (in_line && r.planned == cur_recs.recs()[slot].planned).then_some(r.key)
-            };
-            return Some((o, w as u32, cur_keys.iter().map(on).collect::<Option<Vec<u8>>>()?));
-        }
-        let mut target: Option<(u32, u32)> = None;
+        let mut target: Option<(u32, usize)> = None;
         let mut next_keys: Vec<u8> = Vec::with_capacity(cur_keys.len());
         for &key in cur_keys {
-            let slot = cur_recs.slot_of(key)?;
-            let mates = self.linked_ends(cur_e << 1 | which, slot as usize);
-            if mates.len() != 1 {
-                return None;
-            }
-            let (peer_c, peer_slot) = mates[0];
-            let (peer_e, peer_w) = (peer_c >> 1, peer_c & 1);
-            if peer_e == cur_e || !self.edge_ok(peer_e) {
-                return None;
-            }
+            let slot = cur_recs.slot_of(key)? as usize;
+            let (peer_e, peer_w, peer_slot) = self.track_step(cur_e, which as usize, slot, Through::OneToOne)?;
             if let Some(t) = target {
                 if t != (peer_e, peer_w) {
                     return None;
                 }
             } else {
+                if self.edge_kind[peer_e as usize] != self.edge_kind[cur_e as usize]
+                    || self.edge_built[peer_e as usize] != self.edge_built[cur_e as usize]
+                {
+                    return None;
+                }
                 target = Some((peer_e, peer_w));
             }
-            if self.linked_ends(peer_c, peer_slot).len() != 1 {
-                return None;
-            }
-            if self.edge_kind[peer_e as usize] != self.edge_kind[cur_e as usize] {
-                return None;
-            }
             let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot)?;
-            if peer_rec.planned != cur_recs.recs()[slot as usize].planned {
+            let sign = f64::from(2 * i8::from(which as usize != peer_w) - 1);
+            let in_line = (self.track_own(cur_e, key) - sign * self.track_own(peer_e, peer_rec.key)).abs() < 0.05;
+            if !in_line || peer_rec.planned != cur_recs.recs()[slot].planned {
                 return None;
             }
             next_keys.push(peer_rec.key);
         }
         let (next_e, next_w) = target?;
-        // A plain 2-port joint with the same track count is not a bare-track change (keep PlatformJoint for `add_point` etc.).
-        if ports == 2 && cur_recs.n() == self.edge_recs[next_e as usize].n() {
-            return None;
-        }
         if ports > 2 && !self.node_flying[other as usize] {
             let p = &self.node_ports[other as usize];
             let my_port = p.find(cur_e, which)? as u8;
@@ -1289,12 +1422,49 @@ impl Network {
                 }
             }
         }
-        Some((next_e, next_w, next_keys))
+        Some((next_e, next_w as u32, next_keys))
     }
 }
 
-/// The most joints a platform runs on across each way (`Network::platform_walk`).
-const PLATFORM_HOPS: usize = 7;
+/// Per-piece platform covers for a set of anchors, built once per `validate` call (`Network::platform_index`).
+pub(super) struct PlatformIndex {
+    walks: std::collections::HashMap<u32, ([PlatformSide; 2], Vec<PlatformCover>)>,
+    by_piece: std::collections::HashMap<u32, Vec<(u32, f64, f64, Vec<u8>)>>,
+}
+
+impl PlatformIndex {
+    pub(super) fn on_piece(&self, piece: u32) -> &[(u32, f64, f64, Vec<u8>)] {
+        self.by_piece.get(&piece).map_or(&[], Vec::as_slice)
+    }
+
+    pub(super) fn touches(&self, net: &Network, n: u32, scope: &std::collections::HashSet<u32>) -> bool {
+        if net.anchor_of(n).is_some_and(|(e, _)| scope.contains(&e)) {
+            return true;
+        }
+        self.walks.get(&n).is_some_and(|(sides, _)| net.walk_touches(sides, scope))
+    }
+}
+
+/// Distance along track within which an anchor's platform can reach an edited piece (`Network::pieces_near`): half the
+/// longest platform plus 200 m (another station's reach or a loop's run-out).
+const NEAR_REACH_M: f64 = crate::track::params::PLATFORM_MAX as f64 / 2.0 + 200.0;
+
+/// A piece an anchor's platform stands on (`Network::platform_cover`): chainage `[from, to]` from end a, m, and its
+/// track keys on that piece.
+pub(crate) struct PlatformCover {
+    pub piece: u32,
+    pub from: f64,
+    pub to: f64,
+    pub keys: Vec<u8>,
+}
+
+/// An anchor whose platform stands on a piece (`Network::platforms_on`): its stop node, its middle in that piece's
+/// chainage (may lie off the piece), and its track keys on that piece.
+pub(crate) struct PlatformOn {
+    pub node: u32,
+    pub mid: f64,
+    pub keys: Vec<u8>,
+}
 
 /// One way of an anchor's platform walk (`Network::platform_walk`).
 pub(crate) struct PlatformSide {

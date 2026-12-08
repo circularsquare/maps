@@ -1112,6 +1112,52 @@ fn t5722_passing_tracks_follow_a_platform_across_a_joint() {
     assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "", "rule checks");
 }
 
+/// T-5722 L1: a platform running across a speed-limit joint refuses a turnout added on its far piece.
+#[test]
+fn t5722_turnout_on_far_piece_under_platform_refused() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_point(s.main, 1540.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_limit(&[piece_near(&a, 1600.0, 0.0)], 80), 0, "{}", a.issue_kinds());
+    // Mid at 1500, 200 m -> 1400..1600, running 60 m onto the far piece past the speed-limit joint at 1540
+    assert_eq!(a.set_station_props(s.mid, 200, "Mid".into()), 0, "{}", a.issue_kinds());
+    let far = piece_near(&a, 1600.0, 0.0);
+    assert!(a.w.net.platform_cover(s.mid).iter().any(|c| c.piece == far), "platform covers the far piece");
+    assert!(a.w.net.platforms_on(far).iter().any(|p| p.node == s.mid), "platforms_on sees Mid on the far piece");
+    let r = a.add_route(&ends(on_edge(&a, 1570.0, 0.0), free(2000.0, 500.0)), &[], 2, false);
+    assert_ne!(r, 0, "turnout on the far piece under Mid's platform must be refused");
+    assert!(a.issue_kinds().contains("PlatformJunction"), "expected PlatformJunction, got: {}", a.issue_kinds());
+}
+
+/// T-5722 L1: a loaded net whose station already stands over a turnout on its far piece still accepts an unrelated
+/// edit 100 m away.
+#[test]
+fn t5722_preexisting_turnout_on_far_piece_allows_nearby_edit() {
+    use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let s = double_line();
+    let mut a = s.a;
+    assert_eq!(a.add_point(s.main, 1540.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.set_edges_limit(&[piece_near(&a, 1600.0, 0.0)], 80), 0, "{}", a.issue_kinds());
+    // Add the turnout at 1570 while Mid is 60 m (1470..1530), then lengthen Mid to 200 m unchecked (as a loaded save)
+    assert_eq!(a.add_route(&ends(on_edge(&a, 1570.0, 0.0), free(2000.0, 500.0)), &[], 2, false), 0, "{}", a.issues());
+    let mut d = a.w.net.station_data(s.mid).unwrap();
+    d.platform = 200;
+    a.w.apply_and_derive(Op::Station { node: s.mid, data: Some(d) }).unwrap();
+    assert!(
+        a.w.net.validate(&[], &[s.mid], &[]).iter().any(|i| matches!(i, crate::track::net::Issue::PlatformJunction { node } if *node == s.mid)),
+        "pre-existing PlatformJunction on Mid"
+    );
+    // Unrelated edit ~100 m past Mid's platform end (within NEAR_REACH_M = 400 m) is accepted through both sketch and commit
+    let far = piece_near(&a, 1700.0, 0.0);
+    let mut ed = a.w.net.edge_data(far).unwrap();
+    ed.limit = 100;
+    let inv = a.w.sketch(Op::Edge { id: far, data: Some(ed) }, true).expect("checked sketch 100 m away must be accepted");
+    a.w.unsketch(inv);
+    let r = a.add_point(far, 1700.0, 0.0);
+    assert_eq!(r, 0, "unrelated edit 100 m away must be accepted: {}", a.issues());
+}
+
 /// T-5602: a built station on the offset single, 100 m from the joint, its loop only drawn, as an old save holds it:
 /// loading lays the loop lined up with the double and joins the joint under its platform, so the loop is kept.
 #[test]

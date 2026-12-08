@@ -18,6 +18,8 @@ pub(super) const LANE_GAP_M: f64 = 8.0 + LANE_SLACK_M;
 pub enum Through {
     /// Inline nodes only: stations, lanes, the gap rule, `corridor_span`, `corridor_run`.
     Plain,
+    /// Any node where this track has a single mutual partner (`track_on`), with no turnout or crossover on it.
+    OneToOne,
     /// Also an existing crossover's split nodes (T-5169): spreads, crossovers.
     PastCrossover,
     /// Also onto the unique same-width piece where only narrower pieces branch off (T-5168): legacy load, a spread
@@ -76,6 +78,9 @@ impl Network {
         if through == Through::Plain {
             let (o, which) = self.inline_other(e, end)?;
             return Some((o, which, self.joint_slot(e, end, o, which, slot)?));
+        }
+        if through == Through::OneToOne {
+            return self.track_on(e, end, slot);
         }
         if let Some(next) = self.track_on_past_crossover(e, end, slot) {
             return Some(next);
