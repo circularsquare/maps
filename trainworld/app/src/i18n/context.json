@@ -1977,6 +1977,8 @@
   "savesPanel.open": "Button on a saved game card and on its other-version rows: plays that game.",
   "savesPanel.openCopy": "Button on a damaged game's 'Last undamaged copy' row: opens that copy as a new saved game, leaving the damaged one as it is.",
   "savesPanel.lastGood": "Label at the start of an other-version row of a damaged game: the newest copy known to be undamaged. Followed by when it was saved.",
+  "savesPanel.releaseOlder": "Hover on a saved game's version label (like 'v0.4.7.2'), drawn slightly red: the game version it was saved in is older than the one running.",
+  "savesPanel.releaseNewer": "Hover on a saved game's version label (like 'v0.5'), drawn slightly blue: the game version it was saved in is newer than the one running.",
   "savesPanel.noneLeft": "Line under a damaged game's card when no undamaged copy of it is known to be left.",
   "savesPanel.openAnyway": "Button of the memory warning: opens the saved game anyway.",
   "savesPanel.openCancel": "Button of the memory warning: does not open the saved game.",

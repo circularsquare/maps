@@ -128,6 +128,12 @@
 .save-name-field { flex: 1; min-width: 0; padding: 1px 5px; font: inherit; font-weight: bold; border: 1px solid var(--rule); background: var(--bg); color: inherit; }
 .save-files { display: flex; flex-wrap: wrap; gap: 8px; }
 .save-when { display: flex; align-items: center; }
+/* T-5799: the release a save was made in; pre keeps the separator's spaces inside the flex line */
+.save-release { white-space: pre; }
+.save-release-older { color: color-mix(in srgb, var(--bad) 65%, currentColor); }
+/* light: the mix with warm grey washes the blue out, so it is the demand blue deepened instead */
+.save-release-newer { color: color-mix(in srgb, var(--dl-low) 85%, black); }
+:root[data-shade="dark"] .save-release-newer { color: color-mix(in srgb, var(--dl-low) 65%, currentColor); }
 .save-account.warn { color: var(--warn); }
 /* T-2037: a game's other versions, a line at the bottom of its card that opens to list them */
 .save-versions { margin-top: 6px; }

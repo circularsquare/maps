@@ -682,6 +682,9 @@ export interface SlotSummary {
   copyBy?: string;
   copyTitle?: string;
   origBy?: string;
+  /** T-5799: the release of the build that wrote these bytes ("v0.5", game/release.ts); absent in records from before
+   * it, which `releaseOf` reads by date */
+  release: string;
 }
 
 /** One city's panel in a save's picture (T-894): its registry id ("" for an unnamed panel over the
@@ -1007,7 +1010,7 @@ export async function listOtherDbSlots(dbName: string, fresh = false): Promise<S
       const v = await readApartFrom<StoredSave>(other, key);
       if (!v?.bytes) continue;
       const cloud = await readApartFrom<SyncRecord>(other, SYNC_PREFIX + key);
-      out.push({ key, name: slotName(key, v), at: v.at, day: v.day, thumb: v.thumb, panels: v.panels, shade: v.shade, cities: v.cities, lines: v.lines, stations: v.stations, cash: v.cash, mode: v.mode, ...(v.copy ? { copy: true } : {}), ...(v.copyBy ? { copyBy: v.copyBy } : {}), ...(v.copyTitle ? { copyTitle: v.copyTitle } : {}), ...(v.origBy ? { origBy: v.origBy } : {}), ...(v.damaged ? { damaged: true } : {}), cloud, origin: v.origin, edit: v.edit });
+      out.push(slotOf(key, v, cloud));
     }
     out.sort((a, b) => b.at - a.at);
     otherDbCache.set(dbName, out);
@@ -1103,8 +1106,13 @@ export async function listSlots(): Promise<SaveSlot[]> {
     // backups and account copy are still offered, and `at` 0 puts it last
     if (s === UNREADABLE) return [{ key, name: slotName(key), at: 0, day: 0, damaged: true, unreadable: true, cloud: syncs[i] }];
     if (syncs[i]) seeSync(key, syncs[i]);
-    return [{ key, name: slotName(key, s), at: s.at, day: s.day, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.copyBy ? { copyBy: s.copyBy } : {}), ...(s.copyTitle ? { copyTitle: s.copyTitle } : {}), ...(s.origBy ? { origBy: s.origBy } : {}), ...(s.damaged ? { damaged: true } : {}), cloud: syncs[i], origin: s.origin, edit: s.edit }];
+    return [slotOf(key, s, syncs[i])];
   }).sort((a, b) => b.at - a.at);
+}
+
+/** A stored record's card, without its bytes. */
+function slotOf(key: string, s: StoredSave, cloud: SyncRecord | undefined): SaveSlot {
+  return { key, name: slotName(key, s), at: s.at, day: s.day, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.copyBy ? { copyBy: s.copyBy } : {}), ...(s.copyTitle ? { copyTitle: s.copyTitle } : {}), ...(s.origBy ? { origBy: s.origBy } : {}), ...(s.damaged ? { damaged: true } : {}), cloud, origin: s.origin, edit: s.edit, release: s.release };
 }
 
 /** T-3611: a write refused because another tab saved the slot since this one last read it. */
@@ -1344,7 +1352,7 @@ export const BACKUP_STEPS = [10 * 60_000, 3600_000, 86400_000, 7 * 86400_000];
 /** T-1826: the most a slot's tier backups hold, bytes; past it the oldest tiers are dropped (tier 0
  * is always kept). About 100 KB a save is usual. */
 export const BACKUP_CAP = 8 << 20;
-export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-2037 */ stations?: number; edit?: number }
+export interface SlotBackup { key: string; at: number; day: number; /** the slot before the account's copy replaced it */ pull?: boolean; /** T-3395: the newest copy that passed the check */ good?: boolean; /** T-2037 */ stations?: number; edit?: number; /** T-5799 */ release?: string }
 const backupKey = (slot: string, tier: string) => `${BACKUP_PREFIX}${slot}:${tier}`;
 
 export async function listBackups(slot: string): Promise<SlotBackup[]> {
@@ -1352,7 +1360,7 @@ export async function listBackups(slot: string): Promise<SlotBackup[]> {
   const out: SlotBackup[] = [];
   for (const key of keys) {
     const b = await readApart<StoredSave>(key); // one unreadable backup is left out (T-3610)
-    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}) });
+    if (b && b !== UNREADABLE) out.push({ key, at: b.at, day: b.day, stations: b.stations, edit: b.edit, release: b.release, ...(key.endsWith(":pull") ? { pull: true } : {}), ...(key.endsWith(":" + GOOD) ? { good: true } : {}) });
   }
   return out.sort((a, b) => b.at - a.at);
 }

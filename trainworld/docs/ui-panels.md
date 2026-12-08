@@ -1182,8 +1182,10 @@ keeps what it had and earns no more.
   stations [T-2394]. A network with no station in a city is one unnamed panel
   over all of it. Then its name, "Autosaved 2 min ago"
   for the game being played ("Saved just now" after a save by hand, while it is the last write) or
-  "Saved ..." for the others (exact time on hover), the game day, the cities its stations are in,
-  lines, stations and cash. A slot with no stored picture shows "No picture yet" until it is next
+  "Saved ..." for the others (exact time on hover), then the game version it was saved in ("· v0.4.7.2"; slightly red
+  when older than the running game, blue when newer, each with a hover saying so) [T-5799], the game day, the cities its
+  stations are in, lines, stations and cash. A save records the version that wrote it (newest entry of the update
+  list); one saved before 0.5 reads the newest version published by its save time. A slot with no stored picture shows "No picture yet" until it is next
   saved. A card of an account game whose picture is still being fetched shows "Loading..." in its place
   (a game with nothing built ends on "Nothing built"). Buttons sit at the card's bottom right, icons first, each icon with its hover [T-1395, T-2611]: under the picture and facts, on the row of the "3 other versions" line, at its right (on a row of their own when the game has one version):
   - **The Playing card**: a pencil after the name (hover "Rename"), the Playing mark, then copy
@@ -1258,8 +1260,8 @@ This is separate from the refusal [T-1197], which judges a save by its zones and
   with more than one version ends in a line "3 other versions" ("1 other version") with a chevron
   before it; a click opens or shuts the list under it (kept per game for the visit, in the panel
   and the start menu alike). The list is every other version, newest save first, one row each:
-  "Saved today at 14:05 · Day 26 · 164 stations" (the day and stations where the version knows
-  them), a bin for a slot or an account game (asked first in the row: `Delete this version from this
+  "Saved today at 14:05 · Day 26 · 164 stations · v0.4.7.2" (the day and stations where the version knows
+  them; the version coloured as on the card), a bin for a slot or an account game (asked first in the row: `Delete this version from this
   browser?`, "from this browser and your account?", "from your account?", with Delete version (red)
   and Keep), and Open. The versions are the game's other slots in this browser (Open opens that slot,
   which stays as it was until changed), its account games not in this browser (a cloud after the

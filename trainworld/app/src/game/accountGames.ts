@@ -75,7 +75,7 @@ export function cardOf(g: AccountGame): SaveSlot {
   return {
     loading: !!g.pictureRev && !thumb && !picturesTried.value[k],
     key: "account:" + g.id, name: g.name, at: typeof f.at === "number" ? f.at : g.savedAt * 1000, day: f.day ?? 0, thumb, panels: thumb ? f.panels : undefined, shade: f.shade,
-    cities: f.cities ?? [], lines: f.lines, stations: f.stations, cash: f.cash, mode: f.mode, ...(damagedAccount.value.has(g.id) ? { damaged: true } : {}),
+    cities: f.cities ?? [], lines: f.lines, stations: f.stations, cash: f.cash, mode: f.mode, release: typeof f.release === "string" ? f.release : undefined, ...(damagedAccount.value.has(g.id) ? { damaged: true } : {}),
   };
 }
 

@@ -25,6 +25,8 @@ export interface GameFacts {
   panels?: ThumbPanel[]; shade?: "light" | "dark";
   /** T-2037: the game's origin and its latest player change (versions.ts); the server stores facts unread */
   origin?: string; edit?: number;
+  /** T-5799: `SlotSummary.release` */
+  release?: string;
   /** T-4014: the save level of the build that sent it (`SAVE_LEVEL`), so an older build knows not to write over it
    * even from a server that does not say (`AccountGame.level`) */
   level?: number;
@@ -184,6 +186,7 @@ export async function fetchGame(ctx: CloudContext, g: AccountGame): Promise<Fetc
     bytes: a.bytes, at: typeof f.at === "number" ? f.at : savedAt * 1000, day: f.day ?? 0, city: f.city, name: g.name,
     thumb, panels: thumb ? f.panels : undefined, shade: f.shade, cities: f.cities ?? [], lines: f.lines ?? 0, stations: f.stations ?? 0, cash: f.cash ?? 0, mode: f.mode,
     origin: typeof f.origin === "string" ? f.origin : undefined, edit: typeof f.edit === "number" ? f.edit : undefined,
+    release: typeof f.release === "string" ? f.release : undefined,
   };
   return { stored, id: g.id, rev, savedAt };
 }
@@ -301,7 +304,7 @@ function pictureOf(thumb?: string): Blob | null {
 }
 export const factsOf = (s: StoredSave): GameFacts => ({
   at: s.at, day: s.day, city: s.city, mode: s.mode, cities: s.cities?.slice(0, MAX_CITIES), lines: s.lines, stations: s.stations, cash: s.cash,
-  panels: s.panels, shade: s.shade, origin: s.origin, edit: s.edit,
+  panels: s.panels, shade: s.shade, origin: s.origin, edit: s.edit, release: s.release,
 });
 
 /** "ok"; "elsewhere": another device has the game open; "failed": not sent (the record says why);

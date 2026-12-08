@@ -21,6 +21,7 @@ import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild"
 import { copying, copyPickTo } from "../game/clips";
 import { describeIssues } from "../game/issues";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
+import { compareRelease, releaseOf, RUNNING_RELEASE } from "../game/release";
 import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
 import { saveRefusal } from "../game/memoryCheck";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
@@ -100,7 +101,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
   // T-3610: a record the browser could not read has no time or day, only the damaged line below
   if (slot.unreadable) return <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>;
   return <>
-    <div class="small muted save-when">{unsaved ? <span>{t("savesPanel.notSaved")}</span> : <span data-tip={t("savesPanel.lastSaved", { date: fullDate(slot.at) })}>{when}</span>}{mark}</div>
+    <div class="small muted save-when">{unsaved ? <span>{t("savesPanel.notSaved")}</span> : <><span data-tip={t("savesPanel.lastSaved", { date: fullDate(slot.at) })}>{when}</span><ReleaseTag release={slot.release} at={slot.at} /></>}{mark}</div>
     <div class="small muted num">
       <span data-tip={t("savesPanel.gameDay", { day: slot.day })}>{t("savesPanel.day", { day: slot.day })}</span>
       {cities ? <> · {cities}</> : null}
@@ -122,6 +123,15 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
       : slot.damaged ? <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>
       : failed ? <div class="small bad save-damaged save-open-failed">{failed}</div> : null}
   </>;
+}
+
+/** T-5799: " · v0.4.7.2", the release a save was made in; slightly red when older than this build's, blue when newer. */
+function ReleaseTag({ release, at }: { release: unknown; at: number }) {
+  const r = releaseOf(release, at);
+  if (!r) return null;
+  const c = compareRelease(r, RUNNING_RELEASE);
+  const [cls, tip] = !c ? [undefined, undefined] : c < 0 ? ["save-release-older", t("savesPanel.releaseOlder")] : ["save-release-newer", t("savesPanel.releaseNewer")];
+  return <span class="save-release"> · <span class={cls} data-tip={tip}>{r}</span></span>;
 }
 
 /** A saved game's name, with a mark when it is a sandbox (T-728) or a copy of a shared network (T-3115); also the
@@ -286,11 +296,11 @@ export function useBackups(keys: string[], stamp: number): Record<string, SlotBa
 }
 
 /** What a version's row says and its place in storage. */
-function versionFacts(v: Version): { day?: number; stations?: number; tip?: string; cloud?: string } {
+function versionFacts(v: Version): { day?: number; stations?: number; release?: string; tip?: string; cloud?: string } {
   switch (v.kind) {
-    case "slot": return { day: v.slot.day, stations: v.slot.stations };
-    case "account": return { day: v.game.facts?.day, stations: v.game.facts?.stations, cloud: t("savesPanel.accountCopy") };
-    case "backup": return { day: v.backup.day, stations: v.backup.stations, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
+    case "slot": return { day: v.slot.day, stations: v.slot.stations, release: v.slot.release };
+    case "account": return { day: v.game.facts?.day, stations: v.game.facts?.stations, release: v.game.facts?.release, cloud: t("savesPanel.accountCopy") };
+    case "backup": return { day: v.backup.day, stations: v.backup.stations, release: v.backup.release, tip: v.backup.pull ? t("savesPanel.backupPulled") : t("savesPanel.backupHere") };
     case "accountBackup": return { tip: t("savesPanel.backupAccount"), cloud: t("savesPanel.backupAccount") };
     case "pinned": return { cloud: t("savesPanel.backupAccount") };
   }
@@ -333,7 +343,7 @@ export function VersionsLine({ group, now, act, children }: { group: GameGroup; 
           <div class="save-version">
             <span class="small muted num" data-tip={f.tip}>
               {lastGood && t("savesPanel.lastGood") + " · "}
-              {savedWhen(v.at, now)}{f.day !== undefined && <> · {t("savesPanel.day", { day: f.day })}</>}{f.stations !== undefined && <> · {stationsText(f.stations)}</>}
+              {savedWhen(v.at, now)}{f.day !== undefined && <> · {t("savesPanel.day", { day: f.day })}</>}{f.stations !== undefined && <> · {stationsText(f.stations)}</>}<ReleaseTag release={f.release} at={v.at} />
               {f.cloud && <span class="save-cloud" data-tip={f.cloud}><Icon.cloud /></span>}
             </span>
             {deletable && <button class="btn icon save-delete" data-tip={t("savesPanel.delete")} aria-label={t("savesPanel.deleteVersionLabel")} onClick={() => setAsking(id)}><Icon.bin /></button>}

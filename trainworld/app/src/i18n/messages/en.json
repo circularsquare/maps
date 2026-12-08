@@ -1989,6 +1989,8 @@
   "savesPanel.open": "Open",
   "savesPanel.openCopy": "Open a copy",
   "savesPanel.lastGood": "Last undamaged copy",
+  "savesPanel.releaseOlder": "Saved in an older version of the game",
+  "savesPanel.releaseNewer": "Saved in a newer version of the game",
   "savesPanel.noneLeft": "No undamaged copy of this game is left",
   "savesPanel.openAnyway": "Open anyway",
   "savesPanel.openCancel": "Cancel",
