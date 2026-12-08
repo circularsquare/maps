@@ -303,6 +303,7 @@
     },
     {
       "id": "t4686-ang-relax",
+      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-4686",
       "what": "Angeles (ang) gets a pop_vs_fua relax and goes back to built (whole Pampanga units round a small 2015 urban-area core), under the plan lock",
       "kind": "rebuild",
@@ -1330,6 +1331,7 @@
     },
     {
       "id": "t5609-iq",
+      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-5609",
       "what": "Iraq's 8 rows T-4656 parked (pop_vs_fua warn-only for census packs, akx's geometry fix, three relaxes) and Australia's 9 changed zone rows (T-4686), each with every other member of their joint units, built on today's code, one join for both and a freeze",
       "kind": "rebuild",
@@ -1531,6 +1533,7 @@
     },
     {
       "id": "t4656-ma",
+      "hold": "waits for the border fits (her 12-08 ~13:00: Japan, Europe and China border fits first, then see if one rule generalizes; maps-a4 lifts it after)",
       "task": "T-4656",
       "what": "Casablanca built again on the 2024 census by arrondissement (admin_totals MA), then the join and a freeze",
       "kind": "rebuild",
