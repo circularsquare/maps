@@ -3,6 +3,15 @@
 Revised 2026-12-08 after the Fable review (artifacts/trainworld/review/t5548-plan-fable-review.md, GOOD WITH CHANGES; all
 nine changes taken). Read-only plan: nothing built, solved or committed. "(est.)" marks estimates.
 
+## Target changed (her 12-08 16:55-17:00)
+
+Her words: "the thing i really care about is calibrating the total number of trips at each distance, ignorign zone" ... "yeah, i think thatd be great."
+- **The target** is all trips (commutes, everyday outings, long trips) per person per day in each straight-line distance band (0-2, 2-5, 5-10, 10-20, 20-50, 50-100, 100-300, 300+ km), game against each country's national travel survey: Japan first, then England, France, Germany, the Netherlands, the US. Within about 20% a band; 0-2 km looser (surveys miss short walks). Route or reported distances convert at about 1.3x straight line unless the survey gives straight-line bands.
+- **Dials, all distance-only**: the commute far end (`far_km`, below), how far everyday outings reach, the long-trip rate. No zone-line cut anywhere (section 1's invariant stands). One-way flow into cities is second order.
+- **Game side**: T-5849 (trainworld) counts a pack's trips per resident by band and kind; a population-weighted sample of packs per country (a big metro, a mid city, a rural pack) plus the joint solve's trips across packs.
+- **Survey side** (world data): find each country's published trips-by-distance table; Japan is pieced together (person-trip surveys for everyday trips, MLIT's inter-regional survey for long ones) and checked first.
+- Section 2's exit 1-3 (commuters between zones against the census) become checks beside this one, not the goal.
+
 ## For Anita (plain summary)
 
 1. Commuters will no longer be cut in half where two zones of one country meet. Each person's pull to a job depends only on distance.
