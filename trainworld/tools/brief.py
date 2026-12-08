@@ -6,9 +6,13 @@
 name), quoted exactly; "tooling" for work with no game runs. --ids: task ids the agent may file ("none"). --decisions may
 repeat. --todo copies the matching short-term item of TODO.md word for word, its indented lines too.
 Reads TASKS.md, notes, TODO.md and the board from the main tree (a worktree has no board); pastes no task block.
+Collects what is filed under the task id (T-5845), so no path has to be retyped: its plan (approved only with a passing
+check, else "draft plan" and a warning on stderr), plans its entry names or its {after:} task has, earlier reviews and
+diagnoses in artifacts/trainworld/, its notes/repeats.md entry, and her words on it in notes/handoff.md.
 Prints the orchestrator's launch line (tasks.py launch <tree> --task <id> ...) to stderr; the brief tells the agent its task is already marked.
 --root <dir> reads another copy of trainworld/ (for testing)."""
 import argparse
+import glob
 import json
 import os
 import re
@@ -19,17 +23,33 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import twpaths  # noqa: E402
 from reports import REPORT_LINES  # noqa: E402
+from tasks import AFTER_TAG, PLAN_VERDICT  # noqa: E402
 from worker_allowlist import scratch_dir  # noqa: E402
 CHANGES = ("fix", "feature", "delete", "refactor", "docs", "tooling")   # checks/gates.mjs's; test_brief.py holds them equal
 KINDS = {"ui": "UI, text, CSS", "logic": "App logic", "edit": "Edit speed", "sim": "Trip figures, sim", "loading": "Loading, memory"}
 # her 12-07: a check compiles in seconds where a test build takes minutes (T-5738)
 TEST_LINE = ("Get the code compiling with python trainworld/tools/agent_cargo.py check first, then build and run tests: "
              "agent_cargo.py test for sim/, a tools/ test on its own root from testroot.make().")
+EDIT_TIME_ROWS = (KINDS["sim"], KINDS["edit"], KINDS["logic"])
+# the plan check's edit-time question in docs/orchestrator-ref.md, read so the wording has one copy
+EDIT_TIME_ASK = re.compile(r"no plan is approved that does\): (.*?)\? \"edit time ok\"")
+FILED_CAP = 5   # entries per collected list, newest first: the brief stays about 15-25 lines
+FINDINGS = (("review", "*"), ("gemini", "*review*.md"), ("claude-reviews", "*"))   # under artifacts/trainworld/
+VERDICT = re.compile(r"^\W*VERDICT\b")
+
+
+def warn(msg):
+    print(f"warning: {msg}", file=sys.stderr)
+
+
+def names(tid, s):
+    """Whether s names task tid, as T-5127 or as a tree or file name's t5127."""
+    return re.search(rf"(?<![A-Za-z0-9])[tT]-?{tid[2:]}(?!\d)", s) is not None
 
 
 def text(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             return f.read().replace("\r\n", "\n")
     except OSError:
         return ""
@@ -185,6 +205,78 @@ def line_limit_warning(root, sources):
     return out
 
 
+def plan_checked(live, pid):
+    return PLAN_VERDICT.search(text(os.path.join(live, "notes", f"{pid}-check.md"))) is not None
+
+
+def plan_lines(live, tid, block):
+    """Its own plan (approved only when its check passed: T-5835's rejected first plan sat at the same path), then the
+    plans its TASKS entry names and its {after:} tasks' plans (stage tasks share another task's plan)."""
+    plan, check = f"notes/{tid}-plan.md", f"notes/{tid}-check.md"
+    out = []
+    drafts = []
+    if os.path.exists(os.path.join(live, plan)):   # the plan is newer than the task text (T-5836 built its own fix without it)
+        if plan_checked(live, tid):
+            out.append(f"Plan: build trainworld/{plan} as written; it is approved and newer than the task text. Where the code "
+                       f"disagrees with it, stop and report rather than build a fix of your own. Fix every gap its check lists "
+                       f"(trainworld/{check}).")
+        else:
+            drafts.append(tid)
+            out.append(f"Plan: trainworld/{plan} is a draft plan, not approved (no passing check in trainworld/{check}): read it, "
+                       "and where it disagrees with the task text or the code, stop and report.")
+    after = [t for m in AFTER_TAG.finditer(block) for t in re.findall(r"T-\d+", m.group(1))]
+    shared = [p for p in dict.fromkeys(re.findall(r"notes/(T-\d+)-plan\.md", block) + after)
+              if p != tid and os.path.exists(os.path.join(live, "notes", f"{p}-plan.md"))][:FILED_CAP]
+    if shared:
+        drafts += [p for p in shared if not plan_checked(live, p)]
+        out.append("Other plans this task shares or follows (read what touches it): " + ", ".join(
+            f"trainworld/notes/{p}-plan.md ({'approved' if plan_checked(live, p) else 'draft plan'})" for p in shared) + ".")
+    for p in drafts:
+        warn(f"{p}'s plan has no passing check (notes/{p}-check.md lacks \"VERDICT: simplest\"); the brief calls it a draft plan")
+    return out
+
+
+def finding_lines(live, tid):
+    """Reviews and diagnoses whose file name has the task id (T-5836's worker never saw the diagnosis listing what to delete)."""
+    maps = os.path.dirname(live)
+    art = os.path.join(maps, "artifacts", "trainworld")
+    hits = [p for d, g in FINDINGS for p in glob.glob(os.path.join(art, d, g)) if os.path.isfile(p) and names(tid, os.path.basename(p))]
+    hits.sort(key=os.path.getmtime, reverse=True)
+    out = []
+    for p in hits[:FILED_CAP]:
+        verdict = next((l.strip() for l in text(p).split("\n") if VERDICT.match(l)), "") if p.endswith((".md", ".txt")) else ""
+        out.append(f"- {os.path.abspath(p).replace(os.sep, '/')}" + (f": {verdict[:160]}" if verdict else ""))
+    return [f"Earlier findings on {tid}, newest first; read them before you start:"] + out if out else []
+
+
+def repeat_lines(live, tid):
+    """The notes/repeats.md entries naming the task, whole: that file's top says the next brief carries the whole entry."""
+    sections = re.split(r"(?m)^(?=## )", text(os.path.join(live, "notes", "repeats.md")))[1:]
+    return ["A repeat ask (trainworld/notes/repeats.md): start by saying why the last fix didn't reach her, read from the code, "
+            "before any new fix.\n" + s.strip() for s in sections if names(tid, s)]
+
+
+def her_word_lines(live, tid):
+    """Lines under notes/handoff.md's "Her words" headings that name the task, as they are."""
+    out, inside = [], False
+    for l in text(os.path.join(live, "notes", "handoff.md")).split("\n"):
+        if l.startswith("#"):
+            inside = l.lstrip("#").strip().lower().startswith("her words")
+        elif inside and l.strip() and names(tid, l):
+            out.append(l)
+    return [f"Her words on {tid} (trainworld/notes/handoff.md, newest first):"] + out[:FILED_CAP] if out else []
+
+
+def edit_time_line(root, kind):
+    if kind not in EDIT_TIME_ROWS:
+        return []
+    m = EDIT_TIME_ASK.search(text(os.path.join(root, "docs", "orchestrator-ref.md")))
+    if not m:
+        warn("docs/orchestrator-ref.md has no plan-check edit-time question; the brief goes without its edit-time line")
+        return []
+    return [f"Edit time (her 12-08, the plan check's question 2 in trainworld/docs/orchestrator-ref.md): add none of these: {m.group(1)}."]
+
+
 def gate_line(a, kind):
     """The landing's source gates as the worker's own command, with the --change the orchestrator will land with when known."""
     change = a.change or ("tooling" if kind == "Tooling" else None)
@@ -201,11 +293,9 @@ def build(a, root):
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
          f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
          "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. If you delete, rename, or move an exported symbol or file, grep trainworld/docs/ and trainworld/wiki/ to update references before reporting. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
-    plan, check = f"notes/{a.task}-plan.md", f"notes/{a.task}-check.md"
-    if os.path.exists(os.path.join(live, plan)):   # the approved plan is newer than the task text (T-5836 built its own fix without it)
-        L.append(f"Plan: build trainworld/{plan} as written; it is approved and newer than the task text. Where the code disagrees with it, "
-                 "stop and report rather than build a fix of your own."
-                 + (f" Fix every gap its check lists (trainworld/{check})." if os.path.exists(os.path.join(live, check)) else ""))
+    block = task_block(live, a.task)
+    L += plan_lines(live, a.task, block) + finding_lines(live, a.task) + repeat_lines(live, a.task) + her_word_lines(live, a.task)
+    L += edit_time_line(root, kind)
     if a.invariant:
         L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
                  "(2) unify/delete overlapping special-case branches instead of stacking another if, and "
@@ -220,7 +310,7 @@ def build(a, root):
     if a.todo:
         L.append("From TODO.md, verbatim:\n" + todo_item(live, a.todo))
     notes_file = notes.split(" ")[0]
-    L += line_limit_warning(root, [task_block(live, a.task), text(os.path.join(live, notes_file)), *(a.decisions or []),
+    L += line_limit_warning(root, [block, text(os.path.join(live, notes_file)), *(a.decisions or []),
                                    todo_item(live, a.todo) if a.todo else ""])
     if kind in (KINDS["sim"], KINDS["loading"]):   # the rows with Rust tests: the review lands before the full test loop
         L.append("Code written first: once your change compiles (agent_cargo.py check) and one filtered test of your own case "
