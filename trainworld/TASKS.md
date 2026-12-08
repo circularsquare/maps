@@ -150,8 +150,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-2093 [P3] {L:ridership-checks} {after:her answer} Rest of the Japan ridership check
   - Context: Part 1 is done (2026-11-03): five cities from the jpn7 save came out 0.35-0.52 of S12.
   - Other: Notes: notes/T-2093.md
-- T-5638 [P2] {L:ridership-checks} Trips about 2% lower after the update
-  - Context: Report 1796563887 (12-06): trips are about 2% lower than before the update. Probably from the demand changes; check that the size matches.
 - T-1503 [P3] {L:demand-ideas} {after:the rebuild queue} Superholiday rush on networks past 8,000 stations
   - Context: Past about 8,000 stations the longer trips go unleaned. The old table is gone since T-1545, so lifting the gate only costs time.
   - Other: Notes: notes/T-264.md
@@ -177,8 +175,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Build it only when you ask.
 - T-3866 [P4] {L:small-fixes} What stationsworld is
   - Context: Your TODO.md, 11-20, from player suggestions: "stationsworld ??" Not understood; find out what is meant (a mod, a game, a feature) and report to you.
-- T-5631 [P2] {L:small-fixes} Line details block other detail panels while trips calculate
-  - Context: Reports 1796538316 (12-06) and 1795758918 (ybkdtr, 11-27): while trips calculate, opening a line's details stops other detail panels from opening.
 - T-5644 [P3] {L:small-fixes} {after:0.5} Tags on lines
   - Context: Tag lines (e.g. "metro") to hide all lines with a tag at once and set fare multipliers per tag. Your idea, after v0.5. Covers the line-organization requests: 1796537755 (nozomi285, categorizing by duplicating a line), 1795871448 and 1795759602 (cuconutss, grouping on mobile), 1796571717 (sailing, metro and rail not separable, fares per mode).
 - T-5649 [P3] {L:small-fixes} Stopped-updating page covers road layer settings
@@ -605,7 +601,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
+- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track (taking, 2026-12-08, agent t5442)
   - Context: Stage 0, Construct extra-quote cut, and Remove track R1 (delete_station_track run_answered + offer clear) landed; left: timed NYC edit_bench under bench_hold.ps1 once rebuildq clears.
   - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
   - Other: Complements T-4451; notes/T-5442.md
@@ -619,13 +615,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5475 [P1] {L:track-simplify} {after:T-5484} Make edit previews dry runs of the edit (Stage 7)
   - Context: Post-T-5414 refresh in notes/T-5475.md: caught cycle_on_track trial_check + clear_redo redo-stack hazard; zero deletes.mjs collisions; crosses.rs shrinks ~35-45L.
   - Goal: Make edit previews sim dry runs, measure click-to-word latency, reuse dry-run output for draw-ahead, and delete redundant TS editGuess.ts guessers.
-- T-5472 [P1] {L:track-simplify} One line writer, stored cycle, one router (Stages 1-3a)
-  - Context: Split into stages T-5658..T-5671 (design round, then 13 landings, one run each). Closes when T-5671 lands. Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
-  - Goal: Delete hop-first build_pending_line, route_runs, exact_asymmetric, and fallback_route (after Step 0 balloon laps); union gate <= -740 non-test Rust lines with no NYC edit_bench regression.
 - T-5481 [P1] {L:track-simplify} {after:T-5484 and T-5532} Unify PlatformAt Slot and On into one station model
   - Context: Your 12-07 call: into 0.5, after the stop-list work. Every platform names its own track; the slot counting, the edit-time mirror and the station-turning load step are deleted. Covers T-5706 (old clips skip the station turn). Fable priced 10-11 landings (650-1,100 minutes); a design round first cuts it to the fewest, with no old-save conversion layers.
   - Goal: One way to save a platform (its track), and no code that turns or mirrors a station.
-- T-5484 [P1] {L:track-simplify} {after:T-5472} One closed stop list and delete perdir sync_views (Stage 4)
+- T-5484 [P1] {L:track-simplify} One closed stop list and delete perdir sync_views (Stage 4)
   - Context: Split into stages T-5672..T-5680 (nine landings, one run each). Closes when T-5680 lands. Plan: artifacts/trainworld/review/track-split-plan-2026-12-07.md.
   - Goal: Delete views stops/picks/plats, sync_views, smart_picks, way_stops, tidy_picks, and old autofill_with_path; net <= -700 non-test Rust lines.
 - T-5486 [P1] {L:track-simplify} {after:T-5484} Isolate auto-laid crossovers into a separate post-search proposer
@@ -641,13 +634,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5529 [P2] {L:track-rework} {after:T-5484} Fix left-hand line breaking on one-way to two-way toggle
   - Context: T-5414 Exit A follow-up: wasm/tracksel_tests.rs:95-96 switching a one-way leg to two-way breaks left-hand lines[1] ([p, n, s, q]), a narrow stop-rule gap replaced by T-5484 (waits on T-5484 per 12-06 step-back).
   - Goal: One-way to two-way leg toggle keeps left-hand lines intact and restores strict assertion in tracksel_tests.rs.
-- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
+- T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track (taking, 2026-12-08, agent t5543)
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5671 [P1] {L:track-rework} Delete the worked-out return (taking, 2026-12-08, agent t5671)
-  - Context: Plain delete of back_run_with and what only it used; the after-edit put-back (T-5660) becomes a check. Also worked_back's wrong stop labels for asymmetric simple lines go with it (T-5665 review). Plan: notes/T-5669-plan.md section 8 (L2b, about 50 min).
-  - Goal: Worked-out return gone, about -250 lines
-- T-5672 [P1] {L:track-rework} {after:T-5671} One rule for where an Auto stop may stand
+- T-5672 [P1] {L:track-rework} One rule for where an Auto stop may stand
   - Context: One stop test over one list of where an Auto stop may stand, read by the router, settle_auto, cycle_cost and lap_price. Plan: notes/T-5672-plan.md (about 80 min, one landing).
   - Goal: Router and check agree on Auto stops
 - T-5673 [P1] {L:track-rework} {after:T-5672} One autofill, exact lines write serving platform
@@ -692,17 +682,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682
-  - Context: T-5682 made each loop marker a dry run of its click; stopTiers on NYC line 2 went from 4.4 to 14.7 ms (artifacts/trainworld/review/t5682-stoptiers-2026-12-08.md). Landed anyway on her 12-08 call. Plan: notes/T-5682-design.md (markers ask plain tiers first, loop offers separately; ~50 min). Starts once T-5682 lands.
-  - Goal: stopTiers on NYC line 2 within 10% of before T-5682
-- T-5800 [P1] {L:track-rework} Short turnbacks beside a through line count as in live
+- T-5800 [P1] {L:track-rework} Short turnbacks beside a through line count as in live (taking, 2026-12-08, agent t5800)
   - Context: Her 12-08: a line turning at a station while another runs on past is called 'single track at capacity' and fills at about 8.6 trains/h per line (diagnosis artifacts/trainworld/review/t5800-diagnosis-2026-12-08.md). She wants this case to match live v0.4.7.1, label and number; trip figures judged against live, not against master. Plan: notes/T-5800-plan.md.
   - Goal: A short turnback beside a through line gets live's label and trains-per-hour limit, so its trip figures match live.
 - T-5801 [P2] {L:track-rework} Held trains stop half inside an occupied station
   - Context: Her pad 12-08 10:00 (artifacts/trainworld/board/20261208-100007-36e9.png, Marble Hill): a train waiting for another at the platform stops with its front half inside the station, drawn over the other train, and its back half outside. Line trains-drawn (done 12-01) covers trains never drawn through each other.
   - Goal: A train held for an occupied platform waits wholly before the station, never drawn over the train inside.
-- T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again
-  - Context: Interline timing helper 12-08 (artifacts/trainworld/review/stoporder-interline-2026-12-08.md): 'stops order changed' on the real NYC save went from 0.8 s (53dfc92e2) to 19 s at T-5669 (bcd1678e1) and 21 s at T-5665; drop an end stop 48 s; 15 of 16 s is the worker applying the edit. T-5545 (774eea1ea) not separated. Interlining is not the cause.
+- T-5803 [P1] {L:track-rework} Stop order edits take 21 s on NYC again (taking, 2026-12-08, agent t5803)
+  - Context: Since T-5669 (bcd1678e1; T-5545 cleared by bisect: 729 ms): on NYC 'stops order changed' 19-21 s, drop an end stop 36-48 s. part_back step 1 (net/paths.rs:421) calls complex_of, a whole-world scan, per stored-return stop, once per stop pair in line_stretch on partly built lines. Plan: artifacts/trainworld/review/t5803-diagnosis-2026-12-08.md (do the stored-return match and complexes once per line_stretch).
   - Goal: Changing a line's stop order on NYC takes under a second again.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
@@ -714,6 +701,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5599 [P2] {L:track-simplify} Move home-made track test setups onto the scene library
   - Context: Stage 1 landed (single_curve scene, invariants tests on scenes, 29 setup copies folded). Left: move the remaining home-made builders (runs_tests corridor, copy, stubturn, turns, trackedit, mend, plats quad, crossover-turnback), add a teardrop scene and a straight-single-meets-double scene; by file in notes/T-5599.md.
   - Goal: Track tests build their layouts from library scenes; raw-edit setups are gone or each names why it stays.
+- T-5806 [P2] {L:track-simplify} {after:T-5599} Move teardrop and quad test setups onto the scene library
+  - Context: Landing 2 of notes/T-5599-plan.md, split off as its own task (her 12-08: a multi-stage task means the orchestrator didn't split it): turn_tests teardrop onto teardrop_tail (6 calls), loop_way_tests' teardrop, plats quad_stations onto four_track plus set_tracks_way. Tests only. About 60-90 min, Opus.
+  - Goal: Every track test setup on the scene library except the listed keeps.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -731,8 +721,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-5643 [P2] {L:accounts-server} Devil0213 has 6 saveDamaged failures on 22 slots
-  - Context: Player devil0213's reports show 6 saveDamaged open failures on a 22-slot account. Look with save_health.py.
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
