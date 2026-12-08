@@ -21,9 +21,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5793 [P1] {L:station-placement} Station clicks that don't fit are refused with a reason
-  - Context: Her 12-08 call (a-2026-12-08-1): drop the slide to the nearest spot that fits; refuse and say why (joint, junction, other station, ramp). Platforms across a built/blueprint joint (a-2026-12-08-2): allow only if it is a simple rule change, else refuse with a reason. Plan first.
-  - Goal: Stations land where clicked or not at all, with a reason shown
 - T-4562 [P3] {L:region-redraws} {after:the rebuild queue} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -188,6 +185,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Report 1796501135 (lge4343, 12-05): the "game stopped updating" page covers the road layer settings.
 - T-5652 [P3] {L:small-fixes} Choose the starting city of the next launch
   - Context: Report 1796560677 (mizushin): pick the starting city of the next launch.
+- T-5799 [P2] {L:small-fixes} Saves menu shows each save's game version
+  - Context: Her 12-08: show the game release (v0.5, v0.4.7.2), not the save format number, on each save and each entry in the other-versions list; slightly red when older than the running game, blue when newer. Plan first: where the release comes from (save level to release, or the build id in tools/feedback-inbox/builds.json, T-3770), stored once.
+  - Goal: Every save and save version shows the release it was made in
 - T-4020 [P3] {L:airports} {after:next world rebuild} Rerun airports for packs with a hub over 10M
   - Context: sha, seo and lon have no `airport.sites`, so nothing crosses zone lines yet (Suzhou to Pudong). The airports step was proved on seo in scratch (T-4657); they run in queue job t3501-air with every tier 0 pack.
   - Goal: The 80-150 km share of ground trips in the game at Heathrow, Pudong and Incheon near the published shares (notes/T-3502.md).
@@ -228,9 +228,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5792 [P2] {L:checks} Spinning alert forgets failures fixed after a resume
   - Context: agent_cargo.py streaks() counts a filter's failures until that same filter passes; a resumed run's full passing test doesn't close it, so t5545 got a false spinning alert and a diagnosis round (artifacts/trainworld/scratch/t5545/diagnosis-2.md). Simplest: count only runs since the latest resume. Waits for the tooling freeze (to 12-14).
   - Goal: No spinning alert or rerun count from failures a later passing run already fixed
-- T-5797 [P1] {L:checks} Board watch suggests landing finished trees together
-  - Context: Her 12-08 go past the tooling freeze: three trees finished at 08:28 and were landed one by one, each with its own WASM rebuild. When two or more board trees have a final (not 'Code written') report waiting, the watch prints one line with the ready agent-tree.mjs finish ... --and ... command.
-  - Goal: Trees that finish together land in one round with one WASM rebuild
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -644,7 +641,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5543 [P2] {L:track-rework} Allow reversing right past a switch on two-way track
   - Context: Anita 12-06: reversing right past a branch/crossover on two-way mainline makes sense (instead of driving all the way to the next dead-end spur). Queued after T-5472 so it lands once in the unified router.
   - Goal: Update R27 and route_cycle so a train can reverse immediately past a junction on two-way track.
-- T-5671 [P1] {L:track-rework} Delete the worked-out return
+- T-5671 [P1] {L:track-rework} Delete the worked-out return (taking, 2026-12-08, agent t5671)
   - Context: Plain delete of back_run_with and what only it used; the after-edit put-back (T-5660) becomes a check. Also worked_back's wrong stop labels for asymmetric simple lines go with it (T-5665 review). Plan: notes/T-5669-plan.md section 8 (L2b, about 50 min).
   - Goal: Worked-out return gone, about -250 lines
 - T-5672 [P1] {L:track-rework} {after:T-5671} One rule for where an Auto stop may stand
@@ -692,12 +689,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5723 [P3] {L:track-rework} {after:0.5} One balloon line runs both ways around its loop
   - Context: Your 12-07 call: for 0.5 a balloon line runs one way around its loop, as on live; players ask for both ways with two sets of trains, so it comes back after 0.5.
   - Goal: A balloon line can be set to run both ways around its loop.
-- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682
+- T-5794 [P1] {L:track-rework} Loop markers refresh as fast as before T-5682 (taking, 2026-12-08, agent t5794)
   - Context: T-5682 made each loop marker a dry run of its click; stopTiers on NYC line 2 went from 4.4 to 14.7 ms (artifacts/trainworld/review/t5682-stoptiers-2026-12-08.md). Landed anyway on her 12-08 call. Plan: notes/T-5682-design.md (markers ask plain tiers first, loop offers separately; ~50 min). Starts once T-5682 lands.
   - Goal: stopTiers on NYC line 2 within 10% of before T-5682
-- T-5796 [P1] {L:track-rework} Community NYC save loads with line gaps and missing stations
-  - Context: Her 12-08: boblovespi's New York save (artifacts/trainworld/perfbench/saves/boblovespi-nyc-day489.save, a live-version save, lots of interlining) on 8800 (88c155bc9): about 200 of 800 stations failed to redraw, and a red banner lists I5 breaks (run pieces drawn 1.0-3.9 m apart on 9 lines; artifacts/trainworld/scratch/boblovespi/fetched/red-banner-2026-12-08.json). Live saves must keep loading. Diagnosis: artifacts/trainworld/review/t5795-diagnosis-2026-12-08.md (running).
-  - Goal: The save loads with every station drawn and no invariant breaks
+- T-5796 [P1] {L:track-rework} Crossovers stay joined when a station spread moves their track
+  - Context: Her 12-08 community save (boblovespi NYC). Diagnosis: artifacts/trainworld/review/t5795-diagnosis-2026-12-08.md. A spread past a crossover laid earlier moves the host rails but not the crossover singles' stored ends (T-5474), so lines draw 1-4 m gaps (I5). Routing is fine. Plan first: move singles with the host, or draw their ends from the host rail.
+  - Goal: No I5 gap after a spread over a crossover host, in either order
+- T-5798 [P3] {L:track-rework} {after:0.5 publish} A station spread shifts away from a nearby station
+  - Context: Her 12-08: not that important; legacy stations run fine, leave unconvertible ones as is. Design: notes/T-5798-design.md (shift-away fallback converts ~62-78 of boblovespi's 210; 131 are short four-track station pieces with no room for the S). Fable review: artifacts/trainworld/review/t5798-design-fable-review.md.
+  - Goal: Redraw all converts compact saves with stations side by side
+- T-5800 [P1] {L:track-rework} Trains turning back are not called single track at capacity
+  - Context: Her 12-08: the issues list and track hover say 'single track at capacity' where the cause is trains turning back: whenever one line turns at a station and another runs on past it. The capacity cause should name the turnback. Diagnosis first: which capacity kind the turning trains are counted under, and why.
+  - Goal: A turnback limit is named as a turnback wherever capacity is shown
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.

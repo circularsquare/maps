@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5793 [P1] {L:station-placement} Station clicks that don't fit are refused with a reason (2026-12-08): roomNear, levelNear and the roomOf retry deleted; four refusal strings (Neon text pass); her_p1 joint test on; built/blueprint joint stays refused.
+- T-5797 [P1] {L:checks} Board watch suggests landing finished trees together (2026-12-08): watch.py prints 'land together:' with the agent-tree.mjs finish --and command.
 - T-5682 [P1] {L:track-rework} Loop turns on the stored loop (2026-12-08): Loop markers and clicks share turn_data and route_existing; close_path, round_guess, route_memo, route_plain_close and the turn finders deleted; parity test on teardrop_tail. stopTiers NYC line 2 4.4 -> 14.7 ms, landed on her 12-08 call; speed fix is T-5794.
 - T-5670 [P1] {L:track-rework} Other whole-line callers use the one router (2026-12-08): L2a of notes/T-5669-plan.md: vias, crossovers Via branch, passing, links on CycleInput + apply_runs; fallback_route and check_route_mendable deleted. Review PASS WITH FIXES, fixed.
 - T-5665 [P1] {L:track-rework} Asymmetric reads the stored runs (2026-12-08): runs::asymmetric is the one reader; back_built reads the store; sync_back_vias deleted; no routes move. Review PASS WITH FIXES, fixed.
