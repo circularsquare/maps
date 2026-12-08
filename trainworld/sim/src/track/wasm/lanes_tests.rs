@@ -360,8 +360,7 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "F".into()), 0, "{}", a.issues());
     let kept = a.w.net.line_back[l as usize].clone().expect("a routed return is kept");
-    let fresh = a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), crate::track::net::StopRules::NONE, &[]).unwrap();
-    assert_eq!(kept.stops, fresh.0);
+    assert_eq!(kept.stops, vec![b, w]);
     assert!(a.w.net.steps_on(*a.w.net.line_path(l).last().unwrap(), kept.path[0]));
     assert!(kept.path.iter().any(|&p| north.contains(&path_edge(p))));
     assert!(a.w.net.check_line(l).is_ok() && a.w.net.line_back[l as usize].as_ref() == Some(&kept), "it runs");

@@ -242,44 +242,48 @@ impl TrackWorld {
     }
 
     /// T-5417 §2.1: re-derive only affected lines over existing edges and emit `Rerouted` / `Bridged` rows.
-    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen) -> (Vec<Op>, Vec<LineImpact>) {
+    pub(super) fn rederive_ops(&self, affected: &[(u32, Why)], was: &Frozen, track_or_station: bool) -> (Vec<Op>, Vec<LineImpact>) {
         let (net, mut ops, mut rows) = (&self.net, vec![], vec![]);
         for &(l, why) in affected {
             if !is_rail_parent(net, l) { continue; }
             if why == Why::Edited && (net.line_path(l).is_empty() || net.check_line(l).is_err()) { continue; }
+            debug_assert!(
+                why != Why::Edited || net.line_runs_once(l) || net.line_back[l as usize].is_some(),
+                "edited two-way rail line {l} has no stored return"
+            );
             let Some(mut d) = net.line_data(l) else { continue };
             // (the return it ran: kept, else its partner run back)
             let old_back = was.backs.get(l as usize).cloned().flatten().unwrap_or_else(|| net.back_path(l).unwrap_or_default());
+            let mut lap1_only = why == Why::RingLap1;
             if matches!(why, Why::Edited | Why::Kept) {
                 let old_runs = d.runs.clone();
                 if why == Why::Kept && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
                     d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                 }
-                let back = net.line_back[l as usize].clone().or_else(|| net.runnable_back(l));
-                // (no kept return: it runs its partner run back on the path as it is now, not the one it ran before)
-                let bp = back.as_ref().map_or_else(|| net.back_path(l).unwrap_or_default(), |b| b.path.clone());
+                let bp = net.back_path(l).unwrap_or_default();
                 let balloon = d.balloon();
                 settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], balloon);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
-                let reroute = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
+                let off = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
+                let ring_lap1 = track_or_station && net.ring_needs_lap1(l);
+                if ring_lap1 && !off { lap1_only = true; }
                 if d.runs != old_runs {
                     d.sync_views(net);
-                    d.back = back;
-                    ops.push(Op::Line { id: l, data: Some(d.clone()) });
-                } else if back != d.back {
-                    d.back = back;
                     ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
                 if why == Why::Kept && bp != old_back { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }
-                if !reroute { continue; }
+                if !off && !ring_lap1 { continue; }
+            }
+            if lap1_only && !d.exact && d.stops.iter().any(|&st| split_stale(net, &d.runs, st)) {
+                d.runs = autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
             }
             let Some(cy) = CycleInput::filled(net, l, &d).and_then(|oc| {
                 let cr = oc.runs();
                 let cy = net.route_cycle(&cr, None)?;
                 let old_s = || was.cycle_s.iter().find(|x| x.0 == l).map(|x| x.1).or_else(|| net.cycle_cost(&cr, &[d.path.clone(), old_back.clone()]));
                 if why == Why::Bridged && !old_s().is_some_and(|old_s| cy.cost_s + 1.0 <= old_s) { return None; }
-                if why == Why::RingLap1 && cy.runs[1].is_empty() { return None; }
+                if lap1_only && cy.runs[1].is_empty() { return None; }
                 Some(cy)
             }) else { continue };
             let runs = cy.runs;
@@ -291,7 +295,7 @@ impl TrackWorld {
                 seed_empty_lap1(net, &mut d, &runs[0]);
             }
             d.back = CycleInput::apply_runs(net, l, &mut d, runs);
-            if why == Why::RingLap1 && d.back.is_none() { continue; }
+            if lap1_only && d.back.is_none() { continue; }
             ops.push(Op::Line { id: l, data: Some(d) });
             if why == Why::Bridged { rows.push(LineImpact { line: l, kind: Impact::Bridged, at: 0 }); }
             else if path_changed && !was.broken.get(l as usize).copied().unwrap_or(false) { rows.push(LineImpact { line: l, kind: Impact::Rerouted, at: 0 }); }

@@ -151,7 +151,7 @@ impl TrackWorld {
         let mut rows = vec![];
         if let Some((frozen, info)) = pre {
             let (affected, pool) = self.affected_lines(&info, &t, &der, &frozen, manual_xo, allow_mend);
-            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen);
+            let (ops, mut pass_rows) = self.rederive_ops(&affected, &frozen, info.track_or_station);
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), watch) {
                     merge_derived(&mut t, &mut der, t2, der2);

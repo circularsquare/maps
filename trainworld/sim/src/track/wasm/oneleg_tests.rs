@@ -1004,7 +1004,7 @@ fn t4749_platform_buttons_turn_one_platform_each() {
 
 /// T-4045: `stop_tiers` on a line with one-way stations beside faster passing tracks (the path through
 /// `take_legs_with` and `back_run_memo`) matches the uncached scan both with a full tree cache and
-/// under a tight tree budget, and `back_run_memo` matches `back_run_with`.
+/// under a tight tree budget, and capped `back_run_memo` matches a fresh memo.
 #[test]
 fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
     let (mut a, [ar, _lo, _e12, un], ns, ss) = pair_wide(true, 40.0, &[-400.0, 0.0, 400.0], &[-300.0, 100.0, 400.0]);
@@ -1017,11 +1017,14 @@ fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
     let mut capped_memo = HopMemo::for_stop_scan_budget(&a.w.net, a.w.net.line_stops(l), bytes_per_tree * 7);
     assert_eq!(a.stop_tiers_with(l, &mut capped_memo), uncached, "capped stop_tiers matches uncached");
     let rules = a.w.net.line_rules(l);
-    let mut memo = HopMemo::new();
+    let mut fresh_memo = HopMemo::new();
+    let mut tight_memo = HopMemo::for_stop_scan_budget(&a.w.net, a.w.net.line_stops(l), bytes_per_tree * 7);
+    let fresh = back_run_memo(&a.w.net, a.w.net.line_stops(l), a.w.net.line_path(l), &mut fresh_memo, rules);
+    assert!(fresh.is_some(), "back_run_memo finds return");
     assert_eq!(
-        back_run_memo(&a.w.net, a.w.net.line_stops(l), a.w.net.line_path(l), &mut memo, rules),
-        a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), rules, &[]),
-        "back_run_memo matches back_run_with"
+        back_run_memo(&a.w.net, a.w.net.line_stops(l), a.w.net.line_path(l), &mut tight_memo, rules),
+        fresh,
+        "capped back_run_memo matches fresh memo"
     );
 }
 
@@ -1059,7 +1062,8 @@ fn t5420_load_repair_leaves_unrelated_unjoined_line() {
     let mut b = api(true);
     assert!(b.load(&a.save()));
     assert_ne!(b.w.net.line_stops(r), &out_of_order[..], "R repaired");
-    assert_eq!((b.w.net.line_path(u).to_vec(), b.w.net.line_back[u as usize].clone()), saved_u, "U loads as saved");
+    assert_eq!(b.w.net.line_path(u), saved_u.0.as_slice(), "U keeps its saved run 0");
+    assert!(b.w.net.line_back[u as usize].is_some(), "load fill completes U's missing return");
 }
 
 /// T-5420: a line on one-way legs routed by the cycle fallback of a refused edit (`CycleInput::on_track`, as

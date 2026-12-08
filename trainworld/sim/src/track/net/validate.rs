@@ -390,8 +390,8 @@ impl Network {
         Ok((nodes, at, turns))
     }
 
-    /// `check_line` for a rail line's stops and path, with `back` checked as stored when `Some` and worked out when
-    /// `None` (`once`: it runs its path once round, one way; `l` names the line in the issue).
+    /// `check_line` for a rail line's stops and path, with `back` checked as stored (`once`: it runs
+    /// its path once round, one way; `l` names the line in the issue).
     #[allow(clippy::too_many_arguments)]
     pub fn check_route_with(&self, l: u32, stops: &[u32], path: &[PathEntry], once: bool, back: Option<&RoutedBack>, rules: StopRules, picks: &[(u32, u32)]) -> Result<Vec<u32>, Issue> {
         if stops.len() < 2 && path.is_empty() {
@@ -409,17 +409,9 @@ impl Network {
         // the return run goes round one-way track when the path back is against it (T-3094), and each
         // run stops at the platform on its own track (T-3348)
         let back = if once { None } else {
-            let b = match back {
-                Some(k) => {
-                    self.check_run(l, &k.stops, &k.path, rules, tram)?;
-                    Some((k.stops.clone(), k.path.clone()))
-                }
-                None => self.back_run_with(stops, path, rules, picks),
-            };
-            match b {
-                Some(b) => Some(b),
-                None => return Err(Issue::NoWayBack { line: l }),
-            }
+            let Some(k) = back else { return Err(Issue::NoWayBack { line: l }); };
+            self.check_run(l, &k.stops, &k.path, rules, tram)?;
+            Some((k.stops.clone(), k.path.clone()))
         };
         let fwd = self.fwd_stops_of(stops, path, rules, picks);
         let one = |s: &[u32]| s.iter().any(|&s| self.one_side(s).is_some() || self.by_track(s));

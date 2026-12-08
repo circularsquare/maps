@@ -54,15 +54,14 @@ fn pins(d: &LineData) -> Vec<RunStop> {
 }
 
 impl TrackApi {
-    /// Close the load's lenient window, and mend each line that ran under it but closes no cycle now (Option A),
-    /// plus (`mend_loops`) any loop whose lap does not close (I1). The window is closed whatever happens.
-    /// `old_turns`: a save from before turnback crossovers, whose build laid them as it loaded, so a line with no
-    /// way back ran then too.
-    pub(super) fn mend_old_cycles(&mut self, old_turns: bool, mend_loops: bool) {
+    /// Close the load's lenient window, and mend each line that ran under it (including `NoWayBack` lines whose
+    /// old save had no stored return and no partner lookup) but closes no cycle now (Option A), plus (`mend_loops`)
+    /// any loop whose lap does not close (I1). The window is closed whatever happens.
+    pub(super) fn mend_old_cycles(&mut self, mend_loops: bool) {
         let net = &mut self.w.net;
         let lenient = std::mem::replace(&mut net.cycle_lenient, false);
         let net = &self.w.net;
-        let ran = |l: u32| !net.line_broken[l as usize] || old_turns && matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
+        let ran = |l: u32| !net.line_broken[l as usize] || matches!(net.check_line(l), Err(Issue::NoWayBack { .. }));
         let open_lap = |l: u32| mend_loops && !net.line_broken[l as usize] && !net.line_path(l).is_empty()
             && crate::track::net::stops_closed(net.line_stops(l)) && !self.runs_join(l);
         let m: Vec<u32> = self.rail_lines().filter(|&l| (lenient && ran(l) && net.check_line(l).is_err()) || open_lap(l)).collect();
@@ -150,7 +149,13 @@ impl TrackApi {
 /// Test fixtures and the synthetic network (`bench::synth`): line `id` as `d`, with the crossovers its cycle needs laid
 /// as the game's line-add lays them (built like their hosts) and its runs written as that cycle: one op, so one undo.
 #[cfg(any(test, not(target_arch = "wasm32")))]
-pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, d: LineData) -> Op {
+pub(crate) fn cycle_line(w: &mut TrackWorld, id: u32, mut d: LineData) -> Op {
+    if !d.exact && !d.stops.is_empty() && (d.runs[0].is_empty() || d.runs[0].len() != d.stops.len() || d.runs[0].iter().zip(&d.stops).any(|(r, &s)| r.serves != s)) {
+        d.runs = crate::track::runs::autofill_with_path(&w.net, &d.runs, &d.stops, d.one_way, Some(&d.path));
+    }
+    if !d.one_way && !d.balloon() && d.back.is_none() {
+        let _ = crate::track::net::CycleInput::on_track(&w.net, id, &mut d);
+    }
     let mut api = TrackApi::of_world(std::mem::replace(w, TrackWorld::new(Network::new(0.0, 0.0, true))));
     let line = Op::Line { id, data: Some(d) };
     let mut ops = vec![line.clone()];

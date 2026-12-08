@@ -44,22 +44,37 @@ impl TrackWorld {
         self.net.loaded_crossovers.clear();
         // T-3954: a save from before kept returns (or a line that kept none) routes them once here
         self.net.keep_old_picks();
-        self.net.keep_backs();
+        let mut fill_ops = self.net.keep_backs();
         // T-5416: migrate pre-level-72 saves (without `LRS1`) into `line_runs` before `merge_old_stations`
         // (which emits `Op::Line` and calls `sync_views`).
         self.net.migrate_runs();
-        // T-5668 (E13): a both-ways ring with no stored lap 1 (not filled by `keep_backs`) takes the writer's laps.
-        let mut ring_ops = false;
+        // T-5668 / T-5671: a two-way rail line (open or both-ways ring) still with no passing stored return
+        // after `keep_backs`'s partner lookup takes the writer's cycle (`on_track`).
         for l in 0..self.net.line_count() as u32 {
-            if !self.net.ring_needs_lap1(l) { continue; }
+            if !self.net.line_ok(l) || self.net.is_bus(l) || self.net.is_ferry(l) { continue; }
+            let (stops, path, rules, picks) = (self.net.line_stops(l), self.net.line_path(l), self.net.line_rules(l), self.net.line_picks(l));
+            if path.is_empty() || self.net.set_once(l, stops, path) { continue; }
+            if self.net.line_back[l as usize].is_some()
+                && self.net.check_route_with(l, stops, path, false, self.net.line_back[l as usize].as_ref(), rules, picks).is_ok()
+            { continue; }
+            // Only fill when run 0 itself passes (otherwise leave broken / for way repairs).
+            if self.net.check_route_with(l, stops, path, true, None, rules, picks).is_err() { continue; }
+            let (saved_stops, saved_path) = (stops.to_vec(), path.to_vec());
             let Some(mut d) = self.net.line_data(l) else { continue };
-            if d.runs[1].is_empty() { let hint = d.path.clone(); crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint); }
+            if !d.exact && (d.runs[0].is_empty() || d.runs[1].is_empty() || d.stops.iter().any(|&st| crate::track::runs::split_stale(&self.net, &d.runs, st))) {
+                let hint = d.path.clone();
+                d.runs = crate::track::runs::autofill_with_path(&self.net, &d.runs, &d.stops, d.one_way, Some(&hint));
+            } else if d.runs[1].is_empty() {
+                let hint = d.path.clone();
+                crate::track::runs::seed_empty_lap1(&self.net, &mut d, &hint);
+            }
             if super::net::CycleInput::on_track(&self.net, l, &mut d) && d.back.is_some()
+                && d.path == saved_path && d.stops == saved_stops
                 && self.net.check_route_with(l, &d.stops, &d.path, false, d.back.as_ref(), d.rules(l), &d.picks).is_ok()
                 && self.net.set_line(l, Some(d)).is_ok()
-            { ring_ops = true; }
+            { fill_ops = true; }
         }
-        if ring_ops { let t = self.net.take_touch(); self.net.derive(&t); }
+        if fill_ops { self.net.touch_all(); let t = self.net.take_touch(); self.net.derive(&t); }
         if merge {
             self.merge_old_stations();
         }

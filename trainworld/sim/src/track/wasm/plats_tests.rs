@@ -5,7 +5,7 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
 use crate::track::save;
-use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near, ones_at, plat_of, stand_in_of};
+use crate::track::wasm::test_util::{api_no_auto as api, at_node, ends, free, node_near, ones_at, plat_of};
 
 fn piece(a: &TrackApi, m: u32, n: u32) -> u32 {
     let net = &a.w.net;
@@ -552,7 +552,7 @@ fn t5244_interior_return_side_ones_never_forces_outbound_run() {
             }
 
             // Run 1 must serve M on the clicked return side.
-            let (_, back) = a.w.net.back_run_with(a.w.net.line_stops(l), fwd, a.w.net.line_rules(l), &stand_in_of(&a.w.net, l)).expect("return run");
+            let (_, back) = a.w.net.back_run(l).expect("return run");
             assert!(
                 a.w.net.path_serves(&back, nm, &[(nm, ret_side)]),
                 "with_loop={with_loop} exact={exact}: return run must serve M on clicked side {ret_side}"

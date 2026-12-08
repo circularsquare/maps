@@ -143,7 +143,7 @@ impl TrackApi {
                 }
                 // (before `reroute_against_ways`, so mid-run reversals at headshunts and switchbacks keep their crossovers)
                 if self.w.net.cycle_lenient || level < save::LOOPS_LEVEL {
-                    self.mend_old_cycles(level <= save::OLD_TURNBACKS, level < save::LOOPS_LEVEL);
+                    self.mend_old_cycles(level < save::LOOPS_LEVEL);
                 }
                 let was = self.lines_before_repairs();
                 let mut changed = vec![];
@@ -155,7 +155,8 @@ impl TrackApi {
                     changed.sort_unstable();
                     changed.dedup();
                     // T-5420: only a line a repair moved has its runs joined again, each on its own so one
-                    // that cannot be leaves the others joined; every other line stays as saved (rule 2)
+                    // that cannot be leaves the others joined; every other line with a stored return stays as
+                    // saved (rule 2; a two-way line saved without a return gets the load fill).
                     let mut joined = false;
                     for &l in &changed {
                         joined |= self.write_cycle_runs(l, false, None);

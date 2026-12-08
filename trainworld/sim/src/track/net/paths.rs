@@ -408,7 +408,7 @@ impl Network {
 
     /// A partly built rail line's return run over its built stretch `stops` and `path` (T-5669):
     /// 1. the slice of its stored return between `stops.last()` and `stops.first()`, where built;
-    /// 2. with no stored slice, the part's partner tracks where every entry is built;
+    /// 2. with no stored slice, or one not yet built, the part's partner tracks where every entry is built;
     /// 3. else `route_hops_t` over `back_own` of the part, kept only where every entry is built;
     /// 4. else None (the stretch does not run and the plan previews).
     pub(crate) fn part_back(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> Option<(Vec<u32>, Vec<PathEntry>)> {
@@ -493,19 +493,6 @@ impl Network {
     /// one way: set one way, a balloon (E12), or with no lap 1 (`!has_back`, E9).
     pub fn runs_once_with(&self, l: u32, stops: &[u32], path: &[PathEntry], has_back: bool) -> bool {
         self.set_once(l, stops, path) || (stops_closed(stops) && !path.is_empty() && !has_back)
-    }
-
-    /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
-    /// way back `back_run_with` finds turns back no more often than run 0's path and passes the first
-    /// stop no more often (no second lap).
-    pub fn back_laps(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
-        if self.partner_return(stops, path, rules, picks) {
-            return true;
-        }
-        let Some((_, back)) = self.back_run_with(stops, path, rules, picks) else { return false };
-        let first = stops[0];
-        let passes = |p: &[PathEntry]| p.iter().filter(|&&e| self.path_nodes(e).1 == first).count();
-        self.path_reversals(&back).len() <= self.path_reversals(path).len() && passes(&back) <= passes(path)
     }
 
     /// A loop set to run once by its setting alone (one way or balloon), over `stops` and `path`.

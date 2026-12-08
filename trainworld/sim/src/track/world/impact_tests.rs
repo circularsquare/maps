@@ -771,27 +771,6 @@ fn t5583_kept_line_off_path_routes_again() {
     assert!(kept >= 2, "{kept} kept cases");
 }
 
-/// T-5583: a line whose kept return the edit dropped gets it back when its runs settle to nothing new, before (and
-/// so also without) routing again.
-#[test]
-fn t5583_kept_return_back_before_routing_again() {
-    let mut a = api();
-    assert_eq!(a.add_route(&ends(free(200.0, 0.0), free(800.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
-    let node_at = |a: &TrackApi, x: f64| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).abs() < 5.0).unwrap();
-    let (na, nb) = (node_at(&a, 200.0), node_at(&a, 800.0));
-    assert_eq!(a.add_station_as(1, na, 200.0, 0.0, 120, "A".into(), 2, 1, 200.0, 0.0), 0, "{}", a.issue_text());
-    assert_eq!(a.add_station_as(1, nb, 800.0, 0.0, 120, "B".into(), 2, 1, 800.0, 0.0), 0, "{}", a.issue_text());
-    let l = make_line(&mut a, &[na, nb], "L");
-    a.allow_invariant_breaks();
-    a.w.net.line_back[l as usize] = None;
-    let keep = a.w.net.runnable_back(l);
-    assert!(keep.is_some(), "setup: a runnable return to keep");
-    let n = &a.w.net;
-    let was = Frozen::capture(n, &op_info(n, &Op::Batch(vec![])), false);
-    let (ops, _) = a.w.rederive_ops(&[(l, Why::Kept)], &was);
-    assert!(matches!(ops.first(), Some(Op::Line { id, data: Some(d) }) if *id == l && d.back == keep), "{ops:?}");
-}
-
 /// T-5583: an exact line (the player's own route) is left as it is when an edit touches it, an Auto stop of it off
 /// its path (as an old save's, T-5533) too.
 #[test]
@@ -822,25 +801,25 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     let l = make_line(&mut a, &[na, nb], "L1");
     a.allow_invariant_breaks();
     a.w.net.line_back[l as usize] = None;
+    let worked_out = a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
+    assert!(worked_out.is_some(), "setup: open line has a partner return");
     assert!(
-        a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), None, a.w.net.line_rules(l), a.w.net.line_picks(l)).is_ok(),
-        "setup: line runs with worked-out return"
+        a.w.net.check_route_with(l, a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_runs_once(l), worked_out.as_ref(), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_ok(),
+        "setup: line runs with partner return"
     );
-    let worked_out = a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).map(|(stops, path)| RoutedBack { stops, path });
-    assert!(worked_out.is_some(), "setup: open line has a worked-out return");
 
     let bytes = a.save();
     let mut b = api();
     assert!(b.load(&bytes), "load save with missing return");
     assert!(!b.line_broken(l), "loaded line runs: {:?}", b.w.net.check_line(l));
-    assert_eq!(b.w.net.line_back[l as usize], worked_out, "load stores the worked-out return");
+    assert_eq!(b.w.net.line_back[l as usize], worked_out, "load stores the partner return");
 
     let (_, _, broken) = b.w.flip_right_hand();
     assert!(broken.is_empty() && !b.line_broken(l), "flip leaves line running");
     let flipped = b.w.net.line_back[l as usize].clone();
     assert!(flipped.is_some(), "flip refills stored return");
-    let expected_flipped = b.w.net.back_run_with(b.w.net.line_stops(l), b.w.net.line_path(l), b.w.net.line_rules(l), b.w.net.line_picks(l)).map(|(stops, path)| RoutedBack { stops, path });
-    assert_eq!(flipped, expected_flipped, "flip stores the worked-out return");
+    let expected_flipped = b.w.net.partner_back(b.w.net.line_stops(l), b.w.net.line_path(l), b.w.net.line_rules(l), b.w.net.line_picks(l)).ok().map(|(stops, path)| RoutedBack { stops, path });
+    assert_eq!(flipped, expected_flipped, "flip stores the partner return");
 
     let bytes2 = b.save();
     let mut c = api();
@@ -849,24 +828,35 @@ fn t5662_open_line_stores_return_on_load_flip_and_round_trip() {
     assert_eq!(c.w.net.line_back[l as usize], flipped, "stored return survives round trip");
 }
 
-/// T-5662: an open line saved with no stored return whose worked-out return fails `check_route_with`
-/// (does not close a cycle) keeps `line_back == None` after load.
+/// T-5671 (R33): an open two-way rail line saved with no stored return and no cycle on existing track
+/// (both `partner_back` and `CycleInput::on_track` fail) keeps `line_back == None` and stays broken on load.
 #[test]
-fn t5662_unrunnable_worked_out_return_stays_none_on_load() {
+fn t5671_line_with_no_cycle_stays_broken_on_load() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.allow_invariant_breaks();
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issue_text());
     let sa = add_st(&mut a, 200.0, 0.0, "A");
     let sb = add_st(&mut a, 800.0, 0.0, "B");
     let l = make_line(&mut a, &[sa, sb], "L1");
+    for e in 0..a.w.net.edge_count() {
+        if a.w.net.edge_ok(e as u32) {
+            a.w.net.edge_recs[e].set_way(WAY_AB);
+        }
+    }
+    a.w.net.touch_all();
+    let t = a.w.net.take_touch();
+    a.w.net.derive(&t);
     a.w.net.line_back[l as usize] = None;
-    assert!(a.w.net.back_run_with(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_some(), "setup: worked-out return exists");
-    assert!(a.w.net.check_line(l).is_err(), "setup: worked-out return fails runs_join");
+    let mut d = a.w.net.line_data(l).unwrap();
+    assert!(!a.w.net.line_path(l).is_empty(), "premise: line has a forward path");
+    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "premise: partner_back errs");
+    assert!(!CycleInput::on_track(&a.w.net, l, &mut d), "premise: CycleInput::on_track finds no cycle");
 
     let bytes = a.save();
     let mut b = api();
     assert!(b.load(&bytes), "load save");
-    assert!(b.w.net.line_back[l as usize].is_none(), "unrunnable worked-out return stays None on load");
+    assert!(b.w.net.line_back[l as usize].is_none(), "line with no cycle keeps line_back None on load");
     assert!(b.line_broken(l));
 }
 
@@ -985,4 +975,51 @@ fn removing_a_stop_station_keeps_the_writers_return_uncut() {
     assert_eq!(a.w.net.line_stops(l), &[west, east]);
     let back = a.w.net.line_back[l as usize].as_ref().expect("line_back stored");
     assert!(a.w.net.runs_gap(false, [a.w.net.line_path(l), &back.path]).is_none(), "runs join");
+}
+
+/// T-5671: an open two-way rail line saved with no stored return whose partner lookup fails gets the writer's
+/// cycle on load (`on_track`), and stays identical on a second load.
+#[test]
+fn t5671_open_line_without_partner_return_loaded_with_none_gets_writers_return() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    let near = |a: &TrackApi, x: f64, y: f64| {
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize] - y);
+        (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+    };
+    let at = |a: &TrackApi, n: u32| [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0];
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let (j0, j1) = (near(&a, 2000.0, 0.0), near(&a, 4000.0, 0.0));
+    for y in [75.0, -75.0] {
+        assert_eq!(a.add_route(&ends(at(&a, j0), at(&a, j1)), &[3000.0, y, 0.0, 0.0], 1, false), 0, "{}", a.issue_text());
+    }
+    let legs: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).collect();
+    assert_eq!(legs.len(), 2);
+    let way = |net: &Network, e: u32, east: bool| if (net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize]) == east { 1u8 } else { 2 };
+    assert_eq!(a.set_edge_oneway(legs[0], way(&a.w.net, legs[0], true)), 0, "{}", a.issue_text());
+    assert_eq!(a.set_edge_oneway(legs[1], way(&a.w.net, legs[1], false)), 0, "{}", a.issue_text());
+    let s0 = add_st(&mut a, 1000.0, 0.0, "S0");
+    let s1 = add_st(&mut a, 5000.0, 0.0, "S1");
+    let l = make_line(&mut a, &[s0, s1], "L");
+    assert!(a.w.net.partner_back(a.w.net.line_stops(l), a.w.net.line_path(l), a.w.net.line_rules(l), a.w.net.line_picks(l)).is_err(), "premise: partner lookup fails");
+    let saved_path = a.w.net.line_path(l).to_vec();
+    let saved_stops = a.w.net.line_stops(l).to_vec();
+    a.allow_invariant_breaks();
+    a.w.net.line_back[l as usize] = None;
+    let bytes = a.save();
+
+    let mut b = api();
+    assert!(b.load(&bytes), "load save with missing return");
+    assert!(!b.line_broken(l), "loaded line runs: {:?}", b.w.net.check_line(l));
+    assert_eq!(b.w.net.line_path(l), saved_path.as_slice(), "first load keeps saved run 0");
+    assert_eq!(b.w.net.line_stops(l), saved_stops.as_slice(), "first load keeps saved stops");
+    let back = b.w.net.line_back[l as usize].clone().expect("writer stored return");
+    assert!(b.w.net.runs_join(b.w.net.line_path(l), &back.path), "runs join");
+    let bytes2 = b.save();
+    let mut c = api();
+    assert!(c.load(&bytes2), "second load");
+    assert_eq!(c.w.net.line_path(l), b.w.net.line_path(l));
+    assert_eq!(c.w.net.line_back[l as usize], Some(back));
 }
