@@ -5992,6 +5992,7 @@
     },
     {
       "id": "t5548-jp-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "JP (tyo-jp, 41 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
@@ -6031,6 +6032,7 @@
     },
     {
       "id": "t5548-fr-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "FR (par-fr, 55 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
@@ -6070,6 +6072,7 @@
     },
     {
       "id": "t5548-de-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "DE (ber-de, 74 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
@@ -6109,6 +6112,7 @@
     },
     {
       "id": "t5548-it-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "IT (mil-it, 56 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
@@ -6148,6 +6152,7 @@
     },
     {
       "id": "t5548-gb-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "GB (lon-gb, 62 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
@@ -6187,6 +6192,7 @@
     },
     {
       "id": "t5548-nl-dry",
+      "hold": "T-5548 M0 (maps-a4 12-08 10:45): runs by hand beside the queue instead (artifacts/trainworld/scratch/t5548-m0/m0_batch.py, baseline and no cut per country, pack lists checked against today's units; Italy's --fixed needed tun,elh,xaj,xak,xam,xao,xaw,kke); never run from here",
       "task": "T-5548",
       "what": "NL (rot-nl, 16 packs) solved dry with no cut between its own zones, report to the border-plan scratch folder (writes no pack)",
       "kind": "check",
