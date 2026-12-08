@@ -92,7 +92,7 @@ class TestPlanTests(unittest.TestCase):
         self.assertIn(["--all-targets"], agent_cargo.CHECKS)
         self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
 
-    def _run_main(self, argv):
+    def _run_main(self, argv, changed=(), stamped=False, checks=1):
         testroot.make(self)   # the run record goes under the maps root's artifacts/ when git is mocked
         orig_sim = agent_cargo.SIM
         with tempfile.TemporaryDirectory() as tmp:
@@ -105,7 +105,8 @@ class TestPlanTests(unittest.TestCase):
                      mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
                      mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
                      mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
-                     mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
+                     mock.patch.object(agent_cargo, "sim_changed_files", return_value=list(changed)), \
+                     mock.patch.object(agent_cargo, "stamp_matches", return_value=stamped), \
                      mock.patch.object(agent_cargo, "compile_check", return_value=0) as m_check, \
                      mock.patch.object(agent_cargo, "write_stamp") as m_write, \
                      mock.patch.object(agent_cargo.subprocess, "run", return_value=done) as m_run, \
@@ -115,13 +116,63 @@ class TestPlanTests(unittest.TestCase):
             finally:
                 agent_cargo.SIM = orig_sim
         self.assertEqual(ex.exception.code, 0)
-        m_check.assert_called_once_with(())
+        self.assertEqual(m_check.call_count, checks)
         return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
 
     def test_main_full_run_stamps_tested(self):
-        m_write, cmds = self._run_main(["test"])
-        m_write.assert_called_once_with(agent_cargo.TESTED, "abc123")
-        self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]])
+        full = [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]]
+        for argv, changed in ((["test", "--full"], ()), (["test"], ["trainworld/sim/src/lib.rs"]),
+                              (["test"], ["trainworld/sim/build.rs"])):
+            with self.subTest(argv=argv, changed=changed):
+                m_write, cmds = self._run_main(argv, changed)
+                m_write.assert_called_once_with(agent_cargo.TESTED, "abc123")
+                self.assertEqual(cmds, full)
+        # T-5781: the landing's --full on a sim/ the full suite already passed on runs nothing, the check included
+        m_write, cmds = self._run_main(["test", "--full"], stamped=True, checks=0)
+        m_write.assert_not_called()
+        self.assertEqual(cmds, [])
+
+    def test_main_runs_the_changed_modules_tests(self):
+        """T-5781: no test names -> the changed modules' tests, never stamped; no sim/src change -> only the check."""
+        base = ["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]
+        mods = {"track/wasm/across.rs": "track::wasm::across", "track/wasm/across_tests.rs": "track::wasm::tests::across_tests"}
+        with mock.patch.object(agent_cargo, "sim_modules", return_value=mods):
+            m_write, cmds = self._run_main(["test", "--", "--nocapture"], ["trainworld/sim/src/track/wasm/across.rs"])
+        m_write.assert_not_called()
+        self.assertEqual(cmds, [base + ["--nocapture", "track::wasm::across::", "track::wasm::tests::across_tests::"]])
+        m_write, cmds = self._run_main(["test"], ["trainworld/sim/src/bin/demand_mem.rs"])
+        self.assertEqual(cmds, [])
+
+    def test_changed_test_filters(self):
+        """T-5781: files map to the modules rustc gives them (#[path] from the declaring file's folder), plus the
+        module of each <name>_tests.rs wherever it is declared."""
+        files = {
+            "lib.rs": "pub mod track;\n",
+            "track/mod.rs": "#[cfg(test)]\nmod frame_tests;\npub mod wasm;\n#[path = \"derived_tests.rs\"] mod tests;\n",
+            "track/frame_tests.rs": "",
+            "track/derived_tests.rs": "#[path = \"derived_route_tests.rs\"]\nmod route;\n",
+            "track/derived_route_tests.rs": "",
+            "track/wasm.rs": "pub(crate) mod across;\n#[cfg(test)]\nmod tests;\n",
+            "track/wasm/across.rs": "",
+            "track/wasm/tests.rs": "#[path = \"across_tests.rs\"]\nmod across_tests;\n",
+            "track/wasm/across_tests.rs": "",
+        }
+        with tempfile.TemporaryDirectory() as src:
+            for rel, text in files.items():
+                Path(src, rel).parent.mkdir(parents=True, exist_ok=True)
+                Path(src, rel).write_text(text, encoding="utf-8")
+            mods = agent_cargo.sim_modules(src)
+        self.assertEqual(mods["track/derived_route_tests.rs"], "track::tests::route")
+        self.assertEqual(mods["track/wasm/across_tests.rs"], "track::wasm::tests::across_tests")
+        f = lambda paths: agent_cargo.changed_test_filters(paths, mods)   # noqa: E731
+        self.assertEqual(f(["trainworld/sim/src/track/wasm/across.rs", "trainworld/sim/src/track/derived_route_tests.rs",
+                            "trainworld/app/src/main.ts"]),
+                         ["track::tests::route::", "track::wasm::across::", "track::wasm::tests::across_tests::"])
+        self.assertEqual(f(["trainworld/sim/src/bin/demand_mem.rs"]), [])
+        for whole in (None, ["trainworld/sim/src/lib.rs"], ["trainworld/sim/build.rs"],
+                      ["trainworld/sim/src/track/fixture.json"], ["trainworld/sim/src/track/gone.rs"]):
+            with self.subTest(whole=whole):
+                self.assertIsNone(f(whole))
 
     def test_check_first_and_unclaimed(self):
         """T-5753/T-5755: a compile error ends `test` before any claim or test build; `check` never claims, and stamps
@@ -132,6 +183,7 @@ class TestPlanTests(unittest.TestCase):
                 mock.patch.object(agent_cargo.win_pin, "pin_self"), mock.patch.object(agent_cargo, "cargo_exe", return_value="cargo"), \
                 mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
                 mock.patch.object(agent_cargo, "git_dir", return_value=None), \
+                mock.patch.object(agent_cargo, "sim_changed_files", return_value=["trainworld/sim/src/lib.rs"]), \
                 mock.patch("sys.stderr", new_callable=io.StringIO), mock.patch("builtins.print"):
             for argv, rcs, want_rc, stamped in ((["test"], [101], 101, False), (["check"], [0, 101], 101, False),
                                                 (["check", "--lib"], [0, 0, 0], 0, False), (["check"], [0, 0, 0], 0, True)):
@@ -159,7 +211,6 @@ class TestPlanTests(unittest.TestCase):
         for argv, want in (
             (["test", "t5418_"], base + ["--", "--test-threads=2", "t5418_"]),
             (["test", "--lib"], base + ["--", "--test-threads=2"]),
-            (["test", "--", "--nocapture"], base + ["--", "--test-threads=2", "--nocapture"]),
         ):
             with self.subTest(argv=argv):
                 m_write, cmds = self._run_main(argv)
@@ -330,11 +381,11 @@ class TreeFlagTests(unittest.TestCase):
 
             with mock.patch.object(agent_cargo.win_pin, "pin_self"), \
                  mock.patch.object(agent_cargo.twpaths, "worker_run", return_value=""), \
-                 mock.patch.object(agent_cargo, "tested", return_value=0) as m_tested:
+                 mock.patch.object(agent_cargo, "checked", return_value=0) as m_checked:
                 with self.assertRaises(SystemExit) as cm:
-                    agent_cargo.main(["--tree", "demo-2", "tested"])
+                    agent_cargo.main(["--tree", "demo-2", "checked"])
                 self.assertEqual(cm.exception.code, 0)
-                m_tested.assert_called_once()
+                m_checked.assert_called_once()
                 self.assertEqual(agent_cargo.TREE, os.path.abspath(str(tree)))
                 self.assertEqual(agent_cargo.SIM, os.path.join(os.path.abspath(str(tree)), "trainworld", "sim"))
                 self.assertEqual(agent_cargo.APP, os.path.join(os.path.abspath(str(tree)), "trainworld", "app"))

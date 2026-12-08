@@ -43,7 +43,7 @@ ALLOWED = [venv(c) for c in [
     "python trainworld/tools/agent_cargo.py test",
     "python trainworld/tools/agent_cargo.py test track::history --skip slow_one",
     "python trainworld/tools/agent_cargo.py check",
-    "python trainworld/tools/agent_cargo.py tested",
+    "python trainworld/tools/agent_cargo.py test --full",
     "python trainworld/tools/agent_cargo.py wasm",
     "python trainworld/tools/agent_cargo.py cargo build --lib",   # agent_cargo.py holds the cargo form in a worker run
     "python trainworld/tools/agent_cargo.py cargo test --no-run",
@@ -486,8 +486,8 @@ class BriefCommands(Rooted):
 
     def test_gemini_prompt_python_lines_are_allowed(self):
         lines = wl.prompt_lines()
-        self.assertTrue(lines[0].startswith(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py test | wasm | check | tested"))
-        for sub in ("test", "wasm", "check", "tested", "figures"):
+        self.assertTrue(lines[0].startswith(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py test | wasm | check | figures"))
+        for sub in ("test", "wasm", "check", "figures"):
             self.assertTrue(wl.verdict(f"{wl.VENV_PY} trainworld/tools/agent_cargo.py {sub}")["gemini"])
 
 

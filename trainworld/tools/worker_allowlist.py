@@ -234,8 +234,9 @@ def prompt_lines(tree=None):
     reads = ", ".join(f"{s} {v}".strip() for s, vs in PIPELINE_READS.items() for v in vs)
     py = VENV_PY
     out = [
-        f"{py} trainworld/tools/agent_cargo.py test | wasm | check | tested | figures"
-        + "   (never raw cargo; test runs check first, then claims cores and writes tw-sim-tested; wasm only when app/ or game checks need it)",
+        f"{py} trainworld/tools/agent_cargo.py test | wasm | check | figures"
+        + "   (never raw cargo; test runs check first, then the tests of the modules you changed (the landing runs them all); "
+        + "wasm only when app/ or game checks need it)",
         f"{py} trainworld/tools/agent_cargo.py cargo " + " | ".join(agent_cargo.WORKER_VERBS)
         + " ...   (compile only: test needs --no-run before --; no --release, other --profile or --target-dir)",
         f"{py} trainworld/tools/<script>.py, trainworld/<board|checks>/.../<script>.py ... and trainworld/pipeline/test_*.py "

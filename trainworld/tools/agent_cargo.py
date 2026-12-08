@@ -1,15 +1,17 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
 cores claimed in the ledger for the run and released after (not for `check`, below).
 
-    python trainworld/tools/agent_cargo.py [--tree <name>] test [--demand|--all-features] [--verbose|-v|-q|--quiet]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--full] [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    `check` first (T-5755: a compile error stops it in seconds, before any
                                                    core claim), then cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
-                                                   --verbose/-v streams full output)
+                                                   --verbose/-v streams full output).
+                                                   T-5781: without --full, only the tests of the modules whose files the tree
+                                                   changed (changed_test_filters); the landing runs --full on the rebased tree.
+                                                   --full stamps tw-sim-tested and is skipped when the stamp holds this sim/
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--skip <name>] [-- --nocapture|--exact|...]
-                                                   a filtered run (names: letters, digits, _ and :: only); never stamps
-                                                   tw-sim-tested, so landing still needs the full `test`
+                                                   a filtered run (names: letters, digits, _ and :: only)
                                                    every test run is a line in target/agent-cargo-runs.jsonl; the 6th run of
                                                    one filter in a row without a pass does not start (--force: the
                                                    orchestrator's, refused inside a worker run)
@@ -37,8 +39,6 @@ cores claimed in the ledger for the run and released after (not for `check`, bel
                                                    the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046);
                                                    a relative FILE is from where you run it
-    python trainworld/tools/agent_cargo.py [--tree <name>] tested
-                                                   whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
     python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
@@ -57,6 +57,7 @@ builds in its own folder; they are never shared (see agent-tree.mjs for why). TW
 from datetime import datetime, timezone
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -551,21 +552,6 @@ def stamp_matches(name, now):
     return False
 
 
-def tested():
-    """T-5045: exit 0 when the full test last passed on the sim/ as it is now; else says what to run."""
-    now = sim_tree()
-    if not now:
-        print("could not hash trainworld/sim/ (git failed or .git is unreadable); run\n"
-              "  python trainworld/tools/agent_cargo.py test\nonce git is readable, then land again (--skip-checks only for a test already failing on master).")
-        return 1
-    if stamp_matches(TESTED, now):
-        print("the full Rust tests passed on this sim/")
-        return 0
-    print("the full Rust tests have not passed on this sim/ as it is now (never run, failed, or sim/ changed since). Run\n"
-          "  python trainworld/tools/agent_cargo.py test\nin this tree, then land again (--skip-checks only for a test already failing on master).")
-    return 1
-
-
 def checked():
     """T-5755: exit 0 when sim/ is as on the merge-base or the last passing `check` ran on it as it is now; else exit 1
     saying what to run (a worker's runner hands that to the worker instead of taking its report)."""
@@ -781,7 +767,72 @@ def demand_files_touched(paths):
 
 # Test names only: cargo runs through cmd.exe on Windows (shell=True), so anything else could chain a command.
 _TEST_NAME = re.compile(r"[A-Za-z0-9_:]+")
+
+
 _HARNESS_FLAGS = ("--nocapture", "--exact", "--ignored", "--include-ignored", "--show-output")
+# `mod name;` with its attributes (a #[path] among them) on the lines before or the same line
+_MOD_DECL = re.compile(r"^[ \t]*((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", re.M)
+_PATH_ATTR = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
+
+
+def sim_modules(src=None):
+    """{file under sim/src/ (forward slashes): its module path}, following the `mod name;` declarations from lib.rs as
+    rustc does (a #[path] is relative to the declaring file's folder). Test names are `<module path>::<fn>`."""
+    src = src or os.path.join(SIM, "src")
+    out = {}
+
+    def walk(rel, modpath):
+        if rel in out:
+            return
+        out[rel] = modpath
+        try:
+            with open(os.path.join(src, rel), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            return
+        here, stem = posixpath.split(rel)
+        stem = stem[:-3]
+        own = here if stem in ("lib", "mod") else posixpath.join(here, stem)
+        for m in _MOD_DECL.finditer(text):
+            path, name = _PATH_ATTR.search(m.group(1)), m.group(2)
+            if path:
+                child = posixpath.normpath(posixpath.join(here, path.group(1)))
+            else:
+                child = posixpath.join(own, name + ".rs")
+                if not os.path.isfile(os.path.join(src, child)):
+                    child = posixpath.join(own, name, "mod.rs")
+            walk(child, f"{modpath}::{name}" if modpath else name)
+
+    walk("lib.rs", "")
+    return out
+
+
+def changed_test_filters(paths, modules=None):
+    """T-5781: the test-name filters for the changed sim/ files: each .rs file's module (`M::`: its inline tests and the
+    test files it declares) and the module of every `<its name>_tests.rs`, wherever that is declared (most under
+    track::wasm::tests). None when a change may reach every test or can't be placed (lib.rs, Cargo.toml, build.rs, a
+    non-Rust file the tests may read, a file no `mod` declares such as a deleted one) or git failed: the full suite then.
+    A module's dependents are not followed; the landing's full run catches what this misses."""
+    if paths is None:
+        return None
+    out = set()
+    for raw in paths:
+        p = raw.strip().replace("\\", "/")
+        if not p.startswith("trainworld/sim/") or p.startswith("trainworld/sim/src/bin/"):
+            continue   # the bins have no lib tests; `check` compiles them
+        if not (p.startswith("trainworld/sim/src/") and p.endswith(".rs")):
+            return None
+        if modules is None:
+            modules = sim_modules()
+        rel = p[len("trainworld/sim/src/"):]
+        if not modules.get(rel):
+            return None
+        tests = posixpath.basename(rel)[:-3] + "_tests.rs"
+        out.add(modules[rel] + "::")
+        out.update(m + "::" for f, m in modules.items() if posixpath.basename(f) == tests)
+    if not all(_TEST_NAME.fullmatch(f) for f in out):
+        return None
+    return sorted(out)
 
 
 def _test_name(a):
@@ -792,7 +843,7 @@ def _test_name(a):
 
 def parse_test_opts(argv):
     """Parse `agent_cargo.py test` options; returns (force_demand, verbose, cargo_args, harness_args) or raises ValueError.
-    cargo_args/harness_args are empty only for the full suite; anything else is a filtered run that never stamps tw-sim-tested."""
+    A run with test names or --lib runs those; without, test_plan picks the tests (--full is main's, like --force)."""
     force_demand = False
     verbose = False
     cargo_args = []
@@ -829,6 +880,19 @@ def parse_test_opts(argv):
         else:
             harness.append(_test_name(a))
     return force_demand, verbose, cargo_args, harness
+
+
+def test_plan(full, cargo_args, harness, changed):
+    """(key, harness, full suite?) for a test run: names given -> those; --full, or a change that reaches every test ->
+    the whole suite; else the changed modules' tests (key "(changed)", so its reruns count as one in rerun_gate)."""
+    if [a for a in harness if a not in _HARNESS_FLAGS] or cargo_args:
+        if full:
+            raise ValueError("--full runs every test: give it no test names or --lib")
+        return run_key(harness), harness, False
+    filters = None if full else changed_test_filters(changed)
+    if filters is None:
+        return "(full)", harness, True
+    return "(changed)", (harness + filters) if filters else None, False   # None: no test module changed, nothing to run
 
 
 def parse_test_args(argv):
@@ -1350,7 +1414,7 @@ def main(argv=None):
     except ValueError as e:
         print(str(e), file=sys.stderr)
         sys.exit(2)
-    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "tested", "checked", "warm-seed"):
+    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "checked", "warm-seed"):
         sys.exit(__doc__)
     if tree_name is not None:
         try:
@@ -1366,8 +1430,6 @@ def main(argv=None):
             print(f"refused in a worker run: {why}", file=sys.stderr)
             sys.exit(2)
     win_pin.pin_self()
-    if cmd == "tested":
-        sys.exit(tested())
     if cmd == "checked":
         sys.exit(checked())
     if cmd == "warm-seed":
@@ -1375,17 +1437,26 @@ def main(argv=None):
     force_demand = False
     verbose = False
     cargo_args, harness = [], []
+    tested_on = None
     if cmd == "test":
         force = "--force" in rest
         if force and twpaths.worker_run():
             print("--force is the orchestrator's; a worker reports the blocker instead", file=sys.stderr)
             sys.exit(2)
         try:
-            force_demand, verbose, cargo_args, harness = parse_test_opts([a for a in rest if a != "--force"])
+            force_demand, verbose, cargo_args, harness = parse_test_opts([a for a in rest if a not in ("--force", "--full")])
+            key, harness, full = test_plan("--full" in rest, cargo_args, harness, sim_changed_files())
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-        key = run_key(harness)
+        if full:
+            # before the run: sim/ edited while it runs leaves a stamp that no longer matches
+            tested_on = sim_tree()
+            if tested_on and stamp_matches(TESTED, tested_on):
+                print("the full Rust tests (and the compile check before them) already passed on this sim/: not run again")
+                sys.exit(0)
+        elif key == "(changed)":
+            print("the tests of the modules this tree changed (the landing runs them all; --full here runs them all too)")
         _, refusal = rerun_gate(key, force)
         if refusal:
             log_run(runs_log(), key, None, 0.0, refused=True)
@@ -1414,6 +1485,9 @@ def main(argv=None):
             print("compile errors (above): no test was built or run", file=sys.stderr)
         if rc or cmd == "check":
             sys.exit(rc)
+        if harness is None:
+            print("no sim/src module changed against master: no test to run (--full runs them all)")
+            sys.exit(0)
     name = "rust-" + os.path.basename(TREE)
     jobs = claim(name)
     win_pin.pin_claimed(jobs)
@@ -1422,9 +1496,6 @@ def main(argv=None):
     rc = 0
     try:
         if cmd == "test":
-            filtered = bool(cargo_args or harness)
-            # before the run: sim/ edited while it runs leaves a stamp that no longer matches
-            tested_on = None if filtered else sim_tree()
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
@@ -1462,8 +1533,8 @@ def main(argv=None):
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
             all_failed = sorted(set(_FAILED_TEST.findall(combined)))
             failed = all_failed[:20]
-            log_run(runs_log(), run_key(harness), rc, time.time() - t0, failed)
-            rec = {"t": time.time(), "at": _iso_now(), "key": run_key(harness), "exit": rc, "failed_n": len(all_failed),
+            log_run(runs_log(), key, rc, time.time() - t0, failed)
+            rec = {"t": time.time(), "at": _iso_now(), "key": key, "exit": rc, "failed_n": len(all_failed),
                    "failed": all_failed[:100], "run": os.environ.get("TW_WORKER_RUN", "")}
             text = notes_text()
             if text is not None:
@@ -1472,9 +1543,7 @@ def main(argv=None):
             ahead = note_refusal(entries + [rec], text)
             if ahead:
                 print("Note: " + ahead.replace("Not run: ", "", 1))
-            if rc == 0 and filtered:
-                print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
-            elif rc == 0:
+            if rc == 0 and full:
                 if tested_on:
                     write_stamp(TESTED, tested_on)
                 else:

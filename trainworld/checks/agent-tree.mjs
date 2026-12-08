@@ -17,16 +17,15 @@
 //   node trainworld/checks/agent-tree.mjs park [--dry-run]   deletes sim/target of trees with no live agent and nothing written for 6 h (the next agent_cargo.py run re-seeds)
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //
-// T-5045: before anything changes, a tree with sim/ work must have passed agent_cargo.py test on that sim/ (the stamp is in the tree's git dir;
-// agent_cargo.py tested says whether); --skip-checks skips it.
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; a report, never a blocker: TW_NO_BOOT_SMOKE=1 skips it), ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
+// files, the pipeline's unit tests for pipeline/, for sim/ the compile check and the full Rust tests (T-4996, T-5781: agent_cargo.py test --full, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
-// (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
+// (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails
+// (taking the modules a landing just built in its tree from that same sim/, T-5780). A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
 // only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
 // holds the other; any other conflict stops: decide it in the tree, git add, continue <name>, finish again. Merge commits on the
@@ -601,9 +600,12 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
   const root = path.join(dir, 'trainworld');
   const steps = [];
   // T-4996: two trees that each compile alone can break master together (a field one added to a struct the other builds in a new
-  // file, 2026-11-30: T-4775 and T-3971), and tw holds what this tree changes against the master it was rebased onto. cargo check, in
-  // the tree's own target folder: no code generation, and incremental after the first run.
-  if (touched('sim')) steps.push(['cargo', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'check', '--message-format', 'short'], root]);
+  // file, 2026-11-30: T-4775 and T-3971), and tw holds what this tree changes against the master it was rebased onto. T-5781: a
+  // worker runs only its changed modules' tests, so this is the one full run: the compile check, then every test, on the rebased
+  // sim/, in the tree's own target folder (warm from the worker's runs; a folder shared with another tree takes one tree's sources
+  // as built by another, T-4121). It is skipped when the full suite already passed on this very sim/ (a retry after master moved).
+  // --force: the worker's rerun limits are not the landing's.
+  if (touched('sim')) steps.push(['rust tests', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'test', '--full', '--force'], root]);
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
   // T-5133: headless WebGL boot smoke when shader/map/UI/entry files changed. A report only: every failure it ever found at
   // a landing was the machine's, gone on the next try.
@@ -633,7 +635,8 @@ function quickChecks(dir, into = 'master', { bootSmoke = true, gate = null } = {
     if (r.error || r.status !== 0) {
       let all = r.error ? [String(r.error.message)] : `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
       if (label === 'boot-smoke') { done.push(`boot-smoke FAILED ${secs} s, landing anyway: ${all.at(-1)}`); continue; }
-      if (label === 'cargo') all = [...all.filter((l) => /\berror\b/.test(l)).slice(0, 37), ...all.slice(-3)];   // the short format lists warnings too
+      // the compile errors among the warnings, or the failing tests' panics and names (summarize_test_output keeps those)
+      if (label === 'rust tests') all = [...all.filter((l) => /\berror\b|panicked|^ {4}\S+::\S+$/.test(l)).slice(0, 37), ...all.slice(-3)];
       const out = all.slice(-40).join('\n');
       throw new Error(`the ${label} check failed, so nothing was landed or changed:\n${out}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
     }
@@ -723,9 +726,7 @@ function inProgress(dir, action = 'land') {
 const mergesOnBranch = (dir) => Number(git(dir, 'rev-list', '--merges', '--count', `${git(dir, 'merge-base', 'master', 'HEAD')}..HEAD`));
 
 // What a landing would take, or why it would refuse; changes nothing (the dry runs call it as is, landTree after restoreGameJson).
-// T-5045: a tree with sim/ work lands only after agent_cargo.py test passed on that sim/ (the quick check below is a compile; twice on
-// 2026-11-30 an agent's last full run predated its last change). The stamp is the hash of sim/ the passing run started from.
-function preflight(dir, skip = [], skipChecks = false) {
+function preflight(dir, skip = []) {
   const p = inProgress(dir);
   if (p) return { error: p };
   const drop = new Set([...copiedUnedited(dir), ...skip]);
@@ -734,13 +735,6 @@ function preflight(dir, skip = [], skipChecks = false) {
   const own = tw.filter((f) => !drop.has(f));
   const blockers = mainBlockers(own, maps);
   if (blockers.length) return { error: blockerMessage(blockers, maps) };
-  const cargoPy = path.join(dir, 'trainworld', 'tools', 'agent_cargo.py');
-  // a tree made before this check has an agent_cargo.py that writes no stamp: it lands as before, and the check starts once it is rebased
-  const stamps = fs.existsSync(cargoPy) && fs.readFileSync(cargoPy, 'utf8').includes('tw-sim-tested');
-  if (!skipChecks && stamps && own.some((f) => f.startsWith('trainworld/sim/'))) {
-    const t = spawnSync(pythonExe(), [cargoPy, 'tested'], { cwd: dir, encoding: 'utf8', windowsHide: true });
-    if (t.status !== 0) return { error: `nothing was landed or changed: ${(t.stdout || t.stderr || 'agent_cargo.py tested failed').trim()}` };
-  }
   if (own.length) return { tw: own };
   const ahead = Number(git(dir, 'rev-list', '--count', 'master..HEAD'));
   if (ahead) return { error: `nothing to land: the branch's ${ahead} commit(s) change nothing against master (their work is on master already)` };
@@ -769,13 +763,16 @@ function mainWasmFresh(ref = 'master') {
   return newest > Number(git(maps, 'log', '-1', '--format=%ct', ref, '--', 'trainworld/sim')) * 1000;
 }
 // A landing that takes the main tree's bindings for its typecheck: it changes app/ and its sim/ is master's.
-function treeWasmFresh(dir) {
-  try { return fs.readFileSync(path.join(treeWasmDir(dir), WASM_STAMP), 'utf8').trim() === simAt(dir, 'HEAD'); } catch { return false; }
-}
+const treeWasmSim = (dir) => { try { return fs.readFileSync(path.join(treeWasmDir(dir), WASM_STAMP), 'utf8').trim(); } catch { return null; } };
+const treeWasmFresh = (dir) => treeWasmSim(dir) === simAt(dir, 'HEAD');
+// T-5780: tree folder -> when this process's rebuild of its bindings started; a module file written since came from that build,
+// and so from the sim/ in the tree's stamp (rebuildWasm takes it instead of building the same sim/ again).
+const treeBuilds = new Map();
 // agent_cargo.py claims its cores in the ledger like any agent's build, and waits at the cap.
 function rebuildTreeWasm(dir) {
   say("the tree's WASM bindings are older than the sim/ it now sits on: rebuilding them (agent_cargo.py wasm)");
   const t0 = Date.now();
+  treeBuilds.set(dir, t0);
   try { run(pythonExe(), [path.join(dir, 'trainworld', 'tools', 'agent_cargo.py'), 'wasm'], { cwd: dir, windowsHide: true }); } catch (e) {
     throw new Error(`the tree's WASM rebuild (agent_cargo.py wasm) failed: ${e.message.split('\n').slice(0, 12).join('\n')}`);
   }
@@ -871,7 +868,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   { const p = inProgress(dir); if (p) fail(p); }
   restoreGameJson(dir);
-  const pre = preflight(dir, skip, skipChecks);
+  const pre = preflight(dir, skip);
   if (pre.error) fail(pre.error);
   const tw = pre.tw;
   const mainWasm = wantsMainWasm(tw, skipChecks);
@@ -1068,13 +1065,28 @@ function runLandingRound(items, { names, pollMs = 3000, onTree }) {
 // Agents' pages in the main tree load its WASM bindings, which a landed Rust change leaves stale
 // (three agents hit "set_part is not a function" after T-1543, 2026-10-27). T-5762: those readers need it correct, not fast,
 // so it is the light agent profile (minutes, not 10-25); what times or ships the game builds full (tools/snap_wasm.py).
+// T-5780: each module is built once per sim/: one this process's landing just built in its tree (agent_cargo.py wasm runs the
+// same npm scripts) from the sim/ master now has is copied in, and only the others are built here.
+const WASM_MODULES = ['track', 'demand'];
 function rebuildWasm() {
-  say('Rust changed: rebuilding the WASM in the main tree, light (npm run wasm:agent)');
-  const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
-  run('npm', ['run', 'wasm:agent', '--prefix', path.join(maps, 'trainworld', 'app')], {
-    shell: true,
-    env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
-  });
+  const sim = simAt(maps, 'master');
+  const [src, t0] = [...treeBuilds].find(([d]) => sim && treeWasmSim(d) === sim) ?? [];
+  const builtThere = (m) => !!src && (fs.statSync(path.join(treeWasmDir(src), m, 'sim_bg.wasm'), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= t0;
+  const take = WASM_MODULES.filter(builtThere), build = WASM_MODULES.filter((m) => !builtThere(m));
+  for (const m of take) fs.cpSync(path.join(treeWasmDir(src), m), path.join(treeWasmDir(maps), m), { recursive: true, force: true });
+  // the corridor file is keyed by the main tree's market rows, so it is made here, as wasm:agent:demand does after its build
+  if (take.includes('demand')) run(process.execPath, [path.join(maps, 'trainworld', 'tools', 'corridor_file.mjs')], { cwd: maps, windowsHide: true });
+  if (build.length) {
+    const script = build.length === WASM_MODULES.length ? 'wasm:agent' : `wasm:agent:${build[0]}`;
+    say(`Rust changed: rebuilding the WASM in the main tree, light (npm run ${script})`);
+    const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
+    run('npm', ['run', script, '--prefix', path.join(maps, 'trainworld', 'app')], {
+      shell: true,
+      windowsHide: true,
+      env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
+    });
+  }
+  return take.length ? `took ${take.join(' and ')} from ${path.basename(src)}'s landing build of this sim/${build.length ? `, rebuilt ${build.join(' and ')}` : ''}` : 'rebuilt';
 }
 
 // T-4881, T-5375: the main tree's WASM is rebuilt outside landing.lock, so a landing that needs no WASM never waits for a rebuild.
@@ -1148,12 +1160,12 @@ function payWasm(pollMs = 3000, rebuildFn = rebuildWasm) {
     // read before the build: a later commit's sim/ that the build happens to take in still gets its own turn
     const sim = simAt(maps, 'master');
     if (sim && readStamp()?.sim === sim) return "already built for master's sim/ by the rebuild ahead: skipped";
-    rebuildFn();
+    const how = rebuildFn() || 'rebuilt';
     if (sim) {
       fs.writeFileSync(`${wasmStamp}.part`, JSON.stringify({ sim, commit: git(maps, 'rev-parse', '--short', 'master'), at: new Date().toISOString() }));
       fs.renameSync(`${wasmStamp}.part`, wasmStamp);
     }
-    return 'rebuilt';
+    return how;
   } finally { dropMarker(); }
 }
 
@@ -1378,7 +1390,7 @@ function finishRound(specs) {
           line(s, 1, fresh || parked ? `changelog: ${fresh + parked} item(s) parked, moved to the main tree once master has the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}` : 'changelog: tree untouched');
         }
         step = 2;
-        const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : [], s.skipChecks);
+        const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
         if (pre.error) throw new Error(pre.error);
         for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; the other tree meets it when it lands`); warn(`overlap: ${w}`); }
         if (dry) {
@@ -1624,7 +1636,7 @@ if (cmd === 'new') {
   }
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   if (dry) {
-    const pre = preflight(dir, [], skipChecks);
+    const pre = preflight(dir);
     if (pre.error) fail(pre.error);
     if (!skipChecks) { try { console.log(`${quickChecks(dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
     const nm = mergesOnBranch(dir);
@@ -1635,7 +1647,7 @@ if (cmd === 'new') {
     console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work${wikiDry}`);
     process.exit(0);
   }
-  const pre = preflight(dir, [], skipChecks);
+  const pre = preflight(dir);
   runLandingRound([name], {
     names: [name],
     onTree: (_n, { acquireLanding }) => {

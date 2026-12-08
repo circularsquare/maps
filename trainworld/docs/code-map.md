@@ -6,7 +6,7 @@ For the big picture, read `docs/code-tour.md`.
 ## sim/: the Rust crate
 
 WASM: `npm run wasm --prefix app` (in a tree: `python trainworld/tools/agent_cargo.py wasm`).
-Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`). Tests sit beside their module (`*_tests.rs`, `tests.rs`, `wasm/tests/*_tests.rs`); ready-made track scenes for them: `docs/test-scenes.md`.
+Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`: in a tree, the tests of the modules it changed; `--full` and the landing run them all). Tests sit beside their module (`*_tests.rs`, `tests.rs`, `wasm/tests/*_tests.rs`); ready-made track scenes for them: `docs/test-scenes.md`.
 
 - `src/lib.rs`: crate root and features (`demand`, `diagram`)
 - `src/heap.rs`: wasm32 dlmalloc allocator
