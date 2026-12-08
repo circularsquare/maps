@@ -67,7 +67,7 @@ def pack_base(city):
     out = dict(H=np.bincount(zone, weights=home, minlength=nz), J=np.bincount(zone, weights=work, minlength=nz),
                gx=a["zone_gx"].astype(np.int32), gy=a["zone_gy"].astype(np.int32),
                zm=np.float64(g["zone_m"]), intra=np.float64(g.get("intrazonal_km", 1.04)),
-               pop=np.float64(h["totals"]["pop"]), own=np.array([g["decay_pow"], g["decay_km"]], np.float64))
+               pop=np.float64(h["totals"]["pop"]), own=np.array([g["decay_pow"], g.get("decay_km_base", g["decay_km"])], np.float64))
     return out, dict(zone=zone, home=home, work=work, lat=lat, lon=lon, jobs=a["jobs"].astype(np.float64))
 
 

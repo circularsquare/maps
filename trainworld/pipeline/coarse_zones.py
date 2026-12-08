@@ -41,7 +41,7 @@ def coarsen(city, under=UNDER, packs=None):
     decay_pow = g.get("decay_pow", 0.0) if g["decay"] == "pow_exp" else 0.0
     try:
         simbin.run(read_pack.ROOT, "pack_gravity", [
-            pack_json, pack_json, "--zone-m", str(g["zone_m"]), "--decay-km", str(g["decay_km"]), "--decay-pow", str(decay_pow),
+            pack_json, pack_json, "--zone-m", str(g["zone_m"]), "--decay-km", str(g.get("decay_km_base", g["decay_km"])), "--decay-pow", str(decay_pow),
             "--border-factor", str(g.get("border_factor", 1.0)), "--coarse", str(under), "--ends", ends_path])
     finally:
         os.remove(ends_path)

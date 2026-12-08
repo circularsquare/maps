@@ -89,6 +89,9 @@ fn main() {
     let [inp, out] = <[String; 2]>::try_from(pos).expect("usage: pack_gravity IN.json OUT.json [--zone-m M] [--decay-km K] [--decay-pow A] [--decay-flat-km D] [--tol T]");
     let (header, bin) = pack::load_raw(&inp).unwrap_or_else(|e| panic!("{e}"));
     let city = pack::parse(&header, &bin).unwrap_or_else(|e| panic!("{e}"));
+    // T-5548: its decay_km has a joint solve's far end in it, which this solve would keep as the base
+    let hv: serde_json::Value = serde_json::from_str(&header).unwrap();
+    assert!(hv["gravity"]["decay_km_base"].is_null() || given.iter().any(|g| g == "--decay-km"), "{inp}: its decay_km holds a far end (gravity.decay_km_base); give --decay-km");
     let t0 = now_ms();
     let mut z = if keep_zones {
         assert!(coarse.is_none(), "--keep-zones keeps the pack's blocks: no --coarse");
