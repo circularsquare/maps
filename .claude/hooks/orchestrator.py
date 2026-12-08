@@ -7,7 +7,8 @@
                    session reply again, and that reply buries its last message to Anita): it is held in the state dir and
                    given at the next PostToolUse or UserPromptSubmit (T-4563)
     prompt         (UserPromptSubmit) gives a held note, if any
-    agent-guard    stops a handed-over orchestrator from starting new agents
+    agent-guard    refuses the Agent tool to trainworld's orchestrators (helpers start through claude_audit.py),
+                   and stops a handed-over orchestrator of any project from starting new agents
     post           (PostToolUse) the read-code reminder, and a
                    subagent's one note when its context passes 400k (T-4600)
     code-guard     (PreToolUse on edits and shell) refuses an orchestrator's edits to code under
@@ -470,10 +471,30 @@ def code_guard(data):
     }}))
 
 
+TRAINWORLD_HANDOFFS = [MAPS / "trainworld" / "notes" / n for n in ("handoff.md", "handoff-world.md")]
+
+
 def agent_guard(data):
     sid = data.get("session_id", "")
     desc = ((data.get("tool_input") or {}).get("description") or "").strip().lower()
-    if not sid or desc.startswith("in-flight"):
+    if not sid:
+        return
+    for path in TRAINWORLD_HANDOFFS:
+        try:
+            m = re.search(r"^Orchestrator:(.*)$", path.read_text(encoding="utf-8", errors="replace"), re.M)
+        except OSError:
+            continue
+        if m and sid in m.group(1):
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason":
+                    "An orchestrator's helpers start only through the read-only audit tools (her 12-08): "
+                    "claude_audit.py --out <file>, or gemini_audit.py. Work that builds, runs the game, measures "
+                    "or deletes is a board worker: claude_agent.py or gemini_agent.py in its own tree.",
+            }}))
+            return
+    if desc.startswith("in-flight"):
         return
     for project, path, orch, prev, _ in handoffs():
         if sid in prev and sid not in orch:
