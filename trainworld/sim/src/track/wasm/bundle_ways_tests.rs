@@ -153,7 +153,7 @@ fn t4775_stations_and_junctions_change_no_way() {
     for rh in [true, false] {
         let (mut a, [_, x, m, ..], q) = quad(rh);
         let fed = a.w.net.slot_ways(q);
-        assert_eq!(a.add_station(3, q, 1000.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, q, 3000.0, 0.0, 200, "Q".into()), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(q), fed, "rh {rh}: a station on it");
         assert_eq!(a.add_route(&ends(at_node(&a, m), free(5000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(q), fed, "rh {rh}: a branch at its end");

@@ -212,7 +212,10 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   let trying: Exclude<Snap, { kind: "free" }> | null = null;
   const shown = ahead(box ? { stations: [box] } : {}, { tries: true, atWord: (laid) => { const b = laid >= 0 && trying ? placedBox(tk, trying) : null; return b ? { stations: [b] } : null; } });
   let tried = 0;
-  const tries = [...(v?.ok && v.spot && !v.held ? [v.spot] : []), ...tk.alts];
+  // T-5787: only try a worker-confirmed spot ahead of `tk.alts`, never an unconfirmed layout guess (`tk.guess`),
+  // so the sim alone decides whether a click near a joint fits before `roomSnap` slides a refusal.
+  const confirmed = tk.answer && tk.answer === v && v.ok && v.spot && !v.held ? v.spot : null;
+  const tries = [...(confirmed ? [confirmed] : []), ...tk.alts];
   // T-4214: sent at once, its name after it (`nameLater`)
   const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
   const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py, first));

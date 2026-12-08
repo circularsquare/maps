@@ -127,8 +127,8 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   }
   // T-3560, T-4400, T-4407: hidden track (blueprint hidden, wholly on hidden levels, or of a hidden kind) is no snap target
   const offEdges = hidden.levels || hidden.modes || hidden.blueprints ? new Set(w.edges.filter(edgeOff).map((e) => e.id)) : null;
-  // each edge's nearest point within reach, px squared
-  const near: { d: number; hit: Snap }[] = [];
+  // each edge's nearest point within reach, px (width counts across the track, not past its ends)
+  const near: { d: number; raw: number; pastEnd: number; hit: Snap }[] = [];
   const tramOnly = station && !tk.autoProbe ? stationOnTram.peek() : null, tramOf = station ? tramEdgeSet(tk, w) : null, buswayOf = station ? buswayEdgeSet(tk, w) : null;
   for (const { edge, pts, ks } of nearEdges ?? [...n.edgePts].map(([edge, pts]) => ({ edge, pts, ks: null }))) {
     if (offEdges?.has(edge)) continue;
@@ -138,7 +138,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     if (buswayOf?.has(edge)) continue;
     const outerPx = (wide?.byEdge.get(edge) ?? 0) * mPx;
     const er = doubleIds?.has(edge) ? Math.max(laneReach, edgePx + outerPx) : edgePx + outerPx;
-    let eb = er * er, eh: Snap | null = null;
+    let eb = er * er, bd = er, pastEnd = 0, eh: Snap | null = null;
     for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
       const [x0, y0] = tk.screen(pts[k], pts[k + 1]);
       const [x1, y1] = tk.screen(pts[k + 3], pts[k + 4]);
@@ -148,10 +148,19 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       if (d < eb) {
         eb = d;
         eh = { kind: "edge", edge, lx: pts[k] + (pts[k + 3] - pts[k]) * t, ly: pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t };
+        const l = l2 > 0 ? Math.sqrt(l2) : 0;
+        const u = l > 0 ? ((px - x0) * dx + (py - y0) * dy) / l : 0;
+        pastEnd = u < 0 && k === 0 ? -u : u > l && k + 6 >= pts.length ? u - l : 0;
+        if (outerPx > 0 && l > 0) {
+          const across = Math.abs((px - x0) * dy - (py - y0) * dx) / l;
+          bd = Math.hypot(pastEnd, Math.max(0, across - outerPx));
+        } else {
+          bd = Math.sqrt(d);
+        }
       }
     }
-    // (a pointer within a piece's drawn tracks is as near as one on its centre line)
-    if (eh) near.push({ d: Math.max(0, Math.sqrt(eb) - outerPx), hit: eh });
+    // (a pointer within a piece's drawn tracks is as near as one on its centre line, never past its ends)
+    if (eh) near.push({ d: bd, raw: Math.sqrt(eb), pastEnd, hit: eh });
   }
   if (!near.length) {
     if (station && !tk.noSnap) {
@@ -177,7 +186,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       const xa = isXo(a.hit) ? 1 : 0, xb = isXo(b.hit) ? 1 : 0;
       if (xa !== xb) return xa - xb;
     }
-    return dd;
+    return dd || a.raw - b.raw;
   });
   if (!station) {
     if (!singleTrackDraw) return withJoin(tk, candidates[0].hit, fx, fy);
@@ -195,12 +204,14 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     }
     return { kind: "free", lx: fx, ly: fy };
   }
-  // T-469, T-671: what a click can place, in the order it is tried: the tracks within 4 px of the
-  // nearest in orderOverlapping's order, then the rest by distance
-  const close = near.filter((c) => c.d <= near[0].d + OVERLAP_PX);
+  // T-469, T-671, T-5787: what a click can place, in the order it is tried: the tracks within 4 px of the
+  // nearest in orderOverlapping's order, then the rest by distance. Leave out any piece whose hit is clamped
+  // past its end unless it is the nearest, so a neighbour across a joint never steals a click onto the joint.
+  const close = near.filter((c, i) => i === 0 || (c.d <= near[0].d + OVERLAP_PX && c.pastEnd === 0));
+  const closeSet = new Set(close);
   const spots = close.map((c) => { const h = c.hit as Extract<Snap, { kind: "edge" }>; return { edge: h.edge, frac: fractionAlong(n.edgePts.get(h.edge)!, h.lx, h.ly) }; });
   const order = close.length > 1 ? orderOverlapping(spots, tk.platFor(close[0].hit as Spot), w.edges, w.nodes, tk.lastStationTrack(), layout(tk, w)) : close.map((_, i) => i);
-  tk.alts = [...order.map((i) => close[i].hit as Spot), ...near.slice(close.length, 5).map((c) => c.hit as Spot)];
+  tk.alts = [...order.map((i) => close[i].hit as Spot), ...near.filter((c) => !closeSet.has(c)).slice(0, Math.max(0, 5 - close.length)).map((c) => c.hit as Spot)];
   return tk.alts[0];
 }
 

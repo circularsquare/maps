@@ -285,7 +285,7 @@ fn a_station_near_a_bare_end_goes_on_the_end_and_a_junction_still_refuses() {
     assert_eq!(a.w.net.node_ports[j as usize].n, 3);
     let e = edge_under(&a, 500.0, 0.0);
     assert_ne!(a.add_station(2, e, 998.0, 0.0, 100, "J".into()), 0);
-    assert!(a.issue_kinds().contains("SplitPoint"), "{}", a.issue_kinds());
+    assert!(a.issue_kinds().contains("PlatformJunction"), "{}", a.issue_kinds());
 }
 
 /// T-3690: a route ending on track within a split's 5 m of a piece's end goes where a click could put it: on a

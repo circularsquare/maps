@@ -212,7 +212,7 @@ fn a_station_on_a_stretch_with_a_ramp_leaves_the_ramp_where_it_was() {
 fn a_joint_that_cannot_be_merged_says_so() {
     // built beside blueprint, single beside double track (blueprint or built): the platform
     // reaches the joint, which stays, and the answer names it (not "a junction or another station");
-    // within 5 m of it the station goes on the joint (T-1964)
+    // T-5787: clicks within 5 m no longer jump onto the joint
     let cases: [(&str, Box<dyn Fn(&mut TrackApi, u32, u32)>, [u8; 2]); 4] = [
         ("built | blueprint", Box::new(|a, e1, _| assert_eq!(a.construct(&[e1], &[]), 0, "{}", a.issues())), [2, 2]),
         ("blueprint | built", Box::new(|a, _, e2| assert_eq!(a.construct(&[e2], &[]), 0, "{}", a.issues())), [2, 2]),
@@ -222,10 +222,9 @@ fn a_joint_that_cannot_be_merged_says_so() {
     for (what, setup, tracks) in cases {
         for (x, k) in joint_scan(&*setup, [0, 0, 0], tracks) {
             let near = (x - 1000.0).abs() < 105.0;
-            let on = (x - 1000.0).abs() < 5.0;
             // (on single track the station's passing loop runs up to the joint beside the single, its rails not lined up
             // with the double's there, so the platform is refused as at any joint that cannot be merged, 12-06)
-            match (near && !on, k.as_str()) {
+            match (near, k.as_str()) {
                 (true, "PlatformJoint") | (false, "") => {}
                 _ => panic!("{what} at {x}: {k:?}"),
             }

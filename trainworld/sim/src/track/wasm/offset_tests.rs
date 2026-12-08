@@ -2144,6 +2144,8 @@ fn t5427_overfull_joint_is_not_joinable() {
         let (h, end) = halves.iter().find_map(|&h| (0..2).find(|&k| a.w.net.end_node(h, k) == n).map(|k| (h, k as usize))).unwrap();
         assert_eq!(a.w.net.joint_joinable(h, end).is_some(), fits, "{per} records a track on each half");
         assert_eq!(a.w.unjoin_near(h, if end == 0 { 0.0 } else { a.w.net.edge_len[h as usize] }, 0.01).is_some(), fits, "{per} records");
+        // single-platform so `with_loops` does not cut the eases off into outer pieces before the joint check
+        a.set_station_one(&[500.0, 0.0]);
         assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
         assert!(!a.issue_kinds().contains("PlatformJoint"), "{per} records: {}", a.issue_kinds());
         // (by place: the station's own nodes may take the joint's id)

@@ -19,8 +19,8 @@ pub(super) struct PlannedMid {
 #[wasm_bindgen]
 impl TrackApi {
     /// A blueprint station: on an existing node (kind 1, `id`), or inside edge `id` near (x, y) (kind 2, the station
-    /// tool's, T-4037; 3 the same) as an anchor, the track left whole (a station within a split's reach of a joint or a
-    /// track end still goes on that node). Kind 4 splits the edge there instead, as stations were placed before T-4037
+    /// tool's, T-4037; 3 the same) as an anchor, the track left whole (a station within a split's reach of a bare track
+    /// end still goes on that end). Kind 4 splits the edge there instead, as stations were placed before T-4037
     /// (old saves hold such stations; tests compare the two).
     pub fn add_station(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String) -> u32 {
         self.station_at(kind, id, x, y, platform, name, false, self.old_pick())
@@ -715,8 +715,8 @@ impl TrackApi {
             // within the whole platform go first, as for a station placed on that end
             let reach = if self.bare_end_near(e, s) { st.platform as f64 + 2.0 } else { Network::platform_clear(st.platform) };
             let (more, s) = self.w.unjoin_near_after(e, s, reach, &ops).unwrap_or((vec![], s));
-            // within a split's reach of a joint that stays (unlike pieces, T-1964), or of a bare end (T-3412), on it
-            if let Some(n) = self.joint_at(e, &more, s) {
+            // within a split's reach of a bare end (T-3412), on it; near a joint stays where clicked (T-5787)
+            if let Some(n) = self.bare_end_at(e, &more, s) {
                 match anchor.then(|| self.anchor_clear_of(n, &st, pick)).flatten() {
                     Some(Ok((node, placed))) => {
                         nodes.push(node);
@@ -966,14 +966,19 @@ impl TrackApi {
         Ok((node, ops))
     }
 
-    /// `anchor_ops`' node, station and lines. The node goes where a split would put its node (`split_plan`: a piece
-    /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Its platforms are `want`
+    /// `anchor_ops`' node, station and lines. The node sits at the clicked chainage `s` (rounded to 1 mm, no boundary
+    /// snap, T-5787; `check_anchor` validates clearance, joints, junctions and ramps). Its platforms are `want`
     /// (from `pick_plan`, updated to `mid`), or planned on `e` via `pick_plan` where `want` is None (`free_station`,
     /// `anchor_clear_of`).
     fn anchor_plan(&self, e: u32, s: f64, st: &StationData, prior: &[Op], pick: Pick, want: Option<&[PlatformAt]>) -> Result<(NodeData, StationData, Vec<Op>), Issue> {
         let net = &self.w.net;
-        let (nd, _, _) = net.split_plan(e, s)?;
-        let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
+        if !net.edge_ok(e) {
+            return Err(Issue::NoSuchEdge { edge: e });
+        }
+        let mid = (s.clamp(0.0, net.edge_len[e as usize]) * 1000.0).round() / 1000.0;
+        let (x, y, _) = geom::pos_at(net.edge_pieces(e), mid);
+        let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(e), mid));
+        let nd = NodeData { x: crate::track::params::quant(x), y: crate::track::params::quant(y), level, flying: false };
         let plats = match want {
             Some(plats) => plats.iter().map(|p| p.at_mid(mid)).collect(),
             None => {
@@ -1070,10 +1075,10 @@ impl TrackApi {
         self.w.net.spread_push_at(e, key, s, exclude)
     }
 
-    /// The joint a station at chainage `s` of edge `e` goes on (T-1964): one within a split's 5 m
-    /// of the edge's end, after `joins` (`unjoin_near`'s ops, which may have made `e` longer), where
-    /// two pieces meet that could not be joined, or the track ends (T-3412; a junction stays refused).
-    fn joint_at(&self, e: u32, joins: &[Op], s: f64) -> Option<u32> {
+    /// The bare end a station at chainage `s` of edge `e` goes on (T-3412): a loose track end within 5 m of the edge's
+    /// end after `joins` (`unjoin_near`'s ops, which may have made `e` longer). Plain joints and junctions never pull
+    /// the click (T-5787).
+    fn bare_end_at(&self, e: u32, joins: &[Op], s: f64) -> Option<u32> {
         let net = &self.w.net;
         let (mut a, mut b, mut len) = (net.edge_a[e as usize], net.edge_b[e as usize], net.edge_len[e as usize]);
         for op in joins {
@@ -1085,8 +1090,7 @@ impl TrackApi {
         }
         let n = if s < 5.0 { a } else if s > len - 5.0 { b } else { return None };
         let p = &net.node_ports[n as usize];
-        let bare = p.n == 1 && a != b;
-        ((p.n == 2 && p.side[0] != p.side[1]) || bare).then_some(n).filter(|&n| net.platform_len(n) == 0)
+        (p.n == 1 && a != b && net.platform_len(n) == 0).then_some(n)
     }
 
     /// T-3412: chainage `s` of edge `e` is within a split's 5 m of a bare end of track (no other piece, no station).
