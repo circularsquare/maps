@@ -463,7 +463,7 @@ impl TrackWorld {
             }
             d.sync_views(net);
             // (a loop, or a line whose places close no cycle here, is routed stop to stop as before)
-            let back = if net.loop_kind(&d.stops, &d.path) == crate::track::net::LoopKind::None { crate::track::net::CycleInput::on_track(net, l, &mut d) } else { None };
+            let back = if !crate::track::net::stops_closed(&d.stops) { crate::track::net::CycleInput::on_track(net, l, &mut d) } else { None };
             if back.is_none() {
                 let Ok(path) = net.route_hops_t(&d.stops, d.rules(l), net.stops_tram(&d.stops)) else { continue };
                 d.path = path;

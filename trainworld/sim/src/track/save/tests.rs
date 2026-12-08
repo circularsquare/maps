@@ -25,7 +25,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).unwrap();
     encode(&net)
 }
 
@@ -223,7 +223,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
     let l = net.alloc_line();
     let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
     net.line_picks[l as usize] = vec![(2, 7)];
@@ -2062,4 +2062,95 @@ fn t5656_old_compass_faces_load_onto_their_pieces() {
         assert_eq!(unread, 0);
         assert_eq!(faces(&TrackWorld::loaded(back, false).net), outward, "level {level}");
     }
+}
+
+/// T-5729: a balloon loop's kind is stored on the line (`LineData::balloon`, `LBL1`), never worked out again from its
+/// path. On `teardrop_tail`, a balloon lap that turns on the tail behind First closes carrying straight on (not turning
+/// back at First), yet `line_loop` and `LineSvc::kind` read the stored `balloon` flag, `LBL1` round-trips it (and is
+/// omitted when no balloon exists), an older save below `BALLOON_LEVEL` fills it once from `lap_kind` on load, and
+/// `turn_end` / `open_loop` / `undo` set, clear and restore it.
+#[test]
+fn t5729_balloon_flag_stored_saved_and_migrated() {
+    use crate::track::net::{CycleRuns, LapMode, LapRules, LoopKind, TurnCosts};
+    let s = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let mut a = s.a;
+    // No balloons yet -> no LBL1 block written.
+    let empty_bytes = encode(&a.w.net);
+    assert!(!empty_bytes.windows(4).any(|w| w == b"LBL1"), "no balloon lines: no LBL1 block");
+
+    // Player act: open line turned around the loop at Mid (`turn_end`) sets balloon = true; `open_loop` clears it; `undo` restores it.
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[s.first, s.mid, s.k], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    if a.blueprint_cost() > 0.0 {
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    }
+    assert!(!a.w.net.line_balloon(id) && a.line_loop(id) == 0);
+    assert_eq!(a.turn_end(id, s.mid), 0, "{}", a.issue_text());
+    assert!(a.w.net.line_balloon(id) && a.line_loop(id) == 2 && a.w.net.line_loop(id) == LoopKind::Balloon);
+    assert_eq!(a.open_loop(id), 0, "{}", a.issue_text());
+    assert!(!a.w.net.line_balloon(id) && a.line_loop(id) == 0);
+    assert_eq!(a.undo(), 0);
+    assert!(a.w.net.line_balloon(id) && a.line_loop(id) == 2);
+
+    // Tail-turning balloon lap on a fresh `teardrop_tail` (no crossover at First): closes carrying straight on
+    // (so path-only `turns_back` is false), yet stored `balloon: true` keeps it a Balloon across save/load and an
+    // older save below BALLOON_LEVEL fills it once from `lap_kind`.
+    let s2 = crate::track::wasm::test_util::scenes::teardrop_tail();
+    let mut a = s2.a;
+    let id = a.w.net.alloc_line();
+    let stops = vec![s2.first, s2.mid, s2.k, s2.mid, s2.first];
+    let runs = CycleRuns {
+        runs: [&stops, &[]],
+        vias: [&[], &[]],
+        one_way: true,
+        tram: false,
+        line: Some(id),
+        turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+        exact: [&[], &[]],
+        fresh: &[],
+        lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+    };
+    let cy = a.w.net.route_cycle(&runs, None).expect("tail-turning balloon lap");
+    let lap = cy.runs[0].clone();
+    assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "tail-turning lap closes carrying straight on");
+    let runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], &stops, true, Some(&lap));
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([4, 2, 1]), auto: None, name: "B".into(), colour: 0, stops, path: lap, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data, vias: vec![] };
+    a.w.net.set_line(id, Some(d)).unwrap();
+    a.w.reload();
+    assert_eq!(a.w.net.line_loop(id), LoopKind::Balloon);
+    assert_eq!(a.w.svc.lines[id as usize].kind, LoopKind::Balloon);
+    // Rerouting and `cycle_cost` through `CycleInput::line` use the stored balloon flag (Balloon mode, 180 s turnaround).
+    let inp = crate::track::net::CycleInput::line(&a.w.net, id).expect("cycle input");
+    assert_eq!(inp.runs().lap.mode, LapMode::Balloon);
+    let routed = a.w.net.route_cycle(&inp.runs(), None).expect("rerouted balloon");
+    let cost = a.w.net.cycle_cost(&inp.runs(), &routed.runs).expect("cycle cost");
+    let run_s: f64 = routed.runs[0].iter().map(|&p| a.w.net.entry_time(p)).sum();
+    assert!((cost - run_s - 180.0).abs() < 1e-6, "balloon cycle_cost {cost} vs run {run_s} + 180");
+
+    let bytes = encode(&a.w.net);
+    assert!(bytes.windows(4).any(|w| w == b"LBL1"), "balloon line writes LBL1");
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.line_balloon(id) && !back.balloons_old);
+    let back_w = crate::track::world::TrackWorld::new(back);
+    assert_eq!(back_w.net.line_loop(id), LoopKind::Balloon);
+    assert_eq!(back_w.svc.lines[id as usize].kind, LoopKind::Balloon);
+    assert_eq!(encode(&back_w.net), bytes);
+
+    // Older save (below BALLOON_LEVEL, no LBL1 block): fills line_balloon once from lap_kind on load.
+    let lbl_pos = bytes.windows(4).rposition(|w| w == b"LBL1").unwrap();
+    let old_bytes = &bytes[..lbl_pos];
+    let (old_net, unread) = decode_read_at(old_bytes, BALLOON_LEVEL - 1).unwrap();
+    assert_eq!(unread, 0);
+    assert!(old_net.balloons_old && !old_net.line_balloon(id));
+    let old_w = crate::track::world::TrackWorld::new(old_net);
+    assert!(!old_w.net.balloons_old && old_w.net.line_balloon(id));
+    assert_eq!(old_w.net.line_loop(id), LoopKind::Balloon);
+    assert_eq!(old_w.svc.lines[id as usize].kind, LoopKind::Balloon);
+
+    // Pasting an older clip (below FACE_LEVEL and below BALLOON_LEVEL) fills `line_balloon` and keeps the balloon line.
+    let mut dst = crate::track::wasm::test_util::api_rich();
+    assert_eq!(dst.paste(old_bytes, FACE_LEVEL - 1), 0, "{}", dst.issue_text());
+    let pasted_balloon = (0..dst.w.net.line_count() as u32).any(|l| dst.w.net.line_ok(l) && dst.w.net.line_balloon(l));
+    assert!(pasted_balloon, "old clip paste keeps balloon flag");
 }

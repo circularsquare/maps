@@ -154,12 +154,16 @@ impl TrackApi {
             self.issues.clear();
             return 1;
         };
-        // T-5656: an older clip's faces are turned as a load turns them, which needs its pieces' shapes
-        if src.faces_old {
+        // T-5656 / T-5729: an older clip's faces are turned and/or its balloon lines filled once from `lap_kind`,
+        // both of which need its pieces derived first.
+        let need_balloons = src.balloons_old && (0..src.line_count() as u32).any(|l| src.line_ok(l) && crate::track::net::stops_closed(src.line_stops(l)));
+        if src.faces_old || need_balloons {
             src.touch_all();
             let t = src.take_touch();
             src.derive(&t);
-            src.faces_onto_pieces();
+            if src.faces_old {
+                src.faces_onto_pieces();
+            }
         }
         if src.frame_kind != self.w.net.frame_kind {
             self.issues.clear();

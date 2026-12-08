@@ -2388,6 +2388,7 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                     d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &s, d.one_way, Some(&p));
                     d.path = p;
                     super::lines::settle_on_path(net, *id, &mut d);
+                    super::lines::label_new_loop(net, *id, &mut d);
                     if !super::platforms::runs_turn_back_past_end(net, *id, &d, None) {
                         let strict = !net.cycle_lenient && !net.line_runs_once(*id) && !d.one_way && !super::closed(&d.stops) && !net.path_reversals(&d.path).is_empty();
                         let cycle = if strict { CycleInput::on_track(net, *id, &mut d) } else { None };
@@ -2400,16 +2401,11 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             let old_runs = net.line_data(*id).map(|o| o.runs).unwrap_or_default();
             let runs = CycleInput::route(net, *id, &d)?;
             let back = CycleInput::apply_runs(net, *id, &mut d, runs);
+            super::lines::label_new_loop(net, *id, &mut d);
             if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_runs, &d.runs) {
                 return None;
             }
-            let extra = if back.is_some() {
-                Some(Op::Back { id: *id, back })
-            } else if *drop_back || had_back {
-                Some(Op::Back { id: *id, back: None })
-            } else {
-                None
-            };
+            let extra = (back.is_some() || *drop_back || had_back).then(|| Op::Back { id: *id, back });
             if super::platforms::runs_turn_back_past_end(net, *id, &d, extra.as_ref()) {
                 return None;
             }

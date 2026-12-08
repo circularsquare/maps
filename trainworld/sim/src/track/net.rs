@@ -602,6 +602,9 @@ pub struct LineData {
     /// alone); otherwise both ways. Kept on an open line, which ignores it, so it carries over a
     /// close. A new bus or ferry line starts one way, a train line both ways.
     pub one_way: bool,
+    /// T-5729: whether a closed rail loop is a balloon (turns back at its first stop) rather than a circle.
+    /// Set when a player's act makes the loop; cleared on open, bus and ferry lines. Saved in `LBL1`.
+    pub balloon: bool,
     /// T-2987: the player's speed limit for the line's trains, km/h; 0 none. Applies to rail lines only.
     pub limit: u16,
     /// T-3521: the line's trains on weekends (`params::WEEKEND`). Saved in `LWE1`.
@@ -626,7 +629,7 @@ pub struct LineData {
     pub vias: Vec<super::vias::Via>,
 }
 
-pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop};
+pub use crate::track::runs::{EXACT_ONLY, Pin, RunStop, Runs, exact_closed, exact_stops_has_new_dup, reclose_exact_loop, stops_closed};
 
 /// Sentinel side in `LineData::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled
 /// (`settle_ones_locked`). Kept distinct from `EXACT_ONLY` (2).
@@ -1275,6 +1278,8 @@ pub struct Network {
     /// line; set by `Op::Back` so an undo puts it back as it was.
     pub line_back: Vec<Option<RoutedBack>>,
     pub line_one_way: Vec<bool>,
+    /// T-5729: `LineData::balloon`.
+    pub line_balloon: Vec<bool>,
     pub line_limit: Vec<u16>,
     /// T-3758: `LineData::fare_dist`.
     pub line_fare_dist: Vec<bool>,
@@ -1486,6 +1491,9 @@ pub struct Network {
     /// T-5656: whether its platform faces are stored against the compass, as a save below `save::FACE_LEVEL` did,
     /// until `faces_onto_pieces` turns them once. Never saved.
     pub faces_old: bool,
+    /// T-5729: whether an older save below `save::BALLOON_LEVEL` still needs `line_balloon` filled once from
+    /// `lap_kind` on its first derive. Never saved.
+    pub balloons_old: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }
@@ -1498,6 +1506,15 @@ pub enum LoopKind {
     None,
     Circle,
     Balloon,
+}
+
+/// The `LoopKind` of `stops` given a line's stored `balloon` flag (open stops are always `LoopKind::None`).
+pub fn stops_loop_kind(stops: &[u32], balloon: bool) -> LoopKind {
+    if stops_closed(stops) {
+        if balloon { LoopKind::Balloon } else { LoopKind::Circle }
+    } else {
+        LoopKind::None
+    }
 }
 
 /// The part of a rail line's plan its trains run (T-3474, `Network::line_stretch`): stops
@@ -1697,7 +1714,7 @@ pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
 mod cycle;
-pub use cycle::{Candidate, Candidates, Cycle, CycleInput, CycleRuns, TurnCosts};
+pub use cycle::{Candidate, Candidates, Cycle, CycleInput, CycleRuns, LapMode, LapRules, TurnCosts};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 

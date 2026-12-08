@@ -1393,7 +1393,8 @@ fn with_line_data(op: Op, f: &dyn Fn(&mut LineData)) -> Op {
 /// Line `id`'s data along `stops`, at the game's starting rate.
 pub(super) fn line_data(w: &TrackWorld, stops: &[u32], id: u32, trains: Option<[u32; 3]>) -> LineData {
     let path = w.net.route(stops, crate::track::net::StopRules::NONE).expect("no route");
-    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] }
+    let balloon = w.net.lap_kind(stops, &path) == super::net::LoopKind::Balloon;
+    LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name: format!("L{id}"), colour: 0, stops: stops.to_vec(), path, tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0, cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] }
 }
 
 #[test]
@@ -1738,7 +1739,7 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     let path = w.net.line_path(l).to_vec();
     assert_eq!(w.net.path_reversals(&path).len(), 1);
     assert!(w.net.stop_reversals(&path).is_empty());
-    assert_eq!(w.net.turn_count(w.net.line_stops(l), &path), 1, "a reroute may not add one");
+    assert_eq!(w.net.turn_count(l, w.net.line_stops(l), &path), 1, "a reroute may not add one");
     let ls = &w.svc.lines[l as usize];
     assert!(ls.ok && ls.running);
     for r in 0..2 {
@@ -2375,7 +2376,7 @@ fn a_balloon_turns_back_at_its_first_stop() {
     let id = line(&mut w, &[a, m, k, m, a], [12.0, 6.0, 3.0]);
     assert!(w.net.check_line(id).is_ok());
     assert_eq!(w.net.line_loop(id), LoopKind::Balloon);
-    assert_eq!(w.net.turn_count(w.net.line_stops(id), w.net.line_path(id)), 1);
+    assert_eq!(w.net.turn_count(id, w.net.line_stops(id), w.net.line_path(id)), 1);
     let ls = &w.svc.lines[id as usize];
     assert!(ls.ok && ls.running && ls.kind == LoopKind::Balloon);
     // each run passes M twice, on the way out and back

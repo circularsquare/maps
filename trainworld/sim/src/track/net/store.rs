@@ -120,6 +120,7 @@ impl Network {
             line_only: vec![],
             line_back: vec![],
             line_one_way: vec![],
+            line_balloon: vec![],
             line_limit: vec![],
             line_fare_dist: vec![],
             line_weekend: vec![],
@@ -212,6 +213,7 @@ impl Network {
             spreads_known: true,
             ends_known: true,
             axes_old: false,
+            balloons_old: false,
             axes_turned: [0; 2],
             faces_old: false,
             move_plan: MovePlan::default(),
@@ -516,6 +518,7 @@ impl Network {
         self.line_only.push(vec![]);
         self.line_back.push(None);
         self.line_one_way.push(false);
+        self.line_balloon.push(false);
         self.line_limit.push(0);
         self.line_fare_dist.push(false);
         self.line_weekend.push(Weekend::default());
@@ -631,6 +634,7 @@ impl Network {
                 plats: self.line_plats[i].clone(),
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
+                balloon: self.line_balloon[i],
                 limit: self.line_limit[i],
                 weekend: self.line_weekend[i],
                 rows: self.line_rows[i],

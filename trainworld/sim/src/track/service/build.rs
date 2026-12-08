@@ -335,7 +335,7 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     if !net.line_only(l).is_empty() {
         ls.only = stops.iter().map(|&s| net.stop_only(l, s)).collect();
     }
-    ls.kind = net.loop_kind(stops, path);
+    ls.kind = crate::track::net::stops_loop_kind(stops, net.line_balloon(l));
     ls.one_way = net.runs_once(l, stops, path);
     ls.asymmetric = !ls.one_way && stops == net.line_stops(l) && path == net.line_path(l) && net.exact_asymmetric(l);
     // T-3348: the platforms each run stops at

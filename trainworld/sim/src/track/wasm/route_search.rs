@@ -241,7 +241,7 @@ pub(super) fn close_path(net: &Network, line: u32, memo: &mut HopMemo) -> Option
     let path = route_memo(net, &s, memo, net.line_rules(line).with_ones(&[]))?;
     let open = net.line_path(line);
     let back_over = path.len() < open.len() || path[open.len()..].iter().any(|&p| open.iter().any(|&q| path_edge(q) == path_edge(p)));
-    (!back_over && net.path_reversals(&path).len() == net.path_reversals(open).len() && net.loop_kind(&s, &path) == LoopKind::Circle).then_some(path)
+    (!back_over && net.path_reversals(&path).len() == net.path_reversals(open).len() && net.lap_kind(&s, &path) == LoopKind::Circle).then_some(path)
 }
 
 /// T-3021: a line's end turned round a loop of track: the line's new stops and path, and the stop
@@ -251,6 +251,7 @@ pub(super) struct Turn {
     pub(super) stops: Vec<u32>,
     pub(super) path: Vec<PathEntry>,
     pub(super) branch: u32,
+    pub(super) balloon: bool,
 }
 
 /// A path's node list, `path.len() + 1` nodes.
@@ -260,12 +261,12 @@ pub(super) fn nodes_of(net: &Network, path: &[PathEntry]) -> Vec<u32> {
 
 /// A rough round trip of `line` run over `stops` and `path` (track time, dwells, turnarounds; a
 /// loop one way), to compare a turn with what it replaces.
-fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[PathEntry]) -> f64 {
+fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], kind: LoopKind) -> f64 {
     let t: f64 = path.iter().map(|&p| net.entry_time(p)).sum();
     let (dwell, turn) = (net.line_dwell[line as usize] as f64, net.line_turn[line as usize] as f64);
     let n = stops.len() as f64;
     let rev = net.path_reversals(path).len() as f64 * turn;
-    match net.loop_kind(stops, path) {
+    match kind {
         LoopKind::None => 2.0 * (t + (n - 2.0).max(0.0) * dwell + rev + turn),
         LoopKind::Balloon => t + (n - 2.0) * dwell + rev + turn,
         LoopKind::Circle => t + (n - 1.0) * dwell + rev,
@@ -281,7 +282,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], way_ba
     if n < 2 || path.is_empty() {
         return None;
     }
-    let old = round_guess(net, line, stops, path);
+    let old = round_guess(net, line, stops, path, crate::track::net::stops_loop_kind(stops, net.line_balloon(line)));
     let (round, pk) = net.loop_back(path, true, path.len() + 1, old, net.line_tram(line), net.line_rules(line).line)?;
     // the turn as found: out, round the loop, back the way it came (a fresh route may turn back at a turnback instead)
     let mut found = path.to_vec();
@@ -326,7 +327,7 @@ fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo:
     let n = stops.len();
     let sn = net.stop_nodes_for(path, stops);
     let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
-    let old = round_guess(net, line, stops, path);
+    let old = round_guess(net, line, stops, path, crate::track::net::stops_loop_kind(stops, net.line_balloon(line)));
     let (round, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old, net.line_tram(line), net.line_rules(line).line)?;
     let k = sn.at[k];
     let f = (1..n).find(|&i| at[i] > k)?;
@@ -349,17 +350,16 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
     if !closed(&stops) || stops.windows(2).any(|w| w[0] == w[1]) {
         return None;
     }
-    let ok = |s: &[u32], path: &[PathEntry]| {
-        path.windows(2).all(|w| net.steps_on(w[0], w[1]))
-            && net.path_reversals(path).len() == turns
-            && net.loop_kind(s, path) != LoopKind::None
-            && round_guess(net, line, s, path) <= old
-    };
     // the closing hop may carry on round a loop at the first stop's end too; if that is too long,
     // the turn alone (a balloon) is offered
     let take = |path: Vec<PathEntry>| {
         let s = every_pass(net, &stops, &path);
-        ok(&s, &path).then_some(Turn { stops: s, path, branch })
+        let kind = net.lap_kind(&s, &path);
+        let ok = path.windows(2).all(|w| net.steps_on(w[0], w[1]))
+            && net.path_reversals(&path).len() == turns
+            && kind != LoopKind::None
+            && round_guess(net, line, &s, &path, kind) <= old;
+        ok.then_some(Turn { stops: s, path, branch, balloon: kind == LoopKind::Balloon })
     };
     let rules = net.line_rules(line).with_ones(&[]);
     route_memo(net, &stops, memo, rules).and_then(take).or_else(|| route_plain_close(net, &stops, memo, rules).and_then(take)).or_else(|| found.and_then(take))
@@ -398,7 +398,7 @@ pub(super) fn turns(net: &Network, line: u32, memo: &mut HopMemo) -> Vec<Turn> {
 /// `turns` for a line run over `stops` and `path`, each end's.
 fn turns_of(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Vec<Turn> {
     if closed(stops) {
-        return if net.loop_kind(stops, path) == LoopKind::Balloon { turn_first(net, line, stops, path, memo).into_iter().collect() } else { vec![] };
+        return if net.line_balloon(line) { turn_first(net, line, stops, path, memo).into_iter().collect() } else { vec![] };
     }
     let back: Vec<u32> = stops.iter().rev().copied().collect();
     // (the line's own return run where `path` is its run 0: run backward entry by entry, a turnback is crossed wrong way)
@@ -773,7 +773,7 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
     // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
     // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
     let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
-    let balloon = closed(old) && route_memo(net, old, memo, rules.with_ones(&[])).is_some_and(|p| net.loop_kind(old, &p) == LoopKind::Balloon);
+    let balloon = closed(old) && rules.line.is_some_and(|l| net.line_balloon(l));
     let mut tries: Vec<(u32, Vec<u32>)> = vec![];
     for &station in stations {
         tries.extend(slots.clone().rev().map(|slot| {

@@ -288,7 +288,7 @@ impl Network {
         }
         let rules = self.line_rules(l);
         let picks = self.line_picks(l);
-        let circle = self.loop_kind(stops, path) == LoopKind::Circle;
+        let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
         let fwd_stops = self.fwd_stops_of(stops, path, rules, picks);
         let turns = self.stop_reversals(path);
@@ -477,7 +477,7 @@ impl Network {
     /// round the other way as run 0 goes round (T-3835): one-way track sends it round again, or back
     /// at a station partway, which no player means by a loop.
     pub fn runs_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        self.loop_kind(stops, path) != LoopKind::None && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
+        stops_closed(stops) && !path.is_empty() && (self.line_one_way.get(l as usize).copied().unwrap_or(false) || !self.back_laps(stops, path, self.line_rules(l), self.line_picks(l)))
     }
 
     /// T-3835: a loop's return run goes round once as run 0 does: its path run backward runs, or the
@@ -502,7 +502,7 @@ impl Network {
 
     /// A loop set to run one way (T-2981), over `stops` and `path`, whatever its track allows.
     pub(super) fn set_once(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> bool {
-        self.line_one_way.get(l as usize).copied().unwrap_or(false) && self.loop_kind(stops, path) != LoopKind::None
+        self.line_one_way.get(l as usize).copied().unwrap_or(false) && stops_closed(stops) && !path.is_empty()
     }
 
     /// The path of a line's return run (T-3094): its path run backward, or where that runs against a

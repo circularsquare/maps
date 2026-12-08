@@ -1,0 +1,2 @@
+T-5729: LBL1 balloon flag on closed rail loop lines (BALLOON_LEVEL); older saves fill it once from lap_kind on load
+blocks: LBL1

@@ -307,7 +307,7 @@ impl Network {
     /// any other line.
     pub fn branch_end(&self, d: &LineData) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         let (stops, path) = (&d.stops, &d.path);
-        if !d.one_way || d.bus.is_some() || d.ferry.is_some() || self.loop_kind(stops, path) != LoopKind::Circle {
+        if !d.one_way || d.bus.is_some() || d.ferry.is_some() || d.balloon || !stops_closed(stops) || path.is_empty() || self.turns_back(*path.last().unwrap(), path[0]) {
             return None;
         }
         let [k] = self.path_reversals(path)[..] else { return None };
@@ -380,6 +380,7 @@ impl Network {
                         }
                     }
                     (d.stops, d.path) = (stops, path);
+                    d.balloon = true;
                 }
                 if d.tph.iter().chain(&d.x.tph).any(|t| !t.is_finite() || *t < 0.0) || d.dwell_s < 0.0 || d.turnaround_s < 0.0 || (d.rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(d.rows as usize))) {
                     return Err(Issue::LineSchedule { line: id });
@@ -391,7 +392,7 @@ impl Network {
                 self.claim_line(id);
                 let i = id as usize;
                 // T-3954: a kept return run goes with the plan it was routed for (`Op::Line`'s inverse keeps it)
-                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || o.runs != d.runs || d.bus.is_some() || d.ferry.is_some()) {
+                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || o.runs != d.runs || o.balloon != d.balloon || d.bus.is_some() || d.ferry.is_some()) {
                     self.line_back[i] = None;
                 }
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
@@ -431,6 +432,7 @@ impl Network {
                     d.only.iter().copied().filter(|x| super::only_valid(x.1) && all.contains(&x.0)).collect()
                 };
                 self.line_one_way[i] = d.one_way;
+                self.line_balloon[i] = is_rail && stops_closed(&d.stops) && d.balloon;
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
@@ -469,6 +471,7 @@ impl Network {
                 self.line_only[i].clear();
                 self.line_back[i] = None;
                 self.line_one_way[i] = false;
+                self.line_balloon[i] = false;
                 self.line_limit[i] = 0;
                 self.line_fare_dist[i] = false;
                 self.line_weekend[i] = Weekend::default();

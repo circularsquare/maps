@@ -1051,7 +1051,8 @@ impl Network {
         // T-5209: for a closed circle loop, seed the return run leaving `stops[0]` opposite to `path[0]` so asymmetric
         // or 2-stop loops (including those with crossover-touched tracks) route the opposite way round instead of taking
         // the shorter forward arc and failing `back_laps`.
-        if self.loop_kind(stops, path) == crate::track::net::LoopKind::Circle {
+        let balloon = rules.line.is_some_and(|l| self.line_balloon(l));
+        if crate::track::net::stops_loop_kind(stops, balloon) == crate::track::net::LoopKind::Circle {
             if let Some(side) = path.first().and_then(|&p0| self.leave_side(p0)) {
                 let fwd_revs = self.path_reversals(path).len();
                 let arr = crate::track::net::Arrived::Side(side);

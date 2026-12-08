@@ -75,6 +75,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     net.ends_known = level >= super::ENDS_LEVEL;
     net.axes_old = level < super::AXIS_LEVEL;
     net.faces_old = level < super::FACE_LEVEL;
+    net.balloons_old = level < super::BALLOON_LEVEL;
     let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
     for _ in 0..n_lines {
@@ -133,7 +134,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             None
         };
         let line_picks_saved = line_picks.clone();
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, runs: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
         // Leave `line_runs` empty until `LXS2`/`LRS1` decodes it or `migrate_runs()` derives it on load, and preserve decoded picks.
         net.line_runs[id as usize] = [vec![], vec![]];
         net.line_picks[id as usize] = line_picks_saved;
@@ -1273,6 +1274,16 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 route.size = s;
             }
         }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LBL1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            if i < n_lines {
+                net.line_balloon[i] = true;
+            }
+        }
+        net.balloons_old = false;
     }
     if !ltw_counts.is_empty() || !ltw_parent.is_empty() {
         // T-5476: fold LTW1/LTW2 twin saves back into plain whole lines and drop twin slots.

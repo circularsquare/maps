@@ -1242,6 +1242,15 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(s as u64);
         }
     }
+    // T-5729: after LBZ1, only where some live rail loop is stored as a balloon: count, then line index
+    let balloons: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| net.line_balloon[l as usize]).map(|(i, _)| i).collect();
+    if !balloons.is_empty() {
+        w.0.extend_from_slice(b"LBL1");
+        w.u(balloons.len() as u64);
+        for i in balloons {
+            w.u(i as u64);
+        }
+    }
     w.0
 }
 

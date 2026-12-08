@@ -22,6 +22,17 @@ fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[
     (h[0] != 0.0 || h[1] != 0.0).then_some(h)
 }
 
+/// T-5729 (rule F11): a stop edit that closes a previously open (or new) line, or changes a closed loop's
+/// first stop, sets its loop kind once from the routed lap. An already-closed loop keeping its first stop
+/// keeps its stored `balloon` flag.
+pub(super) fn label_new_loop(net: &Network, id: u32, d: &mut LineData) {
+    let old = if net.line_ok(id) { net.line_stops(id) } else { &[] };
+    let kept_first = crate::track::net::stops_closed(old) && old.first() == d.stops.first();
+    if !kept_first && crate::track::net::stops_closed(&d.stops) && !d.path.is_empty() {
+        d.balloon = net.lap_kind(&d.stops, &d.path) == LoopKind::Balloon;
+    }
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- lines
@@ -30,7 +41,7 @@ impl TrackApi {
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let make_data = |net: &Network, stops: Vec<u32>, path: Vec<PathEntry>, name: String| {
             let runs = crate::track::runs::autofill_with_path(net, &[vec![], vec![]], &stops, false, (!path.is_empty()).then_some(path.as_slice()));
-            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![] };
+            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, balloon: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs, vias: vec![] };
             // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
             d.x = Extra::of_high(&d);
             d
@@ -45,6 +56,7 @@ impl TrackApi {
         };
         let mut d = make_data(&self.w.net, stops, path, name);
         settle_on_path(&self.w.net, id, &mut d);
+        label_new_loop(&self.w.net, id, &mut d);
         self.run_line_or_offer(id, d, None, None, None)
     }
     /// Change a line's stops, keeping everything else; the path is found again.
@@ -94,6 +106,7 @@ impl TrackApi {
             d.runs = crate::track::runs::autofill_with_path(&self.w.net, &d.runs, &order, d.one_way, Some(&path));
             d.path = path;
             settle_on_path(&self.w.net, id, &mut d);
+            label_new_loop(&self.w.net, id, &mut d);
             return self.run_line_turnbacks_inner(id, d, None, vec![], true);
         }
         d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, stops, d.one_way);
@@ -864,6 +877,7 @@ impl TrackApi {
         d.runs = crate::track::runs::autofill(&self.w.net, &d.runs, &t.stops, true);
         d.path = t.path;
         d.one_way = true;
+        d.balloon = t.balloon;
         self.run_line_turnbacks(id, d, None)
     }
     /// T-3021: a loop line back to the open line it was made from: its stops up to where they start

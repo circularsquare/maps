@@ -396,7 +396,7 @@ impl Network {
         let Some((at, _)) = self.match_run(&nodes, stops, &turns, rules, path) else {            return Err(if turns.is_empty() { Issue::StopsOffPath { line: l } } else { Issue::LinePath { line: l } });
         };
         // T-4772 (b4): a loop arrives at its first stop on the platform it leaves from, where two or more serve that way
-        if self.loop_kind(stops, path) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
+        if stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle && !self.closes_on_track(path[0], path[path.len() - 1]) {
             return Err(Issue::LinePath { line: l });
         }
         // the return run goes round one-way track when the path back is against it (T-3094), and each
@@ -419,7 +419,7 @@ impl Network {
         }
         // an open line is one cycle, each run stepping on into the other at both ends (after the one-track
         // check, whose issue says more)
-        if let Some(b) = back.as_ref().filter(|_| !self.cycle_lenient && self.loop_kind(stops, path) == LoopKind::None) {
+        if let Some(b) = back.as_ref().filter(|_| !self.cycle_lenient && !stops_closed(stops)) {
             if !self.runs_join(path, &b.1) {
                 return Err(Issue::NoWayBack { line: l });
             }
@@ -440,7 +440,7 @@ impl Network {
     /// places run 0's stop nodes on `path`; `back` is run 1's stop nodes in its order and its path
     /// (T-3348).
     pub(super) fn check_one_track(&self, l: u32, stops: &[u32], path: &[PathEntry], at: &[usize], back: Option<(&[u32], &[PathEntry])>, rules: StopRules) -> Result<(), Issue> {
-        let circle = self.loop_kind(stops, path) == LoopKind::Circle;
+        let circle = stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Circle;
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
         let fwd = self.run_passes(path, &idx, circle);
         let rev_raw = match back {
@@ -549,28 +549,27 @@ impl Network {
             .collect()
     }
 
-    /// What kind of loop stops and a path make (T-798).
-    pub fn loop_kind(&self, stops: &[u32], path: &[PathEntry]) -> LoopKind {
-        match (stops.first(), stops.last(), path.first(), path.last()) {
-            (Some(a), Some(b), Some(&p0), Some(&p1)) if stops.len() >= 3 && a == b => {
-                if self.turns_back(p1, p0) { LoopKind::Balloon } else { LoopKind::Circle }
-            }
-            _ => LoopKind::None,
-        }
-    }
-
     /// L2: a lap over loop stops `stops` is a balloon lap when it turns back from its last
     /// entry into its first, or reverses on a stretch touching its first stop (before its first arrival at the second
     /// stop, or after its last departure from the last stop but one) anywhere but at a stop: a train turning on track
-    /// behind its first stop is ending its run there. Any other lap is a circle. Read by the full-loop router and
-    /// `cycle_cost`.
+    /// behind its first stop is ending its run there. Any other lap is a circle. Used only to fill older saves once on
+    /// load, to label a newly closed stop list (F11), and inside `LapMode::Either` / balloon search.
     pub fn lap_kind(&self, stops: &[u32], lap: &[PathEntry]) -> LoopKind {
-        let kind = self.loop_kind(stops, lap);
-        if kind != LoopKind::Circle {
-            return kind;
+        let (Some(&p0), Some(&p1)) = (lap.first(), lap.last()) else { return LoopKind::None };
+        if !stops_closed(stops) {
+            return LoopKind::None;
         }
+        if self.turns_back(p1, p0) {
+            return LoopKind::Balloon;
+        }
+        let first = stops[0];
+        let first_seen = |r: std::ops::Range<usize>| r.into_iter().any(|j| self.path_nodes(lap[j]).1 == first);
         let by_first = self.by_first_stop(stops, lap);
-        let touching = |k: usize| by_first(k) && !stops.contains(&self.path_nodes(lap[k]).0);
+        let touching = |k: usize| {
+            by_first(k)
+                && !stops.contains(&self.path_nodes(lap[k]).0)
+                && (first_seen(0..k) || first_seen(k..lap.len() - 1))
+        };
         if self.path_reversals(lap).into_iter().any(touching) { LoopKind::Balloon } else { LoopKind::Circle }
     }
 
@@ -583,13 +582,21 @@ impl Network {
         move |k| k <= first_in || k > last_out
     }
 
+    /// T-5729: whether line `l` is stored as a balloon loop.
+    pub fn line_balloon(&self, l: u32) -> bool {
+        self.line_balloon.get(l as usize).copied().unwrap_or(false)
+    }
+
     pub fn line_loop(&self, l: u32) -> LoopKind {
-        self.loop_kind(self.line_stops(l), self.line_path(l))
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
+            return LoopKind::None;
+        }
+        stops_loop_kind(self.line_stops(l), self.line_balloon(l))
     }
 
     /// Where a line's trains reverse: partway, and where a balloon loop closes.
-    pub fn turn_count(&self, stops: &[u32], path: &[PathEntry]) -> usize {
-        self.path_reversals(path).len() + (self.loop_kind(stops, path) == LoopKind::Balloon) as usize
+    pub fn turn_count(&self, l: u32, stops: &[u32], path: &[PathEntry]) -> usize {
+        self.path_reversals(path).len() + (stops_loop_kind(stops, self.line_balloon(l)) == LoopKind::Balloon) as usize
     }
 
     // ---------------------------------------------------------------- cost

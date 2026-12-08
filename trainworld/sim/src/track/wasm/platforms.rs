@@ -564,6 +564,12 @@ impl TrackApi {
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
+        // T-5729: if the edit moved a closed loop's first stop (or opened it), clear the stale balloon flag before routing
+        // so `CycleInput` does not search in Balloon mode for a different first stop; `label_new_loop` sets it once routed.
+        let old_stops = if self.w.net.line_ok(id) { self.w.net.line_stops(id) } else { &[] };
+        if !crate::track::net::stops_closed(old_stops) || old_stops.first().copied() != d.runs[0].first().map(|s| s.serves) {
+            d.balloon = false;
+        }
         if kind == EditKind::Removal {
             if mode == Commit::Dry {
                 return Ok(0);
@@ -586,7 +592,8 @@ impl TrackApi {
                     _ => {}
                 }
             }
-            if let Some(ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
+            if let Some(mut ld) = d_routed.filter(|ld| !ld.path.is_empty()) {
+                super::lines::label_new_loop(&self.w.net, id, &mut ld);
                 let r = self.run_line_turnbacks_kind(id, ld, extra_back, pre_ops.clone(), true, EditKind::Removal);
                 if r == 0 {
                     return Ok(0);
@@ -632,7 +639,8 @@ impl TrackApi {
         }
         let mut drop_back = false;
         let mut refused = None;
-        if let Some((ld, extra)) = routed_existing {
+        if let Some((mut ld, extra)) = routed_existing {
+            super::lines::label_new_loop(&self.w.net, id, &mut ld);
             drop_back = matches!(extra, Some(Op::Back { .. }));
             match mode {
                 Commit::Dry => match self.validate_line_turnbacks_dry(id, ld, extra, pre_ops.clone(), allow_dup, EditKind::Add) {
