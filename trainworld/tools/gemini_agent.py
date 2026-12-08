@@ -586,10 +586,15 @@ def run(a):
             py_commands="\n".join("    " + l for l in worker_allowlist.prompt_lines(a.tree)),
             note=(a.task + ".md") if a.task else "T-xxxx.md", report_lines=reports.REPORT_LINES)
         env = worker_env(run_dir, tree, a.game, task=a.task)
+        def on_conversation(cid):
+            state["conversation"] = cid
+            save_json(state_path, state)
+
         sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
                                    effort=a.effort or None, settings=settings_path,
                                    conversation=state.get("conversation"),
-                                   cli_log=run_dir / "agy-cli.log", env=env)
+                                   cli_log=run_dir / "agy-cli.log", env=env,
+                                   on_conversation=on_conversation)
         deadline = t0 + a.timeout * 60
         until = stop_at(t0, a.timeout)
         why = []
@@ -670,7 +675,7 @@ def run(a):
                                                                   run_dir.name),
                                        description="Gemini agent %s in tree %s%s" % (a.name, a.tree,
                                                                                      " (trial)" if a.trial else ""))
-        state.update(status=status, ended=now(), report=rec["id"], conversation=sess.conversation if sess else None)
+        state.update(status=status, ended=now(), report=rec["id"])
         save_json(state_path, state)
         release_from_board(a.name)
         say("report %s, status %s" % (rec["id"], status))

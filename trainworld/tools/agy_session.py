@@ -191,7 +191,7 @@ class Session:
     """One agy process: turn(text) sends a user message and returns that turn's result event (a dict) or None."""
 
     def __init__(self, cwd, log_path, model=None, agent=None, settings=None, effort=None, conversation=None,
-                 mode=None, cli_log=None, env=None):
+                 mode=None, cli_log=None, env=None, on_conversation=None):
         self.cmd = [find_agy(), "--input-format", "stream-json", "--output-format", "stream-json"]
         for flag, val in (("--model", model), ("--agent", agent), ("--settings", settings), ("--effort", effort),
                           ("--conversation", conversation), ("--mode", mode), ("--log-file", cli_log)):
@@ -202,6 +202,7 @@ class Session:
         self.lines = queue.Queue()
         self.proc = self.job = None
         self.conversation = conversation
+        self.on_conversation = on_conversation
         self.steps = []          # every finished tool call: {name, args, state, error}
         self.turns = 0
         self.partial = ""        # the current turn's reply so far, for a run cut off by its timeout
@@ -269,7 +270,7 @@ class Session:
                 continue
             kind = ev.get("event")
             if kind == "init":
-                self.conversation = ev.get("conversation_id") or self.conversation
+                self._set_conversation(ev.get("conversation_id"))
             elif kind == "step_update":
                 s = ev.get("step_update") or {}
                 if s.get("step_type") == "agent_response":
@@ -278,8 +279,14 @@ class Session:
             elif kind == "result":
                 self.turns += 1
                 res = ev.get("result") or {}
-                self.conversation = res.get("conversation_id") or self.conversation
+                self._set_conversation(res.get("conversation_id"))
                 return res
+
+    def _set_conversation(self, cid):
+        if cid and cid != self.conversation:
+            self.conversation = cid
+            if self.on_conversation:
+                self.on_conversation(cid)
 
     def _step(self, s):
         if s.get("step_type") != "tool" or s.get("state") not in ("DONE", "ERROR"):
