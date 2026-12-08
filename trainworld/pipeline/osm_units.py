@@ -654,8 +654,9 @@ def _geos(a, op, b):
 
 
 def _meet(a, b, op="intersection"):
-    """a op b ("intersection", "difference" or "union") of two polygonal shapes, valid."""
-    return make_valid(_geos(a, op, b))
+    """a op b ("intersection", "difference" or "union") of two polygonal shapes, valid and polygonal: GEOS can return
+    a collection with slivers as lines, which a later call refuses as mixed-dimension (T-5657: Moscow, Yekaterinburg)."""
+    return polygonal(_geos(a, op, b))
 
 def _poly_parts(g):
     return [p for x in shapely.get_parts(g) for p in shapely.get_parts(x) if p.geom_type == "Polygon" and not p.is_empty]
