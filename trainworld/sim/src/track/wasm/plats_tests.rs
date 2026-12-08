@@ -402,7 +402,6 @@ fn assert_click_meets(a: &mut TrackApi, l: u32, s: u32, (side, place, why, from,
 /// T-5199: clicking an explicit platform (exact mode OR Pick platforms) must stay on that exact side/platform
 /// (never silently snapping back onto the opposite track) or refuse / offer a crossover when unreachable.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     use crate::track::tests::{edge, node, station, world};
 

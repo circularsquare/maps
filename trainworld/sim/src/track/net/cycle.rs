@@ -88,9 +88,11 @@ impl CycleInput {
         let runs = [r0, r1];
         let vias = [0, 1].map(|r| net.hop_vias(&runs[r], &d.vias, r as u8).iter().map(|v| (v.hop_idx as usize, v.hop_via())).collect());
         let tram = net.stops_tram(&runs[0]) || net.stops_tram(&runs[1]) || net.path_tram(&d.path);
+        let mut exact = [d.runs[0].clone(), ex1];
+        crate::track::runs::share_ends(&mut exact, if is_loop { d.loop_kind } else { LoopKind::None });
         Some(CycleInput {
             vias,
-            exact: [d.runs[0].clone(), ex1],
+            exact,
             one_way,
             lap: LapRules { mode, no_partway },
             tram,
@@ -154,10 +156,12 @@ impl CycleInput {
             }
         }
         let balloon = is_loop && d.balloon();
-        let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon).map(|x| x.map(|(_, p)| p));
-        net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
-        if !runs[1].is_empty() && !balloon {
-            net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
+        if is_loop {
+            let [in0, in1] = crate::track::runs::run_ins(&d.runs, [&runs[0], &runs[1]], balloon).map(|x| x.map(|(_, p)| p));
+            net.fill_first_exact_stop(&mut d.runs[0], in0, &runs[0]);
+            if !runs[1].is_empty() && !balloon {
+                net.fill_first_exact_stop(&mut d.runs[1], in1, &runs[1]);
+            }
         }
         crate::track::runs::settle_auto(net, &mut d.runs, &runs, balloon);
         let [r0, r1] = runs;
@@ -443,10 +447,7 @@ impl<'a> Pass<'a> {
         for r in 0..if c.one_way { 1 } else { 2 } {
             for (i, &s) in c.runs[r].iter().enumerate().skip(1) {
                 layers.extend(c.vias[r].iter().filter(|v| v.0 + 1 == i && net.hop_via_live(v.1)).map(|v| Layer::Via(net.via_target(v.1))));
-                // a run's last stop is the other run's first too: a pin on either copy holds there
-                let own = c.exact[r].get(i).filter(|x| x.node == s);
-                let twin = (!circle && i + 1 == c.runs[r].len()).then(|| c.exact[1 - r].first()).flatten().filter(|x| x.node == s && x.is_pinned());
-                let at = if own.is_some_and(|o| o.is_pinned()) { own } else { twin.or(own) };
+                let at = c.exact[r].get(i).filter(|x| x.node == s);
                 let (serves, pinned, pref) = match at {
                     Some(rs) if rs.is_pinned() || (hard && rs.side < 2 && rs.place.is_some()) => (s, (rs.side < 2).then_some((rs.side, rs.place)), None),
                     Some(rs) => (rs.serves, None, (prefs && rs.side < 2).then_some((rs.side, rs.place))),

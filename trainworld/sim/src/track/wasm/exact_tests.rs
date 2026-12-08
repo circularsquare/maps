@@ -1651,7 +1651,6 @@ fn t5244_review_one_way_exact_loop_clears_return_run() {
 /// always remove any exact stop without refusing or auto-adding/auto-removing, and `add_exact_stop_after` preserves
 /// clicked `(side, place)` and allows explicit duplicates.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5263_stage3_visits_platforms_remove_and_add_after() {
     use super::draw::TEMPLATE_SIDE;
 
@@ -1697,19 +1696,17 @@ fn t5263_stage3_visits_platforms_remove_and_add_after() {
     // 4. Removing stops down to 1 stop (or unroutable) NEVER refuses, leaves line not running, and `line_visits`/`line_platforms` still reflect remaining exact_stops.
     let c_es = *t.w.net.line_runs(l)[0].last().unwrap();
     assert_eq!(t.platform_stop(l, c_es.node, c_es.side as u32, c_es.place.map_or(255, |p| p as u32)), 0, "clicking lit C removes C without refusing");
-    // Remove B from both runs too, leaving only A:
+    // Remove B (now the shared end, one stop across both runs), leaving only A:
     let b0 = t.w.net.line_runs(l)[0][1];
     assert_eq!(t.platform_stop(l, b0.node, b0.side as u32, b0.place.map_or(255, |p| p as u32)), 0);
-    let b1 = t.w.net.line_runs(l)[1][0];
-    assert_eq!(t.platform_stop(l, b1.node, b1.side as u32, b1.place.map_or(255, |p| p as u32)), 0);
     assert_eq!(t.w.net.line_runs(l)[0].len(), 1, "only A remains in run 0");
     assert!(t.w.net.line_path(l).is_empty(), "1-stop line is not running");
     assert!(!t.line_visits(l).is_empty(), "line_visits still emits stored exact_stops when not running");
     let lit_one: Vec<u32> = t.line_platforms(l).chunks_exact(6).filter(|r| r[3] == 1.0).map(|r| r[0] as u32).collect();
     assert_eq!(lit_one, vec![a], "line_platforms still lights remaining stop A");
 
-    // Undo restores all three removals cleanly.
-    for _ in 0..3 {
+    // Undo restores both removals cleanly.
+    for _ in 0..2 {
         assert_eq!(t.undo(), 0, "{}", t.issues());
     }
     assert_eq!(t.w.net.line_runs(l)[0].len(), 3);
@@ -1857,7 +1854,6 @@ fn t5393_not_running_exact_line_allows_edits() {
 /// T-5393 #3: `remove_exact_stop` never refuses even when the new terminus has no room for a turnback crossover
 /// (`NoRoomForCrossovers` in `run_line_turnbacks_inner`); it falls back cleanly to a not-running commit.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5393_exact_remove_stop_never_refuses_when_turnbacks_blocked() {
     let mut w = world();
     let e0 = node(&mut w, 0.0, 0.0, 0);
@@ -2110,7 +2106,6 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
 /// (including the Tallinn Line 4 shape: 5-stop exact line `[A, B, C_0]` / `[C_1, B_1, A]` where removing `C_0` breaks
 /// the line, and clicking unlit `C_0` must recover the 5-stop line instead of dropping `B_1`).
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
     use super::draw::TEMPLATE_SIDE;
 

@@ -351,13 +351,8 @@ fn end_twin(runs: &Runs, r: usize, idx: usize, balloon: bool) -> Option<(usize, 
 }
 
 /// Pin stop `runs[r][idx]` to `(side, place)`, and its twin where it is a shared end, so both copies stay one stop.
-/// A twin the player pinned to another platform (a split-side terminus) is its own stop and stays.
 pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, side: u8, place: Option<u8>, balloon: bool) {
-    let twin = end_twin(runs, r, idx, balloon).filter(|&(o, j)| {
-        let t = &runs[o][j];
-        t.same_plat(&runs[r][idx]) || !t.is_pinned() || t.side == ONLY
-    });
-    for (rr, i) in std::iter::once((r, idx)).chain(twin) {
+    for (rr, i) in std::iter::once((r, idx)).chain(end_twin(runs, r, idx, balloon)) {
         let s = &mut runs[rr][i];
         (s.side, s.place, s.pin) = (side, place, Pin::Pinned);
     }

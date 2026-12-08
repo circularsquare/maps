@@ -1480,7 +1480,7 @@ fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
     ld.exact = true;
     ld.runs = [
         vec![RunStop::pinned(0, 0, Some(k1_1)), RunStop::pinned(1, 0, None)],
-        vec![RunStop::pinned(1, 1, None), RunStop::pinned(0, 1, Some(k1_0))],
+        vec![RunStop::pinned(1, 0, None), RunStop::pinned(0, 0, Some(k1_1))],
     ];
     net.set_line(0, Some(ld)).unwrap();
     net.line_plats[0] = vec![(0, 0, k1_1)];
@@ -1509,6 +1509,7 @@ fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
     assert_eq!(back_faces, vec![FACE_LEFT, FACE_RIGHT], "e1 faces preserved");
     assert_eq!(back.line_plats(0).len(), 1, "LPF2 pick preserved");
     assert_eq!(back.line_runs(0)[0][0].place, Some(back.edge_recs[0].recs()[1].key), "LRS1 place preserved");
+    assert_eq!(back.line_runs(0)[1].last().unwrap().place, back.line_runs(0)[0][0].place, "shared end is one stop after reload");
     let back_bytes = encode(&back);
     assert_eq!(encode(&decode(&back_bytes).unwrap()), back_bytes, "re-encoded bytes are idempotent");
 }

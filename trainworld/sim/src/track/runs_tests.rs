@@ -107,7 +107,6 @@ fn t5416_stops_at_pick_after_add() {
 }
 
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5416_can_equals_click_and_dry_is_clean() {
     let layouts: &[(u8, bool, bool)] = &[
         (2, false, false),
@@ -342,7 +341,6 @@ fn t5416_migrated_one_way_stop_is_pinned_without_place() {
 /// B): each hover (`platform_reach`) says Ok before its click, each click adds one `line_visits` row with pin 1, an `on`
 /// circle's click takes its stop off, and Exact off turns every row's pin to 0.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
     let (mut t, st) = corridor(2, &[(500.0, "A"), (2500.0, "B")]);
     let (a, b) = (st[0], st[1]);
@@ -376,7 +374,7 @@ fn t5416_exact_clicks_from_zero_stops_as_the_app_reads_them() {
     let place = t.w.net.side_places(b, 0)[0];
     assert_eq!(reach(&mut t, b, 0, place), Some(1.0));
     assert_eq!(t.platform_stop(l, b, 0, place as u32), 0, "{}", t.issue_text());
-    assert_eq!(rows(&t).len(), 2, "{:?}", rows(&t));
+    assert_eq!(rows(&t), vec![(a, 1, 1)], "shared end A stays one stop after B goes: {:?}", rows(&t));
     assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issue_text());
     assert!(rows(&t).iter().all(|r| r.2 == 0), "Exact off: every row Auto: {:?}", rows(&t));
 }
@@ -422,7 +420,6 @@ pub(crate) fn end_line(tail: f64, xo: [f64; 2], one_y: Option<f64>) -> (TrackApi
 /// and runs on past to turn: the return run's first stop is where it stands as it arrived, never the platform across
 /// that it leaves by. Removing that stop drops both copies and leaves a route that closes.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5467_run_on_end_stands_where_it_arrives() {
     let (mut t, l, st, back, end) = end_line(200.0, [2580.0, 2650.0], None);
     assert_ne!(t.w.net.leave_side(back[0]), Some(end.side), "the train runs on past C to turn");

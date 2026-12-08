@@ -255,3 +255,28 @@ fn platform_click_on_leg_station_of_simple_line_puts_it_in_its_leg_run() {
     let back = s.a.w.net.line_back[id as usize].as_ref().expect("stored return");
     assert_eq!(s.a.w.net.cycle_gap(&[s.a.w.net.line_path(id), &back.path]), None);
 }
+
+/// T-5545: an open line's end is one stop: removing the far end leaves the new end's two run records equal with no I2
+/// break, and clicking an unreachable opposite platform at that end refuses rather than snapping back or splitting it
+/// (reachable turnback clicks are covered by `t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks`).
+#[test]
+fn t5545_open_line_end_is_one_stop_on_removal_and_click() {
+    let mut s = crate::track::wasm::test_util::scenes::double_line();
+    s.a.set_auto_crossovers(true);
+    let l = s.line;
+    assert_eq!(s.a.set_line_exact(l, true), 0, "{}", s.a.issues());
+    let before = s.a.w.net.line_runs(l).clone();
+    assert_ne!(before[0][1].side, before[1][1].side, "premise: Mid's two run records start on different sides: {before:?}");
+    assert_eq!(s.a.remove_exact_stop(l, 0, 2), 0, "{}", s.a.issues());
+    let runs = s.a.w.net.line_runs(l).clone();
+    assert_eq!(runs[1][0], *runs[0].last().unwrap(), "promoted end's two copies agree: {runs:?}");
+    assert_eq!(runs[1][0].node, s.mid);
+    assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after removal");
+
+    let opp = 1 - runs[1][0].side;
+    let place = s.a.w.net.side_places(s.mid, opp)[0];
+    assert_ne!(s.a.platform_stop(l, s.mid, opp as u32, place as u32), 0, "unreachable opposite platform refuses");
+    let after = s.a.w.net.line_runs(l).clone();
+    assert_eq!(after[1][0], *after[0].last().unwrap(), "refusal keeps the end's two copies equal: {after:?}");
+    assert_eq!(s.a.check_invariants_lines(&[l]), "", "no I2 break after refused click");
+}

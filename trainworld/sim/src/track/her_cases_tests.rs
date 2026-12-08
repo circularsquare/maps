@@ -4,8 +4,8 @@
 //!
 //! Cases an existing test already pins keep that test (`agent_cargo.py test <name>`):
 //! - S2 Bastioni "no route to this platform": `t5348_passed_through_return_platform_and_reach_parity`
-//! - S3 south platform redirected north: `t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks` (ignored
-//!   under T-5545), `t5244_interior_return_side_ones_never_forces_outbound_run`
+//! - S3 south platform redirected north: `t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks`,
+//!   `t5244_interior_return_side_ones_never_forces_outbound_run`
 //! - R1 running past Bastioni despite a crossover: `t5348_nearby_crossover_turnback_invariant`
 //! - R2 weird routes in edge cases: the loop tests ignored under T-5619 (`agent_cargo.py test -- --ignored` lists them)
 //! - R4 a 2-stop line lays crossovers and still loops: `t5233_terminus_crossover_beats_far_end_loop`, the `t5208_` tests

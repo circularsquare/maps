@@ -2142,7 +2142,6 @@ fn t5455_hsr_auto_crossover_keeps_high_speed_kind() {
 /// T-5455 (b): on a 4-track `A,A,B,B` corridor a line on the outer tracks (slots 0 and 3) gets `0 <-> 3`
 /// auto-turnbacks, both alone and alongside an inner-track (`1 <-> 2`) line that already has its crossovers.
 #[test]
-#[ignore = "T-5545: pinned first stop stored on the other side"]
 fn t5455_outer_track_auto_crossovers_on_aabb() {
     for inner_first in [false, true] {
         let (mut a, keys) = t5455_aabb();

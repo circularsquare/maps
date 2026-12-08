@@ -89,11 +89,11 @@ Paths are under `trainworld/sim/src/track/` unless they start with `app/`.
 
 | # | Rule | Kind | Code | Check |
 |---|---|---|---|---|
-| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. | rule | `net/cycle.rs` `CycleRuns`; `(target: T-5484)` one list | I1, I2 |
+| R18 | A line is a closed stop list: run 0 out and run 1 back, each stop naming station, single track and side. An open line's two runs share each end as one stop, where the train stands having arrived. | rule | `net/cycle.rs` `CycleRuns`; `runs.rs` `share_ends`; `(target: T-5484)` one list | I1, I2 |
 | R19 | Out-and-back is an editor shortcut that writes run 1 as run 0 reversed. | rule | `wasm/turns.rs` `CycleInput::of` | `net/cycle_tests.rs` |
 | R20 | A line's cycle is written by one writer, routed by one router and stored once. | rule | `net/cycle.rs` `route_cycle` + `apply_runs` | I1 |
 | R21 | The router takes the cheapest full cycle, counting running, dwell and turnaround time in seconds. | rule | `net/cycle.rs` `route_cycle`, `cycle_cost` | `net/cycle_tests.rs` |
-| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected. | rule | `runs.rs` `is_pinned` | I2; `wasm/exact_tests.rs` |
+| R22 | A pinned stop keeps the station, track and side the player clicked and is never redirected (where two copies of one shared end hold conflicting pins, the arriving copy wins, R18). | rule | `runs.rs` `is_pinned`, `share_ends` | I2; `wasm/exact_tests.rs` |
 | R23 | An Auto stop may move to another platform of its station when the track there changes. | rule | `runs.rs` `RunStop`; `(target: T-5484)` | `wasm/stop_edit_tests.rs` |
 | R24 | A train stops only at a platform serving the track and direction it arrives on. | rule | `net/paths.rs` `find_hop_strict` | I2 |
 | R25 | A train passes each waypoint in order, on the waypoint's own track. | rule | `vias.rs` `vias_now` | `wasm/vias_tests.rs` |

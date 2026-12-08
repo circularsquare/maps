@@ -622,10 +622,37 @@ pub fn simple_asymmetric(net: &Network, runs: &Runs, path: &[PathEntry], one_way
     runs[1].iter().any(|s| !in_run(&runs[0], s.serves) && !player_one(s) && !passes(s.serves) && !passes(s.node) && !one_way_by_track(net, s.serves) && !one_way_by_track(net, s.node))
 }
 
+/// Unify each shared end of `runs` (both ends of an open line; a balloon lap's closing and first stops) into one stop:
+/// a Pinned copy beats an Auto one, and where both are Pinned (or both Auto) the arriving copy wins.
+pub fn share_ends(runs: &mut Runs, kind: crate::track::net::LoopKind) {
+    let pick = |arr: RunStop, dep: RunStop| if !arr.is_pinned() && dep.is_pinned() { dep } else { arr };
+    if exact_closed(&runs[0]) {
+        if kind == crate::track::net::LoopKind::Balloon {
+            let last = runs[0].len() - 1;
+            let s = pick(runs[0][last], runs[0][0]);
+            (runs[0][0], runs[0][last]) = (s, s);
+        }
+        return;
+    }
+    if runs[0].len() >= 2 && runs[1].len() >= 2 {
+        let last0 = runs[0].len() - 1;
+        if runs[0][last0].node == runs[1][0].node {
+            let s = pick(runs[0][last0], runs[1][0]);
+            (runs[0][last0], runs[1][0]) = (s, s);
+        }
+        let last1 = runs[1].len() - 1;
+        if runs[1][last1].node == runs[0][0].node {
+            let s = pick(runs[1][last1], runs[0][0]);
+            (runs[1][last1], runs[0][0]) = (s, s);
+        }
+    }
+}
+
 impl LineData {
     /// Sole writer of the derived `stops`, `ones`, `picks` and `plats` views from `self.runs`
     /// (notes/T-5416.md §1.3). Called by `Network::set_line` for every non-share rail line.
     pub fn sync_views(&mut self, net: &Network) {
+        share_ends(&mut self.runs, self.loop_kind);
         let mut stops: Vec<u32> = self.runs[0].iter().map(|s| s.serves).collect();
         stops.dedup();
         // Merge run-1-only stations (e.g. opposite-leg or return-side one-way stops) into `stops` in order so `service`
