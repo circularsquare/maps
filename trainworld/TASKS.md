@@ -243,6 +243,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5819 [P2] {L:checks} Probe script mistakes fail with the fix named
   - Context: About 90 failed Claude game calls 12-01 to 12-08 were probe-script bugs, the biggest waste in the click-miss count: window or location used outside the page, wrong helper names, bad screenshot paths (artifacts/trainworld/review/click-miss-count-2026-12-08.md).
   - Goal: play.mjs refuses such a script before running it, with an error naming the right helper or path.
+- T-5841 [P1] {L:checks} Remove a finished worktree without force over copied game data (taking, 2026-12-08, agent t5841)
+  - Context: Her 12-08 ~16:25 (tooling freeze lifted for this): every new tree copies the main tree's uncommitted game json (local-splits, market-rows, registry), so agent-tree.mjs remove sees changed files and wants --force, which the auto-mode check refuses. Ignore those files only where they still match the main tree's copy. Fable audit before landing (her ask).
+  - Goal: A finished tree with no work of its own is removed without --force; a tree whose game json differs from the main tree's still refuses.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -561,7 +564,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} {after:her OK on the design} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5836 [P1] {L:track-drawing} Branch point dot sits between tracks, not on one (taking, 2026-12-08, agent t5836)
+- T-5836 [P1] {L:track-drawing} Branch point dot sits between tracks, not on one
   - Context: Her 8800 test 12-08 (pad 20261208-152033-59e2.png): branching off one of two parallel tracks, the red branch dot shows between them; a click still takes the right track. She wants the general fix dug into. Possibly the same cause as T-5827 (station box wobble) and T-5833 (map works out its own track geometry): read-only diagnosis first.
   - Goal: The branch dot sits on the drawn track the click will branch from.
 - T-5837 [P1] {L:track-drawing} {after:T-5836} Remaining page offset copies read the sim's rails
@@ -599,7 +602,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Report 1796042211 (11-30): bus lines are drawn shifted against the rail in the schematic.
 - T-5651 [P3] {L:schematic-layout} Export the metro map as an image
   - Context: Report 1796587414 (Miguel): export the metro map as an image, from the schematic. Does not change play.
-- T-5127 [P1] {L:track-rework} {after:her 8800 check} Island station tracks pinch when the dead end is extended
+- T-5127 [P1] {L:track-rework} Island station tracks pinch when the dead end is extended
   - Context: Her 8800 check 12-08: spread looks right at the dead end, but extending the track past it pinches both tracks at the platform end (pad 20261208-144413-d064.png). Likely the 3 m dead-end inset leaves no room for the rejoin S (spread.rs:1149-1161); confirm on one small case first. artifacts/trainworld/review/8800-test-questions-2026-12-08.md section 4.
   - Goal: Extending track past a dead-end island station keeps both tracks spread along the platform.
   - Other: notes/repeats.md
@@ -685,9 +688,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5834 [P2] {L:track-rework} Click a proposed auto crossover to remove it
   - Context: Her 12-08: while editing stops, hovering a proposed blueprint auto crossover tints it red as Delete does, and a click removes it (the Delete tool leaves stop editing, which builds it). Plan after T-5486's proposer split. notes/T-5834.md
   - Goal: While editing stops, a player can click a proposed auto crossover to drop it, and it stays dropped.
-- T-5835 [P2] {L:track-rework} Auto flyovers are placed in far fewer places
-  - Context: Her 12-08: auto flyover placement has got much more finicky; the game is much less willing to place one. She thinks it should work in over 90% of situations. Read-only diagnosis first: what refuses a flyover now, which landing narrowed it, and how often each reason hits.
-  - Goal: An auto flyover is placed wherever one physically fits, in over 90% of the places players ask for one.
+- T-5835 [P2] {L:track-rework} Auto flyovers with 5% ramps that retry after late refusals
+  - Context: Her 12-08 ~16:20: allow 5% ramps (200 m forced today; use the track tool's grade rule). ~16:22: investigate the three refusals after the search picks its fastest shape, each dropping the flyover with no retry: far-junction split fails, far junction at another level, the edit fails its checks. artifacts/trainworld/review/t5835-4deg-refusal-2026-12-08.md; plan notes/T-5835-plan.md.
+  - Goal: Auto flyovers take the fastest shape that actually fits, trying the next spot or speed before giving up, with ramps up to 5%.
 - T-5532 [P2] {L:track-simplify} {after:T-5484} Consolidate 5 track split and join remaps into one helper
   - Context: 1-shot TrackRemap plan ready in notes/T-5532-prep.md (found 6th site legacy.rs merge_ops, estimated -72 net non-test lines after T-5484).
   - Goal: One shared track-reference remap helper replaces all 5 split/join copies with unit tests and net lines <= 0.
@@ -733,6 +736,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
+- T-5842 [P2] {L:checks} Close audit
+  - Context: Read-only, by Neon (gemini_audit.py), outside the Claude orchestrator: for every ARCHIVE.md line dated since the previous close-audit filing (notes/recurring.json), compare its outcome with the task's newest worker report and notes/T-x.md, and check one claim per task against master by grep. First run: artifacts/trainworld/review/audit-2026-12-08/pass1-summary.md covers everything before.
+  - Goal: artifacts/trainworld/review/close-audit-<date>.md: one line per mismatch, or "no mismatches". Mismatches go to Anita in the orchestrator's next message; each gets a fix task or an archive rewording.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

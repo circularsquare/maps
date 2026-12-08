@@ -122,7 +122,7 @@ new standing process.
   player's path where it matters; a new read goes in `checks/lib/reads.mjs`.
 - **The real save** is `T-007-real-nyc.save`. `?new=1` never writes a slot.
 - **Before you report**, run the landing's source gates: `node trainworld/checks/gates.mjs --change <fix|feature|delete|refactor|docs|tooling>` (your brief names the kind when known).
-- **Typecheck** with `npm run check --prefix app`. No full builds; landing is the orchestrator's commit.
+- **Typecheck** with `npm run check --prefix trainworld/app` (from your tree root). No full builds; landing is the orchestrator's commit.
 - **Rust**: keep the crate compiling between edits. After a sim/ change, `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test`
   (`--demand` runs both suites); build your tree's WASM with `agent_cargo.py wasm` only when app/ typecheck or game checks need it (never `npm run wasm`).
   Add a function to the WASM interface in Rust before any app code calls it.
