@@ -342,22 +342,27 @@ pub(crate) struct TeardropTail {
 }
 
 pub(crate) fn teardrop_tail() -> TeardropTail {
+    teardrop_tail_len(3600.0)
+}
+
+pub(crate) fn teardrop_tail_len(stem_len: f64) -> TeardropTail {
+    let jx = 400.0 + stem_len;
     let mut b = Build::new("teardrop_tail");
     b.route(free(0.0, 0.0), free(400.0, 0.0), &[], 1);
     let tail_joint = node_near(&b.a, 400.0, 0.0);
-    b.route(at_node(&b.a, tail_joint), free(4000.0, 0.0), &[], 2);
-    let junction = node_near(&b.a, 4000.0, 0.0);
+    b.route(at_node(&b.a, tail_joint), free(jx, 0.0), &[], 2);
+    let junction = node_near(&b.a, jx, 0.0);
     // (the legs leave the junction straight, apart, as a branch leaves `y_junction`'s trunk; the arc is tangent to both)
-    b.route(at_node(&b.a, junction), free(5000.0, 400.0), &[], 2);
-    b.route(at_node(&b.a, junction), free(5000.0, -400.0), &[], 2);
-    let (north, south) = (node_near(&b.a, 5000.0, 400.0), node_near(&b.a, 5000.0, -400.0));
-    b.route(at_node(&b.a, north), at_node(&b.a, south), &[6000.0, 800.0, 400.0, 0.0, 6000.0, -800.0, 400.0, 0.0], 2);
+    b.route(at_node(&b.a, junction), free(jx + 1000.0, 400.0), &[], 2);
+    b.route(at_node(&b.a, junction), free(jx + 1000.0, -400.0), &[], 2);
+    let (north, south) = (node_near(&b.a, jx + 1000.0, 400.0), node_near(&b.a, jx + 1000.0, -400.0));
+    b.route(at_node(&b.a, north), at_node(&b.a, south), &[jx + 2000.0, 800.0, 400.0, 0.0, jx + 2000.0, -800.0, 400.0, 0.0], 2);
     let first = b.station("First", 700.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     let mid = b.station("Mid", 2400.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
-    let k = b.station("K", 6000.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
+    let k = b.station("K", jx + 2000.0, 0.0, 120, TEMPLATE_SIDE, 2, 0.0);
     b.construct_all();
     let a = b.finish(&[]);
-    let (tail_end, stem, loop_out, loop_back) = (node_near(&a, 0.0, 0.0), piece_near(&a, 2400.0, 0.0), piece_near(&a, 4700.0, 200.0), piece_near(&a, 4700.0, -200.0));
+    let (tail_end, stem, loop_out, loop_back) = (node_near(&a, 0.0, 0.0), piece_near(&a, 2400.0, 0.0), piece_near(&a, jx + 700.0, 200.0), piece_near(&a, jx + 700.0, -200.0));
     TeardropTail { a, first, mid, k, tail_end, tail_joint, junction, stem, loop_out, loop_back }
 }
 

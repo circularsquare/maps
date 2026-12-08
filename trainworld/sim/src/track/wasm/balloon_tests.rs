@@ -334,3 +334,112 @@ fn t5695_run_end_turnaround_counted_once() {
     assert!(a.w.net.end_turns(&stops, &cy.runs[0], LoopKind::None, None).is_empty(), "passing First clears fresh: tail_end is partway");
     assert!((a.w.net.cycle_cost(&cr_neg, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "negative-case cycle_cost matches router");
 }
+
+/// T-5788 (stage B): a balloon's first stop stands where trains arrive (`run_ins` returns the lap's own last entry):
+/// (1) on `teardrop_tail`, `settle_auto` settles First to the arrival side (opposite the leaving side), I2 holds with
+/// First Pinned on the arrival side and catches First Pinned on the leaving side, and `pin_with_twin` moves First and
+/// its closing twin together;
+/// (2) on a node-station First between two pieces, `stop_stands_in` places First's stand point on the arriving piece
+/// and track.
+#[test]
+fn t5788_balloon_first_stop_stands_at_arrival() {
+    use crate::track::net::{path_edge, path_key, CycleRuns, LapMode, LapRules, LineData, TurnCosts};
+    use crate::track::runs::{Pin, RunStop};
+    let make_balloon = |a: &mut TrackApi, stops: &[u32], name: &str| -> (u32, Vec<PathEntry>) {
+        let id = a.w.net.alloc_line();
+        let cr = CycleRuns {
+            runs: [stops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: Some(id),
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&[], &[]],
+            fresh: &[],
+            lap: LapRules { mode: LapMode::Balloon, no_partway: false },
+        };
+        let cy = a.w.net.route_cycle(&cr, None).expect("balloon lap");
+        let lap = cy.runs[0].clone();
+        let mut runs_data = crate::track::runs::autofill_with_path(&a.w.net, &[vec![], vec![]], stops, true, Some(&lap));
+        crate::track::runs::settle_auto(&a.w.net, &mut runs_data, &[lap.clone(), vec![]], true);
+        let d = LineData {
+            rows: 0, x: Default::default(), symbol: String::new(), trains: None, auto: None, name: name.into(), colour: 0,
+            stops: stops.to_vec(), path: lap.clone(), tph: [6.0, 3.0, 1.0], dwell_s: 30.0, turnaround_s: 180.0,
+            cars: 0, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(),
+            outer: vec![], day: 0, hand: false, one_way: true, balloon: true, limit: 0, weekend: Default::default(),
+            ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, runs: runs_data,
+            vias: vec![], back: None,
+        };
+        a.w.net.set_line(id, Some(d)).unwrap();
+        a.w.reload();
+        (id, lap)
+    };
+
+    let mut s = super::test_util::scenes::teardrop_tail();
+    let stops = [s.first, s.mid, s.k, s.mid, s.first];
+    let (id, lap) = make_balloon(&mut s.a, &stops, "B");
+
+    let last_p = *lap.last().unwrap();
+    let arr_side = s.a.w.net.arrive_side(last_p).expect("arrival side");
+    let leave_side = s.a.w.net.leave_side(lap[0]).expect("leave side");
+    assert_ne!(arr_side, leave_side, "tail turn carries straight on: arrival side != leaving side");
+    assert_eq!(s.a.w.net.line_runs(id)[0][0].side, arr_side, "Auto First settles to arrival side");
+    assert!(s.a.w.net.line_breaks(id).is_empty(), "I2 holds on Auto First: {:?}", s.a.w.net.line_breaks(id));
+
+    // `pin_with_twin` on a balloon lap pins First and its closing stop together (not index 0 alone).
+    let mut tw = s.a.w.net.line_runs(id).clone();
+    super::platforms::pin_with_twin(&mut tw, 0, 0, arr_side, Some(1), true);
+    let last_i = tw[0].len() - 1;
+    assert_eq!(tw[0][0], RunStop::pinned(s.first, arr_side, Some(1)));
+    assert_eq!(tw[0][last_i], RunStop::pinned(s.first, arr_side, Some(1)), "closing stop moves with First on a balloon");
+
+    // Pin First on the arrival side: I2 holds.
+    let mut d = s.a.w.net.line_data(id).unwrap();
+    d.runs[0][0] = RunStop { pin: Pin::Pinned, side: arr_side, ..d.runs[0][0] };
+    s.a.w.net.set_line(id, Some(d.clone())).unwrap();
+    assert!(!s.a.w.net.stops_off_path(id) && s.a.w.net.line_breaks(id).is_empty(), "I2 holds with First Pinned on arrival side");
+
+    // Pin First on the leaving side: I2 catches it.
+    s.a.allow_invariant_breaks();
+    d.runs[0][0] = RunStop { pin: Pin::Pinned, side: leave_side, ..d.runs[0][0] };
+    s.a.w.net.set_line(id, Some(d)).unwrap();
+    assert!(s.a.w.net.stops_off_path(id), "I2 catches First Pinned on leaving side");
+    let breaks = s.a.w.net.line_breaks(id);
+    assert!(breaks.iter().any(|b| b.inv == "I2" && b.node == s.first), "expected I2 at First: {breaks:?}");
+
+    // 2. Stand point for First is on the arriving piece/track when First sits on a node between two pieces.
+    let mut a2 = super::test_util::api_rich();
+    let at_n = |a: &TrackApi, n: u32| [1.0, n as f64, a.w.net.node_x[n as usize], a.w.net.node_y[n as usize], 0.0];
+    let n_near = |a: &TrackApi, x: f64, y: f64| {
+        (0..a.w.net.node_count() as u32)
+            .filter(|&n| a.w.net.node_ok(n))
+            .min_by(|&p, &q| (a.w.net.node_x[p as usize] - x).hypot(a.w.net.node_y[p as usize] - y).total_cmp(&(a.w.net.node_x[q as usize] - x).hypot(a.w.net.node_y[q as usize] - y)))
+            .unwrap()
+    };
+    let free = super::test_util::free;
+    assert_eq!(a2.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 1, false), 0, "{}", a2.issue_text());
+    let tj = n_near(&a2, 400.0, 0.0);
+    assert_eq!(a2.add_route(&[at_n(&a2, tj), free(700.0, 0.0)].concat(), &[], 2, false), 0, "{}", a2.issue_text());
+    let f2 = n_near(&a2, 700.0, 0.0);
+    assert_eq!(a2.add_route(&[at_n(&a2, f2), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a2.issue_text());
+    let j2 = n_near(&a2, 4000.0, 0.0);
+    assert_eq!(a2.add_route(&[at_n(&a2, j2), free(5000.0, 400.0)].concat(), &[], 2, false), 0, "{}", a2.issue_text());
+    assert_eq!(a2.add_route(&[at_n(&a2, j2), free(5000.0, -400.0)].concat(), &[], 2, false), 0, "{}", a2.issue_text());
+    let (north, south) = (n_near(&a2, 5000.0, 400.0), n_near(&a2, 5000.0, -400.0));
+    assert_eq!(a2.add_route(&[at_n(&a2, north), at_n(&a2, south)].concat(), &[6000.0, 800.0, 400.0, 0.0, 6000.0, -800.0, 400.0, 0.0], 2, false), 0, "{}", a2.issue_text());
+    assert_eq!(a2.add_station(1, f2, 700.0, 0.0, 120, "First".into()), 0, "{}", a2.issue_text());
+    let stem_e = super::test_util::scenes::piece_near(&a2, 2400.0, 0.0);
+    assert_eq!(a2.add_station(2, stem_e, 2400.0, 0.0, 120, "Mid".into()), 0, "{}", a2.issue_text());
+    let mid2 = n_near(&a2, 2400.0, 0.0);
+    let arc_e = super::test_util::scenes::piece_near(&a2, 6000.0, 0.0);
+    assert_eq!(a2.add_station(2, arc_e, 6000.0, 0.0, 120, "K".into()), 0, "{}", a2.issue_text());
+    let k2 = n_near(&a2, 6000.0, 0.0);
+    let stops2 = [f2, mid2, k2, mid2, f2];
+    let (id2, lap2) = make_balloon(&mut a2, &stops2, "B2");
+    let last2 = *lap2.last().unwrap();
+    assert_ne!(a2.w.net.entry_track(last2), a2.w.net.entry_track(lap2[0]), "arrives on east piece, leaves on west piece");
+    let stands = super::polylines::stop_stands_in(&a2, &[id2]);
+    let row0 = stands.chunks(16).find(|r| r[0] as u32 == id2 && r[1] as usize == 0 && r[2] as usize == 0).expect("First stand row");
+    assert_eq!(row0[10] as u32, path_edge(last2), "stand point is on the arriving piece");
+    assert_eq!(row0[11] as u8, path_key(last2), "stand point is on the arrival track");
+}

@@ -320,7 +320,7 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
         let entries = line_entries(net, &spreads, ls, &leads);
         let paths: [Vec<PathEntry>; 2] = [0, 1].map(|r| if r < ls.live_runs() { ls.runs[r].piece_path(net) } else { vec![] });
         let stored = net.line_runs(l);
-        let ins = crate::track::runs::run_ins(stored, [&paths[0], &paths[1]]);
+        let ins = crate::track::runs::run_ins(stored, [&paths[0], &paths[1]], net.line_balloon(l));
         for r in 0..ls.live_runs() {
             let run = &ls.runs[r];
             if run.segs.is_empty() {
@@ -332,13 +332,13 @@ pub(super) fn stop_stands_in(api: &TrackApi, ids: &[u32]) -> Vec<f64> {
                 let d = (s - run.seg_off[k]).clamp(0.0, net.d_len(run.segs[k]));
                 let (mut via, mut x, mut cs) = ((r, k), &entries[r][k], entries[r][k].piece_s(d));
                 let mut flip = false;
-                // T-5467: a run's first stop where the train came in on the other run's last hop and stands there as it
-                // arrived (`start_stand`), on that hop's track where it is not the one this run leaves on; facing the
-                // way it came in unless it turns back there (an end it runs on past to turn, it leaves still that way)
+                // T-5467: a run's first stop where the train came in on its incoming hop (`run_ins`: the other run's
+                // last on an open line, this lap's own last on a balloon) and stands there as it arrived (`start_stand`),
+                // on that hop's track where it is not the one this run leaves on; facing the way it came in unless it
+                // turns back there (an end it runs on past to turn, it leaves still that way)
                 if i == 0 && run.stop_idx[0] == 0 {
                     let n0 = net.path_nodes(paths[r][0]).0;
-                    if let Some(p) = ins[r].filter(|&p| net.arrive_stand(Some(p), n0).is_some() && net.entry_track(p) != net.entry_track(paths[r][0])) {
-                        let o = 1 - r;
+                    if let Some((o, p)) = ins[r].filter(|&(_, p)| net.arrive_stand(Some(p), n0).is_some() && net.entry_track(p) != net.entry_track(paths[r][0])) {
                         if let Some(j) = paths[o].iter().rposition(|&q| q == p) {
                             (via, x, cs, flip) = ((o, j), &entries[o][j], entries[o][j].end(), net.turns_back(p, paths[r][0]));
                         }

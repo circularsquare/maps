@@ -258,7 +258,7 @@ impl TrackApi {
                     let old_runs = d.runs.clone();
                     d.runs = crate::track::runs::autofill_with_path(net, &d.runs, &d.stops, d.one_way, Some(&d.path));
                     d.sync_views(net);
-                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()]);
+                    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), net.back_path(l).unwrap_or_default()], d.balloon);
                     if d.runs != old_runs {
                         ops.push(Op::Line { id: l, data: Some(d) });
                     }

@@ -564,7 +564,7 @@ impl Network {
             // stops still stand nowhere its path or return run stops has every Auto stop stood where they stop
             if self.stops_off_path(l) {
                 let mut runs = self.line_runs[i].clone();
-                crate::track::runs::settle_auto(self, &mut runs, &[self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()]);
+                crate::track::runs::settle_auto(self, &mut runs, &[self.line_path(l).to_vec(), self.back_path(l).unwrap_or_default()], self.line_balloon(l));
                 if runs != self.line_runs[i] {
                     self.line_runs[i] = runs;
                     any = true;

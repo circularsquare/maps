@@ -356,3 +356,41 @@ fn t5666_teardrop_one_way_arc_has_no_lap_one() {
     let cy = teardrop_cycle(&s, true, LapMode::Balloon).expect("lap 0 goes around");
     assert!(!cy.runs[0].is_empty() && cy.runs[1].is_empty(), "{cy:?}");
 }
+
+/// Test g (T-5788): on a 12 km teardrop stem with stops [First, Mid, First] and a crossover on Mid's arrival side,
+/// the free balloon search takes the shorter partway turn at Mid, while `no_partway` goes around the loop.
+#[test]
+fn t5788_teardrop_no_partway_goes_around() {
+    let mut s = crate::track::wasm::test_util::scenes::teardrop_tail_len(12_000.0);
+    draw_xo(&mut s.a, 2200.0, -2.0, 2050.0, 2.0);
+    let net = &s.a.w.net;
+    let stops = [s.first, s.mid, s.first];
+    let run = |no_partway: bool| {
+        let cr = CycleRuns {
+            runs: [&stops, &[]],
+            vias: [&[], &[]],
+            one_way: true,
+            tram: false,
+            line: None,
+            turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 },
+            exact: [&[], &[]],
+            fresh: &[],
+            lap: LapRules { mode: LapMode::Balloon, no_partway },
+        };
+        let cy = net.route_cycle(&cr, None).expect("a balloon lap");
+        assert!((net.cycle_cost(&cr, &cy.runs).unwrap() - cy.cost_s).abs() < 1e-6, "cycle_cost matches router");
+        cy
+    };
+    let free = run(false);
+    let free_lap = &free.runs[0];
+    assert!(closes(net, free_lap), "{free:?}");
+    assert!(free_lap.windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == s.mid), "free search turns at Mid: {free:?}");
+    assert!(!free_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "free search skips the far loop");
+
+    let around = run(true);
+    let around_lap = &around.runs[0];
+    assert!(closes(net, around_lap), "{around:?}");
+    assert!(!around_lap.windows(2).any(|w| net.turns_back(w[0], w[1]) && net.path_nodes(w[0]).1 == s.mid), "no_partway does not turn at Mid");
+    assert!(around_lap.iter().any(|&p| [s.loop_out, s.loop_back].contains(&path_edge(p))), "no_partway goes around the loop: {around:?}");
+    assert!(free.cost_s < around.cost_s, "turning at Mid ({}) beats the 12 km loop ({})", free.cost_s, around.cost_s);
+}

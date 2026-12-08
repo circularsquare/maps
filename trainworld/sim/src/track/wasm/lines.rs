@@ -144,7 +144,7 @@ impl TrackApi {
         // pinned where the runs stop now: an Auto stop's place may predate a reroute
         if on && !d.path.is_empty() {
             let back_p = self.w.net.back_run(id).map_or_else(Vec::new, |(_, p)| p);
-            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p]);
+            crate::track::runs::settle_auto(&self.w.net, &mut d.runs, &[d.path.clone(), back_p], d.balloon);
         }
         let pin = if on { crate::track::runs::Pin::Pinned } else { crate::track::runs::Pin::Auto };
         for run in &mut d.runs {
@@ -1239,7 +1239,7 @@ pub(super) fn settle_on_path(net: &Network, id: u32, d: &mut LineData) {
         return;
     }
     let back = net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks).map_or_else(Vec::new, |(_, p)| p);
-    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back]);
+    crate::track::runs::settle_auto(net, &mut d.runs, &[d.path.clone(), back], d.balloon);
 }
 
 /// T-5416: simple line `d`'s runs with `station` added and every one-way stop the player set served by the other run,

@@ -72,11 +72,8 @@ fn build_run(net: &Network, l: u32, on: &Served, back: Option<&(Vec<u32>, Vec<Pa
         psegs = path.to_vec();
         net.fwd_stops_of(on.stops, path, net.line_rules(l), net.line_picks(l))
     };
-    let came_in = match on.kind {
-        LoopKind::Circle => None,
-        LoopKind::Balloon => psegs.last().copied(),
-        LoopKind::None => if rev { path.last().copied() } else { back.and_then(|b| b.1.last().copied()) },
-    };
+    let back_path: &[PathEntry] = back.map_or(&[], |b| &b.1);
+    let came_in = crate::track::runs::came_in(on.kind, usize::from(rev), [path, back_path]).map(|(_, p)| p);
     // T-4032, T-4037: the run is on the derived edges, one per path entry (each names a part of its track), so its
     // nodes are the path's and stops and turns are worked out on the path (`psegs`)
     for &p in &psegs {

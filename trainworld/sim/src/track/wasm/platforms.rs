@@ -330,10 +330,19 @@ impl TrackApi {
     }
 }
 
-/// The other run's copy of stop `runs[r][idx]` where it is a shared end of an open line.
-fn end_twin(runs: &Runs, r: usize, idx: usize) -> Option<(usize, usize)> {
-    let o = 1 - r;
+/// The twin of stop `runs[r][idx]` where it is a shared end: the other run's copy on an open line,
+/// or the same lap's closing/first copy on a balloon (whose first and last stop stand at the same platform).
+fn end_twin(runs: &Runs, r: usize, idx: usize, balloon: bool) -> Option<(usize, usize)> {
     let node = runs[r].get(idx)?.node;
+    if exact_closed(&runs[r]) {
+        if !balloon {
+            return None;
+        }
+        let last = runs[r].len() - 1;
+        let j = if idx == 0 { last } else if idx == last { 0 } else { return None };
+        return (runs[r][j].node == node).then_some((r, j));
+    }
+    let o = 1 - r;
     if runs[o].is_empty() || exact_closed(&runs[0]) {
         return None;
     }
@@ -343,8 +352,8 @@ fn end_twin(runs: &Runs, r: usize, idx: usize) -> Option<(usize, usize)> {
 
 /// Pin stop `runs[r][idx]` to `(side, place)`, and its twin where it is a shared end, so both copies stay one stop.
 /// A twin the player pinned to another platform (a split-side terminus) is its own stop and stays.
-pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, side: u8, place: Option<u8>) {
-    let twin = end_twin(runs, r, idx).filter(|&(o, j)| {
+pub(super) fn pin_with_twin(runs: &mut Runs, r: usize, idx: usize, side: u8, place: Option<u8>, balloon: bool) {
+    let twin = end_twin(runs, r, idx, balloon).filter(|&(o, j)| {
         let t = &runs[o][j];
         t.same_plat(&runs[r][idx]) || !t.is_pinned() || t.side == ONLY
     });
@@ -756,7 +765,7 @@ impl TrackApi {
             };
             if let Some((r, idx)) = chosen {
                 let mut moved = d.runs.clone();
-                pin_with_twin(&mut moved, r, idx, side, place_opt);
+                pin_with_twin(&mut moved, r, idx, side, place_opt, d.balloon);
                 if let Some(runs) = d.exact.then(|| self.other_end_follows(id, &d, &moved, r, idx, &pre_ops)).flatten() {
                     return Ok((runs, pre_ops, EditKind::Add));
                 }
@@ -767,24 +776,20 @@ impl TrackApi {
         if d.exact && !d.path.is_empty() && side < 2 && !d.runs[0].is_empty() {
             let opp = 1 - side;
             let last0 = d.runs[0].len() - 1;
-            let shared_start = d.runs[1].is_empty() || d.runs[1].last().is_some_and(|b| b.same_plat(&d.runs[0][0]));
+            let shared_start = if d.balloon && exact_closed(&d.runs[0]) {
+                d.runs[0][last0].same_plat(&d.runs[0][0])
+            } else {
+                d.runs[1].is_empty() || d.runs[1].last().is_some_and(|b| b.same_plat(&d.runs[0][0]))
+            };
             if shared_start && d.runs[0][0].node == station && d.runs[0][0].side == opp {
                 let mut moved = d.runs.clone();
-                let was = moved[0][0];
-                moved[0][0] = RunStop::pinned(station, side, place_opt);
-                if moved[1].last().is_some_and(|b| b.same_plat(&was)) {
-                    *moved[1].last_mut().unwrap() = RunStop::pinned(station, side, place_opt);
-                }
+                pin_with_twin(&mut moved, 0, 0, side, place_opt, d.balloon);
                 return Ok((moved, pre_ops, EditKind::Add));
             }
             let shared_end = d.runs[1].is_empty() || d.runs[1].first().is_some_and(|b| b.same_plat(&d.runs[0][last0]));
             if shared_end && last0 > 0 && d.runs[0][last0].node == station && d.runs[0][last0].side == opp {
                 let mut moved = d.runs.clone();
-                let was = moved[0][last0];
-                moved[0][last0] = RunStop::pinned(station, side, place_opt);
-                if moved[1].first().is_some_and(|b| b.same_plat(&was)) {
-                    moved[1][0] = RunStop::pinned(station, side, place_opt);
-                }
+                pin_with_twin(&mut moved, 0, last0, side, place_opt, d.balloon);
                 return Ok((moved, pre_ops, EditKind::Add));
             }
         }
@@ -821,8 +826,8 @@ impl TrackApi {
                     .filter_map(|r| {
                         let idx = base[r].iter().position(|s| s.node == station)?;
                         let mut c = base.clone();
-                        pin_with_twin(&mut c, r, idx, side, place_opt);
-                        if one_side && end_twin(&c, r, idx).is_none() {
+                        pin_with_twin(&mut c, r, idx, side, place_opt, d.balloon);
+                        if one_side && end_twin(&c, r, idx, d.balloon).is_none() {
                             c[1 - r].retain(|s| s.serves != station);
                         }
                         Some(c)
@@ -961,14 +966,17 @@ impl TrackApi {
     /// (with no crossover, each end's platforms hold the tracks the line runs on). None where the move routes as it is,
     /// or freeing those does not help.
     fn other_end_follows(&mut self, id: u32, d: &LineData, moved: &Runs, r: usize, idx: usize, pre_ops: &[Op]) -> Option<Runs> {
-        end_twin(moved, r, idx)?;
+        if exact_closed(&moved[r]) {
+            return None;
+        }
+        end_twin(moved, r, idx, false)?;
         let far = if idx == 0 { moved[r].len() - 1 } else { 0 };
         let with = |runs: &Runs| LineData { runs: runs.clone(), ..d.clone() };
         let pre_inv = if pre_ops.is_empty() { None } else { self.w.sketch(Op::Batch(pre_ops.to_vec()), false).ok() };
         let net = &self.w.net;
         let freed = route_on_track(net, id, &with(moved)).is_none().then(|| {
             let mut freed = moved.clone();
-            for (rr, i) in std::iter::once((r, far)).chain(end_twin(moved, r, far)).chain(end_twin(moved, r, idx)) {
+            for (rr, i) in std::iter::once((r, far)).chain(end_twin(moved, r, far, false)).chain(end_twin(moved, r, idx, false)) {
                 freed[rr][i].pin = Pin::Auto;
             }
             route_on_track(net, id, &with(&freed)).map(|ld| ld.runs)

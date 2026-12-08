@@ -142,13 +142,13 @@ impl Network {
 
     /// Whether some stored stop of line `l` stands nowhere its path or return run stops (an I2 break).
     pub fn stops_off_path(&self, l: u32) -> bool {
-        self.invariant_line(l) && self.runs_off_path(self.line_runs(l), [self.line_path(l), &self.back_path(l).unwrap_or_default()])
+        self.invariant_line(l) && self.runs_off_path(self.line_runs(l), [self.line_path(l), &self.back_path(l).unwrap_or_default()], self.line_balloon(l))
     }
 
     /// I2 on `runs` run on `paths` (a line's runs as stored or as an edit settles them): whether some stop stands
     /// nowhere its run's path stops. False while a path names a dead piece (I1's break).
-    pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
-        self.dead_step(paths).is_none() && self.stop_gaps(runs, paths).iter().any(Option::is_some)
+    pub fn runs_off_path(&self, runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> bool {
+        self.dead_step(paths).is_none() && self.stop_gaps(runs, paths, balloon).iter().any(Option::is_some)
     }
 
     /// I1: the first step of `paths` naming a dead piece, as (run, step).
@@ -157,9 +157,9 @@ impl Network {
     }
 
     /// I2: each run's first stop off its path (`stop_gap`).
-    fn stop_gaps(&self, runs: &Runs, paths: [&[PathEntry]; 2]) -> [Option<(usize, u32, String)>; 2] {
-        let ins = run_ins(runs, paths);
-        [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], ins[r], !runs[1 - r].is_empty()))
+    fn stop_gaps(&self, runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<(usize, u32, String)>; 2] {
+        let ins = run_ins(runs, paths, balloon);
+        [0, 1].map(|r| self.stop_gap(&runs[r], paths[r], ins[r].map(|(_, p)| p), !runs[1 - r].is_empty()))
     }
 
     /// Line `l`'s I1 and I2 breaks (none for a line `invariant_line` leaves out).
@@ -190,7 +190,7 @@ impl Network {
             let detail = format!("run {r} step {k} of {} at {} is no move, turn or stub turn{}", paths[r].len(), path_edge(a), if wrap { " (the wrap onto the next run)" } else { "" });
             out.push(Break { inv: "I1", line: l, node: self.path_nodes(a).1, detail });
         }
-        for (r, gap) in self.stop_gaps(runs, paths).into_iter().enumerate() {
+        for (r, gap) in self.stop_gaps(runs, paths, self.line_balloon(l)).into_iter().enumerate() {
             if let Some((k, node, why)) = gap {
                 out.push(Break { inv: "I2", line: l, node, detail: format!("run {r} stop {k}: {why}") });
             }

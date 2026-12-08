@@ -50,7 +50,8 @@ pub fn exact_closed(stops: &[RunStop]) -> bool {
 
 /// Re-close a loop after removing its first/closing station: push the new first stop as the
 /// closing arrival (keeping its arrive side/place) and clear the new starting stop's side/place
-/// so routing picks the matching leave side.
+/// so routing fills it from where trains stand (`start_stand` via `run_ins`: arrival on a balloon,
+/// leave side on a circle).
 pub fn reclose_exact_loop(run: &mut Vec<RunStop>, was_closed: bool) {
     if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
         let closing = run[0];
@@ -454,16 +455,36 @@ pub fn autofill_with_path(net: &Network, old: &Runs, order: &[u32], one_way: boo
     [r0, r1]
 }
 
-/// The hop each run's train comes in on at its first stop (`Network::start_stand`): the other run's last, none on a
-/// loop's lap (whose first stop keeps the side it leaves by, `exact_closed`).
-pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2]) -> [Option<PathEntry>; 2] {
-    [0, 1].map(|r| if exact_closed(&runs[r]) { None } else { paths[1 - r].last().copied() })
+/// The run and hop a train on run `r` comes in on at its first stop (`Network::start_stand`): the other run's last
+/// on an open line, this lap's own last on a balloon (whose first stop stores where trains stand), none on a circle
+/// (whose first stop keeps the side it leaves by).
+pub fn came_in(kind: crate::track::net::LoopKind, r: usize, paths: [&[PathEntry]; 2]) -> Option<(usize, PathEntry)> {
+    match kind {
+        crate::track::net::LoopKind::Circle => None,
+        crate::track::net::LoopKind::Balloon => paths[r].last().copied().map(|p| (r, p)),
+        crate::track::net::LoopKind::None => paths[1 - r].last().copied().map(|p| (1 - r, p)),
+    }
+}
+
+/// The run and hop each run's train comes in on at its first stop (`came_in`), deriving the loop kind from
+/// `exact_closed(&runs[r])` and `balloon`.
+pub fn run_ins(runs: &Runs, paths: [&[PathEntry]; 2], balloon: bool) -> [Option<(usize, PathEntry)>; 2] {
+    [0, 1].map(|r| {
+        let kind = if !exact_closed(&runs[r]) {
+            crate::track::net::LoopKind::None
+        } else if balloon {
+            crate::track::net::LoopKind::Balloon
+        } else {
+            crate::track::net::LoopKind::Circle
+        };
+        came_in(kind, r, paths)
+    })
 }
 
 /// Settle every `Pin::Auto` stop in `runs` to the `(node, side, place)` its routed cycle `cy_runs`
 /// actually stopped at ("the path wins"). `Pin::Pinned` stops are never rewritten.
-pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2]) {
-    let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]]);
+pub fn settle_auto(net: &Network, runs: &mut Runs, cy_runs: &[Vec<PathEntry>; 2], balloon: bool) {
+    let ins = run_ins(runs, [&cy_runs[0], &cy_runs[1]], balloon).map(|x| x.map(|(_, p)| p));
     let has_other = [!runs[1].is_empty(), !runs[0].is_empty()];
     for r in 0..2 {
         let path = &cy_runs[r];

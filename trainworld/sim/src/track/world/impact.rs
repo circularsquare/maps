@@ -71,7 +71,7 @@ fn is_rail_parent(net: &Network, l: u32) -> bool {
 /// of it stands nowhere its path stops (I2). An exact line is the player's own route, left as it is (an old save's
 /// kept off its path, T-5533, too: docs/track-rules.md puts the player's act above routes staying put).
 fn reroutes_off_path(net: &Network, l: u32, runs: &Runs, paths: [&[PathEntry]; 2]) -> bool {
-    !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths)
+    !net.line_exact[l as usize] && net.invariant_line(l) && net.runs_off_path(runs, paths, net.line_balloon(l))
 }
 
 fn line_plats_snap(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
@@ -275,7 +275,7 @@ impl TrackWorld {
                 let back = net.line_back[l as usize].clone().or_else(|| net.back_to_keep(l));
                 // (no kept return: it runs its partner run back on the path as it is now, not the one it ran before)
                 let bp = back.as_ref().map_or_else(|| net.back_path(l).unwrap_or_default(), |b| b.path.clone());
-                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()]);
+                settle_auto(net, &mut d.runs, &[d.path.clone(), bp.clone()], d.balloon);
                 // (a kept line still off its path once settled routes again below; these ops stand where that finds no
                 // route, and its ops, coming later, win where it does)
                 let reroute = why == Why::Kept && reroutes_off_path(net, l, &d.runs, [&d.path, &bp]);
