@@ -56,6 +56,39 @@
       "note": "T-5725: the joint and cross-everyday files are rebuilt (18:00) and pairs_gone is empty for all 74 ids (checked 18:29); the dry check found 53 market packs that change (the 41 val-es members and 12 neighbours: PT 6, FR 4, MA 2), every change on a pair with a Spanish end, which is what this step should write; nothing newer than val-es' 14:25 files. After t2426-ferries so its drives step only routes Spain's moved places"
     },
     {
+      "id": "t4876-kyp",
+      "task": "T-4876",
+      "what": "Kýpros built again on today's code so ECN get their staff figure in jobs, then the solve unit's join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kyp",
+        "--rebuild",
+        "T-4876",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "est_min": 60,
+      "need_gb": 0.5,
+      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md",
+      "hold": "T-5725 12-07 (maps-17 subagent): the first row build to lift once pid 8768 (state.pkl) ends and frees the plan lock, alone and before the other plan-lock holds: one row, no joint group, and CYP reads no state.pkl (no plan_units), so it proves a row build end to end (build, gate, register, market step, freeze) on the restored inputs in about an hour; Cyprus is one pack with no joint group"
+    },
+    {
       "id": "t4686-ph-bsc",
       "task": "T-4686",
       "what": "Basco (bsc) gets gate_relax {drive_factor_median} in world_plan.json under the plan lock (its outer islands have no roads and snap across the sea), before the PH build",
@@ -152,6 +185,58 @@
       "note": "T-5725 12-07: widened for res9 (a join needs every member's res-9 copy, gone in the wipe): 97 rows, PH's unit less ceb (t3033-ph-w1, gated first) and ang (parks on pop_vs_fua 1.50, Angeles 1.98M against its FUA: left out so the run can end clean; needs a relax call before it is built). mpn parked on the drive_tables crash T-5718 fixed. bsc passes by t4686-ph-bsc's relax; bgc zmb dil tcb cct by PH-relax.json. --rebuild backs up PH first; exit 3 names the restore.py undo; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
+      "id": "t4686-ph-relax",
+      "task": "T-4686",
+      "what": "sjt, tlb and bsc get gate relaxes and go back to built (sjt: census islets and sea snaps; tlb, bsc: one-town job share 0.20-0.29), under the plan lock",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "artifacts/trainworld/scratch/orchestrator/set_ph_rest_relax.py"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "after": [],
+      "est_min": 1,
+      "note": "maps-a4 12-08 01:55 from artifacts/trainworld/review/ph-build-sjt-2026-12-08.md: t4686-ph-build gated 94 of 97 rows and parked these three on thresholds that do not fit them, not data faults; idempotent; waits for the plan lock itself"
+    },
+    {
+      "id": "t4686-ph-rest",
+      "task": "T-4686",
+      "what": "sjt, tlb and bsc gated again on their packs from 01:08 (no rebuild), so every PH row is gated for the join",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "bsc,sjt,tlb",
+        "--no-join",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4686-ph-relax"
+      ],
+      "est_min": 15,
+      "note": "maps-a4 12-08: replaces the failed t4686-ph-build for its three parked rows; the other 94 stay gated"
+    },
+    {
       "id": "t4686-ph-join",
       "task": "T-4686",
       "what": "PH's joint solve for every gated PH row (ceb and the t4686-ph-build rows) at once, then the market, drives and a freeze",
@@ -177,10 +262,48 @@
       "locks": "own",
       "when": "any",
       "after": [
-        "t4686-ph-build"
+        "t4686-ph-rest"
       ],
       "est_min": 120,
       "note": "T-5725 12-07: replaces t3033-ph-w2 (dag and tot now build in t4686-ph-build); the runs before it end with their rows gated (--no-join)"
+    },
+    {
+      "id": "t5657-ru",
+      "task": "T-5657",
+      "what": "Russia's whole solve unit (mos-ru, 173 rows) plus khd built again, with the Kurils in the Sakhalin zone (khd), gated and joined once, then market, drives and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "mos,sai,nov,yek,vol,niz,sam,ros,che,kaz,vor,oms,sar,ufa,krs,mak,spl,keo,anb,buy,krc,prm,veh,pez,kov,pyt,stv,tve,yar,msx,tye,mto,bya,nok,prz,pev,rya,bey,kus,tav,ish,kgr,iva,kiv,chv,top,ask,irk,kvk,grz,stb,naz,lii,dze,ceg,ore,tli,lix,toy,vok,nos,alk,srb,kgn,khv,sml,blk,ses,gus,msk,kry,dyu,ory,pls,kba,zal,lyd,yos,vld,shs,res,gak,urb,krb,sov,tuk,alv,kmu,sug,zel,grl,vog,rjo,kls,bly,bok,khy,psk,vei,cek,yed,ors,boy,naf,sps,bez,nih,sek,noy,bgs,cbb,tys,nzr,mrs,siy,syz,ngi,bsk,yee,buv,bch,kst,sec,pto,skh,kmy,tga,kms,olh,uzh,nvo,krt,glz,syk,isi,khd,ryi,kuv,lgk,svt,vyb,try,dzn,nii,ksn,bzi,kme,src,knh,jac,tvr,iss,tsk,vey,nik,bbz,sld,skv,poy,ktc,ukh,kkm,okt,akh,tbo,kre,vex,sez,kny,nyb,xaa,sif,sel,kcx",
+        "--rebuild",
+        "T-5657",
+        "--retry-unchanged",
+        "khd parked only on the missing state.pkl (T-5725); state.pkl is back in data/built/worldplan",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "night",
+      "need_gb": 2,
+      "est_min": 300,
+      "note": "T-5657 maps-a4 12-08: one run for mos-ru's res-9 gap (173 members, none with a res-9 copy since the 13:50 wipe, so the join needs them all) + khd as the 174th; the plan edit is already in world_plan.json (khd has 11 units incl. the 3 Kuril districts), so no plan job first; --rebuild backs up RU and the fixed neighbours first (pre-T5657), exit 3 names the restore.py undo; also does the work of t4876-mos-ru (nov,mos,prz,tye,mrs,sar), t3033-ru-k2-w1 (krs, planned, builds before uzh in plan order) and t3033-ru-k2-w2 (uzh); replaces those three and the held t5657-kurils-khd; NOT folded: t2297-ru(-plan) and t3033-ru-plan/w1/w2 (wait on Anita); downloads 10 Russian Geofabrik extracts; water mask 50 m for khd (~1.5-2 GB) | maps-a4 12-08 02:55: replaces t5657-kurils-khd, t4876-mos-ru, t3033-ru-k2-w1, t3033-ru-k2-w2 (held as folded); t2297-ru and t3033-ru-w1/w2 wait on Anita (changes map, Dagestan exclaves) and stay out.",
+      "asked": {
+        "on": "2026-12-07",
+        "words": "we should add those minor islands near japan. that should be near top of build queue / kurils with sakhalin, izu with tokyo"
+      }
     },
     {
       "id": "t4647-uz",
@@ -316,39 +439,6 @@
       "note": "packs 96.08M -> 95.63M people; can 1.66M -> 1.06M, tho 0.71x, diq 0.76x, bua 0.77x, cmk 1.36x, hip 1.27x, 38 rows move over 10%; pop_vs_plan relaxed for can, tho, diq, bua, dau, xua, trg; notes/T-4823.md; T-5725 12-07 19:57 (maps-9e helper): hold lifted, pid 8768 gone and the plan lock free; needs only the plan lock, no state.pkl"
     },
     {
-      "id": "t4876-kyp",
-      "task": "T-4876",
-      "what": "Kýpros built again on today's code so ECN get their staff figure in jobs, then the solve unit's join and a freeze",
-      "kind": "rebuild",
-      "cmd": [
-        "{py}",
-        "-I",
-        "trainworld/pipeline/world_run.py",
-        "run",
-        "--rows",
-        "kyp",
-        "--rebuild",
-        "T-4876",
-        "--jobs",
-        "{cores}",
-        "--port",
-        "6393"
-      ],
-      "cores": 4,
-      "min": 2,
-      "writes": [
-        "packs",
-        "registry"
-      ],
-      "locks": "own",
-      "backup": false,
-      "when": "any",
-      "est_min": 60,
-      "need_gb": 0.5,
-      "note": "jobs short of the staff figure near the airport: 3,576 (before, packs today: ECN 297/3874); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): the first row build to lift once pid 8768 (state.pkl) ends and frees the plan lock, alone and before the other plan-lock holds: one row, no joint group, and CYP reads no state.pkl (no plan_units), so it proves a row build end to end (build, gate, register, market step, freeze) on the restored inputs in about an hour; Cyprus is one pack with no joint group"
-    },
-    {
       "id": "t4686-ph-succ",
       "asked": {
         "on": "2026-11-29",
@@ -482,7 +572,7 @@
       "need_gb": 2,
       "est_min": 150,
       "note": "khd is planned after the plan job, so a plain run builds it; Neon 12-07: a plain run makes no pre-T5657 backup, so there is no automatic undo; the water mask steps to 50 m (~1.5-2 GB); notes/T-5657.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): RUS builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); and res9: khd joins Russia's unit of 173 packs, none with a res-9 copy, so it needs all of them in --rows (roughly 3-5 h on 4 cores: about 90 min of builds, a 173-member solve, the join); orchestrator call whether to fold t2297-ru, t3033-ru and t4876-mos-ru into that one Russia rebuild"
+      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone | was: T-5725 12-07 (maps-17 subagent): RUS builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); and res9: khd joins Russia's unit of 173 packs, none with a res-9 copy, so it needs all of them in --rows (roughly 3-5 h on 4 cores: about 90 min of builds, a 173-member solve, the join); orchestrator call whether to fold t2297-ru, t3033-ru and t4876-mos-ru into that one Russia rebuild"
     },
     {
       "id": "t4405-tyo",
@@ -1118,8 +1208,7 @@
         "t5609-iq-plan"
       ],
       "est_min": 240,
-      "note": "T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md)"
+      "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, IRQ has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): IRQ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md) | T-5725 12-07: widened for res9 and batched (one join's overhead): Iraq's 38 rows (its 30 shipped too) and Australia's 22 (gte,ppi,rop,tov,unn,why,wox new, dbb and grs rebuilt, and the 13 shipped members of their two units; per, roc, cis, mck, daw, lnc, cln are in other groups and stay). Replaces t4686-au-build. Also rebuilds mel and cer on today's code (t4876-mel). Waits for state.pkl (Iraq's units). --rebuild backs up IQ, AU and the neighbours; exit 3 names the restore.py undo"
     },
     {
       "id": "t4656-kw-plan",
@@ -1320,8 +1409,7 @@
         "t4656-ma-plan"
       ],
       "est_min": 120,
-      "note": "cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch; T-5725 12-07: widened to the 37 other MA members of cas-ma for res9 (each rebuilt on today's code)",
-      "hold": "T-5725 12-07 (maps-17 subagent): MAR builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md)"
+      "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, MAR has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): MAR builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md) | cas 4.70M -> 4.69M people, Al Fida 44k -> 126k, Hay Hassani 291k -> 538k; the only MAR row the units touch; T-5725 12-07: widened to the 37 other MA members of cas-ma for res9 (each rebuilt on today's code)"
     },
     {
       "id": "t4823-kg-plan",
@@ -1376,8 +1464,7 @@
         "t4823-kg-plan"
       ],
       "est_min": 45,
-      "note": "packs 6.25M -> 6.74M people (the census 6.94M); Karakol 40k -> 79k, Tup 147k -> 71k, Bishkek 1.27M -> 1.12M in its OSM outline; no relax needed; notes/T-4823.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): KGZ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); Kyrgyzstan is whole (6 of 6), no widening"
+      "note": "lifted 12-08 02:45 (maps-a4): state.pkl rebuilt 02:25 with T-5776, bis's unit found, KGZ 0 missing (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): KGZ builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); Kyrgyzstan is whole (6 of 6), no widening | packs 6.25M -> 6.74M people (the census 6.94M); Karakol 40k -> 79k, Tup 147k -> 71k, Bishkek 1.27M -> 1.12M in its OSM outline; no relax needed; notes/T-4823.md"
     },
     {
       "id": "t4823-th-plan",
@@ -2536,10 +2623,11 @@
       ],
       "est_min": 40,
       "note": "only after the T-3033 osm_units change has landed; cutters first, the rows they leave land to second (until then that land is in no zone); decoupled from held t3033-ru-w2 (different RUS regions, packs tag serialises them); exit 3 names the restore.py undo",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 172 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone | was: T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 172 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t3033-ru-k2-w2",
+      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone",
       "task": "T-3033",
       "what": "uzh built again under the outline rule (kind 2, wave 2 of 2): it fills Novosyolovsky Rayon, which mends its split; then the join for RUS and a freeze",
       "kind": "rebuild",
@@ -3409,8 +3497,7 @@
       "backup": false,
       "when": "night",
       "est_min": 480,
-      "note": "sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file.",
-      "hold": "T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt)"
+      "note": "lifted 12-07 22:40 (maps-a4): state.pkl rebuilt 22:01 and checked, BRA has 0 missing unit ids (artifacts/trainworld/review/state-pkl-check-2026-12-07.md); was held: T-5725 12-07 (maps-17 subagent): BRA builds read their units from state.pkl (plan_units), which pid 8768 is still building and writes to the old data/work/worldplan path; lift once it is moved to data/built/worldplan and checked (notes/T-5725.md); sao added to --rows (the only Brazil member not rebuilt) | sao is not a plan row and keeps the OD 2017 survey. Caches are built (data/raw/tier0/brazil/rais_2025_cep.npz, cnefe_cep_cells.npz), so no download. T-2437 took 12 h for 177 rows from scratch; the relaxed gate figures of T-2437 (drive factor, one-town shares) should hold, brazil.py check on 10 rows stays inside the gate. world_run plan --rebuild T-3747 was not seen to finish (it waited, likely on the packs lock): run plan first T-4366: tbt (Tabatinga) takes a new centre from notes/T-4366/origins-br.json (its old one lay in Leticia's zone, lex); if tbt is rebuilt before this job, run it with --rows tbt --rebuild T-4366 --origins that file."
     },
     {
       "id": "t4065-pull",
@@ -4099,7 +4186,7 @@
       "est_min": 275,
       "need_gb": 4.9,
       "note": "jobs short of the staff figure near the airport: 18,071 (before, packs today: OVB 929/7744; DME 4825/11088; VVO 836/2608; TJM 597/2208; MMK 252/1128; GSV 117/851); notes/T-4876.md",
-      "hold": "T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 167 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
+      "hold": "folded into t5657-ru (maps-a4 12-08 02:55: one Russia rebuild of the whole mos-ru unit, artifacts/trainworld/t5657/job.json); never run this alone | was: T-5725 12-07 (maps-17 subagent): res9: its join solves units 1, 173 (group, members); 167 members lost their res-9 copy in the 13:50 wipe and are not in --rows, so the join faults; widen --rows to every row of the unit before lifting (notes/T-5725.md)"
     },
     {
       "id": "t4876-asy-eg",
