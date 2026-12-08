@@ -1,6 +1,6 @@
 """Task bookkeeping by command (T-3451 rec 3). Resolves the main tree's trainworld/ from anywhere (worktrees included):
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
-  venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
+  venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md] [--rest T-y,T-z] [--tree <dir>] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md] [--declined]
   venv\Scripts\python.exe trainworld/tools/tasks.py left <id> --context "..." [--title "..."] [--goal "..."] [--dry-run]
   venv\Scripts\python.exe trainworld/tools/tasks.py add <id> --line <slug> --title "..." --context "..." [--priority P3] [--goal "..."] [--need "..."] [--after "T-1 and T-2"] [--other "..."] [--section "..."] [--dry-run]
@@ -40,7 +40,10 @@ start: refuses a task whose title is over 10 words; else adds "(taking, <date>, 
 done / close: moves the task block to the top of ARCHIVE.md, drops the id from other open tasks' {after:...} tags (the tag
 goes when no id or phrase is left; a phrase stays), sets the line's done: in LINES.md when it was the
 line's last open task, drops the agent from board-live.json when it has no other taken task, and marks the task's
-agent reports read (tools/reports.py). close --declined (closed on her no) also dismisses the player-request groups whose
+agent reports read (tools/reports.py). done first refuses, changing nothing, while the task's newest worker report says
+"Fate: left" (an older one without a Fate line: a line starting "Not done") or notes/T-<id>.md or --notes (also in --tree's
+trainworld/) has a heading saying "not done" (T-5839), unless --rest names open tasks holding the rest (the archive line
+gets "Rest: T-y."); --dry-run runs only that guard, without the lock. close --declined (closed on her no) also dismisses the player-request groups whose
 match is the task (board/requests.py dismiss), so a later report of the same ask joins that group instead of a new task.
 check: badly formed task lines, an {after:} naming a task that is no longer open, tags naming a line not in LINES.md, taking marks with no agent on the board, duplicate
 ids, an open task a commit did a part of ("T-1 part ...", "T-1 stage 2 ...") over a day ago whose lines in TASKS.md have not changed since, board agents whose task is not marked, board agents with no tree edit and no log write for 45 minutes, a long handoff.md, a DECISIONS.md entry over 50 words. Exit 1 when it finds
@@ -872,6 +875,61 @@ def cmd_left(r, a):
     return 0
 
 
+def bare(line):
+    """A report or notes line without its markdown (bold, code, heading, list marks), lower case."""
+    return re.sub(r"[*`]", "", line).lstrip("#->  \t").strip().lower()
+
+
+def open_work(r, tid, notes=None, tree=None):
+    """Why task tid is not done, one reason per finding with its file and line; [] when nothing says so. Reads the newest
+    worker report for the task (its Fate line; an older report without one: a line starting "Not done") and the headings
+    of notes/T-<id>.md and the --notes file (in the main tree, and in tree's trainworld/ when given)."""
+    sys.path.insert(0, HERE)
+    import reports
+    box = reports.Box(r.root)
+    recs = [x for x in box.all() if x.get("task") == tid and x.get("kind") in ("claude", "gemini")
+            and not str(x.get("text", "")).lstrip().startswith("Code written")]
+    out = []
+    if recs:
+        rec = recs[-1]
+        where = os.path.join("notes", "agent-reports", "" if os.path.exists(os.path.join(box.dir, rec["id"] + ".json")) else "read",
+                             rec["id"] + ".json")
+        ls = [(n, bare(l)) for n, l in enumerate(str(rec.get("text", "")).split("\n"), 1)]
+        fates = [(n, l) for n, l in ls if l.startswith("fate:")]
+        if fates:
+            n, l = fates[-1]
+            if l[5:].strip().startswith("left"):
+                out.append(f"the newest report ({where}, report line {n}) says {l!r}")
+        else:
+            out += [f"the newest report ({where}, report line {n}) says {l[:80]!r}" for n, l in ls if l.startswith("not done")]
+    names = {os.path.join("notes", f"{tid}.md")} | ({os.path.normpath(notes)} if notes else set())
+    roots = [r.root] + ([os.path.join(tree, "trainworld")] if tree else [])
+    for p in sorted({os.path.normpath(os.path.join(root, nm)) for root in roots for nm in names}):
+        try:
+            text = read(p)[0]
+        except OSError:
+            continue
+        out += [f"{p}:{n} has the heading {l.strip()!r}" for n, l in enumerate(text.split("\n"), 1)
+                if l.startswith("#") and "not done" in l.lower()]
+    return out
+
+
+def done_refusal(r, a, lines):
+    """The message refusing tasks.py done, or '': a task is archived as done only when its report and notes don't say
+    part is left, unless --rest names the open tasks holding that part (T-5839)."""
+    rest = [t.strip() for t in (getattr(a, "rest", None) or "").split(",") if t.strip()]
+    bad = [t for t in rest if t == a.id or len(find_head(lines, t)) != 1]
+    if bad:
+        return f"{a.id}: --rest {', '.join(bad)}: not an open task in TASKS.md (the rest goes in another open task)"
+    if rest:
+        return ""
+    why = open_work(r, a.id, a.notes, getattr(a, "tree", None))
+    if not why:
+        return ""
+    return (f"{a.id} is not done: " + "; ".join(why) + f". Land with --left {a.id} \"<what is left>\" to keep it open, "
+            f"or file the rest and pass --rest T-y.")
+
+
 def finish(r, a, how):
     text, eol = read(r.tasks)
     lines = text.split("\n")
@@ -879,6 +937,14 @@ def finish(r, a, how):
     if len(hits) != 1:
         print(f"{a.id}: {'not found in TASKS.md' if not hits else 'several head lines'}")
         return 1
+    if how == "done":
+        err = done_refusal(r, a, lines)
+        if err:
+            print(err)
+            return 1
+        if getattr(a, "dry_run", False):
+            print(f"{a.id}: may be archived as done")
+            return 0
     i = hits[0]
     j = block_end(lines, i)
     head = lines[i]
@@ -896,6 +962,8 @@ def finish(r, a, how):
     entry = f"- {a.id} [{pri}] {rest.strip()} ({today}): {body}"
     if a.notes:
         entry += f" {a.notes}."
+    if getattr(a, "rest", None):
+        entry += f" Rest: {', '.join(t.strip() for t in a.rest.split(',') if t.strip())}."
     # archive first: a failure between the two writes leaves the task in both files, never in neither
     atext, aeol = read(r.archive)
     k = atext.find(ARCHIVE_ANCHOR)
@@ -1242,6 +1310,9 @@ def main():
     d.add_argument("id")
     d.add_argument("--outcome", required=True)
     d.add_argument("--notes")
+    d.add_argument("--rest", help="open task ids that hold what is left, comma-separated: passes the not-done guard")
+    d.add_argument("--tree", help="a worktree's folder whose trainworld/ notes the guard also reads (finish's check before landing)")
+    d.add_argument("--dry-run", action="store_true", help="run the not-done guard and the --rest check only; change nothing")
     c = sub.add_parser("close")
     c.add_argument("id")
     c.add_argument("--reason", required=True)
@@ -1302,7 +1373,7 @@ def main():
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
             "release": lambda: cmd_release(r, a), "left": lambda: cmd_left(r, a), "add": lambda: cmd_add(r, a)}
-    writes = a.cmd in ("start", "done", "close", "set", "launch", "release") or (a.cmd in ("left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
+    writes = a.cmd in ("start", "close", "set", "launch", "release") or (a.cmd in ("done", "left", "add") and not a.dry_run) or (a.cmd == "upnext" and a.action != "list")
     if writes:
         with r.locked():
             code = cmds[a.cmd]()

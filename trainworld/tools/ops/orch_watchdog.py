@@ -361,7 +361,7 @@ def main(argv=None):
         return state["last_run"]
 
     try:
-        state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now.date(), file=not a.dry_run))
+        state["recurring"] = "; ".join(recurring.run(tasks.Root(a.tw_root), now, file=not a.dry_run))
     except (Exception, SystemExit) as e:  # a held tasks lock or a bad TASKS.md must not stop the stall check
         state["recurring"] = f"failed: {e}"
     say("recurring:", state["recurring"])

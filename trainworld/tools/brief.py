@@ -231,7 +231,8 @@ def build(a, root):
     filing = "" if a.ids.strip().lower() == "none" else (" To file one, give its line, title, context and goal in your report; "
                                                          "the orchestrator files it.")
     L.append(f"Task ids you may file: {a.ids}.{filing} The orchestrator's launch already marked {a.task} on the board for you, and it marks {a.task} "
-             f"done or left from your report: say whether it is done, or what is left in one context line. Don't run tasks.py, and don't commit.")
+             f"done or left from your report: end it (before any END OF REPORT line) with one line, `Fate: done` or `Fate: left: <what is left, one line>`. "
+             f"If any gate or test you ran fails, or a planned step didn't land, it is `Fate: left`. Don't run tasks.py, and don't commit.")
     L.append("If a command you need is refused, please don't work around it (another spelling, a helper script): stop and tell me which command and why you need it; I'll either allow it or suggest another way, then resume you where you were.")
     L.append("In your report, one short line each: the ways your change adds complexity (a new special case, stored value, step after edits, rule, exception or copy of a rule) and the ways it removes some, then the net.")
     L.append(f"Report in {REPORT_LINES}, any question for Anita on a line starting \"Ask Anita:\"; detail goes in notes/{a.task}.md. Stop your Vite and any background command before your final report.")

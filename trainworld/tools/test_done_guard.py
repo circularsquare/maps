@@ -1,0 +1,114 @@
+"""Unit tests for tasks.py done's not-done guard and --rest (T-5839).
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/tools/test_done_guard.py
+"""
+import argparse
+import io
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import testroot  # noqa: E402
+import reports  # noqa: E402
+import tasks  # noqa: E402
+from test_quiet import _make_root  # noqa: E402
+
+TASKS_MD = ("# Tasks\n\n## Interface\n\n- T-7 [P2] {L:checks} Some task\n  - Context: x.\n"
+            "- T-8 [P3] {L:checks} The rest of it\n  - Context: y.\n")
+ARCHIVE_MD = "# Archive\n\n" + tasks.ARCHIVE_ANCHOR + "\n- T-3 [P3] {L:checks} Old (2026-11-01): done.\n"
+
+
+class DoneGuard(unittest.TestCase):
+    def setUp(self):
+        self.tw = testroot.make(self)
+        self.r, _ = _make_root(str(self.tw.parent), [])
+        (self.tw / "TASKS.md").write_text(TASKS_MD, encoding="utf-8")
+        (self.tw / "ARCHIVE.md").write_text(ARCHIVE_MD, encoding="utf-8")
+
+    def report(self, text, kind="claude", name="w"):
+        self.n = getattr(self, "n", 0) + 1
+        reports.Box(str(self.tw)).write({"id": f"r-{self.n}", "at": f"2026-12-08T10:00:0{self.n}Z", "name": name, "task": "T-7",
+                                         "kind": kind, "text": text})
+
+    def done(self, rest=None, dry_run=False, tree=None):
+        a = argparse.Namespace(id="T-7", outcome="did it", notes=None, rest=rest, dry_run=dry_run, tree=tree)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = tasks.finish(self.r, a, "done")
+        return code, buf.getvalue()
+
+    def archived(self):
+        return "- T-7 [" in (self.tw / "ARCHIVE.md").read_text(encoding="utf-8")
+
+    def test_fate_left_refused(self):
+        self.report("Changed x.\nFate: left: the y half\nEND OF REPORT")
+        code, out = self.done()
+        self.assertEqual(code, 1)
+        self.assertIn("fate: left: the y half", out)
+        self.assertIn('--left T-7 "<what is left>"', out)
+        self.assertFalse(self.archived())
+
+    def test_newest_report_decides(self):
+        self.report("Fate: left: y")
+        self.report("**Fate:** done", name="w2")
+        self.assertEqual(self.done()[0], 0)
+        self.assertTrue(self.archived())
+
+    def test_old_not_done_line_refused(self):
+        self.report("Summary.\n**Not done:** the y half.\n")
+        self.report("Fate: left: y", kind="message", name="w2")
+        self.assertEqual(self.done()[0], 1)
+        self.report("All of it landed.", kind="gemini", name="w3")
+        self.assertEqual(self.done()[0], 0)
+
+    def test_code_written_report_skipped(self):
+        self.report("Not done: tests")
+        self.report("Code written; tests next.", name="w2")
+        self.assertEqual(self.done()[0], 1)
+
+    def test_notes_heading_refused_in_tree_too(self):
+        tree = self.tw.parent / "tree"
+        (tree / "trainworld" / "notes").mkdir(parents=True)
+        (tree / "trainworld" / "notes" / "T-7.md").write_text("# T-7\n## Stage 2: NOT DONE\n", encoding="utf-8")
+        self.assertEqual(self.done(dry_run=True)[0], 0)
+        code, out = self.done(dry_run=True, tree=str(tree))
+        self.assertEqual(code, 1)
+        self.assertIn(":2 has the heading '## Stage 2: NOT DONE'", out)
+        (self.tw / "notes" / "T-7.md").write_text("# T-7\n\n## Not done\n- y\n", encoding="utf-8")
+        self.assertEqual(self.done()[0], 1)
+
+    def test_rest_passes_and_is_named(self):
+        self.report("Fate: left: y")
+        code, out = self.done(rest="T-8")
+        self.assertEqual(code, 0, out)
+        self.assertIn("did it. Rest: T-8.", (self.tw / "ARCHIVE.md").read_text(encoding="utf-8"))
+
+    def test_rest_naming_a_closed_task_refused(self):
+        self.report("Fate: left: y")
+        for rest in ("T-3", "T-7", "T-99"):
+            code, out = self.done(rest=rest)
+            self.assertEqual(code, 1, rest)
+            self.assertIn("not an open task", out)
+        self.assertFalse(self.archived())
+
+    def test_dry_run_changes_nothing(self):
+        self.report("Fate: done")
+        code, out = self.done(dry_run=True)
+        self.assertEqual((code, out.strip()), (0, "T-7: may be archived as done"))
+        self.assertFalse(self.archived())
+
+    def test_left_is_not_guarded(self):
+        self.report("Fate: left: y")
+        a = argparse.Namespace(id="T-7", context="x done; y is left.", title=None, goal=None, dry_run=True)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(tasks.cmd_left(self.r, a), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,7 +8,7 @@ import json
 import sys
 import unittest
 from contextlib import redirect_stdout
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -38,7 +38,7 @@ class Recurring(unittest.TestCase):
 
     def run_on(self, day, file=True):
         with redirect_stdout(io.StringIO()):
-            return recurring.run(self.r, date.fromisoformat(day), file=file)
+            return recurring.run(self.r, (datetime if "T" in day else date).fromisoformat(day), file=file)
 
     def tasks_text(self):
         return (self.tw / "TASKS.md").read_text(encoding="utf-8")
@@ -87,6 +87,20 @@ class Recurring(unittest.TestCase):
         self.assertIn("code-health: not due (filed 2026-12-13, due 2026-12-27)", self.run_on("2026-12-26"))
         out = self.run_on("2026-12-27")
         self.assertTrue(any(ln.startswith("code-health: filed T-") for ln in out), out)
+
+    def test_hours_job_refiles_hours_after_its_filing_with_its_priority(self):
+        out = self.run_on("2026-12-08T06:00")
+        self.assertIn("close-audit: filed T-42 (since 2026-12-08T00:00, due 2026-12-08T06:00)", out)
+        self.assertIn("- T-42 [P2] {L:checks} Close audit", self.tasks_text())
+        self.assertEqual(self.state()["close-audit"], {"id": "T-42", "filed": "2026-12-08T06:00"})
+        lines = self.tasks_text().split("\n")
+        i = tasks.find_head(lines, "T-42")[0]
+        head, lines[i:tasks.block_end(lines, i)] = lines[i], []
+        (self.tw / "TASKS.md").write_text("\n".join(lines), encoding="utf-8")
+        with open(self.tw / "ARCHIVE.md", "a", encoding="utf-8") as f:
+            f.write(head + " (2026-12-08): done.\n")
+        self.assertIn("close-audit: not due (filed 2026-12-08T06:00, due 2026-12-08T12:00)", self.run_on("2026-12-08T11:59"))
+        self.assertIn("close-audit: filed T-43 (filed 2026-12-08T06:00, due 2026-12-08T12:00)", self.run_on("2026-12-08T12:00"))
 
     def test_dry_listing_files_nothing(self):
         out = self.run_on("2027-06-01", file=False)

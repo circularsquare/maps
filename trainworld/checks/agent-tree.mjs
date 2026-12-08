@@ -1,11 +1,13 @@
 // Agent worktrees (T-792): one git worktree per code agent, in maps/.tw-trees/<name> on branch tw/<name>. Run from anywhere.
 //   node trainworld/checks/agent-tree.mjs new <name> [commit]   from master's tip unless a commit is given
 //   node trainworld/checks/agent-tree.mjs list [--json]
-//   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md]
+//   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
 //        [--change fix|feature|delete|refactor|docs|tooling] [--deletes <file with ## Deletes>]
-//        gates.mjs's gates; each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
+//        gates.mjs's gates (a --task's notes/T-<id>.md with a ## Deletes block is the --deletes file when none is given);
+//        each --task first passes tasks.py done --dry-run (T-5839: refused while its report or notes say not done, unless
+//        --rest names the open tasks holding the rest); each landing adds a row to notes/landings.jsonl (labelled by --change) with today's gross totals
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
 //   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
@@ -43,6 +45,7 @@ import { CHANGELOG, MAIN, blockerMessage, clashLine, clashes, copiedFile, copied
 import { appendLedger, dayLine, grossLines, ledgerPath, readLedger } from './landings.mjs';
 import { trackRulesLine } from './track-rules.mjs';
 import { GATE_FLAGS, gateProblem, sourceGates } from './gates.mjs';
+import { parseDeletes } from './deletes.mjs';
 import { maps as twMaps } from './twpaths.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1284,6 +1287,21 @@ function leftArgs(l, dry) {
   return a;
 }
 
+// The agent archived its own task: that counts as done.
+function isArchived(t) {
+  const file = path.join(maps, 'trainworld', 'ARCHIVE.md');
+  return fs.existsSync(file) && new RegExp(`^- ${t} \\[`, 'm').test(fs.readFileSync(file, 'utf8'));
+}
+
+// tasks.py done for one --task of finish; tree (the dry run before landing) also reads that tree's notes (T-5839).
+function doneArgs(s, t, tree) {
+  const a = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'done', t, '--outcome', s.outcome];
+  if (s.notes) a.push('--notes', s.notes);
+  if (s.rest) a.push('--rest', s.rest);
+  if (tree) a.push('--tree', tree, '--dry-run');
+  return a;
+}
+
 // One tree's part of a finish command line; exits 2 on a usage error, before anything is changed.
 function parseFinish(args) {
   const [name, ...rest] = args;
@@ -1311,7 +1329,7 @@ function parseFinish(args) {
       if (i + 1 >= rest.length || !o.left.length) bad(`${a} needs a value and follows the --left it belongs to`);
       o.left[o.left.length - 1][a.slice(7)] = rest[++i];
     }
-    else if (['--task', '--outcome', '--notes', '--log'].includes(a)) {
+    else if (['--task', '--outcome', '--notes', '--rest', '--log'].includes(a)) {
       if (i + 1 >= rest.length) bad(`${a} needs a value`);
       o[a.slice(2)] = rest[++i];
     } else if (GATE_FLAGS[a]) {
@@ -1322,12 +1340,13 @@ function parseFinish(args) {
   }
   const problem = gateProblem(gate);
   if (problem) bad(`finish ${name}: ${problem}`);
-  treeOf(name);
+  const { dir } = treeOf(name);
   o.message = o.words.join(' ').trim();
   o.tasks = o.task ? String(o.task).split(',').map((t) => t.trim()).filter(Boolean) : [];
   const who = `finish ${name}:`;
   if (!o.message) bad(`${who} needs a commit sentence`);
   if (o.tasks.length && !o.outcome) bad(`${who} --task needs --outcome "..."`);
+  if (o.rest && !o.tasks.length) bad(`${who} --rest goes with --task`);
   if (o.noTask && (o.tasks.length || o.left.length)) bad(`${who} --no-task is for a landing with no task: drop it, or drop --task and --left`);
   if (!o.tasks.length && !o.left.length && !o.noTask) {
     bad(`${who} needs the task's fate: --task T-1 --outcome "..." when it is done, --left T-1 "<what is done, what is left>" when the task stays open (its Context is rewritten), or --no-task for tooling with no task`);
@@ -1336,6 +1355,14 @@ function parseFinish(args) {
     if (o.tasks.includes(l.id)) bad(`${who} ${l.id} is in both --task and --left`);
     const r = spawnSync(pythonExe(), leftArgs(l, true), { cwd: maps, encoding: 'utf8', windowsHide: true });   // open task, word limits
     if (r.status !== 0) bad(`${who} --left ${l.id} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
+  }
+  for (const t of o.tasks) {
+    // the tree's notes are the ones landing; main's when the tree has none
+    const notes = [dir, maps].map((d) => path.join(d, 'trainworld', 'notes', `${t}.md`)).find((f) => fs.existsSync(f));
+    if (!gate.deletes && notes && parseDeletes(fs.readFileSync(notes, 'utf8'))) gate.deletes = notes;
+    if (isArchived(t)) continue;
+    const r = spawnSync(pythonExe(), doneArgs(o, t, dir), { cwd: maps, encoding: 'utf8', windowsHide: true });   // not-done guard, --rest
+    if (r.status !== 0) bad(`${who} --task ${t} refused: ${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim()}`);
   }
   return o;
 }
@@ -1462,15 +1489,11 @@ function finishRound(specs) {
       }
       if (!s.tasks.length) line(s, 5, s.noTask ? 'tasks: none (--no-task)' : 'tasks: none to archive');
       else {
-        const archived = fs.existsSync(path.join(maps, 'trainworld', 'ARCHIVE.md')) ? fs.readFileSync(path.join(maps, 'trainworld', 'ARCHIVE.md'), 'utf8') : '';
         const already = [];
         for (const t of s.tasks) {
           if (dry) continue;
-          // the agent archived its own task: that counts as done
-          if (new RegExp(`^- ${t} \\[`, 'm').test(archived)) { already.push(t); s.state.doneTasks.push(t); continue; }
-          const a2 = [path.join(maps, 'trainworld', 'tools', 'tasks.py'), 'done', t, '--outcome', s.outcome];
-          if (s.notes) a2.push('--notes', s.notes);
-          run(pythonExe(), a2, { cwd: maps });
+          if (isArchived(t)) { already.push(t); s.state.doneTasks.push(t); continue; }
+          run(pythonExe(), doneArgs(s, t, null), { cwd: maps });
           s.state.doneTasks.push(t);
         }
         line(s, 5, `tasks: ${s.tasks.join(', ')} ${dry ? 'would be archived' : 'archived'}${already.length ? ` (${already.join(', ')} already archived)` : ''}`);

@@ -14,7 +14,7 @@ Anita + Fable 12-05:
 5. **Never file half a layer.** An export goes with its first consumer (and done test).
 6. **No catch-all tasks (Anita 12-06):** Each task is one bounded piece of work with a clear end condition; close it when that scope lands rather than reusing it as a multi-day bucket across unrelated cleanup waves. Use `--left` only for remaining stages of that same bounded plan (not unrelated new waves, which get their own ID).
 7. **Post-release ideas are P3 with `{after:0.5}`** (no multi-task chains).
-8. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md` for `finish --change delete --deletes`).
+8. **One `## Deletes` spec file per landing or stage** (`notes/T-x-s1.md`..`-sk.md` checked against the previous stage commit; union block in `notes/T-x.md`, which finish takes as `--deletes` by itself).
 
 ## Running agents
 
@@ -115,6 +115,10 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    `--coauthor` for a contributor's PR, `--and` for a round). Quote the final changelog ids it prints; check each change has its item, with an area. A
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. A `WARNING overlap` names another board tree that changed the same files: tell its agent.
+   - **Not done stops it** (T-5839): `--task` is refused before anything changes while the worker's report ends
+     `Fate: left: ...` (older reports: a line starting "Not done") or the task's notes have a "not done" heading. Land with
+     `--left T-x "<what is left>"`, or file the rest and add `--rest T-y` (the archive line names it). A `--task`'s
+     notes with a `## Deletes` block are the `--deletes` file without the flag.
    - The watch's `land together:` line names the finished, unread trees as one `--and` round: fill its placeholders.
    - After a failed WASM rebuild, an `npm run wasm` by hand, or a sim/ commit made outside a landing (a revert): `agent-tree.mjs wasm`.
    - **Merge window**: `agent-tree.mjs hold <name> "<why>"` keeps master still while a long merge is resolved (`release` ends it).
@@ -142,7 +146,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 - Lost games: `tools/ops/restore_game.py`.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
   goes in that day's report to her with what docs/ops-checks.md says to do.
-- **Recurring checks** (code health review, settings matrix, rule-file prune): the table in tools/recurring.py; the hourly watchdog files each as a task when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
+- **Recurring checks** (code health review, settings matrix, rule-file prune, the 6-hourly close audit by Neon): the table in tools/recurring.py; the hourly watchdog files each as a task when due. `venv\Scripts\python.exe trainworld/tools/recurring.py` lists them.
 
 ## Traps
 
