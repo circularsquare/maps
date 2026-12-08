@@ -4,6 +4,7 @@
 """
 import io
 import json
+import shutil
 import sys
 import time
 import unittest
@@ -137,6 +138,26 @@ class SharedTest(unittest.TestCase):
                                        r"\(res9 0\.0 MB, terrain 0\.0 MB, rebuildq 0\.0 MB, glyphs 0\.0 MB\); ")
             self.assertRegex(lines[1], r"^missing: TASKS.md lost 0\.0 MB in 1 files since ")
             self.assertEqual(watch.shared_check(), [])            # reported against the listing before, not again
+
+
+    def test_freeze_rotation_is_not_a_loss_but_other_freeze_deletes_are(self):
+        root = testroot.make(self)
+        names = [f"20260101-00000{i}" for i in range(watch.freeze.KEEP + 3)]
+        dirs = [root / "data" / "frozen" / n for n in names]
+        for i, d in enumerate(dirs):
+            (d / "game").mkdir(parents=True)
+            (d / "game" / "registry.json").write_text('{"cities": []}', encoding="utf-8")
+            man = {"missing": [], "dropped": {}, "files": {"packs/market-drives.bin": [1, 1]} if i == 1 else {}}
+            (d / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+            (d / "p.bin").write_bytes(b"x" * 1000)
+        with mock.patch.object(watch, "SHARED_MIN", 100):
+            watch.shared_check()
+            shutil.rmtree(dirs[0])
+            self.assertEqual(watch.shared_check(), [])
+            for i in (1, -2):       # the kept publishable freeze, and one among the newest KEEP
+                shutil.rmtree(dirs[i])
+                (line,) = watch.shared_check()
+                self.assertIn(f"({names[i]} ", line)
 
 
 class SpinningTest(unittest.TestCase):

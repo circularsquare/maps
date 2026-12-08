@@ -30,6 +30,7 @@ T-5761; checked every 5 minutes), once per file and set of owners.
 A "missing:" line when a shared place (a folder in data/, notes/, TASKS.md) or entries directly in it totalling SHARED_MIN
 vanished or kept under a tenth of their size since the last listing (shared_check, T-5728; every 15 minutes and after each
 landing, notes/watch-shared.json), with the size and the biggest entries lost, so a deletion is measured in full at once.
+Freezes gone by freeze.py's rotation don't count (rotated_away, T-5778).
 A "queue:" line, once each, when a queue job ends failed or faulted (its description and the log's reason), when the
 last 3 jobs failed alike, when jobs are ready with no runner, and when a STOP file is over 2 hours old (stalled.py
 queue_lines, T-5708); the orchestrator tells her.
@@ -54,8 +55,10 @@ from pathlib import Path
 HOME = Path(os.path.abspath(__file__)).parents[1]
 sys.path.insert(0, str(HOME / "tools"))
 sys.path.insert(0, str(HOME / "tools" / "ops"))
+sys.path.insert(0, str(HOME / "pipeline"))
 import reports  # noqa: E402
 import disk  # noqa: E402
+import freeze  # noqa: E402
 import stalled  # noqa: E402
 import tasks  # noqa: E402
 import twpaths  # noqa: E402
@@ -358,9 +361,26 @@ def size_text(b):
     return f"{b / 1e9:.1f} GB" if b >= 1e8 else f"{b / 1e6:.1f} MB"
 
 
-def shared_lines(old, new, since):
+def publishable_there(path):
+    try:
+        return not freeze.publishable_at(path)
+    except (OSError, ValueError, KeyError):
+        return False        # a damaged freeze is nothing to publish
+
+
+def rotated_away(root, names):
+    """The listed freezes that are gone by freeze.py's rotation. freeze.rotated cannot judge a folder that is gone: with
+    KEEP newer ones left it was removable unless it was the kept publishable one, whose loss leaves none publishable."""
+    fs, base = freeze.freezes(root), freeze.frozen_dir(root)
+    gone = {f"data/frozen/{n}" for n in names
+            if not (base / n).exists() and sum(p.name > n for p in fs) >= freeze.KEEP}
+    return gone if gone and any(map(publishable_there, fs)) else set()
+
+
+def shared_lines(old, new, since, on_purpose=()):
     """A "missing:" line for each place in old that vanished, or whose entries that vanished total SHARED_MIN; an entry
-    kept under a tenth of its size counts as vanished (a delete that skipped open files)."""
+    kept under a tenth of its size counts as vanished (a delete that skipped open files). Entries (place/name) in
+    on_purpose don't count."""
     def lost(was, now):
         """[bytes, files] was lost, or None when now kept a tenth of it"""
         if now is not None and now[0] * 10 >= was[0]:
@@ -371,7 +391,8 @@ def shared_lines(old, new, since):
     out = []
     for place, (b, n, kids) in old.items():
         now = new.get(place)
-        gone = {k: l for k, v in kids.items() if (l := lost(v, now and now[2].get(k)))}
+        gone = {k: l for k, v in kids.items()
+                if f"{place}/{k}" not in on_purpose and (l := lost(v, now and now[2].get(k)))}
         whole = lost([b, n], now) if now is None or not kids else None
         size, files = whole or [sum(v[i] for v in gone.values()) for i in (0, 1)]
         if not whole and size < SHARED_MIN:
@@ -397,7 +418,10 @@ def shared_check():
         os.replace(tmp, path)
     except OSError:
         pass            # the next check diffs against the older listing
-    return shared_lines(last["places"], new, last["at"]) if last else []
+    if not last:
+        return []
+    listed = last["places"].get("data/frozen", [0, 0, {}])[2]
+    return shared_lines(last["places"], new, last["at"], rotated_away(tw(), listed))
 
 
 def watch(inbox, idle, poll, box=None, session=None, dw=None):
