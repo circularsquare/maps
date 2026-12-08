@@ -36326,6 +36326,10 @@
       {
         "name": "Krasnoyarsk",
         "regionName": "Krasnoyarsk region"
+      },
+      {
+        "name": "Kýpros",
+        "regionName": "Kýpros region"
       }
     ],
     "rule": {
@@ -44702,32 +44706,6 @@
       "country": "MT",
       "localTrips": 1504879.0,
       "realm": "italy"
-    },
-    {
-      "id": "kyp",
-      "name": "Kýpros",
-      "kind": "zone",
-      "origin": {
-        "lon": 33.3117,
-        "lat": 35.3342
-      },
-      "center": [
-        33.3117,
-        35.3342
-      ],
-      "zoom": 10.5,
-      "utcOffset": 2,
-      "market": -1,
-      "box": [
-        32.247,
-        34.544,
-        34.611,
-        35.714
-      ],
-      "place": 1184,
-      "country": "CY",
-      "localTrips": 3692162.0,
-      "realm": "gr-cy"
     },
     {
       "id": "noj",
@@ -159362,7 +159340,9 @@
         56.569
       ],
       "place": 9067,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 6386587.0,
+      "realm": "ru-east"
     },
     {
       "id": "vol",
@@ -159385,7 +159365,9 @@
         49.962
       ],
       "place": 9068,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4746200.0,
+      "realm": "ru-west"
     },
     {
       "id": "niz",
@@ -159408,7 +159390,9 @@
         57.438
       ],
       "place": 9069,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4489587.0,
+      "realm": "ru-west"
     },
     {
       "id": "sam",
@@ -159431,7 +159415,9 @@
         53.848
       ],
       "place": 9070,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4506381.0,
+      "realm": "ru-west"
     },
     {
       "id": "ros",
@@ -159454,7 +159440,9 @@
         47.891
       ],
       "place": 9071,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4768449.0,
+      "realm": "ru-west"
     },
     {
       "id": "che",
@@ -159477,7 +159465,9 @@
         56.259
       ],
       "place": 9072,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4438512.0,
+      "realm": "ru-east"
     },
     {
       "id": "kaz",
@@ -159500,7 +159490,9 @@
         56.693
       ],
       "place": 9073,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 4347501.0,
+      "realm": "ru-west"
     },
     {
       "id": "vor",
@@ -159523,7 +159515,9 @@
         52.122
       ],
       "place": 9074,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 3477944.0,
+      "realm": "ru-west"
     },
     {
       "id": "ufa",
@@ -159546,7 +159540,9 @@
         55.569
       ],
       "place": 9075,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 3858962.0,
+      "realm": "ru-west"
     },
     {
       "id": "krs",
@@ -159569,7 +159565,35 @@
         56.946
       ],
       "place": 9076,
-      "country": "RU"
+      "country": "RU",
+      "localTrips": 3865521.0,
+      "realm": "ru-east"
+    },
+    {
+      "id": "kyp",
+      "name": "Kýpros",
+      "kind": "zone",
+      "origin": {
+        "lon": 33.3117,
+        "lat": 35.3342
+      },
+      "center": [
+        33.3117,
+        35.3342
+      ],
+      "zoom": 10.5,
+      "utcOffset": 2,
+      "market": -1,
+      "box": [
+        32.247,
+        34.544,
+        34.611,
+        35.714
+      ],
+      "place": 9077,
+      "country": "CY",
+      "localTrips": 3712579.0,
+      "realm": "gr-cy"
     }
   ]
 }
